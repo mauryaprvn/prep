@@ -2,4 +2,4 @@
 *.tmp
 *.temp
 *.log
-
+pdf/**/*.pdf

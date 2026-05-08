@@ -14,7 +14,7 @@ Personal preparation workspace for leveling up as a software developer.
 1. Create or update notes in `markdown/`.
 2. Add images, SVGs, or diagrams under the note's scoped asset folder.
 3. Run `scripts/build-pdfs.sh`.
-4. Optionally run `scripts/sync-pdfs-to-icloud.sh` to copy generated PDFs into iCloud Drive.
+4. Publish generated PDFs from `pdf/` into Goodnotes and/or Apple Notes when you want them available on iPad.
 
 ## Local Setup
 
@@ -44,27 +44,9 @@ to:
 pdf/<topic>/<note>.pdf
 ```
 
-## Sync PDFs To iCloud Drive
-
-```bash
-./scripts/sync-pdfs-to-icloud.sh
-```
-
-By default this copies `pdf/` to:
-
-```text
-~/Library/Mobile Documents/com~apple~CloudDocs/Prep PDFs/
-```
-
-Override the destination when needed:
-
-```bash
-ICLOUD_PDF_DIR="/path/to/folder" ./scripts/sync-pdfs-to-icloud.sh
-```
-
 ## GitHub
 
-For web agents and version history, initialize this folder as a private GitHub repository. The included GitHub Actions workflow can regenerate PDFs on pushes to `markdown/`, manual runs, and a nightly schedule.
+For web agents and version history, keep this folder as a private GitHub repository. GitHub stores the Markdown source, assets, scripts, and instructions. Generated PDFs are intentionally ignored by default.
 
 ```bash
 git init
@@ -81,17 +63,17 @@ git branch -M main
 git push -u origin main
 ```
 
-## Optional Mac Automation
+## Published PDFs
 
-Install the launchd job to pull the latest repo changes, build PDFs, and sync them to iCloud Drive every 30 minutes:
+Generated PDFs are local build artifacts and are ignored by Git:
 
-```bash
-cp launchd/com.prmaurya.prep-pdf-sync.plist ~/Library/LaunchAgents/
-launchctl load ~/Library/LaunchAgents/com.prmaurya.prep-pdf-sync.plist
+```text
+pdf/**/*.pdf
 ```
 
-Stop it later with:
+Use them as published snapshots:
 
-```bash
-launchctl unload ~/Library/LaunchAgents/com.prmaurya.prep-pdf-sync.plist
-```
+- Import or drag generated PDFs from `pdf/` into Goodnotes on Mac when you want Goodnotes/iPad review.
+- Attach generated PDFs from `pdf/` into Apple Notes when you want Apple Notes/iCloud Notes sync.
+- Keep `markdown/` as the editable source of truth. If a note changes, rebuild the PDF and republish the generated PDF.
+- Do not treat Goodnotes or Apple Notes as live mirrors of the repo. Treat them as reading and annotation surfaces.

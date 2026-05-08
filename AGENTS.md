@@ -8,6 +8,7 @@ This repository is for personal preparation and leveling up as a software develo
 - Prefer creating or updating Markdown source notes under `markdown/`.
 - Treat `markdown/` as the source of truth and the easiest place to iterate from feedback.
 - Treat `pdf/` as generated output. Do not manually edit PDFs unless the user explicitly asks.
+- Generated PDF files are ignored by Git by default.
 - Keep `markdown/` and `pdf/` as mirrored folder trees. If a note exists at `markdown/<topic>/<name>.md`, its generated PDF should belong at `pdf/<topic>/<name>.pdf`.
 - Use clear topic folders such as `lld/`, `system-design/`, `dsa/`, `golang/`, `ai/`, or another concise topic name when more appropriate.
 
@@ -31,7 +32,8 @@ When the user asks a preparation question, asks for study material, or asks to e
 - Mermaid diagrams are acceptable when useful, but prefer checked-in SVG or image assets for diagrams that must render consistently in exported PDFs.
 - If asked to open a note, open the Markdown file in Typora.
 - PDF generation is expected to happen from Markdown through `scripts/build-pdfs.sh`, Typora, or an automation job.
-- Keep local iCloud sync behavior in `scripts/sync-pdfs-to-icloud.sh`; do not make AI agents depend on Goodnotes as the sync mechanism.
+- Do not make AI agents depend on Goodnotes or iCloud Drive as the sync mechanism.
+- Goodnotes and Apple Notes should be treated as published reading/annotation targets, not as the editable source of truth.
 
 ## Content Style
 
