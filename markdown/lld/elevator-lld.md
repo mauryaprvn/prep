@@ -93,6 +93,18 @@ CarSnapshot   → give the dispatcher a consistent read of car state without cou
 | **Observer** | Car → `HallDisplay`, telemetry | Display panels and monitoring react to car events without polluting the FSM. |
 | **Façade** | `Dispatcher` interface | One entry point for all external inputs — kiosk panels, building management systems, mobile apps. Fleet complexity is hidden behind it. |
 
+### SOLID in This Design
+
+**Single Responsibility** — each type has exactly one reason to change. `Dispatcher` changes only when scheduling policy changes. `CostFunction` changes only when the scoring metric changes. `HallDisplay` changes only when the passenger notification contract changes. `HardwareAdapter` changes only when the hardware I/O contract changes. No type straddles two of these concerns.
+
+**Open / Closed** — the system is open for extension without modifying existing code. Adding Destination Dispatch means writing a new `CostFunction` implementation and injecting it — `dispatcher` is untouched. Adding a freight elevator means implementing `ElevatorCar` — `dispatcher` is untouched. Swapping PLC vendors means implementing `HardwareAdapter` — `car` is untouched. Every extension point is an interface boundary.
+
+**Liskov Substitution** — any `CostFunction` (LOOK, nearest-car, ML model) substitutes safely in `dispatcher.assign()` because the contract is precise: lower int = better, `math.MaxInt` = ineligible. Any `ElevatorCar` (real car, in-memory fake, freight car with restricted floors) is managed correctly by `dispatcher` without it knowing the concrete type. Any `HardwareAdapter` drives `car` correctly — the FSM never cares whether the door motor is real hardware or a test stub.
+
+**Interface Segregation** — `ElevatorCar` exposes only four methods; `dispatcher` sees no FSM internals, no channels, no sensor details. `HallDisplay` is a narrow output interface; its callers depend only on the notification contract. One area worth flagging to the interviewer: `HardwareAdapter` bundles motor commands, door commands, and sensor subscription in a single interface — if lighting or HVAC control is added later, this should be split.
+
+**Dependency Inversion** — every high-level module depends on an abstraction, not a concrete type. `dispatcher` holds `ElevatorCar`, not `car`. `dispatcher` holds `CostFunction`, not `LOOKCost`. `car` holds `HardwareAdapter`, not any specific PLC driver. All wiring happens at construction time via dependency injection; no `new()` calls appear inside business logic.
+
 ---
 
 ## Core Types
@@ -497,49 +509,138 @@ The car is the only entity with up-to-the-microsecond position. If the dispatche
 
 ## Door State — Full Lifecycle
 
-The door state is embedded in the car FSM, not a separate machine. Here is the full lifecycle from the moment a car arrives at a floor.
+The door is where most real-world elevator faults occur. Unlike movement — which is continuous — the door operates in discrete phases separated by sensor confirmations, with a retry budget and a dwell timer that can be reset by external events. Understanding this makes the door the richest part of the FSM to discuss in an interview.
 
-```
-FloorArrived(5)
-    │
-    ▼  [f ∈ stopQueue]
-FSM: MovingUp → DoorOpening
-  action: send OpenDoor to HardwareAdapter
-    │
-    ▼  DoorsFullyOpen
-FSM: DoorOpening → DoorOpen
-  actions:
-    · start dwell timer (e.g. 5 s)
-    · removeStop(5)
-    · HallDisplay.ShowArriving(floor=5, dir=Up, carID)
-    │
-    ├── ObstructionDetected ──→ reset dwell timer; doorRetries++
-    │                           if doorRetries >= max → Fault
-    │
-    ├── AssignStop(5) received ─→ reset dwell timer   (hold open one more cycle;
-    │                                                   avoids close/reopen)
-    │
-    └── DwellTimerExpired
-           │
-           ▼
-FSM: DoorOpen → DoorClosing
-  action: send CloseDoor to HardwareAdapter
-           │
-           ▼  DoorsFullyClosed
-FSM decision:
-    nextStop()    != -1  →  MovingUp / MovingDown   (continue in same direction)
-    afterReverse() != -1 →  flip direction, MovingUp / MovingDown
-    else                 →  Idle
-  action: HallDisplay.Clear(floor=5, dir=Up)
+### Door Sub-State Machine
+
+The door states are embedded inside the car FSM but form a self-contained sub-machine. Mapping them out separately makes the transitions clearer.
+
+```mermaid
+stateDiagram-v2
+    [*]         --> DoorClosed
+
+    DoorClosed  --> DoorOpening : OpenDoor command\n(car arrived at scheduled stop)
+    DoorOpening --> DoorOpen    : DoorsFullyOpen sensor
+    DoorOpening --> DoorFault   : TimeoutExceeded\n(door motor jammed)
+
+    DoorOpen    --> DoorClosing : DwellTimerExpired\n[doorRetries reset to 0]
+    DoorOpen    --> DoorOpen    : ObstructionDetected\n[retries < max] / resetTimer, retries++
+    DoorOpen    --> DoorFault   : ObstructionDetected\n[retries ≥ max]
+
+    DoorClosing --> DoorClosed  : DoorsFullyClosed sensor
+    DoorClosing --> DoorOpening : ObstructionDetected\n(safety re-open, no retry cost)
+
+    DoorFault   --> DoorClosed  : TechnicianReset
 ```
 
-**Why does `DoorState` appear in `CarSnapshot`?**
+**Key safety rule:** an obstruction during `DoorClosing` always re-opens unconditionally — it does not consume a retry. Retries only count against repeated obstructions while the door is already `DoorOpen` and trying to close for the first time.
 
-The Dispatcher uses it two ways:
+### Normal Trip: Walk-Through With Side Effects
 
-1. **Zero-cost same-floor assignment.** If a car is in `DoorOpen` at the called floor and direction, assigning it costs 0 — the car resets its dwell timer rather than closing and reopening.
+```
+  Car moving Up, arrives at floor 5 (floor 5 ∈ stopQueue)
+  │
+  ▼
+  ╔══════════════╗
+  ║  DoorClosed  ║  ← car was moving; door was closed
+  ╚══════╤═══════╝
+         │ OpenDoor command → HardwareAdapter
+         │
+         ▼
+  ╔════════════════╗
+  ║  DoorOpening   ║  ← waiting for physical confirmation
+  ╚══════╤═════════╝
+         │ DoorsFullyOpen sensor fires
+         │   · start dwell timer (5 s)          ← software timer
+         │   · removeStop(5) from queue
+         │   · HallDisplay.ShowArriving(5, Up)
+         │
+         ▼
+  ╔══════════════════════════════════════════════╗
+  ║  DoorOpen                                    ║
+  ║                                              ║
+  ║  Passengers board. Three events can arrive:  ║
+  ║                                              ║
+  ║  1. DwellTimerExpired  ─────────────────────►║──┐ normal close
+  ║                                              ║  │
+  ║  2. ObstructionDetected ────────────────────►║  │ see retry loop below
+  ║                                              ║  │
+  ║  3. AssignStop(5) from Dispatcher ──────────►║  │ same-floor call:
+  ║     (new passenger called this floor)        ║  │ reset timer, stay open
+  ╚══════════════════════════════════════════════╝  │
+         ▲                                          │ DwellTimerExpired
+         │                                          ▼
+         │                                  ╔═══════════════╗
+         │                                  ║  DoorClosing  ║
+         │                                  ╚══════╤════════╝
+         │ ObstructionDetected                     │ DoorsFullyClosed sensor fires
+         │ (unconditional re-open,                 │   · doorRetries = 0
+         │  no retry consumed)                     │   · HallDisplay.Clear(5, Up)
+         └──────────────────────────────────────── ┤
+                                                   ▼
+                                            ╔══════════════╗
+                                            ║  DoorClosed  ║
+                                            ╚══════╤═══════╝
+                                                   │
+                                         nextStop() / afterReverse()
+                                                   │
+                                                   ▼
+                                        MovingUp / MovingDown / Idle
+```
 
-2. **Accurate ETA.** A car in `DoorOpening` or `DoorOpen` is stationary. Its ETA must include remaining dwell time, not just floor distance.
+### Obstruction Retry Loop
+
+Each time the door is blocked during the `DoorOpen` dwell period, the counter increments and the timer resets.
+
+```
+  doorRetries = 0, timer running (5 s)
+
+  ObstructionDetected ──→  doorRetries = 1, timer reset to 5 s
+       │
+  ObstructionDetected ──→  doorRetries = 2, timer reset to 5 s
+       │
+  ObstructionDetected ──→  doorRetries = 3  (= maxDoorRetries)
+       │
+       └──→  Fault
+              · door held open (safety: never trap passengers)
+              · HardwareAdapter: send alarm signal
+              · maintenance alert fired
+```
+
+The retry budget exists because a momentary obstruction (someone's hand) is normal and should not fault the car. But a persistent one (package jammed in doorway) must not block the shaft indefinitely.
+
+### The Dwell Timer
+
+The dwell timer is a `time.Timer` managed entirely in software. It fires a `DwellTimerExpired` event — classified as a software sensor event in `SensorEventType`, not a hardware signal — into the car's `sensorCh`.
+
+```
+Dwell too short  → doors close before passengers finish boarding → safety hazard
+Dwell too long   → car sits idle → throughput drops, wait times increase
+Typical value    → 3–7 seconds; tunable per building/floor/time-of-day
+```
+
+Two events extend the dwell beyond the base timer:
+- **Obstruction** — resets to the full duration on each detection.
+- **Same-floor `AssignStop`** — a new passenger called this floor while the door is open. Rather than closing and reopening (noisy, slow, mechanically costly), the car resets the timer for one more dwell cycle.
+
+### Why `DoorState` Appears in `CarSnapshot`
+
+The Dispatcher reads `DoorState` from the snapshot to make two decisions:
+
+**1. Zero-cost same-floor assignment.**
+
+```
+  New HallCall: floor 5, direction Up
+  Car C snapshot: Floor=5, Direction=Up, Door=DoorOpen
+
+  CostFunction returns 0 — car is already there, door is open.
+  Dispatcher assigns Car C; car resets its dwell timer.
+  No other car is dispatched; no close/reopen cycle happens.
+```
+
+**2. Accurate ETA computation.**
+
+A car in `DoorOpening` or `DoorOpen` is stationary. Its ETA is not just `floors × secsPerFloor` — it must include remaining dwell time. Without `DoorState` in the snapshot, the Dispatcher would underestimate ETA and show an incorrect countdown on the hall display.
 
 ---
 
