@@ -109,6 +109,16 @@ pre code {
   border-radius: 0;
   font-size: 12.5px;
 }
+.tok-keyword { color: #0f5ca8; font-weight: 700; }
+.tok-type { color: #7c3aed; font-weight: 600; }
+.tok-string { color: #047857; }
+.tok-number { color: #b45309; }
+.tok-comment { color: #64748b; font-style: italic; }
+.tok-func { color: #9333ea; font-weight: 600; }
+.tok-builtin { color: #0369a1; font-weight: 600; }
+.tok-method { color: #2563eb; }
+.tok-http-method { color: #0f5ca8; font-weight: 700; }
+.tok-http-status { color: #b45309; font-weight: 700; }
 img {
   max-width: 100%;
   display: block;
@@ -160,6 +170,231 @@ def inline(text: str) -> str:
     text = re.sub(r"`([^`]+)`", lambda m: f"<code>{m.group(1)}</code>", text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
     return text
+
+
+GO_KEYWORDS = {
+    "break",
+    "case",
+    "chan",
+    "const",
+    "continue",
+    "default",
+    "defer",
+    "else",
+    "fallthrough",
+    "for",
+    "func",
+    "go",
+    "goto",
+    "if",
+    "import",
+    "interface",
+    "map",
+    "package",
+    "range",
+    "return",
+    "select",
+    "struct",
+    "switch",
+    "type",
+    "var",
+}
+
+GO_TYPES = {
+    "bool",
+    "byte",
+    "complex64",
+    "complex128",
+    "error",
+    "float32",
+    "float64",
+    "int",
+    "int8",
+    "int16",
+    "int32",
+    "int64",
+    "rune",
+    "string",
+    "uint",
+    "uint8",
+    "uint16",
+    "uint32",
+    "uint64",
+    "uintptr",
+}
+
+GO_BUILTINS = {
+    "append",
+    "cap",
+    "close",
+    "complex",
+    "copy",
+    "delete",
+    "imag",
+    "len",
+    "make",
+    "new",
+    "panic",
+    "print",
+    "println",
+    "real",
+    "recover",
+    "nil",
+    "true",
+    "false",
+    "iota",
+}
+
+
+def span(css_class: str, value: str) -> str:
+    return f'<span class="{css_class}">{html.escape(value)}</span>'
+
+
+def highlight_go(code: str) -> str:
+    token_re = re.compile(
+        r"//.*?$|/\*.*?\*/|`[^`]*`|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b",
+        re.MULTILINE | re.DOTALL,
+    )
+
+    def repl(match: re.Match[str]) -> str:
+        token = match.group(0)
+        if token.startswith("//") or token.startswith("/*"):
+            return span("tok-comment", token)
+        if token.startswith(("\"", "'", "`")):
+            return span("tok-string", token)
+        if re.fullmatch(r"\d+(?:\.\d+)?", token):
+            return span("tok-number", token)
+        if token in GO_KEYWORDS:
+            return span("tok-keyword", token)
+        if token in GO_TYPES:
+            return span("tok-type", token)
+        if token in GO_BUILTINS:
+            return span("tok-builtin", token)
+        return html.escape(token)
+
+    escaped_parts: list[str] = []
+    last = 0
+    for match in token_re.finditer(code):
+        escaped_parts.append(html.escape(code[last : match.start()]))
+        escaped_parts.append(repl(match))
+        last = match.end()
+    escaped_parts.append(html.escape(code[last:]))
+    highlighted = "".join(escaped_parts)
+    highlighted = re.sub(
+        r'(<span class="tok-keyword">func</span>\s+)([A-Za-z_][A-Za-z0-9_]*)',
+        r'\1<span class="tok-func">\2</span>',
+        highlighted,
+    )
+    return highlighted
+
+
+def highlight_lua(code: str) -> str:
+    keywords = {
+        "and",
+        "break",
+        "do",
+        "else",
+        "elseif",
+        "end",
+        "false",
+        "for",
+        "function",
+        "if",
+        "in",
+        "local",
+        "nil",
+        "not",
+        "or",
+        "repeat",
+        "return",
+        "then",
+        "true",
+        "until",
+        "while",
+    }
+    token_re = re.compile(
+        r"--.*?$|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b",
+        re.MULTILINE,
+    )
+
+    def repl(match: re.Match[str]) -> str:
+        token = match.group(0)
+        if token.startswith("--"):
+            return span("tok-comment", token)
+        if token.startswith(("\"", "'")):
+            return span("tok-string", token)
+        if re.fullmatch(r"\d+(?:\.\d+)?", token):
+            return span("tok-number", token)
+        if token in keywords:
+            return span("tok-keyword", token)
+        if token in {"tonumber", "math", "redis"}:
+            return span("tok-builtin", token)
+        return html.escape(token)
+
+    parts: list[str] = []
+    last = 0
+    for match in token_re.finditer(code):
+        parts.append(html.escape(code[last : match.start()]))
+        parts.append(repl(match))
+        last = match.end()
+    parts.append(html.escape(code[last:]))
+    return "".join(parts)
+
+
+def highlight_http(code: str) -> str:
+    highlighted = html.escape(code)
+    highlighted = re.sub(
+        r"^(GET|POST|PUT|PATCH|DELETE|HTTP/\d(?:\.\d)?)(.*)$",
+        lambda m: span("tok-http-method", m.group(1)) + html.escape(m.group(2)),
+        highlighted,
+        flags=re.MULTILINE,
+    )
+    highlighted = re.sub(
+        r"\b(429|200|201|400|401|403|404|500|503)\b",
+        lambda m: span("tok-http-status", m.group(1)),
+        highlighted,
+    )
+    highlighted = re.sub(
+        r"^([A-Za-z-]+):",
+        lambda m: span("tok-method", m.group(1)) + ":",
+        highlighted,
+        flags=re.MULTILINE,
+    )
+    return highlighted
+
+
+def highlight_text(code: str) -> str:
+    highlighted = html.escape(code)
+    highlighted = re.sub(
+        r"(&quot;[^&]*?&quot;|'[^']*?'|`[^`]*?`)",
+        lambda m: span("tok-string", html.unescape(m.group(1))),
+        highlighted,
+    )
+    highlighted = re.sub(
+        r"\b(\d+(?:\.\d+)?)(ms|s|rps|rpm|%)?\b",
+        lambda m: span("tok-number", m.group(0)),
+        highlighted,
+    )
+    highlighted = re.sub(
+        r"(^|\s)(ALLOW|DENY|ERROR|OK|OVER_LIMIT|GET|POST|PUT|DELETE|PATCH)(?=\s|:|$)",
+        lambda m: m.group(1) + span("tok-keyword", m.group(2)),
+        highlighted,
+        flags=re.MULTILINE,
+    )
+    return highlighted
+
+
+def highlight_code(code: str, language: str) -> str:
+    normalized = language.lower()
+    if normalized == "go":
+        return highlight_go(code)
+    if normalized == "lua":
+        return highlight_lua(code)
+    if normalized == "http":
+        return highlight_http(code)
+    if normalized in {"text", "txt"}:
+        return highlight_text(code)
+    return html.escape(code)
 
 
 def is_table_separator(line: str) -> bool:
@@ -325,7 +560,8 @@ def markdown_to_html(note: Path, text: str, mermaid_assets: list[str]) -> str:
                     )
                 else:
                     css_class = f' class="language-{esc(code_lang)}"' if code_lang else ""
-                    output.append(f"<pre><code{css_class}>{html.escape(code)}</code></pre>")
+                    highlighted = highlight_code(code, code_lang)
+                    output.append(f"<pre><code{css_class}>{highlighted}</code></pre>")
                 in_code = False
                 code_lang = ""
                 code_lines = []
