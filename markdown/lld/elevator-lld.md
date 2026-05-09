@@ -2,30 +2,30 @@
 
 ## Interview Positioning
 
-Elevator LLD sits at the intersection of **state machines**, **scheduling algorithms**, and **concurrent shared state**. It is a favourite staff-level question because a shallow answer (one queue, move to nearest floor) takes 10 minutes, but a rigorous answer surfaces every classic design trap:
+Elevator LLD sits at the intersection of **state machines**, **scheduling algorithms**, and **concurrent shared state**. A shallow answer — one queue, move to the nearest floor — takes ten minutes. A rigorous answer surfaces every classic design trap:
 
 - Who owns state and who mutates it?
-- How do you prevent a car accepting a stop it cannot serve?
-- How do you avoid starvation without a global lock?
-- Where does the algorithm live — inside the car or outside it?
-- How does a waiting passenger know which car to walk towards?
+- How do you prevent a car from accepting a stop it has already passed?
+- Where does the scheduling algorithm live — inside the car or outside it?
+- How does a waiting passenger know which car to walk toward?
+- How do you coordinate the dispatcher and the car without a global lock?
 
-The staff signal is not the algorithm itself. It is **separating concerns cleanly, naming invariants, and calling out every concurrency hazard before the interviewer asks**.
+The staff signal is not the algorithm. It is **separating concerns cleanly, naming invariants, and surfacing every concurrency hazard before the interviewer asks**.
 
 ---
 
 ## What Are We Designing?
 
-A software control system for a bank of elevators in a single building. Scope:
+A software control system for a bank of elevators in a single building:
 
-- Accept hall calls (up/down buttons at each floor landing).
-- Accept car requests (floor buttons inside a car).
-- Dispatch cars to service calls with minimal average wait time.
-- Notify passengers at the landing which car to board.
-- Track each car's state (position, direction, door, load).
-- Handle maintenance and emergency modes.
+- Accept **hall calls** — up/down buttons at each floor landing.
+- Accept **car requests** — floor buttons inside a car.
+- **Dispatch** cars to service calls with minimal average wait time.
+- **Notify** waiting passengers which car to board and when it arrives.
+- Track each car's state: position, direction, door, load.
+- Handle maintenance mode and fire-service mode.
 
-Not in scope: hardware firmware, PLC interlocks, access control, multi-building fleet management.
+Not in scope: hardware firmware, PLC interlocks, access control, multi-building fleet.
 
 ---
 
@@ -33,25 +33,25 @@ Not in scope: hardware firmware, PLC interlocks, access control, multi-building 
 
 | Question | What it changes |
 |---|---|
-| How many floors, how many cars? | Determines whether a greedy scorer is enough or whether zone partitioning is needed. |
-| Classic buttons or Destination Dispatch? | Classic = up/down at landing. Destination = enter destination floor before boarding. Completely changes the dispatcher interface. |
-| What failure modes must the software handle? | Car fault mid-trip, dispatcher restart, door obstruction — each needs explicit handling. |
-| How are passengers notified which car to board? | Drives whether we need a `HallDisplay` subsystem with ETAs or just a chime. |
-| Any priority classes — freight, VIP, fire service? | Adds constraints to car-selection logic. |
+| How many floors, how many cars? | Determines whether a greedy scorer is enough or zone partitioning is needed. |
+| Classic buttons or Destination Dispatch? | Classic = up/down at landing. Destination Dispatch = enter destination before boarding. Completely changes the dispatcher interface. |
+| What failure modes must software handle? | Car fault mid-trip, dispatcher restart, door obstruction — each needs explicit handling. |
+| How are passengers told which car to board? | Drives whether a `HallDisplay` subsystem with live ETAs is needed, or just a chime. |
+| Priority classes — freight, VIP, fire service? | Adds constraints to car-selection logic. |
 
-**Assumptions:** classic buttons, 50 floors, 8 cars, hall display panels showing assigned car and ETA, fire-service mode required.
+**Assumptions for this design:** classic buttons, 50 floors, 8 cars, hall display panels per car bank, fire-service mode required.
 
 ---
 
 ## How We Derive the Entities
 
-Start from **problem-domain nouns**, then apply two filters.
+Start from **problem-domain nouns**, then filter.
 
-**Step 1 — List every noun in the problem statement:**
+**Step 1 — Nouns from the problem statement:**
 
 > Building, Floor, Elevator, Button, Panel, Passenger, Call, Request, Door, Motor, Sensor, Controller, Display
 
-**Step 2 — Filter out pure hardware** (the software models *events and commands*, not physics):
+**Step 2 — Filter out pure hardware.** Software models *events and commands*, not physics:
 
 | Noun | Keep? | Reason |
 |---|---|---|
@@ -59,174 +59,45 @@ Start from **problem-domain nouns**, then apply two filters.
 | Floor | No | Just an integer; no behaviour |
 | Elevator car | Yes | Has state, receives commands, runs an FSM |
 | Button | No | Becomes an *event* (`HallCall`, `CarRequest`) |
-| Panel | No | Hardware; software sees events from it |
+| Panel | No | Hardware; software sees only the events it emits |
 | Passenger | No | System has no passenger identity |
-| Call / Request | Yes (value types) | The unit of work the dispatcher processes |
-| Door | Sub-component of Car | Has its own states and retry logic |
+| Call / Request | Yes (value types) | Unit of work the dispatcher processes |
+| Door | Sub-component of Car | Has its own states and obstruction-retry logic |
 | Motor | No | Hardware; software sends intent, PLC enforces |
-| Sensor | Yes (event source) | Software receives typed events from hardware sensors |
-| Dispatcher | Yes | The decision-maker; not in the physical world |
-| Display | Yes (output sink) | Software drives the hall display after assignment |
+| Sensor | Yes (event source) | Translates hardware signals into typed software events |
+| Dispatcher | Yes | The decision-maker; has no physical counterpart |
+| Display | Yes (output sink) | Software drives the hall panel after assignment |
 
-**Step 3 — Assign one responsibility to each surviving entity:**
+**Step 3 — One responsibility per surviving entity:**
 
 ```
 ElevatorCar   → own its physical state and route; enforce direction invariant
-Dispatcher    → decide which car answers which call; score using snapshots
-Sensor        → translate hardware signals into typed software events
+Dispatcher    → decide which car answers which call; score using snapshots only
+Sensor        → translate hardware signals into typed SensorEvent values
 HallDisplay   → tell waiting passengers which car to board
 HallCall      → capture a passenger's intent at a landing (immutable value)
 CarRequest    → capture a passenger's floor choice inside a car (immutable value)
-CarSnapshot   → let the dispatcher read car state without coupling to mutable internals
+CarSnapshot   → give the dispatcher a consistent read of car state without coupling to mutable internals
 ```
 
 ---
 
 ## Design Patterns Used (and Why)
 
-| Pattern | Where | Why |
+| Pattern | Where | Why it fits |
 |---|---|---|
-| **State Machine** | `ElevatorCar` | The car has well-defined states with guarded transitions. Without a FSM, movement + door logic becomes nested if-else with shared boolean flags — untestable and fragile. |
-| **Command** | `AssignStop`, `SetMode` on a channel | Decouples the Dispatcher from the Car. Commands are queued; the car processes them serially in its own goroutine. |
-| **Snapshot / Value Object** | `CarSnapshot` | The Dispatcher scores cars without holding a lock across its entire scoring loop. An immutable copy solves this cleanly. |
+| **State Machine** | `ElevatorCar` | The car has well-defined states with guarded transitions. Without an FSM, movement and door logic collapse into nested if-else on shared boolean flags — untestable and fragile. |
+| **Command** | `carCommand` on a buffered channel | Decouples the Dispatcher (sender) from the Car (executor). Commands are queued; the car processes them serially in its own goroutine, with no shared lock between sender and receiver. |
+| **Snapshot / Value Object** | `CarSnapshot` | The Dispatcher scores cars without holding a lock across its entire scoring loop. An immutable copy, taken briefly under `RWMutex`, solves this. |
 | **Strategy** | `CostFunction` interface | The scoring algorithm (LOOK, Nearest-Car, Destination Dispatch) is swappable without touching the Dispatcher's assignment loop. |
-| **Observer** | `EventBus` → `HallDisplay`, telemetry | The display and monitoring systems react to car events without polluting the FSM. |
-| **Façade** | `Dispatcher` | One entry point for all external inputs. Kiosk panels, building management systems, mobile apps call one interface. |
-
----
-
-## What Is a Finite State Machine (FSM)?
-
-A **finite state machine** is a system that:
-1. Can be in exactly **one state** at any moment.
-2. Moves between states only via **defined transitions**.
-3. Each transition is triggered by an **event** and may have a **guard** (condition) and an **action** (side effect).
-
-**Why not just use boolean flags?**
-
-With three flags (`isMoving`, `doorOpen`, `isFault`) you get 2³ = 8 combinations, but only 3 of them are meaningful. The other 5 are illegal states that your code must defensively guard against everywhere.
-
-```
-❌  Flag-based (fragile):
-    isMoving = true, doorOpen = true   ← impossible, but nothing prevents it
-    if isMoving && !doorOpen { ... }   ← guard repeated in every caller
-
-✓  FSM (safe):
-    State MovingUp   → door transitions are simply not defined from this state
-    Illegal combos cannot be represented; the type system + FSM enforce it
-```
-
-**How the FSM runs in Go — the event loop:**
-
-```go
-func (c *car) run() {
-    for {
-        select {
-        case cmd := <-c.cmdCh:      // commands from Dispatcher
-            c.handleCommand(cmd)
-        case ev := <-c.sensorCh:    // events from hardware sensors
-            c.handleSensor(ev)
-        case <-c.dwellTimer.C:      // door dwell timer expired
-            c.handleSensor(SensorEvent{Type: DwellTimerExpired})
-        }
-    }
-}
-
-func (c *car) handleSensor(ev SensorEvent) {
-    switch c.state {
-    case MovingUp:
-        if ev.Type == FloorArrived {
-            c.floor = ev.Floor
-            if c.isScheduledStop(ev.Floor) {
-                c.removeStop(ev.Floor)
-                c.transition(DoorOpening)
-                c.notifyDisplay(ev.Floor)      // tell hall display: car arriving
-            }
-        }
-    case DoorOpen:
-        switch ev.Type {
-        case ObstructionDetected:
-            c.dwellTimer.Reset(dwellDuration)  // give more time
-            c.doorRetries++
-            if c.doorRetries >= maxDoorRetries {
-                c.transition(Fault)
-            }
-        case DwellTimerExpired:
-            c.transition(DoorClosing)
-        }
-    // ... other states
-    }
-}
-```
-
-The key property: **the FSM is the only place where state transitions happen**. No external code can write `car.state = X` directly.
-
----
-
-## Sensors — How Hardware Talks to Software
-
-Sensors are physical devices on the elevator car and shaft. The software never reads sensor hardware directly — a hardware adapter layer translates signals into typed `SensorEvent` values and pushes them onto the car's sensor channel.
-
-### Sensor Types
-
-| Sensor | Location | What it detects | Software event emitted |
-|---|---|---|---|
-| Floor sensor | Shaft, at each floor | Car deck aligned with floor | `FloorArrived{floor}` |
-| Door open sensor | Door frame | Doors fully open | `DoorsFullyOpen` |
-| Door close sensor | Door frame | Doors fully closed | `DoorsFullyClosed` |
-| Light curtain | Door opening | Passenger/object in doorway | `ObstructionDetected` / `ObstructionCleared` |
-| Weight sensor | Car floor | Total passenger load in kg | `WeightChanged{percent}` |
-| Emergency button | Car interior | Passenger pressed emergency | `EmergencyStop` |
-| Fault relay | Motor/electronics | Hardware fault detected | `FaultDetected{code}` |
-
-### SensorEvent Type
-
-```go
-type SensorEventType int
-
-const (
-    FloorArrived       SensorEventType = iota
-    DoorsFullyOpen
-    DoorsFullyClosed
-    ObstructionDetected
-    ObstructionCleared
-    DwellTimerExpired                    // software timer, not hardware
-    WeightChanged
-    EmergencyStop
-    FaultDetected
-)
-
-type SensorEvent struct {
-    Type      SensorEventType
-    CarID     CarID
-    Floor     Floor      // set for FloorArrived
-    Weight    int        // set for WeightChanged (0–100 percent of capacity)
-    FaultCode string     // set for FaultDetected
-    At        time.Time
-}
-```
-
-### How Sensor Events Drive the FSM
-
-```
-Hardware sensor triggers
-        ↓
-HardwareAdapter translates signal to SensorEvent
-        ↓
-Pushes onto car.sensorCh  (buffered channel)
-        ↓
-Car's goroutine dequeues in its select loop
-        ↓
-handleSensor(ev) — FSM transition based on (currentState, ev.Type)
-        ↓
-State changes, side effects (motor command, door command, display update)
-```
-
-The hardware adapter is injectable — in tests you push synthetic `SensorEvent` values directly onto `sensorCh` without any real hardware.
+| **Observer** | Car → `HallDisplay`, telemetry | Display panels and monitoring react to car events without polluting the FSM. |
+| **Façade** | `Dispatcher` interface | One entry point for all external inputs — kiosk panels, building management systems, mobile apps. Fleet complexity is hidden behind it. |
 
 ---
 
 ## Core Types
+
+### Primitives and Enums
 
 ```go
 type Floor     int
@@ -236,35 +107,8 @@ type Direction int
 const (
     Up   Direction =  1
     Down Direction = -1
-    Idle Direction =  0
+    None Direction =  0  // used only when car is Idle
 )
-
-// HallCall — immutable; created when a passenger presses a landing button.
-type HallCall struct {
-    Floor     Floor
-    Direction Direction
-    At        time.Time
-}
-
-// CarRequest — immutable; created when a passenger presses a floor button inside a car.
-type CarRequest struct {
-    CarID CarID
-    Floor Floor
-    At    time.Time
-}
-
-// CarSnapshot — immutable view of a car's state at a point in time.
-// The Dispatcher scores only snapshots; it never reads live mutable state.
-type CarSnapshot struct {
-    ID          CarID
-    Floor       Floor
-    Direction   Direction
-    Door        DoorState
-    Mode        CarMode
-    StopQueue   []Floor
-    LoadPercent int       // 0–100, from weight sensor
-    At          time.Time
-}
 
 type DoorState int
 
@@ -280,32 +124,62 @@ type CarMode int
 
 const (
     Normal      CarMode = iota
-    Maintenance          // out of dispatch pool; manual control only
+    Maintenance          // removed from dispatch pool; manual control only
     FireService          // returning to lobby; hold doors open on arrival
-    Fault                // hardware problem; safe-stopped
+    Fault                // hardware problem; safe-stopped; awaiting technician
 )
+```
+
+### Value Types (Immutable)
+
+```go
+// HallCall is created when a passenger presses an up or down button at a landing.
+type HallCall struct {
+    Floor     Floor
+    Direction Direction
+    At        time.Time
+}
+
+// CarRequest is created when a passenger selects a floor on the panel inside a car.
+type CarRequest struct {
+    CarID CarID
+    Floor Floor
+    At    time.Time
+}
+
+// CarSnapshot is an immutable point-in-time view of a car's state.
+// The Dispatcher works exclusively with snapshots; it never touches live mutable state.
+type CarSnapshot struct {
+    ID          CarID
+    Floor       Floor
+    Direction   Direction
+    Door        DoorState
+    Mode        CarMode
+    StopQueue   []Floor   // copy; safe to read without a lock
+    LoadPercent int       // 0–100, from weight sensor
+    At          time.Time
+}
 ```
 
 ### Interfaces
 
 ```go
-// ElevatorCar is what the Dispatcher sees.
-// Real hardware adapters and in-memory fakes both implement this.
+// ElevatorCar is the Dispatcher's view of a car.
+// Both real hardware adapters and in-memory test fakes implement this.
 type ElevatorCar interface {
     ID() CarID
-    Snapshot() CarSnapshot       // safe to call from any goroutine
-    AssignStop(f Floor) error    // returns ErrCarUnavailable or ErrCapacityFull
+    Snapshot() CarSnapshot      // safe to call from any goroutine
+    AssignStop(f Floor) error   // ErrCarUnavailable | ErrCapacityFull
     SetMode(m CarMode) error
 }
 
 // CostFunction scores a candidate car against a pending call.
-// Lower is better; math.MaxInt means the car cannot serve the call.
+// Lower score is better. math.MaxInt means the car cannot serve the call.
 type CostFunction interface {
     Cost(snap CarSnapshot, call HallCall) int
 }
 
 // HallDisplay updates the indicator panel at a floor landing.
-// Called by the Dispatcher after assignment and by the car on arrival.
 type HallDisplay interface {
     ShowAssignment(floor Floor, dir Direction, carID CarID, etaSec int)
     ShowArriving(floor Floor, dir Direction, carID CarID)
@@ -322,426 +196,6 @@ type Dispatcher interface {
 
 ---
 
-## Car FSM — Full State Diagram
-
-```mermaid
-stateDiagram-v2
-    [*] --> Idle
-
-    Idle        --> MovingUp    : AssignStop(f > currentFloor)
-    Idle        --> MovingDown  : AssignStop(f < currentFloor)
-
-    MovingUp    --> DoorOpening : FloorArrived(f) && f ∈ stopQueue
-    MovingUp    --> MovingUp    : FloorArrived(f) && f ∉ stopQueue
-    MovingUp    --> MovingDown  : QueueUpExhausted && stopsBelow exist
-    MovingUp    --> Idle        : QueueExhausted
-
-    MovingDown  --> DoorOpening : FloorArrived(f) && f ∈ stopQueue
-    MovingDown  --> MovingDown  : FloorArrived(f) && f ∉ stopQueue
-    MovingDown  --> MovingUp    : QueueDownExhausted && stopsAbove exist
-    MovingDown  --> Idle        : QueueExhausted
-
-    DoorOpening --> DoorOpen    : DoorsFullyOpen
-    DoorOpen    --> DoorClosing : DwellTimerExpired
-    DoorOpen    --> DoorOpen    : ObstructionDetected [retries < max] / resetTimer, retries++
-    DoorOpen    --> Fault       : ObstructionDetected [retries >= max]
-    DoorClosing --> MovingUp    : DoorsFullyClosed && nextStopAbove
-    DoorClosing --> MovingDown  : DoorsFullyClosed && nextStopBelow
-    DoorClosing --> Idle        : DoorsFullyClosed && queueEmpty
-
-    Idle        --> Maintenance : SetMode(Maintenance)
-    Maintenance --> Idle        : SetMode(Normal)
-
-    MovingUp    --> FireService : FireAlarm
-    MovingDown  --> FireService : FireAlarm
-    Idle        --> FireService : FireAlarm
-    FireService --> DoorOpening : FloorArrived(lobby)
-    DoorOpening --> DoorOpen    : DoorsFullyOpen [FireService mode / hold open]
-
-    MovingUp    --> Fault : FaultDetected
-    MovingDown  --> Fault : FaultDetected
-    DoorOpen    --> Fault : FaultDetected
-    Fault       --> Idle  : TechnicianReset
-```
-
-### Direction Reversal — The LOOK Invariant in Code
-
-```go
-// nextStop returns the next floor to visit in the current direction.
-// Returns -1 if no stops remain in this direction (time to reverse or go idle).
-func (c *car) nextStop() Floor {
-    best := Floor(-1)
-    for _, f := range c.stopQueue {
-        switch c.direction {
-        case Up:
-            if f > c.floor && (best == -1 || f < best) {
-                best = f
-            }
-        case Down:
-            if f < c.floor && (best == -1 || f > best) {
-                best = f
-            }
-        }
-    }
-    return best
-}
-
-// afterReverse returns the first stop in the opposite direction
-// once the current direction is exhausted.
-func (c *car) afterReverse() Floor {
-    opposite := -c.direction
-    best := Floor(-1)
-    for _, f := range c.stopQueue {
-        switch opposite {
-        case Up:
-            if f > c.floor && (best == -1 || f < best) {
-                best = f
-            }
-        case Down:
-            if f < c.floor && (best == -1 || f > best) {
-                best = f
-            }
-        }
-    }
-    return best
-}
-```
-
-**Why is this logic in the car, not the dispatcher?**
-The car is the authority on its own route. If the dispatcher managed stop ordering, it would need to hold a lock on the car's queue while computing the next step — creating contention on every sensor event. The dispatcher just names a floor; the car decides where it fits.
-
----
-
-## Door State — Full Lifecycle
-
-The door state is embedded inside the car FSM, not separate. Here is the full door lifecycle from the moment a car arrives at a floor.
-
-```
-Car arrives at floor 5 (FloorArrived event)
-         │
-         ▼
-FSM transition: MovingUp → DoorOpening
-  Side effect: send OpenDoor command to door motor controller
-         │
-         ▼ (DoorsFullyOpen sensor event)
-FSM transition: DoorOpening → DoorOpen
-  Side effect:
-    - start dwell timer (e.g. 5 seconds)
-    - call HallDisplay.ShowArriving(floor 5, Up, carID)
-    - remove floor 5 from stopQueue
-         │
-    ┌────▼────────────────────────────────────────┐
-    │  Waiting in DoorOpen state                  │
-    │                                             │
-    │  ObstructionDetected? ──→ reset dwell timer │
-    │                           doorRetries++     │
-    │                           if retries>=max   │
-    │                             → Fault         │
-    │                                             │
-    │  AssignStop(5) arrives? ──→ reset dwell timer│
-    │  (passenger just boarded,   (hold door open │
-    │   pressed same floor)        one more cycle)│
-    └────┬────────────────────────────────────────┘
-         │ DwellTimerExpired
-         ▼
-FSM transition: DoorOpen → DoorClosing
-  Side effect: send CloseDoor command to door motor controller
-         │
-         ▼ (DoorsFullyClosed sensor event)
-FSM decision:
-    if nextStop() != -1  → MovingUp / MovingDown
-    if afterReverse() != -1 → change direction, MovingUp / MovingDown
-    else                 → Idle
-  Side effect: call HallDisplay.Clear(floor 5, Up)
-```
-
-**Why does `DoorState` appear in `CarSnapshot`?**
-
-The dispatcher uses it in two ways:
-
-1. **Avoid double-assigning a stationary car**: if a car is in `DoorOpen` at exactly the requested floor and direction, the dispatcher can assign it immediately — the car will hold its door open for one more dwell cycle rather than closing and reopening. Cost = 0.
-
-2. **Accurate ETA for the hall display**: a car in `DoorOpening` or `DoorOpen` is not moving. Its ETA calculation must add the remaining dwell time, not just floor distance.
-
----
-
-## Why Not a Simple Queue?
-
-This is the first question an interviewer will ask. The intuitive answer — "FIFO queue, send the car to each floor in order" — breaks badly.
-
-### FIFO Queue (Rejected)
-
-Calls arrive: floor 2↑, floor 9↑, floor 3↑, floor 8↑
-
-```
-Car starts at floor 1, processes in arrival order:
-
-  Floor:  1   2   3   4   5   6   7   8   9   10
-  Trip 1: ──►                                       (to floor 2)
-  Trip 2:             ────────────────────────────► (to floor 9)
-  Trip 3:         ◄───                              (to floor 3)
-  Trip 4:                             ────────────► (to floor 8)
-
-Total travel: 1 + 7 + 6 + 5 = 19 floors
-```
-
-The car zigzags. Passengers at floor 9 wait while the car backtracks to floor 3 first, even though it just passed floor 3 on the way up.
-
-### Nearest Car (Rejected as sole criterion)
-
-Always picks the physically closest car. Fails when the closest car is heading away at full speed.
-
-```
-Call at floor 6 going Up.
-  Car A: floor 7, moving Down. Distance = 1.
-  Car B: floor 3, moving Up toward floor 6. Distance = 3.
-
-Nearest-car picks Car A — it's only 1 floor away.
-But Car A has to travel to floor 1, reverse, then climb to 6.
-  Total extra travel ≈ 12 floors.
-Car B arrives in 3 floors.
-```
-
-### LOOK (Chosen)
-
-Cars sweep in one direction, serving all requests along the way, then reverse at the last pending request — like a disk read head.
-
-```
-Car at floor 2, moving Up. Stops queued: 4, 7, 9.
-New hall call arrives at floor 5 going Up.
-
-  Floor:  1   2   3   4   5   6   7   8   9   10
-          C→          ●       ●       ●
-                          ↑ new call inserted
-
-Sorted stop queue becomes: 4, 5, 7, 9
-Car visits: 2 → 4 → 5 → 7 → 9, then reverses.
-
-Travel: 7 floors.   FIFO would have been: 2→4→7→9→5 = 10 floors.
-```
-
-The LOOK invariant: **a car never skips a requested floor in its current direction**. This is enforced by the car's stop queue, not the dispatcher.
-
----
-
-## How Passengers Are Notified — Hall Display Flow
-
-When a passenger presses the Up button on floor 5, they need to know **which car to walk towards** and **how long to wait**. This is the `HallDisplay` subsystem.
-
-### Display Panels
-
-Each floor landing has one display panel per car bank. The panel shows:
-- Which car has been assigned (e.g., "Car C")
-- Estimated arrival (e.g., "~12 sec" or just a progress indicator)
-- Current floor + direction of the assigned car (e.g., "↑ floor 3")
-
-### Full Notification Flow
-
-```mermaid
-sequenceDiagram
-    participant P  as Passenger
-    participant HP as HallPanel (floor 5)
-    participant D  as Dispatcher
-    participant C  as Car C (winner)
-    participant HD as HallDisplay (floor 5)
-
-    P->>HP: presses Up button
-    HP->>D: HallCallPressed({floor:5, dir:Up, at:T})
-
-    D->>D: Snapshot() all cars
-    D->>D: score via CostFunction → Car C wins (cost=4 floors, ETA≈12s)
-
-    D->>C: AssignStop(floor 5)   [via channel]
-    D->>HD: ShowAssignment(floor:5, dir:Up, carID:C, eta:12)
-
-    Note over HD: Panel shows "Car C — 12 sec"
-
-    loop Car C moves upward
-        C-->>D: Snapshot pushed on heartbeat
-        D->>HD: ShowAssignment(floor:5, dir:Up, carID:C, eta:updated)
-    end
-
-    C->>C: FloorArrived(5) → DoorOpening → DoorOpen
-    C->>HD: ShowArriving(floor:5, dir:Up, carID:C)
-
-    Note over HD: Panel shows "Car C — Arriving ▶"
-
-    P->>C: boards Car C
-    C->>C: DwellTimerExpired → DoorClosing → DoorsFullyClosed
-    C->>HD: Clear(floor:5, dir:Up)
-
-    Note over HD: Panel clears
-```
-
-### ETA Calculation
-
-The ETA shown to the passenger is derived from the car's snapshot at assignment time:
-
-```go
-func estimateETA(snap CarSnapshot, targetFloor Floor) int {
-    floorsToTravel := cost(snap, HallCall{Floor: targetFloor}) // reuse LOOK cost
-    secsPerFloor   := 3  // tunable: typical elevator travel ~2-4 sec/floor
-    doorOverhead   := 0
-
-    // Add dwell time if car is currently stopped with doors open
-    if snap.Door == DoorOpen || snap.Door == DoorOpening {
-        doorOverhead = dwellSeconds
-    }
-
-    return floorsToTravel*secsPerFloor + doorOverhead
-}
-```
-
-ETAs are recalculated and pushed to the display on each car heartbeat (every ~1 second) so the countdown is live, not just the initial estimate.
-
----
-
-## Dispatcher ↔ Car: Full Communication Protocol
-
-The Dispatcher and each Car run in separate goroutines. All communication crosses this boundary through typed channels.
-
-### Command Types
-
-```go
-type commandKind int
-
-const (
-    cmdAssignStop commandKind = iota
-    cmdSetMode
-    cmdFireAlarm   // sent directly, bypasses normal queue ordering
-)
-
-type carCommand struct {
-    kind  commandKind
-    floor Floor    // for cmdAssignStop
-    mode  CarMode  // for cmdSetMode
-}
-```
-
-### Car's Internal Channel Setup
-
-```go
-type car struct {
-    id       CarID
-    cmdCh    chan carCommand  // dispatcher → car; buffered (size 32)
-    sensorCh chan SensorEvent // hardware adapter → car; buffered (size 64)
-
-    // mutable state — written only by this car's goroutine
-    mu          sync.RWMutex
-    floor       Floor
-    direction   Direction
-    door        DoorState
-    mode        CarMode
-    stopQueue   []Floor
-    doorRetries int
-    loadPct     int
-}
-```
-
-### AssignStop — Non-Blocking Send
-
-```go
-func (c *car) AssignStop(f Floor) error {
-    snap := c.Snapshot()
-    if snap.Mode != Normal {
-        return ErrCarUnavailable
-    }
-    select {
-    case c.cmdCh <- carCommand{kind: cmdAssignStop, floor: f}:
-        return nil
-    default:
-        // channel full: car is overwhelmed with pending commands
-        return ErrCapacityFull
-    }
-}
-```
-
-**Why non-blocking?** If the car's channel is full, the dispatcher must try the next best car — not stall every other dispatch decision waiting for this one car to drain. The `select { default: }` pattern makes this O(1).
-
-### SetMode — Also Non-Blocking, Except Fire
-
-```go
-func (c *car) SetMode(m CarMode) error {
-    if m == FireService {
-        // Fire alarm is safety-critical: block briefly to guarantee delivery.
-        // The channel is sized (32) so this almost never blocks in practice.
-        c.cmdCh <- carCommand{kind: cmdSetMode, mode: FireService}
-        return nil
-    }
-    select {
-    case c.cmdCh <- carCommand{kind: cmdSetMode, mode: m}:
-        return nil
-    default:
-        return ErrCarBusy
-    }
-}
-```
-
-### Car's Run Loop — Full Select
-
-```go
-func (c *car) run() {
-    for {
-        select {
-        case cmd := <-c.cmdCh:
-            c.handleCommand(cmd)
-
-        case ev := <-c.sensorCh:
-            c.handleSensor(ev)
-
-        case <-c.dwellTimer.C:
-            c.handleSensor(SensorEvent{Type: DwellTimerExpired, CarID: c.id})
-        }
-    }
-}
-
-func (c *car) handleCommand(cmd carCommand) {
-    switch cmd.kind {
-    case cmdAssignStop:
-        c.mu.Lock()
-        c.insertStop(cmd.floor)  // inserts in sorted order for current direction
-        if c.mode == Normal && c.direction == Idle {
-            c.startMoving()
-        }
-        c.mu.Unlock()
-
-    case cmdSetMode:
-        c.mu.Lock()
-        c.mode = cmd.mode
-        if cmd.mode == FireService {
-            c.stopQueue = []Floor{lobbyFloor}  // clear everything, go to lobby
-            c.startMoving()
-        }
-        c.mu.Unlock()
-    }
-}
-```
-
-### Snapshot — Read Under RWMutex
-
-```go
-func (c *car) Snapshot() CarSnapshot {
-    c.mu.RLock()
-    defer c.mu.RUnlock()
-    queue := make([]Floor, len(c.stopQueue))
-    copy(queue, c.stopQueue)
-    return CarSnapshot{
-        ID:          c.id,
-        Floor:       c.floor,
-        Direction:   c.direction,
-        Door:        c.door,
-        Mode:        c.mode,
-        StopQueue:   queue,
-        LoadPercent: c.loadPct,
-        At:          time.Now(),
-    }
-}
-```
-
-The `RWMutex` is held only for the duration of the copy — microseconds. The dispatcher's scoring loop runs entirely outside this lock.
-
----
-
 ## Entity and Communication Diagram
 
 ```mermaid
@@ -752,7 +206,6 @@ classDiagram
         +Snapshots() []CarSnapshot
         -assign(HallCall)
         -requeue(HallCall)
-        -updateDisplays()
     }
 
     class ElevatorCar {
@@ -764,18 +217,23 @@ classDiagram
     }
 
     class car {
+        -id CarID
         -cmdCh chan carCommand
         -sensorCh chan SensorEvent
         -mu sync.RWMutex
-        -state CarMode
         -floor Floor
-        -stopQueue []Floor
+        -direction Direction
         -door DoorState
+        -mode CarMode
+        -stopQueue []Floor
+        -doorRetries int
+        -loadPct int
         -run()
         -handleCommand(carCommand)
         -handleSensor(SensorEvent)
         -nextStop() Floor
         -afterReverse() Floor
+        -insertStop(Floor)
     }
 
     class HardwareAdapter {
@@ -809,67 +267,346 @@ classDiagram
         +Mode CarMode
         +StopQueue []Floor
         +LoadPercent int
+        +At time.Time
     }
 
-    Dispatcher --> ElevatorCar       : AssignStop / SetMode via channel
-    Dispatcher --> CarSnapshot       : scores (immutable reads)
-    Dispatcher --> CostFunction      : scores with
-    Dispatcher --> HallDisplay       : notifies on assignment + arrival
+    Dispatcher --> ElevatorCar    : AssignStop / SetMode [channel]
+    Dispatcher --> CostFunction   : scores with
+    Dispatcher --> HallDisplay    : ShowAssignment / Clear
+    Dispatcher ..> CarSnapshot    : reads (immutable)
     car        ..|> ElevatorCar
-    car        --> HardwareAdapter   : motor + door commands
-    car        --> HallDisplay       : ShowArriving on FloorArrived
+    car        --> HardwareAdapter : motor + door commands
+    car        --> HallDisplay    : ShowArriving on arrival
+    car        ..> CarSnapshot    : produces via Snapshot()
     LOOKCost   ..|> CostFunction
-    car        ..> CarSnapshot       : produces via Snapshot()
 ```
 
 ---
 
-## LOOK Cost Function — Visualised
+## What Is a Finite State Machine — and Why Use One?
 
-The cost function has four cases based on the car's current direction and the call's position.
+A **finite state machine (FSM)** has three properties:
+1. The system is in **exactly one state** at any moment.
+2. It moves between states only via **explicitly defined transitions**.
+3. Each transition is triggered by an **event**, optionally guarded by a **condition**, and may fire a **side effect**.
+
+**Why not boolean flags?**
+
+With three flags — `isMoving`, `doorOpen`, `isFault` — you have 2³ = 8 combinations, but only 3 are valid. The other 5 are illegal states your code must guard against in every caller.
 
 ```
-Legend: C = car   ● = call   ⊤ = last stop in current direction   ⊥ = first stop after reverse
+❌  Boolean flags (fragile)
+    isMoving = true, doorOpen = true   ← impossible, but nothing prevents it
+    if isMoving && !doorOpen { ... }   ← this guard is repeated everywhere
 
-──────────────────────────────────────────────────────────
+✓  FSM (safe)
+    State MovingUp has no door transitions defined
+    Illegal combinations cannot be represented — the FSM structure prevents them
+```
+
+The FSM is implemented as a goroutine with a `select` loop. Events arrive on two channels: commands from the Dispatcher, and hardware events from sensors. **No code outside the car's goroutine changes state directly.**
+
+---
+
+## Sensors — How Hardware Talks to Software
+
+Sensors are physical devices on the car and shaft. A `HardwareAdapter` translates raw electrical signals into typed `SensorEvent` values and pushes them onto the car's sensor channel. The car's FSM never reads hardware registers directly.
+
+### Sensor Map
+
+| Sensor | Location | Detects | Event emitted |
+|---|---|---|---|
+| Floor sensor | Shaft, at each floor | Car deck aligned with landing | `FloorArrived{floor}` |
+| Door-open sensor | Door frame | Doors fully open | `DoorsFullyOpen` |
+| Door-close sensor | Door frame | Doors fully closed | `DoorsFullyClosed` |
+| Light curtain | Door opening | Object blocking doorway | `ObstructionDetected` / `ObstructionCleared` |
+| Weight sensor | Car floor | Total passenger load | `WeightChanged{percent}` |
+| Emergency button | Car interior | Passenger pressed emergency | `EmergencyStop` |
+| Fault relay | Motor / electronics | Hardware fault | `FaultDetected{code}` |
+
+### SensorEvent
+
+```go
+type SensorEventType int
+
+const (
+    FloorArrived SensorEventType = iota
+    DoorsFullyOpen
+    DoorsFullyClosed
+    ObstructionDetected
+    ObstructionCleared
+    WeightChanged
+    EmergencyStop
+    FaultDetected
+    DwellTimerExpired  // fired by a software timer, not a physical sensor
+)
+
+type SensorEvent struct {
+    Type      SensorEventType
+    CarID     CarID
+    Floor     Floor   // set for FloorArrived
+    Weight    int     // set for WeightChanged (0–100 percent of capacity)
+    FaultCode string  // set for FaultDetected
+    At        time.Time
+}
+```
+
+The `HardwareAdapter` is an interface. In production it wraps real PLC I/O. In tests, synthetic `SensorEvent` values are pushed directly onto `sensorCh` — no hardware required.
+
+---
+
+## Car FSM — Full State Diagram
+
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+
+    Idle        --> MovingUp    : AssignStop(f > currentFloor)
+    Idle        --> MovingDown  : AssignStop(f < currentFloor)
+    Idle        --> Maintenance : SetMode(Maintenance)
+    Idle        --> FireService : FireAlarm
+
+    MovingUp    --> DoorOpening : FloorArrived(f) && f ∈ stopQueue
+    MovingUp    --> MovingUp    : FloorArrived(f) && f ∉ stopQueue
+    MovingUp    --> MovingDown  : queueUpExhausted && stopsBelow
+    MovingUp    --> Idle        : queueExhausted
+    MovingUp    --> Fault       : FaultDetected
+    MovingUp    --> FireService : FireAlarm
+
+    MovingDown  --> DoorOpening : FloorArrived(f) && f ∈ stopQueue
+    MovingDown  --> MovingDown  : FloorArrived(f) && f ∉ stopQueue
+    MovingDown  --> MovingUp    : queueDownExhausted && stopsAbove
+    MovingDown  --> Idle        : queueExhausted
+    MovingDown  --> Fault       : FaultDetected
+    MovingDown  --> FireService : FireAlarm
+
+    DoorOpening --> DoorOpen    : DoorsFullyOpen
+    DoorOpen    --> DoorClosing : DwellTimerExpired
+    DoorOpen    --> DoorOpen    : ObstructionDetected [retries < max] / resetTimer++
+    DoorOpen    --> Fault       : ObstructionDetected [retries >= max]
+    DoorOpen    --> Fault       : FaultDetected
+    DoorClosing --> MovingUp    : DoorsFullyClosed && nextStopAbove
+    DoorClosing --> MovingDown  : DoorsFullyClosed && nextStopBelow
+    DoorClosing --> Idle        : DoorsFullyClosed && queueEmpty
+
+    Maintenance --> Idle        : SetMode(Normal)
+
+    FireService --> DoorOpening : FloorArrived(lobby)
+    DoorOpening --> DoorOpen    : DoorsFullyOpen [FireService / hold indefinitely]
+
+    Fault       --> Idle        : TechnicianReset
+```
+
+### The LOOK Invariant: Stop Queue Logic
+
+The car keeps an unordered set of pending floors. `nextStop()` always finds the correct next floor relative to the current position and direction — no pre-sorting required. `insertStop` deduplicates.
+
+```go
+// insertStop adds f to the pending queue. No-op if already scheduled.
+func (c *car) insertStop(f Floor) {
+    for _, existing := range c.stopQueue {
+        if existing == f {
+            return
+        }
+    }
+    c.stopQueue = append(c.stopQueue, f)
+}
+
+// nextStop returns the nearest floor to visit in the current direction.
+// Returns -1 if no stops remain in this direction.
+func (c *car) nextStop() Floor {
+    best := Floor(-1)
+    for _, f := range c.stopQueue {
+        switch c.direction {
+        case Up:
+            if f > c.floor && (best == -1 || f < best) {
+                best = f
+            }
+        case Down:
+            if f < c.floor && (best == -1 || f > best) {
+                best = f
+            }
+        }
+    }
+    return best
+}
+
+// afterReverse returns the first stop in the opposite direction,
+// used when the current direction is exhausted.
+func (c *car) afterReverse() Floor {
+    opposite := -c.direction
+    best := Floor(-1)
+    for _, f := range c.stopQueue {
+        switch opposite {
+        case Up:
+            if f > c.floor && (best == -1 || f < best) {
+                best = f
+            }
+        case Down:
+            if f < c.floor && (best == -1 || f > best) {
+                best = f
+            }
+        }
+    }
+    return best
+}
+```
+
+**Why is this logic in the car, not the dispatcher?**
+The car is the only entity with up-to-the-microsecond position. If the dispatcher controlled stop order, its computed route would be stale by the time the command arrived. The dispatcher names a floor; the car decides where it fits.
+
+---
+
+## Door State — Full Lifecycle
+
+The door state is embedded in the car FSM, not a separate machine. Here is the full lifecycle from the moment a car arrives at a floor.
+
+```
+FloorArrived(5)
+    │
+    ▼  [f ∈ stopQueue]
+FSM: MovingUp → DoorOpening
+  action: send OpenDoor to HardwareAdapter
+    │
+    ▼  DoorsFullyOpen
+FSM: DoorOpening → DoorOpen
+  actions:
+    · start dwell timer (e.g. 5 s)
+    · removeStop(5)
+    · HallDisplay.ShowArriving(floor=5, dir=Up, carID)
+    │
+    ├── ObstructionDetected ──→ reset dwell timer; doorRetries++
+    │                           if doorRetries >= max → Fault
+    │
+    ├── AssignStop(5) received ─→ reset dwell timer   (hold open one more cycle;
+    │                                                   avoids close/reopen)
+    │
+    └── DwellTimerExpired
+           │
+           ▼
+FSM: DoorOpen → DoorClosing
+  action: send CloseDoor to HardwareAdapter
+           │
+           ▼  DoorsFullyClosed
+FSM decision:
+    nextStop()    != -1  →  MovingUp / MovingDown   (continue in same direction)
+    afterReverse() != -1 →  flip direction, MovingUp / MovingDown
+    else                 →  Idle
+  action: HallDisplay.Clear(floor=5, dir=Up)
+```
+
+**Why does `DoorState` appear in `CarSnapshot`?**
+
+The Dispatcher uses it two ways:
+
+1. **Zero-cost same-floor assignment.** If a car is in `DoorOpen` at the called floor and direction, assigning it costs 0 — the car resets its dwell timer rather than closing and reopening.
+
+2. **Accurate ETA.** A car in `DoorOpening` or `DoorOpen` is stationary. Its ETA must include remaining dwell time, not just floor distance.
+
+---
+
+## Why Not a Simple Queue?
+
+### FIFO (Rejected)
+
+Calls arrive in order: floor 2↑, floor 9↑, floor 3↑, floor 8↑.
+
+```
+Car starts at floor 1, serves in arrival order:
+
+  Floor:  1   2   3   4   5   6   7   8   9   10
+  Trip 1: ──►                                        to 2
+  Trip 2:             ─────────────────────────────► to 9
+  Trip 3:         ◄───                               to 3
+  Trip 4:                              ────────────► to 8
+
+Total travel: 1 + 7 + 6 + 5 = 19 floors
+```
+
+The car zigzags. Passengers at floor 9 wait while the car backtracks to floor 3 — even though it just passed floor 3 on the way up.
+
+### Nearest Car (Rejected as sole criterion)
+
+```
+Call at floor 6 going Up.
+  Car A: floor 7, moving Down.  Physical distance = 1  ← nearest
+  Car B: floor 3, moving Up.    Physical distance = 3
+
+Nearest-Car picks Car A.
+Car A must travel: 7 → 1 (bottom) → 6  =  12 extra floors.
+Car B arrives in 3 floors.
+```
+
+Physical proximity ignores direction. A car heading away is always more expensive than it appears.
+
+### LOOK (Chosen)
+
+Cars sweep in one direction, stopping at every pending request along the way, then reverse at the last pending request — exactly like a disk read head.
+
+```
+Car at floor 2, moving Up.  Stops queued: 4, 7, 9.
+New hall call arrives: floor 5, going Up.
+
+  Floor:  1   2   3   4   5   6   7   8   9   10
+          C→          ●       ●       ●
+                          ↑ floor 5 inserted
+
+stopQueue is now {4, 5, 7, 9}  (unordered set; nextStop() picks 4 next)
+Car visits: 2 → 4 → 5 → 7 → 9, then reverses.
+
+Travel: 7 floors.  FIFO for same calls: 10 floors.
+```
+
+**LOOK invariant: a car never skips a pending floor in its current direction.** This is guaranteed by `nextStop()` — not by the Dispatcher.
+
+---
+
+## LOOK Cost Function — All Four Cases
+
+The Dispatcher uses `CostFunction.Cost()` to score every available car. The unit is floors of travel (a proxy for seconds).
+
+```
+Legend:  C = car position   ● = requested floor
+         ⊤ = last stop in current direction (reversal point)
+         → moving up   ← moving down
+
+────────────────────────────────────────────────────────────
 Case 1  Car IDLE
-──────────────────────────────────────────────────────────
+────────────────────────────────────────────────────────────
   1   2   3   4   5   6   7   8   9   10
           C               ●
 
   cost = |call − car| = |7 − 3| = 4
 
-──────────────────────────────────────────────────────────
-Case 2  Car MOVING UP, call ABOVE in same direction  (best case)
-──────────────────────────────────────────────────────────
+────────────────────────────────────────────────────────────
+Case 2  Car MOVING UP, call is ABOVE in the SAME direction   ← best case
+────────────────────────────────────────────────────────────
   1   2   3   4   5   6   7   8   9   10
           C→              ●↑
 
-  Car will pass by naturally.
+  Car passes by naturally.
   cost = call − car = 7 − 3 = 4
 
-──────────────────────────────────────────────────────────
-Case 3  Car MOVING UP, call BELOW (or going Down)
-──────────────────────────────────────────────────────────
+────────────────────────────────────────────────────────────
+Case 3  Car MOVING UP, call is BELOW (or going Down)
+────────────────────────────────────────────────────────────
   1   2   3   4   5   6   7   8   9   10
       ●↓      C→                  ⊤
 
-  Car must reach its top stop (9), reverse, then come back.
+  Car must reach top stop (9), reverse, then return.
   cost = (top − car) + (top − call)
-       = (9 − 3)     + (9 − 2)
-       = 6 + 7 = 13
+       = (9 − 3)     + (9 − 2)    = 13
 
-──────────────────────────────────────────────────────────
-Case 4  Car MOVING DOWN, call ABOVE (or going Up)
-──────────────────────────────────────────────────────────
+────────────────────────────────────────────────────────────
+Case 4  Car MOVING DOWN, call is ABOVE (or going Up)
+────────────────────────────────────────────────────────────
   1   2   3   4   5   6   7   8   9   10
-  ⊥           C←              ●↑
+  ⊤           C←              ●↑
 
-  Car must reach its bottom stop (1), reverse, then climb.
+  Car must reach bottom stop (1), reverse, then climb.
   cost = (car − bottom) + (call − bottom)
-       = (4 − 1)        + (7 − 1)
-       = 3 + 6 = 9
-──────────────────────────────────────────────────────────
+       = (4 − 1)        + (7 − 1)          = 9
+────────────────────────────────────────────────────────────
 ```
 
 ```go
@@ -880,115 +617,331 @@ func (l LOOKCost) Cost(snap CarSnapshot, call HallCall) int {
     pos, req := int(snap.Floor), int(call.Floor)
 
     switch snap.Direction {
-    case Idle:
-        return abs(pos - req)                               // case 1
+    case None: // Idle
+        return abs(pos - req)
+
     case Up:
         if call.Direction == Up && req >= pos {
-            return req - pos                                // case 2
+            return req - pos                          // case 2
         }
         top := int(maxStop(snap.StopQueue))
-        return (top - pos) + (top - req)                   // case 3
+        return (top - pos) + (top - req)             // case 3
+
     case Down:
         if call.Direction == Down && req <= pos {
-            return pos - req                                // case 2 mirror
+            return pos - req                          // case 2 mirror
         }
         bottom := int(minStop(snap.StopQueue))
-        return (pos - bottom) + (req - bottom)             // case 4
+        return (pos - bottom) + (req - bottom)        // case 4
     }
     return math.MaxInt
 }
 ```
+
+**Tie-breaking:** same cost → prefer the car with lower `LoadPercent`, then lower `CarID` for determinism.
+
+---
+
+## Dispatcher ↔ Car: Full Communication Protocol
+
+The Dispatcher and each car run in **separate goroutines**. All cross-goroutine communication uses typed channels — no shared memory, no direct state mutation from the Dispatcher.
+
+### Command Type
+
+```go
+type commandKind int
+
+const (
+    cmdAssignStop commandKind = iota
+    cmdSetMode
+)
+
+type carCommand struct {
+    kind  commandKind
+    floor Floor    // for cmdAssignStop
+    mode  CarMode  // for cmdSetMode
+}
+```
+
+### Car's Internal Structure
+
+```go
+type car struct {
+    id       CarID
+    cmdCh    chan carCommand  // Dispatcher → car;         buffered, capacity 32
+    sensorCh chan SensorEvent // HardwareAdapter → car;   buffered, capacity 64
+
+    // All fields below are owned by the car's goroutine.
+    // Reads from other goroutines go through Snapshot() under mu.RLock.
+    mu          sync.RWMutex
+    floor       Floor
+    direction   Direction
+    door        DoorState
+    mode        CarMode
+    stopQueue   []Floor
+    doorRetries int
+    loadPct     int
+    dwellTimer  *time.Timer
+}
+```
+
+### AssignStop — Non-Blocking Send
+
+```go
+func (c *car) AssignStop(f Floor) error {
+    if c.Snapshot().Mode != Normal {
+        return ErrCarUnavailable
+    }
+    select {
+    case c.cmdCh <- carCommand{kind: cmdAssignStop, floor: f}:
+        return nil
+    default:
+        return ErrCapacityFull  // channel full; Dispatcher tries next best car
+    }
+}
+```
+
+`select { default: }` makes this O(1) and never blocks the Dispatcher's assignment loop. If the channel is full, the Dispatcher immediately moves to the next candidate.
+
+### SetMode — Non-Blocking Except for Fire Service
+
+```go
+func (c *car) SetMode(m CarMode) error {
+    if m == FireService {
+        // Safety-critical: block until delivered.
+        // Channel capacity (32) means this rarely waits in practice.
+        c.cmdCh <- carCommand{kind: cmdSetMode, mode: FireService}
+        return nil
+    }
+    select {
+    case c.cmdCh <- carCommand{kind: cmdSetMode, mode: m}:
+        return nil
+    default:
+        return ErrCarBusy
+    }
+}
+```
+
+### Car's Run Loop
+
+```go
+func (c *car) run() {
+    for {
+        select {
+        case cmd := <-c.cmdCh:
+            c.handleCommand(cmd)
+        case ev := <-c.sensorCh:
+            c.handleSensor(ev)
+        case <-c.dwellTimer.C:
+            c.handleSensor(SensorEvent{Type: DwellTimerExpired, CarID: c.id})
+        }
+    }
+}
+```
+
+### handleCommand — Mutating State Under Lock
+
+```go
+func (c *car) handleCommand(cmd carCommand) {
+    switch cmd.kind {
+    case cmdAssignStop:
+        c.mu.Lock()
+        c.insertStop(cmd.floor)
+        wasIdle := c.direction == None
+        c.mu.Unlock()
+        // Side effects outside the lock: avoids holding lock during I/O
+        if wasIdle {
+            c.startMoving() // sends motor command to HardwareAdapter
+        }
+
+    case cmdSetMode:
+        c.mu.Lock()
+        c.mode = cmd.mode
+        if cmd.mode == FireService {
+            c.stopQueue = []Floor{lobbyFloor}
+        }
+        c.mu.Unlock()
+        if cmd.mode == FireService {
+            c.startMoving()
+        }
+    }
+}
+```
+
+> **Why lock at all if the car goroutine is the sole writer?**
+> `Snapshot()` is called concurrently by the Dispatcher goroutine. It acquires `mu.RLock()`. The car goroutine must acquire `mu.Lock()` before mutating any field that `Snapshot()` reads — otherwise those reads race. The lock scope is intentionally narrow (state mutation only; side effects run outside it).
+
+### Snapshot — Consistent Read Under RWMutex
+
+```go
+func (c *car) Snapshot() CarSnapshot {
+    c.mu.RLock()
+    defer c.mu.RUnlock()
+    queue := make([]Floor, len(c.stopQueue))
+    copy(queue, c.stopQueue)
+    return CarSnapshot{
+        ID:          c.id,
+        Floor:       c.floor,
+        Direction:   c.direction,
+        Door:        c.door,
+        Mode:        c.mode,
+        StopQueue:   queue,
+        LoadPercent: c.loadPct,
+        At:          time.Now(),
+    }
+}
+```
+
+The `RWMutex` is held only for the memory copy — microseconds. The Dispatcher's scoring loop runs entirely outside this lock.
+
+---
+
+## How Passengers Are Notified — Hall Display Flow
+
+When a passenger presses the Up button on floor 5, they need to know **which car to walk toward** and **how long to wait**.
+
+### What the Display Shows
+
+Each floor landing has one display panel per car bank:
+- Assigned car: `"Car C"`
+- Live ETA countdown: `"12 sec"` → `"9 sec"` → `"Arriving"`
+- Car's current floor and direction: `"↑ floor 3"`
+
+### Full Notification Sequence
+
+```mermaid
+sequenceDiagram
+    participant P  as Passenger
+    participant HP as HallPanel (floor 5)
+    participant D  as Dispatcher
+    participant C  as Car C
+    participant HD as HallDisplay (floor 5)
+
+    P->>HP: presses Up button
+    HP->>D: HallCallPressed({floor:5, dir:Up})
+
+    D->>D: Snapshot() all cars
+    D->>D: LOOKCost scores each → Car C wins (cost=4, ETA=12s)
+
+    D->>C: AssignStop(5)  [channel send, non-blocking]
+    D->>HD: ShowAssignment(floor=5, dir=Up, carID=C, eta=12)
+    Note over HD: "Car C — 12 sec"
+
+    loop every ~1 s while Car C moves
+        D->>D: Snapshot(Car C) → recompute ETA
+        D->>HD: ShowAssignment(floor=5, dir=Up, carID=C, eta=updated)
+    end
+
+    C->>C: FloorArrived(5) → DoorOpening → DoorOpen
+    C->>HD: ShowArriving(floor=5, dir=Up, carID=C)
+    Note over HD: "Car C — Arriving ▶"
+
+    P->>C: boards
+    C->>C: DwellTimerExpired → DoorClosing → DoorsFullyClosed
+    C->>HD: Clear(floor=5, dir=Up)
+    Note over HD: panel clears
+```
+
+### ETA Calculation
+
+```go
+func estimateETA(snap CarSnapshot, call HallCall) int {
+    floors       := costFn.Cost(snap, call)   // reuse LOOK cost; unit = floors
+    secsPerFloor := 3                         // tunable: typical travel ~2–4 s/floor
+    doorOverhead := 0
+    if snap.Door == DoorOpen || snap.Door == DoorOpening {
+        doorOverhead = dwellSeconds           // car is stationary; add remaining dwell
+    }
+    return floors*secsPerFloor + doorOverhead
+}
+```
+
+ETAs are refreshed on each Dispatcher heartbeat (~1 s) so the display shows a live countdown, not a stale estimate.
 
 ---
 
 ## Concurrency Model
 
 ```
-┌──────────────────────────────────────────────────────────┐
-│ HallCall arrives                                         │
-│        ↓                                                 │
-│  Dispatcher goroutine                                    │
-│    1. Snapshot() each car  ← RWMutex held ~microseconds  │
-│    2. Score snapshots      ← pure function, no locks     │
-│    3. AssignStop(winner)   ← non-blocking channel send   │
-│    4. Update HallDisplay   ← ShowAssignment(eta)         │
-└───────────────────────────────┬──────────────────────────┘
-                                │ buffered channel (size 32)
-          ┌─────────────────────▼────────────────────────────┐
-          │  Car goroutine  (sole writer of CarState)         │
-          │    select {                                       │
-          │      case cmd  := <-cmdCh    → handleCommand      │
-          │      case ev   := <-sensorCh → handleSensor/FSM   │
-          │      case      := <-dwellTimer.C → close doors    │
-          │    }                                              │
-          └──────────────────────────────────────────────────┘
+  Dispatcher goroutine
+  ┌──────────────────────────────────────────────────────────┐
+  │  HallCallPressed(call)                                   │
+  │    1. Snapshot() each car   ← mu.RLock held ~1 µs       │
+  │    2. CostFn.Cost() each    ← pure fn; zero locks       │
+  │    3. AssignStop(winner)    ← non-blocking channel send  │
+  │    4. HallDisplay.ShowAssignment(eta)                    │
+  └─────────────────────────────────┬────────────────────────┘
+                                    │  chan carCommand (cap 32)
+           ┌────────────────────────▼──────────────────────────┐
+           │  Car goroutine  (sole writer of all car state)     │
+           │  select {                                          │
+           │    case cmd := <-cmdCh    → handleCommand(cmd)     │
+           │    case ev  := <-sensorCh → handleSensor(ev) / FSM │
+           │    case     := <-dwellTimer.C → close doors        │
+           │  }                                                 │
+           └───────────────────────────────────────────────────┘
 ```
 
-**Why not a global lock?**
+**Why not a single global mutex?**
 
 ```
-❌  Global mutex:
-    - Every sensor event (10/sec × 8 cars = 80/sec) waits for the lock
-    - Slow scoring (ML model) holds the lock for milliseconds → cars miss sensor events
-    - Deadlock risk if a car callback reads dispatcher state while lock is held
+❌  Global mutex
+    · Every sensor event (8 cars × 10 events/s = 80/s) contends for the lock
+    · A slow scorer (e.g. ML model) holds the lock for milliseconds → cars miss sensor events
+    · Deadlock risk if a car callback tries to read Dispatcher state while the lock is held
 
-✓  Snapshot + channel:
-    - RWMutex held only for a memory copy (~1 µs)
-    - Scoring is pure computation with zero locks held
-    - AssignStop is a non-blocking send — dispatcher never stalls
-    - Each car's goroutine is the sole writer; no cross-car contention
+✓  Snapshot + channel
+    · mu.RLock held only for a slice copy (~1 µs)
+    · Scoring is pure computation — zero locks held
+    · AssignStop is a non-blocking send — Dispatcher never stalls
+    · No cross-car contention: each car's goroutine is its sole writer
 ```
 
 ---
 
 ## Key Design Decisions and Rejected Alternatives
 
-### 1. Snapshot isolation — dispatcher reads copies, not live state
+### 1. Dispatcher reads snapshots, not live state
 
-**Chosen:** `Snapshot()` copies under `RWMutex`. Dispatcher scores a stable, consistent view.
+**Chosen:** `Snapshot()` copies state under `mu.RLock`. Dispatcher scores a stable, consistent view.
 
-**Rejected: Pass a pointer to live `CarState`.**
-Data race. Even with a lock, the dispatcher would hold it across the entire scoring loop, blocking all car goroutines.
+**Rejected: Pointer to live `CarState`.** Data race. Even with a lock, the Dispatcher would hold it across the entire scoring loop, blocking all car goroutines.
 
-**Rejected: Car pushes state to dispatcher on every change.**
-Dispatcher would need a continuously-updated cache. Under high sensor frequency, the cache is stale by scoring time. Same problem, more code.
+**Rejected: Car pushes state on every change.** Dispatcher needs a continuously-updated cache that is stale by scoring time anyway. Same problem, more code.
 
 ---
 
-### 2. Car owns stop queue ordering
+### 2. Car owns stop-queue ordering
 
-**Chosen:** When `AssignStop(f)` arrives, the car inserts `f` sorted by current direction.
+**Chosen:** `AssignStop` delivers a floor; `insertStop` deduplicates; `nextStop` picks the right next floor at runtime.
 
-**Rejected: Dispatcher sends a fully-ordered route.**
-The dispatcher's computed order is stale the moment the car moves. The car is the only one with real-time position knowledge.
+**Rejected: Dispatcher sends an ordered route.** Stale the moment the car moves one floor. The car is the only entity with real-time position.
 
 ---
 
-### 3. Fire service bypasses the dispatcher
+### 3. Fire service bypasses the Dispatcher
 
-**Chosen:** `FireAlarm` is sent directly to each car's `cmdCh`. Dispatcher suspends new assignments.
+**Chosen:** `SetMode(FireService)` is sent directly to each car's `cmdCh` (blocking send for guaranteed delivery). The Dispatcher suspends new assignments.
 
-**Rejected: Route fire alarm through dispatcher.**
-A dispatcher bug, overload, or restart delays a life-safety command. Fewer hops = fewer failure points on the safety path.
+**Rejected: Route fire alarm through Dispatcher.** A Dispatcher bug, overload, or mid-restart delays a life-safety command. Fewer hops = fewer failure points.
 
 ---
 
 ### 4. Re-queue failed hall calls with original timestamp
 
-**Chosen:** On car fault, unserved calls are re-inserted with their original `At` timestamp.
+**Chosen:** On car fault, unserved calls are re-inserted with their original `At` timestamp so they retain accumulated wait-time priority.
 
 **Rejected: Drop the call.** Passenger waits indefinitely with no feedback.
 
-**Rejected: Re-queue with current timestamp.** Resets wait priority; the call gets perpetually deprioritised under load — effectively dropped.
+**Rejected: Re-queue with current timestamp.** Resets wait priority; under sustained load the call is perpetually deprioritised — effectively dropped.
 
 ---
 
-### 5. `CostFunction` as an injectable strategy
+### 5. CostFunction as an injectable Strategy
 
-**Chosen:** `CostFunction` interface injected into the Dispatcher.
+**Chosen:** Interface injected into Dispatcher. Swap LOOK for Destination Dispatch or a learned model without touching the assignment loop.
 
-**Rejected: Hardcode LOOK in the dispatcher.**
-Cannot test the assignment loop independent of the scoring logic. Cannot A/B test algorithms in production without a code change.
+**Rejected: Hardcode LOOK.** Cannot test the assignment loop independent of the scoring logic. Cannot A/B test algorithms in production.
 
 ---
 
@@ -996,26 +949,26 @@ Cannot test the assignment loop independent of the scoring logic. Cannot A/B tes
 
 | Scenario | Handling |
 |---|---|
-| Two goroutines call `AssignStop` on the same car simultaneously | `cmdCh` is a channel; the car goroutine processes commands serially. Both floors are added in order. No race. |
-| Car reaches weight limit | Car sets `loadPct = 100`. Dispatcher's `CostFunction` returns `math.MaxInt` for that car. Next best car is assigned. |
-| All cars Fault or Maintenance | `assign` finds no eligible car. Call enters retry queue with exponential backoff. After max-wait threshold, ops alert fires. |
-| Passenger holds door open | Each obstruction resets dwell timer, increments `doorRetries`. After `maxDoorRetries`, car transitions to `Fault`. |
-| Car assigned a stop it already passed | `nextStop()` returns -1 for that floor in current direction. Stop is deferred to the reverse pass. Correct by LOOK design. |
-| Dispatcher restarts mid-flight | On startup, `Snapshot()` polled from every car to rebuild dispatcher state. Pending hall calls replayed from a write-ahead log. In-transit cars proceed undisturbed. |
-| New call at a floor where a car is already stopped | Car is in `DoorOpen`. Dispatcher sees `snap.Door == DoorOpen && snap.Floor == call.Floor` → cost = 0. Assigns this car; car resets dwell timer rather than closing and reopening. |
-| Car in `DoorClosing` when new stop assigned | Car inserts stop into queue. `DoorsFullyClosed` event arrives → car checks `nextStop()` → proceeds to new stop. |
+| Two goroutines call `AssignStop` on the same car simultaneously | Both sends land on `cmdCh`; the car goroutine processes them serially. Both floors are inserted. No race. |
+| Car reaches weight limit | `WeightChanged` event sets `loadPct = 100`. Dispatcher's `CostFn` returns `math.MaxInt`. Next best car is assigned instead. |
+| All cars in Fault or Maintenance | `assign` finds no eligible car. Call enters a retry queue with exponential backoff (2 s, 4 s, 8 s…). After a max-wait threshold, an ops alert fires. |
+| Passenger holds door open repeatedly | Each `ObstructionDetected` resets the dwell timer and increments `doorRetries`. After `maxDoorRetries`, car transitions to `Fault`, holds doors open, and fires a maintenance alert. |
+| Car assigned a stop it already passed | `nextStop()` returns -1 for that floor in the current direction. Stop is deferred to the reverse pass. Correct by LOOK design. |
+| Dispatcher restarts mid-flight | On startup, `Snapshot()` is polled from every car to rebuild fleet state. Pending hall calls are replayed from a write-ahead log. In-transit cars are left undisturbed. |
+| New call at a floor where a car is already stopped | `snap.Door == DoorOpen && snap.Floor == call.Floor` → cost = 0. Car is assigned; it resets its dwell timer, avoiding a close/reopen cycle. |
+| Car in `DoorClosing` when a new stop arrives | Stop is inserted into the queue via `handleCommand`. On `DoorsFullyClosed`, `nextStop()` finds it and the car proceeds. No lost assignment. |
 
 ---
 
 ## Extension Points
 
-| Extension | Change required |
+| Extension | What changes |
 |---|---|
-| **Destination Dispatch** | Replace `HallCall{Floor, Direction}` with `HallCall{Origin, Destination}`. Cost function gains a second term. Car stop queue tracks (floor, passenger-group) pairs. FSM unchanged. |
-| **Express / zone elevators** | Add `FloorRange [min, max]` to car config. `CostFunction` returns `math.MaxInt` for out-of-range calls. No dispatcher logic changes. |
-| **VIP / freight priority** | Add `Priority` to `HallCall`. Weighted cost function multiplies base cost by a priority factor. |
-| **Predictive idle parking** | Inject `IdlePositioner` into the Dispatcher. Called on `Idle` transition. Default: stay put. Smart: move to highest-probability next-call floor for this time of day. |
-| **Observability** | Wrap `Dispatcher` and `ElevatorCar` with decorators that emit metrics. No core logic changes. |
+| **Destination Dispatch** | Replace `HallCall{Floor, Direction}` with `HallCall{Origin, Destination}`. Cost function gains a second term (pick-up to drop-off). Car stop queue tracks (floor, group) pairs. FSM is unchanged. |
+| **Express / zone elevators** | Add `FloorRange [min, max]` to car config. `CostFn` returns `math.MaxInt` for out-of-range calls. No Dispatcher logic changes. |
+| **VIP / freight priority** | Add `Priority` to `HallCall`. Weighted cost multiplies base score by a priority factor — high-priority calls always win ties. |
+| **Predictive idle parking** | Inject an `IdlePositioner` into the Dispatcher, called when a car transitions to Idle. Default: stay put. Smart: move to the floor with the highest next-call probability for this time of day. |
+| **Observability** | Wrap `Dispatcher` and `ElevatorCar` with metric-emitting decorators. Core logic is untouched. |
 
 ---
 
@@ -1023,29 +976,35 @@ Cannot test the assignment loop independent of the scoring logic. Cannot A/B tes
 
 ```
 HallCall / CarRequest
-        ↓
+        │
+        ▼
    Dispatcher  (Façade + Strategy)
-     - scores via injectable CostFunction      ← Strategy
-     - reads only immutable CarSnapshots       ← Snapshot / Value Object
-     - sends typed commands via channel        ← Command + Actor boundary
-     - notifies HallDisplay on assignment      ← Observer output
-        ↓
+     · injectable CostFunction        Strategy pattern
+     · reads only CarSnapshots        Snapshot / Value Object
+     · channel-based commands         Command + Actor boundary
+     · drives HallDisplay             Observer output
+        │
+        ▼
    ElevatorCar  (State Machine + Actor)
-     - single goroutine owns all state writes  ← Actor model
-     - FSM enforces legal state transitions    ← State pattern
-     - sensor events drive FSM via channel     ← Command input
-     - LOOK invariant lives in nextStop()
-     - fire alarm bypasses dispatcher          ← safety invariant
-        ↓
+     · single goroutine owns all writes   Actor model
+     · FSM enforces legal transitions     State pattern
+     · nextStop() enforces LOOK           direction invariant
+     · fire alarm blocks until delivered  safety invariant
+        │
+        ▼
    HardwareAdapter  (injectable interface)
-     - Motor, Door, Sensors
-     - real adapter in production; in-memory fake in tests
+     · motor commands, door commands, sensor subscription
+     · real PLC adapter in production; in-memory fake in tests
+        │
+        ▼
+   HallDisplay  (injectable interface)
+     · ShowAssignment → ShowArriving → Clear lifecycle per call
 ```
 
-**Five invariants to state explicitly in the interview:**
+**Five invariants — state these explicitly in the interview:**
 
-1. `CarState` is written by exactly one goroutine per car.
-2. The Dispatcher scores only immutable snapshots — never live mutable state.
-3. `AssignStop` is non-blocking (buffered channel + `select default`).
-4. Fire service bypasses the Dispatcher — fewest possible failure points on the safety path.
+1. `CarState` is written by exactly one goroutine per car. Readers go through `Snapshot()`.
+2. The Dispatcher scores only immutable snapshots — never live state.
+3. `AssignStop` is always non-blocking (`select { default: }`).
+4. Fire service uses a blocking send — guaranteed delivery without routing through the Dispatcher.
 5. Hall calls are never silently dropped — re-queued with original timestamp on car failure.
