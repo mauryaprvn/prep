@@ -148,6 +148,18 @@ classDiagram
     Algorithm --> Clock
 ```
 
+The diagram below is a static rendering for PDF export. It shows the same structure with concrete implementation examples for each interface slot.
+
+![Class Design — Strategy Pattern](assets/rate-limiter/06-class-design.svg)
+
+Key design points visible in the diagram:
+
+- `RateLimiter` owns only `Check`. Rule evaluation, descriptor construction, and aggregation are separate collaborators, not inlined methods.
+- `Algorithm` is a strategy interface. `TokenBucketLimiter`, `SlidingWindowLimiter`, and `FixedWindowLimiter` are interchangeable implementations with no shared state between them.
+- `StateStore` hides whether the backend is Redis or `sync.Map`. Algorithm code never calls `EVAL` directly; it calls a typed store method that enforces atomicity at the boundary.
+- `NoopLimiter` always returns allowed. Use it in tests and local dev to remove the limiter from the equation without changing any call site.
+- `PolicyResolver` reads the active limit for an identity and tier. It is the only component that talks to a config store or database; algorithm code is policy-agnostic.
+
 ## Internal Interfaces
 
 ```go
@@ -346,6 +358,10 @@ Invariant:
 0 <= tokens <= capacity
 ```
 
+![Token Bucket — mechanics](assets/rate-limiter/03-token-bucket.svg)
+
+The diagram makes the two state fields concrete: `tokens` (current fill level) and `last_refill_ts` (when tokens were last added). On each request, elapsed time since `last_refill_ts` determines how many tokens to add before checking whether `cost` tokens are available. The entire read-refill-consume-write cycle runs inside one Lua script so no two concurrent requests can both see the same pre-consume count.
+
 Go-style in-memory implementation:
 
 ```go
@@ -505,6 +521,10 @@ limit = 100/minute
 = 200 requests in roughly 1 second
 ```
 
+![Fixed Window — Boundary Burst Problem](assets/rate-limiter/01-fixed-window.svg)
+
+Both windows count to 100 independently. An attacker who knows the window boundary can reliably double the effective rate limit in a two-second window. The diagram also highlights that each window counter sits in a separate Redis key with its own TTL, so there is no shared state between windows to detect the cross-boundary burst. This is the core reason to prefer sliding window or token bucket for abuse-control use cases.
+
 This is acceptable for coarse daily quotas, not for strict abuse control.
 
 ## Algorithm 3: Sliding Window Counter
@@ -537,6 +557,10 @@ Cons:
 
 - Approximate. It assumes traffic was evenly distributed in the previous window.
 - Headers are less intuitive because remaining budget is an estimate.
+
+![Sliding Window — Log vs Counter Comparison](assets/rate-limiter/02-sliding-window.svg)
+
+The left panel shows the sliding log: a sorted set of timestamps, pruned on each request to the rolling window. The right panel shows the sliding counter: two scalar counters and a linear-interpolation estimate. The comparison table at the bottom makes the memory and accuracy tradeoff concrete. In most production systems with millions of active keys, the sliding counter is the right default. The sliding log is reserved for low-cardinality, security-sensitive limits such as OTP or login attempts where exact semantics matter more than memory cost.
 
 ## Algorithm 4: Sliding Window Log
 
