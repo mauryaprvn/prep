@@ -200,12 +200,12 @@ type Dispatcher interface {
 
 ```mermaid
 classDiagram
+    %% ── Interfaces ──────────────────────────────────────────────────
     class Dispatcher {
-        +HallCallPressed(HallCall)
-        +CarButtonPressed(CarRequest)
-        +Snapshots() []CarSnapshot
-        -assign(HallCall)
-        -requeue(HallCall)
+        <<interface>>
+        +HallCallPressed(HallCall) void
+        +CarButtonPressed(CarRequest) void
+        +Snapshots() CarSnapshot[]
     }
 
     class ElevatorCar {
@@ -216,69 +216,107 @@ classDiagram
         +SetMode(CarMode) error
     }
 
-    class car {
-        -id CarID
-        -cmdCh chan carCommand
-        -sensorCh chan SensorEvent
-        -mu sync.RWMutex
-        -floor Floor
-        -direction Direction
-        -door DoorState
-        -mode CarMode
-        -stopQueue []Floor
-        -doorRetries int
-        -loadPct int
-        -run()
-        -handleCommand(carCommand)
-        -handleSensor(SensorEvent)
-        -nextStop() Floor
-        -afterReverse() Floor
-        -insertStop(Floor)
+    class CostFunction {
+        <<interface>>
+        +Cost(CarSnapshot, HallCall) int
     }
 
     class HardwareAdapter {
         <<interface>>
-        +SendMotorCommand(CarID, MotorCmd)
-        +SendDoorCommand(CarID, DoorCmd)
-        +SubscribeSensorEvents() chan SensorEvent
+        +SendMotorCommand(CarID, MotorCmd) void
+        +SendDoorCommand(CarID, DoorCmd) void
+        +SubscribeSensorEvents() chan~SensorEvent~
     }
 
     class HallDisplay {
         <<interface>>
-        +ShowAssignment(Floor, Direction, CarID, int)
-        +ShowArriving(Floor, Direction, CarID)
-        +Clear(Floor, Direction)
+        +ShowAssignment(Floor, Direction, CarID, int) void
+        +ShowArriving(Floor, Direction, CarID) void
+        +Clear(Floor, Direction) void
     }
 
-    class CostFunction {
-        <<interface>>
-        +Cost(CarSnapshot, HallCall) int
+    %% ── Concrete classes ─────────────────────────────────────────────
+    class dispatcher {
+        -cars ElevatorCar[]
+        -costFn CostFunction
+        -display HallDisplay
+        -pending HallCall[]
+        +HallCallPressed(HallCall) void
+        +CarButtonPressed(CarRequest) void
+        +Snapshots() CarSnapshot[]
+        -assign(HallCall) void
+        -requeue(HallCall) void
+    }
+
+    class car {
+        -id CarID
+        -cmdCh chan~carCommand~
+        -sensorCh chan~SensorEvent~
+        -mu RWMutex
+        -floor Floor
+        -direction Direction
+        -door DoorState
+        -mode CarMode
+        -stopQueue Floor[]
+        -doorRetries int
+        -loadPct int
+        +ID() CarID
+        +Snapshot() CarSnapshot
+        +AssignStop(Floor) error
+        +SetMode(CarMode) error
+        -run() void
+        -handleCommand(carCommand) void
+        -handleSensor(SensorEvent) void
+        -nextStop() Floor
+        -afterReverse() Floor
+        -insertStop(Floor) void
     }
 
     class LOOKCost {
         +Cost(CarSnapshot, HallCall) int
     }
 
+    %% ── Value types (immutable) ──────────────────────────────────────
     class CarSnapshot {
         +ID CarID
         +Floor Floor
         +Direction Direction
         +Door DoorState
         +Mode CarMode
-        +StopQueue []Floor
+        +StopQueue Floor[]
         +LoadPercent int
-        +At time.Time
+        +At Time
     }
 
-    Dispatcher --> ElevatorCar    : AssignStop / SetMode [channel]
-    Dispatcher --> CostFunction   : scores with
-    Dispatcher --> HallDisplay    : ShowAssignment / Clear
-    Dispatcher ..> CarSnapshot    : reads (immutable)
+    class HallCall {
+        +Floor Floor
+        +Direction Direction
+        +At Time
+    }
+
+    class CarRequest {
+        +CarID CarID
+        +Floor Floor
+        +At Time
+    }
+
+    %% ── Realisations ─────────────────────────────────────────────────
+    dispatcher ..|> Dispatcher
     car        ..|> ElevatorCar
-    car        --> HardwareAdapter : motor + door commands
-    car        --> HallDisplay    : ShowArriving on arrival
-    car        ..> CarSnapshot    : produces via Snapshot()
     LOOKCost   ..|> CostFunction
+
+    %% ── Aggregations (injected; lifecycle is independent) ────────────
+    dispatcher "1" o-- "*" ElevatorCar    : manages
+    dispatcher "1" o-- "1" CostFunction   : scores with
+    dispatcher "1" o-- "1" HallDisplay    : updates
+    car        "1" o-- "1" HardwareAdapter : drives
+    car        "1" o-- "1" HallDisplay    : notifies on arrival
+
+    %% ── Dependencies (used as parameters or return values) ───────────
+    dispatcher ..> HallCall    : receives
+    dispatcher ..> CarRequest  : receives
+    dispatcher ..> CarSnapshot : reads
+    car        ..> CarSnapshot : produces
 ```
 
 ---
