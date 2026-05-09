@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 420" font-family="monospace, sans-serif">
+  <!-- Background -->
+  <rect width="820" height="420" fill="#0f1117" rx="12"/>
+
+  <!-- Title -->
+  <text x="410" y="34" text-anchor="middle" fill="#e2e8f0" font-size="16" font-weight="bold">Fixed Window Counter — The Boundary Burst Problem</text>
+
+  <!-- Timeline axis -->
+  <line x1="60" y1="200" x2="760" y2="200" stroke="#4a5568" stroke-width="2"/>
+  <!-- Arrow -->
+  <polygon points="760,196 770,200 760,204" fill="#4a5568"/>
+  <text x="775" y="204" fill="#718096" font-size="12">time</text>
+
+  <!-- Window 1: 12:00:00 - 12:01:00 -->
+  <rect x="60" y="120" width="340" height="80" fill="#1a2035" stroke="#3b82f6" stroke-width="1.5" rx="4"/>
+  <text x="230" y="112" text-anchor="middle" fill="#3b82f6" font-size="12">Window 1 — 12:00:00 to 12:01:00</text>
+
+  <!-- Window 2: 12:01:00 - 12:02:00 -->
+  <rect x="420" y="120" width="340" height="80" fill="#1a2035" stroke="#3b82f6" stroke-width="1.5" rx="4"/>
+  <text x="590" y="112" text-anchor="middle" fill="#3b82f6" font-size="12">Window 2 — 12:01:00 to 12:02:00</text>
+
+  <!-- Window boundary line -->
+  <line x1="400" y1="90" x2="400" y2="310" stroke="#f6ad55" stroke-width="2" stroke-dasharray="6,3"/>
+  <text x="400" y="82" text-anchor="middle" fill="#f6ad55" font-size="11">reset</text>
+
+  <!-- Requests in window 1 (end): red dots near boundary -->
+  <text x="100" y="152" fill="#68d391" font-size="11">Normal traffic</text>
+  <!-- dots scattered -->
+  <circle cx="80" cy="175" r="5" fill="#48bb78"/>
+  <circle cx="130" cy="168" r="5" fill="#48bb78"/>
+  <circle cx="180" cy="172" r="5" fill="#48bb78"/>
+
+  <!-- Burst at 12:00:59 -->
+  <text x="300" y="152" fill="#fc8181" font-size="11">100 req @ :59</text>
+  <circle cx="360" cy="175" r="5" fill="#fc8181"/>
+  <circle cx="368" cy="168" r="5" fill="#fc8181"/>
+  <circle cx="351" cy="181" r="5" fill="#fc8181"/>
+  <circle cx="375" cy="175" r="5" fill="#fc8181"/>
+  <circle cx="343" cy="168" r="5" fill="#fc8181"/>
+  <circle cx="382" cy="168" r="5" fill="#fc8181"/>
+  <circle cx="357" cy="162" r="5" fill="#fc8181"/>
+  <circle cx="390" cy="178" r="5" fill="#fc8181"/>
+  <text x="362" y="198" text-anchor="middle" fill="#fc8181" font-size="10">⬅ 100 req</text>
+
+  <!-- Burst at 12:01:00 -->
+  <text x="440" y="152" fill="#fc8181" font-size="11">100 req @ :01</text>
+  <circle cx="420" cy="175" r="5" fill="#fc8181"/>
+  <circle cx="428" cy="168" r="5" fill="#fc8181"/>
+  <circle cx="436" cy="181" r="5" fill="#fc8181"/>
+  <circle cx="443" cy="170" r="5" fill="#fc8181"/>
+  <circle cx="451" cy="176" r="5" fill="#fc8181"/>
+  <circle cx="458" cy="165" r="5" fill="#fc8181"/>
+  <circle cx="465" cy="179" r="5" fill="#fc8181"/>
+  <circle cx="472" cy="168" r="5" fill="#fc8181"/>
+  <text x="446" y="198" text-anchor="middle" fill="#fc8181" font-size="10">100 req ➡</text>
+
+  <!-- Counter boxes -->
+  <rect x="180" y="240" width="160" height="40" fill="#1e3a5f" stroke="#3b82f6" stroke-width="1" rx="4"/>
+  <text x="260" y="256" text-anchor="middle" fill="#90cdf4" font-size="11">Counter: 100/100 ✓</text>
+  <text x="260" y="272" text-anchor="middle" fill="#90cdf4" font-size="10">allowed (just under)</text>
+
+  <rect x="450" y="240" width="160" height="40" fill="#1e3a5f" stroke="#3b82f6" stroke-width="1" rx="4"/>
+  <text x="530" y="256" text-anchor="middle" fill="#90cdf4" font-size="11">Counter: 100/100 ✓</text>
+  <text x="530" y="272" text-anchor="middle" fill="#90cdf4" font-size="10">reset — allowed!</text>
+
+  <!-- Problem callout -->
+  <rect x="160" y="310" width="500" height="70" fill="#2d1a1a" stroke="#fc8181" stroke-width="1.5" rx="6"/>
+  <text x="410" y="332" text-anchor="middle" fill="#fc8181" font-size="13" font-weight="bold">⚠ 200 requests pass in ~2 seconds</text>
+  <text x="410" y="352" text-anchor="middle" fill="#fbb6b6" font-size="12">Both windows count 100 independently. Near the boundary,</text>
+  <text x="410" y="368" text-anchor="middle" fill="#fbb6b6" font-size="12">an attacker can double the effective rate limit.</text>
+</svg>
