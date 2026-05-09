@@ -214,8 +214,6 @@ classDiagram
     Algorithm <|.. InMemoryConcurrencyLimiter
 ```
 
-![Class Design — Strategy Pattern](assets/rate-limiter/06-class-design.svg)
-
 Key design points:
 
 - `RateLimiter.Check` orchestrates; it does not contain algorithm logic. Rule matching, descriptor construction, algorithm dispatch, and aggregation are separate collaborators.
