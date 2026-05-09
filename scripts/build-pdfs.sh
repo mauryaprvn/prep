@@ -30,6 +30,9 @@ if [ ! -d "$SRC_DIR" ]; then
   exit 0
 fi
 
+echo "Generating HTML previews and Mermaid SVG assets"
+python3 "$ROOT/scripts/generate-html-previews.py"
+
 mkdir -p "$OUT_DIR"
 
 found=0

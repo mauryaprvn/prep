@@ -29,17 +29,34 @@ When the user asks a preparation question, asks for study material, or asks to e
 
 - Markdown files should be written so they render cleanly in Typora.
 - Use standard Markdown, fenced code blocks with language tags, tables, and relative image links.
-- Mermaid diagrams are acceptable when useful, but prefer checked-in SVG or image assets for diagrams that must render consistently in exported PDFs.
+- Mermaid diagrams are acceptable when useful. Do not leave Mermaid blocks as raw code in generated previews or PDFs; render Mermaid fences to SVG with `mmdc` and embed the generated SVGs in the HTML preview.
 - If asked to open a note, open the Markdown file in Typora.
 - For polished visual notes, create a sibling HTML preview beside the Markdown source:
   - Source: `markdown/<topic>/<name>.md`
   - Preview: `markdown/<topic>/<name>-preview.html`
   - PDF: `pdf/<topic>/<name>.pdf`
 - Prefer the HTML preview flow over Pandoc for rich PDFs. Pandoc output is not the default for this repo.
-- `scripts/build-pdfs.sh` should render `*-preview.html` files to mirrored PDFs with headless Chrome/Chromium using print CSS.
+- The maintained rich-PDF path is:
+  - Markdown source
+  - generated or maintained HTML preview
+  - Mermaid rendered to SVG via `mmdc`
+  - Chrome/Chromium headless print-to-PDF
+  - mirrored PDF output under `pdf/`
+- `scripts/build-pdfs.sh` should first run `scripts/generate-html-previews.py`, then render `*-preview.html` files to mirrored PDFs with headless Chrome/Chromium using print CSS.
+- `scripts/generate-html-previews.py` should scan Markdown notes, generate sibling previews, extract Mermaid blocks into note-scoped `assets/<note>/mermaid/` folders, render them with `mmdc`, and embed the generated SVGs.
+- Prefer SVG for diagrams in PDFs because it keeps text sharp, scales cleanly, and avoids blurry screenshots.
+- Use note-scoped asset folders:
+  - `markdown/<topic>/assets/<note-name>/`
+  - `markdown/<topic>/assets/<note-name>/mermaid/`
+- Generated Mermaid artifacts should use deterministic names such as `mermaid-01.mmd` and `mermaid-01.svg`.
+- Code fences in generated study PDFs should use a light theme for readability on paper and tablets.
+- Mark generated previews with a clear comment, for example `<!-- generated-by: scripts/generate-html-previews.py -->`.
+- Do not overwrite handcrafted HTML previews unless they are marked as generated, the Markdown contains Mermaid blocks that need export-safe rendering, or the user explicitly requests regeneration.
+- Generated previews, generated Mermaid render folders, and generated PDFs should be ignored by Git unless the user explicitly asks to publish them.
 - HTML previews may include richer layout, syntax highlighting, print-specific CSS, and `?print=1` behavior such as expanding code sections before PDF export.
 - Keep assets referenced with relative paths from both Markdown and HTML preview files so Typora, browser preview, and PDF export resolve them reliably.
 - If a polished PDF is requested and no HTML preview exists, create or update the preview first instead of falling back to Pandoc.
+- If Chrome or `mmdc` needs sandbox permissions, request escalation instead of replacing the workflow with a lower-quality renderer.
 - Typora export is acceptable for quick drafts, but the maintained rich-PDF path is HTML preview to Chrome print-to-PDF.
 - Do not make AI agents depend on Goodnotes or iCloud Drive as the sync mechanism.
 - Goodnotes and Apple Notes should be treated as published reading/annotation targets, not as the editable source of truth.
@@ -67,6 +84,19 @@ For interview-prep tutorials, especially DSA, Go, LLD, and system design notes:
 - Call out subtle interview choices explicitly, for example why indexes are stored instead of values, what a pop proves, how circular traversal changes the search space, or why prefix sums turn a problem into an ordering problem.
 - Keep examples memorable and reusable: each example should teach a reusable move, not just solve one instance.
 - For polished/tutorial-heavy notes, maintain both the Markdown source and an HTML preview when the visual layout matters.
+
+## Staff-Level HLD Pattern
+
+For system design HLD notes:
+
+- Separate the system-specific HLD from dependency deep dives. For example, keep a rate limiter HLD focused on rate limiting and extract Redis internals into a separate Redis HLD.
+- Explain not only what component is used, but how it satisfies non-functional requirements such as latency, availability, consistency, durability, scaling, memory, and operability.
+- When introducing terms such as descriptor, slot, quorum, shard, key shape, lease, or partition, immediately give a definition, example, why it exists, and how it maps to implementation.
+- Distinguish logical concepts from physical storage, such as rule vs descriptor vs Redis key, cluster membership vs failover quorum, slot ownership vs replication, and cache vs source of truth.
+- Make tradeoffs explicit. Staff-level answers should name what is approximate, what is exact, what can fail open, and what must fail closed.
+- Add "what this does not solve" sections for major mechanisms such as Redis Cluster, replication, local limiting, leases, or sharding.
+- Treat production failure modes as first-class content, not an afterthought.
+- Include organization or engineering-blog lessons only when they teach reusable design patterns, not as trivia.
 
 ## Suggested Structure
 
