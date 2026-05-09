@@ -8,6 +8,7 @@ This repository is for personal preparation and leveling up as a software develo
 - Prefer creating or updating Markdown source notes under `markdown/`.
 - Treat `markdown/` as the source of truth and the easiest place to iterate from feedback.
 - Treat `pdf/` as generated output. Do not manually edit PDFs unless the user explicitly asks.
+- Use `cheatsheets/` for standalone visual cheat sheets that are meant to be read as a single HTML page or generated PDF.
 - Generated PDF files are ignored by Git by default.
 - Keep `markdown/` and `pdf/` as mirrored folder trees. If a note exists at `markdown/<topic>/<name>.md`, its generated PDF should belong at `pdf/<topic>/<name>.pdf`.
 - Use clear topic folders such as `lld/`, `system-design/`, `dsa/`, `golang/`, `ai/`, or another concise topic name when more appropriate.
@@ -24,6 +25,13 @@ When the user asks a preparation question, asks for study material, or asks to e
 6. Avoid shared catch-all asset folders unless an asset is intentionally reused by multiple notes.
 7. Reference assets with relative paths so Typora and PDF generation can resolve them reliably.
 8. Keep PDFs out of the Markdown tree. The PDF cron job or Typora export should write to the mirrored path under `pdf/`.
+
+## Visual Cheatsheets
+
+- Store standalone visual cheat sheets under `cheatsheets/`.
+- Keep each visual cheat sheet self-contained as a single `.html` file when practical; generated `.pdf` snapshots may live beside it.
+- Do not put note-scoped assets under `cheatsheets/` unless the user explicitly asks for a multi-file visual artifact.
+- Keep the deeper editable explanation under `markdown/` when the topic deserves durable notes, and link or mirror only the condensed visual version into `cheatsheets/`.
 
 ## HTML Preview And PDF Generation
 
@@ -116,4 +124,7 @@ pdf/
   golang/
   lld/
   system-design/
+
+cheatsheets/
+  golang-slices-staff-cheat-sheet.html
 ```

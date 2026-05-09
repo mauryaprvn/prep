@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="560" viewBox="0 0 980 560" role="img" aria-labelledby="title desc">
+  <title id="title">Go slice header and backing array aliasing</title>
+  <desc id="desc">A Go slice descriptor stores pointer, length, and capacity. Copying a slice copies the descriptor, while the backing array may still be shared.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <filter id="shadow" x="-8%" y="-8%" width="116%" height="116%">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#0f172a" flood-opacity="0.12"/>
+    </filter>
+    <style>
+      .title { font: 700 25px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .subtitle { font: 500 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .label { font: 700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .small { font: 500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .code { font: 600 13px "SFMono-Regular", Consolas, monospace; fill: #1e293b; }
+      .cellText { font: 700 15px "SFMono-Regular", Consolas, monospace; fill: #0f172a; }
+      .card { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.4; rx: 12; filter: url(#shadow); }
+      .field { fill: #f8fafc; stroke: #d8e0ea; stroke-width: 1; rx: 8; }
+      .arrayCell { fill: #ecfeff; stroke: #0891b2; stroke-width: 1.4; rx: 7; }
+      .mutated { fill: #fff7ed; stroke: #ea580c; stroke-width: 2; rx: 7; }
+      .newCell { fill: #f0fdf4; stroke: #16a34a; stroke-width: 1.6; rx: 7; }
+      .warn { fill: #fff1f2; stroke: #e11d48; stroke-width: 1.4; rx: 10; }
+      .ok { fill: #f0fdf4; stroke: #16a34a; stroke-width: 1.4; rx: 10; }
+      .arrow { stroke: #334155; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .softArrow { stroke: #64748b; stroke-width: 1.8; fill: none; marker-end: url(#arrow); stroke-dasharray: 5 5; }
+    </style>
+  </defs>
+
+  <rect width="980" height="560" fill="#ffffff"/>
+  <text x="42" y="44" class="title">Go slice mental model</text>
+  <text x="42" y="70" class="subtitle">The descriptor is copied by value; the backing array is shared until an append must allocate.</text>
+
+  <rect x="46" y="110" width="238" height="168" class="card"/>
+  <text x="66" y="138" class="label">s := []int{10,20,30,40,50}</text>
+  <rect x="66" y="158" width="198" height="30" class="field"/>
+  <text x="80" y="178" class="code">ptr -> array[0]</text>
+  <rect x="66" y="196" width="92" height="30" class="field"/>
+  <text x="80" y="216" class="code">len = 3</text>
+  <rect x="172" y="196" width="92" height="30" class="field"/>
+  <text x="186" y="216" class="code">cap = 5</text>
+  <text x="66" y="250" class="small">Header says which window is visible.</text>
+
+  <rect x="376" y="110" width="238" height="168" class="card"/>
+  <text x="396" y="138" class="label">t := s[:2]</text>
+  <rect x="396" y="158" width="198" height="30" class="field"/>
+  <text x="410" y="178" class="code">ptr -> array[0]</text>
+  <rect x="396" y="196" width="92" height="30" class="field"/>
+  <text x="410" y="216" class="code">len = 2</text>
+  <rect x="502" y="196" width="92" height="30" class="field"/>
+  <text x="516" y="216" class="code">cap = 5</text>
+  <text x="396" y="250" class="small">New header, same backing array.</text>
+
+  <line x1="264" y1="173" x2="376" y2="173" class="softArrow"/>
+  <text x="292" y="154" class="small">header copy</text>
+
+  <text x="78" y="322" class="label">Backing array</text>
+  <g transform="translate(76 342)">
+    <rect x="0" y="0" width="84" height="56" class="arrayCell"/>
+    <rect x="92" y="0" width="84" height="56" class="arrayCell"/>
+    <rect x="184" y="0" width="84" height="56" class="mutated"/>
+    <rect x="276" y="0" width="84" height="56" class="arrayCell"/>
+    <rect x="368" y="0" width="84" height="56" class="arrayCell"/>
+    <text x="33" y="34" class="cellText">10</text>
+    <text x="125" y="34" class="cellText">20</text>
+    <text x="217" y="34" class="cellText">99</text>
+    <text x="309" y="34" class="cellText">40</text>
+    <text x="401" y="34" class="cellText">50</text>
+    <text x="31" y="78" class="small">0</text>
+    <text x="123" y="78" class="small">1</text>
+    <text x="215" y="78" class="small">2</text>
+    <text x="307" y="78" class="small">3</text>
+    <text x="399" y="78" class="small">4</text>
+  </g>
+
+  <path d="M166 188 C166 245, 118 258, 118 337" class="arrow"/>
+  <path d="M496 188 C496 256, 162 260, 162 337" class="arrow"/>
+
+  <rect x="612" y="325" width="320" height="98" class="warn"/>
+  <text x="632" y="354" class="label">append within capacity aliases</text>
+  <text x="632" y="380" class="code">u := append(t, 99)</text>
+  <text x="632" y="404" class="small">t has spare capacity, so array[2] is overwritten.</text>
+
+  <rect x="612" y="452" width="320" height="72" class="ok"/>
+  <text x="632" y="480" class="label">cap clamp before append detaches</text>
+  <text x="632" y="506" class="code">t := s[:2:2]; u := append(t, 99)</text>
+
+  <g transform="translate(458 452)">
+    <rect x="0" y="0" width="54" height="42" class="newCell"/>
+    <rect x="60" y="0" width="54" height="42" class="newCell"/>
+    <rect x="120" y="0" width="54" height="42" class="newCell"/>
+    <text x="16" y="27" class="cellText">10</text>
+    <text x="76" y="27" class="cellText">20</text>
+    <text x="136" y="27" class="cellText">99</text>
+  </g>
+  <path d="M604 498 C566 498, 548 486, 632 486" class="softArrow"/>
+</svg>

@@ -6,6 +6,7 @@ Personal preparation workspace for leveling up as a software developer.
 
 - `markdown/` is the source of truth.
 - `pdf/` is generated from `markdown/`.
+- `cheatsheets/` holds standalone visual one-pagers as single HTML files or generated PDFs.
 - Topic folders should mirror between `markdown/` and `pdf/`.
 - Assets live beside the Markdown topic under note-scoped folders, for example `markdown/system-design/assets/rate-limiter/`.
 
@@ -13,8 +14,9 @@ Personal preparation workspace for leveling up as a software developer.
 
 1. Create or update notes in `markdown/`.
 2. Add images, SVGs, or diagrams under the note's scoped asset folder.
-3. Run `scripts/build-pdfs.sh`.
-4. Publish generated PDFs from `pdf/` into Goodnotes and/or Apple Notes when you want them available on iPad.
+3. For visual cheat sheets, create a self-contained HTML page under `cheatsheets/`.
+4. Run `scripts/build-pdfs.sh`.
+5. Publish generated PDFs from `pdf/` into Goodnotes and/or Apple Notes when you want them available on iPad.
 
 ## Local Setup
 
@@ -69,6 +71,7 @@ Generated PDFs are local build artifacts and are ignored by Git:
 
 ```text
 pdf/**/*.pdf
+cheatsheets/**/*.pdf
 ```
 
 Use them as published snapshots:
