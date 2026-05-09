@@ -29,13 +29,13 @@ Design a rate limiter used by an HTTP gateway, service SDK, or middleware layer.
 
 ## Quick Reference
 
-| Algorithm | Memory/key | Burst | Accuracy | Store method | Use when |
-| --- | --- | --- | --- | --- | --- |
-| Token Bucket | O(1) | Yes — up to capacity | Exact avg rate | `TokenBucket()` | Default for most APIs |
-| Fixed Window | O(1) | Yes — 2× at boundary | Poor at boundaries | `FixedWindow()` | Coarse daily/monthly quotas |
-| Sliding Window Counter | O(1) | Minimal | ~99.997% | `SlidingWindow()` | Per-minute API limits, no burst |
-| Sliding Window Log | O(reqs in window) | None | Exact | `SlidingWindow()` | OTP / login (low cardinality) |
-| Concurrency Limiter | O(active leases) | N/A | Exact | `Acquire/Release` | Expensive or long-lived work |
+| Algorithm | Memory/key | Burst | Accuracy | Use when |
+| --- | --- | --- | --- | --- |
+| Token Bucket | O(1) | Yes — up to capacity | Exact avg rate | Default for most APIs |
+| Fixed Window | O(1) | Yes — 2× at boundary | Poor at boundaries | Coarse daily/monthly quotas |
+| Sliding Window Counter | O(1) | Minimal | ~99.997% | Per-minute API limits, no burst |
+| Sliding Window Log | O(reqs in window) | None | Exact | OTP / login (low cardinality) |
+| Concurrency Limiter | O(active leases) | N/A | Exact | Expensive or long-lived work |
 
 ---
 
@@ -54,7 +54,7 @@ type RateLimiter interface {
 // RequestContext carries all request-visible dimensions. Build it once at the
 // gateway boundary; pass it through without mutation.
 type RequestContext struct {
-    SubjectID string            // user ID, API key ID, or service identity
+    SubjectID string
     TenantID  string
     Route     string            // normalised route template — never a raw URL
     Method    string
@@ -73,12 +73,21 @@ type Decision struct {
     Allowed    bool
     Reason     string        // which rule caused the denial, e.g. "user_search_100rpm"
     RuleID     string
-    Limit      int64         // limit of the binding rule
-    Remaining  int64         // remaining budget after this request
-    RetryAfter time.Duration // set only when Allowed == false
-    ResetAt    time.Time     // next window start or next refill point
-    ShadowOnly bool          // true → would have denied, but not enforced
+    Limit      int64
+    Remaining  int64
+    RetryAfter time.Duration
+    ResetAt    time.Time
+    ShadowOnly bool
     Headers    map[string]string
+    Leases     []Lease       // concurrency leases acquired; each must be Released after the handler
+}
+
+// Lease is returned by the concurrency limiter. The caller must pass LeaseID
+// to the matching Algorithm's Release method in a deferred call.
+type Lease struct {
+    RuleID  string
+    Key     string
+    LeaseID string
 }
 ```
 
@@ -89,7 +98,6 @@ type Decision struct {
 ## Domain Model
 
 ```go
-// AlgorithmType selects the rate limiting algorithm for a rule.
 type AlgorithmType string
 
 const (
@@ -100,7 +108,6 @@ const (
     AlgorithmConcurrency   AlgorithmType = "concurrency"
 )
 
-// FailureMode controls what happens when the backing store is unavailable.
 type FailureMode string
 
 const (
@@ -156,40 +163,55 @@ type LimitSpec struct {
 ```mermaid
 classDiagram
     class RateLimiter {
+      <<interface>>
       +Check(ctx, req) Decision
     }
-    class RuleMatcher {
-      +Match(req) []Rule
-    }
-    class DescriptorBuilder {
-      +Build(rule, req) string
-    }
-    class DecisionAggregator {
-      +Combine([]RuleDecision) Decision
+    class Limiter {
+      -matcher RuleMatcher
+      -descriptors DescriptorBuilder
+      -algorithms map~AlgorithmType~Algorithm
+      -aggregator DecisionAggregator
+      -clock Clock
+      +Check(ctx, req) Decision
     }
     class Algorithm {
       <<interface>>
-      +Allow(ctx, key, rule, cost, now) (RuleDecision, error)
+      +Allow(ctx, key, rule, cost, now) RuleDecision
     }
-    class Store {
-      <<interface>>
-      +TokenBucket(ctx, key, TokenBucketParams) BucketResult
-      +FixedWindow(ctx, key, WindowParams) WindowResult
-      +SlidingWindow(ctx, key, WindowParams) WindowResult
-      +Acquire(ctx, key, ConcurrencyParams) LeaseResult
-      +Release(ctx, key, leaseID)
+    class InMemoryTokenBucket {
+      -mu sync.Mutex
+      -states map~string~TokenBucketState
+      +Allow(...)
     }
-    class Clock {
-      <<interface>>
-      +Now() time.Time
+    class InMemoryFixedWindow {
+      -mu sync.Mutex
+      -windows map~string~fixedWindowState
+      +Allow(...)
+    }
+    class InMemorySlidingWindow {
+      -mu sync.Mutex
+      -windows map~string~slidingWindowState
+      +Allow(...)
+    }
+    class InMemorySlidingLog {
+      -mu sync.Mutex
+      -logs map~string~int64Slice
+      +Allow(...)
+    }
+    class InMemoryConcurrencyLimiter {
+      -mu sync.Mutex
+      -active map~string~leaseMap
+      +Allow(...)
+      +Release(key, leaseID)
     }
 
-    RateLimiter --> RuleMatcher
-    RateLimiter --> DescriptorBuilder
-    RateLimiter --> Algorithm
-    RateLimiter --> DecisionAggregator
-    Algorithm --> Store
-    Algorithm --> Clock
+    RateLimiter <|.. Limiter
+    Limiter --> Algorithm : dispatches via algorithms map
+    Algorithm <|.. InMemoryTokenBucket
+    Algorithm <|.. InMemoryFixedWindow
+    Algorithm <|.. InMemorySlidingWindow
+    Algorithm <|.. InMemorySlidingLog
+    Algorithm <|.. InMemoryConcurrencyLimiter
 ```
 
 ![Class Design — Strategy Pattern](assets/rate-limiter/06-class-design.svg)
@@ -197,8 +219,7 @@ classDiagram
 Key design points:
 
 - `RateLimiter.Check` orchestrates; it does not contain algorithm logic. Rule matching, descriptor construction, algorithm dispatch, and aggregation are separate collaborators.
-- `Algorithm` is a strategy interface. Swapping from in-memory to Redis, or from token bucket to sliding window, does not change `Check`.
-- `Store` uses **operation-specific methods**, not a generic `Get/Set`. This makes it structurally impossible to write a racy read-then-write from the caller. The store implementation owns the atomic boundary.
+- `Algorithm` is a strategy interface. Each implementation is **self-contained**: in-memory variants embed a `sync.Mutex` and a state map; Redis variants embed a Redis client and run a single Lua script via `EVALSHA`. No shared store abstraction is needed — the atomic boundary is owned by the implementation, not declared in an interface.
 - `Clock` is injectable. Every implementation receives `now time.Time` rather than calling `time.Now()` directly, which makes tests deterministic without real timers.
 
 ---
@@ -206,8 +227,8 @@ Key design points:
 ## Internal Interfaces
 
 ```go
-// Algorithm is the strategy interface. Each implementation handles one algorithm
-// for both in-memory and Redis backends.
+// Algorithm is the strategy interface. Each implementation handles one algorithm.
+// In-memory and Redis are separate implementations of the same interface.
 type Algorithm interface {
     Allow(ctx context.Context, key string, rule Rule, cost int64, now time.Time) (RuleDecision, error)
 }
@@ -221,6 +242,7 @@ type RuleDecision struct {
     ResetAt    time.Time
     Reason     string
     ShadowOnly bool
+    LeaseID    string // non-empty only when concurrency limiter acquired a lease
 }
 
 type RuleMatcher interface {
@@ -238,19 +260,7 @@ type Clock interface {
 }
 ```
 
-```go
-// Store abstracts over Redis Lua scripts (distributed) and sync.Map (in-process).
-// Each method is atomic end-to-end — no caller can split a read from its write.
-type Store interface {
-    TokenBucket(ctx context.Context, key string, p TokenBucketParams) (BucketResult, error)
-    FixedWindow(ctx context.Context, key string, p WindowParams) (WindowResult, error)
-    SlidingWindow(ctx context.Context, key string, p WindowParams) (WindowResult, error)
-    Acquire(ctx context.Context, key string, p ConcurrencyParams) (LeaseResult, error)
-    Release(ctx context.Context, key string, leaseID string) error
-}
-```
-
-> **Why operation-specific methods?** It forces atomicity at the API boundary. Redis uses Lua, SQL uses transactions, in-memory uses per-key mutexes — all without the caller knowing which backend is in use. A generic `Eval(script)` would leak Redis semantics into every algorithm implementation.
+> **Why no shared Store interface?** Each algorithm has different atomicity requirements: token bucket needs a hash read-modify-write; fixed window needs a single atomic counter; sliding log needs a sorted set with trim+add+count. Forcing these into one interface either leaks algorithm semantics into the store or requires the lowest common denominator. Each implementation owns its atomic boundary — a mutex for in-memory, a Lua script (EVALSHA) for Redis.
 
 ---
 
@@ -276,22 +286,36 @@ func (l *Limiter) Check(ctx context.Context, req RequestContext) (Decision, erro
 
     rules := l.matcher.Match(req)
     decisions := make([]RuleDecision, 0, len(rules))
+    keys := make([]string, 0, len(rules))
 
     for _, rule := range rules {
         key, err := l.descriptors.Build(rule, req)
         if err != nil {
             return Decision{Allowed: false, Reason: "bad_descriptor"}, err
         }
-
         alg := l.algorithms[rule.Algorithm]
         d, err := alg.Allow(ctx, key, rule, req.Cost, req.Now)
         if err != nil {
             d = l.applyFailureMode(rule, err)
         }
         decisions = append(decisions, d)
+        keys = append(keys, key)
     }
 
-    return l.aggregator.Combine(decisions), nil
+    result := l.aggregator.Combine(decisions)
+
+    // Collect concurrency leases — caller must Release each after the handler returns.
+    for i, d := range decisions {
+        if d.LeaseID != "" {
+            result.Leases = append(result.Leases, Lease{
+                RuleID:  d.RuleID,
+                Key:     keys[i],
+                LeaseID: d.LeaseID,
+            })
+        }
+    }
+
+    return result, nil
 }
 ```
 
@@ -302,7 +326,6 @@ func (l *Limiter) applyFailureMode(rule Rule, err error) RuleDecision {
     if rule.FailureMode == FailClosed {
         return RuleDecision{Allowed: false, Reason: "store_error_fail_closed", RuleID: rule.ID}
     }
-    // FailOpen: allow the request, but still emit metrics so the outage is visible.
     return RuleDecision{Allowed: true, Reason: "store_error_fail_open", RuleID: rule.ID}
 }
 ```
@@ -318,7 +341,6 @@ sequenceDiagram
     participant RM as RuleMatcher
     participant DB as DescriptorBuilder
     participant ALG as Algorithm
-    participant ST as Store
 
     C->>RL: Check(request)
     RL->>RM: Match(request)
@@ -327,8 +349,7 @@ sequenceDiagram
         RL->>DB: Build(rule, request)
         DB-->>RL: store key
         RL->>ALG: Allow(ctx, key, rule, cost, now)
-        ALG->>ST: atomic read-modify-write
-        ST-->>ALG: BucketResult / WindowResult
+        note right of ALG: atomic read-modify-write<br/>owned by implementation
         ALG-->>RL: RuleDecision
     end
     RL-->>C: aggregate Decision
@@ -341,10 +362,8 @@ func (agg DecisionAggregator) Combine(decisions []RuleDecision) Decision {
     result := Decision{Allowed: true, Remaining: math.MaxInt64}
 
     for _, d := range decisions {
-        // Track the tightest remaining budget across all passing rules.
         if d.Remaining < result.Remaining {
             result.Remaining = d.Remaining
-            result.Limit = d.Remaining // caller updates Limit from rule after the loop
             result.ResetAt = d.ResetAt
         }
         if !d.Allowed && !d.ShadowOnly {
@@ -396,12 +415,6 @@ user:42:route:GET_/v1/search  →  5,000 requests/day    (rule B)
 
 Rule A and B must not share a bucket. The rule ID separates their state.
 
-**Why hash the descriptor?**
-
-- Keeps keys short and predictable in Redis memory.
-- Avoids storing raw PII or unbounded user input in Redis keys.
-- Prevents key injection attacks via user-controlled route parameters.
-
 Key hygiene rules:
 
 | Do | Don't |
@@ -417,11 +430,11 @@ Key hygiene rules:
 
 **Use for**: most public API rate limits. Default choice.
 
-**State** (two fields, stored as a Redis hash):
+**State** (two fields, stored as a Redis hash or in-memory struct):
 
 ```text
 tokens         int64   — current fill level
-last_refill_ms int64   — Unix milliseconds; updated to server time on each refill
+last_refill_ms int64   — Unix milliseconds; updated on each refill
 ```
 
 **Parameters** (from `rule.Limit`):
@@ -436,7 +449,7 @@ RefillInterval  time.Duration   — refill cadence, e.g. time.Second
 
 ![Token Bucket — mechanics](assets/rate-limiter/03-token-bucket.svg)
 
-The diagram shows discrete interval-based refill: the algorithm calculates how many complete `RefillInterval` periods have elapsed since `last_refill_ms`, adds `intervals × RefillTokens` (capped at `Capacity`), then checks whether `cost` tokens are available. The entire cycle is one atomic operation.
+The diagram shows discrete interval-based refill: calculate how many complete `RefillInterval` periods have elapsed since `last_refill_ms`, add `intervals × RefillTokens` (capped at `Capacity`), then check whether `cost` tokens are available. The entire cycle is one atomic operation.
 
 ### In-Memory Implementation
 
@@ -451,8 +464,6 @@ type InMemoryTokenBucket struct {
     states map[string]TokenBucketState
 }
 
-// Allow implements Algorithm. It extracts parameters from rule.Limit and uses
-// the injected now rather than calling time.Now() directly.
 func (b *InMemoryTokenBucket) Allow(
     ctx context.Context,
     key string,
@@ -511,64 +522,14 @@ func divCeil(a, b int64) int64 {
 }
 ```
 
+### Redis Implementation
+
+`RedisTokenBucket` embeds a `redis.Client` and calls `EVALSHA` with a pre-loaded Lua script that performs the same read-refill-deduct cycle atomically on a single Redis thread, returning `{allowed, remaining_tokens, retry_after_ms}`.
+
 > **Staff-level notes**:
 > - Use lock striping (shard the mutex map by key hash) at high RPS; one global mutex serialises all keys.
 > - `cost > Capacity` should be rejected at configuration validation time, not silently allowed or silently rejected.
-> - For distributed use, the in-memory implementation is a local fallback only. It does not coordinate across processes.
-
-### Redis Implementation (Lua Script)
-
-```lua
--- KEYS[1] = store key
--- ARGV: capacity, refill_tokens, refill_interval_ms, cost, now_ms, ttl_ms
-local capacity          = tonumber(ARGV[1])
-local refill_tokens     = tonumber(ARGV[2])
-local refill_interval   = tonumber(ARGV[3])
-local cost              = tonumber(ARGV[4])
-local now_ms            = tonumber(ARGV[5])
-local ttl_ms            = tonumber(ARGV[6])
-
-local bucket       = redis.call("HMGET", KEYS[1], "tokens", "last_refill_ms")
-local tokens       = tonumber(bucket[1])
-local last_refill  = tonumber(bucket[2])
-
--- Initialise on first access.
-if tokens == nil then
-    tokens      = capacity
-    last_refill = now_ms
-end
-
--- Discrete interval refill — mirrors the Go implementation.
-local elapsed   = math.max(0, now_ms - last_refill)
-local intervals = math.floor(elapsed / refill_interval)
-if intervals > 0 then
-    tokens      = math.min(capacity, tokens + intervals * refill_tokens)
-    last_refill = last_refill + intervals * refill_interval
-end
-
-local allowed        = 0
-local retry_after_ms = 0
-
-if tokens >= cost then
-    tokens  = tokens - cost
-    allowed = 1
-else
-    local missing    = cost - tokens
-    retry_after_ms   = math.ceil(missing / refill_tokens) * refill_interval
-end
-
-redis.call("HMSET", KEYS[1], "tokens", tokens, "last_refill_ms", last_refill)
-redis.call("PEXPIRE", KEYS[1], ttl_ms)
-
-return {allowed, tokens, retry_after_ms}
-```
-
-Production refinements:
-
-- Load the script once with `SCRIPT LOAD`; call it with `EVALSHA` to avoid resending the script body on every request.
-- Set `ttl_ms` to at least `capacity / refill_tokens × refill_interval + slack` so a fully-drained bucket can always refill before the key expires.
-- Pass `now_ms` from the Redis server clock (`TIME` command) rather than the client clock to avoid skew between gateway replicas.
-- In Redis Cluster, all keys touched by a single script must hash to the same slot. Use hash tags `{user:42}` when a script needs multiple keys.
+> - For distributed use, pass the Redis server clock (`TIME` command) as `now_ms` to avoid skew between gateway replicas.
 
 ---
 
@@ -584,21 +545,64 @@ value = integer counter
 TTL   = window_duration + slack
 ```
 
-**Redis shape** (must be atomic — use Lua or `MULTI/EXEC`):
-
-```lua
-local count = redis.call("INCR", KEYS[1])
-if count == 1 then
-    redis.call("PEXPIRE", KEYS[1], tonumber(ARGV[1])) -- ttl_ms
-end
-return count
-```
-
-> Issuing `INCR` and `EXPIRE` as separate commands risks leaving a counter without a TTL if the process crashes between them.
-
 ![Fixed Window — Boundary Burst Problem](assets/rate-limiter/01-fixed-window.svg)
 
 Both windows count independently. 100 requests at 12:00:59 and 100 at 12:01:00 both pass because each window sees a fresh counter. There is no shared state to detect the cross-boundary burst. Prefer sliding window or token bucket for abuse-control use cases.
+
+### In-Memory Implementation
+
+```go
+type fixedWindowState struct {
+    count   int64
+    resetAt time.Time
+}
+
+type InMemoryFixedWindow struct {
+    mu      sync.Mutex
+    windows map[string]fixedWindowState
+}
+
+func (f *InMemoryFixedWindow) Allow(
+    ctx context.Context,
+    key string,
+    rule Rule,
+    cost int64,
+    now time.Time,
+) (RuleDecision, error) {
+    p := rule.Limit
+    // Encode the window start in the key so each window gets a distinct entry.
+    windowStart := now.Truncate(p.Window)
+    wKey := fmt.Sprintf("%s:%d", key, windowStart.Unix())
+    resetAt := windowStart.Add(p.Window)
+
+    f.mu.Lock()
+    defer f.mu.Unlock()
+
+    st := f.windows[wKey]
+    if st.count+cost <= p.Capacity {
+        st.count += cost
+        f.windows[wKey] = st
+        return RuleDecision{
+            Allowed:   true,
+            RuleID:    rule.ID,
+            Remaining: p.Capacity - st.count,
+            ResetAt:   resetAt,
+        }, nil
+    }
+    return RuleDecision{
+        Allowed:    false,
+        RuleID:     rule.ID,
+        Remaining:  max(0, p.Capacity-st.count),
+        RetryAfter: resetAt.Sub(now),
+        ResetAt:    resetAt,
+        Reason:     "fixed_window_exhausted",
+    }, nil
+}
+```
+
+### Redis Implementation
+
+`RedisFixedWindow` calls `EVALSHA` with a script that issues `INCR` on the window key and `PEXPIRE` only on first write (count == 1), returning the new counter. Combining `INCR` and `PEXPIRE` in a script prevents leaving a counter without a TTL if the process crashes between two separate commands.
 
 ---
 
@@ -624,18 +628,82 @@ allow if estimated + cost ≤ limit
 ```
 
 **Pros**:
-
 - O(1) memory per key.
 - Eliminates the fixed-window boundary burst by blending windows.
 
 **Cons**:
-
 - Approximate (~0.003% error). Assumes traffic was evenly distributed in the previous window.
 - `X-RateLimit-Remaining` is an estimate, not an exact count.
 
 ![Sliding Window — Log vs Counter Comparison](assets/rate-limiter/02-sliding-window.svg)
 
-The diagram shows both variants side-by-side with the formula variable names matching this document exactly.
+### In-Memory Implementation
+
+```go
+type slidingWindowState struct {
+    prevCount   int64
+    currCount   int64
+    windowStart time.Time
+}
+
+type InMemorySlidingWindow struct {
+    mu      sync.Mutex
+    windows map[string]slidingWindowState
+}
+
+func (sw *InMemorySlidingWindow) Allow(
+    ctx context.Context,
+    key string,
+    rule Rule,
+    cost int64,
+    now time.Time,
+) (RuleDecision, error) {
+    p := rule.Limit
+    windowStart := now.Truncate(p.Window)
+
+    sw.mu.Lock()
+    defer sw.mu.Unlock()
+
+    st := sw.windows[key]
+    if windowStart.After(st.windowStart) {
+        if windowStart.Equal(st.windowStart.Add(p.Window)) {
+            st.prevCount = st.currCount // exactly one window elapsed — carry forward
+        } else {
+            st.prevCount = 0 // gap larger than one window — previous fully expired
+        }
+        st.currCount = 0
+        st.windowStart = windowStart
+    }
+
+    elapsed := now.Sub(windowStart)
+    elapsedRatio := float64(elapsed) / float64(p.Window)
+    weightedPrev := float64(st.prevCount) * (1 - elapsedRatio)
+    estimated := int64(float64(st.currCount) + weightedPrev)
+
+    if estimated+cost <= p.Capacity {
+        st.currCount += cost
+        sw.windows[key] = st
+        return RuleDecision{
+            Allowed:   true,
+            RuleID:    rule.ID,
+            Remaining: p.Capacity - estimated - cost,
+            ResetAt:   windowStart.Add(p.Window),
+        }, nil
+    }
+    return RuleDecision{
+        Allowed:    false,
+        RuleID:     rule.ID,
+        Remaining:  0,
+        RetryAfter: p.Window - elapsed,
+        ResetAt:    windowStart.Add(p.Window),
+        Reason:     "sliding_window_exhausted",
+    }, nil
+}
+```
+
+### Redis Implementation
+
+`RedisSlidingWindow` stores `curr_count` and `prev_count` as two fields in a Redis hash. A single `EVALSHA` atomically reads both fields, applies the weighted formula, increments `curr_count` if allowed, and sets `PEXPIRE`, returning the allowed flag and estimated remaining.
 
 ---
 
@@ -643,32 +711,75 @@ The diagram shows both variants side-by-side with the formula variable names mat
 
 **Use for**: security-sensitive, low-cardinality limits (OTP attempts, login rate, password resets).
 
-**State**: a Redis sorted set of request timestamps per key.
-
-**Redis shape** (single Lua script):
-
-```lua
-local window_ms = tonumber(ARGV[1])
-local cost      = tonumber(ARGV[2])
-local limit     = tonumber(ARGV[3])
-local now_ms    = tonumber(ARGV[4])
-local ttl_ms    = tonumber(ARGV[5])
-
-redis.call("ZREMRANGEBYSCORE", KEYS[1], "-inf", now_ms - window_ms)
-local count = tonumber(redis.call("ZCARD", KEYS[1]))
-
-if count + cost <= limit then
-    redis.call("ZADD", KEYS[1], now_ms, now_ms .. "-" .. math.random())
-    redis.call("PEXPIRE", KEYS[1], ttl_ms)
-    return {1, limit - count - cost}
-else
-    return {0, 0}
-end
-```
+**State**: a sorted set of request timestamps per key (Redis) or a sorted slice (in-memory).
 
 **Pros**: exact "last N seconds" semantics — no approximation.
 
 **Cons**: memory grows with the number of requests in the window. At 100 req/min per user with 1M users, that is up to 100M sorted set entries. Only viable at low cardinality or low rate.
+
+### In-Memory Implementation
+
+```go
+type InMemorySlidingLog struct {
+    mu   sync.Mutex
+    logs map[string][]int64 // sorted ascending by Unix milliseconds
+}
+
+func (sl *InMemorySlidingLog) Allow(
+    ctx context.Context,
+    key string,
+    rule Rule,
+    cost int64,
+    now time.Time,
+) (RuleDecision, error) {
+    p := rule.Limit
+    nowMs := now.UnixMilli()
+    cutoff := now.Add(-p.Window).UnixMilli()
+
+    sl.mu.Lock()
+    defer sl.mu.Unlock()
+
+    log := sl.logs[key]
+    // Evict timestamps outside the window (slice is sorted ascending).
+    i := sort.Search(len(log), func(i int) bool { return log[i] > cutoff })
+    log = log[i:]
+
+    if int64(len(log))+cost <= p.Capacity {
+        for j := int64(0); j < cost; j++ {
+            log = append(log, nowMs)
+        }
+        sl.logs[key] = log
+        return RuleDecision{
+            Allowed:   true,
+            RuleID:    rule.ID,
+            Remaining: p.Capacity - int64(len(log)),
+        }, nil
+    }
+
+    sl.logs[key] = log
+
+    // RetryAfter: time until the oldest in-window entry falls out.
+    retryAfter := time.Duration(0)
+    if len(log) > 0 {
+        retryAfter = time.UnixMilli(log[0]).Add(p.Window).Sub(now)
+        if retryAfter < 0 {
+            retryAfter = 0
+        }
+    }
+    return RuleDecision{
+        Allowed:    false,
+        RuleID:     rule.ID,
+        Remaining:  0,
+        RetryAfter: retryAfter,
+        ResetAt:    now.Add(retryAfter),
+        Reason:     "sliding_log_exhausted",
+    }, nil
+}
+```
+
+### Redis Implementation
+
+`RedisSlidingLog` calls `EVALSHA` with a script that atomically runs `ZREMRANGEBYSCORE` (evict expired entries), `ZCARD` (count), `ZADD` if allowed, and `PEXPIRE`, returning `{allowed, remaining}`.
 
 ---
 
@@ -687,29 +798,45 @@ When to prefer it over rate limiting:
 - Payments or mutations on the same object (prevent concurrent overwrites).
 - External API calls with a connection pool limit.
 
+### In-Memory Implementation
+
 ```go
-// ConcurrencyAlgorithm implements Algorithm using Store.Acquire and Store.Release.
-type ConcurrencyAlgorithm struct {
-    store Store
-    clock Clock
+type leaseEntry struct {
+    expiry time.Time
 }
 
-func (c *ConcurrencyAlgorithm) Allow(
+type InMemoryConcurrencyLimiter struct {
+    mu     sync.Mutex
+    active map[string]map[string]leaseEntry // store key → leaseID → expiry
+}
+
+func (c *InMemoryConcurrencyLimiter) Allow(
     ctx context.Context,
     key string,
     rule Rule,
     cost int64,
     now time.Time,
 ) (RuleDecision, error) {
-    leaseTTL := 30 * time.Second // must exceed max expected request duration
-    result, err := c.store.Acquire(ctx, key, ConcurrencyParams{
-        Limit:    rule.Limit.MaxConcurrency,
-        LeaseTTL: leaseTTL,
-    })
-    if err != nil {
-        return RuleDecision{}, err
+    const leaseTTL = 30 * time.Second
+
+    c.mu.Lock()
+    defer c.mu.Unlock()
+
+    leases := c.active[key]
+    if leases == nil {
+        leases = make(map[string]leaseEntry)
+        c.active[key] = leases
     }
-    if !result.Acquired {
+
+    // Evict expired leases — prevents permanent capacity loss on crash.
+    for id, e := range leases {
+        if now.After(e.expiry) {
+            delete(leases, id)
+        }
+    }
+
+    limit := rule.Limit.MaxConcurrency
+    if int64(len(leases)) >= limit {
         return RuleDecision{
             Allowed:   false,
             RuleID:    rule.ID,
@@ -717,40 +844,61 @@ func (c *ConcurrencyAlgorithm) Allow(
             Reason:    "concurrency_limit_reached",
         }, nil
     }
-    // Caller must call store.Release(ctx, key, result.LeaseID) after the handler returns.
+
+    leaseID := newLeaseID()
+    leases[leaseID] = leaseEntry{expiry: now.Add(leaseTTL)}
+
     return RuleDecision{
         Allowed:   true,
         RuleID:    rule.ID,
-        Remaining: result.Remaining,
+        Remaining: limit - int64(len(leases)),
+        LeaseID:   leaseID,
     }, nil
+}
+
+// Release removes a lease after the handler returns. Idempotent.
+func (c *InMemoryConcurrencyLimiter) Release(key, leaseID string) {
+    c.mu.Lock()
+    defer c.mu.Unlock()
+    delete(c.active[key], leaseID)
+}
+
+func newLeaseID() string {
+    b := make([]byte, 16)
+    _, _ = rand.Read(b)
+    return hex.EncodeToString(b)
 }
 ```
 
+### Redis Implementation
+
+`RedisConcurrencyLimiter` calls `EVALSHA` with a script that atomically checks active lease count against the limit, increments and stores the lease ID if allowed, and sets `PEXPIRE`. `Release` runs a script that removes the lease ID only if present (idempotent).
+
 > **Staff-level notes**:
-> - Lease TTL prevents permanent capacity loss if the handler crashes before releasing.
-> - `Release` must be idempotent — double-releasing should not return extra capacity.
-> - Long handlers should heartbeat the lease TTL rather than setting an arbitrarily long TTL upfront.
-> - The lease ID returned by `Acquire` must be stored in the request context and passed to `Release` in a deferred call.
+> - `Release` must be called in a `defer` so it runs even if the handler panics. The lease ID comes from `Decision.Leases`.
+> - Long handlers should heartbeat the lease TTL rather than setting an arbitrarily large value upfront.
+> - `Release` is idempotent — releasing an already-expired or already-released lease ID is a no-op.
 
 ---
 
 ## Thread Safety
 
-### In-Memory Store
+### In-Memory Algorithms
+
+Each algorithm struct embeds its own `sync.Mutex`. For high-RPS services, replace the single mutex with a **sharded mutex map** so only requests for the same key contend:
 
 ```go
-// Use a sharded mutex map to reduce lock contention at high RPS.
-// Sharding by key hash means only requests for the same key contend.
-type ShardedStore struct {
-    shards [256]shard
+type ShardedMutexMap struct {
+    shards [256]struct {
+        sync.Mutex
+        states map[string]any
+    }
 }
 
-type shard struct {
-    mu     sync.Mutex
+func (s *ShardedMutexMap) shard(key string) *struct {
+    sync.Mutex
     states map[string]any
-}
-
-func (s *ShardedStore) shard(key string) *shard {
+} {
     h := fnv.New32a()
     h.Write([]byte(key))
     return &s.shards[h.Sum32()%256]
@@ -758,29 +906,19 @@ func (s *ShardedStore) shard(key string) *shard {
 ```
 
 Additional practices:
-
 - Expire stale state lazily on access, plus a background janitor goroutine to bound memory.
 - Never hold a shard lock while calling external I/O.
 
-### Redis Store
+### Redis Implementations
 
-- The Lua script is the synchronisation primitive — Redis executes it atomically on a single thread.
-- Bound the connection pool. An unbounded pool can exhaust Redis file descriptors under burst.
-- Set a tight dial and read timeout. A slow Redis should not stall the HTTP request path.
+- The Lua script (via `EVALSHA`) is the synchronisation primitive — Redis executes it atomically on a single thread.
+- Bound the connection pool; an unbounded pool can exhaust Redis file descriptors under burst.
+- Set a tight dial and read timeout. A slow Redis must not stall the HTTP request path.
 - Per-rule `FailureMode` decides what happens on timeout — never apply a single global policy.
 
 ---
 
 ## Error Handling
-
-```go
-type FailureMode string
-
-const (
-    FailOpen   FailureMode = "fail_open"
-    FailClosed FailureMode = "fail_closed"
-)
-```
 
 | Endpoint class | Recommended mode | Reason |
 | --- | --- | --- |
@@ -829,10 +967,9 @@ All four rules are evaluated. The request is denied if any enforced rule denies.
 
 ```go
 // The full Check loop is shown in "Limiter Struct and Check" above.
-// Key point: all rules are evaluated before Combine is called.
-// There is no short-circuit on first denial at the loop level —
-// this ensures all rules are charged (or attempted), which gives
-// accurate remaining counts for all dimensions.
+// All rules are evaluated before Combine is called — no short-circuit at the loop level.
+// This ensures all rules are charged (or attempted), giving accurate remaining counts
+// for all dimensions.
 ```
 
 ---
@@ -840,7 +977,6 @@ All four rules are evaluated. The request is denied if any enforced rule denies.
 ## Response Headers
 
 ```go
-// Headers builds the standard rate-limit response headers from the aggregate Decision.
 func Headers(d Decision) map[string]string {
     h := map[string]string{}
     h["X-RateLimit-Limit"]     = strconv.FormatInt(d.Limit, 10)
@@ -872,7 +1008,7 @@ Problem: a message may be printed at most once every 10 seconds.
 
 ```go
 type Logger struct {
-    nextAllowed map[string]int // message → next allowed timestamp
+    nextAllowed map[string]int
 }
 
 func (l *Logger) ShouldPrint(ts int, msg string) bool {
@@ -893,13 +1029,13 @@ Problem: count hits in the last 300 seconds.
 ```go
 // Circular buffer — O(1) time and O(300) space regardless of hit volume.
 type HitCounter struct {
-    times  [300]int // second timestamp for slot i
-    counts [300]int // hit count for that second
+    times  [300]int
+    counts [300]int
 }
 
 func (h *HitCounter) Hit(ts int) {
     i := ts % 300
-    if h.times[i] != ts { // new second — reset the slot
+    if h.times[i] != ts {
         h.times[i]  = ts
         h.counts[i] = 0
     }
@@ -928,14 +1064,14 @@ Teaches: rolling buckets, lazy expiration via slot reuse.
 | `cost <= 0` | Normalise to 1 in `Check` before dispatching. |
 | `cost > Capacity` | Reject at rule validation time. Never silently allow. |
 | First request for key | Token bucket initialises to full; window counter initialises to 0. |
-| Long idle key | TTL deletes state; next request starts fresh — this is correct behaviour. |
+| Long idle key | TTL deletes state; next request starts fresh — correct behaviour. |
 | Clock moves backward | Clamp `elapsed = max(0, elapsed)`. Prefer Redis server time for distributed. |
 | Multiple rules deny | Return the denial from the highest-priority rule. |
 | Store timeout | Apply per-rule `FailureMode`. |
 | Very long descriptor | Hash and cap at a fixed length in `DescriptorBuilder`. |
 | Missing identity | Fall back to IP-based policy, or deny for protected routes. |
 | High-cardinality attack | Validate descriptor parts; cap total key count per tenant. |
-| Retries counted separately | Each retry is a separate request and consumes cost. Idempotency-aware refunds are a separate feature. |
+| Retries counted separately | Each retry is a separate request and consumes cost. |
 
 ---
 
@@ -949,7 +1085,7 @@ Teaches: rolling buckets, lazy expiration via slot reuse.
 - Fixed window: demonstrates 2× boundary burst when tested across a window boundary.
 - Sliding window counter: boundary burst is smoothed to ≤ limit.
 - Sliding log: timestamps outside the window are excluded.
-- Concurrency limiter: `Acquire` fails when active count equals `MaxConcurrency`.
+- Concurrency limiter: `Allow` fails when active count equals `MaxConcurrency`.
 - Concurrency limiter: expired leases free capacity without an explicit `Release`.
 - Multiple rules: denied if any enforced rule denies; shadow rules do not block.
 - `applyFailureMode`: `FailOpen` allows; `FailClosed` denies.
@@ -957,7 +1093,6 @@ Teaches: rolling buckets, lazy expiration via slot reuse.
 ### Concurrency Tests
 
 - 100 goroutines each call `Allow` with 1 token against a bucket of capacity 10. Exactly 10 succeed.
-- Same test against Redis Lua script — verify no double-spend under parallel clients.
 - `Release` is idempotent: releasing the same lease ID twice does not return extra capacity.
 
 ### Property Tests
@@ -965,12 +1100,10 @@ Teaches: rolling buckets, lazy expiration via slot reuse.
 - `tokens` after any sequence of operations is always in `[0, Capacity]`.
 - `Remaining` in any `Decision` is always ≥ 0.
 - Advancing `now` can only increase `tokens`, never decrease it (absent a request).
-- Expired window keys are eventually removed from memory.
 
 ### Integration Tests
 
-- Redis Lua script returns correct `{allowed, tokens, retry_after_ms}` tuple.
-- Script handles a missing key (first access) identically to a zeroed key.
+- Redis script returns correct tuple on first access (missing key treated as zeroed).
 - Script sets TTL; key disappears after TTL elapses.
 - Store timeout triggers `applyFailureMode` rather than panicking.
 - Fallback in-process limiter activates when Redis is unavailable.
@@ -987,7 +1120,7 @@ Algorithm semantics differ significantly in state shape, atomicity requirements,
 
 Rate limiters are time-sensitive. Real-time tests are slow and non-deterministic. Passing `now time.Time` to every `Allow` call allows tests to fast-forward time without goroutine sleeps or real timers.
 
-### Why Atomic Store Methods?
+### Why Each Algorithm Owns Its Atomic Boundary?
 
 The fundamental race is read-check-write. Without atomicity:
 
@@ -998,11 +1131,11 @@ goroutine A: tokens >= 1 → writes tokens = 0
 goroutine B: tokens >= 1 → writes tokens = 0  ← double spend
 ```
 
-The Store interface makes it structurally impossible to write this split from the caller layer.
+A shared Store interface that exposes generic `Get/Set` makes it structurally easy to write this race from the caller layer. By making the atomic boundary internal to each implementation (mutex or Lua), the race is impossible from the outside.
 
 ### Why Not Refund on Later Rule Denial?
 
-A refund across two independently stored descriptors is a distributed transaction. The cost: two-phase commit, rollback logic, and potential deadlocks. For abuse protection, minor over-counting on the first rule is acceptable. For billing-grade quotas, use a reservation/commit model.
+A refund across two independently stored keys is a distributed transaction. The cost: two-phase commit, rollback logic, and potential deadlocks. For abuse protection, minor over-counting on the first rule is acceptable. For billing-grade quotas, use a reservation/commit model.
 
 ### How to Extend for New Key Dimensions?
 
@@ -1017,12 +1150,15 @@ Add a new `DescriptorPart.Kind`, not a new algorithm. Per-country or per-device 
 - [ ] Rule matching is compiled into a route-level plan — no per-request DB scans.
 - [ ] `DescriptorBuilder` hashes long values; no PII or raw user input in Redis keys.
 - [ ] `Algorithm` is a strategy interface; `Check` dispatches via `algorithms[rule.Algorithm]`.
-- [ ] `Store` uses operation-specific methods; no caller can split a read from its write.
-- [ ] In-memory store uses per-key or sharded locks, not one global mutex.
-- [ ] Redis store uses Lua scripts loaded via `EVALSHA`.
-- [ ] Every store key has a TTL.
+- [ ] Each `Algorithm` implementation owns its atomic boundary (mutex or Lua script).
+- [ ] No shared `Store` interface with algorithm-named methods.
+- [ ] All five algorithms have in-memory implementations: `InMemoryTokenBucket`, `InMemoryFixedWindow`, `InMemorySlidingWindow`, `InMemorySlidingLog`, `InMemoryConcurrencyLimiter`.
+- [ ] In-memory implementations use per-key or sharded mutexes, not one global mutex.
+- [ ] Redis implementations call `EVALSHA`; Lua script loaded once at startup.
+- [ ] Every Redis key has a TTL.
 - [ ] `FailureMode` is per-rule, not a global setting.
-- [ ] `ConcurrencyAlgorithm` wraps `Store.Acquire/Release`, not a separate interface.
+- [ ] `ConcurrencyLimiter.Release` is called in a deferred function after the handler returns.
+- [ ] `Release` is idempotent.
 - [ ] Clock is injectable; all tests pass a fake `time.Time`.
 - [ ] Concurrency tests verify no double-spend under parallel goroutines.
 - [ ] Shadow rules evaluate without blocking — `ShadowOnly: true` in `RuleDecision`.
