@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 480" font-family="monospace, sans-serif">
+  <rect width="840" height="480" fill="#f8fafc" rx="12"/>
+  <text x="420" y="30" text-anchor="middle" fill="#0f172a" font-size="15" font-weight="bold">Sliding Window — Log vs Counter</text>
+
+  <!-- ── LEFT: Sliding Window Log ── -->
+  <text x="198" y="56" text-anchor="middle" fill="#6d28d9" font-size="13" font-weight="bold">Sliding Window Log</text>
+  <rect x="18" y="66" width="360" height="214" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.5" rx="6"/>
+
+  <text x="198" y="90" text-anchor="middle" fill="#6d28d9" font-size="10.5" font-weight="bold">Redis Sorted Set — one timestamp per request</text>
+
+  <!-- Timestamp entries -->
+  <rect x="38" y="98" width="320" height="24" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.8" rx="3"/>
+  <text x="52" y="115" fill="#4c1d95" font-size="10.5">12:00:01.234   score=1715000001234</text>
+
+  <rect x="38" y="126" width="320" height="24" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.8" rx="3"/>
+  <text x="52" y="143" fill="#4c1d95" font-size="10.5">12:00:32.891   score=1715000032891</text>
+
+  <rect x="38" y="154" width="320" height="24" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.8" rx="3"/>
+  <text x="52" y="171" fill="#4c1d95" font-size="10.5">12:00:45.001   score=1715000045001</text>
+
+  <rect x="38" y="182" width="320" height="24" fill="#ede9fe" stroke="#7c3aed" stroke-width="0.8" rx="3"/>
+  <text x="52" y="199" fill="#4c1d95" font-size="10.5">12:00:58.772   ← oldest in window</text>
+
+  <rect x="38" y="210" width="320" height="24" fill="#dcfce7" stroke="#16a34a" stroke-width="1" rx="3"/>
+  <text x="52" y="227" fill="#166534" font-size="10.5">12:01:04.100   ← new request (now)</text>
+
+  <!-- Ops label -->
+  <text x="198" y="258" text-anchor="middle" fill="#475569" font-size="10">On each request (one Lua script):</text>
+  <text x="198" y="272" text-anchor="middle" fill="#4c1d95" font-size="10">ZREMRANGEBYSCORE key -∞ (now − window)</text>
+  <text x="198" y="286" text-anchor="middle" fill="#4c1d95" font-size="10">count = ZCARD key</text>
+  <text x="198" y="298" text-anchor="middle" fill="#64748b" font-size="9.5">if count + cost ≤ limit → ZADD key now uuid  |  PEXPIRE</text>
+
+  <!-- ── RIGHT: Sliding Window Counter ── -->
+  <text x="630" y="56" text-anchor="middle" fill="#0369a1" font-size="13" font-weight="bold">Sliding Window Counter</text>
+  <rect x="462" y="66" width="360" height="214" fill="#f0f9ff" stroke="#0369a1" stroke-width="1.5" rx="6"/>
+
+  <!-- Two window boxes -->
+  <rect x="482" y="84" width="148" height="72" fill="#e0f2fe" stroke="#0369a1" stroke-width="1" rx="4"/>
+  <text x="556" y="103" text-anchor="middle" fill="#0369a1" font-size="10.5" font-weight="bold">Prev Window</text>
+  <text x="556" y="128" text-anchor="middle" fill="#0c4a6e" font-size="26" font-weight="bold">72</text>
+  <text x="556" y="149" text-anchor="middle" fill="#0369a1" font-size="10">requests</text>
+
+  <rect x="645" y="84" width="158" height="72" fill="#e0f2fe" stroke="#0369a1" stroke-width="1" rx="4"/>
+  <text x="724" y="103" text-anchor="middle" fill="#0369a1" font-size="10.5" font-weight="bold">Curr Window</text>
+  <text x="724" y="128" text-anchor="middle" fill="#0c4a6e" font-size="26" font-weight="bold">38</text>
+  <text x="724" y="149" text-anchor="middle" fill="#0369a1" font-size="10">requests</text>
+
+  <!-- Elapsed indicator -->
+  <text x="630" y="176" text-anchor="middle" fill="#475569" font-size="10.5">elapsed_ratio = 0.4 into curr window</text>
+
+  <!-- Formula box — matching LLD variable names exactly -->
+  <rect x="482" y="186" width="322" height="76" fill="#fff7ed" stroke="#ea580c" stroke-width="1" rx="4"/>
+  <text x="643" y="204" text-anchor="middle" fill="#9a3412" font-size="10.5" font-weight="bold">LLD formula (exact variable names)</text>
+  <text x="643" y="220" text-anchor="middle" fill="#7c2d12" font-size="10">weighted_previous = prev_count × (1 − elapsed_ratio)</text>
+  <text x="643" y="234" text-anchor="middle" fill="#7c2d12" font-size="10">                  = 72 × 0.6 = 43.2</text>
+  <text x="643" y="250" text-anchor="middle" fill="#7c2d12" font-size="10">estimated = current_count + weighted_previous</text>
+  <text x="643" y="264" text-anchor="middle" fill="#c2410c" font-size="11" font-weight="bold">          = 38 + 43.2 = 81.2  → allow if ≤ limit</text>
+
+  <!-- ── Comparison table ── -->
+  <rect x="18" y="300" width="804" height="162" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5" rx="6"/>
+  <text x="420" y="320" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="bold">Algorithm Comparison</text>
+
+  <!-- header row -->
+  <line x1="18" y1="326" x2="822" y2="326" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="120" y="341" text-anchor="middle" fill="#64748b" font-size="10.5" font-weight="bold">Property</text>
+  <text x="310" y="341" text-anchor="middle" fill="#64748b" font-size="10.5" font-weight="bold">Sliding Log</text>
+  <text x="510" y="341" text-anchor="middle" fill="#64748b" font-size="10.5" font-weight="bold">Sliding Counter</text>
+  <text x="710" y="341" text-anchor="middle" fill="#64748b" font-size="10.5" font-weight="bold">Fixed Window</text>
+  <line x1="18" y1="346" x2="822" y2="346" stroke="#e2e8f0" stroke-width="1"/>
+
+  <!-- rows -->
+  <text x="120" y="364" text-anchor="middle" fill="#1e293b" font-size="10.5">Accuracy</text>
+  <text x="310" y="364" text-anchor="middle" fill="#15803d" font-size="10.5">Exact</text>
+  <text x="510" y="364" text-anchor="middle" fill="#ca8a04" font-size="10.5">~99.997% approx</text>
+  <text x="710" y="364" text-anchor="middle" fill="#dc2626" font-size="10.5">Boundary burst ×2</text>
+
+  <line x1="18" y1="370" x2="822" y2="370" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="120" y="388" text-anchor="middle" fill="#1e293b" font-size="10.5">Memory / key</text>
+  <text x="310" y="388" text-anchor="middle" fill="#dc2626" font-size="10.5">O(requests in window)</text>
+  <text x="510" y="388" text-anchor="middle" fill="#15803d" font-size="10.5">O(1)</text>
+  <text x="710" y="388" text-anchor="middle" fill="#15803d" font-size="10.5">O(1)</text>
+
+  <line x1="18" y1="394" x2="822" y2="394" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="120" y="412" text-anchor="middle" fill="#1e293b" font-size="10.5">Store method</text>
+  <text x="310" y="412" text-anchor="middle" fill="#4c1d95" font-size="10.5">Store.SlidingWindow()</text>
+  <text x="510" y="412" text-anchor="middle" fill="#0369a1" font-size="10.5">Store.SlidingWindow()</text>
+  <text x="710" y="412" text-anchor="middle" fill="#ca8a04" font-size="10.5">Store.FixedWindow()</text>
+
+  <line x1="18" y1="418" x2="822" y2="418" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="120" y="436" text-anchor="middle" fill="#1e293b" font-size="10.5">Use when</text>
+  <text x="310" y="436" text-anchor="middle" fill="#475569" font-size="10">OTP / login (exact, low-card)</text>
+  <text x="510" y="436" text-anchor="middle" fill="#475569" font-size="10">General API limits ✓ default</text>
+  <text x="710" y="436" text-anchor="middle" fill="#475569" font-size="10">Coarse daily quotas only</text>
+
+  <line x1="18" y1="442" x2="822" y2="442" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="120" y="458" text-anchor="middle" fill="#1e293b" font-size="10.5">Burst behaviour</text>
+  <text x="310" y="458" text-anchor="middle" fill="#15803d" font-size="10">None — exact rolling window</text>
+  <text x="510" y="458" text-anchor="middle" fill="#15803d" font-size="10">Minimal — smoothed</text>
+  <text x="710" y="458" text-anchor="middle" fill="#dc2626" font-size="10">Up to 2× at boundary</text>
+</svg>

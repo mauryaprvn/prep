@@ -138,6 +138,15 @@ flowchart LR
     GW --> App[Application Services]
 ```
 
+The diagram below is a static rendering for PDF export. It annotates each layer with concrete implementation details: Redis Cluster slot routing, Lua script atomicity, in-process fallback on Redis failure, and the full set of rate-limit response headers.
+
+![Distributed Rate Limiter Architecture](assets/distributed-rate-limiter-hld/05-distributed-architecture.svg)
+
+Two points worth noting in the diagram that are easy to miss in the flowchart above:
+
+- The dashed arrows from API servers to Redis are labelled "Lua script (atomic)" — every state mutation is a single `EVAL` call, not a read followed by a write. This is where correctness is enforced, not in the gateway logic.
+- The fallback box at the bottom shows the fail-open path. When Redis is unreachable, each API server runs an independent in-process token bucket. The effective limit becomes approximately `limit × server_count` during the outage window. This is acceptable for general APIs; auth and payment endpoints should fail closed instead.
+
 ### Request Flow
 
 1. Gateway authenticates or validates enough identity to extract trusted descriptors.
@@ -183,6 +192,12 @@ Recommended default:
 - Sliding window counter when the product wants "N requests in the last minute" semantics.
 - Sliding log for low-cardinality, security-sensitive exact windows such as OTP attempts.
 - Concurrency limiter for expensive endpoints, long-running work, object locks, or downstream pool protection.
+
+The decision tree below formalizes the selection logic. Use it in interviews when justifying algorithm choice before moving on to architecture.
+
+![Algorithm Selection — Decision Tree](assets/distributed-rate-limiter-hld/07-algorithm-decision-tree.svg)
+
+The tree surfaces the three questions that actually matter in selection order: whether the output rate must be smooth (leaky bucket), whether controlled bursts are acceptable (token bucket), and whether memory per key is constrained at high user cardinality (sliding counter versus sliding log). Fixed window is deliberately absent from the recommended path — it exists as a fallback only when implementation simplicity is the overriding constraint and boundary bursts are documented as acceptable.
 
 ## Policy Composition
 

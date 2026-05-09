@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 500" font-family="monospace, sans-serif">
+  <rect width="820" height="500" fill="#f8fafc" rx="12"/>
+  <text x="410" y="30" text-anchor="middle" fill="#0f172a" font-size="15" font-weight="bold">Token Bucket — Discrete Interval Refill</text>
+
+  <!-- ── Bucket shape ── -->
+  <path d="M250 68 L570 68 L540 310 L280 310 Z" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+  <ellipse cx="410" cy="68" rx="160" ry="20" fill="#dbeafe" stroke="#3b82f6" stroke-width="2"/>
+  <ellipse cx="410" cy="310" rx="130" ry="16" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+
+  <!-- Token fill (tokens = 7 / capacity = 10) -->
+  <path d="M274 200 L546 200 L540 310 L280 310 Z" fill="#bfdbfe" opacity="0.6"/>
+
+  <!-- Token circles -->
+  <circle cx="370" cy="230" r="11" fill="#3b82f6" opacity="0.85"/>
+  <circle cx="400" cy="224" r="11" fill="#3b82f6" opacity="0.85"/>
+  <circle cx="430" cy="232" r="11" fill="#3b82f6" opacity="0.85"/>
+  <circle cx="383" cy="250" r="11" fill="#3b82f6" opacity="0.85"/>
+  <circle cx="413" cy="252" r="11" fill="#3b82f6" opacity="0.85"/>
+  <circle cx="443" cy="245" r="11" fill="#3b82f6" opacity="0.85"/>
+  <circle cx="357" cy="252" r="11" fill="#3b82f6" opacity="0.85"/>
+
+  <!-- tokens label -->
+  <text x="410" y="292" text-anchor="middle" fill="#1d4ed8" font-size="13" font-weight="bold">tokens = 7</text>
+
+  <!-- Refill arrow top -->
+  <line x1="410" y1="20" x2="410" y2="48" stroke="#16a34a" stroke-width="2.5"/>
+  <polygon points="406,48 414,48 410,58" fill="#16a34a"/>
+  <rect x="430" y="10" width="300" height="46" fill="#f0fdf4" stroke="#16a34a" stroke-width="1" rx="5"/>
+  <text x="440" y="28" fill="#15803d" font-size="10.5" font-weight="bold">Discrete refill (integer arithmetic)</text>
+  <text x="440" y="44" fill="#15803d" font-size="10">intervals = ⌊elapsed / refillInterval⌋</text>
+  <text x="440" y="56" fill="#15803d" font-size="10">tokens   = min(capacity, tokens + intervals × refillTokens)</text>
+
+  <!-- Incoming request (left) -->
+  <defs>
+    <marker id="arr-b" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#f59e0b"/>
+    </marker>
+    <marker id="arr-g" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#16a34a"/>
+    </marker>
+    <marker id="arr-r" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#dc2626"/>
+    </marker>
+  </defs>
+  <text x="30" y="178" fill="#92400e" font-size="12" font-weight="bold">Request</text>
+  <text x="30" y="194" fill="#92400e" font-size="12" font-weight="bold">cost=1</text>
+  <line x1="100" y1="188" x2="245" y2="188" stroke="#f59e0b" stroke-width="2" marker-end="url(#arr-b)"/>
+
+  <!-- Allowed path (right) -->
+  <line x1="545" y1="240" x2="685" y2="200" stroke="#16a34a" stroke-width="2" marker-end="url(#arr-g)"/>
+  <rect x="688" y="180" width="118" height="42" fill="#f0fdf4" stroke="#16a34a" stroke-width="1" rx="4"/>
+  <text x="747" y="198" text-anchor="middle" fill="#15803d" font-size="12" font-weight="bold">200 OK</text>
+  <text x="747" y="214" text-anchor="middle" fill="#15803d" font-size="10">tokens -= cost</text>
+
+  <!-- Rejected path (right) -->
+  <line x1="545" y1="290" x2="685" y2="310" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arr-r)"/>
+  <rect x="688" y="290" width="118" height="42" fill="#fef2f2" stroke="#dc2626" stroke-width="1" rx="4"/>
+  <text x="747" y="308" text-anchor="middle" fill="#dc2626" font-size="12" font-weight="bold">429</text>
+  <text x="747" y="324" text-anchor="middle" fill="#dc2626" font-size="10">bucket empty</text>
+  <text x="580" y="275" fill="#64748b" font-size="9">tokens &lt; cost</text>
+
+  <!-- RetryAfter calc box -->
+  <rect x="542" y="340" width="265" height="44" fill="#fefce8" stroke="#ca8a04" stroke-width="1" rx="4"/>
+  <text x="675" y="357" text-anchor="middle" fill="#92400e" font-size="10.5" font-weight="bold">Retry-After calculation</text>
+  <text x="675" y="376" text-anchor="middle" fill="#92400e" font-size="10">retryAfter = ⌈missing / refillTokens⌉ × refillInterval</text>
+
+  <!-- State box -->
+  <rect x="18" y="340" width="500" height="145" fill="#fafafa" stroke="#cbd5e1" stroke-width="1.5" rx="6"/>
+  <text x="268" y="360" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="bold">State and Parameters</text>
+  <line x1="23" y1="366" x2="513" y2="366" stroke="#cbd5e1" stroke-width="1"/>
+
+  <!-- Two columns -->
+  <text x="40" y="384" fill="#475569" font-size="10.5" font-weight="bold">Redis hash fields (per key)</text>
+  <text x="40" y="401" fill="#1e293b" font-size="10">tokens         int64    ← current fill</text>
+  <text x="40" y="416" fill="#1e293b" font-size="10">last_refill_ms int64    ← Unix ms, set by server time</text>
+  <text x="40" y="436" fill="#475569" font-size="10.5" font-weight="bold">Algorithm parameters (per Rule.LimitSpec)</text>
+  <text x="40" y="453" fill="#1e293b" font-size="10">capacity        int64           ← max burst</text>
+  <text x="40" y="468" fill="#1e293b" font-size="10">refillTokens    int64           ← tokens added per interval</text>
+  <text x="40" y="483" fill="#1e293b" font-size="10">refillInterval  time.Duration   ← e.g. 1s → 1 token/sec</text>
+
+  <line x1="268" y1="366" x2="268" y2="490" stroke="#e2e8f0" stroke-width="1"/>
+
+  <text x="284" y="384" fill="#475569" font-size="10.5" font-weight="bold">Properties</text>
+  <text x="284" y="401" fill="#15803d" font-size="10">✓ Allows burst up to capacity</text>
+  <text x="284" y="416" fill="#15803d" font-size="10">✓ Integer arithmetic — no float drift</text>
+  <text x="284" y="431" fill="#15803d" font-size="10">✓ O(1) memory — 2 fields in Redis hash</text>
+  <text x="284" y="451" fill="#92400e" font-size="10">⚠ cost &gt; capacity → reject always</text>
+  <text x="284" y="466" fill="#92400e" font-size="10">⚠ Full Lua script required — never</text>
+  <text x="284" y="479" fill="#92400e" font-size="10">   separate HMGET + HMSET calls</text>
+</svg>

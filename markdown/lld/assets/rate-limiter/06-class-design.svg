@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" font-family="monospace, sans-serif">
+  <rect width="900" height="600" fill="#f8fafc" rx="12"/>
+  <text x="450" y="30" text-anchor="middle" fill="#0f172a" font-size="15" font-weight="bold">Rate Limiter LLD — Component Model</text>
+
+  <!-- RateLimiter interface -->
+  <rect x="310" y="48" width="280" height="66" fill="#eff6ff" stroke="#3b82f6" stroke-width="2" rx="6"/>
+  <text x="450" y="66" text-anchor="middle" fill="#1d4ed8" font-size="11" font-weight="bold">«interface» RateLimiter</text>
+  <line x1="315" y1="72" x2="585" y2="72" stroke="#3b82f6" stroke-width="1"/>
+  <text x="325" y="89" fill="#1e293b" font-size="10.5">Check(ctx, req RequestContext) (Decision, error)</text>
+  <text x="325" y="106" fill="#64748b" font-size="10">aggregate Decision across all matching rules</text>
+
+  <!-- Collaborators row -->
+  <!-- RuleMatcher -->
+  <rect x="18" y="190" width="188" height="56" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.5" rx="5"/>
+  <text x="112" y="208" text-anchor="middle" fill="#6d28d9" font-size="10.5" font-weight="bold">«interface» RuleMatcher</text>
+  <line x1="23" y1="214" x2="201" y2="214" stroke="#7c3aed" stroke-width="1"/>
+  <text x="30" y="229" fill="#1e293b" font-size="10">Match(req RequestContext) []Rule</text>
+  <text x="30" y="242" fill="#64748b" font-size="9.5">compiled; cached per route</text>
+
+  <!-- DescriptorBuilder -->
+  <rect x="222" y="190" width="200" height="56" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.5" rx="5"/>
+  <text x="322" y="208" text-anchor="middle" fill="#6d28d9" font-size="10.5" font-weight="bold">«interface» DescriptorBuilder</text>
+  <line x1="227" y1="214" x2="417" y2="214" stroke="#7c3aed" stroke-width="1"/>
+  <text x="232" y="229" fill="#1e293b" font-size="10">Build(rule Rule, req RequestContext)</text>
+  <text x="232" y="242" fill="#1e293b" font-size="10">  (string, error)</text>
+
+  <!-- DecisionAggregator -->
+  <rect x="438" y="190" width="198" height="56" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.5" rx="5"/>
+  <text x="537" y="208" text-anchor="middle" fill="#6d28d9" font-size="10.5" font-weight="bold">DecisionAggregator</text>
+  <line x1="443" y1="214" x2="631" y2="214" stroke="#7c3aed" stroke-width="1"/>
+  <text x="450" y="229" fill="#1e293b" font-size="10">Combine([]RuleDecision) Decision</text>
+  <text x="450" y="242" fill="#64748b" font-size="9.5">deny if any enforced rule denies</text>
+
+  <!-- Clock -->
+  <rect x="652" y="190" width="230" height="56" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.5" rx="5"/>
+  <text x="767" y="208" text-anchor="middle" fill="#6d28d9" font-size="10.5" font-weight="bold">«interface» Clock</text>
+  <line x1="657" y1="214" x2="877" y2="214" stroke="#7c3aed" stroke-width="1"/>
+  <text x="665" y="229" fill="#1e293b" font-size="10">Now() time.Time</text>
+  <text x="665" y="242" fill="#64748b" font-size="9.5">injectable; use fake in tests</text>
+
+  <!-- uses arrows: RateLimiter → collaborators -->
+  <line x1="315" y1="100" x2="112" y2="190" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="5,3"/>
+  <line x1="390" y1="114" x2="322" y2="190" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="5,3"/>
+  <line x1="510" y1="114" x2="537" y2="190" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="5,3"/>
+  <line x1="585" y1="100" x2="767" y2="190" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="5,3"/>
+  <text x="214" y="148" fill="#94a3b8" font-size="9">«uses»</text>
+
+  <!-- Algorithm interface -->
+  <rect x="290" y="308" width="320" height="66" fill="#f0fdf4" stroke="#16a34a" stroke-width="2" rx="6"/>
+  <text x="450" y="326" text-anchor="middle" fill="#15803d" font-size="11" font-weight="bold">«interface» Algorithm</text>
+  <line x1="295" y1="332" x2="605" y2="332" stroke="#16a34a" stroke-width="1"/>
+  <text x="305" y="350" fill="#1e293b" font-size="10">Allow(ctx, key string, rule Rule,</text>
+  <text x="305" y="365" fill="#1e293b" font-size="10">       cost int64, now time.Time) (RuleDecision, error)</text>
+
+  <!-- RateLimiter → Algorithm -->
+  <line x1="450" y1="114" x2="450" y2="308" stroke="#16a34a" stroke-width="1.5"/>
+  <polygon points="446,308 454,308 450,300" fill="#16a34a"/>
+  <text x="458" y="220" fill="#16a34a" font-size="9">«owns»</text>
+
+  <!-- Algorithm implementations -->
+  <rect x="18" y="416" width="196" height="58" fill="#f0fdf4" stroke="#16a34a" stroke-width="1" rx="5"/>
+  <text x="116" y="433" text-anchor="middle" fill="#15803d" font-size="10.5" font-weight="bold">InMemoryTokenBucket</text>
+  <line x1="23" y1="439" x2="209" y2="439" stroke="#16a34a" stroke-width="0.8"/>
+  <text x="30" y="453" fill="#1e293b" font-size="10">mu      sync.Mutex</text>
+  <text x="30" y="466" fill="#1e293b" font-size="10">clock   Clock</text>
+
+  <rect x="228" y="416" width="176" height="58" fill="#f0fdf4" stroke="#16a34a" stroke-width="1" rx="5"/>
+  <text x="316" y="433" text-anchor="middle" fill="#15803d" font-size="10.5" font-weight="bold">RedisTokenBucket</text>
+  <line x1="233" y1="439" x2="399" y2="439" stroke="#16a34a" stroke-width="0.8"/>
+  <text x="240" y="453" fill="#1e293b" font-size="10">store   Store</text>
+  <text x="240" y="466" fill="#1e293b" font-size="10">clock   Clock</text>
+
+  <rect x="418" y="416" width="176" height="58" fill="#f0fdf4" stroke="#16a34a" stroke-width="1" rx="5"/>
+  <text x="506" y="433" text-anchor="middle" fill="#15803d" font-size="10.5" font-weight="bold">RedisSlidingWindow</text>
+  <line x1="423" y1="439" x2="589" y2="439" stroke="#16a34a" stroke-width="0.8"/>
+  <text x="430" y="453" fill="#1e293b" font-size="10">store   Store</text>
+  <text x="430" y="466" fill="#1e293b" font-size="10">clock   Clock</text>
+
+  <rect x="608" y="416" width="174" height="58" fill="#f0fdf4" stroke="#16a34a" stroke-width="1" rx="5"/>
+  <text x="695" y="433" text-anchor="middle" fill="#15803d" font-size="10.5" font-weight="bold">ConcurrencyLimiter</text>
+  <line x1="613" y1="439" x2="777" y2="439" stroke="#16a34a" stroke-width="0.8"/>
+  <text x="620" y="453" fill="#1e293b" font-size="10">store   Store</text>
+  <text x="620" y="466" fill="#1e293b" font-size="10">clock   Clock</text>
+
+  <!-- implements arrows -->
+  <line x1="295" y1="374" x2="116" y2="416" stroke="#16a34a" stroke-width="1.2"/>
+  <polygon points="113,416 119,416 116,408" fill="none" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="370" y1="374" x2="316" y2="416" stroke="#16a34a" stroke-width="1.2"/>
+  <polygon points="313,416 319,416 316,408" fill="none" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="450" y1="374" x2="506" y2="416" stroke="#16a34a" stroke-width="1.2"/>
+  <polygon points="503,416 509,416 506,408" fill="none" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="595" y1="374" x2="695" y2="416" stroke="#16a34a" stroke-width="1.2"/>
+  <polygon points="692,416 698,416 695,408" fill="none" stroke="#16a34a" stroke-width="1.2"/>
+  <text x="136" y="400" fill="#94a3b8" font-size="9">«implements»</text>
+
+  <!-- Store interface -->
+  <rect x="310" y="508" width="470" height="82" fill="#fff7ed" stroke="#ea580c" stroke-width="2" rx="6"/>
+  <text x="545" y="526" text-anchor="middle" fill="#c2410c" font-size="11" font-weight="bold">«interface» Store</text>
+  <line x1="315" y1="532" x2="775" y2="532" stroke="#ea580c" stroke-width="1"/>
+  <text x="323" y="548" fill="#1e293b" font-size="10">TokenBucket(ctx, key, TokenBucketParams) (BucketResult, error)</text>
+  <text x="323" y="562" fill="#1e293b" font-size="10">FixedWindow(ctx, key, WindowParams)      (WindowResult, error)</text>
+  <text x="323" y="576" fill="#1e293b" font-size="10">SlidingWindow(ctx, key, WindowParams)    (WindowResult, error)</text>
+  <text x="323" y="590" fill="#1e293b" font-size="10">Acquire(ctx, key, ConcurrencyParams) (LeaseResult, error)   |  Release(ctx, key, leaseID)</text>
+
+  <!-- Algorithm → Store -->
+  <line x1="530" y1="374" x2="545" y2="508" stroke="#ea580c" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <polygon points="541,508 549,508 545,500" fill="#ea580c"/>
+  <text x="548" y="448" fill="#ea580c" font-size="9">«uses»</text>
+
+  <!-- Store impls note -->
+  <rect x="18" y="524" width="278" height="52" fill="#fafafa" stroke="#cbd5e1" stroke-width="1" rx="5"/>
+  <text x="157" y="541" text-anchor="middle" fill="#475569" font-size="10" font-weight="bold">Store Implementations</text>
+  <text x="28" y="557" fill="#64748b" font-size="9.5">InMemoryStore  sync.Map + per-key mutex</text>
+  <text x="28" y="570" fill="#64748b" font-size="9.5">RedisStore     EVALSHA Lua — atomic at Redis thread</text>
+</svg>
