@@ -2,4 +2,5 @@
 *.tmp
 *.temp
 *.log
+.texlive-cache/
 pdf/**/*.pdf
