@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="360" viewBox="0 0 920 360" role="img" aria-labelledby="title desc">
+  <title id="title">Monotonic stack pop intuition</title>
+  <desc id="desc">A decreasing stack pops smaller values when a larger current value arrives.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+  <rect width="920" height="360" fill="#f8fafc"/>
+  <text x="40" y="48" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#0f172a">Monotonic Stack: remove values the current item defeats</text>
+  <text x="40" y="82" font-family="Arial, sans-serif" font-size="16" fill="#475569">Example: next greater element. Stack keeps a decreasing line of candidates.</text>
+
+  <text x="82" y="128" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#334155">Before current = 6</text>
+  <g filter="url(#shadow)">
+    <rect x="70" y="245" width="90" height="58" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <rect x="180" y="202" width="90" height="58" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <rect x="290" y="159" width="90" height="58" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <rect x="400" y="116" width="90" height="58" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+  </g>
+  <text x="105" y="281" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#1e3a8a">9</text>
+  <text x="215" y="238" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#1e3a8a">7</text>
+  <text x="325" y="195" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#1e3a8a">4</text>
+  <text x="435" y="152" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#1e3a8a">2</text>
+  <path d="M72 316 L492 316" stroke="#64748b" stroke-width="3"/>
+  <text x="405" y="338" font-family="Arial, sans-serif" font-size="14" fill="#64748b">top</text>
+
+  <line x1="515" y1="182" x2="610" y2="182" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+  <g filter="url(#shadow)">
+    <rect x="625" y="136" width="96" height="70" rx="10" fill="#fef3c7" stroke="#f59e0b" stroke-width="3"/>
+  </g>
+  <text x="666" y="179" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#92400e">6</text>
+  <text x="615" y="232" font-family="Arial, sans-serif" font-size="16" fill="#475569">6 is greater than 2 and 4,</text>
+  <text x="615" y="255" font-family="Arial, sans-serif" font-size="16" fill="#475569">so those values now know</text>
+  <text x="615" y="278" font-family="Arial, sans-serif" font-size="16" fill="#475569">their next greater value.</text>
+
+  <path d="M446 112 C495 72, 595 78, 642 130" fill="none" stroke="#ef4444" stroke-width="3" marker-end="url(#arrow)"/>
+  <path d="M336 154 C418 70, 576 70, 642 130" fill="none" stroke="#ef4444" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="475" y="69" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#b91c1c">pop while top &lt; current</text>
+
+  <text x="64" y="338" font-family="Arial, sans-serif" font-size="14" fill="#64748b">bottom</text>
+</svg>

@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monotonic Stack And Queue - Visual Preview</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --ink: #111827;
+      --muted: #5b6472;
+      --line: #d8dee8;
+      --blue: #2563eb;
+      --green: #059669;
+      --orange: #d97706;
+      --red: #dc2626;
+      --code: #0f172a;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    nav {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 28px 20px;
+      border-right: 1px solid var(--line);
+      background: #ffffff;
+      overflow: auto;
+    }
+
+    nav h2 {
+      margin: 0 0 16px;
+      font-size: 18px;
+      line-height: 1.25;
+    }
+
+    nav a {
+      display: block;
+      color: #334155;
+      text-decoration: none;
+      padding: 7px 0;
+      font-size: 14px;
+    }
+
+    nav a:hover { color: var(--blue); }
+
+    main {
+      max-width: 1120px;
+      padding: 42px 44px 80px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(34px, 5vw, 58px);
+      letter-spacing: 0;
+      line-height: 1.02;
+    }
+
+    .subtitle {
+      margin: 0 0 26px;
+      color: var(--muted);
+      font-size: 18px;
+      max-width: 760px;
+    }
+
+    section {
+      margin: 28px 0;
+      padding: 24px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 28px;
+      line-height: 1.2;
+    }
+
+    h3 {
+      margin: 24px 0 10px;
+      font-size: 20px;
+    }
+
+    p { margin: 10px 0; }
+
+    ul, ol { padding-left: 22px; }
+
+    .rule {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .tile {
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+
+    .tile strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .tile.stack { border-left: 5px solid var(--blue); }
+    .tile.queue { border-left: 5px solid var(--green); }
+    .tile.warn { border-left: 5px solid var(--orange); }
+    .tile.danger { border-left: 5px solid var(--red); }
+
+    .image-frame {
+      margin: 18px 0;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #f8fafc;
+    }
+
+    .image-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      font-size: 14px;
+    }
+
+    th, td {
+      border: 1px solid var(--line);
+      padding: 9px 10px;
+      vertical-align: top;
+    }
+
+    th {
+      background: #f1f5f9;
+      text-align: left;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.92em;
+    }
+
+    pre {
+      margin: 0;
+      padding: 14px;
+      overflow: auto;
+      background: #f8fafc;
+      color: #111827;
+      border: 1px solid #d8dee8;
+      border-radius: 8px;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .tok-kw { color: #1d4ed8; font-weight: 700; }
+    .tok-type { color: #7c3aed; font-weight: 600; }
+    .tok-fn { color: #0f766e; font-weight: 600; }
+    .tok-str { color: #047857; }
+    .tok-num { color: #b45309; }
+    .tok-comment { color: #64748b; font-style: italic; }
+
+    details {
+      margin: 14px 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    summary {
+      cursor: pointer;
+      padding: 10px 12px;
+      font-weight: 700;
+      color: #1f2937;
+    }
+
+    details pre {
+      border-radius: 0 0 8px 8px;
+    }
+
+    .callout {
+      margin: 14px 0;
+      padding: 12px 14px;
+      border-left: 4px solid var(--blue);
+      background: #eff6ff;
+      border-radius: 6px;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .badge {
+      padding: 5px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      font-size: 13px;
+      color: #334155;
+    }
+
+    @media (max-width: 860px) {
+      .layout { display: block; }
+      nav {
+        position: static;
+        height: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      main { padding: 28px 18px 56px; }
+      section { padding: 18px; }
+    }
+
+    @media print {
+      @page {
+        size: Letter;
+        margin: 0.45in;
+      }
+
+      body {
+        background: #ffffff;
+        color: #111827;
+      }
+
+      .layout {
+        display: block;
+      }
+
+      nav {
+        display: none;
+      }
+
+      main {
+        max-width: none;
+        padding: 0;
+      }
+
+      h1 {
+        font-size: 34px;
+        margin-bottom: 8px;
+      }
+
+      h2 {
+        font-size: 22px;
+      }
+
+      h3 {
+        font-size: 16px;
+      }
+
+      .subtitle {
+        font-size: 12px;
+        max-width: none;
+      }
+
+      section {
+        margin: 0 0 14px;
+        padding: 14px 16px;
+        border-radius: 6px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        box-shadow: none;
+      }
+
+      .image-frame {
+        padding: 8px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .two-col {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      details {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      summary {
+        padding: 7px 10px;
+      }
+
+      pre {
+        white-space: pre-wrap;
+        font-size: 11.5px;
+        line-height: 1.36;
+        background: #f8fafc !important;
+        color: #111827 !important;
+        border: 1px solid #cbd5e1;
+      }
+
+      table {
+        font-size: 10.5px;
+      }
+
+      th, td {
+        padding: 5px 6px;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+    }
+  </style>
+  <script>
+    function highlightGo(code) {
+      const escapeHtml = (value) => value
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+
+      const keywords = new Set([
+        "break", "case", "chan", "const", "continue", "default", "defer",
+        "else", "fallthrough", "for", "func", "go", "goto", "if", "import",
+        "interface", "map", "package", "range", "return", "select", "struct",
+        "switch", "type", "var"
+      ]);
+      const types = new Set([
+        "bool", "byte", "complex64", "complex128", "error", "float32",
+        "float64", "int", "int8", "int16", "int32", "int64", "rune",
+        "string", "uint", "uint8", "uint16", "uint32", "uint64", "uintptr",
+        "true", "false", "nil"
+      ]);
+
+      const tokenPattern = /(\/\/.*)|("(?:\\.|[^"\\])*")|(\b\d+(?:_\d+)*\b)|(\b[A-Za-z_]\w*\b)|(\s+)|([^\sA-Za-z_]+)/g;
+
+      return code.replace(tokenPattern, (match, comment, string, number, word, space, other, offset, full) => {
+        if (comment) return `<span class="tok-comment">${escapeHtml(comment)}</span>`;
+        if (string) return `<span class="tok-str">${escapeHtml(string)}</span>`;
+        if (number) return `<span class="tok-num">${escapeHtml(number)}</span>`;
+        if (word) {
+          const next = full.slice(offset + word.length).match(/^\s*\(/);
+          if (keywords.has(word)) return `<span class="tok-kw">${word}</span>`;
+          if (types.has(word)) return `<span class="tok-type">${word}</span>`;
+          if (next) return `<span class="tok-fn">${word}</span>`;
+          return word;
+        }
+        if (space) return space;
+        return escapeHtml(other);
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("print") === "1") {
+        document.querySelectorAll("details").forEach((details) => {
+          details.open = true;
+        });
+      }
+      document.querySelectorAll("pre code").forEach((code) => {
+        code.innerHTML = highlightGo(code.textContent);
+      });
+    });
+  </script>
+</head>
+<body>
+  <div class="layout">
+    <nav>
+      <h2>Monotonic Stack And Queue</h2>
+      <a href="#core">Core Rule</a>
+      <a href="#choose">Stack Or Queue</a>
+      <a href="#stack">Monotonic Stack</a>
+      <a href="#waiting">Waiting Indexes</a>
+      <a href="#circular">Circular Next Greater</a>
+      <a href="#boundary">Boundary Problems</a>
+      <a href="#contribution">Contribution View</a>
+      <a href="#greedy">Greedy Prefix</a>
+      <a href="#queue">Monotonic Queue</a>
+      <a href="#dual">Dual Deques</a>
+      <a href="#dp">DP Optimization</a>
+      <a href="#prefix">Prefix Deque</a>
+      <a href="#practice">Practice Set</a>
+    </nav>
+
+    <main>
+      <h1>Monotonic Stack And Queue</h1>
+      <p class="subtitle">A visual preview version of the Markdown note. The goal is to make the pattern easier to scan: what the structure means, why items are deleted, and which hard variants reuse the idea.</p>
+
+      <section id="core">
+        <h2>Core Rule</h2>
+        <p><strong>Keep only candidates that can still win.</strong></p>
+        <div class="rule">
+          <div class="tile stack"><strong>Dominated</strong>A newer item is better than an older item, so the older item can be deleted.</div>
+          <div class="tile queue"><strong>Expired</strong>An index leaves the current window, so it must be removed from the front.</div>
+          <div class="tile warn"><strong>Linear Time</strong>Each index is inserted once and removed at most once.</div>
+        </div>
+      </section>
+
+      <section id="choose">
+        <h2>Stack Or Queue</h2>
+        <div class="image-frame">
+          <img src="assets/monotonic-stack-queue/stack-vs-queue.svg" alt="Stack versus queue decision guide">
+        </div>
+      </section>
+
+      <section id="stack">
+        <h2>Monotonic Stack</h2>
+        <p>Most stack problems are not the same problem. They share one deletion idea, but the meaning of the stack changes by family.</p>
+        <div class="image-frame">
+          <img src="assets/monotonic-stack-queue/stack-cue-decoder.svg" alt="How to read stack problem cues">
+        </div>
+        <h3>Next Greater Invariant</h3>
+        <ul>
+          <li>Stack stores unresolved indexes.</li>
+          <li>For next greater, values are decreasing from bottom to top.</li>
+          <li>Current value pops smaller values because it is their first greater value.</li>
+        </ul>
+        <div class="two-col">
+          <div class="image-frame"><img src="assets/monotonic-stack-queue/monotonic-stack-pop.svg" alt="Monotonic stack pop intuition"></div>
+          <div class="image-frame"><img src="assets/monotonic-stack-queue/monotonic-stack-result.svg" alt="Monotonic stack after pop"></div>
+        </div>
+        <details>
+          <summary>Go template: next greater to the right</summary>
+          <pre><code>func nextGreater(nums []int) []int {
+    n := len(nums)
+    ans := make([]int, n)
+    for i := range ans {
+        ans[i] = -1
+    }
+
+    stack := []int{} // indexes, values decreasing
+    for i, x := range nums {
+        for len(stack) &gt; 0 &amp;&amp; nums[stack[len(stack)-1]] &lt; x {
+            j := stack[len(stack)-1]
+            stack = stack[:len(stack)-1]
+            ans[j] = x
+        }
+        stack = append(stack, i)
+    }
+    return ans
+}</code></pre>
+        </details>
+        <h3>Comparator Rules</h3>
+        <table>
+          <tr><th>Need</th><th>Keep Stack</th><th>Pop While</th></tr>
+          <tr><td>Next greater</td><td>decreasing</td><td><code>top &lt; current</code></td></tr>
+          <tr><td>Next smaller</td><td>increasing</td><td><code>top &gt; current</code></td></tr>
+          <tr><td>Previous greater</td><td>decreasing</td><td><code>top &lt;= current</code></td></tr>
+          <tr><td>Previous smaller</td><td>increasing</td><td><code>top &gt;= current</code></td></tr>
+        </table>
+      </section>
+
+      <section id="waiting">
+        <h2>Waiting Indexes</h2>
+        <div class="badge-row">
+          <span class="badge">Daily Temperatures</span>
+          <span class="badge">Next Greater Element I/II</span>
+          <span class="badge">Online Stock Span</span>
+          <span class="badge">Asteroid Collision</span>
+        </div>
+        <h3>Daily Temperatures</h3>
+        <p><strong>Problem:</strong> for each day, return how many days until a warmer temperature.</p>
+        <p><strong>Intuition:</strong> colder days wait on the stack. A warmer current day resolves every colder waiting day on top.</p>
+        <details>
+          <summary>Go solution</summary>
+          <pre><code>func dailyTemperatures(temperatures []int) []int {
+    ans := make([]int, len(temperatures))
+    stack := []int{}
+    for i, temp := range temperatures {
+        for len(stack) &gt; 0 &amp;&amp; temperatures[stack[len(stack)-1]] &lt; temp {
+            j := stack[len(stack)-1]
+            stack = stack[:len(stack)-1]
+            ans[j] = i - j
+        }
+        stack = append(stack, i)
+    }
+    return ans
+}</code></pre>
+        </details>
+      </section>
+
+      <section id="circular">
+        <h2>Circular Next Greater</h2>
+        <p><strong>Problem:</strong> for each index in a circular array, find the next greater value after wrapping once.</p>
+        <div class="image-frame">
+          <img src="assets/monotonic-stack-queue/circular-next-greater.svg" alt="Circular next greater scan">
+        </div>
+        <div class="callout">Double scan is not the intuition. The intuition is: elements near the end need one wrapped view of the front. First pass pushes indexes; second pass only resolves them.</div>
+        <details>
+          <summary>Go solution</summary>
+          <pre><code>func nextGreaterElements(nums []int) []int {
+    n := len(nums)
+    ans := make([]int, n)
+    for i := range ans { ans[i] = -1 }
+    stack := []int{}
+    for i := 0; i &lt; 2*n; i++ {
+        idx := i % n
+        for len(stack) &gt; 0 &amp;&amp; nums[stack[len(stack)-1]] &lt; nums[idx] {
+            j := stack[len(stack)-1]
+            stack = stack[:len(stack)-1]
+            ans[j] = nums[idx]
+        }
+        if i &lt; n {
+            stack = append(stack, idx)
+        }
+    }
+    return ans
+}</code></pre>
+        </details>
+      </section>
+
+      <section id="boundary">
+        <h2>Boundary Problems</h2>
+        <p>Each item needs the nearest smaller or greater boundary. Histogram is the cleanest example.</p>
+        <h3>Largest Rectangle In Histogram</h3>
+        <p><strong>Problem:</strong> given bar heights, return the largest rectangle area.</p>
+        <p><strong>Intuition:</strong> a bar can stretch until a shorter bar blocks it. When a shorter current bar arrives, it closes rectangles for taller bars on the stack.</p>
+        <details>
+          <summary>Go solution</summary>
+          <pre><code>func largestRectangleArea(heights []int) int {
+    heights = append(heights, 0)
+    stack := []int{}
+    best := 0
+    for i, h := range heights {
+        for len(stack) &gt; 0 &amp;&amp; heights[stack[len(stack)-1]] &gt; h {
+            top := stack[len(stack)-1]
+            stack = stack[:len(stack)-1]
+            leftLess := -1
+            if len(stack) &gt; 0 {
+                leftLess = stack[len(stack)-1]
+            }
+            width := i - leftLess - 1
+            best = max(best, heights[top]*width)
+        }
+        stack = append(stack, i)
+    }
+    return best
+}</code></pre>
+        </details>
+      </section>
+
+      <section id="contribution">
+        <h2>Contribution View</h2>
+        <p>For sum-across-all-subarrays problems, count how many subarrays each index owns instead of listing subarrays.</p>
+        <div class="image-frame">
+          <img src="assets/monotonic-stack-queue/contribution-boundaries.svg" alt="Contribution boundaries">
+        </div>
+        <div class="rule">
+          <div class="tile warn"><strong>Formula</strong><code>arr[i] * (i - L) * (R - i)</code></div>
+          <div class="tile danger"><strong>Duplicates</strong>Use one strict boundary and one non-strict boundary.</div>
+        </div>
+        <details>
+          <summary>Go solution: sum of subarray minimums</summary>
+          <pre><code>func sumSubarrayMins(arr []int) int {
+    const mod = 1_000_000_007
+    n := len(arr)
+    left := make([]int, n)
+    right := make([]int, n)
+
+    stack := []int{}
+    for i := 0; i &lt; n; i++ {
+        for len(stack) &gt; 0 &amp;&amp; arr[stack[len(stack)-1]] &gt;= arr[i] {
+            stack = stack[:len(stack)-1]
+        }
+        if len(stack) == 0 { left[i] = i + 1 } else { left[i] = i - stack[len(stack)-1] }
+        stack = append(stack, i)
+    }
+
+    stack = []int{}
+    for i := n - 1; i &gt;= 0; i-- {
+        for len(stack) &gt; 0 &amp;&amp; arr[stack[len(stack)-1]] &gt; arr[i] {
+            stack = stack[:len(stack)-1]
+        }
+        if len(stack) == 0 { right[i] = n - i } else { right[i] = stack[len(stack)-1] - i }
+        stack = append(stack, i)
+    }
+
+    ans := 0
+    for i, x := range arr {
+        ans = (ans + int(int64(x)*int64(left[i])*int64(right[i])%mod)) % mod
+    }
+    return ans
+}</code></pre>
+        </details>
+      </section>
+
+      <section id="greedy">
+        <h2>Greedy Prefix Stack</h2>
+        <p><strong>Remove K Digits:</strong> remove exactly <code>k</code> digits to make the smallest possible number.</p>
+        <p>Earlier digits matter more. If a larger previous digit sits before a smaller current digit, pop the larger digit while removals remain.</p>
+        <details>
+          <summary>Go solution</summary>
+          <pre><code>func removeKdigits(num string, k int) string {
+    stack := []byte{}
+    for i := 0; i &lt; len(num); i++ {
+        c := num[i]
+        for k &gt; 0 &amp;&amp; len(stack) &gt; 0 &amp;&amp; stack[len(stack)-1] &gt; c {
+            stack = stack[:len(stack)-1]
+            k--
+        }
+        stack = append(stack, c)
+    }
+    for k &gt; 0 &amp;&amp; len(stack) &gt; 0 {
+        stack = stack[:len(stack)-1]
+        k--
+    }
+    start := 0
+    for start &lt; len(stack) &amp;&amp; stack[start] == '0' { start++ }
+    if start == len(stack) { return "0" }
+    return string(stack[start:])
+}</code></pre>
+        </details>
+      </section>
+
+      <section id="queue">
+        <h2>Monotonic Queue</h2>
+        <p>A monotonic queue stores valid candidate indexes for a moving range. The front is the answer.</p>
+        <div class="image-frame">
+          <img src="assets/monotonic-stack-queue/monotonic-queue-window.svg" alt="Monotonic queue window intuition">
+        </div>
+        <h3>Sliding Window Maximum</h3>
+        <p><strong>Dominance rule:</strong> if <code>j &gt; i</code> and <code>nums[j] &gt;= nums[i]</code>, then <code>i</code> cannot be the maximum in any future window containing both.</p>
+        <details>
+          <summary>Go solution</summary>
+          <pre><code>func maxSlidingWindow(nums []int, k int) []int {
+    dq := []int{}
+    ans := []int{}
+    for i, x := range nums {
+        for len(dq) &gt; 0 &amp;&amp; dq[0] &lt;= i-k {
+            dq = dq[1:]
+        }
+        for len(dq) &gt; 0 &amp;&amp; nums[dq[len(dq)-1]] &lt;= x {
+            dq = dq[:len(dq)-1]
+        }
+        dq = append(dq, i)
+        if i &gt;= k-1 {
+            ans = append(ans, nums[dq[0]])
+        }
+    }
+    return ans
+}</code></pre>
+        </details>
+      </section>
+
+      <section id="dual">
+        <h2>Dual Deques</h2>
+        <p><strong>Longest Continuous Subarray With Absolute Diff Limit:</strong> find the longest window where <code>max(window) - min(window) &lt;= limit</code>.</p>
+        <div class="rule">
+          <div class="tile queue"><strong>Max deque</strong>Decreasing values. Front is current max.</div>
+          <div class="tile stack"><strong>Min deque</strong>Increasing values. Front is current min.</div>
+          <div class="tile warn"><strong>Shrink</strong>Move left while max - min is too large.</div>
+        </div>
+      </section>
+
+      <section id="dp">
+        <h2>DP Optimization</h2>
+        <p><strong>Constrained Subsequence Sum:</strong> choose a max-sum subsequence where adjacent chosen indexes differ by at most <code>k</code>.</p>
+        <div class="callout"><code>dp[i] = nums[i] + max(0, dp[j])</code> for <code>j</code> in the last <code>k</code> indexes. That max is a sliding-window maximum over DP values.</div>
+      </section>
+
+      <section id="prefix">
+        <h2>Prefix Deque With Negatives</h2>
+        <p><strong>Shortest Subarray With Sum At Least K:</strong> negative values break normal sliding window. Prefix sums restore order.</p>
+        <div class="image-frame">
+          <img src="assets/monotonic-stack-queue/prefix-deque-shortest-subarray.svg" alt="Prefix deque for shortest subarray">
+        </div>
+        <p>A newer lower prefix is better: it creates larger future sums and shorter future lengths.</p>
+      </section>
+
+      <section id="practice">
+        <h2>Medium And Hard Practice Set</h2>
+        <table>
+          <tr><th>Problem</th><th>Difficulty</th><th>Structure</th><th>Key idea</th></tr>
+          <tr><td>Daily Temperatures</td><td>Medium</td><td>Stack</td><td>Next greater distance</td></tr>
+          <tr><td>Next Greater Element II</td><td>Medium</td><td>Stack</td><td>Circular scan once around</td></tr>
+          <tr><td>Online Stock Span</td><td>Medium</td><td>Stack</td><td>Compress previous spans</td></tr>
+          <tr><td>Largest Rectangle in Histogram</td><td>Hard</td><td>Stack</td><td>Previous/next smaller boundaries</td></tr>
+          <tr><td>Sum of Subarray Minimums</td><td>Medium</td><td>Stack</td><td>Contribution with duplicate policy</td></tr>
+          <tr><td>Sliding Window Maximum</td><td>Hard</td><td>Queue</td><td>Decreasing deque</td></tr>
+          <tr><td>Longest Continuous Subarray</td><td>Medium</td><td>Queue</td><td>Dual max/min deques</td></tr>
+          <tr><td>Constrained Subsequence Sum</td><td>Hard</td><td>Queue</td><td>DP with sliding maximum</td></tr>
+          <tr><td>Shortest Subarray With Sum At Least K</td><td>Hard</td><td>Queue</td><td>Increasing prefix deque</td></tr>
+        </table>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

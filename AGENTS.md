@@ -25,13 +25,22 @@ When the user asks a preparation question, asks for study material, or asks to e
 7. Reference assets with relative paths so Typora and PDF generation can resolve them reliably.
 8. Keep PDFs out of the Markdown tree. The PDF cron job or Typora export should write to the mirrored path under `pdf/`.
 
-## Typora And PDF Generation
+## HTML Preview And PDF Generation
 
 - Markdown files should be written so they render cleanly in Typora.
 - Use standard Markdown, fenced code blocks with language tags, tables, and relative image links.
 - Mermaid diagrams are acceptable when useful, but prefer checked-in SVG or image assets for diagrams that must render consistently in exported PDFs.
 - If asked to open a note, open the Markdown file in Typora.
-- PDF generation is expected to happen from Markdown through `scripts/build-pdfs.sh`, Typora, or an automation job.
+- For polished visual notes, create a sibling HTML preview beside the Markdown source:
+  - Source: `markdown/<topic>/<name>.md`
+  - Preview: `markdown/<topic>/<name>-preview.html`
+  - PDF: `pdf/<topic>/<name>.pdf`
+- Prefer the HTML preview flow over Pandoc for rich PDFs. Pandoc output is not the default for this repo.
+- `scripts/build-pdfs.sh` should render `*-preview.html` files to mirrored PDFs with headless Chrome/Chromium using print CSS.
+- HTML previews may include richer layout, syntax highlighting, print-specific CSS, and `?print=1` behavior such as expanding code sections before PDF export.
+- Keep assets referenced with relative paths from both Markdown and HTML preview files so Typora, browser preview, and PDF export resolve them reliably.
+- If a polished PDF is requested and no HTML preview exists, create or update the preview first instead of falling back to Pandoc.
+- Typora export is acceptable for quick drafts, but the maintained rich-PDF path is HTML preview to Chrome print-to-PDF.
 - Do not make AI agents depend on Goodnotes or iCloud Drive as the sync mechanism.
 - Goodnotes and Apple Notes should be treated as published reading/annotation targets, not as the editable source of truth.
 
@@ -42,6 +51,22 @@ When the user asks a preparation question, asks for study material, or asks to e
 - For code-heavy topics, include runnable or idiomatic examples where helpful.
 - Keep edits iterative. If the user gives feedback, update the source Markdown first.
 - Avoid dumping unrelated material into a note. Create separate notes when topics naturally diverge.
+
+## Interview Tutorial Pattern
+
+For interview-prep tutorials, especially DSA, Go, LLD, and system design notes:
+
+- Write for long-lived review, not for a one-time blog-style read.
+- Aim for medium-to-hard and staff-level preparedness when the topic supports it.
+- Start from intuition and problem shape before naming the pattern or presenting code.
+- Explain why the technique works, what invariant is maintained, and what each state transition means.
+- Make the common interview questions concrete: include the problem statement, the pattern fit, the key trick, and related variants.
+- Prefer visual explanations whenever they reduce cognitive load. Use SVGs, diagrams, timelines, arrays, stacks, queues, state transitions, or small tables where a picture is clearer than another paragraph.
+- Avoid filler sections such as generic cheat sheets, recognition drills, scripts, or broad motivational text unless they directly improve recall.
+- Use implementation details only after the mental model is clear. For Go-heavy notes, include idiomatic Go code with meaningful variable names and concise comments.
+- Call out subtle interview choices explicitly, for example why indexes are stored instead of values, what a pop proves, how circular traversal changes the search space, or why prefix sums turn a problem into an ordering problem.
+- Keep examples memorable and reusable: each example should teach a reusable move, not just solve one instance.
+- For polished/tutorial-heavy notes, maintain both the Markdown source and an HTML preview when the visual layout matters.
 
 ## Suggested Structure
 
