@@ -400,99 +400,124 @@ Interview framing: "why two heaps instead of a sorted structure?" — sorted set
 
 Same two-heap invariant, but elements expire as the window slides.
 
-**What changes:** you must delete the element leaving the window from whichever heap it lives in. `heap.Remove` requires knowing the element's index in the heap.
+**The core difficulty:** when the window moves, one element must be removed — but you have no idea where it sits inside the heap. `heap.Remove` requires an index you don't have.
 
-**Lazy deletion alternative:** maintain a map of pending-deletion counts. At each pop, skip elements in the map (decrement their count). Rebalance after each effective removal.
+**What makes lazy deletion correct:** the partition invariant `lo.top ≤ hi.top` guarantees that any value `≤ lo.top` lives in lo and any value `> lo.top` lives in hi. You don't need to search. A single comparison with the live top tells you which half the departing element occupied.
+
+**What happens on each slide:**
+
+```text
+window moves right by 1:
+  out = nums[i-k]   (expires)
+  in  = nums[i]     (arrives)
+
+1. Retire out:
+   dead[out]++
+   trim lo top (skip any dead values sitting at the top)
+   if out ≤ lo.top  →  it was in lo, loSz--
+   else             →  it was in hi  (hiSz adjusts implicitly; hiSz = k - loSz)
+
+2. Insert in:
+   if in ≤ lo.top  →  push to lo, loSz++
+   else            →  push to hi
+
+3. Rebalance to lo holds exactly ceil(k/2) live elements:
+   loSz too big  →  trim lo, transfer lo.top to hi
+   loSz too small →  trim hi, transfer hi.top to lo
+
+4. Read median:
+   trim both tops, then lo.top (odd k) or (lo.top + hi.top)/2 (even k)
+```
+
+Dead elements are invisible to all decisions. They are physically evicted only when they drift to the top of a heap during a trim or transfer.
+
+**Key: always `trimLo()` before comparing with `lo.top`** — a dead value at the top would give a wrong pivot and route elements to the wrong half.
 
 ```go
 func medianSlidingWindow(nums []int, k int) []float64 {
-    // lo: max-heap (lower half), hi: min-heap (upper half)
-    // pendingDel: count of elements logically deleted but still in a heap
     lo := &MaxHeap{}
     hi := &MinHeap{}
     heap.Init(lo)
     heap.Init(hi)
-    pendingDel := map[int]int{}
+    dead := map[int]int{}
+    loSz := 0 // live count in lo; hi's live count = k - loSz implicitly
 
-    // balance: returns (effective lo size, effective hi size)
-    loSize, hiSize := 0, 0
-
-    // push first k elements
-    for _, v := range nums[:k] {
-        heap.Push(lo, v)
-        loSize++
+    trimLo := func() {
+        for lo.Len() > 0 && dead[(*lo)[0]] > 0 {
+            dead[(*lo)[0]]--
+            heap.Pop(lo)
+        }
     }
-    // move top k/2 of lo to hi
-    for i := 0; i < k/2; i++ {
-        heap.Push(hi, heap.Pop(lo))
-        loSize--
-        hiSize++
+    trimHi := func() {
+        for hi.Len() > 0 && dead[(*hi)[0]] > 0 {
+            dead[(*hi)[0]]--
+            heap.Pop(hi)
+        }
     }
 
-    getMedian := func() float64 {
+    // lo should always hold ceil(k/2) live elements
+    balance := func() {
+        want := (k + 1) / 2
+        for loSz > want {
+            trimLo()
+            heap.Push(hi, heap.Pop(lo))
+            loSz--
+        }
+        for loSz < want {
+            trimHi()
+            heap.Push(lo, heap.Pop(hi))
+            loSz++
+        }
+    }
+
+    push := func(v int) {
+        trimLo()
+        if lo.Len() == 0 || v <= (*lo)[0] {
+            heap.Push(lo, v)
+            loSz++
+        } else {
+            heap.Push(hi, v)
+        }
+    }
+
+    median := func() float64 {
+        trimLo()
+        trimHi()
         if k%2 == 1 {
             return float64((*lo)[0])
         }
         return float64((*lo)[0]+(*hi)[0]) / 2.0
     }
 
-    res := []float64{getMedian()}
+    // seed the first window
+    for _, v := range nums[:k] {
+        push(v)
+    }
+    balance()
+
+    res := make([]float64, len(nums)-k+1)
+    res[0] = median()
 
     for i := k; i < len(nums); i++ {
-        in, out := nums[i], nums[i-k]
+        out, in := nums[i-k], nums[i]
 
-        // mark out for lazy deletion
-        pendingDel[out]++
-        balance := 0
-        if out <= (*lo)[0] {
-            loSize--
-            balance--
-        } else {
-            hiSize--
-            balance++
+        // retire the outgoing element
+        dead[out]++
+        trimLo()
+        if lo.Len() > 0 && out <= (*lo)[0] {
+            loSz-- // it was in lo
         }
+        // else it was in hi; hiSz = k - loSz handles it implicitly
 
-        // insert in
-        if in <= (*lo)[0] {
-            heap.Push(lo, in)
-            loSize++
-            balance++
-        } else {
-            heap.Push(hi, in)
-            hiSize++
-            balance--
-        }
-
-        // rebalance
-        if balance > 0 { // lo too big
-            heap.Push(hi, heap.Pop(lo))
-            loSize--
-            hiSize++
-        } else if balance < 0 { // hi too big
-            heap.Push(lo, heap.Pop(hi))
-            loSize++
-            hiSize--
-        }
-
-        // prune stale tops
-        for lo.Len() > 0 && pendingDel[(*lo)[0]] > 0 {
-            pendingDel[(*lo)[0]]--
-            heap.Pop(lo)
-        }
-        for hi.Len() > 0 && pendingDel[(*hi)[0]] > 0 {
-            pendingDel[(*hi)[0]]--
-            heap.Pop(hi)
-        }
-
-        res = append(res, getMedian())
+        push(in)
+        balance()
+        res[i-k+1] = median()
     }
     return res
 }
 ```
 
-Subtle choices:
-- Track *logical* sizes (`loSize`, `hiSize`) separately from heap physical sizes because deleted elements still occupy space until pruned.
-- Prune stale tops *after* rebalancing so the median read is always on valid elements.
+The single invariant `loSz == (k+1)/2` is what the whole function defends. `balance()` restores it after every slide; everything else is bookkeeping.
 
 ---
 
