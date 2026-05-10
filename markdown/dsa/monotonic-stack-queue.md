@@ -1,879 +1,625 @@
-# Monotonic Stack And Queue
+# Monotonic Stack & Monotonic Deque
 
-## The Core Rule
+> A staff-level tour of one of the most leverage-heavy patterns in coding interviews. We start from the brute-force pain, derive the invariant, and build up to the canonical problems with idiomatic Go and visual intuition.
 
-Keep only candidates that can still win.
+---
 
-When a new element arrives:
+## 1. The Pain That Forces This Pattern
 
-- If it makes older candidates impossible answers, delete them.
-- If an old candidate leaves the valid range, expire it.
-- The remaining structure is monotonic and answer-ready.
+Almost every monotonic-stack problem starts the same way: **for each element, find something about the elements to its left or right that satisfy a comparison.**
 
-This is why the pattern is linear: every index is inserted once and removed at most once.
+Concretely, the canonical question is *Next Greater Element*:
 
-## Stack Or Queue
+> Given `nums = [2, 1, 2, 4, 3, 1]`, for each index `i`, return the value of the **first element to the right** that is strictly greater than `nums[i]`. If none exists, return `-1`.
 
-![Stack versus queue decision guide](assets/monotonic-stack-queue/stack-vs-queue.svg)
-
-## Monotonic Stack
-
-Most stack problems are not the same problem. They only share the same deletion idea.
-
-![How to read stack problem cues](assets/monotonic-stack-queue/stack-cue-decoder.svg)
-
-### Invariant
-
-A monotonic stack stores indexes whose answer is not fully known yet.
-
-For next greater element:
-
-- Stack values are decreasing from bottom to top.
-- Each index is waiting for the first greater value to its right.
-- Current value pops all smaller waiting values because it is their first greater value.
-
-![Monotonic stack pop intuition](assets/monotonic-stack-queue/monotonic-stack-pop.svg)
-
-After popping, the stack becomes valid again.
-
-![Monotonic stack result](assets/monotonic-stack-queue/monotonic-stack-result.svg)
-
-### Next Greater To The Right
+The brute force is honest and slow:
 
 ```go
-func nextGreater(nums []int) []int {
+func nextGreaterBrute(nums []int) []int {
     n := len(nums)
-    ans := make([]int, n)
-    for i := range ans {
-        ans[i] = -1
+    out := make([]int, n)
+    for i := 0; i < n; i++ {
+        out[i] = -1
+        for j := i + 1; j < n; j++ {
+            if nums[j] > nums[i] {
+                out[i] = nums[j]
+                break
+            }
+        }
     }
+    return out
+}
+```
 
-    stack := []int{} // indexes, values decreasing
+`O(n^2)` time. Why is it wasteful? Because when we walk right from `i = 0` and stop at some `j`, we throw away everything we learned. The next iteration `i = 1` re-scans most of the same suffix.
+
+The real insight: **most elements are not their own answer; they're someone else's "I'm still looking" todo.** If we let elements *wait* for their answer instead of searching, each element is touched O(1) times.
+
+That waiting list, when ordered correctly, is a monotonic stack.
+
+---
+
+## 2. The One Invariant You Need to Internalize
+
+A **monotonic stack** is a regular stack with one added rule:
+
+> Before pushing `x`, pop every element on top that violates the desired order with `x`.
+
+That single rule gives you four flavors:
+
+| Flavor                | Pop while top is...     | Use case                            |
+| --------------------- | ----------------------- | ----------------------------------- |
+| Strictly decreasing   | `<= x` (pop)            | "Next greater" / "previous greater" |
+| Strictly increasing   | `>= x` (pop)            | "Next smaller" / "previous smaller" |
+| Non-strict decreasing | `< x` (pop)             | Allow ties on the way up            |
+| Non-strict increasing | `> x` (pop)             | Allow ties on the way down          |
+
+Pick the flavor by asking: *"What do I want my stack to look like after the push?"*
+
+The two pillars that make it correct and fast:
+
+1. **Invariant.** After each push, the stack is monotonic. Always.
+2. **Amortized O(n).** Each index is pushed at most once and popped at most once across the whole loop. Total work is `2n`, regardless of how the inner `for` loop looks at a glance.
+
+```mermaid
+flowchart LR
+    A[New element x arrives] --> B{Top violates<br/>monotonic order?}
+    B -- yes --> C[Pop top<br/>resolve its answer using x]
+    C --> B
+    B -- no --> D[Push x onto stack]
+    D --> E[Move on to next element]
+```
+
+The popped element is the one whose answer we *just resolved*. That is the heartbeat of the pattern.
+
+---
+
+## 3. Two Lenses: "I Found Your Answer" vs "Pending Answers"
+
+Most beginners memorize templates. Staff-level engineers carry a model. Here are the two lenses that explain every problem in this family.
+
+### Lens 1 — Looking right (push, hold, resolve)
+
+Walking left to right, the stack holds **indices whose answer is still pending**. When a new element `x` arrives and dominates the top, the top's answer is `x`. Pop it. Record the answer. Repeat.
+
+```text
+nums = [2, 1, 2, 4, 3, 1]                             want: next greater value to the right
+
+i=0  push 2          stack=[2]                         pending: {2}
+i=1  push 1          stack=[2,1]                       pending: {2,1}
+i=2  x=2 pops 1      ans[1]=2                          stack=[2]    push 2 -> [2,2]
+i=3  x=4 pops 2,2    ans[2]=4, ans[0]=4                stack=[]     push 4 -> [4]
+i=4  push 3          stack=[4,3]
+i=5  push 1          stack=[4,3,1]
+end   leftover are -1: ans[5]=ans[4]=ans[3]=-1
+```
+
+### Lens 2 — Looking left (the stack is the history)
+
+For "previous greater" or "previous smaller", the stack at the moment we *consider* index `i` already holds the answer for `i` on top — *before* we push `i`.
+
+```text
+nums = [2, 1, 2, 4, 3, 1]                             want: previous greater value
+
+i=0  stack empty           -> ans[0] = -1   then push 2 -> [2]
+i=1  top=2 > 1             -> ans[1] =  2   then push 1 -> [2,1]
+i=2  pop while top <= 2:
+        strict semantics   -> pop 1, pop 2 -> ans[2] = -1, push 2 -> [2]
+        non-strict         -> pop 1, keep 2 -> ans[2] = 2, push 2 -> [2,2]
+i=3  pop while top <= 4: empty -> ans[3] = -1, push 4 -> [4]
+i=4  top=4 > 3             -> ans[4] = 4    push 3 -> [4,3]
+i=5  top=3 > 1             -> ans[5] = 3    push 1 -> [4,3,1]
+```
+
+The two lenses are duals. Whether you "resolve on pop" or "answer on push" is a stylistic choice — both are O(n).
+
+```mermaid
+flowchart TB
+    subgraph Resolve_on_Pop["Lens 1: resolve on pop (look right)"]
+        A1[Walk left to right] --> A2[Pop violators<br/>they just found their answer = x]
+        A2 --> A3[Push current index i]
+    end
+    subgraph Answer_on_Push["Lens 2: answer on push (look left)"]
+        B1[Walk left to right] --> B2[Pop violators<br/>top now holds answer for i]
+        B2 --> B3[Push current index i]
+    end
+```
+
+> **Tip for the interview:** Pick one lens per problem and stick with it. Mixing both in one loop is what causes off-by-one bugs.
+
+---
+
+## 4. The Generic Template in Go
+
+```go
+// Returns nextGreater[i] = index of the first j > i with nums[j] > nums[i], or -1.
+func nextGreaterIndex(nums []int) []int {
+    n := len(nums)
+    res := make([]int, n)
+    for i := range res {
+        res[i] = -1
+    }
+    stack := make([]int, 0, n) // stack of indices, values strictly decreasing
 
     for i, x := range nums {
+        // Resolve everyone whose answer is x.
         for len(stack) > 0 && nums[stack[len(stack)-1]] < x {
-            j := stack[len(stack)-1]
+            top := stack[len(stack)-1]
             stack = stack[:len(stack)-1]
-            ans[j] = x
+            res[top] = i
         }
         stack = append(stack, i)
     }
-
-    return ans
+    return res
 }
 ```
 
-### Inequality Table
+A few staff-level habits to call out:
 
-The hardest part is not the stack. It is equality.
+- **Store indices, not values.** Indices give you both the value (`nums[idx]`) and positional info (distance, span, boundary). Values lose half the information.
+- **Pre-fill the result with the "no answer" sentinel.** Anything left on the stack at the end gets that default automatically.
+- **Pre-allocate the stack.** `make([]int, 0, n)` avoids growth allocations; tiny but free.
+- **Use `<` vs `<=` deliberately.** Strict comparisons match "strictly greater" semantics. Whether equal elements count as "greater" is the most common bug in this family.
 
-| Need | Keep stack | Pop while |
-| --- | --- | --- |
-| Next greater | decreasing | `top < current` |
-| Next greater or equal | strictly decreasing | `top <= current` |
-| Next smaller | increasing | `top > current` |
-| Next smaller or equal | strictly increasing | `top >= current` |
-| Previous greater | decreasing | `top <= current`, then top is greater |
-| Previous greater or equal | non-increasing | `top < current`, then top is greater/equal |
-| Previous smaller | increasing | `top >= current`, then top is smaller |
-| Previous smaller or equal | non-decreasing | `top > current`, then top is smaller/equal |
+---
 
-Rule:
+## 5. Worked Problem 1 — Next Greater Element II (Circular)
 
-> Pop values that cannot be a valid answer under the exact comparator.
+> [LeetCode 503](https://leetcode.com/problems/next-greater-element-ii/). Same as before, but the array is circular: after the last element, you wrap around to index 0.
 
-### Previous Greater
-
-```go
-func previousGreater(nums []int) []int {
-    n := len(nums)
-    ans := make([]int, n)
-    for i := range ans {
-        ans[i] = -1
-    }
-
-    stack := []int{} // indexes, values decreasing
-
-    for i, x := range nums {
-        for len(stack) > 0 && nums[stack[len(stack)-1]] <= x {
-            stack = stack[:len(stack)-1]
-        }
-        if len(stack) > 0 {
-            ans[i] = nums[stack[len(stack)-1]]
-        }
-        stack = append(stack, i)
-    }
-
-    return ans
-}
-```
-
-Why this works:
-
-- Anything `<= x` cannot be previous greater for `x`.
-- It also cannot help future elements after `x`, because `x` is newer and at least as large.
-- The remaining top is nearest greater.
-
-## Stack Family 1: Waiting Indexes
-
-Use when current item answers older items.
-
-Common problems:
-
-| Problem | What it asks | Why monotonic stack fits |
-| --- | --- | --- |
-| Daily Temperatures | For each day, return how many days until a warmer temperature. If none exists, return `0`. | A warmer current day resolves colder waiting days. |
-| Next Greater Element I | For each value from one array, find its next greater value in another array. | Precompute next greater values with a decreasing stack. |
-| Next Greater Element II | For each value in a circular array, find the next greater value after wrapping. | Scan twice; current values resolve waiting indexes. |
-| Online Stock Span | For each stock price, return how many consecutive previous days had price `<=` today. | Pop weaker previous prices and merge their spans. |
-| Asteroid Collision | Simulate moving asteroids; opposite directions collide and smaller ones disappear. | Stack stores surviving right-moving asteroids that may collide with current left-moving asteroid. |
-
-### Daily Temperatures
-
-Problem statement:
-
-Given `temperatures`, return an array `ans` where `ans[i]` is the number of days after day `i` until a warmer temperature. If no warmer day exists, `ans[i] = 0`.
-
-Example:
-
-```text
-temperatures = [73,74,75,71,69,72,76,73]
-answer       = [1, 1, 4, 2, 1, 1, 0, 0]
-```
-
-Intuition:
-
-Think of colder days as waiting in a line for proof that a warmer day exists.
-
-When today's temperature arrives:
-
-- It cannot help days that are warmer than or equal to today.
-- It immediately solves every previous colder day on top of the stack.
-- Those solved days can leave forever because today is their first warmer day.
-
-Why "first"? Because we process days from left to right. If day `i` is the first warmer day that popped day `j`, then no day between `j` and `i` was warm enough; otherwise `j` would already have been popped.
-
-```go
-func dailyTemperatures(temperatures []int) []int {
-    n := len(temperatures)
-    ans := make([]int, n)
-    stack := []int{} // indexes with decreasing temperatures
-
-    for i, temp := range temperatures {
-        for len(stack) > 0 && temperatures[stack[len(stack)-1]] < temp {
-            j := stack[len(stack)-1]
-            stack = stack[:len(stack)-1]
-            ans[j] = i - j
-        }
-        stack = append(stack, i)
-    }
-
-    return ans
-}
-```
-
-Staff-level note:
-
-- Do not say "use stack" only.
-- Say "unresolved days wait until a warmer day appears."
-- Distance requires indexes, not values.
-
-### Circular Next Greater
-
-Problem statement:
-
-Given a circular array `nums`, return the next greater value for every index. Circular means after the last index, the search continues from index `0`. If no greater value exists, return `-1` for that index.
-
-Example:
-
-```text
-nums   = [2, 1, 2, 4, 3]
-answer = [4, 2, 4, -1, 4]
-```
-
-![Circular next greater scan](assets/monotonic-stack-queue/circular-next-greater.svg)
-
-Intuition:
-
-A normal next-greater problem gives each index a view only to the right:
-
-```text
-i -> i+1 -> i+2 -> ... -> n-1
-```
-
-A circular array gives each index one wrapped view:
-
-```text
-i -> i+1 -> ... -> n-1 -> 0 -> 1 -> ... -> i-1
-```
-
-So the "double scan" is not a trick to duplicate the answer. It is a way to give end-of-array elements the missing horizon at the front of the array.
-
-Use this mental model:
-
-- First pass: every index joins the waiting stack once.
-- Second pass: the front of the array gets one chance to answer indexes near the end.
-- Never push during the second pass, or you create duplicate waiting entries and can accidentally let an index wait for itself.
-
-The scan length is `2*n` because no element should look more than one full circle ahead.
+The trick that earns its keep here: **iterate the array twice** but only push during the first pass. Equivalently, run `i` from `0` to `2n - 1` and use `i % n`.
 
 ```go
 func nextGreaterElements(nums []int) []int {
     n := len(nums)
-    ans := make([]int, n)
-    for i := range ans {
-        ans[i] = -1
+    res := make([]int, n)
+    for i := range res {
+        res[i] = -1
     }
+    stack := make([]int, 0, n)
 
-    stack := []int{}
     for i := 0; i < 2*n; i++ {
-        idx := i % n
-        for len(stack) > 0 && nums[stack[len(stack)-1]] < nums[idx] {
-            j := stack[len(stack)-1]
+        x := nums[i%n]
+        for len(stack) > 0 && nums[stack[len(stack)-1]] < x {
+            top := stack[len(stack)-1]
             stack = stack[:len(stack)-1]
-            ans[j] = nums[idx]
+            res[top] = x
         }
         if i < n {
-            stack = append(stack, idx)
+            stack = append(stack, i%n)
         }
     }
-
-    return ans
+    return res
 }
 ```
 
-## Stack Family 2: Boundary Problems
+Why doubling works:
 
-Use when each item needs the nearest smaller or greater boundary.
-
-Common problems:
-
-| Problem | What it asks | Why monotonic stack fits |
-| --- | --- | --- |
-| Largest Rectangle in Histogram | Given bar heights, find the largest rectangle area that can be formed by contiguous bars. | Each bar needs previous and next smaller boundaries. |
-| Maximal Rectangle | Given a binary matrix, find the largest all-`1` rectangle. | Treat each row as a histogram and reuse largest-rectangle logic. |
-| Sum of Subarray Minimums | Sum the minimum value of every contiguous subarray. | Count how many subarrays choose each element as the minimum. |
-| Sum of Subarray Ranges | Sum `(max - min)` over every contiguous subarray. | Compute max contributions minus min contributions. |
-
-### Largest Rectangle In Histogram
-
-Problem statement:
-
-Given `heights`, where each value is the height of a histogram bar of width `1`, return the largest rectangle area inside the histogram.
-
-Example:
-
-```text
-heights = [2, 1, 5, 6, 2, 3]
-answer  = 10
+```mermaid
+flowchart LR
+    subgraph First_Pass["First pass i = 0..n-1: push and pop"]
+        a1[push i] --> a2[resolve those that find answer]
+    end
+    subgraph Second_Pass["Second pass i = n..2n-1: pop only"]
+        b1[no push] --> b2[wrap-around resolution<br/>elements left over from first pass]
+    end
+    First_Pass --> Second_Pass
 ```
 
-Intuition:
+After two passes, anything still on the stack genuinely has no greater element anywhere on the circle. Time `O(n)`, space `O(n)`.
 
-Each bar wants to know: "How far can I extend before a shorter bar blocks me?"
+---
 
-A taller or equal neighbor does not stop the rectangle. A shorter bar does. That means the useful boundaries for a bar are:
+## 6. Worked Problem 2 — Largest Rectangle in Histogram
 
-- nearest shorter bar on the left
-- nearest shorter bar on the right
+> [LeetCode 84](https://leetcode.com/problems/largest-rectangle-in-histogram/). Given heights `[2, 1, 5, 6, 2, 3]`, find the largest rectangle that fits under the histogram.
 
-The stack keeps bars in increasing height because those bars are still open: we have not yet seen a shorter bar that closes their right boundary.
+This is the *signature* monotonic stack problem because the framing flip makes it elegant.
 
-When a shorter current bar arrives, it closes rectangles for taller bars on the stack. For each popped bar:
+**Reframe:** Don't ask "what is the biggest rectangle?". Ask, **for each bar `i`, what is the widest rectangle that uses `heights[i]` as its shortest bar?**
 
-```text
-height = popped bar height
-right boundary = current index
-left boundary = new stack top after pop
+That widest rectangle is bounded by:
+
+- `L[i]` = index of the nearest **shorter** bar to the left of `i` (or `-1`)
+- `R[i]` = index of the nearest **shorter** bar to the right of `i` (or `n`)
+- Width = `R[i] - L[i] - 1`
+- Area = `heights[i] * width`
+
+The maximum over all `i` is the answer. This decomposition is the contribution-boundary idea, and once you see it, half this category becomes trivial.
+
+```mermaid
+flowchart LR
+    L["L i = nearest shorter on left"] --- B["bar i = limiting height"] --- R["R i = nearest shorter on right"]
+    B --> Area["Area = heights[i] * (R[i] - L[i] - 1)"]
 ```
 
-Invariant:
-
-- Stack holds indexes with increasing heights.
-- When a shorter bar appears, it becomes the right boundary for taller bars.
-- After popping a bar, the new stack top is its left smaller boundary.
+Two passes of monotonic stack would compute `L` and `R` separately. The clever one-pass version resolves *both* boundaries at the moment a bar is popped:
 
 ```go
 func largestRectangleArea(heights []int) int {
-    heights = append(heights, 0) // sentinel flushes remaining bars
-    stack := []int{}             // indexes, heights increasing
+    n := len(heights)
+    stack := make([]int, 0, n+1) // strictly increasing heights
     best := 0
 
-    for i, h := range heights {
-        for len(stack) > 0 && heights[stack[len(stack)-1]] > h {
+    // Sentinel: append a 0-height bar to flush the stack at the end.
+    h := append(heights, 0)
+
+    for i := 0; i <= n; i++ {
+        // While top is taller than current, top's right boundary is i.
+        for len(stack) > 0 && h[stack[len(stack)-1]] > h[i] {
             top := stack[len(stack)-1]
             stack = stack[:len(stack)-1]
 
-            leftLess := -1
+            height := h[top]
+            // Left boundary is the new top, or -1 if stack is empty.
+            left := -1
             if len(stack) > 0 {
-                leftLess = stack[len(stack)-1]
+                left = stack[len(stack)-1]
             }
-
-            height := heights[top]
-            width := i - leftLess - 1
-            best = max(best, height*width)
+            width := i - left - 1
+            if area := height * width; area > best {
+                best = area
+            }
         }
         stack = append(stack, i)
     }
-
     return best
 }
 ```
 
-Key derivation:
+Why this works in one pass:
+
+- The stack is **strictly increasing in height** (we pop equals or taller).
+- When we pop bar `top`, the bar *now on top* is the nearest **shorter** bar to its left, by invariant. That gives `L[top]` for free.
+- The current `i` is, by construction, the nearest shorter bar to the right of `top`. That gives `R[top]`.
+- The trailing `0` sentinel guarantees every remaining bar is popped at the end.
+
+Walk-through for `heights = [2, 1, 5, 6, 2, 3]`:
 
 ```text
-right boundary = current index i
-left boundary = stack top after pop
-width = right - left - 1
+i=0 h=2  push                                           stack=[0]
+i=1 h=1  pop 0 -> H=2 W=1-(-1)-1=1 A=2  best=2
+                push                                    stack=[1]
+i=2 h=5  push                                           stack=[1,2]
+i=3 h=6  push                                           stack=[1,2,3]
+i=4 h=2  pop 3 -> H=6 W=4-2-1=1 A=6  best=6
+         pop 2 -> H=5 W=4-1-1=2 A=10 best=10
+                push                                    stack=[1,4]
+i=5 h=3  push                                           stack=[1,4,5]
+i=6 h=0  pop 5 -> H=3 W=6-4-1=1 A=3
+         pop 4 -> H=2 W=6-1-1=4 A=8
+         pop 1 -> H=1 W=6-(-1)-1=6 A=6
+answer = 10
 ```
 
-### Contribution View
+Time `O(n)`, space `O(n)`. The histogram framing carries straight into **LeetCode 85, Maximal Rectangle in a binary matrix**: build a height histogram per row and call this function once per row.
 
-Some hard problems ask for the sum across all subarrays. You cannot enumerate subarrays. Instead, count how many subarrays choose each element as the minimum or maximum.
+---
 
-![Contribution boundaries](assets/monotonic-stack-queue/contribution-boundaries.svg)
+## 7. Worked Problem 3 — Trapping Rain Water
 
-For element `arr[i]` as a minimum:
+> [LeetCode 42](https://leetcode.com/problems/trapping-rain-water/). Given `height = [0,1,0,2,1,0,1,3,2,1,2,1]`, compute how much water is trapped above the bars.
 
-```text
-left choices  = i - previousLessIndex
-right choices = nextLessOrEqualIndex - i
-contribution  = arr[i] * left choices * right choices
+Three solutions are interview-worthy. We'll cover the monotonic-stack one because it's the natural fit for this tutorial; the two-pointer version is even shorter and is the answer most candidates give. Knowing the stack version makes you sound like you've seen the family.
+
+**Stack idea:** scan left to right. Maintain a stack of indices with **decreasing heights**. When a new bar `i` is taller than the top, the top is a *valley floor* between `stack[top-1]` (left wall) and `i` (right wall). Compute the trapped layer and pop.
+
+```mermaid
+flowchart LR
+    L["left wall = stack second-from-top"] --- F["valley floor = popped top"] --- R["right wall = i"]
+    F --> Trap["water added = (min(L,R) - floor) * (i - L - 1)"]
 ```
-
-The strict/non-strict split prevents duplicate values from being counted twice.
-
-Intuition:
-
-In histogram problems, a boundary tells you the widest rectangle for one bar. In contribution problems, boundaries tell you how many subarrays one element owns.
-
-For `arr[i]` as a minimum:
-
-- It can be the minimum for any subarray starting after the previous smaller element.
-- It can remain the minimum until the next smaller-or-equal element.
-- Every valid start can pair with every valid end.
-
-That is why the count is multiplication, not addition.
-
-### Sum Of Subarray Minimums
-
-Problem statement:
-
-Given an array `arr`, find the sum of the minimum value of every non-empty contiguous subarray. Return the result modulo `1e9+7`.
-
-Example:
-
-```text
-arr       = [3, 1, 2, 4]
-subarray minimums sum = 17
-```
-
-Intuition:
-
-Do not list subarrays. Assign every subarray to the index that owns its minimum.
-
-The only hard part is duplicates. For `[2, 2]`, both indexes could claim the subarray `[2, 2]`. To avoid double counting, force ownership to one side:
-
-- left boundary uses previous strictly less
-- right boundary uses next less or equal
-
-This says: among equal minimums, the leftmost or rightmost representative owns the subarray depending on your strict/non-strict choice. The code below assigns ownership consistently.
-
-For duplicates, use:
-
-- previous strictly less: pop `>=`
-- next less or equal: pop `>`
 
 ```go
-func sumSubarrayMins(arr []int) int {
-    const mod = 1_000_000_007
-    n := len(arr)
-    left := make([]int, n)
-    right := make([]int, n)
+func trap(height []int) int {
+    stack := make([]int, 0, len(height)) // decreasing heights
+    water := 0
 
-    stack := []int{}
-    for i := 0; i < n; i++ {
-        for len(stack) > 0 && arr[stack[len(stack)-1]] >= arr[i] {
+    for i, h := range height {
+        for len(stack) > 0 && height[stack[len(stack)-1]] < h {
+            floor := stack[len(stack)-1]
             stack = stack[:len(stack)-1]
-        }
-        if len(stack) == 0 {
-            left[i] = i + 1
-        } else {
-            left[i] = i - stack[len(stack)-1]
+            if len(stack) == 0 {
+                break // no left wall -> nothing to trap
+            }
+            left := stack[len(stack)-1]
+            bounded := min(height[left], h) - height[floor]
+            width := i - left - 1
+            water += bounded * width
         }
         stack = append(stack, i)
     }
-
-    stack = []int{}
-    for i := n - 1; i >= 0; i-- {
-        for len(stack) > 0 && arr[stack[len(stack)-1]] > arr[i] {
-            stack = stack[:len(stack)-1]
-        }
-        if len(stack) == 0 {
-            right[i] = n - i
-        } else {
-            right[i] = stack[len(stack)-1] - i
-        }
-        stack = append(stack, i)
-    }
-
-    ans := 0
-    for i, x := range arr {
-        ans = (ans + int(int64(x)*int64(left[i])*int64(right[i])%mod)) % mod
-    }
-    return ans
+    return water
 }
+
+func min(a, b int) int { if a < b { return a }; return b } // for Go < 1.21
 ```
 
-Interview point:
+Each bar joins the stack once and leaves once. `O(n)` time, `O(n)` space. The two-pointer version reaches the same answer in `O(1)` extra space — mention both in the interview.
 
-> The duplicate policy assigns equal-value subarrays to exactly one representative index.
+---
 
-## Stack Family 3: Lexicographic Or Removal Problems
+## 8. Cue Words That Should Make You Reach for a Stack
 
-Use when you can delete earlier worse characters/digits because a better later character is available.
+If the problem statement contains any of these, the monotonic stack is your first hypothesis:
 
-Common problems:
+- "next greater / smaller", "previous greater / smaller"
+- "span" (consecutive days at most as large as today)
+- "rectangle / area" under a histogram or in a matrix
+- "trap", "container", "skyline visibility"
+- "remove K digits to make smallest", "lexicographically smallest subsequence" (these are the *constructive* monotonic-stack family — pop suboptimal characters as long as you have removals to spare)
 
-| Problem | What it asks | Why monotonic stack fits |
-| --- | --- | --- |
-| Remove K Digits | Remove exactly `k` digits from a numeric string to make the smallest possible number. | Pop larger previous digits when a smaller current digit can replace them. |
-| Remove Duplicate Letters | Remove duplicate letters so every letter appears once and the result is lexicographically smallest. | Pop larger previous letters only if they appear again later. |
-| Create Maximum Number | Pick digits from two arrays while preserving internal order to form the largest number. | Build best subsequences by popping weaker previous digits. |
-
-### Remove K Digits
-
-Problem statement:
-
-Given a string `num` and integer `k`, remove exactly `k` digits so the remaining number is as small as possible. Return `"0"` if all digits are removed or only leading zeros remain.
-
-Example:
-
-```text
-num = "1432219", k = 3
-answer = "1219"
-```
-
-Intuition:
-
-For the smallest number, earlier digits matter more than later digits. If a large digit is sitting before a smaller digit, and you still have removals left, delete the large digit.
-
-Example:
-
-```text
-1432219
- ^
-4 is before 3, and 3 is smaller.
-Remove 4 because making the prefix smaller is more valuable than saving 4.
-```
-
-The stack is the best prefix you can build with the removals used so far.
+The constructive variants deserve a short callout because they look different but use the same machinery.
 
 ```go
+// LeetCode 402 — Remove K Digits.
+// Build the smallest possible number by removing exactly k digits.
 func removeKdigits(num string, k int) string {
-    stack := []byte{}
-
+    stack := make([]byte, 0, len(num))
     for i := 0; i < len(num); i++ {
-        c := num[i]
-        for k > 0 && len(stack) > 0 && stack[len(stack)-1] > c {
+        for k > 0 && len(stack) > 0 && stack[len(stack)-1] > num[i] {
             stack = stack[:len(stack)-1]
             k--
         }
-        stack = append(stack, c)
+        stack = append(stack, num[i])
     }
+    stack = stack[:len(stack)-k] // any leftover removals chop from the right
 
-    for k > 0 && len(stack) > 0 {
-        stack = stack[:len(stack)-1]
-        k--
+    out := stack
+    for len(out) > 1 && out[0] == '0' {
+        out = out[1:]
     }
-
-    start := 0
-    for start < len(stack) && stack[start] == '0' {
-        start++
-    }
-    if start == len(stack) {
+    if len(out) == 0 {
         return "0"
     }
-    return string(stack[start:])
+    return string(out)
 }
 ```
 
-Invariant:
+The "remove if predecessor is bigger and we still have budget" rule **is** the monotonic-stack invariant, applied greedily.
 
-- Stack is the smallest prefix possible after the deletions used so far.
-- Pop a larger previous digit if a smaller current digit can take its place.
+---
 
-## Monotonic Queue
+## 9. From Stack to Deque — Why Sliding Windows Need More
 
-### Invariant
+Stacks have one open end. Sliding-window problems need two:
 
-A monotonic queue stores valid candidate indexes for a moving range.
+1. The **front** to evict elements that have left the window (oldest end).
+2. The **back** to evict elements that lost a comparison to the newcomer (same as the stack rule).
 
-For sliding window maximum:
+Hence: a **monotonic deque**. The invariant is the same as the stack — values inside are monotonic — but we also drop indices that fell off the left edge.
 
-- Indexes are inside the current window.
-- Values decrease from front to back.
-- Front is the maximum.
-
-![Monotonic queue window intuition](assets/monotonic-stack-queue/monotonic-queue-window.svg)
-
-### Sliding Window Maximum
-
-Problem statement:
-
-Given `nums` and window size `k`, return the maximum value in every contiguous window of size `k`.
-
-Example:
-
-```text
-nums = [1,3,-1,-3,5,3,6,7], k = 3
-answer = [3,3,5,5,6,7]
+```mermaid
+flowchart LR
+    F((front<br/>oldest, biggest)) --> M((...)) --> B((back<br/>newest))
+    EvictFront[Pop from front<br/>if index <= i - k] -.-> F
+    EvictBack[Pop from back<br/>while value <= nums i] -.-> B
 ```
 
-Intuition:
+The classic problem nails the model down.
 
-Each window asks for the maximum, but consecutive windows mostly overlap. Recomputing the maximum throws away information.
+---
 
-The key dominance rule:
+## 10. Worked Problem 4 — Sliding Window Maximum
 
-```text
-If j > i and nums[j] >= nums[i],
-then i can never be the maximum in any future window that contains both.
-```
-
-Why?
-
-- `j` is at least as large.
-- `j` is newer, so it expires later.
-
-So when a new bigger value enters, it deletes smaller older values from the back. The deque front is the best remaining valid candidate.
+> [LeetCode 239](https://leetcode.com/problems/sliding-window-maximum/). Given `nums` and a window size `k`, return the maximum of every window of length `k`.
 
 ```go
 func maxSlidingWindow(nums []int, k int) []int {
-    dq := []int{} // indexes, values decreasing
-    ans := []int{}
-
-    for i, x := range nums {
-        for len(dq) > 0 && dq[0] <= i-k {
-            dq = dq[1:]
-        }
-
-        for len(dq) > 0 && nums[dq[len(dq)-1]] <= x {
-            dq = dq[:len(dq)-1]
-        }
-
-        dq = append(dq, i)
-
-        if i >= k-1 {
-            ans = append(ans, nums[dq[0]])
-        }
-    }
-
-    return ans
-}
-```
-
-Duplicate policy:
-
-- `<=` removes older equal values.
-- Keeping the newer duplicate is usually better because it expires later.
-
-### Sliding Window Minimum
-
-Problem statement:
-
-Given `nums` and window size `k`, return the minimum value in every contiguous window of size `k`. This is the mirror image of sliding window maximum.
-
-Intuition:
-
-Same candidate-election idea, but now smaller is better.
-
-If a newer value is smaller than an older value, the older value cannot be the minimum while both are in the window. Remove larger values from the back.
-
-Reverse the comparison.
-
-```go
-func minSlidingWindow(nums []int, k int) []int {
-    dq := []int{} // indexes, values increasing
-    ans := []int{}
-
-    for i, x := range nums {
-        for len(dq) > 0 && dq[0] <= i-k {
-            dq = dq[1:]
-        }
-
-        for len(dq) > 0 && nums[dq[len(dq)-1]] >= x {
-            dq = dq[:len(dq)-1]
-        }
-
-        dq = append(dq, i)
-
-        if i >= k-1 {
-            ans = append(ans, nums[dq[0]])
-        }
-    }
-
-    return ans
-}
-```
-
-## Queue Family 1: Dual Deques
-
-Use when a window is valid only if max and min satisfy a constraint.
-
-Common problem:
-
-- Longest Continuous Subarray With Absolute Diff Less Than Or Equal To Limit
-
-Problem statement:
-
-Given `nums` and `limit`, return the length of the longest contiguous subarray where the absolute difference between any two elements is at most `limit`.
-
-Equivalent condition:
-
-```text
-max(window) - min(window) <= limit
-```
-
-Intuition:
-
-The window is valid only if its largest and smallest values are close enough.
-
-One deque cannot answer both questions. Use two:
-
-- max deque: decreasing values, front is current max
-- min deque: increasing values, front is current min
-
-When the window violates the limit, move `left` until the contract is valid again. If the outgoing index is at either deque front, expire it.
-
-Maintain:
-
-- decreasing deque for max
-- increasing deque for min
-
-```go
-func longestSubarray(nums []int, limit int) int {
-    maxQ := []int{}
-    minQ := []int{}
-    left := 0
-    best := 0
-
-    for right, x := range nums {
-        for len(maxQ) > 0 && nums[maxQ[len(maxQ)-1]] <= x {
-            maxQ = maxQ[:len(maxQ)-1]
-        }
-        maxQ = append(maxQ, right)
-
-        for len(minQ) > 0 && nums[minQ[len(minQ)-1]] >= x {
-            minQ = minQ[:len(minQ)-1]
-        }
-        minQ = append(minQ, right)
-
-        for nums[maxQ[0]]-nums[minQ[0]] > limit {
-            if maxQ[0] == left {
-                maxQ = maxQ[1:]
-            }
-            if minQ[0] == left {
-                minQ = minQ[1:]
-            }
-            left++
-        }
-
-        best = max(best, right-left+1)
-    }
-
-    return best
-}
-```
-
-Staff-level explanation:
-
-> I maintain two monotonic queues so I can query the current max and min in `O(1)`. When the constraint breaks, I move the left boundary and expire whichever deque front leaves the window.
-
-## Queue Family 2: DP Optimization
-
-Use when a DP transition asks for the best prior state within a recent index range.
-
-Common problem:
-
-- Constrained Subsequence Sum
-
-Problem statement:
-
-Given `nums` and `k`, choose a non-empty subsequence with maximum sum such that adjacent chosen indexes differ by at most `k`.
-
-Intuition:
-
-The DP decision is:
-
-```text
-Should nums[i] start fresh,
-or should it attach to the best dp[j] among the last k positions?
-```
-
-That "best dp[j] among the last k positions" is exactly a sliding-window maximum over DP values.
-
-The deque does not store numbers from `nums`; it stores indexes into `dp`, ordered by best future usefulness.
-
-Transition:
-
-```text
-dp[i] = nums[i] + max(0, dp[j]) for j in [i-k, i-1]
-```
-
-The max over recent `dp[j]` values is a sliding-window maximum.
-
-```go
-func constrainedSubsetSum(nums []int, k int) int {
     n := len(nums)
-    dp := make([]int, n)
-    dq := []int{} // indexes with decreasing dp values
-    best := nums[0]
+    if n == 0 || k == 0 {
+        return nil
+    }
+    out := make([]int, 0, n-k+1)
+    dq := make([]int, 0, k) // indices, values strictly decreasing
 
     for i, x := range nums {
-        for len(dq) > 0 && dq[0] < i-k {
-            dq = dq[1:]
-        }
-
-        dp[i] = x
-        if len(dq) > 0 && dp[dq[0]] > 0 {
-            dp[i] += dp[dq[0]]
-        }
-
-        for len(dq) > 0 && dp[dq[len(dq)-1]] <= dp[i] {
+        // Evict from the back: anyone smaller can never be max while x is alive.
+        for len(dq) > 0 && nums[dq[len(dq)-1]] < x {
             dq = dq[:len(dq)-1]
         }
         dq = append(dq, i)
-        best = max(best, dp[i])
-    }
 
-    return best
+        // Evict from the front: drop indices that fell out of the window.
+        if dq[0] <= i-k {
+            dq = dq[1:]
+        }
+
+        // Once the first window is fully formed, emit.
+        if i >= k-1 {
+            out = append(out, nums[dq[0]])
+        }
+    }
+    return out
 }
 ```
 
-Interview point:
+Why it's `O(n)`: each index is appended once and removed once across the whole run.
 
-> This is not "just a deque problem"; it is a DP recurrence whose range maximum can be maintained with a monotonic queue.
-
-## Queue Family 3: Prefix Sum With Negatives
-
-Use when normal sliding window fails because negative values can reduce the sum.
-
-Common problem:
-
-- Shortest Subarray With Sum At Least K
-
-Problem statement:
-
-Given `nums`, which may contain negative numbers, and integer `k`, return the length of the shortest non-empty contiguous subarray with sum at least `k`. Return `-1` if none exists.
-
-![Prefix deque for shortest subarray](assets/monotonic-stack-queue/prefix-deque-shortest-subarray.svg)
-
-Intuition:
-
-With all-positive numbers, a normal sliding window works because expanding right always increases the sum and moving left always decreases it.
-
-Negative numbers destroy that monotonic behavior. Prefix sums restore structure:
+A trace for `nums = [1, 3, -1, -3, 5, 3, 6, 7]`, `k = 3`:
 
 ```text
-sum(i..j-1) = prefix[j] - prefix[i]
+i=0 x= 1  dq=[0]              (window incomplete)
+i=1 x= 3  pop 0;       dq=[1] (window incomplete)
+i=2 x=-1                dq=[1,2]    emit nums[1]=3
+i=3 x=-3                dq=[1,2,3]  front 1 <= 3-3=0? no; emit 3
+i=4 x= 5  pop 3,2,1;   dq=[4]      front ok; emit 5
+i=5 x= 3                dq=[4,5]    emit 5
+i=6 x= 6  pop 5,4;     dq=[6]      emit 6
+i=7 x= 7  pop 6;       dq=[7]      emit 7
+                                   out = [3,3,5,5,6,7]
 ```
 
-For each right boundary `j`, we want a left prefix `i` that is:
+> **Bug magnet:** If you store *values* instead of *indices* in the deque, you cannot do the front eviction by comparing to `i - k`. Always store indices.
 
-- low enough so `prefix[j] - prefix[i] >= k`
-- as far right as possible to minimize length
+---
 
-The deque stores candidate left boundaries with increasing prefix sums. If a newer prefix is lower than an older prefix, the older prefix is worse in both ways: it is farther left and has a higher sum. Delete it.
+## 11. Worked Problem 5 — Shortest Subarray with Sum at Least K
 
-Let:
+> [LeetCode 862](https://leetcode.com/problems/shortest-subarray-with-sum-at-least-k/). Given an array that may contain **negative** numbers, find the length of the shortest subarray with sum `>= k`. Return `-1` if none exists.
 
-```text
-prefix[j] - prefix[i] = sum(nums[i:j])
+This is the staff-level showcase. It combines prefix sums with a monotonic deque, and the negative-number twist is what kills the sliding-window solution that works for [LeetCode 209](https://leetcode.com/problems/minimum-size-subarray-sum/).
+
+**Setup.** Let `P[i] = nums[0] + ... + nums[i-1]` so `P[0] = 0`. The sum of `nums[l..r]` is `P[r+1] - P[l]`. We want the smallest `r - l + 1` with `P[r+1] - P[l] >= k`, i.e. for each right index `j = r+1`, find the **largest** `i < j` with `P[i] <= P[j] - k`.
+
+The deque stores **candidate left indices** in **strictly increasing prefix-sum order**. Two evictions:
+
+1. **Front (answer harvest).** While `P[front] <= P[j] - k`, the pair `(front, j)` is feasible. Among all feasible fronts the one with the *largest index* gives the shortest subarray, so harvest greedily and pop — any later `j'` paired with this front would be a longer subarray, never better.
+2. **Back (maintain monotonicity).** Before pushing `j`, pop while `P[back] >= P[j]`. A later left index `j` with smaller prefix sum dominates any earlier `back` with a larger prefix sum: it produces both a larger `P[r+1] - P[i]` *and* a shorter subarray for the same right boundary.
+
+```mermaid
+flowchart TB
+    A[for each j in 0..n] --> B{P front <= P j - k ?}
+    B -- yes --> C[ans = min ans, j - front<br/>pop front<br/>repeat]
+    B -- no --> D{P back >= P j ?}
+    D -- yes --> E[pop back<br/>repeat]
+    D -- no --> F[push j]
+    C --> D
+    F --> A
 ```
-
-When the front candidate already gives sum at least `k`, record the length and pop it. Any later valid answer with the same `i` will be longer, so that left boundary has done its job.
 
 ```go
 func shortestSubarray(nums []int, k int) int {
     n := len(nums)
-    prefix := make([]int, n+1)
-    for i, x := range nums {
-        prefix[i+1] = prefix[i] + x
+    P := make([]int64, n+1)
+    for i, v := range nums {
+        P[i+1] = P[i] + int64(v)
     }
 
-    best := n + 1
-    dq := []int{} // indexes with increasing prefix sums
+    ans := n + 1
+    dq := make([]int, 0, n+1) // indices into P, P-values strictly increasing
 
     for j := 0; j <= n; j++ {
-        for len(dq) > 0 && prefix[j]-prefix[dq[0]] >= k {
-            best = min(best, j-dq[0])
+        // Harvest: any feasible front gives the shortest subarray ending at j-1.
+        for len(dq) > 0 && P[dq[0]] <= P[j]-int64(k) {
+            if d := j - dq[0]; d < ans {
+                ans = d
+            }
             dq = dq[1:]
         }
-
-        for len(dq) > 0 && prefix[dq[len(dq)-1]] >= prefix[j] {
+        // Maintain monotonicity: drop dominated tails.
+        for len(dq) > 0 && P[dq[len(dq)-1]] >= P[j] {
             dq = dq[:len(dq)-1]
         }
-
         dq = append(dq, j)
     }
 
-    if best == n+1 {
+    if ans == n+1 {
         return -1
     }
-    return best
+    return ans
 }
 ```
 
-Why pop from back:
+Two subtle correctness points to be ready to defend:
 
-If `prefix[old] >= prefix[current]` and `old < current`, then `old` is dominated:
+- **Why harvesting from the front is safe.** If `P[dq[0]] <= P[j] - k`, then for any `j' > j` the pair `(dq[0], j')` would only be longer than `(dq[0], j)`. Once a front is feasible, it can never produce a *shorter* answer later — pop it.
+- **Why dropping the back is safe.** If `P[back] >= P[j]` and `back < j`, then for any future right index `r`, the pair `(j, r)` gives a sum `>= (back, r)` *and* a strictly shorter subarray. The back can never win.
 
-- It is earlier, so it creates longer subarrays.
-- It has a larger prefix sum, so it creates smaller future subarray sums.
+Time `O(n)`, space `O(n)`.
 
-## Amortized Proof
+---
 
-Use this proof in interviews:
+## 12. Decision Tree — Stack vs Deque vs Two Pointers
 
-```text
-Every index is appended exactly once.
-An index can be removed from the structure only once.
-Therefore, all inner while loops together do at most n removals.
-The total work is O(n).
+```mermaid
+flowchart TD
+    Q[Pattern needed?] --> A1{Per-element answer<br/>about left/right neighbors?}
+    A1 -- yes --> S1[Monotonic stack]
+    A1 -- no --> A2{Sliding window of fixed<br/>or bounded size?}
+    A2 -- yes --> A3{Need min or max in window?}
+    A3 -- yes --> S2[Monotonic deque]
+    A3 -- no --> S3[Plain two-pointer<br/>or hash counter]
+    A2 -- no --> A4{Subarray sum<br/>with negatives?}
+    A4 -- yes --> S4[Prefix sums + monotonic deque]
+    A4 -- no --> S5[Sliding window<br/>two-pointer]
 ```
 
-Do not say "the while loop is nested but somehow linear." Say why.
+Quick rules of thumb:
 
-## Medium And Hard Practice Set
+- **All non-negative + want a sum constraint** → two pointers, no deque.
+- **Negatives possible + want a sum constraint** → prefix sum + monotonic deque.
+- **Per-index nearest-greater / nearest-smaller** → stack.
+- **Window-min / window-max** → deque.
+- **Greedy "drop bad predecessors with a budget"** → constructive monotonic stack (Remove K Digits, 132 Pattern, Smallest Subsequence).
 
-| Problem | Difficulty | Structure | Key idea |
-| --- | --- | --- | --- |
-| Daily Temperatures | Medium | Stack | Next greater distance |
-| Next Greater Element II | Medium | Stack | Circular scan twice |
-| Online Stock Span | Medium | Stack | Compress previous smaller/equal spans |
-| Asteroid Collision | Medium | Stack | Current item resolves previous collisions |
-| Remove K Digits | Medium | Stack | Pop larger previous digits |
-| 132 Pattern | Medium | Stack | Scan right to left with candidate middle |
-| Largest Rectangle in Histogram | Hard | Stack | Previous/next smaller boundaries |
-| Maximal Rectangle | Hard | Stack | Convert each row into histogram |
-| Sum of Subarray Minimums | Medium | Stack | Contribution with duplicate policy |
-| Sum of Subarray Ranges | Medium | Stack | Sum maximum contributions minus minimum contributions |
-| Sliding Window Maximum | Hard | Queue | Decreasing deque |
-| Longest Continuous Subarray With Absolute Diff Limit | Medium | Queue | Dual max/min deques |
-| Constrained Subsequence Sum | Hard | Queue | DP with sliding maximum |
-| Shortest Subarray With Sum At Least K | Hard | Queue | Increasing prefix-sum deque |
-| Jump Game VI | Medium | Queue | DP with sliding maximum |
+---
 
-## References
+## 13. Pitfalls Cheat Sheet
 
-- [Labuladong: Monotonic Stack](https://labuladong.online/algo/en/data-structure/monotonic-stack/)
-- [Labuladong: Monotonic Queue](https://labuladong.online/algo/en/data-structure/monotonic-queue/)
-- [LeetCode Discuss: Monotonic Stack Guide + Problems](https://leetcode.com/discuss/study-guide/5148505/Monotonic-Stack-Guide-%2B-List-of-Problems/)
-- [Hello Interview: Monotonic Stack](https://www.hellointerview.com/learn/code/stack/monotonic-stack)
-- [GeeksforGeeks: Introduction to Monotonic Queues](https://www.geeksforgeeks.org/dsa/introduction-to-monotonic-queues/)
-- [Medium/CodeX: Next Greater Element II](https://medium.com/codex/dsa-day-40-250-next-greater-element-ii-leetcode-503-0df477dbba9e)
-- [AlgoMaster: Sliding Window Maximum](https://algomaster.io/learn/dsa/sliding-window-maximum)
-- [HackerEarth: Basics of Stacks](https://www.hackerearth.com/practice/data-structures/stacks/basics-of-stacks/tutorial/)
-- [HackerEarth: Stacks And Queues](https://www.hackerearth.com/practice/notes/stacks-and-queues/)
+| Bug                                  | Symptom                                | Fix                                                                           |
+| ------------------------------------ | -------------------------------------- | ----------------------------------------------------------------------------- |
+| Storing values, not indices          | Can't compute spans or evict by window | Store indices; look up values when needed                                     |
+| `<` vs `<=`                          | Off-by-one on equal elements           | Decide once: do equals belong "to me" or "to the next element"?               |
+| Forgetting the sentinel              | Bars left on stack at end of histogram | Append a 0 (or `MIN_INT`) at the end, or drain after the loop                 |
+| Deque holds too much                 | `O(n^2)` worst case                    | Both eviction directions must run; missing back-evict kills it                |
+| Mixing two lenses in one loop        | Inconsistent boundaries                | Pick "answer-on-pop" or "answer-on-push" and stick to one                     |
+| Negative numbers in sliding window   | Two-pointer breaks                     | Switch to prefix sum + monotonic deque                                        |
+| Front-popping a Go slice forever     | Hidden growth of the underlying array  | `dq = dq[1:]` is O(1) but holds the head; copy out if running on huge inputs  |
+
+---
+
+## 14. Interview Playbook — How to Talk Through It
+
+When this pattern comes up, say these things in this order. It signals seniority without being verbose.
+
+1. **Restate as "for each index, find ___".** Almost every problem in this family becomes obvious once framed that way.
+2. **Name the brute force and its complexity.** `O(n^2)` from a nested scan.
+3. **Identify the wasted work.** "Most elements aren't their own answer; they should wait." That sentence buys you the pattern.
+4. **State the invariant you'll maintain.** *"I'll keep a stack/deque of indices whose answers are pending, with values strictly decreasing/increasing."*
+5. **Argue amortized O(n) up front.** "Each index pushed once and popped once."
+6. **Decide the strict-vs-non-strict comparison out loud.** Mention what happens with duplicates.
+7. **Code the loop, then walk a small example.** A worked trace catches off-by-one bugs in real time.
+8. **Mention alternative views.** Two-pointer for trapping rain water; prefix sum + deque vs binary search + sorted set for shortest subarray. Showing you know multiple solutions is the actual seniority signal.
+
+---
+
+## 15. Practice Set — Curated and Leveled
+
+Each row is "the smallest set you should be fluent in to declare you own this pattern."
+
+| Tier    | Problem                                              | Key idea                                                |
+| ------- | ---------------------------------------------------- | ------------------------------------------------------- |
+| Warmup  | LC 496 — Next Greater Element I                      | Vanilla stack + map                                     |
+| Warmup  | LC 739 — Daily Temperatures                          | Distance via index difference                           |
+| Warmup  | LC 901 — Online Stock Span                           | Stack of (price, span) pairs                            |
+| Core    | LC 503 — Next Greater Element II                     | Circular: iterate `2n`                                  |
+| Core    | LC 84  — Largest Rectangle in Histogram              | Contribution boundaries; sentinel                       |
+| Core    | LC 85  — Maximal Rectangle                           | LC 84 per row                                           |
+| Core    | LC 42  — Trapping Rain Water                         | Stack pair-up or two-pointer                            |
+| Core    | LC 239 — Sliding Window Maximum                      | Monotonic deque                                         |
+| Core    | LC 1019 — Next Greater Node in Linked List           | Convert to slice + stack                                |
+| Stretch | LC 862 — Shortest Subarray Sum at Least K            | Prefix sum + monotonic deque                            |
+| Stretch | LC 1438 — Longest Subarray with Abs Diff <= Limit    | Two monotonic deques (max and min)                      |
+| Stretch | LC 402 — Remove K Digits                             | Greedy constructive stack with budget                   |
+| Stretch | LC 316 — Remove Duplicate Letters                    | Constructive stack + last-occurrence counts             |
+| Stretch | LC 456 — 132 Pattern                                 | Reverse scan + stack tracking "second-largest seen"     |
+| Boss    | LC 2104 — Sum of Subarray Ranges (`O(n)` version)    | Two passes: contribution of each element as max / min   |
+| Boss    | LC 768 — Max Chunks To Make Sorted II                | Stack of running maxes of merged chunks                 |
+
+If you can solve any **two warmups + two cores + one stretch** without a hint, in fewer than 25 minutes each, this pattern is done. Move on.
+
+---
+
+## 16. One-Page Mental Summary
+
+```text
+MONOTONIC STACK
+  goal:   per-index "next/previous greater/smaller"
+  trick:  push index; before push, pop violators
+  pop:    that's where you record the answer
+  cost:   O(n) amortized; O(n) space
+
+MONOTONIC DEQUE
+  goal:   min/max over a sliding (or bounded) window
+  extra:  also evict from the FRONT when index leaves the window
+  store:  indices (so you can compare with i - k)
+  cost:   O(n) amortized; O(k) space
+
+PREFIX SUM + MONOTONIC DEQUE
+  goal:   subarray-sum constraints with negatives allowed
+  trick:  P[j] - P[i] >= k  =>  for each j, want max i with P[i] <= P[j] - k
+  evict:  front when feasible (harvest); back to keep P increasing
+```
+
+Internalize the three blocks above and you have ~80% of the value of this entire tutorial in one screen.
