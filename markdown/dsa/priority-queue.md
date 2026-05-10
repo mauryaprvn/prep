@@ -398,40 +398,69 @@ Interview framing: "why two heaps instead of a sorted structure?" — sorted set
 
 ### Problem: Sliding Window Median (LC 480)
 
-Same two-heap invariant, but elements expire as the window slides.
+Same two-heap invariant as the running median, but elements expire as the window slides. The natural instinct — "find the index of the departing value, then call `heap.Remove`" — leads nowhere: a heap cannot find by value, and maintaining a parallel `value → index` map under sift operations is more code than the rest of the problem combined.
 
-**The core difficulty:** when the window moves, one element must be removed — but you have no idea where it sits inside the heap. `heap.Remove` requires an index you don't have.
+**Lazy deletion: we never remove the element.**
 
-**What makes lazy deletion correct:** the partition invariant `lo.top ≤ hi.top` guarantees that any value `≤ lo.top` lives in lo and any value `> lo.top` lives in hi. You don't need to search. A single comparison with the live top tells you which half the departing element occupied.
-
-**What happens on each slide:**
-
-```text
-window moves right by 1:
-  out = nums[i-k]   (expires)
-  in  = nums[i]     (arrives)
-
-1. Retire out:
-   dead[out]++
-   trim lo top (skip any dead values sitting at the top)
-   if out ≤ lo.top  →  it was in lo, loSz--
-   else             →  it was in hi  (hiSz adjusts implicitly; hiSz = k - loSz)
-
-2. Insert in:
-   if in ≤ lo.top  →  push to lo, loSz++
-   else            →  push to hi
-
-3. Rebalance to lo holds exactly ceil(k/2) live elements:
-   loSz too big  →  trim lo, transfer lo.top to hi
-   loSz too small →  trim hi, transfer hi.top to lo
-
-4. Read median:
-   trim both tops, then lo.top (odd k) or (lo.top + hi.top)/2 (even k)
+```go
+dead[out]++   // the entire deletion
 ```
 
-Dead elements are invisible to all decisions. They are physically evicted only when they drift to the top of a heap during a trim or transfer.
+The number `out` still physically sits inside lo or hi. The heap looks 100% identical. We've simply written a side note: *if you ever encounter this value at the top, ignore it*. We never search, never restructure, never find the index.
 
-**Key: always `trimLo()` before comparing with `lo.top`** — a dead value at the top would give a wrong pivot and route elements to the wrong half.
+**Why this is safe:** the only thing we ever read from the heap is the top. A dead value sitting at depth 5 has no operational consequence. Trouble only starts if it drifts up to the top — and at that exact moment we throw it away.
+
+```go
+trimLo := func() {
+    for lo.Len() > 0 && dead[(*lo)[0]] > 0 {
+        dead[(*lo)[0]]--   // consume the death certificate
+        heap.Pop(lo)        // physically discard the corpse
+    }
+}
+```
+
+Read `trimLo` as a single sentence: *before reading the top of lo, peel off any dead values that drifted up to it*. It is garbage collection on the top, nothing more — it does not maintain any heap invariant or rebalance anything.
+
+**The bookkeeping: `loSz`.** We need to know after each slide how many *live* (in-window) elements lo holds. `loSz` updates the moment we mark a value dead — not when its corpse is later popped by trim. Trim doesn't change live count: the popped element was already dead, so the live count was already decremented at marking time.
+
+**Knowing which heap `out` was in (without finding its index):** the partition invariant `lo.top ≤ hi.top` lets us decide by value alone:
+
+```text
+out ≤ lo.top  →  out was in lo  (every value in lo is ≤ lo.top)
+out >  lo.top  →  out was in hi  (every value in hi is >  lo.top)
+```
+
+A single comparison tells us which side lost a live element, so we can correctly update `loSz`. **The comparison must use the value of `lo.top` from before any trim**, because if `out == lo.top`, trimming would pop `out` from lo and the new top would be smaller than `out`, breaking the comparison.
+
+**Walked example.** `k = 5`, window `[3, 1, 4, 5, 2]` seeded:
+
+```text
+lo = [3, 1, 2]   (max-heap, top = 3)
+hi = [4, 5]      (min-heap, top = 4)
+loSz = 3,  median = lo.top = 3
+```
+
+Slide: `out = 3`, `in = 6`.
+
+```text
+Step 1 — retire 3:
+   dead[3] = 1
+   compare:  out=3  ≤  lo.top=3   →  yes, 3 was in lo
+   loSz = 2
+   (lo physically unchanged: still [3,1,2], but 3 is now dead)
+
+Step 2 — push 6:
+   trimLo: lo.top=3 is dead → pop. dead[3]=0. lo=[2,1]. lo.top=2 (live), stop.
+   compare:  6  ≤  lo.top=2   →  no, push to hi.
+   hi = [4, 5, 6],  loSz = 2
+
+Step 3 — rebalance (want = 3):
+   trimHi (nothing dead). Pop hi.top=4, push to lo.
+   lo = [4, 2, 1],  hi = [5, 6],  loSz = 3
+
+Step 4 — median:
+   trim both (nothing dead). lo.top = 4.   ✓
+```
 
 ```go
 func medianSlidingWindow(nums []int, k int) []float64 {
@@ -501,13 +530,18 @@ func medianSlidingWindow(nums []int, k int) []float64 {
     for i := k; i < len(nums); i++ {
         out, in := nums[i-k], nums[i]
 
-        // retire the outgoing element
+        // retire the outgoing element.
+        // Compare BEFORE any trim: if out == lo.top, trimming would pop out
+        // and the new top would be smaller, breaking the comparison.
+        // lo.top is guaranteed live here because median() trimmed at the
+        // end of the previous slide.
         dead[out]++
-        trimLo()
         if lo.Len() > 0 && out <= (*lo)[0] {
-            loSz-- // it was in lo
+            loSz-- // out was in lo
         }
-        // else it was in hi; hiSz = k - loSz handles it implicitly
+        // else out was in hi; hi's live count = k - loSz, tracked implicitly.
+        // out's physical eviction (if it was lo.top) happens lazily on the
+        // next trimLo call inside push() or balance().
 
         push(in)
         balance()
