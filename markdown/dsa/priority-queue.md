@@ -1,25 +1,36 @@
-# Priority Queue And Heap
+# Priority Queue And Heap In Go
 
-Audience: Senior and staff interviews  
-Language: Go 1.22  
-Goal: learn the heap invariant first, then see named problems as variations of the same mechanism.
+Audience: senior and staff interviews
+Language: Go 1.22
+Goal: learn priority queues as a sequence of small changes, then practice with complete Go solutions.
 
-This note is not a list of problems. The flow is:
+This tutorial has two halves:
+
+1. **Incremental pattern builder**: each variation shows only what changed from the previous pattern.
+2. **Full problem solutions**: proper problem statement, pattern fit, and complete Go code live after the pattern sections.
+
+Source scan used for this tutorial:
+
+- [LeetCode Heap / Priority Queue problem list](https://leetcode.com/problem-list/heap-priority-queue/) for the interview problem surface.
+- [AlgoMonster heap introduction](https://algo.monster/problems/heap_intro) and heap-tagged pattern writeups for framing.
+- [TakeUForward priority queue using binary heaps](https://takeuforward.org/data-structure/introduction-to-priority-queues-using-binary-heaps/) for prerequisite heap operations and common variations.
+- [Go `container/heap`](https://pkg.go.dev/container/heap) for the exact Go API.
+
+The important habit is not "use a heap." It is:
 
 ```text
-invariant → variation → why this variation creates the problem → implementation
+What does one heap entry represent?
+What does the root prove?
+What invariant must remain true after every push/pop?
 ```
 
 ---
 
-## The Heap Invariant
+## Part 1: Incremental Pattern Builder
 
-A binary heap is a **complete binary tree** where every parent is ordered before its children.
+### 0. Heap Invariant
 
-The invariant has two parts:
-
-- **Structural**: the tree is always complete — all levels are full except the last, which fills left-to-right. This makes it fit perfectly into a flat array with no wasted space.
-- **Ordered**: for a min-heap, every parent is ≤ its children. The minimum element lives at the root.
+A binary heap is a **complete binary tree** stored in a flat array. For a min-heap, every parent is ordered before its children, so the global minimum is at index `0`.
 
 ```text
 Array:  [1,  3,  5,  7,  9,  8,  6]
@@ -32,61 +43,365 @@ right(i)  = 2i+2
 
 ![Heap structure: array to tree mapping](assets/priority-queue/heap-structure.svg)
 
-What this structure buys you:
+| Operation | Time | Why |
+|-----------|------|-----|
+| Peek root | O(1) | root is always index `0` |
+| Push | O(log n) | append, then sift up |
+| Pop root | O(log n) | move last item to root, then sift down |
+| Build heap | O(n) | bottom-up heapify does less total work than n pushes |
+| Remove arbitrary item | O(log n) | needs current index plus `heap.Remove` |
+| Update priority | O(log n) | needs current index plus `heap.Fix` |
 
-| Operation | Time |
-|-----------|------|
-| Peek min/max | O(1) |
-| Push | O(log n) |
-| Pop min/max | O(log n) |
-| Remove arbitrary element | O(log n) with index tracking |
-| Build heap from n elements | O(n) |
+Two local repairs maintain the invariant:
 
-The O(n) build is non-obvious: heapifying from the last internal node upward does less total work than n individual pushes.
-
-### Sift-Up and Sift-Down
-
-Two local repair operations maintain the invariant after any mutation:
-
-**Sift-Up** (after push): the new element is appended to the end of the array. It may be smaller than its parent, violating the invariant. Repeatedly swap it with its parent while it is smaller.
-
-**Sift-Down** (after pop): the root is removed and replaced with the last element. That element may be larger than its children. Repeatedly swap it with the smaller child while it is larger than either child.
-
-Both operations touch at most ⌊log₂ n⌋ nodes because the tree height is bounded by the array length.
+- **Sift up** after push: the new leaf may outrank its parent.
+- **Sift down** after pop: the replacement root may be worse than one of its children.
 
 ![Sift-up and sift-down operations](assets/priority-queue/sift-operations.svg)
 
----
+### 1. Base Go Min-Heap
 
-## Go's `container/heap` Interface
-
-Go's standard library provides heap operations via `container/heap`. You supply the storage and comparison; the library supplies sift-up and sift-down.
-
-The interface you must implement:
-
-```go
-type Interface interface {
-    sort.Interface          // Len, Less, Swap
-    Push(x any)             // append element; grows the slice
-    Pop() any               // remove and return the last element
-}
-```
-
-**Critical gotchas:**
-
-- Always call `heap.Push(h, x)` and `heap.Pop(h)`, not `h.Push(x)` directly. The package-level functions call your methods and then run the sift repair. Calling the method directly bypasses the repair.
-- `Pop` removes the *minimum* (the root), not the last element. Internally, it swaps root with the last element, shrinks the slice, and sifts down.
-- `h.Pop()` on your type removes the last array element — that is the helper the library calls after it has moved the minimum to the tail.
-
-### Min-Heap Template
+Go's `container/heap` package is intentionally low-level. You own the slice, the comparison, and the append/remove methods. The package owns the sift repair.
 
 ```go
 type MinHeap []int
 
-func (h MinHeap)  Len() int           { return len(h) }
-func (h MinHeap)  Less(i, j int) bool { return h[i] < h[j] }
-func (h MinHeap)  Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
-func (h *MinHeap) Push(x any)         { *h = append(*h, x.(int)) }
+func (h MinHeap) Len() int           { return len(h) }
+func (h MinHeap) Less(i, j int) bool { return h[i] < h[j] }
+func (h MinHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *MinHeap) Push(x any)        { *h = append(*h, x.(int)) }
+func (h *MinHeap) Pop() any {
+    old := *h
+    x := old[len(old)-1]
+    *h = old[:len(old)-1]
+    return x
+}
+```
+
+Critical Go rule:
+
+```text
+Call heap.Push(h, x) and heap.Pop(h).
+Do not call h.Push(x) or h.Pop() directly in solution logic.
+```
+
+Your `Push` method only appends. Your `Pop` method only removes the last array element. The package-level functions do the root swap and repair.
+
+### 2. Variation: Min-Heap To Max-Heap
+
+**Delta from previous step:** only `Less` changes.
+
+```go
+func (h MaxHeap) Less(i, j int) bool {
+    return h[i] > h[j] // flipped comparator
+}
+```
+
+That one line changes what the root proves:
+
+| Heap | Root proves | Common use |
+|------|-------------|------------|
+| Min-heap | smallest active item | get/evict minimum |
+| Max-heap | largest active item | get/evict maximum |
+
+Interview trap: to keep the **k largest** values, you usually use a **min-heap** of size `k`, because the root is the smallest value you are willing to keep. To keep the **k smallest**, use a **max-heap** of size `k`.
+
+### 3. Variation: Scalar Priority To Structured Entry
+
+**Delta from previous step:** the heap stores an entry with a priority and tie-breakers instead of a raw `int`.
+
+```go
+type Entry struct {
+    priority int
+    id       int
+}
+
+func (h EntryHeap) Less(i, j int) bool {
+    if h[i].priority == h[j].priority {
+        return h[i].id < h[j].id // deterministic tie-break
+    }
+    return h[i].priority < h[j].priority
+}
+```
+
+This is the transition from "heap of numbers" to real interview problems:
+
+- top k frequent: `priority = frequency`
+- k closest points: `priority = distance`
+- CPU scheduling: `priority = processing time`, tie by original index
+- skyline: `priority = height`, tie by right edge
+- Dijkstra: `priority = best known distance`
+
+Go's heap is not stable. If equal priorities must be deterministic, put the tie-breaker inside `Less`.
+
+### 4. Variation: Unbounded Heap To Fixed-Size Top-K
+
+**Delta from previous step:** the heap is capped at `k`; the root becomes the item to evict.
+
+```go
+heap.Push(h, candidate)
+if h.Len() > k {
+    heap.Pop(h) // remove worst item among the kept k
+}
+```
+
+For `k` largest values:
+
+```text
+Heap type: min-heap
+Heap invariant: contains the k largest values seen so far
+Root meaning: kth largest, also the weakest kept value
+```
+
+![Top-K pattern: fixed-size min-heap maintaining K largest](assets/priority-queue/top-k-pattern.svg)
+
+The key mental shift: the root is not always "the answer to return immediately." Sometimes it is the boundary that tells you what no longer belongs.
+
+### 5. Variation: One Heap To Two Heaps
+
+**Delta from previous step:** one root cannot expose both sides of a distribution, so split the data into two heaps.
+
+```text
+lo: max-heap holding lower half
+hi: min-heap holding upper half
+
+Invariants:
+  lo.root <= hi.root
+  len(lo) == len(hi) OR len(lo) == len(hi)+1
+```
+
+Incremental insertion protocol:
+
+```go
+heap.Push(&lo, x)
+
+if hi.Len() > 0 && lo[0] > hi[0] {
+    heap.Push(&hi, heap.Pop(&lo))
+}
+if lo.Len() > hi.Len()+1 {
+    heap.Push(&hi, heap.Pop(&lo))
+}
+if hi.Len() > lo.Len() {
+    heap.Push(&lo, heap.Pop(&hi))
+}
+```
+
+![Two heaps: balanced partition for running median](assets/priority-queue/two-heaps-partition.svg)
+
+This is not "two priority queues because the problem is hard." It is a partition:
+
+- `lo.root` is the largest value in the lower half.
+- `hi.root` is the smallest value in the upper half.
+- The median lives at the boundary between them.
+
+### 6. Variation: Element Heap To Cursor Heap
+
+**Delta from previous step:** a heap entry points into a sorted stream instead of representing a standalone value.
+
+```go
+type Cursor struct {
+    value int
+    row   int
+    col   int
+}
+```
+
+K-way merge loop:
+
+```go
+for each sorted stream s:
+    push first cursor from s
+
+for heap not empty:
+    cur := pop minimum cursor
+    emit cur.value
+    if cur stream has a next item:
+        push next cursor from same stream
+```
+
+![K-Way Merge: cursor per stream in a min-heap](assets/priority-queue/k-way-merge-cursors.svg)
+
+The invariant is precise: **one active cursor per stream**. The root is the next globally smallest candidate across all streams.
+
+### 7. Variation: Available-Now Heap
+
+**What problem this solves:** you are repeatedly asked to choose the best item, but some items cannot be chosen yet.
+
+A plain top-k or k-way merge heap assumes every heap entry is already a valid candidate. Many interview problems add a gate:
+
+- a task cannot run before its enqueue time;
+- a project cannot be chosen before you have enough capital;
+- a room cannot be reused before its previous meeting ends;
+- a task type cannot be reused until its cooldown expires.
+
+**Delta from previous step:** add an **unlock step** before every greedy choice. The heap contains only candidates that are valid *right now*.
+
+```text
+sort or queue candidates by the condition that makes them available
+
+for each decision point:
+    move newly available candidates into the heap
+    choose heap.root as the best available candidate
+```
+
+Concrete CPU example:
+
+```text
+tasks:     [enqueue=1,duration=8], [enqueue=2,duration=1], [enqueue=10,duration=1]
+time=1:    only task 0 is available, so CPU must run it
+time=9:    task 1 is available; task 2 is still future
+time=10:   task 2 becomes available
+```
+
+If you put all tasks into the heap immediately by duration, you would incorrectly run the duration-1 task before it has arrived. The heap is not solving "global best." It is solving **best among currently eligible candidates**.
+
+Examples:
+
+| Problem | What is not immediately eligible? | Heap root after unlock |
+|---------|------------------------------------|------------------------|
+| Meeting Rooms II | rooms occupied by meetings that have not ended | earliest ending active room |
+| IPO | projects requiring more capital than you currently have | max profit among affordable projects |
+| Single-Threaded CPU | tasks whose enqueue time is in the future | shortest available task |
+| Task Scheduler | task types still in cooldown | highest remaining available frequency |
+
+The staff-level proof is usually an exchange argument: once eligibility is respected, choosing a worse available candidate cannot improve the future compared with choosing the best available candidate.
+
+### 8. Variation: Lazy Deletion
+
+**What problem this solves:** an item becomes invalid, but it may be buried inside the heap where Go cannot remove it cheaply by value.
+
+A heap is good at removing the root. It is not good at this operation:
+
+```text
+delete the value that left the sliding window,
+even if that value is currently somewhere in the middle of the heap array
+```
+
+That shows up in:
+
+- sliding window median: the outgoing value may be inside `lo` or `hi`, not at the root;
+- skyline: a building may have ended, but a taller building may still sit above it;
+- shortest path with stale states: an older worse distance may remain in the heap after a better one is found.
+
+**Delta from previous step:** separate **logical deletion** from **physical deletion**.
+
+```text
+when x expires:
+    mark x as deleted
+
+before trusting the root:
+    while root is marked deleted:
+        physically pop root
+```
+
+Go-shaped root pruning:
+
+```go
+delayed[x]++
+
+for h.Len() > 0 && delayed[(*h)[0]] > 0 {
+    delayed[(*h)[0]]--
+    heap.Pop(h)
+}
+```
+
+Mini trace:
+
+```text
+max-heap physical contents: [9, 7, 5, 3]
+value 7 leaves the window
+7 is not root, so do not search the heap array
+mark delayed[7]++
+
+later, after 9 is popped:
+root is 7
+delayed[7] > 0, so pop and discard it
+```
+
+The heap may contain stale values, but the root is cleaned before use. That is the invariant: **the root is valid after pruning**, not "the heap contains only valid values."
+
+Use lazy deletion when:
+
+- the expiring value may be buried inside the heap;
+- duplicates make direct index tracking awkward;
+- only the root needs to be correct before each answer.
+
+Use an indexed heap when:
+
+- you need frequent arbitrary delete or priority update;
+- memory growth from stale entries is unacceptable;
+- each item has a stable identity.
+
+Indexed heap delta:
+
+```go
+func (pq IndexedPQ) Swap(i, j int) {
+    pq[i], pq[j] = pq[j], pq[i]
+    pq[i].index = i
+    pq[j].index = j
+}
+
+func (pq *IndexedPQ) Update(item *Item, priority int) {
+    item.priority = priority
+    heap.Fix(pq, item.index)
+}
+```
+
+### 9. Variation: Greedy Heap To Best-First Search
+
+**Delta from previous step:** heap entries are states. Popping a state finalizes it only if the priority order is monotonic.
+
+```go
+for heap not empty:
+    cur := heap.Pop(h).(State)
+    if cur.priority != best[cur.node] {
+        continue // stale state
+    }
+
+    for each edge from cur:
+        next := relax(cur, edge)
+        if next improves best[edge.to]:
+            best[edge.to] = next
+            heap.Push(h, nextState)
+```
+
+This is Dijkstra's shape. It works with non-negative edge weights because extending a path cannot make it cheaper. It also works for max probability paths because multiplying by probabilities in `[0, 1]` cannot make a path more likely.
+
+### 10. Variation: Heap Alone To Line Sweep + Heap
+
+**Delta from previous step:** sorting defines the timeline or coordinate order; the heap stores active intervals.
+
+```go
+sort events by x
+
+for each x:
+    add intervals starting at or before x
+    remove intervals ending at or before x
+    root := best active interval
+```
+
+This pattern appears in skyline, meeting rooms, calendar overlap, employee free time, and resource allocation. The root proves something only relative to the current sweep coordinate.
+
+---
+
+## Part 2: Full Problem Statements And Go Solutions
+
+Each full solution below includes the problem statement, the pattern fit, and complete Go code for that problem. LeetCode usually supplies `package`, imports, and problem structs; when running locally, include the imports shown in each snippet comment.
+
+### LC 215: Kth Largest Element In An Array
+
+**Problem statement:** Given an integer array `nums` and integer `k`, return the kth largest element in the array. It is the kth largest in sorted order, not the kth distinct value.
+
+**Pattern fit:** fixed-size top-k. Keep a min-heap of size `k`; the root is the weakest value among the k largest values seen so far.
+
+```go
+// imports: container/heap
+type MinHeap []int
+
+func (h MinHeap) Len() int           { return len(h) }
+func (h MinHeap) Less(i, j int) bool { return h[i] < h[j] }
+func (h MinHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *MinHeap) Push(x any)        { *h = append(*h, x.(int)) }
 func (h *MinHeap) Pop() any {
     old := *h
     x := old[len(old)-1]
@@ -94,110 +409,10 @@ func (h *MinHeap) Pop() any {
     return x
 }
 
-// Usage
-h := &MinHeap{3, 1, 4}
-heap.Init(h)            // O(n): establishes invariant
-heap.Push(h, 2)         // O(log n)
-min := heap.Pop(h)      // O(log n): returns 1
-peek := (*h)[0]         // O(1): current minimum, no removal
-```
-
-### Max-Heap: Only `Less` Changes
-
-```go
-type MaxHeap []int
-
-func (h MaxHeap)  Len() int           { return len(h) }
-func (h MaxHeap)  Less(i, j int) bool { return h[i] > h[j] } // flipped
-func (h MaxHeap)  Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
-func (h *MaxHeap) Push(x any)         { *h = append(*h, x.(int)) }
-func (h *MaxHeap) Pop() any {
-    old := *h
-    x := old[len(old)-1]
-    *h = old[:len(old)-1]
-    return x
-}
-```
-
-Flipping `Less` reverses the heap order. The largest value now lives at the root. Everything else — sift-up, sift-down, Push, Pop — is identical.
-
-### Entry Heap (multi-field comparison)
-
-For k-way merge and scheduling problems you need a struct entry:
-
-```go
-type Entry struct{ val, listIdx, elemIdx int }
-type EntryHeap []Entry
-
-func (h EntryHeap)  Len() int           { return len(h) }
-func (h EntryHeap)  Less(i, j int) bool { return h[i].val < h[j].val }
-func (h EntryHeap)  Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
-func (h *EntryHeap) Push(x any)         { *h = append(*h, x.(Entry)) }
-func (h *EntryHeap) Pop() any {
-    old := *h
-    x := old[len(old)-1]
-    *h = old[:len(old)-1]
-    return x
-}
-```
-
----
-
-## Variation 1 — Which Extreme Belongs at the Root?
-
-**What we tweak:** the `Less` comparison.
-
-The heap invariant is symmetric. Swapping `<` for `>` in `Less` produces a max-heap with identical time complexity. This single flip determines which problem family you enter:
-
-| Heap type | Root holds | Use when |
-|-----------|-----------|----------|
-| Min-heap | global minimum | you want cheap access to the smallest, or you want to evict the smallest |
-| Max-heap | global maximum | you want cheap access to the largest, or you want to evict the largest |
-
-**Problem sets created:**
-
-- Any problem that asks "give me the current best" over a dynamic set → pick the heap whose root defines "best."
-- To maintain the **K largest** elements: use a **min-heap** of size K. The root is the Kth largest. A new element that beats the root enters the set; the old root is evicted.
-- To maintain the **K smallest** elements: use a **max-heap** of size K. Same logic, opposite direction.
-
-This asymmetry is the single most common interview trap. Using a max-heap to track K largest seems natural but defeats the purpose: you'd pay O(n log n) instead of O(n log k) because you can't efficiently evict the smallest.
-
----
-
-## Variation 2 — Fixed-Size Heap (Top-K)
-
-**What we tweak:** we cap the heap size at K.
-
-The invariant becomes: *the heap contains exactly the K "best" candidates seen so far*.
-
-```text
-for each incoming element x:
-    if heap.Len() < K:
-        heap.Push(x)
-    else if x beats heap.root:   // x > root for K-largest
-        heap.Pop()
-        heap.Push(x)
-    // otherwise: x cannot displace any current candidate, skip
-```
-
-The heap root is always the *worst* among the K best candidates — the boundary value. This makes it easy to decide whether a new element belongs.
-
-![Top-K pattern: fixed-size min-heap maintaining K largest](assets/priority-queue/top-k-pattern.svg)
-
-**Why this works:** maintaining K candidates requires O(log K) per insertion, giving O(n log K) overall — far better than sorting all n elements at O(n log n).
-
-### Problem: Kth Largest Element in an Array (LC 215)
-
-Find the Kth largest element in an unsorted array.
-
-Pattern fit: min-heap of size K. Stream all elements through; the root at the end is the answer.
-
-Key trick: the root of a min-heap of size K is the *smallest of the K largest* — exactly the Kth largest.
-
-```go
 func findKthLargest(nums []int, k int) int {
     h := &MinHeap{}
     heap.Init(h)
+
     for _, v := range nums {
         heap.Push(h, v)
         if h.Len() > k {
@@ -208,26 +423,38 @@ func findKthLargest(nums []int, k int) int {
 }
 ```
 
-Complexity: O(n log k) time, O(k) space.
+Complexity: O(n log k) time, O(k) space. Quickselect is O(n) average time, but the heap version handles streams naturally.
 
-Quickselect variant: O(n) average, O(n²) worst. Use heap when k is large or the array is a stream. Interviewers often ask "what if elements arrive one by one?" — that forces the heap approach.
+### LC 703: Kth Largest Element In A Stream
 
-### Problem: Kth Largest Element in a Stream (LC 703)
+**Problem statement:** Design a class that receives an initial stream and supports `Add(val)`, returning the kth largest element after each insertion.
 
-Maintain the Kth largest element as new elements are added.
-
-Same invariant as above, but the heap persists across calls. After the constructor populates the heap, each `add` call runs the same cap-and-evict logic.
+**Pattern fit:** same fixed-size top-k invariant, but the heap persists across calls.
 
 ```go
+// imports: container/heap
+type StreamMinHeap []int
+
+func (h StreamMinHeap) Len() int           { return len(h) }
+func (h StreamMinHeap) Less(i, j int) bool { return h[i] < h[j] }
+func (h StreamMinHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *StreamMinHeap) Push(x any)        { *h = append(*h, x.(int)) }
+func (h *StreamMinHeap) Pop() any {
+    old := *h
+    x := old[len(old)-1]
+    *h = old[:len(old)-1]
+    return x
+}
+
 type KthLargest struct {
-    h *MinHeap
     k int
+    h *StreamMinHeap
 }
 
 func Constructor(k int, nums []int) KthLargest {
-    h := &MinHeap{}
+    h := &StreamMinHeap{}
     heap.Init(h)
-    kl := KthLargest{h: h, k: k}
+    kl := KthLargest{k: k, h: h}
     for _, v := range nums {
         kl.Add(v)
     }
@@ -243,20 +470,30 @@ func (kl *KthLargest) Add(val int) int {
 }
 ```
 
-### Problem: Top K Frequent Elements (LC 347)
+### LC 347: Top K Frequent Elements
 
-Return the K most frequent elements in an array.
+**Problem statement:** Given an integer array `nums` and integer `k`, return the `k` most frequent elements.
 
-**What changes:** the comparison is on frequency, not raw value. The heap entry must carry both value and frequency.
+**Pattern fit:** fixed-size top-k with structured entries. The priority is frequency, not value.
 
 ```go
-type FreqEntry struct{ val, freq int }
+// imports: container/heap
+type FreqEntry struct {
+    value int
+    freq  int
+}
+
 type FreqHeap []FreqEntry
 
-func (h FreqHeap)  Len() int           { return len(h) }
-func (h FreqHeap)  Less(i, j int) bool { return h[i].freq < h[j].freq } // min-heap by freq
-func (h FreqHeap)  Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
-func (h *FreqHeap) Push(x any)         { *h = append(*h, x.(FreqEntry)) }
+func (h FreqHeap) Len() int { return len(h) }
+func (h FreqHeap) Less(i, j int) bool {
+    if h[i].freq == h[j].freq {
+        return h[i].value < h[j].value
+    }
+    return h[i].freq < h[j].freq
+}
+func (h FreqHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *FreqHeap) Push(x any)   { *h = append(*h, x.(FreqEntry)) }
 func (h *FreqHeap) Pop() any {
     old := *h
     x := old[len(old)-1]
@@ -265,107 +502,67 @@ func (h *FreqHeap) Pop() any {
 }
 
 func topKFrequent(nums []int, k int) []int {
-    freq := map[int]int{}
+    counts := map[int]int{}
     for _, v := range nums {
-        freq[v]++
+        counts[v]++
     }
+
     h := &FreqHeap{}
     heap.Init(h)
-    for val, cnt := range freq {
-        heap.Push(h, FreqEntry{val, cnt})
+    for value, freq := range counts {
+        heap.Push(h, FreqEntry{value: value, freq: freq})
         if h.Len() > k {
             heap.Pop(h)
         }
     }
-    res := make([]int, k)
-    for i := k - 1; i >= 0; i-- {
-        res[i] = heap.Pop(h).(FreqEntry).val
+
+    ans := make([]int, h.Len())
+    for i := len(ans) - 1; i >= 0; i-- {
+        ans[i] = heap.Pop(h).(FreqEntry).value
     }
-    return res
+    return ans
 }
 ```
 
-Key trick: bucket sort (frequency → index) gives O(n) time if the interviewer pushes for it, but heap gives a clean O(n log k) and is easier to reason about.
+Complexity: O(n log k) time, O(n + k) space. Bucket sort can reach O(n) time when you want to trade more direct frequency indexing for simpler asymptotics.
 
-### Problem: K Closest Points to Origin (LC 973)
+### LC 295: Find Median From Data Stream
 
-Return the K closest points to `(0,0)`.
+**Problem statement:** Design a data structure that supports adding integers from a stream and returning the median at any time.
 
-**What changes:** comparison is on squared Euclidean distance. Use a max-heap of size K — the root is the *farthest* of the K closest, so any point farther is discarded.
+**Pattern fit:** two heaps as a balanced partition.
 
 ```go
-type PointHeap [][2]int // each entry is [dist², idx]
+// imports: container/heap
+type MedianMinHeap []int
 
-func (h PointHeap)  Len() int           { return len(h) }
-func (h PointHeap)  Less(i, j int) bool { return h[i][0] > h[j][0] } // max-heap by distance
-func (h PointHeap)  Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
-func (h *PointHeap) Push(x any)         { *h = append(*h, x.([2]int)) }
-func (h *PointHeap) Pop() any {
+func (h MedianMinHeap) Len() int           { return len(h) }
+func (h MedianMinHeap) Less(i, j int) bool { return h[i] < h[j] }
+func (h MedianMinHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *MedianMinHeap) Push(x any)        { *h = append(*h, x.(int)) }
+func (h *MedianMinHeap) Pop() any {
     old := *h
     x := old[len(old)-1]
     *h = old[:len(old)-1]
     return x
 }
 
-func kClosest(points [][]int, k int) [][]int {
-    h := &PointHeap{}
-    heap.Init(h)
-    for i, p := range points {
-        d := p[0]*p[0] + p[1]*p[1]
-        heap.Push(h, [2]int{d, i})
-        if h.Len() > k {
-            heap.Pop(h) // evict farthest
-        }
-    }
-    res := make([][]int, k)
-    for i := range res {
-        res[i] = points[heap.Pop(h).([2]int)[1]]
-    }
-    return res
+type MedianMaxHeap []int
+
+func (h MedianMaxHeap) Len() int           { return len(h) }
+func (h MedianMaxHeap) Less(i, j int) bool { return h[i] > h[j] }
+func (h MedianMaxHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *MedianMaxHeap) Push(x any)        { *h = append(*h, x.(int)) }
+func (h *MedianMaxHeap) Pop() any {
+    old := *h
+    x := old[len(old)-1]
+    *h = old[:len(old)-1]
+    return x
 }
-```
 
-Subtle choice: use squared distance to avoid floating-point. Use `> `(max-heap) so the farthest point is the root and gets evicted when a closer point arrives.
-
----
-
-## Variation 3 — Two Heaps (Balanced Partition)
-
-**What we tweak:** use two heaps with a size-balance invariant between them.
-
-A single heap efficiently tracks one extreme. When you need *both* halves of a distribution simultaneously — for example, to compute a median — you use two heaps that together partition the data.
-
-```text
-lo (max-heap): holds the lower half → lo.top is the largest in the lower half
-hi (min-heap): holds the upper half → hi.top is the smallest in the upper half
-
-Invariants maintained after every insert:
-  1. lo.top ≤ hi.top  (partition is valid)
-  2. lo.Len() == hi.Len()  OR  lo.Len() == hi.Len() + 1  (sizes balanced)
-
-Median:
-  even total: (lo.top + hi.top) / 2
-  odd total:  lo.top
-```
-
-![Two heaps: balanced partition for running median](assets/priority-queue/two-heaps-partition.svg)
-
-**Insertion protocol:**
-
-```text
-1. Push to lo (max-heap) unconditionally.
-2. If lo.top > hi.top (partition violated): move lo.top to hi.
-3. Rebalance sizes: if hi.Len() > lo.Len(), move hi.top to lo.
-```
-
-Steps 2 and 3 together guarantee both invariants after every insert.
-
-### Problem: Find Median from Data Stream (LC 295)
-
-```go
 type MedianFinder struct {
-    lo MaxHeap // lower half, max at top
-    hi MinHeap // upper half, min at top
+    lo MedianMaxHeap // lower half
+    hi MedianMinHeap // upper half
 }
 
 func Constructor() MedianFinder {
@@ -374,14 +571,14 @@ func Constructor() MedianFinder {
 
 func (mf *MedianFinder) AddNum(num int) {
     heap.Push(&mf.lo, num)
-    // enforce lo.top ≤ hi.top
+
     if mf.hi.Len() > 0 && mf.lo[0] > mf.hi[0] {
         heap.Push(&mf.hi, heap.Pop(&mf.lo))
     }
-    // enforce size balance: lo may have at most one more element
     if mf.lo.Len() > mf.hi.Len()+1 {
         heap.Push(&mf.hi, heap.Pop(&mf.lo))
-    } else if mf.hi.Len() > mf.lo.Len() {
+    }
+    if mf.hi.Len() > mf.lo.Len() {
         heap.Push(&mf.lo, heap.Pop(&mf.hi))
     }
 }
@@ -394,140 +591,183 @@ func (mf *MedianFinder) FindMedian() float64 {
 }
 ```
 
-Interview framing: "why two heaps instead of a sorted structure?" — sorted set (e.g., an order-statistic tree) gives O(log n) insert and O(1) median, but Go has no built-in. Two heaps give O(log n) insert and O(1) median with simpler code. A sorted slice gives O(n) insert. The heap approach is the sweet spot for interviews.
+Staff-level follow-up: sliding window median adds expiry. Use two heaps plus lazy deletion and logical sizes, or use an indexed heap / balanced tree if deletes dominate.
 
-### Problem: Sliding Window Median (LC 480)
+### LC 480: Sliding Window Median
 
-Same two-heap invariant, but elements expire as the window slides.
+**Problem statement:** Given an array `nums` and window size `k`, return the median for every contiguous window of size `k`.
 
-**What changes:** you must delete the element leaving the window from whichever heap it lives in. `heap.Remove` requires knowing the element's index in the heap.
-
-**Lazy deletion alternative:** maintain a map of pending-deletion counts. At each pop, skip elements in the map (decrement their count). Rebalance after each effective removal.
+**Pattern fit:** two heaps plus lazy deletion. The two heaps maintain the median boundary, while `delayed` records outgoing values that should be ignored once they reach a heap root.
 
 ```go
+// imports: container/heap
+type SWMinHeap []int
+
+func (h SWMinHeap) Len() int           { return len(h) }
+func (h SWMinHeap) Less(i, j int) bool { return h[i] < h[j] }
+func (h SWMinHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *SWMinHeap) Push(x any)        { *h = append(*h, x.(int)) }
+func (h *SWMinHeap) Pop() any {
+    old := *h
+    x := old[len(old)-1]
+    *h = old[:len(old)-1]
+    return x
+}
+
+type SWMaxHeap []int
+
+func (h SWMaxHeap) Len() int           { return len(h) }
+func (h SWMaxHeap) Less(i, j int) bool { return h[i] > h[j] }
+func (h SWMaxHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *SWMaxHeap) Push(x any)        { *h = append(*h, x.(int)) }
+func (h *SWMaxHeap) Pop() any {
+    old := *h
+    x := old[len(old)-1]
+    *h = old[:len(old)-1]
+    return x
+}
+
+type DualHeap struct {
+    lo      SWMaxHeap
+    hi      SWMinHeap
+    delayed map[int]int
+    loSize  int
+    hiSize  int
+    k       int
+}
+
+func NewDualHeap(k int) *DualHeap {
+    dh := &DualHeap{
+        delayed: map[int]int{},
+        k:       k,
+    }
+    heap.Init(&dh.lo)
+    heap.Init(&dh.hi)
+    return dh
+}
+
+func (dh *DualHeap) pruneLo() {
+    for dh.lo.Len() > 0 {
+        x := dh.lo[0]
+        if dh.delayed[x] == 0 {
+            return
+        }
+        dh.delayed[x]--
+        heap.Pop(&dh.lo)
+    }
+}
+
+func (dh *DualHeap) pruneHi() {
+    for dh.hi.Len() > 0 {
+        x := dh.hi[0]
+        if dh.delayed[x] == 0 {
+            return
+        }
+        dh.delayed[x]--
+        heap.Pop(&dh.hi)
+    }
+}
+
+func (dh *DualHeap) rebalance() {
+    if dh.loSize > dh.hiSize+1 {
+        heap.Push(&dh.hi, heap.Pop(&dh.lo))
+        dh.loSize--
+        dh.hiSize++
+        dh.pruneLo()
+    } else if dh.loSize < dh.hiSize {
+        heap.Push(&dh.lo, heap.Pop(&dh.hi))
+        dh.loSize++
+        dh.hiSize--
+        dh.pruneHi()
+    }
+}
+
+func (dh *DualHeap) Add(x int) {
+    if dh.lo.Len() == 0 || x <= dh.lo[0] {
+        heap.Push(&dh.lo, x)
+        dh.loSize++
+    } else {
+        heap.Push(&dh.hi, x)
+        dh.hiSize++
+    }
+    dh.rebalance()
+}
+
+func (dh *DualHeap) Remove(x int) {
+    dh.delayed[x]++
+    if x <= dh.lo[0] {
+        dh.loSize--
+        if x == dh.lo[0] {
+            dh.pruneLo()
+        }
+    } else {
+        dh.hiSize--
+        if dh.hi.Len() > 0 && x == dh.hi[0] {
+            dh.pruneHi()
+        }
+    }
+    dh.rebalance()
+}
+
+func (dh *DualHeap) Median() float64 {
+    dh.pruneLo()
+    dh.pruneHi()
+    if dh.k%2 == 1 {
+        return float64(dh.lo[0])
+    }
+    return (float64(dh.lo[0]) + float64(dh.hi[0])) / 2.0
+}
+
 func medianSlidingWindow(nums []int, k int) []float64 {
-    // lo: max-heap (lower half), hi: min-heap (upper half)
-    // pendingDel: count of elements logically deleted but still in a heap
-    lo := &MaxHeap{}
-    hi := &MinHeap{}
-    heap.Init(lo)
-    heap.Init(hi)
-    pendingDel := map[int]int{}
+    dh := NewDualHeap(k)
+    ans := make([]float64, 0, len(nums)-k+1)
 
-    // balance: returns (effective lo size, effective hi size)
-    loSize, hiSize := 0, 0
-
-    // push first k elements
-    for _, v := range nums[:k] {
-        heap.Push(lo, v)
-        loSize++
+    for i, x := range nums {
+        dh.Add(x)
+        if i >= k {
+            dh.Remove(nums[i-k])
+        }
+        if i >= k-1 {
+            ans = append(ans, dh.Median())
+        }
     }
-    // move top k/2 of lo to hi
-    for i := 0; i < k/2; i++ {
-        heap.Push(hi, heap.Pop(lo))
-        loSize--
-        hiSize++
-    }
-
-    getMedian := func() float64 {
-        if k%2 == 1 {
-            return float64((*lo)[0])
-        }
-        return float64((*lo)[0]+(*hi)[0]) / 2.0
-    }
-
-    res := []float64{getMedian()}
-
-    for i := k; i < len(nums); i++ {
-        in, out := nums[i], nums[i-k]
-
-        // mark out for lazy deletion
-        pendingDel[out]++
-        balance := 0
-        if out <= (*lo)[0] {
-            loSize--
-            balance--
-        } else {
-            hiSize--
-            balance++
-        }
-
-        // insert in
-        if in <= (*lo)[0] {
-            heap.Push(lo, in)
-            loSize++
-            balance++
-        } else {
-            heap.Push(hi, in)
-            hiSize++
-            balance--
-        }
-
-        // rebalance
-        if balance > 0 { // lo too big
-            heap.Push(hi, heap.Pop(lo))
-            loSize--
-            hiSize++
-        } else if balance < 0 { // hi too big
-            heap.Push(lo, heap.Pop(hi))
-            loSize++
-            hiSize--
-        }
-
-        // prune stale tops
-        for lo.Len() > 0 && pendingDel[(*lo)[0]] > 0 {
-            pendingDel[(*lo)[0]]--
-            heap.Pop(lo)
-        }
-        for hi.Len() > 0 && pendingDel[(*hi)[0]] > 0 {
-            pendingDel[(*hi)[0]]--
-            heap.Pop(hi)
-        }
-
-        res = append(res, getMedian())
-    }
-    return res
+    return ans
 }
 ```
 
-Subtle choices:
-- Track *logical* sizes (`loSize`, `hiSize`) separately from heap physical sizes because deleted elements still occupy space until pruned.
-- Prune stale tops *after* rebalancing so the median read is always on valid elements.
+The important detail is `loSize` and `hiSize`: they count logically valid elements. The physical heap lengths may be larger because stale values remain until they reach the root.
 
----
+### LC 23: Merge K Sorted Lists
 
-## Variation 4 — K-Way Merge (Cursor per Stream)
+**Problem statement:** Given `k` sorted linked lists, merge them into one sorted linked list.
 
-**What we tweak:** each heap entry is a cursor that points into a sorted stream.
-
-When k sorted sequences need to be merged into one, a heap coordinates the next-smallest element across all streams. The invariant is: *the heap holds exactly one active cursor per stream, always pointing to that stream's current unprocessed element*.
-
-```text
-Algorithm:
-  1. Push the first element from each list (with list index and element index).
-  2. Pop the minimum cursor → it is the next element in the merged output.
-  3. If that list has a next element, push a new cursor for it.
-  4. Repeat until the heap is empty.
-```
-
-![K-Way Merge: cursor per stream in a min-heap](assets/priority-queue/k-way-merge-cursors.svg)
-
-Why not merge pairs sequentially? Pairwise merging of k lists of length n is O(kn log k) total swaps. The heap approach is O(N log k) where N = kn total elements — the same asymptotic complexity but with less redundant work.
-
-### Problem: Merge K Sorted Lists (LC 23)
+**Pattern fit:** k-way merge. The heap stores one cursor per non-empty list.
 
 ```go
+// imports: container/heap
+// LeetCode provides:
+// type ListNode struct {
+//     Val  int
+//     Next *ListNode
+// }
 type ListCursor struct {
-    val, listIdx int
-    node         *ListNode
+    value int
+    list  int
+    node  *ListNode
 }
-type CursorHeap []ListCursor
 
-func (h CursorHeap)  Len() int           { return len(h) }
-func (h CursorHeap)  Less(i, j int) bool { return h[i].val < h[j].val }
-func (h CursorHeap)  Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
-func (h *CursorHeap) Push(x any)         { *h = append(*h, x.(ListCursor)) }
-func (h *CursorHeap) Pop() any {
+type ListCursorHeap []ListCursor
+
+func (h ListCursorHeap) Len() int { return len(h) }
+func (h ListCursorHeap) Less(i, j int) bool {
+    if h[i].value == h[j].value {
+        return h[i].list < h[j].list
+    }
+    return h[i].value < h[j].value
+}
+func (h ListCursorHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *ListCursorHeap) Push(x any)   { *h = append(*h, x.(ListCursor)) }
+func (h *ListCursorHeap) Pop() any {
     old := *h
     x := old[len(old)-1]
     *h = old[:len(old)-1]
@@ -535,164 +775,147 @@ func (h *CursorHeap) Pop() any {
 }
 
 func mergeKLists(lists []*ListNode) *ListNode {
-    h := &CursorHeap{}
+    h := &ListCursorHeap{}
     heap.Init(h)
-    for i, l := range lists {
-        if l != nil {
-            heap.Push(h, ListCursor{l.Val, i, l})
+
+    for i, node := range lists {
+        if node != nil {
+            heap.Push(h, ListCursor{value: node.Val, list: i, node: node})
         }
     }
+
     dummy := &ListNode{}
-    cur := dummy
+    tail := dummy
     for h.Len() > 0 {
-        entry := heap.Pop(h).(ListCursor)
-        cur.Next = entry.node
-        cur = cur.Next
-        if entry.node.Next != nil {
-            heap.Push(h, ListCursor{entry.node.Next.Val, entry.listIdx, entry.node.Next})
+        cur := heap.Pop(h).(ListCursor)
+        tail.Next = cur.node
+        tail = tail.Next
+
+        if cur.node.Next != nil {
+            next := cur.node.Next
+            heap.Push(h, ListCursor{value: next.Val, list: cur.list, node: next})
         }
     }
     return dummy.Next
 }
 ```
 
-Complexity: O(N log k) where N is total nodes.
+Complexity: O(N log k) time, O(k) heap space, where `N` is the total number of nodes.
 
-### Problem: Kth Smallest Element in a Sorted Matrix (LC 378)
+### LC 373: Find K Pairs With Smallest Sums
 
-The matrix has sorted rows and columns. Treat each row as a sorted list — apply k-way merge but stop after k pops.
+**Problem statement:** Given two sorted arrays `nums1` and `nums2`, return the `k` pairs `(nums1[i], nums2[j])` with the smallest sums.
 
-**Key trick:** you do not need to push all row heads at once. Since columns are also sorted, you can push only the top-left element and expand right/down. A visited set or column-index bookkeeping prevents duplicates.
+**Pattern fit:** k-way merge. For each fixed `nums1[i]`, the stream is `nums1[i]+nums2[0]`, `nums1[i]+nums2[1]`, ...
 
 ```go
-func kthSmallest(matrix [][]int, k int) int {
-    n := len(matrix)
-    h := &EntryHeap{}
-    heap.Init(h)
-    // push first element of each row (up to k rows needed)
-    for r := 0; r < min(n, k); r++ {
-        heap.Push(h, Entry{matrix[r][0], r, 0})
+// imports: container/heap
+type PairEntry struct {
+    i   int
+    j   int
+    sum int
+}
+
+type PairHeap []PairEntry
+
+func (h PairHeap) Len() int { return len(h) }
+func (h PairHeap) Less(i, j int) bool {
+    if h[i].sum == h[j].sum {
+        if h[i].i == h[j].i {
+            return h[i].j < h[j].j
+        }
+        return h[i].i < h[j].i
     }
-    val := 0
-    for i := 0; i < k; i++ {
-        e := heap.Pop(h).(Entry)
-        val = e.val
-        if e.elemIdx+1 < n {
-            heap.Push(h, Entry{matrix[e.listIdx][e.elemIdx+1], e.listIdx, e.elemIdx + 1})
+    return h[i].sum < h[j].sum
+}
+func (h PairHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *PairHeap) Push(x any)   { *h = append(*h, x.(PairEntry)) }
+func (h *PairHeap) Pop() any {
+    old := *h
+    x := old[len(old)-1]
+    *h = old[:len(old)-1]
+    return x
+}
+
+func kSmallestPairs(nums1 []int, nums2 []int, k int) [][]int {
+    if k == 0 || len(nums1) == 0 || len(nums2) == 0 {
+        return nil
+    }
+
+    h := &PairHeap{}
+    heap.Init(h)
+
+    limit := len(nums1)
+    if k < limit {
+        limit = k
+    }
+    for i := 0; i < limit; i++ {
+        heap.Push(h, PairEntry{i: i, j: 0, sum: nums1[i] + nums2[0]})
+    }
+
+    ans := make([][]int, 0, k)
+    for len(ans) < k && h.Len() > 0 {
+        cur := heap.Pop(h).(PairEntry)
+        ans = append(ans, []int{nums1[cur.i], nums2[cur.j]})
+
+        if cur.j+1 < len(nums2) {
+            nextJ := cur.j + 1
+            heap.Push(h, PairEntry{
+                i:   cur.i,
+                j:   nextJ,
+                sum: nums1[cur.i] + nums2[nextJ],
+            })
         }
     }
-    return val
+    return ans
 }
 ```
 
-### Problem: Find K Pairs with Smallest Sums (LC 373)
+### LC 621: Task Scheduler
 
-Given two sorted arrays `nums1` and `nums2`, find the k pairs `(nums1[i], nums2[j])` with the smallest sums.
+**Problem statement:** Given tasks represented by capital letters and a cooldown `n`, return the minimum units of time needed to finish all tasks.
 
-**Key trick:** fixing `nums1[i]`, the smallest pair involving it is `(nums1[i], nums2[0])`. When you pop `(nums1[i], nums2[j])`, push `(nums1[i], nums2[j+1])`. This is k-way merge where each "list" is `nums1[i] + nums2[0], nums1[i] + nums2[1], ...`
+**Pattern fit:** greedy eligible set. Use a max-heap for available task counts and a FIFO cooldown queue for unavailable tasks.
 
 ```go
-func kSmallestPairs(nums1, nums2 []int, k int) [][]int {
-    type Entry struct{ i, j int }
-    type EH []Entry
-    h := &EH{}
-    // need custom heap — inline for brevity
-    less := func(a, b Entry) bool {
-        return nums1[a.i]+nums2[a.j] < nums1[b.i]+nums2[b.j]
-    }
-    _ = less
-    // push first element from each nums1 paired with nums2[0]
-    for i := 0; i < len(nums1) && i < k; i++ {
-        heap.Push(h, Entry{i, 0})
-    }
-    // ... (same cursor-advance pattern)
-    _ = h
-    return nil // abbreviated: advance j on pop
+// imports: container/heap
+type CountMaxHeap []int
+
+func (h CountMaxHeap) Len() int           { return len(h) }
+func (h CountMaxHeap) Less(i, j int) bool { return h[i] > h[j] }
+func (h CountMaxHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *CountMaxHeap) Push(x any)        { *h = append(*h, x.(int)) }
+func (h *CountMaxHeap) Pop() any {
+    old := *h
+    x := old[len(old)-1]
+    *h = old[:len(old)-1]
+    return x
 }
-```
 
-The pattern is always: push seed cursors → pop → advance that cursor → push next → repeat k times.
-
-### Problem: Smallest Range Covering Elements from K Lists (LC 632)
-
-Find the smallest range that includes at least one element from each of k lists.
-
-**What changes:** instead of stopping after k pops, you track the range `[current_min, current_max]` across all k active cursors. The min is always the heap root; the max must be tracked manually as cursors advance.
-
-```text
-range = [heap.root.val, current_max]
-On each pop: advance that list's cursor, update current_max if new element is larger.
-Stop when any list is exhausted (the range cannot be shrunk further from the left).
-```
-
----
-
-## Variation 5 — Greedy + Heap (Scheduling)
-
-**What we tweak:** the heap drives greedy choices.
-
-When a greedy algorithm needs to repeatedly pick the best available option from a changing set, a heap is the right data structure. The invariant is: *the heap holds all currently eligible candidates, and the root is the greedy pick*.
-
-Two sub-patterns:
-
-| Sub-pattern | Heap type | "Best" means |
-|-------------|-----------|-------------|
-| Earliest-release scheduling | Min-heap by end/deadline | free up resources soonest |
-| Maximum-gain selection | Max-heap by profit/frequency | take the most valuable next |
-
-### Problem: Meeting Rooms II (LC 253)
-
-Given meeting intervals, find the minimum number of meeting rooms required.
-
-**Invariant:** the min-heap holds the *end times* of all currently ongoing meetings. Each time a new meeting starts, check if any room is free (heap root ≤ new start). If yes, reuse it (pop and push new end). If no, open a new room (push new end).
-
-```go
-func minMeetingRooms(intervals [][]int) int {
-    sort.Slice(intervals, func(i, j int) bool {
-        return intervals[i][0] < intervals[j][0]
-    })
-    h := &MinHeap{} // stores end times
-    heap.Init(h)
-    for _, iv := range intervals {
-        if h.Len() > 0 && (*h)[0] <= iv[0] {
-            heap.Pop(h) // room freed
-        }
-        heap.Push(h, iv[1])
-    }
-    return h.Len()
-}
-```
-
-Why sort by start time? The greedy only works if we process meetings in order of arrival. The heap tells us which room becomes free soonest.
-
-### Problem: Task Scheduler (LC 621)
-
-Given tasks with a cooldown `n`, find the minimum time to execute all tasks.
-
-**Invariant:** the max-heap holds remaining task counts. At each time unit, pop the most frequent available task. Tasks in cooldown are held in a queue.
-
-```go
 func leastInterval(tasks []byte, n int) int {
     freq := [26]int{}
-    for _, t := range tasks {
-        freq[t-'A']++
+    for _, task := range tasks {
+        freq[task-'A']++
     }
-    h := &MaxHeap{}
+
+    h := &CountMaxHeap{}
     heap.Init(h)
-    for _, f := range freq {
-        if f > 0 {
-            heap.Push(h, f)
+    for _, count := range freq {
+        if count > 0 {
+            heap.Push(h, count)
         }
     }
+
     time := 0
-    cooldown := [][2]int{} // {remaining_count, available_at_time}
+    cooldown := [][2]int{} // {remainingCount, availableAt}
     for h.Len() > 0 || len(cooldown) > 0 {
         time++
-        // release tasks whose cooldown expired
+
         if len(cooldown) > 0 && cooldown[0][1] == time {
             heap.Push(h, cooldown[0][0])
             cooldown = cooldown[1:]
         }
+
         if h.Len() > 0 {
             remaining := heap.Pop(h).(int) - 1
             if remaining > 0 {
@@ -704,159 +927,297 @@ func leastInterval(tasks []byte, n int) int {
 }
 ```
 
-Interview insight: there is a math formula (`(maxFreq-1)*(n+1) + countOfMaxFreq`) that gives the answer in O(1) after counting frequencies. Know both. The heap solution generalizes to follow-up variants; the formula answer closes the interview faster.
+Interview shortcut: the formula `max(len(tasks), (maxFreq-1)*(n+1)+numMaxFreq)` is faster for the base problem. The heap solution is more flexible for variants.
 
-### Problem: IPO (LC 502)
+### LC 1834: Single-Threaded CPU
 
-Pick at most k projects to maximize capital. Each project has a minimum capital requirement and a profit.
+**Problem statement:** Given tasks with enqueue time and processing time, return the order in which a single-threaded CPU processes them. The CPU chooses the shortest processing time among available tasks, breaking ties by original index.
 
-**Two heaps:** one min-heap to unlock projects by capital (`minCapHeap` sorted by capital required), one max-heap to pick the most profitable available project (`maxProfitHeap`).
+**Pattern fit:** greedy eligible set. Sort by enqueue time; heap available tasks by processing time and index.
 
 ```go
-func findMaximizedCapital(k int, w int, profits, capital []int) int {
-    type Project struct{ cap, profit int }
-    n := len(profits)
-    projects := make([]Project, n)
-    for i := range projects {
-        projects[i] = Project{capital[i], profits[i]}
-    }
-    sort.Slice(projects, func(i, j int) bool {
-        return projects[i].cap < projects[j].cap
-    })
-
-    maxProfit := &MaxHeap{}
-    heap.Init(maxProfit)
-    idx := 0
-    for i := 0; i < k; i++ {
-        // unlock all projects we can now afford
-        for idx < n && projects[idx].cap <= w {
-            heap.Push(maxProfit, projects[idx].profit)
-            idx++
-        }
-        if maxProfit.Len() == 0 {
-            break
-        }
-        w += heap.Pop(maxProfit).(int)
-    }
-    return w
+// imports: container/heap, sort
+type CPUJob struct {
+    duration int
+    index    int
 }
-```
 
-Key structure: sort by capital so we can unlock projects linearly. Max-heap greedily picks the highest-profit available project at each step. The two-phase structure (unlock then pick) appears in many "prerequisites + optimal choice" problems.
+type CPUHeap []CPUJob
 
-### Problem: Single-Threaded CPU (LC 1834)
+func (h CPUHeap) Len() int { return len(h) }
+func (h CPUHeap) Less(i, j int) bool {
+    if h[i].duration == h[j].duration {
+        return h[i].index < h[j].index
+    }
+    return h[i].duration < h[j].duration
+}
+func (h CPUHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *CPUHeap) Push(x any)   { *h = append(*h, x.(CPUJob)) }
+func (h *CPUHeap) Pop() any {
+    old := *h
+    x := old[len(old)-1]
+    *h = old[:len(old)-1]
+    return x
+}
 
-Tasks arrive at specific times. Process the shortest task among all currently available.
-
-**Invariant:** min-heap by processing time. When the CPU is idle, advance time to the next task arrival.
-
-```go
 func getOrder(tasks [][]int) []int {
-    n := len(tasks)
-    idx := make([]int, n)
-    for i := range idx {
-        idx[i] = i
+    type Task struct {
+        enqueue  int
+        duration int
+        index    int
     }
-    sort.Slice(idx, func(a, b int) bool {
-        return tasks[idx[a]][0] < tasks[idx[b]][0]
+
+    ordered := make([]Task, len(tasks))
+    for i, task := range tasks {
+        ordered[i] = Task{enqueue: task[0], duration: task[1], index: i}
+    }
+    sort.Slice(ordered, func(i, j int) bool {
+        return ordered[i].enqueue < ordered[j].enqueue
     })
 
-    type Task struct{ dur, orig int }
-    type TaskHeap []Task
-    // ... (heap implementation omitted)
+    ans := make([]int, 0, len(tasks))
+    h := &CPUHeap{}
+    heap.Init(h)
 
-    result := make([]int, 0, n)
-    time := 0
-    ptr := 0
-    // push available tasks, process shortest, advance time on idle
-    _ = time; _ = ptr // abbreviated
-    return result
+    var time int64
+    next := 0
+    for len(ans) < len(tasks) {
+        if h.Len() == 0 && next < len(ordered) && time < int64(ordered[next].enqueue) {
+            time = int64(ordered[next].enqueue)
+        }
+
+        for next < len(ordered) && int64(ordered[next].enqueue) <= time {
+            heap.Push(h, CPUJob{
+                duration: ordered[next].duration,
+                index:    ordered[next].index,
+            })
+            next++
+        }
+
+        job := heap.Pop(h).(CPUJob)
+        ans = append(ans, job.index)
+        time += int64(job.duration)
+    }
+    return ans
 }
 ```
 
----
+### LC 743: Network Delay Time
 
-## Variation 6 — Lazy Deletion
+**Problem statement:** Given directed weighted edges and a starting node `k`, return the time for a signal to reach all nodes, or `-1` if some node is unreachable.
 
-**What we tweak:** stale entries stay in the heap; validity is checked at pop time.
-
-`heap.Remove(h, i)` requires knowing the element's index in the underlying array. Tracking this is boilerplate-heavy. For problems where expired entries are rare or you cannot track indices, *lazy deletion* is simpler:
-
-```text
-maintain a pendingDelete map (or count)
-on push: push normally
-on pop:  while heap root is in pendingDelete: pop and decrement count
-to delete x: pendingDelete[x]++; logicalSize--
-```
-
-This pattern appears in sliding window problems and any case where elements expire but are still physically in the heap.
-
-### Problem: Ugly Number II (LC 264)
-
-Find the nth ugly number (whose only prime factors are 2, 3, 5).
-
-**Three generators:** `last*2`, `last*3`, `last*5` for each previously generated ugly number. A min-heap deduplicates and always pops the smallest unprocessed candidate.
+**Pattern fit:** best-first search / Dijkstra. The heap root is the unsettled node with the smallest known distance.
 
 ```go
-func nthUglyNumber(n int) int {
-    h := &MinHeap{1}
+// imports: container/heap
+type Edge struct {
+    to     int
+    weight int
+}
+
+type State struct {
+    node int
+    dist int
+}
+
+type StateHeap []State
+
+func (h StateHeap) Len() int { return len(h) }
+func (h StateHeap) Less(i, j int) bool {
+    if h[i].dist == h[j].dist {
+        return h[i].node < h[j].node
+    }
+    return h[i].dist < h[j].dist
+}
+func (h StateHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *StateHeap) Push(x any)   { *h = append(*h, x.(State)) }
+func (h *StateHeap) Pop() any {
+    old := *h
+    x := old[len(old)-1]
+    *h = old[:len(old)-1]
+    return x
+}
+
+func networkDelayTime(times [][]int, n int, k int) int {
+    graph := make([][]Edge, n+1)
+    for _, edge := range times {
+        from, to, weight := edge[0], edge[1], edge[2]
+        graph[from] = append(graph[from], Edge{to: to, weight: weight})
+    }
+
+    inf := int(^uint(0)>>1) / 4
+    dist := make([]int, n+1)
+    for i := 1; i <= n; i++ {
+        dist[i] = inf
+    }
+    dist[k] = 0
+
+    h := &StateHeap{{node: k, dist: 0}}
     heap.Init(h)
-    seen := map[int]bool{1: true}
-    val := 0
-    for i := 0; i < n; i++ {
-        val = heap.Pop(h).(int)
-        for _, p := range []int{2, 3, 5} {
-            next := val * p
-            if !seen[next] {
-                seen[next] = true
-                heap.Push(h, next)
+
+    for h.Len() > 0 {
+        cur := heap.Pop(h).(State)
+        if cur.dist != dist[cur.node] {
+            continue
+        }
+
+        for _, edge := range graph[cur.node] {
+            nextDist := cur.dist + edge.weight
+            if nextDist < dist[edge.to] {
+                dist[edge.to] = nextDist
+                heap.Push(h, State{node: edge.to, dist: nextDist})
             }
         }
     }
-    return val
+
+    ans := 0
+    for node := 1; node <= n; node++ {
+        if dist[node] == inf {
+            return -1
+        }
+        if dist[node] > ans {
+            ans = dist[node]
+        }
+    }
+    return ans
 }
 ```
 
-The `seen` map is a form of lazy deduplication — the same value could be generated by multiple paths (e.g., 6 = 2×3 = 3×2). Without dedup the heap would hold duplicates and produce wrong results.
+Lazy stale-state skipping replaces decrease-key. Complexity is commonly written as O(E log E), acceptable for this Go interview implementation.
+
+### LC 218: The Skyline Problem
+
+**Problem statement:** Given buildings as `[left, right, height]`, return key points describing the outer skyline.
+
+**Pattern fit:** line sweep + active max-heap. Sweep all x-coordinates; the heap root is the tallest active building.
+
+```go
+// imports: container/heap, sort
+type ActiveBuilding struct {
+    height int
+    right  int
+}
+
+type BuildingHeap []ActiveBuilding
+
+func (h BuildingHeap) Len() int { return len(h) }
+func (h BuildingHeap) Less(i, j int) bool {
+    if h[i].height == h[j].height {
+        return h[i].right > h[j].right
+    }
+    return h[i].height > h[j].height
+}
+func (h BuildingHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *BuildingHeap) Push(x any)   { *h = append(*h, x.(ActiveBuilding)) }
+func (h *BuildingHeap) Pop() any {
+    old := *h
+    x := old[len(old)-1]
+    *h = old[:len(old)-1]
+    return x
+}
+
+func getSkyline(buildings [][]int) [][]int {
+    sort.Slice(buildings, func(i, j int) bool {
+        return buildings[i][0] < buildings[j][0]
+    })
+
+    xs := make([]int, 0, 2*len(buildings))
+    for _, b := range buildings {
+        xs = append(xs, b[0], b[1])
+    }
+    sort.Ints(xs)
+
+    h := &BuildingHeap{}
+    heap.Init(h)
+    ans := [][]int{}
+    bi := 0
+
+    for i := 0; i < len(xs); i++ {
+        x := xs[i]
+        if i > 0 && x == xs[i-1] {
+            continue
+        }
+
+        for bi < len(buildings) && buildings[bi][0] <= x {
+            heap.Push(h, ActiveBuilding{
+                height: buildings[bi][2],
+                right:  buildings[bi][1],
+            })
+            bi++
+        }
+        for h.Len() > 0 && (*h)[0].right <= x {
+            heap.Pop(h)
+        }
+
+        height := 0
+        if h.Len() > 0 {
+            height = (*h)[0].height
+        }
+        if len(ans) == 0 || ans[len(ans)-1][1] != height {
+            ans = append(ans, []int{x, height})
+        }
+    }
+    return ans
+}
+```
+
+This version avoids same-coordinate event ordering bugs by evaluating deduplicated x-coordinates: add starts, remove ended buildings, then read the tallest active building.
 
 ---
 
-## Pattern Recognition Summary
+## Pattern Recognition Index
 
-```text
-"Kth largest / Kth smallest"              → Top-K: min-heap of size K (largest), max-heap of size K (smallest)
-"Kth largest in a stream"                 → Same, persistent heap across calls
-"Top K frequent / closest / cheapest"     → Top-K with custom comparator
-"Running median"                          → Two heaps (balanced partition)
-"Sliding window median"                   → Two heaps + lazy deletion
-"Merge K sorted lists/arrays"             → K-way merge (cursor per stream)
-"Kth smallest in sorted matrix"           → K-way merge (row cursors)
-"Minimum rooms / minimum machines"        → Greedy + min-heap of end times
-"Most frequent task / cooldown"           → Greedy + max-heap of frequencies
-"Unlock-then-pick (capital/prereq)"       → Two heaps: unlock sorted, pick max-profit
-"Next generated value (ugly, happy)"      → BFS-style: min-heap + seen set
-```
+| Prompt wording | Pattern | Root means |
+|----------------|---------|------------|
+| kth largest / kth smallest | fixed-size heap | boundary value |
+| top k frequent / closest / cheapest | structured top-k | weakest kept candidate |
+| running median | two heaps | boundary between lower and upper halves |
+| sliding window median | two heaps + lazy deletion | valid boundary after pruning |
+| merge k sorted lists / arrays | cursor heap | next global item |
+| kth smallest in sorted matrix | cursor heap or best-first grid | next global cell |
+| smallest range covering k lists | cursor heap + tracked max | current left boundary |
+| meeting rooms / machines | greedy active intervals | earliest resource release |
+| IPO / prerequisites then choose | unlock scan + max-heap | best eligible gain |
+| CPU scheduling | unlock scan + min-heap | shortest eligible task |
+| task scheduler / reorganize string | max-heap + cooldown/withhold | highest remaining count |
+| shortest path with non-negative weights | Dijkstra | next finalized distance |
+| maximum probability path | max-heap Dijkstra | next finalized probability |
+| skyline / calendar overlap | line sweep + active heap | best active interval |
 
 ## Complexity Reference
 
 | Pattern | Time | Space |
 |---------|------|-------|
-| Top-K (stream of n, keep K) | O(n log K) | O(K) |
-| Two heaps (n insertions) | O(n log n) | O(n) |
-| K-way merge (N total, K lists) | O(N log K) | O(K) |
-| Greedy + heap (n intervals) | O(n log n) | O(n) |
-| Build heap from n elements | O(n) | O(1) extra |
+| Fixed-size top-k | O(n log k) | O(k) |
+| Two heaps over stream | O(n log n) total | O(n) |
+| K-way merge | O(N log k) | O(k) |
+| Greedy after sorting | O(n log n) | O(n) |
+| Lazy deletion | operation-dependent | can retain stale O(n) |
+| Dijkstra with stale heap entries | O(E log E) | O(E) |
+| Dijkstra with indexed heap | O((V + E) log V) | O(V + E) |
+| Line sweep + heap | O(n log n) | O(n) |
 
 ## Staff-Level Interview Moves
 
-**On any heap problem, the interviewer can ask:**
+1. Say what the heap entry represents before coding.
+2. Say whether the root is the candidate to consume or the candidate to evict.
+3. Say the invariant after every mutation.
+4. Put tie-breakers in `Less`; Go heap is not stable.
+5. For streams, explain why sorting is not enough.
+6. For top-k, know quickselect and bucket-sort alternatives.
+7. For median, know two heaps vs ordered set tradeoffs.
+8. For deletes, contrast lazy deletion with `heap.Remove` / `heap.Fix`.
+9. For Dijkstra, state the non-negative / monotonic priority requirement.
+10. Watch overflow: total time, path distance, and merge cost may need `int64`.
 
-1. "What if K is close to N?" — Top-K with K ≈ N: use a max-heap and pop K times, O(N + K log N). Or use quickselect for O(N) average.
+## Practice Ladder
 
-2. "What if elements can be deleted from the stream?" — Lazy deletion (mark + skip) or `heap.Fix` with index tracking. Describe the tradeoff.
-
-3. "Can you do this without a heap?" — For top-K: bucket sort if value range is bounded. For median: order-statistic tree (not in Go stdlib). For k-way merge: external sort. Know the alternatives.
-
-4. "What's the memory cost of lazy deletion?" — Deleted elements remain until they reach the top. In the worst case, you accumulate O(n) stale entries before pruning. If memory is constrained, use index-tracked removal instead.
-
-5. "Why not use a sort?" — Heaps maintain a partial order incrementally. Sorting requires all elements to be present. Heaps work on streams and give O(log n) per insertion vs O(n log n) batch sort.
+| Level | Problems | Drill |
+|-------|----------|-------|
+| Warm-up | LC 215, LC 703 | fixed-size heap boundary |
+| Top-k variants | LC 347, LC 973 | custom priority and evict root |
+| Two heaps | LC 295, LC 480 | partition invariant and lazy deletion |
+| K-way merge | LC 23, LC 373, LC 378, LC 632 | one active cursor per source |
+| Greedy heap | LC 621, LC 502, LC 1167, LC 1834 | eligible set and exchange argument |
+| Graph heap | LC 743, LC 1514, LC 1631, LC 778, LC 407 | monotonic pop proof |
+| Line sweep | LC 218, LC 253, LC 2402 | active interval heap and event ordering |
