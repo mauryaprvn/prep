@@ -771,6 +771,16 @@ The matrix has sorted rows and columns. Treat each row as a sorted list — appl
 
 **Key trick:** you do not need to push all row heads at once. Since columns are also sorted, you can push only the top-left element and expand right/down. A visited set or column-index bookkeeping prevents duplicates.
 
+![Kth smallest in sorted matrix: row cursors via min-heap](assets/priority-queue/kth-smallest-matrix.svg)
+
+The diagram traces `k = 8` on a 3×3 matrix. Three snapshots:
+
+- **Step 0**: heap loaded with the head of each row → `{(1,0,0), (10,1,0), (12,2,0)}`. The min is `1`, so the next element of the merged sequence is `1`.
+- **Step 4**: row 0's cursor has walked off the right edge (no more elements to push from that row); rows 1 and 2 each still have one cursor in the heap. The merged output so far is `1, 5, 9, 10`.
+- **Step 8**: the 8th pop returns `13` — the answer. The heap still has `(15,2,2)` because row 2's cursor advanced one final time, but we never read it.
+
+The whole algorithm is one rule: **on every pop, push that row's next element if it exists**. The heap size stays bounded by `n` (the number of rows), regardless of `k`. That gives O(k log n) time and O(n) space — independent of the matrix's total `n²` cells.
+
 ```go
 func kthSmallest(matrix [][]int, k int) int {
     n := len(matrix)
