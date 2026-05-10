@@ -553,6 +553,154 @@ func medianSlidingWindow(nums []int, k int) []float64 {
 
 The single invariant `loSz == (k+1)/2` is what the whole function defends. `balance()` restores it after every slide; everything else is bookkeeping.
 
+### Simpler approach: sorted slice (O(nk), fine for interviews)
+
+Before reaching for lazy deletion, know the baseline. A sorted slice of size k gives the median directly at `window[k/2]`. Each slide removes the outgoing element (binary search → shift) and inserts the incoming one (binary search → shift). Both are O(k), so the total is O(nk). For k ≤ 1000 this is fast enough in practice, and the code is trivial to write under pressure.
+
+```go
+func medianSlidingWindow(nums []int, k int) []float64 {
+    window := make([]int, k)
+    copy(window, nums[:k])
+    sort.Ints(window)
+
+    median := func() float64 {
+        if k%2 == 1 {
+            return float64(window[k/2])
+        }
+        return float64(window[k/2-1]+window[k/2]) / 2.0
+    }
+
+    res := make([]float64, len(nums)-k+1)
+    res[0] = median()
+
+    for i := k; i < len(nums); i++ {
+        out := nums[i-k]
+        pos := sort.SearchInts(window, out)
+        window = append(window[:pos], window[pos+1:]...)
+
+        in := nums[i]
+        pos = sort.SearchInts(window, in)
+        window = append(window, 0)
+        copy(window[pos+1:], window[pos:])
+        window[pos] = in
+
+        res[i-k+1] = median()
+    }
+    return res
+}
+```
+
+State this first in an interview. Offer to optimize to O(n log k) if the interviewer pushes.
+
+### O(n log k) without a dead map: index-tracked heap removal
+
+If lazy deletion feels fragile, here is the direct alternative. Give each element a unique identity (its position in `nums`), track where every element currently sits inside the heap, and call `heap.Remove` directly when the window slides. No dead map. No trimming. No guess about which heap a value is in.
+
+The complexity lives entirely in `Swap`, which must keep the position map in sync:
+
+```go
+type Item struct{ val, numsIdx int }
+
+type TrackedHeap struct {
+    data []Item
+    pos  map[int]int // numsIdx → current slot in data
+    less func(a, b Item) bool
+}
+
+func (h *TrackedHeap) Len() int            { return len(h.data) }
+func (h *TrackedHeap) Less(i, j int) bool  { return h.less(h.data[i], h.data[j]) }
+func (h *TrackedHeap) Swap(i, j int) {
+    h.data[i], h.data[j] = h.data[j], h.data[i]
+    h.pos[h.data[i].numsIdx] = i
+    h.pos[h.data[j].numsIdx] = j
+}
+func (h *TrackedHeap) Push(x any) {
+    item := x.(Item)
+    h.pos[item.numsIdx] = len(h.data)
+    h.data = append(h.data, item)
+}
+func (h *TrackedHeap) Pop() any {
+    old := h.data
+    item := old[len(old)-1]
+    h.data = old[:len(old)-1]
+    delete(h.pos, item.numsIdx)
+    return item
+}
+func (h *TrackedHeap) Remove(numsIdx int) {
+    heap.Remove(h, h.pos[numsIdx]) // O(log k)
+}
+func (h *TrackedHeap) Top() int { return h.data[0].val }
+func (h *TrackedHeap) Has(numsIdx int) bool { _, ok := h.pos[numsIdx]; return ok }
+```
+
+The slide loop is now direct — no guessing, no trimming:
+
+```go
+func medianSlidingWindowTracked(nums []int, k int) []float64 {
+    loLess := func(a, b Item) bool { return a.val > b.val } // max-heap
+    hiLess := func(a, b Item) bool { return a.val < b.val } // min-heap
+    lo := &TrackedHeap{pos: map[int]int{}, less: loLess}
+    hi := &TrackedHeap{pos: map[int]int{}, less: hiLess}
+    heap.Init(lo)
+    heap.Init(hi)
+
+    pushItem := func(numsIdx int) {
+        v := Item{nums[numsIdx], numsIdx}
+        if lo.Len() == 0 || v.val <= lo.Top() {
+            heap.Push(lo, v)
+        } else {
+            heap.Push(hi, v)
+        }
+    }
+    rebalance := func() {
+        want := (k + 1) / 2
+        for lo.Len() > want {
+            heap.Push(hi, heap.Pop(lo))
+        }
+        for hi.Len() > lo.Len() {
+            heap.Push(lo, heap.Pop(hi))
+        }
+    }
+    median := func() float64 {
+        if k%2 == 1 {
+            return float64(lo.Top())
+        }
+        return float64(lo.Top()+hi.Top()) / 2.0
+    }
+
+    for i := 0; i < k; i++ {
+        pushItem(i)
+    }
+    rebalance()
+
+    res := make([]float64, len(nums)-k+1)
+    res[0] = median()
+
+    for i := k; i < len(nums); i++ {
+        outIdx := i - k
+        if lo.Has(outIdx) {
+            lo.Remove(outIdx)
+        } else {
+            hi.Remove(outIdx)
+        }
+        pushItem(i)
+        rebalance()
+        res[i-k+1] = median()
+    }
+    return res
+}
+```
+
+No dead values, no trimming, no compare-before-or-after ordering issue. The tradeoff: `Swap` must maintain the position map, and you need a `Has` check to know which heap holds the outgoing element.
+
+**Which to use in an interview:**
+
+| Approach | Time | Code complexity | Key idea |
+|---|---|---|---|
+| Sorted slice | O(nk) | trivial | sorted array is the median directly |
+| Lazy deletion | O(n log k) | subtle ordering rules | mark dead, never remove |
+| Index-tracked removal | O(n log k) | more boilerplate, less subtle | `Swap` keeps location map current |
+
 ---
 
 ## Variation 4 — K-Way Merge (Cursor per Stream)
