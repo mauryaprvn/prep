@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="title desc">
+  <title id="title">Monotonic stack as pending questions</title>
+  <desc id="desc">A new value arrives, pops smaller unresolved values, and restores the decreasing invariant.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <style>
+      .bg { fill: #fbfaf7; }
+      .panel { fill: #ffffff; stroke: #d8d3c7; stroke-width: 1.4; rx: 16; }
+      .bar { fill: #edf1f5; stroke: #8fa4b8; stroke-width: 1.4; rx: 8; }
+      .bar-hot { fill: #d9ebff; stroke: #3b7dbd; stroke-width: 1.8; rx: 8; }
+      .bar-pop { fill: #fff1dc; stroke: #c47b24; stroke-width: 1.8; rx: 8; }
+      .txt { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #27313b; }
+      .muted { fill: #66717d; }
+      .label { font-size: 16px; font-weight: 650; }
+      .small { font-size: 13px; }
+      .num { font-size: 20px; font-weight: 720; }
+      .arrow { stroke: #3b5b7d; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .dash { stroke: #b58b50; stroke-width: 1.8; stroke-dasharray: 6 6; fill: none; }
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="360"/>
+
+  <rect class="panel" x="42" y="42" width="395" height="260"/>
+  <text class="txt label" x="70" y="78">Before current arrives</text>
+  <text class="txt small muted" x="70" y="102">Stack stores unresolved indexes</text>
+
+  <rect class="bar" x="116" y="216" width="96" height="42"/>
+  <text class="txt num" x="156" y="244">7</text>
+  <rect class="bar" x="116" y="158" width="96" height="42"/>
+  <text class="txt num" x="157" y="186">4</text>
+  <rect class="bar" x="116" y="100" width="96" height="42"/>
+  <text class="txt num" x="157" y="128">2</text>
+  <text class="txt small muted" x="225" y="126">top</text>
+  <path class="arrow" d="M 218 122 L 190 122"/>
+  <text class="txt small muted" x="86" y="276">bottom</text>
+  <text class="txt small muted" x="238" y="234">decreasing bottom -> top</text>
+
+  <rect class="bar-hot" x="300" y="158" width="76" height="42"/>
+  <text class="txt num" x="330" y="186">5</text>
+  <text class="txt small muted" x="288" y="135">new value</text>
+  <path class="arrow" d="M 286 180 L 222 180"/>
+  <text class="txt small muted" x="286" y="219">5 is greater than 2 and 4</text>
+
+  <rect class="panel" x="523" y="42" width="395" height="260"/>
+  <text class="txt label" x="551" y="78">After the pop wave</text>
+  <text class="txt small muted" x="551" y="102">Each popped value just found its answer</text>
+
+  <rect class="bar-pop" x="575" y="152" width="76" height="42"/>
+  <text class="txt num" x="606" y="180">2</text>
+  <rect class="bar-pop" x="575" y="210" width="76" height="42"/>
+  <text class="txt num" x="606" y="238">4</text>
+  <path class="dash" d="M 664 173 C 708 150, 748 150, 790 173"/>
+  <path class="dash" d="M 664 231 C 713 232, 752 218, 790 191"/>
+
+  <rect class="bar-hot" x="795" y="181" width="76" height="42"/>
+  <text class="txt num" x="825" y="209">5</text>
+  <text class="txt small muted" x="786" y="152">answer for both</text>
+
+  <text class="txt small" x="551" y="276">Pop means: current value proves a nearest-right boundary.</text>
+</svg>
