@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="320" font-family="'Courier New', Courier, monospace">
+  <rect width="720" height="320" fill="#fafafa" rx="8"/>
+
+  <text x="360" y="26" text-anchor="middle" font-size="13" font-weight="bold" fill="#1a202c">Two Heaps: Balanced Partition for Running Median</text>
+
+  <!-- Invariant boxes -->
+  <rect x="12" y="34" width="340" height="18" fill="#ede9fe" rx="3"/>
+  <text x="182" y="47" text-anchor="middle" font-size="10" fill="#5b21b6">lo (max-heap): lower half   ·   lo.top ≤ hi.top always</text>
+
+  <rect x="368" y="34" width="340" height="18" fill="#ecfdf5" rx="3"/>
+  <text x="538" y="47" text-anchor="middle" font-size="10" fill="#065f46">hi (min-heap): upper half   ·   |lo| == |hi| or |lo| == |hi|+1</text>
+
+  <!-- Divider line (median boundary) -->
+  <line x1="360" y1="58" x2="360" y2="295" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6,3"/>
+  <text x="360" y="80" text-anchor="middle" font-size="10" fill="#92400e" font-weight="bold">← median boundary →</text>
+
+  <!-- Left label -->
+  <text x="182" y="72" text-anchor="middle" font-size="11" fill="#6d28d9" font-weight="bold">lo (max-heap)</text>
+  <!-- Right label -->
+  <text x="538" y="72" text-anchor="middle" font-size="11" fill="#065f46" font-weight="bold">hi (min-heap)</text>
+
+  <!-- ======= Example: stream so far = [1,2,3,4,5,6] ======= -->
+  <!-- lo holds [1,2,3] as max-heap: root=3 -->
+  <!-- hi holds [4,5,6] as min-heap: root=4 -->
+
+  <!-- lo tree (max-heap): root=3, L=2, R=1 -->
+  <!-- positions: root(180,130), L(120,195), R(245,195) -->
+  <line x1="180" y1="148" x2="125" y2="185" stroke="#7c3aed" stroke-width="1.5"/>
+  <line x1="180" y1="148" x2="242" y2="185" stroke="#7c3aed" stroke-width="1.5"/>
+
+  <!-- lo root = 3 (highlighted, touches median) -->
+  <circle cx="180" cy="130" r="26" fill="#7c3aed" stroke="#4c1d95" stroke-width="2.5"/>
+  <text x="180" y="136" text-anchor="middle" font-size="17" font-weight="bold" fill="white">3</text>
+  <text x="180" y="106" text-anchor="middle" font-size="9" fill="#7c3aed">lo.top</text>
+
+  <circle cx="125" cy="200" r="22" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="125" y="206" text-anchor="middle" font-size="15" fill="#4c1d95">2</text>
+
+  <circle cx="242" cy="200" r="22" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="242" y="206" text-anchor="middle" font-size="15" fill="#4c1d95">1</text>
+
+  <!-- lo size label -->
+  <text x="182" y="242" text-anchor="middle" font-size="10" fill="#7c3aed">size = 3</text>
+
+  <!-- hi tree (min-heap): root=4, L=5, R=6 -->
+  <!-- positions: root(540,130), L(475,195), R(610,195) -->
+  <line x1="540" y1="148" x2="478" y2="185" stroke="#059669" stroke-width="1.5"/>
+  <line x1="540" y1="148" x2="608" y2="185" stroke="#059669" stroke-width="1.5"/>
+
+  <!-- hi root = 4 (highlighted, touches median) -->
+  <circle cx="540" cy="130" r="26" fill="#059669" stroke="#064e3b" stroke-width="2.5"/>
+  <text x="540" y="136" text-anchor="middle" font-size="17" font-weight="bold" fill="white">4</text>
+  <text x="540" y="106" text-anchor="middle" font-size="9" fill="#059669">hi.top</text>
+
+  <circle cx="478" cy="200" r="22" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+  <text x="478" y="206" text-anchor="middle" font-size="15" fill="#064e3b">5</text>
+
+  <circle cx="608" cy="200" r="22" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+  <text x="608" y="206" text-anchor="middle" font-size="15" fill="#064e3b">6</text>
+
+  <!-- hi size label -->
+  <text x="540" y="242" text-anchor="middle" font-size="10" fill="#059669">size = 3</text>
+
+  <!-- Median calculation -->
+  <rect x="200" y="257" width="320" height="30" fill="#fef9c3" rx="6" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="360" y="270" text-anchor="middle" font-size="11" fill="#92400e" font-weight="bold">even total (6): median = (lo.top + hi.top) / 2 = (3+4)/2 = 3.5</text>
+  <text x="360" y="282" text-anchor="middle" font-size="10" fill="#92400e">odd total: median = lo.top (lo has one more element)</text>
+
+  <!-- Add invariant note -->
+  <rect x="12" y="295" width="696" height="18" fill="#f8fafc" rx="3" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="360" y="308" text-anchor="middle" font-size="10" fill="#64748b">Add rule: always route through lo first, then re-balance — lo.top &gt; hi.top → move lo.top to hi, then equalize sizes</text>
+</svg>
