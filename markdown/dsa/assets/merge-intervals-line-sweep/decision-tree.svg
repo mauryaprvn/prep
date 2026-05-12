@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" width="820" height="480">
+  <rect width="820" height="480" fill="#fafcfe" rx="10"/>
+  <text x="410" y="26" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="13" fill="#5b667a" text-anchor="middle" font-weight="700">Interval Problem Decision Tree</text>
+
+  <!-- ── Root ── -->
+  <rect x="270" y="40" width="280" height="36" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+  <text x="410" y="63" font-family="-apple-system,sans-serif" font-size="12" fill="#075985" text-anchor="middle" font-weight="700">What does the problem ask?</text>
+
+  <!-- Branch lines from root -->
+  <line x1="410" y1="76" x2="410" y2="100" stroke="#94a3b8" stroke-width="1.5"/>
+  <!-- left branch: merge/combine -->
+  <line x1="145" y1="100" x2="680" y2="100" stroke="#94a3b8" stroke-width="1.5"/>
+
+  <!-- ── Level 1 nodes ── -->
+  <!-- Merge/Output intervals -->
+  <line x1="145" y1="100" x2="145" y2="118" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="65" y="118" width="160" height="32" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="145" y="134" font-family="-apple-system,sans-serif" font-size="10.5" fill="#78350f" text-anchor="middle" font-weight="700">Merge / output</text>
+  <text x="145" y="146" font-family="-apple-system,sans-serif" font-size="10.5" fill="#78350f" text-anchor="middle">combined intervals</text>
+
+  <!-- Count overlaps -->
+  <line x1="310" y1="100" x2="310" y2="118" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="230" y="118" width="160" height="32" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="310" y="134" font-family="-apple-system,sans-serif" font-size="10.5" fill="#78350f" text-anchor="middle" font-weight="700">Count max</text>
+  <text x="310" y="146" font-family="-apple-system,sans-serif" font-size="10.5" fill="#78350f" text-anchor="middle">simultaneous overlaps</text>
+
+  <!-- Remove / schedule -->
+  <line x1="510" y1="100" x2="510" y2="118" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="430" y="118" width="160" height="32" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="510" y="134" font-family="-apple-system,sans-serif" font-size="10.5" fill="#78350f" text-anchor="middle" font-weight="700">Min removals to</text>
+  <text x="510" y="146" font-family="-apple-system,sans-serif" font-size="10.5" fill="#78350f" text-anchor="middle">avoid overlaps</text>
+
+  <!-- Intersect two lists -->
+  <line x1="680" y1="100" x2="680" y2="118" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="610" y="118" width="150" height="32" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="685" y="134" font-family="-apple-system,sans-serif" font-size="10.5" fill="#78350f" text-anchor="middle" font-weight="700">Find intersections</text>
+  <text x="685" y="146" font-family="-apple-system,sans-serif" font-size="10.5" fill="#78350f" text-anchor="middle">of two sorted lists</text>
+
+  <!-- ── Level 2 nodes (patterns) ── -->
+
+  <!-- Merge branch → sub question -->
+  <line x1="145" y1="150" x2="145" y2="170" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="55" y="170" width="180" height="32" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="145" y="186" font-family="-apple-system,sans-serif" font-size="10.5" fill="#14532d" text-anchor="middle" font-weight="700">Sort by start</text>
+  <text x="145" y="198" font-family="-apple-system,sans-serif" font-size="10.5" fill="#14532d" text-anchor="middle">Greedy merge pass</text>
+
+  <!-- Pattern A badge -->
+  <line x1="145" y1="202" x2="145" y2="220" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="55" y="220" width="180" height="28" rx="5" fill="#166534" stroke="#166534"/>
+  <text x="145" y="239" font-family="monospace" font-size="11" fill="white" text-anchor="middle" font-weight="700">Pattern A: Sort+Greedy</text>
+  <text x="145" y="265" font-family="-apple-system,sans-serif" font-size="10" fill="#6b7280" text-anchor="middle">#56 #57 #1288 #1272</text>
+
+  <!-- Count overlaps branch -->
+  <line x1="310" y1="150" x2="310" y2="170" stroke="#94a3b8" stroke-width="1.5"/>
+  <!-- sub: coordinate range? -->
+  <rect x="220" y="170" width="180" height="32" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="310" y="186" font-family="-apple-system,sans-serif" font-size="10.5" fill="#1e3a8a" text-anchor="middle" font-weight="700">Range ≤ 10⁴?</text>
+  <text x="310" y="198" font-family="-apple-system,sans-serif" font-size="10.5" fill="#1e3a8a" text-anchor="middle">(dense coords)</text>
+
+  <!-- Yes → diff array -->
+  <line x1="250" y1="202" x2="210" y2="224" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="222" y="220" font-family="-apple-system,sans-serif" font-size="10" fill="#16a34a" font-weight="700">yes</text>
+  <rect x="120" y="226" width="140" height="28" rx="5" fill="#166534" stroke="#166534"/>
+  <text x="190" y="245" font-family="monospace" font-size="11" fill="white" text-anchor="middle" font-weight="700">Pattern D: Diff Array</text>
+  <text x="190" y="268" font-family="-apple-system,sans-serif" font-size="10" fill="#6b7280" text-anchor="middle">#1094 #1109 #1854</text>
+
+  <!-- No → sweep events -->
+  <line x1="370" y1="202" x2="410" y2="224" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="398" y="220" font-family="-apple-system,sans-serif" font-size="10" fill="#dc2626" font-weight="700">no</text>
+  <rect x="320" y="226" width="150" height="28" rx="5" fill="#1d4ed8" stroke="#1d4ed8"/>
+  <text x="395" y="245" font-family="monospace" font-size="11" fill="white" text-anchor="middle" font-weight="700">Pattern B: Sweep +1/−1</text>
+  <text x="395" y="268" font-family="-apple-system,sans-serif" font-size="10" fill="#6b7280" text-anchor="middle">#253 #2406 #732</text>
+
+  <!-- Min removals branch -->
+  <line x1="510" y1="150" x2="510" y2="170" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="420" y="170" width="180" height="32" rx="6" fill="#fdf4ff" stroke="#9333ea" stroke-width="1.5"/>
+  <text x="510" y="186" font-family="-apple-system,sans-serif" font-size="10.5" fill="#581c87" text-anchor="middle" font-weight="700">Sort by end</text>
+  <text x="510" y="198" font-family="-apple-system,sans-serif" font-size="10.5" fill="#581c87" text-anchor="middle">Greedy keep earliest-end</text>
+
+  <line x1="510" y1="202" x2="510" y2="220" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="420" y="220" width="180" height="28" rx="5" fill="#7c3aed" stroke="#7c3aed"/>
+  <text x="510" y="239" font-family="monospace" font-size="11" fill="white" text-anchor="middle" font-weight="700">Pattern F: Sched. Greedy</text>
+  <text x="510" y="262" font-family="-apple-system,sans-serif" font-size="10" fill="#6b7280" text-anchor="middle">#435 #452 #1353</text>
+
+  <!-- Intersect branch -->
+  <line x1="685" y1="150" x2="685" y2="220" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="605" y="220" width="160" height="28" rx="5" fill="#0f766e" stroke="#0f766e"/>
+  <text x="685" y="239" font-family="monospace" font-size="11" fill="white" text-anchor="middle" font-weight="700">Pattern C: Two Pointers</text>
+  <text x="685" y="262" font-family="-apple-system,sans-serif" font-size="10" fill="#6b7280" text-anchor="middle">#986 #1229</text>
+
+  <!-- ── Level 3 extensions ── -->
+  <!-- Offline queries with heap -->
+  <line x1="310" y1="254" x2="310" y2="290" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3,2"/>
+  <text x="310" y="285" font-family="-apple-system,sans-serif" font-size="10" fill="#64748b" text-anchor="middle">+ per-query answers?</text>
+  <rect x="225" y="294" width="170" height="28" rx="5" fill="#0c4a6e" stroke="#0c4a6e"/>
+  <text x="310" y="313" font-family="monospace" font-size="11" fill="white" text-anchor="middle" font-weight="700">Pattern E: Heap Sweep</text>
+  <text x="310" y="335" font-family="-apple-system,sans-serif" font-size="10" fill="#6b7280" text-anchor="middle">#1851 #759 #632</text>
+
+  <!-- Dynamic insert/query -->
+  <line x1="510" y1="268" x2="510" y2="290" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3,2"/>
+  <text x="510" y="285" font-family="-apple-system,sans-serif" font-size="10" fill="#64748b" text-anchor="middle">+ online / dynamic insert?</text>
+  <rect x="415" y="294" width="190" height="28" rx="5" fill="#9f1239" stroke="#9f1239"/>
+  <text x="510" y="313" font-family="monospace" font-size="11" fill="white" text-anchor="middle" font-weight="700">Pattern J: Ordered Set/SegTree</text>
+  <text x="510" y="335" font-family="-apple-system,sans-serif" font-size="10" fill="#6b7280" text-anchor="middle">#352 #715 #729–732</text>
+
+  <!-- Skyline special case note -->
+  <rect x="60" y="370" width="700" height="48" rx="7" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="410" y="389" font-family="-apple-system,sans-serif" font-size="11" fill="#78350f" text-anchor="middle" font-weight="700">Special: 2D / Geometric → Pattern H (Skyline / Rectangle Area)</text>
+  <text x="410" y="407" font-family="-apple-system,sans-serif" font-size="11" fill="#92400e" text-anchor="middle">Sweep x-axis events; maintain max-heap of active heights or active y-segments   #218 #850 #699</text>
+
+  <!-- Footnote -->
+  <text x="410" y="456" font-family="-apple-system,sans-serif" font-size="10" fill="#94a3b8" text-anchor="middle">Binary-search on sorted endpoints (#2251 #436) sits between Pattern B and E — use when queries are read-only point lookups</text>
+</svg>
