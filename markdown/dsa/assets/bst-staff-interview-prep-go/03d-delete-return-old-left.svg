@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="660" viewBox="0 0 1080 660">
+  <title>BST delete by returning the old left subtree</title>
+  <desc>Delete key 5 by returning the old left subtree after attaching the old right subtree under the predecessor.</desc>
+  <rect width="1080" height="660" fill="#ffffff"/>
+
+  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Return oldLeft: move oldRight under the predecessor</text>
+  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">This is the mirror of returning oldRight. The replacement root is the deleted node's left subtree.</text>
+
+  <rect x="36" y="108" width="310" height="398" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <rect x="386" y="108" width="310" height="398" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <rect x="736" y="108" width="308" height="398" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+
+  <text x="62" y="142" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">1. Delete key 5</text>
+  <text x="412" y="142" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">2. Attach oldRight</text>
+  <text x="762" y="142" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">3. Return oldLeft</text>
+
+  <line x1="192" y1="202" x2="120" y2="282" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="192" y1="202" x2="264" y2="282" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="120" y1="282" x2="88" y2="354" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="120" y1="282" x2="152" y2="354" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="264" y1="282" x2="232" y2="354" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="264" y1="282" x2="296" y2="354" stroke="#94a3b8" stroke-width="2"/>
+  <circle cx="192" cy="202" r="28" fill="#fee2e2" stroke="#dc2626" stroke-width="4"/><text x="192" y="208" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#0f172a">5</text>
+  <circle cx="120" cy="282" r="25" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/><text x="120" y="288" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">3</text>
+  <circle cx="264" cy="282" r="25" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="264" y="288" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">8</text>
+  <circle cx="88" cy="354" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="88" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">2</text>
+  <circle cx="152" cy="354" r="22" fill="#ffedd5" stroke="#d97706" stroke-width="3"/><text x="152" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">4</text>
+  <circle cx="232" cy="354" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="232" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">6</text>
+  <circle cx="296" cy="354" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="296" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">9</text>
+  <text x="76" y="432" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#2563eb">oldLeft is the smaller side</text>
+  <text x="76" y="456" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#059669">oldRight is the larger side</text>
+
+  <line x1="540" y1="204" x2="476" y2="292" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="540" y1="204" x2="604" y2="292" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="604" y1="292" x2="628" y2="380" stroke="#d97706" stroke-width="5" stroke-dasharray="7 7"/>
+  <line x1="628" y1="380" x2="590" y2="452" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="628" y1="380" x2="666" y2="452" stroke="#94a3b8" stroke-width="2"/>
+  <circle cx="540" cy="204" r="27" fill="#dbeafe" stroke="#2563eb" stroke-width="4"/><text x="540" y="210" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">3</text>
+  <circle cx="476" cy="292" r="23" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="476" y="298" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">2</text>
+  <circle cx="604" cy="292" r="25" fill="#ffedd5" stroke="#d97706" stroke-width="4"/><text x="604" y="298" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">4</text>
+  <circle cx="628" cy="380" r="25" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="628" y="386" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">8</text>
+  <circle cx="590" cy="452" r="21" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="590" y="458" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#0f172a">6</text>
+  <circle cx="666" cy="452" r="21" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="666" y="458" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#0f172a">9</text>
+  <text x="424" y="178" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">4 is the attach point, not the returned root</text>
+  <text x="424" y="482" font-family="SFMono-Regular,Consolas,Liberation Mono,monospace" font-size="13" fill="#1f2937">predecessor.Right = oldRight</text>
+
+  <line x1="862" y1="196" x2="798" y2="284" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="862" y1="196" x2="924" y2="284" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="924" y1="284" x2="990" y2="368" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="990" y1="368" x2="952" y2="440" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="990" y1="368" x2="1024" y2="440" stroke="#94a3b8" stroke-width="2"/>
+  <circle cx="862" cy="196" r="28" fill="#dbeafe" stroke="#2563eb" stroke-width="4"/><text x="862" y="202" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#0f172a">3</text>
+  <circle cx="798" cy="284" r="23" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="798" y="290" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">2</text>
+  <circle cx="924" cy="284" r="25" fill="#ffedd5" stroke="#d97706" stroke-width="4"/><text x="924" y="290" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">4</text>
+  <circle cx="990" cy="368" r="25" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="990" y="374" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">8</text>
+  <circle cx="952" cy="440" r="21" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="952" y="446" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#0f172a">6</text>
+  <circle cx="1024" cy="440" r="21" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="1024" y="446" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#0f172a">9</text>
+  <text x="790" y="482" font-family="SFMono-Regular,Consolas,Liberation Mono,monospace" font-size="13" fill="#1f2937">return oldLeft</text>
+
+  <rect x="36" y="540" width="1008" height="74" rx="14" fill="#fefce8" stroke="#fde68a"/>
+  <text x="62" y="568" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">The old left subtree root, 3, replaces deleted 5.</text>
+  <text x="62" y="592" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">The predecessor, 4, had no right child, so oldRight can be attached there without breaking BST order.</text>
+</svg>

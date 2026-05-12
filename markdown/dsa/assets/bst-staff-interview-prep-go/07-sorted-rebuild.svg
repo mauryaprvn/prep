@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="600" viewBox="0 0 1080 600">
+  <title>Build balanced BST from sorted data</title>
+  <desc>Sorted array or list to balanced BST chooses the middle value as root and recurses on left and right ranges.</desc>
+  <rect width="1080" height="600" fill="#ffffff"/>
+  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Tweak: reverse the sorted stream -> build a balanced BST</text>
+  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">If inorder of a BST is sorted, then a sorted sequence can become a BST by choosing roots from ranges.</text>
+  <rect x="36" y="112" width="478" height="330" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <rect x="546" y="112" width="498" height="330" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <text x="62" y="148" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Sorted input</text>
+  <text x="572" y="148" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Balanced output</text>
+  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">
+    <rect x="78" y="212" width="52" height="52" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="104" y="244">1</text>
+    <rect x="138" y="212" width="52" height="52" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="164" y="244">3</text>
+    <rect x="198" y="212" width="52" height="52" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="224" y="244">6</text>
+    <rect x="258" y="212" width="52" height="52" rx="8" fill="#ffedd5" stroke="#d97706" stroke-width="3"/><text x="284" y="244">8</text>
+    <rect x="318" y="212" width="52" height="52" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="344" y="244">9</text>
+    <rect x="378" y="212" width="52" height="52" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="404" y="244">10</text>
+    <rect x="438" y="212" width="52" height="52" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="464" y="244">14</text>
+  </g>
+  <text x="238" y="302" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#d97706">middle becomes root</text>
+  <line x1="284" y1="266" x2="284" y2="318" stroke="#d97706" stroke-width="3"/><polygon points="284,318 274,296 294,296" fill="#d97706"/>
+  <line x1="780" y1="190" x2="700" y2="260" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="780" y1="190" x2="860" y2="260" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="700" y1="260" x2="652" y2="334" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="700" y1="260" x2="748" y2="334" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="860" y1="260" x2="812" y2="334" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="860" y1="260" x2="908" y2="334" stroke="#94a3b8" stroke-width="2"/>
+  <circle cx="780" cy="190" r="27" fill="#ffedd5" stroke="#d97706" stroke-width="3"/><text x="780" y="196" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#0f172a">8</text>
+  <circle cx="700" cy="260" r="25" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/><text x="700" y="266" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">3</text>
+  <circle cx="860" cy="260" r="25" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="860" y="266" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">10</text>
+  <circle cx="652" cy="334" r="23" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="652" y="340" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">1</text>
+  <circle cx="748" cy="334" r="23" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="748" y="340" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">6</text>
+  <circle cx="812" cy="334" r="23" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="812" y="340" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">9</text>
+  <circle cx="908" cy="334" r="23" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="908" y="340" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">14</text>
+  <rect x="36" y="482" width="1008" height="58" rx="14" fill="#fefce8" stroke="#fde68a"/>
+  <text x="62" y="518" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">The tweak is: instead of reading a BST into sorted order, consume sorted order to choose roots and preserve balance.</text>
+</svg>

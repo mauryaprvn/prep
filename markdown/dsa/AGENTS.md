@@ -9,6 +9,7 @@ These instructions apply to DSA notes and problem-set tutorials under `markdown/
 - Introduce named problems as natural consequences of changing one variation at a time.
 - Keep each variant anchored by a concise problem statement, but do not let the problem statement drive the tutorial.
 - For every variation, explicitly state the problem shape being created, what is being tweaked, and why the chosen invariant works instead of the opposite invariant.
+- All variations should include small diagrams.
 - When a variation includes a diagram, place it near the intuition it explains and make sure the surrounding text names the intent of the SVG.
 - The preferred teaching flow is:
 
