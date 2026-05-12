@@ -42,8 +42,11 @@ at end:   something stops being active
 ```
 
 Line sweep turns intervals into boundary events, sorts them, then walks left to right.
+Read the visual in two passes: first create the event row, then sweep that row to decide where covered time starts and ends.
 
-![Line sweep intuition](assets/merge-intervals-line-sweep/00-sweep-intuition.svg)
+![Split intervals into sorted events](assets/merge-intervals-line-sweep/00-split-sort-events.svg)
+
+![Sweep active count into merged output](assets/merge-intervals-line-sweep/00-sweep-count-output.svg)
 
 Base event shape:
 
