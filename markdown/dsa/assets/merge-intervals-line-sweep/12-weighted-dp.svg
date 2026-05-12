@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="190" viewBox="0 0 720 190" role="img" aria-labelledby="title desc">
+  <title id="title">Weighted interval scheduling DP</title>
+  <desc id="desc">Weights break greedy selection, so sort by end and use binary search plus dynamic programming.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}.job{fill:#dbeafe;stroke:#2563eb;stroke-width:2;rx:6}.dp{fill:#f8fafc;stroke:#7c3aed;stroke-width:2;rx:8}
+  </style></defs>
+  <text x="28" y="30" class="t">Weight tweak: earliest finish is not enough when intervals have profit</text>
+  <g transform="translate(58 72)">
+    <rect class="job" x="30" y="16" width="120" height="24"/><text x="58" y="33" class="s">job A: +20</text>
+    <rect class="job" x="90" y="58" width="180" height="24"/><text x="128" y="75" class="s">job B: +100</text>
+    <rect class="job" x="290" y="16" width="120" height="24"/><text x="318" y="33" class="s">job C: +30</text>
+    <rect class="dp" x="460" y="18" width="170" height="72"/><text x="482" y="44" class="s">dp[i] = max(skip,</text><text x="512" y="68" class="s">take + compatible)</text>
+  </g>
+</svg>

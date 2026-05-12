@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="220" viewBox="0 0 720 220" role="img" aria-labelledby="title desc">
+  <title id="title">Online booking neighbor checks</title>
+  <desc id="desc">For a sorted non-overlapping booking list, only the predecessor and successor can overlap a new booking.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}.old{fill:#e2e8f0;stroke:#64748b;rx:6}.new{fill:#dbeafe;stroke:#2563eb;stroke-width:2;rx:6}.hit{fill:#fee2e2;stroke:#dc2626;rx:6}.ok{fill:#dcfce7;stroke:#16a34a;rx:6}.axis{stroke:#64748b;stroke-width:2}
+  </style></defs>
+  <text x="28" y="30" class="t">Online booking: binary-search where it belongs, then check neighbors</text>
+  <g transform="translate(58 78)">
+    <line class="axis" x1="0" y1="60" x2="590" y2="60"/>
+    <rect class="old" x="40" y="46" width="90" height="28"/><text x="58" y="65" class="s">[2,5)</text>
+    <rect class="old" x="250" y="46" width="110" height="28"/><text x="276" y="65" class="s">[9,13)</text>
+    <rect class="old" x="450" y="46" width="108" height="28"/><text x="474" y="65" class="s">[16,19)</text>
+    <rect class="new" x="160" y="4" width="140" height="28"/><text x="190" y="23" class="s">new [6,10)</text>
+    <rect class="ok" x="40" y="96" width="118" height="28"/><text x="62" y="115" class="s">prev ok</text>
+    <rect class="hit" x="250" y="96" width="118" height="28"/><text x="268" y="115" class="s">next overlaps</text>
+    <text x="372" y="116" class="s">prev.end &gt; start or next.start &lt; end means reject</text>
+  </g>
+</svg>

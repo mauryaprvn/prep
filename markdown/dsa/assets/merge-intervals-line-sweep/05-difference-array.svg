@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="180" viewBox="0 0 720 180" role="img" aria-labelledby="title desc">
+  <title id="title">Difference array sweep</title>
+  <desc id="desc">Dense integer coordinates allow endpoint deltas in an array instead of a sorted event list.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}.cell{fill:#f8fafc;stroke:#cbd5e1}.pos{fill:#dcfce7}.neg{fill:#fee2e2}
+  </style></defs>
+  <text x="28" y="30" class="t">State tweak: if coordinates are dense, the index is the sort order</text>
+  <g transform="translate(58 68)">
+    <text x="0" y="18" class="s">diff</text>
+    <g transform="translate(70 0)">
+      <rect class="cell" x="0" y="0" width="54" height="32"/><text x="22" y="21" class="s">0</text>
+      <rect class="cell pos" x="54" y="0" width="54" height="32"/><text x="70" y="21" class="s">+2</text>
+      <rect class="cell" x="108" y="0" width="54" height="32"/><text x="130" y="21" class="s">0</text>
+      <rect class="cell pos" x="162" y="0" width="54" height="32"/><text x="178" y="21" class="s">+3</text>
+      <rect class="cell neg" x="216" y="0" width="54" height="32"/><text x="232" y="21" class="s">-2</text>
+      <rect class="cell neg" x="270" y="0" width="54" height="32"/><text x="286" y="21" class="s">-3</text>
+    </g>
+    <text x="70" y="64" class="s">prefix sum reconstructs active load at every coordinate</text>
+  </g>
+</svg>
