@@ -186,6 +186,22 @@ func power(x float64, n int) float64 {
 }
 ```
 
+**Why `half * half`?** The exponent rule `x^(a+b) = x^a · x^b` is the entire trick. For even `n`, split the exponent in two equal halves:
+
+```text
+x^n  =  x^(n/2 + n/2)  =  x^(n/2) · x^(n/2)  =  half · half
+```
+
+For odd `n`, integer division gives `n/2 = (n-1)/2`, so `half · half = x^(n-1)`. One missing `x` makes up the gap:
+
+```text
+x^n  =  x^(n-1) · x  =  half · half · x        (when n is odd)
+```
+
+The reason this beats `x · x · x · …` (n-1 multiplications) is that **the same `half` is reused for both factors**. We pay for `power(x, n/2)` once and multiply twice, so each recursive level halves the exponent: `n → n/2 → n/4 → … → 1`. Depth is `log₂ n`, and total multiplications are `O(log n)`.
+
+If we instead wrote `power(x, n/2) * power(x, n/2)`, we would make **two** recursive calls per level, recursion tree branches twice, and the work collapses back to `O(n)` — defeating the point. Binding `half` to a local first is the optimization.
+
 The variation that matters here is the **subproblem size**, not the recursion shape. `n/2` → log-depth. Same trick reappears in binary search, merge sort, and segment trees.
 
 ---
@@ -436,7 +452,38 @@ func combine(n, k int) [][]int {
 }
 ```
 
-The pruning `i <= n - (k - len(cur)) + 1` is the difference between an `O(2^n)` brute force and an `O(C(n,k) · k)` enumeration. Staff-level interviewers expect candidates to prune the for-loop bounds, not only inside `feasible()`.
+**Where is "pick" and "not-pick" hiding in this loop form?** The subsets version had two explicit branches: one recursive call for *exclude*, one for *include*. The loop version folds those two branches together, but they are still there — just rewritten:
+
+```text
+subsets (binary form)            combinations (loop form)
+-----------------------------    --------------------------------------
+exclude nums[i]: dfs(i+1)        skip i: the loop increments i to i+1
+include nums[i]: take + dfs(i+1) take i: append nums[i], dfs(i+1), pop
+```
+
+In the loop, **each iteration is one "pick" decision**. The choice we are making at depth `d` is *which* index to commit to as the next chosen element, not *whether* to include `nums[start]`. Every index between `start` and the loop's upper bound that we walk past **without entering its body** corresponds to a "not-pick". When we eventually enter the body at some index `i`, that is the "pick", and recursion advances to `i+1` (skipping `start..i`).
+
+So a single call to `dfs(start)` enumerates *all* ways to pick the next chosen element from `nums[start..]`. The pop after the recursive call is the unchoose, exactly as in the binary form.
+
+This reframing matters because combinations require **strictly increasing indexes** (a combination is an unordered subset, so we canonicalize order by indexing forward). Passing `i+1` (not `start+1`) into the next call is how we guarantee no index is ever revisited.
+
+**Why the pruning bound `i <= n - (k - len(cur)) + 1`?** We need `k - len(cur)` more elements before we can emit a result. If we start the next pick at index `i`, the remaining pool is `nums[i..n]`, of size `n - i + 1`. Feasibility requires:
+
+```text
+n - i + 1  ≥  k - len(cur)
+⇔   i      ≤  n - (k - len(cur)) + 1
+```
+
+Any `i` past that bound leaves too few elements to ever fill `cur` to size `k`, so every branch from there is guaranteed to dead-end at the base case without emitting. Walking those branches is pure waste — exponential leaves with zero output. The bound cuts them off **at the loop level**, not inside the recursive call, which is why the savings compound.
+
+Concretely, for `n=6, k=4` with `cur=[]`:
+
+```text
+without pruning: i ranges 1..6  (6 starting choices)
+with    pruning: i ranges 1..3  (since i ≤ 6 - 4 + 1 = 3)
+```
+
+i = 4, 5, 6 can never lead to a 4-element combination; we never visit them. The pruning `i <= n - (k - len(cur)) + 1` is the difference between an `O(2^n)` brute force and an `O(C(n,k) · k)` enumeration. Staff-level interviewers expect candidates to prune the for-loop bounds, not only inside `feasible()`.
 
 ### D.2 Subsets II — duplicates and the "skip-equal-at-same-depth" trick
 
