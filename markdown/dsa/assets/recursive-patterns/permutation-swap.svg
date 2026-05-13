@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
+  <title id="title">Permutations via in-place swap</title>
+  <desc id="desc">At depth i, swap nums[i] with each j ≥ i, recurse, swap back.</desc>
+  <defs>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .cell{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:6}
+      .cellHot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.6;rx:6}
+      .cellFix{fill:#fff1dc;stroke:#c47b24;stroke-width:1.6;rx:6}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:12px}
+      .tag{font-size:11px;font-weight:700;fill:#3b5b7d}
+      .num{font-size:16px;font-weight:700}
+      .edge{stroke:#8fa4b8;stroke-width:1.4;fill:none}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="380"/>
+  <rect class="panel" x="30" y="30" width="900" height="320"/>
+  <text class="txt label" x="60" y="62">Permutations of [1, 2, 3] by swap at depth i</text>
+  <text class="txt small muted" x="60" y="82">Yellow = positions ≤ i are fixed; blue = positions i..n-1 are swappable.</text>
+
+  <text class="txt tag" x="60" y="118">i=0</text>
+  <g transform="translate(420,100)">
+    <rect class="cellHot" x="0"  y="0" width="34" height="34"/><text class="txt num" x="11" y="24">1</text>
+    <rect class="cellHot" x="36" y="0" width="34" height="34"/><text class="txt num" x="47" y="24">2</text>
+    <rect class="cellHot" x="72" y="0" width="34" height="34"/><text class="txt num" x="83" y="24">3</text>
+  </g>
+
+  <line class="edge" x1="470" y1="140" x2="200" y2="180"/>
+  <line class="edge" x1="470" y1="140" x2="470" y2="180"/>
+  <line class="edge" x1="470" y1="140" x2="740" y2="180"/>
+
+  <text class="txt tag" x="60" y="198">i=1</text>
+  <g transform="translate(150,180)">
+    <rect class="cellFix" x="0"  y="0" width="34" height="34"/><text class="txt num" x="11" y="24">1</text>
+    <rect class="cellHot" x="36" y="0" width="34" height="34"/><text class="txt num" x="47" y="24">2</text>
+    <rect class="cellHot" x="72" y="0" width="34" height="34"/><text class="txt num" x="83" y="24">3</text>
+  </g>
+  <g transform="translate(420,180)">
+    <rect class="cellFix" x="0"  y="0" width="34" height="34"/><text class="txt num" x="11" y="24">2</text>
+    <rect class="cellHot" x="36" y="0" width="34" height="34"/><text class="txt num" x="47" y="24">1</text>
+    <rect class="cellHot" x="72" y="0" width="34" height="34"/><text class="txt num" x="83" y="24">3</text>
+  </g>
+  <g transform="translate(690,180)">
+    <rect class="cellFix" x="0"  y="0" width="34" height="34"/><text class="txt num" x="11" y="24">3</text>
+    <rect class="cellHot" x="36" y="0" width="34" height="34"/><text class="txt num" x="47" y="24">2</text>
+    <rect class="cellHot" x="72" y="0" width="34" height="34"/><text class="txt num" x="83" y="24">1</text>
+  </g>
+
+  <line class="edge" x1="200" y1="220" x2="140" y2="260"/>
+  <line class="edge" x1="200" y1="220" x2="260" y2="260"/>
+  <line class="edge" x1="470" y1="220" x2="410" y2="260"/>
+  <line class="edge" x1="470" y1="220" x2="530" y2="260"/>
+  <line class="edge" x1="740" y1="220" x2="680" y2="260"/>
+  <line class="edge" x1="740" y1="220" x2="800" y2="260"/>
+
+  <text class="txt tag" x="60" y="278">i=2</text>
+  <g transform="translate(90,260)">
+    <rect class="cellFix" x="0"  y="0" width="30" height="30"/><text class="txt num" x="9" y="22">1</text>
+    <rect class="cellFix" x="32" y="0" width="30" height="30"/><text class="txt num" x="41" y="22">2</text>
+    <rect class="cellFix" x="64" y="0" width="30" height="30"/><text class="txt num" x="73" y="22">3</text>
+  </g>
+  <g transform="translate(214,260)">
+    <rect class="cellFix" x="0"  y="0" width="30" height="30"/><text class="txt num" x="9" y="22">1</text>
+    <rect class="cellFix" x="32" y="0" width="30" height="30"/><text class="txt num" x="41" y="22">3</text>
+    <rect class="cellFix" x="64" y="0" width="30" height="30"/><text class="txt num" x="73" y="22">2</text>
+  </g>
+  <g transform="translate(362,260)">
+    <rect class="cellFix" x="0"  y="0" width="30" height="30"/><text class="txt num" x="9" y="22">2</text>
+    <rect class="cellFix" x="32" y="0" width="30" height="30"/><text class="txt num" x="41" y="22">1</text>
+    <rect class="cellFix" x="64" y="0" width="30" height="30"/><text class="txt num" x="73" y="22">3</text>
+  </g>
+  <g transform="translate(484,260)">
+    <rect class="cellFix" x="0"  y="0" width="30" height="30"/><text class="txt num" x="9" y="22">2</text>
+    <rect class="cellFix" x="32" y="0" width="30" height="30"/><text class="txt num" x="41" y="22">3</text>
+    <rect class="cellFix" x="64" y="0" width="30" height="30"/><text class="txt num" x="73" y="22">1</text>
+  </g>
+  <g transform="translate(632,260)">
+    <rect class="cellFix" x="0"  y="0" width="30" height="30"/><text class="txt num" x="9" y="22">3</text>
+    <rect class="cellFix" x="32" y="0" width="30" height="30"/><text class="txt num" x="41" y="22">2</text>
+    <rect class="cellFix" x="64" y="0" width="30" height="30"/><text class="txt num" x="73" y="22">1</text>
+  </g>
+  <g transform="translate(754,260)">
+    <rect class="cellFix" x="0"  y="0" width="30" height="30"/><text class="txt num" x="9" y="22">3</text>
+    <rect class="cellFix" x="32" y="0" width="30" height="30"/><text class="txt num" x="41" y="22">1</text>
+    <rect class="cellFix" x="64" y="0" width="30" height="30"/><text class="txt num" x="73" y="22">2</text>
+  </g>
+
+  <text class="txt small muted" x="60" y="335">After dfs(i+1), each branch swaps back to restore the parent state for the next sibling.</text>
+</svg>

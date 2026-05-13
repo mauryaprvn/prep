@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="320" viewBox="0 0 960 320" role="img" aria-labelledby="title desc">
+  <title id="title">Recursion contract: trust the smaller call</title>
+  <desc id="desc">f(n) is computed by assuming f(n-1) already works and combining its answer.</desc>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .box{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:10}
+      .boxHot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.8;rx:10}
+      .boxBase{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8;rx:10}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:13px}
+      .h{font-size:18px;font-weight:700}
+      .num{font-size:19px;font-weight:720}
+      .arrow{stroke:#3b5b7d;stroke-width:2;fill:none;marker-end:url(#ar)}
+      .dash{stroke:#b58b50;stroke-width:1.8;stroke-dasharray:6 6;fill:none}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="320"/>
+
+  <rect class="panel" x="36" y="36" width="888" height="250"/>
+  <text class="txt h" x="60" y="70">The Recursion Contract</text>
+  <text class="txt small muted" x="60" y="92">f(n) := answer for n, assuming f(n-1) already works.</text>
+
+  <rect class="boxHot" x="80" y="140" width="160" height="80"/>
+  <text class="txt num" x="115" y="178">f(n)</text>
+  <text class="txt small muted" x="100" y="200">to compute</text>
+
+  <path class="arrow" d="M250 180 L380 180"/>
+  <text class="txt small muted" x="270" y="170">recurses on smaller</text>
+
+  <rect class="box" x="390" y="140" width="160" height="80"/>
+  <text class="txt num" x="410" y="178">f(n-1)</text>
+  <text class="txt small muted" x="410" y="200">trusted black box</text>
+
+  <path class="arrow" d="M560 180 L680 180"/>
+  <text class="txt small muted" x="575" y="170">combine</text>
+
+  <rect class="boxBase" x="700" y="140" width="180" height="80"/>
+  <text class="txt num" x="725" y="172">answer for n</text>
+  <text class="txt small muted" x="725" y="200">= combine(n, f(n-1))</text>
+
+  <path class="dash" d="M170 230 Q 470 270 470 250"/>
+  <text class="txt small muted" x="300" y="270">progress: every call moves toward the base case</text>
+</svg>
