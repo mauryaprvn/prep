@@ -452,6 +452,8 @@ func combine(n, k int) [][]int {
 }
 ```
 
+![Combinations loop: picks, not-picks, and pruning](assets/recursive-patterns/combinations-loop.svg)
+
 **Where is "pick" and "not-pick" hiding in this loop form?** The subsets version had two explicit branches: one recursive call for *exclude*, one for *include*. The loop version folds those two branches together, but they are still there — just rewritten:
 
 ```text
