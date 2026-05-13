@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="title desc">
+  <title id="title">Pass-down vs return-up information flow</title>
+  <desc id="desc">Information can be threaded down as arguments or returned up as a result.</desc>
+  <defs>
+    <marker id="ar3" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <marker id="ar4" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c47b24"/>
+    </marker>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .node{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4}
+      .nodeHot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.8}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:13px}
+      .num{font-size:14px;font-weight:700}
+      .edge{stroke:#8fa4b8;stroke-width:1.4;fill:none}
+      .down{stroke:#3b7dbd;stroke-width:2;fill:none;marker-end:url(#ar3)}
+      .up{stroke:#c47b24;stroke-width:2;fill:none;marker-end:url(#ar4)}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="360"/>
+
+  <rect class="panel" x="30" y="30" width="440" height="300"/>
+  <text class="txt label" x="60" y="62">Pass-down (parent → child)</text>
+  <text class="txt small muted" x="60" y="82">Accumulator passed as an argument: target, path, depth, bounds.</text>
+
+  <circle class="nodeHot" cx="250" cy="130" r="22"/><text class="txt num" x="243" y="135">R</text>
+  <circle class="node" cx="160" cy="220" r="20"/><text class="txt num" x="153" y="225">A</text>
+  <circle class="node" cx="340" cy="220" r="20"/><text class="txt num" x="333" y="225">B</text>
+  <circle class="node" cx="110" cy="295" r="18"/><text class="txt num" x="103" y="299">C</text>
+  <circle class="node" cx="210" cy="295" r="18"/><text class="txt num" x="203" y="299">D</text>
+  <line class="edge" x1="250" y1="152" x2="160" y2="200"/>
+  <line class="edge" x1="250" y1="152" x2="340" y2="200"/>
+  <line class="edge" x1="160" y1="240" x2="110" y2="278"/>
+  <line class="edge" x1="160" y1="240" x2="210" y2="278"/>
+
+  <path class="down" d="M242 152 L 168 200"/>
+  <path class="down" d="M258 152 L 332 200"/>
+  <path class="down" d="M152 240 L 116 278"/>
+  <path class="down" d="M168 240 L 204 278"/>
+  <text class="txt small muted" x="60" y="270">e.g. path sum: target − node.val flows down.</text>
+
+  <rect class="panel" x="490" y="30" width="440" height="300"/>
+  <text class="txt label" x="520" y="62">Return-up (child → parent)</text>
+  <text class="txt small muted" x="520" y="82">Subtree summary returned: height, count, best path, sum.</text>
+
+  <circle class="nodeHot" cx="710" cy="130" r="22"/><text class="txt num" x="703" y="135">R</text>
+  <circle class="node" cx="620" cy="220" r="20"/><text class="txt num" x="613" y="225">A</text>
+  <circle class="node" cx="800" cy="220" r="20"/><text class="txt num" x="793" y="225">B</text>
+  <circle class="node" cx="570" cy="295" r="18"/><text class="txt num" x="563" y="299">C</text>
+  <circle class="node" cx="670" cy="295" r="18"/><text class="txt num" x="663" y="299">D</text>
+  <line class="edge" x1="710" y1="152" x2="620" y2="200"/>
+  <line class="edge" x1="710" y1="152" x2="800" y2="200"/>
+  <line class="edge" x1="620" y1="240" x2="570" y2="278"/>
+  <line class="edge" x1="620" y1="240" x2="670" y2="278"/>
+
+  <path class="up" d="M580 278 L 616 240"/>
+  <path class="up" d="M664 278 L 624 240"/>
+  <path class="up" d="M624 200 L 700 152"/>
+  <path class="up" d="M796 200 L 720 152"/>
+  <text class="txt small muted" x="520" y="270">e.g. max depth: each subtree returns its height.</text>
+</svg>

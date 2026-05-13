@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="title desc">
+  <title id="title">Pick / not-pick recursion for subset sum</title>
+  <desc id="desc">At each index, two branches: include nums[i] (subtract from target) or skip.</desc>
+  <defs>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .node{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.4}
+      .nodeOk{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8}
+      .nodeFail{fill:#f3eee3;stroke:#a8a092;stroke-width:1.4;stroke-dasharray:4 4}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:12px}
+      .tag{font-size:11px;font-weight:700;fill:#3b5b7d}
+      .num{font-size:13px;font-weight:700}
+      .edge{stroke:#8fa4b8;stroke-width:1.4;fill:none}
+      .edgePick{stroke:#3b7dbd;stroke-width:1.8;fill:none}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="360"/>
+  <rect class="panel" x="30" y="30" width="900" height="300"/>
+  <text class="txt label" x="60" y="62">Subset sum: can [3, 2, 5] sum to 5?  state = (i, target)</text>
+  <text class="txt small muted" x="60" y="82">Left = skip · Right = pick (target shrinks by nums[i])</text>
+
+  <text class="txt tag" x="60" y="118">i=0  target=5</text>
+  <text class="txt tag" x="60" y="188">i=1</text>
+  <text class="txt tag" x="60" y="258">i=2</text>
+
+  <line class="edge"     x1="480" y1="120" x2="280" y2="180"/>
+  <line class="edgePick" x1="480" y1="120" x2="680" y2="180"/>
+  <line class="edge"     x1="280" y1="200" x2="180" y2="250"/>
+  <line class="edgePick" x1="280" y1="200" x2="380" y2="250"/>
+  <line class="edge"     x1="680" y1="200" x2="580" y2="250"/>
+  <line class="edgePick" x1="680" y1="200" x2="780" y2="250"/>
+
+  <circle class="node"   cx="480" cy="115" r="22"/><text class="txt num" x="466" y="119">5</text>
+  <circle class="node"   cx="280" cy="195" r="20"/><text class="txt num" x="270" y="199">5</text>
+  <circle class="node"   cx="680" cy="195" r="20"/><text class="txt num" x="670" y="199">2</text>
+
+  <circle class="node"   cx="180" cy="265" r="20"/><text class="txt num" x="170" y="269">5</text>
+  <circle class="node"   cx="380" cy="265" r="20"/><text class="txt num" x="370" y="269">3</text>
+  <circle class="node"   cx="580" cy="265" r="20"/><text class="txt num" x="570" y="269">2</text>
+  <circle class="nodeOk" cx="780" cy="265" r="20"/><text class="txt num" x="772" y="269">0!</text>
+
+  <text class="txt small muted" x="60" y="318">Hit target=0 → true. The exponential tree is collapsed by memoizing on (i, target).</text>
+</svg>

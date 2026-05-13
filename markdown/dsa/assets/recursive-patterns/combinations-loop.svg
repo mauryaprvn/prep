@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560" role="img" aria-labelledby="title desc">
+  <title id="title">Combinations loop: picks, not-picks, and the pruning bound</title>
+  <desc id="desc">Inside dfs(start, cur), each loop iteration commits one pick; iterations the loop walks past at this depth are not-picks; indexes beyond n - (k - |cur|) + 1 are pruned because too few elements remain.</desc>
+  <defs>
+    <marker id="car" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .cell{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:6}
+      .cellFixed{fill:#fff1dc;stroke:#c47b24;stroke-width:1.6;rx:6}
+      .cellPick{fill:#d9ebff;stroke:#3b7dbd;stroke-width:2.2;rx:6}
+      .cellSkip{fill:#f3eee3;stroke:#a8a092;stroke-width:1.2;rx:6}
+      .cellPrune{fill:#f5e6e0;stroke:#b87a64;stroke-width:1.2;stroke-dasharray:5 4;rx:6}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .grey{fill:#a8a092}
+      .red{fill:#b87a64}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:13px}
+      .tag{font-size:12px;font-weight:700;fill:#3b5b7d}
+      .tagOrange{font-size:12px;font-weight:700;fill:#c47b24}
+      .tagGrey{font-size:12px;font-weight:700;fill:#a8a092}
+      .tagRed{font-size:12px;font-weight:700;fill:#b87a64}
+      .num{font-size:17px;font-weight:720}
+      .arrow{stroke:#3b5b7d;stroke-width:1.8;fill:none;marker-end:url(#car)}
+      .brace{stroke:#8fa4b8;stroke-width:1.4;fill:none}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="560"/>
+
+  <!-- Top panel: pruning bound -->
+  <rect class="panel" x="30" y="30" width="900" height="190"/>
+  <text class="txt label" x="60" y="62">Inside dfs(start=2, cur=[1]) for n=6, k=3</text>
+  <text class="txt small muted" x="60" y="82">Pruning bound: i ≤ n − (k − |cur|) + 1 = 6 − (3 − 1) + 1 = 5</text>
+
+  <g transform="translate(180,110)">
+    <rect class="cellFixed" x="0"   y="0" width="64" height="56"/>
+    <text class="txt num"   x="27"  y="36">1</text>
+    <text class="txt tagOrange" x="14" y="78">already</text>
+    <text class="txt tagOrange" x="20" y="94">in cur</text>
+
+    <rect class="cellPick" x="80"  y="0" width="64" height="56"/>
+    <text class="txt num"  x="107" y="36">2</text>
+    <text class="txt tag"  x="86"  y="78">start</text>
+    <text class="txt tag"  x="80"  y="94">(loop i)</text>
+
+    <rect class="cell" x="160" y="0" width="64" height="56"/>
+    <text class="txt num" x="187" y="36">3</text>
+    <text class="txt tag" x="166" y="78">candidate</text>
+
+    <rect class="cell" x="240" y="0" width="64" height="56"/>
+    <text class="txt num" x="267" y="36">4</text>
+    <text class="txt tag" x="246" y="78">candidate</text>
+
+    <rect class="cell" x="320" y="0" width="64" height="56"/>
+    <text class="txt num" x="347" y="36">5</text>
+    <text class="txt tag" x="324" y="78">candidate</text>
+
+    <rect class="cellPrune" x="400" y="0" width="64" height="56"/>
+    <text class="txt num red" x="427" y="36">6</text>
+    <text class="txt tagRed" x="408" y="78">pruned</text>
+    <text class="txt tagRed" x="403" y="94">(too few)</text>
+
+    <!-- brace under loop range -->
+    <path class="brace" d="M80 130 L 80 142 L 384 142 L 384 130"/>
+    <text class="txt small muted" x="150" y="160">loop iterates i = 2, 3, 4, 5 (each iteration = one pick)</text>
+
+    <!-- annotation arrow to pruned cell -->
+    <text class="txt tagRed" x="490" y="20">remaining = n − i + 1 = 1</text>
+    <text class="txt tagRed" x="490" y="38">needed   = k − |cur| = 2</text>
+    <text class="txt tagRed" x="490" y="56">1 &lt; 2 → cannot complete</text>
+  </g>
+
+  <!-- Bottom panel: loop unrolled into picks -->
+  <rect class="panel" x="30" y="240" width="900" height="300"/>
+  <text class="txt label" x="60" y="272">Each loop iteration = one pick; siblings to the left are not-picks at this depth</text>
+  <text class="txt small muted" x="60" y="292">After the recursive call returns, the pop (unchoose) restores cur for the next iteration.</text>
+
+  <!-- Iteration 1: i=2 -->
+  <g transform="translate(60,315)">
+    <text class="txt tag" x="0" y="14">iter 1 · i = 2 · PICK 2</text>
+    <rect class="cellFixed" x="120" y="0"  width="44" height="38"/><text class="txt num" x="138" y="26">1</text>
+    <rect class="cellPick"  x="166" y="0"  width="44" height="38"/><text class="txt num" x="184" y="26">2</text>
+    <rect class="cell"      x="212" y="0"  width="44" height="38"/><text class="txt num" x="230" y="26">3</text>
+    <rect class="cell"      x="258" y="0"  width="44" height="38"/><text class="txt num" x="276" y="26">4</text>
+    <rect class="cell"      x="304" y="0"  width="44" height="38"/><text class="txt num" x="322" y="26">5</text>
+    <rect class="cellPrune" x="350" y="0"  width="44" height="38"/><text class="txt num red" x="368" y="26">6</text>
+    <path class="arrow" d="M410 18 L 520 18"/>
+    <text class="txt small" x="540" y="22">cur=[1,2] → dfs(start=3)</text>
+    <text class="txt tagGrey" x="540" y="6">(no not-picks yet at this depth)</text>
+  </g>
+
+  <!-- Iteration 2: i=3 -->
+  <g transform="translate(60,370)">
+    <text class="txt tag" x="0" y="14">iter 2 · i = 3 · PICK 3</text>
+    <rect class="cellFixed" x="120" y="0"  width="44" height="38"/><text class="txt num" x="138" y="26">1</text>
+    <rect class="cellSkip"  x="166" y="0"  width="44" height="38"/><text class="txt num grey" x="184" y="26">2</text>
+    <rect class="cellPick"  x="212" y="0"  width="44" height="38"/><text class="txt num" x="230" y="26">3</text>
+    <rect class="cell"      x="258" y="0"  width="44" height="38"/><text class="txt num" x="276" y="26">4</text>
+    <rect class="cell"      x="304" y="0"  width="44" height="38"/><text class="txt num" x="322" y="26">5</text>
+    <rect class="cellPrune" x="350" y="0"  width="44" height="38"/><text class="txt num red" x="368" y="26">6</text>
+    <path class="arrow" d="M410 18 L 520 18"/>
+    <text class="txt small" x="540" y="22">cur=[1,3] → dfs(start=4)</text>
+    <text class="txt tagGrey" x="540" y="6">2 is now a not-pick (skipped at this depth)</text>
+  </g>
+
+  <!-- Iteration 3: i=4 -->
+  <g transform="translate(60,425)">
+    <text class="txt tag" x="0" y="14">iter 3 · i = 4 · PICK 4</text>
+    <rect class="cellFixed" x="120" y="0"  width="44" height="38"/><text class="txt num" x="138" y="26">1</text>
+    <rect class="cellSkip"  x="166" y="0"  width="44" height="38"/><text class="txt num grey" x="184" y="26">2</text>
+    <rect class="cellSkip"  x="212" y="0"  width="44" height="38"/><text class="txt num grey" x="230" y="26">3</text>
+    <rect class="cellPick"  x="258" y="0"  width="44" height="38"/><text class="txt num" x="276" y="26">4</text>
+    <rect class="cell"      x="304" y="0"  width="44" height="38"/><text class="txt num" x="322" y="26">5</text>
+    <rect class="cellPrune" x="350" y="0"  width="44" height="38"/><text class="txt num red" x="368" y="26">6</text>
+    <path class="arrow" d="M410 18 L 520 18"/>
+    <text class="txt small" x="540" y="22">cur=[1,4] → dfs(start=5)</text>
+    <text class="txt tagGrey" x="540" y="6">2 and 3 are not-picks at this depth</text>
+  </g>
+
+  <!-- Iteration 4: i=5 -->
+  <g transform="translate(60,480)">
+    <text class="txt tag" x="0" y="14">iter 4 · i = 5 · PICK 5</text>
+    <rect class="cellFixed" x="120" y="0"  width="44" height="38"/><text class="txt num" x="138" y="26">1</text>
+    <rect class="cellSkip"  x="166" y="0"  width="44" height="38"/><text class="txt num grey" x="184" y="26">2</text>
+    <rect class="cellSkip"  x="212" y="0"  width="44" height="38"/><text class="txt num grey" x="230" y="26">3</text>
+    <rect class="cellSkip"  x="258" y="0"  width="44" height="38"/><text class="txt num grey" x="276" y="26">4</text>
+    <rect class="cellPick"  x="304" y="0"  width="44" height="38"/><text class="txt num" x="322" y="26">5</text>
+    <rect class="cellPrune" x="350" y="0"  width="44" height="38"/><text class="txt num red" x="368" y="26">6</text>
+    <path class="arrow" d="M410 18 L 520 18"/>
+    <text class="txt small" x="540" y="22">cur=[1,5] → dfs(start=6)</text>
+    <text class="txt tagRed" x="540" y="6">loop never tries i=6 — pruned</text>
+  </g>
+</svg>

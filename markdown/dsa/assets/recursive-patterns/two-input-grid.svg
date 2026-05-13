@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-labelledby="title desc">
+  <title id="title">Two-input recursion as a 2-D state grid</title>
+  <desc id="desc">LCS state (i, j) depends on three neighbors: above, left, and upper-left.</desc>
+  <defs>
+    <marker id="tar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .cell{fill:#fff;stroke:#c7cbd2;stroke-width:1.2}
+      .cellHot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.8}
+      .cellDep{fill:#fff1dc;stroke:#c47b24;stroke-width:1.6}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:12px}
+      .num{font-size:14px;font-weight:700}
+      .tag{font-size:12px;font-weight:700;fill:#3b5b7d}
+      .arrow{stroke:#3b5b7d;stroke-width:1.6;fill:none;marker-end:url(#tar)}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="400"/>
+  <rect class="panel" x="30" y="30" width="900" height="340"/>
+  <text class="txt label" x="60" y="62">LCS state (i, j) depends on (i-1, j), (i, j-1), (i-1, j-1)</text>
+  <text class="txt small muted" x="60" y="82">s = "ABCB"  ·  t = "BDCA"</text>
+
+  <g transform="translate(120,110)">
+    <text class="txt tag" x="20"  y="0">∅</text>
+    <text class="txt tag" x="70"  y="0">B</text>
+    <text class="txt tag" x="120" y="0">D</text>
+    <text class="txt tag" x="170" y="0">C</text>
+    <text class="txt tag" x="220" y="0">A</text>
+
+    <text class="txt tag" x="-40" y="34">∅</text>
+    <text class="txt tag" x="-40" y="84">A</text>
+    <text class="txt tag" x="-40" y="134">B</text>
+    <text class="txt tag" x="-40" y="184">C</text>
+    <text class="txt tag" x="-40" y="234">B</text>
+
+    <g>
+      <rect class="cell" x="0"   y="10" width="44" height="44"/>
+      <rect class="cell" x="50"  y="10" width="44" height="44"/>
+      <rect class="cell" x="100" y="10" width="44" height="44"/>
+      <rect class="cell" x="150" y="10" width="44" height="44"/>
+      <rect class="cell" x="200" y="10" width="44" height="44"/>
+
+      <rect class="cell" x="0"   y="60" width="44" height="44"/>
+      <rect class="cell" x="50"  y="60" width="44" height="44"/>
+      <rect class="cell" x="100" y="60" width="44" height="44"/>
+      <rect class="cell" x="150" y="60" width="44" height="44"/>
+      <rect class="cell" x="200" y="60" width="44" height="44"/>
+
+      <rect class="cell" x="0"   y="110" width="44" height="44"/>
+      <rect class="cellDep" x="50"  y="110" width="44" height="44"/>
+      <rect class="cellDep" x="100" y="110" width="44" height="44"/>
+      <rect class="cell" x="150" y="110" width="44" height="44"/>
+      <rect class="cell" x="200" y="110" width="44" height="44"/>
+
+      <rect class="cell" x="0"   y="160" width="44" height="44"/>
+      <rect class="cellDep" x="50"  y="160" width="44" height="44"/>
+      <rect class="cellHot" x="100" y="160" width="44" height="44"/>
+      <rect class="cell" x="150" y="160" width="44" height="44"/>
+      <rect class="cell" x="200" y="160" width="44" height="44"/>
+
+      <rect class="cell" x="0"   y="210" width="44" height="44"/>
+      <rect class="cell" x="50"  y="210" width="44" height="44"/>
+      <rect class="cell" x="100" y="210" width="44" height="44"/>
+      <rect class="cell" x="150" y="210" width="44" height="44"/>
+      <rect class="cell" x="200" y="210" width="44" height="44"/>
+    </g>
+
+    <text class="txt num" x="115" y="187">i,j</text>
+    <text class="txt num" x="64"  y="137">i-1, j-1</text>
+    <text class="txt num" x="115" y="137">i-1, j</text>
+    <text class="txt num" x="65"  y="187">i, j-1</text>
+
+    <path class="arrow" d="M94 130 L 108 158"/>
+    <path class="arrow" d="M122 130 L 122 158"/>
+    <path class="arrow" d="M94 180 L 108 180"/>
+  </g>
+
+  <g transform="translate(560,140)">
+    <text class="txt label" x="0" y="0">Recurrence</text>
+    <text class="txt small" x="0" y="36">if s[i-1] == t[j-1]:</text>
+    <text class="txt small" x="20" y="56">dp[i][j] = 1 + dp[i-1][j-1]</text>
+    <text class="txt small" x="0" y="86">else:</text>
+    <text class="txt small" x="20" y="106">dp[i][j] = max(dp[i-1][j], dp[i][j-1])</text>
+
+    <text class="txt small muted" x="0" y="150">Each cell depends only on the row above and the</text>
+    <text class="txt small muted" x="0" y="168">current row to the left — fill row by row, left to right.</text>
+
+    <text class="txt small muted" x="0" y="210">Memoized recursion explores the same dependencies,</text>
+    <text class="txt small muted" x="0" y="228">just in a different order (top-down vs bottom-up).</text>
+  </g>
+</svg>
