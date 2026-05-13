@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
+  <title id="title">Floyd's tortoise and hare: cycle detection and entry point</title>
+  <desc id="desc">A linked list with a tail that loops back. Slow moves one step per tick, fast moves two. Inside the cycle, fast gains one step on slow each tick, so they must meet.</desc>
+  <defs>
+    <marker id="arrow8" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      .title { font: 600 17px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .label { font: 600 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .node { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; }
+      .entry { fill: #fde68a; stroke: #f59e0b; stroke-width: 2; }
+      .meet  { fill: #dcfce7; stroke: #22c55e; stroke-width: 2; }
+      .slow  { fill: #bae6fd; stroke: #0ea5e9; stroke-width: 2; }
+      .hare  { fill: #fecaca; stroke: #ef4444; stroke-width: 2; }
+      .edge  { stroke: #334155; stroke-width: 1.6; marker-end: url(#arrow8); fill: none; }
+      .loop  { stroke: #334155; stroke-width: 1.6; marker-end: url(#arrow8); fill: none; stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+
+  <text x="32" y="30" class="title">Floyd's cycle: slow moves 1 step, fast moves 2 steps; meeting proves a cycle exists.</text>
+
+  <g transform="translate(48 90)">
+    <circle class="node" cx="30" cy="30" r="22"/>
+    <text class="label" x="22" y="36">A</text>
+    <circle class="node" cx="110" cy="30" r="22"/>
+    <text class="label" x="102" y="36">B</text>
+    <circle class="entry" cx="190" cy="30" r="22"/>
+    <text class="label" x="182" y="36">C</text>
+    <circle class="node" cx="290" cy="30" r="22"/>
+    <text class="label" x="282" y="36">D</text>
+    <circle class="meet" cx="390" cy="30" r="22"/>
+    <text class="label" x="382" y="36">E</text>
+    <circle class="node" cx="490" cy="30" r="22"/>
+    <text class="label" x="482" y="36">F</text>
+    <circle class="node" cx="440" cy="120" r="22"/>
+    <text class="label" x="432" y="126">G</text>
+    <circle class="node" cx="340" cy="120" r="22"/>
+    <text class="label" x="332" y="126">H</text>
+
+    <path class="edge" d="M52 30 L88 30"/>
+    <path class="edge" d="M132 30 L168 30"/>
+    <path class="edge" d="M212 30 L268 30"/>
+    <path class="edge" d="M312 30 L368 30"/>
+    <path class="edge" d="M412 30 L468 30"/>
+    <path class="edge" d="M482 50 L458 100"/>
+    <path class="edge" d="M418 124 L362 124"/>
+    <path class="loop" d="M318 120 Q 210 120 195 50"/>
+
+    <text class="small" x="160" y="78">cycle entry C</text>
+    <text class="small" x="360" y="78">slow and fast meet at E</text>
+  </g>
+
+  <g transform="translate(48 240)">
+    <text class="title" x="0" y="0">Math behind detectCycle</text>
+    <text class="small" x="0" y="22">Let L = head -&gt; entry, C = cycle length, k = entry -&gt; meeting point.</text>
+    <text class="small" x="0" y="42">slow walked L + k, fast walked 2(L + k) = L + k + nC, so L = nC - k.</text>
+    <text class="small" x="0" y="62">Reset slow to head and step both by 1: slow walks L, fast walks nC - k from</text>
+    <text class="small" x="0" y="82">the meeting point and lands on the entry. They meet at C.</text>
+  </g>
+
+  <g transform="translate(620 90)">
+    <rect x="0" y="0" width="300" height="130" rx="10" fill="#fff7ed" stroke="#f97316"/>
+    <text class="title" x="14" y="28">Why they must meet</text>
+    <text class="small" x="14" y="52">Once both are inside the cycle, fast</text>
+    <text class="small" x="14" y="72">gains exactly one step on slow per tick.</text>
+    <text class="small" x="14" y="92">The gap shrinks from at most C to 0,</text>
+    <text class="small" x="14" y="112">so they collide within C steps.</text>
+  </g>
+</svg>
