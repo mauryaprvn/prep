@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="500" viewBox="0 0 1080 500">
+  <title>Delete: unflag terminal, prune empty leaves on the way up</title>
+  <desc>Delete clears the terminal bit at the word's last node, then unwinds the recursion freeing any node with no children and no terminal.</desc>
+  <rect width="1080" height="500" fill="#ffffff"/>
+  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Delete: clear end bit, then prune nodes that became useless</text>
+  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">Dictionary {car, cards}. Deleting "cards" must keep "car" intact. Stop pruning at a terminal or at a fork.</text>
+
+  <rect x="36" y="102" width="500" height="368" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <rect x="556" y="102" width="488" height="368" rx="14" fill="#fef2f2" stroke="#fecaca" stroke-width="1.5"/>
+
+  <text x="62" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Before delete("cards")</text>
+  <text x="582" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">After delete("cards")</text>
+
+  <g>
+    <line x1="276" y1="180" x2="276" y2="236" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="276" y1="236" x2="276" y2="292" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="276" y1="292" x2="276" y2="348" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="276" y1="348" x2="276" y2="404" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="276" y1="404" x2="276" y2="450" stroke="#94a3b8" stroke-width="2"/>
+    <circle cx="276" cy="180" r="20" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+    <text x="276" y="186" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" fill="#0f172a">root</text>
+    <circle cx="276" cy="236" r="18" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+    <text x="276" y="241" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12">c</text>
+    <circle cx="276" cy="292" r="18" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+    <text x="276" y="297" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12">a</text>
+    <circle cx="276" cy="348" r="22" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+    <text x="276" y="354" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700">car*</text>
+    <circle cx="276" cy="404" r="18" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+    <text x="276" y="410" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="11">d</text>
+    <circle cx="276" cy="450" r="22" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+    <text x="276" y="456" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="10" font-weight="700">cards*</text>
+  </g>
+
+  <g>
+    <line x1="800" y1="180" x2="800" y2="236" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="800" y1="236" x2="800" y2="292" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="800" y1="292" x2="800" y2="348" stroke="#94a3b8" stroke-width="2"/>
+    <circle cx="800" cy="180" r="20" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+    <text x="800" y="186" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" fill="#0f172a">root</text>
+    <circle cx="800" cy="236" r="18" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+    <text x="800" y="241" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12">c</text>
+    <circle cx="800" cy="292" r="18" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+    <text x="800" y="297" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12">a</text>
+    <circle cx="800" cy="348" r="22" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+    <text x="800" y="354" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700">car*</text>
+
+    <g stroke="#dc2626" stroke-width="2.5" stroke-dasharray="6 4" fill="none">
+      <line x1="850" y1="392" x2="900" y2="408"/>
+      <line x1="850" y1="438" x2="900" y2="454"/>
+    </g>
+    <circle cx="870" cy="404" r="14" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+    <text x="870" y="409" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="10" fill="#991b1b">d</text>
+    <circle cx="900" cy="450" r="14" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+    <text x="900" y="455" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="9" fill="#991b1b">s*</text>
+    <text x="920" y="408" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="12" fill="#991b1b">freed</text>
+    <text x="920" y="454" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="12" fill="#991b1b">freed</text>
+  </g>
+
+  <text x="586" y="178" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">The 's' node is a leaf with no kids -&gt; free.</text>
+  <text x="586" y="198" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">The 'd' node now has no kids and no end bit -&gt; free.</text>
+  <text x="586" y="218" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">The "car" node has end=true -&gt; stop pruning here.</text>
+</svg>
