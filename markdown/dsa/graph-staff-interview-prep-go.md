@@ -10,7 +10,7 @@ This note is intentionally not a list of named problems. The flow is:
 relation -> representation -> traversal skeleton -> variation -> named problems -> code
 ```
 
-Each section assumes the previous one. The shortest-path section reuses the BFS skeleton with a relaxation rule; the MST section reuses Dijkstra's frontier; the SCC section reuses DFS time-stamps. When you understand the spine, the named problems fall out one variation at a time.
+Each section assumes the previous one. The shortest-path section reuses the BFS skeleton with a relaxation rule; the MST section reuses Dijkstra's to-visit list; the SCC section reuses DFS time-stamps. When you understand the spine, the named problems fall out one variation at a time.
 
 ---
 
@@ -85,47 +85,49 @@ Storage decision is not cosmetic. It changes the algorithm's complexity directly
 
 ## 3. The Universal Traversal Skeleton
 
-Every graph traversal — BFS, DFS, Dijkstra, Prim, Bellman-Ford-via-queue, 0-1 BFS — is the same loop with a different container.
+Every graph traversal — BFS, DFS, Dijkstra, Prim, Bellman-Ford-via-queue, 0-1 BFS — is the same loop with two structures: a *seen* set so we don't loop forever, and a *to-visit list* of vertices we have discovered but not yet processed.
+
+> Textbooks call the to-visit list the **frontier**. It's the same thing: the boundary between "already explored" and "not yet touched". We'll use "to-visit list" in this note because it makes the next decision obvious — *in what order do we pop the next item?*
 
 ```text
-visited := {source}
-frontier := { source }
-while frontier is not empty:
-    u := pop one element from frontier
+seen      := { source }
+to-visit  := [ source ]
+while to-visit is not empty:
+    u := pop one vertex from to-visit
     for each neighbor v of u:
-        if v not visited (or improves via relaxation):
-            mark v visited / update distance
-            push v into frontier
+        if v not seen (or we found a better path to v):
+            mark v seen / update dist[v]
+            add v to to-visit
 ```
 
-![The traversal skeleton: visited set + frontier](assets/graph-staff-interview-prep-go/traversal-skeleton.svg)
+![The traversal skeleton: seen set + to-visit list](assets/graph-staff-interview-prep-go/traversal-skeleton.svg)
 
-What changes between algorithms is exactly two things:
+What changes between algorithms is exactly two things: **which end of the to-visit list we pop from**, and **what counts as "a better path"**.
 
-| Algorithm | Frontier container | "Improves" rule |
-| --- | --- | --- |
-| BFS | FIFO queue | first visit wins (unweighted distance) |
-| DFS | LIFO stack / recursion | first visit wins, but reach deepest first |
-| Dijkstra | min-heap by distance | `dist[u] + w(u,v) < dist[v]` |
-| 0-1 BFS | deque (front for 0, back for 1) | same as Dijkstra, weights ∈ {0, 1} |
-| Bellman-Ford | edge list, scanned V-1 times | same relaxation, no frontier ordering |
-| Prim's MST | min-heap by edge weight | `w(u,v) < bestEdgeInto[v]` |
+| Algorithm | To-visit list shape | Pop rule | "Better path" rule |
+| --- | --- | --- | --- |
+| BFS | FIFO queue | oldest first | first visit wins (unweighted distance) |
+| DFS | LIFO stack / recursion | newest first | first visit wins, but reach deepest first |
+| Dijkstra | min-heap by `dist[v]` | smallest known distance first | `dist[u] + w(u,v) < dist[v]` |
+| 0-1 BFS | deque, 0-weight pushes to front, 1-weight to back | front first | same as Dijkstra, weights ∈ {0, 1} |
+| Bellman-Ford | edge list, scanned V−1 times | no ordering — relax everything every round | same relaxation, no list ordering |
+| Prim's MST | min-heap by edge weight | cheapest border edge first | `w(u,v) < bestEdgeInto[v]` |
 
-The variation dimension is *frontier order*. Swap the container, you get a new algorithm. This is the spine of the rest of the note.
+The variation dimension is *what does the to-visit list hand you next*. Swap the container, you get a new algorithm. This is the spine of the rest of the note.
 
 ```go
-// Skeleton: the only thing that changes is `frontier` and the `improves` check.
+// Skeleton: the only thing that changes is `toVisit` and the `better` check.
 func traverse(g [][]Edge, src int) {
-	visited := make([]bool, len(g))
-	visited[src] = true
-	frontier := []int{src}
-	for len(frontier) > 0 {
-		u := frontier[0]
-		frontier = frontier[1:] // queue -> BFS; replace with stack pop -> DFS
+	seen := make([]bool, len(g))
+	seen[src] = true
+	toVisit := []int{src}
+	for len(toVisit) > 0 {
+		u := toVisit[0]
+		toVisit = toVisit[1:] // pop oldest -> BFS; pop newest -> DFS; pop smallest dist -> Dijkstra
 		for _, e := range g[u] {
-			if !visited[e.To] {
-				visited[e.To] = true
-				frontier = append(frontier, e.To)
+			if !seen[e.To] {
+				seen[e.To] = true
+				toVisit = append(toVisit, e.To)
 			}
 		}
 	}
@@ -169,11 +171,19 @@ The next four subsections are *one-dimensional changes* to this loop.
 
 ### 4.1 Variation: Multi-Source BFS
 
-**What we tweak:** the initial frontier contents. Instead of one source at distance 0, push *all* zero-distance vertices before the main loop.
+**The problem shape.** "For every cell in this grid, find the distance to its *nearest* source — where source can be any of many cells." LC 542 (every `1` finds the nearest `0`), LC 994 (every fresh orange finds the nearest rotten one), LC 1162 (every water cell finds the farthest nearest-land).
+
+**The naive idea, and why it loses.** Run a single-source BFS from each source, take the minimum. With `S` sources and `N` cells that costs `O(S · N)`. For LC 542 on a 500×500 grid with half the cells as sources, that is 30B operations.
+
+**What we tweak:** the *initial* contents of the to-visit list. Instead of one source pushed at distance 0, push *every* source at distance 0 before the loop begins.
 
 ![Multi-source BFS: all sources start at distance zero](assets/graph-staff-interview-prep-go/multi-source-bfs.svg)
 
-This works because the BFS invariant only requires "everything in the queue has the smallest known distance." With multiple sources at distance 0, the wavefront simply has multiple origins.
+**Why this is one BFS and not many.** Look back at the BFS correctness condition: "when we pop `u`, `dist[u]` is final." The only thing the proof actually needs is that *every vertex currently in the to-visit list has the smallest known distance*. With one source that bootstraps trivially. With many sources all seeded at 0, the same condition is true on day zero — the to-visit list contains a bag of dist-0 vertices, then expands outward as one combined wave. Every cell is reached by *the closest source's* wave because the closest source's wave gets there first.
+
+Think of it as `S` ripples expanding through the same pond. They run in lockstep at one cell per second. Every cell records the first ripple that touches it — which is, by definition, the ripple from its nearest source. Total work: `O(N)`, not `O(S · N)`.
+
+**Implementation subtlety.** Seed every source at dist 0 *before* the loop, not as you discover them. If you push the second source while processing the first, it goes in at distance 1, not 0, and the answer is wrong for cells closer to the second source.
 
 **Problem family**
 
@@ -196,9 +206,36 @@ for r := 0; r < rows; r++ {
 
 ### 4.2 Variation: BFS On An Implicit Graph
 
-**What we tweak:** how we enumerate neighbors. Instead of `adj[u]`, we compute `next(u)` from problem structure.
+**The problem shape.** "Transform string A into string B in fewest one-letter mutations, where every intermediate string must be in a given dictionary" (LC 127 Word Ladder). The graph is enormous — for length-5 words there could be `26^5 ≈ 12M` vertices — and the problem hands you a wordlist of maybe 5,000 words. Building an adjacency list by comparing every pair of words is `O(W² · L)`. There has to be a better way.
 
-In *Word Ladder* the neighbors of `"hit"` are all words obtained by changing exactly one letter and that exist in the wordlist. We do not store edges; we generate them.
+**What we tweak:** how we enumerate neighbors. Instead of looking up `adj[u]` in a stored table, we *compute* `next(u)` on demand from the structure of the problem itself. The graph never exists in memory; we materialize one vertex's edges only when we pop that vertex.
+
+**How `next(u)` actually works for Word Ladder.** For each position `i` in the word `u`, replace `u[i]` with every other letter `c ≠ u[i]` and check the dictionary. Each surviving string is a neighbor. The cost is `O(L · 26)` per word — independent of dictionary size.
+
+![next(u) for Word Ladder: try every letter at every position](assets/graph-staff-interview-prep-go/implicit-next.svg)
+
+```text
+u = "hit"
+position 0:  *it → ait, bit, cit, dit, ..., zit  → keep those in dict → {bit, hit→skip}
+position 1:  h*t → hat, hbt, hct, hdt, ..., hzt → keep those in dict → {hat, hot, hut}
+position 2:  hi* → hia, hib, hic, ...,         hiz → keep those in dict → {him? his?}
+```
+
+The same idea generalizes:
+
+- **Open the Lock (LC 752)** — `next("0000")` turns each of the 4 wheels ±1, producing 8 neighbors. Dead-ends are just dictionary words we refuse to visit.
+- **Sliding Puzzle (LC 773)** — `next(board)` swaps the blank with each of its 2–4 orthogonal neighbors. Encode the 2×3 board as a 6-character string so the seen-set is hashable.
+- **Snakes and Ladders (LC 909)** — `next(square)` is `square+1 … square+6`, then redirect through any snake or ladder. The dice is your edge generator.
+
+**The deeper trick: pattern buckets.** For Word Ladder specifically, `O(W · L · 26)` is fine but a tighter `O(W · L)` solution pre-buckets every word under each "wildcard pattern" it matches. `"hot"` belongs to patterns `*ot`, `h*t`, `ho*`. Then `next("hot")` is the union of those three buckets minus `"hot"` itself. The same bucket lookup is also what makes bidirectional BFS (§4.4) on Word Ladder fast.
+
+```text
+bucket "h*t" : { hat, hbt? no, hit, hot, hut }
+bucket "*ot" : { bot? no, cot? no, dot, got? no, hot, lot, not? no, pot, rot, sot? no, tot? no }
+bucket "ho*" : { hoe? no, hop, hot, how? }
+```
+
+Now back to the original framing: **we don't store edges, we generate them**. The cost of materializing a vertex's edges is the cost of one neighbor-generation call. We pay only for the part of the graph we actually explore.
 
 ```go
 // LC 127: Word Ladder. Vertex = word, edge = one-letter mutation.
@@ -254,14 +291,36 @@ Notice the layer-by-layer drain (the `q[:0]` reuse). When you want to know which
 
 ### 4.3 Variation: 0-1 BFS
 
-**What we tweak:** the frontier container, when weights are restricted to `{0, 1}`.
+**The problem shape.** A weighted graph where every edge weight is `0` or `1`. The natural examples: a grid where moving in the "current direction" is free but turning costs 1 (LC 1368), or where empty cells cost 0 to enter and obstacles cost 1 to clear (LC 2290). Dijkstra solves it in `O((V+E) log V)`. We can do `O(V+E)` because the weight set is so small.
 
-A 0-weight edge does not advance the wavefront. If we used a normal BFS queue, the 0-edge neighbor would be visited *after* other queue contents at the same distance, possibly with a suboptimal distance assigned. The fix is a deque:
+**Why a normal BFS queue is wrong.** BFS's correctness rests on one rule: *when we pop `u`, `dist[u]` is final*. That rule survives only if the to-visit list always hands us vertices in non-decreasing distance order. With weights `{0, 1}` it can fail. Trace this graph:
 
-- weight 0 edge -> push to *front* (same layer)
-- weight 1 edge -> push to *back* (next layer)
+```text
+       0
+   s ─────► a
+   │        │
+ 1 │        │ 0
+   ▼        ▼
+   b ─────► c
+       1
+```
 
-![0-1 BFS: deque preserves the distance-monotone dequeue order](assets/graph-staff-interview-prep-go/01-bfs-deque.svg)
+Push `s` (dist 0). Process `s`, push `a` with dist 0 to the back, push `b` with dist 1 to the back. Queue: `[a, b]`. Pop `a` (dist 0) ✓. From `a` we relax edge `a→c` (weight 0); set `dist[c] = 0`, push `c`. Queue: `[b, c]`. Pop `b` (dist 1). We were about to pop `c` (dist 0) *after* `b` (dist 1) — the queue is no longer distance-monotone. If `b` had any outgoing edge to a vertex we have not yet relaxed, the algorithm would compute a stale distance from `b` before seeing `c`'s shorter route.
+
+The deeper failure: a normal BFS marks a vertex "seen" on first push. With 0-edges, the *first* push of `v` is not necessarily its best distance. To fix it we either (a) allow re-visits — which is Dijkstra — or (b) reorder the to-visit list so the rule "smallest distance first" holds again. Option (b) is 0-1 BFS.
+
+**The deque rule.** Use a double-ended queue. When relaxing edge `(u, v, w)` and the new distance is better:
+
+- weight `0` → push `v` to the **front** of the deque
+- weight `1` → push `v` to the **back** of the deque
+
+![0-1 BFS: deque preserves the distance-monotone pop order](assets/graph-staff-interview-prep-go/01-bfs-deque.svg)
+
+**Why it works.** The invariant we maintain is: the deque always contains entries whose distances differ by at most 1, with the smaller distance at the front. A 0-edge from `u` produces a neighbor at the same distance as `u` — it belongs in the same "layer" as `u`, so we put it at the front so it's processed next. A 1-edge produces a neighbor at distance `dist[u] + 1` — it belongs in the next layer, so we put it at the back. At every step, the front of the deque has the minimum currently-known distance. That is exactly what Dijkstra's priority queue does — but the deque does it in `O(1)` per operation instead of `O(log V)`.
+
+**Tracing the fix on the same graph.** Push `s` (dist 0) at the back. Pop `s`. Edge `s→a` is weight 0 → push `a` to *front*; edge `s→b` is weight 1 → push `b` to *back*. Deque: `[a, b]`. Pop `a` (dist 0). Edge `a→c` weight 0 → push `c` to *front*. Deque: `[c, b]`. Now `c` (dist 0) is processed *before* `b` (dist 1) — distance-monotone restored.
+
+**Caveat: lazy popping.** Because we may push the same vertex twice (once via a longer 1-edge route, once via a shorter 0-edge route), the deque can contain stale entries. The standard fix is to skip a popped entry whose stored distance is worse than the current `dist[v]`. The Go code below uses the simpler "tighten on push" version, which works because the deque order guarantees we relax through `v` only when we first pop it.
 
 ```go
 // 0-1 BFS on weights in {0,1}.
@@ -302,21 +361,42 @@ func zeroOneBFS(adj [][]Edge, src, n int) []int {
 
 ### 4.4 Variation: Bidirectional BFS
 
-**What we tweak:** the source set. Run BFS from *both* endpoints and stop when the frontiers collide. For a uniform branching factor `b` and shortest path length `d`, single-source BFS is `O(b^d)`, bidirectional is `O(2 · b^(d/2))`.
+**The problem shape.** Same as plain BFS — shortest unweighted path from `s` to `t` — but the branching factor is large and we know *both* endpoints up front.
 
-The implementation invariant: at each step, always expand the smaller frontier; check membership against the other frontier before generating neighbors.
+**The motivation, with arithmetic.** Each BFS layer explores `b` times as many vertices as the previous one. To reach depth `d` we touch `b^0 + b^1 + ... + b^d ≈ b^d` vertices. If instead two BFS waves grow from both ends and meet in the middle at depth `d/2`, the total work is `2 · b^(d/2)`. For Word Ladder with `b ≈ 50` (legal one-letter mutations) and `d = 10`, that's the difference between `10^17` and `2 · 10^8` — about a billion-fold speedup.
+
+**What we tweak:** run *two* BFSs simultaneously, one growing forward from `begin` and one growing backward from `end`. Stop the instant the two waves touch.
 
 ```text
-forward frontier  : {begin}
-backward frontier : {end}
+   begin ●─────────►◄─────────● end
+         |  forward |backward |
+         |   wave   |   wave  |
+                 collision
+                 = answer
+```
+
+**Why "expand the smaller side."** The two waves are roughly the same size at start and grow at rate `b` per step. If one side ever becomes smaller (e.g., the graph is denser on one side), expanding that side is cheaper per step. Always picking the smaller side keeps the work balanced and is the standard trick that makes bidirectional consistently faster, not just sometimes.
+
+**The collision test.** When we generate neighbor `v` of `u` on the forward side, we check `v ∈ backwardSeen`. If yes, the path `begin → ... → u → v → ... → end` has length `dist_fwd[u] + 1 + dist_back[v]`, and *that* is the shortest path. We don't need to keep going on either side.
+
+```text
+forwardSeen  := {begin: 0}
+backwardSeen := {end:   0}
+forward      := {begin}
+backward     := {end}
 loop:
-  swap so forward is the smaller side
+  swap so `forward` is the smaller side
+  next := {}
   for each u in forward:
     for each neighbor v of u:
-      if v in backward: return dist
-      add v to nextForward
-  forward = nextForward
+      if v in backwardSeen: return forwardSeen[u] + 1 + backwardSeen[v]
+      if v not in forwardSeen:
+        forwardSeen[v] = forwardSeen[u] + 1
+        next.add(v)
+  forward = next
 ```
+
+**Subtle correctness point.** The first time the waves touch is *not* necessarily the optimum — they could meet at a non-shortest collision if you check too eagerly. The safe rule is: at the start of expanding a layer, check whether *any* current forward vertex is already in `backwardSeen`. That gives you the shortest meet, and it is the simplest invariant to defend on a whiteboard.
 
 **Problem family**
 
@@ -528,7 +608,20 @@ The two algorithms are duals:
 
 ### 5.4 DFS Variation: Connected Components
 
-**Invariant:** an outer loop starts a DFS from every unvisited vertex. The number of times the outer loop kicks off a DFS equals the number of connected components.
+**The problem shape.** "How many separate islands of land are there?" "How many friend groups exist?" "How many independent network clusters?" The shared structure: partition the vertices into equivalence classes under reachability.
+
+**What we tweak:** the *outer loop*. The DFS recursion itself doesn't change — what changes is that we don't start at one source. We try every vertex as a potential source, but a DFS only kicks off if that vertex hasn't already been swept up by an earlier DFS.
+
+**Why each kickoff is exactly one component.** A single DFS from vertex `v` visits every vertex reachable from `v` — by definition, `v`'s entire connected component. So when the outer loop later reaches another unvisited vertex `u`, that `u` *must* be in a different component (else the previous DFS would have already visited it). The count of outer-loop kickoffs is the count of components.
+
+**Variation: accumulate while you traverse.** Counting components is just one thing the outer loop can do. The same skeleton solves:
+
+- *number of islands* → count kickoffs
+- *max area of island* → return the size returned by each DFS, take max
+- *island perimeter* → at each cell, add 4 minus number of land neighbors
+- *paint a region* → flood-fill: write a new color while traversing
+
+The outer loop discovers *which* component you're in; the DFS body decides *what to do* inside one component.
 
 ```go
 func countComponents(adj [][]int, n int) int {
@@ -646,41 +739,46 @@ The lazy-deletion trick (`if it.Dist > dist[it.Node]: continue`) is what every s
 
 ### 6.2 Dijkstra Variation: Modified Cost Functions
 
-**What we tweak:** the relaxation expression.
+**The problem shape.** "Shortest path" is overloaded. Sometimes path cost is a sum (delay), sometimes a max (effort), sometimes a product (probability). Each interview asks a different combiner — but you keep the same algorithm.
 
-| Problem | Cost combiner | Comparator |
-| --- | --- | --- |
-| Network Delay Time | `dist[u] + w` | min |
-| Path With Minimum Effort | `max(dist[u], abs(h[u]-h[v]))` | min |
-| Path With Maximum Probability | `dist[u] * w` | max |
-| Cheapest Flights (K stops) | `dist[u] + w` but state is `(city, hops)` | min |
+**What we tweak:** the relaxation expression. Pop the smallest "cost so far"; for each outgoing edge, combine the popped cost with the edge weight using the problem's combiner; if that improves the neighbor, push it.
 
-The skeleton does not change. Only the formula does. This is the staff-level point — Dijkstra is not "the shortest-path algorithm," it is "the algorithm that settles vertices in monotone order of a non-decreasing cost function." Any cost function whose combiner preserves monotonicity (no negative steps, no decreasing steps) plugs in directly.
+| Problem | Cost combiner | Comparator | Why it still works |
+| --- | --- | --- | --- |
+| [LC 743 Network Delay Time](https://leetcode.com/problems/network-delay-time/) | `dist[u] + w` | min | sum of non-negatives is monotone non-decreasing |
+| [LC 1631 Path With Minimum Effort](https://leetcode.com/problems/path-with-minimum-effort/) | `max(dist[u], |h[u] − h[v]|)` | min | `max` never goes down as you extend a path |
+| [LC 1514 Path with Maximum Probability](https://leetcode.com/problems/path-with-maximum-probability/) | `dist[u] · w`, `w ∈ [0, 1]` | max | product of `[0,1]` values is monotone non-increasing — use a max-heap |
+| [LC 787 Cheapest Flights (K stops)](https://leetcode.com/problems/cheapest-flights-within-k-stops/) | `dist[u] + w`, state = `(city, hops)` | min | sum + state augmentation (see §6.3) |
 
-### 6.3 Dijkstra Variation: K-Shortest Paths / State Augmentation
+**The staff-level point.** Dijkstra is not "the shortest-path algorithm." It is *"the algorithm that settles vertices in monotone order of any non-decreasing cost combiner."* The proof that "popped cost is final" only uses one property: combining with an edge weight cannot make the cost smaller. Replace the combiner with anything that has that property (sum of non-negatives, max, multiplication by values ≤ 1) and the algorithm transfers without modification.
 
-**What we tweak:** the vertex itself. When a constraint cannot be expressed as a cost (e.g., "at most K stops", "must have collected key X"), bake it into the state.
+**The trap.** If the combiner can decrease (e.g., negative weights, or multiplication by values > 1), the proof breaks and Dijkstra is wrong. That is the line between Dijkstra and Bellman-Ford, and it is what an interviewer is testing when they hand you something that *looks* like Dijkstra. Ask: "can my cost ever go *down* as I extend the path?"
 
-```go
-// LC 787: Cheapest Flights Within K Stops.
-// Vertex = (city, hops_used). Edges go to (neighbor, hops_used+1).
-type State struct{ City, Hops, Cost int }
+**Worked example — Path With Minimum Effort.** Each cell has an elevation `h[r][c]`. The "effort" of a path is the maximum `|h[a] − h[b]|` along it. We want the path from top-left to bottom-right minimizing that maximum. Relax `(r, c) → (r', c')` with cost `max(dist[r][c], |h[r][c] − h[r'][c']|)`. A popped cell's value is the lowest achievable max-step to reach it; extending it can only keep that value or raise it. Dijkstra applies directly.
 
-func findCheapestPrice(n int, flights [][]int, src, dst, k int) int {
-	adj := make([][]Edge, n)
-	for _, f := range flights {
-		adj[f[0]] = append(adj[f[0]], Edge{To: f[1], Weight: f[2]})
-	}
-	// Min-heap by cost.
-	pq := &PQ{}
-	heap.Push(pq, &Item{Node: src, Dist: 0}) // overload Node as city*K + hops if you like
-	// For clarity, write it with a custom heap:
-	// ... (omitted; same pattern)
-	return -1
-}
+### 6.3 Dijkstra Variation: State Augmentation
+
+**The problem shape.** You face a shortest-path problem with a side constraint that does *not* go into the cost. Examples:
+
+- "At most K stops between source and destination." (LC 787)
+- "You must have collected key X before passing this door." (LC 864)
+- "You may eliminate at most W obstacles." (LC 1293)
+
+**The naive temptation.** Track the constraint as a cost — e.g., subtract some penalty per stop. This is almost always wrong: the constraint is not a price you can compare across paths, it's a *predicate* that splits valid from invalid.
+
+**What we tweak:** the vertex itself. Make the state a tuple `(node, hidden_dimension)`. The graph silently doubles, triples, or `k`-tuples in size, and Dijkstra runs unchanged on the bigger graph.
+
+```text
+LC 787  vertex = (city, hops_used)            ; edges add 1 to hops
+LC 864  vertex = (row, col, keysCollectedMask); pickup edge flips a key bit
+LC 1293 vertex = (row, col, obstaclesRemoved) ; through-wall edge adds 1
 ```
 
-The reason this is not Bellman-Ford-territory is that all flight costs are non-negative; we just have a non-trivial state.
+**Why "now it works."** Two visits to the same city via routes with different hops are *different* graph vertices. Dijkstra is allowed to give them different distances. The constraint "at most K hops" becomes "ignore neighbors whose hops dimension would exceed K." All you really did was lift the constraint into the graph itself.
+
+**Tradeoff.** The state space multiplies by the size of the hidden dimension. LC 864 has up to 6 keys → 64× more vertices. LC 1293 has at most `W+1` elimination states. As long as that factor is small, Dijkstra on the bigger graph is faster than any custom algorithm.
+
+**The boundary with Bellman-Ford.** State augmentation makes Dijkstra work when all edge weights remain non-negative — only the vertex grew. If the weights themselves could be negative, lifting into a bigger graph doesn't save you; you still need Bellman-Ford. For LC 787 (non-negative flight prices), state augmentation works fine. The cleaner alternative — Bellman-Ford for `K+1` rounds — is shown in §6.4.
 
 ### 6.4 Bellman-Ford: Relax Every Edge, V-1 Rounds
 
@@ -978,7 +1076,7 @@ Compare to Dijkstra: identical heap shape, *different* relaxation:
 + nd := e.Weight                  // Prim only compares the edge weight
 ```
 
-This is the variation. Both algorithms greedily extend a frontier in non-decreasing key order. The key changes meaning.
+This is the variation. Both algorithms greedily extend a to-visit list in non-decreasing key order. The key changes meaning.
 
 ### 8.3 When To Pick Each
 
@@ -1198,11 +1296,19 @@ This is a staff-level move. When you face a directed-graph problem with cycles, 
 
 ## 10. Bipartite And 2-Coloring
 
-**Invariant.** An undirected graph is bipartite iff it admits a 2-coloring where every edge connects different colors. Equivalently, it contains no odd cycle.
+**The problem shape.** Can the vertices be split into two groups so that every edge crosses the split? "Schedule people into A/B teams where dislikers must be apart." "Assign documents to two review queues where conflicting ones go to different queues." Many constraint-satisfaction problems reduce to this single yes/no question.
 
-The detection algorithm is BFS or DFS with an extra `color` array. Whenever you visit `v` from `u`, set `color[v] = 1 - color[u]`. If `v` was already colored and `color[v] == color[u]`, the graph is not bipartite.
+**The classical characterization.** An undirected graph is bipartite **iff it contains no odd-length cycle**. Take a moment with this — it is the entire reason 2-coloring works.
 
-![BFS coloring: alternating layers](assets/graph-staff-interview-prep-go/bipartite-coloring.svg)
+Suppose a coloring exists. Walk any cycle and alternate colors at each step. After traversing every edge you must end on the same color you started — that requires an even number of steps. So an odd cycle is incompatible with a 2-coloring. Conversely, if every cycle is even, you can DFS from any starting vertex, color it `0`, color every neighbor `1`, every grand-neighbor `0`, and consistency is guaranteed.
+
+**The algorithm — a BFS/DFS with one extra array.** Pick any uncolored vertex, color it `0`, BFS outward and flip colors at every edge. The conflict test is brutally simple: when you reach an already-colored neighbor, its color must be the *opposite* of yours. If it equals yours, you have just walked a closed odd-length cycle and the graph is not bipartite.
+
+![BFS coloring: alternating layers, and a same-color edge means odd cycle](assets/graph-staff-interview-prep-go/bipartite-coloring.svg)
+
+**Why one BFS per component.** A disconnected graph could be bipartite in one component and not in another. Wrap the BFS in an outer loop over uncolored vertices to handle every component.
+
+**The "two layers" mental model.** Visualize the BFS as building horizontal layers from the source. Even layers are color `0`; odd layers are color `1`. A bipartite graph has *no* edge that stays within a layer (a same-layer edge means two equidistant vertices are connected — i.e., an odd cycle through the source). The algorithm is literally asking: "is every edge a layer-crossing edge?"
 
 ```go
 func isBipartite(adj [][]int, n int) bool {
@@ -1233,7 +1339,12 @@ func isBipartite(adj [][]int, n int) bool {
 }
 ```
 
-**Variation: parity DSU.** When edges arrive online with the meaning "these two must be on different sides," union with a parity bit. If a union forces equal parity within a component, the graph is not bipartite.
+**Variation: parity DSU.** When the edges arrive *online* — one at a time, with the meaning "these two must be on different sides" — we can't run a single BFS. Instead, store each vertex's *parity to its DSU root* (0 or 1) along with the parent pointer. When a new edge `(a, b)` says "a and b are on different sides":
+
+- If `Find(a) != Find(b)`: union the two components and set the offset so that `parity(a) XOR parity(b) == 1`.
+- If `Find(a) == Find(b)`: they are already in the same component. Check that `parity(a) XOR parity(b) == 1`. If not, this edge contradicts the prior structure — the graph is not bipartite.
+
+Same algorithm, just amortized incrementally instead of in one sweep.
 
 **Problem family**
 
