@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="title desc">
+  <title id="title">Queue from two stacks</title>
+  <desc id="desc">Pushes go to in-stack; when out-stack is empty, drain in-stack into out-stack to flip order. Amortized O(1).</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .blue{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.6;rx:8}
+      .green{fill:#dff0e2;stroke:#3b9d56;stroke-width:1.6;rx:8}
+      .ghost{fill:#f4f1ea;stroke:#cdc7b8;stroke-width:1.2;stroke-dasharray:5 4;rx:8}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:13px}
+      .num{font-size:18px;font-weight:720}
+      .arrow{stroke:#3b5b7d;stroke-width:2;fill:none;marker-end:url(#arr)}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="360"/>
+
+  <text class="txt label" x="42" y="34">enqueue 1, 2, 3 → dequeue twice</text>
+
+  <rect class="panel" x="42" y="56" width="240" height="280"/>
+  <text class="txt small muted" x="76" y="82">in-stack (push side)</text>
+  <text class="txt small muted" x="76" y="100">after enqueue 1, 2, 3</text>
+  <rect class="blue" x="100" y="262" width="100" height="42"/>
+  <text class="txt num" x="146" y="290">1</text>
+  <rect class="blue" x="100" y="208" width="100" height="42"/>
+  <text class="txt num" x="146" y="236">2</text>
+  <rect class="blue" x="100" y="154" width="100" height="42"/>
+  <text class="txt num" x="146" y="182">3</text>
+  <text class="txt small muted" x="208" y="180">top</text>
+
+  <path class="arrow" d="M 296 200 L 360 200"/>
+  <text class="txt small" x="298" y="190">drain</text>
+  <text class="txt small muted" x="298" y="218">(only when</text>
+  <text class="txt small muted" x="298" y="236">out is empty)</text>
+
+  <rect class="panel" x="378" y="56" width="240" height="280"/>
+  <text class="txt small muted" x="412" y="82">out-stack (pop side)</text>
+  <text class="txt small muted" x="412" y="100">after drain: order flipped</text>
+  <rect class="green" x="436" y="262" width="100" height="42"/>
+  <text class="txt num" x="482" y="290">3</text>
+  <rect class="green" x="436" y="208" width="100" height="42"/>
+  <text class="txt num" x="482" y="236">2</text>
+  <rect class="green" x="436" y="154" width="100" height="42"/>
+  <text class="txt num" x="482" y="182">1</text>
+  <text class="txt small muted" x="544" y="180">top → 1</text>
+  <text class="txt small muted" x="412" y="320">pop returns 1 (FIFO)</text>
+
+  <path class="arrow" d="M 632 200 L 696 200"/>
+  <text class="txt small" x="634" y="190">pop again</text>
+
+  <rect class="panel" x="714" y="56" width="222" height="280"/>
+  <text class="txt small muted" x="734" y="82">subsequent pop O(1)</text>
+  <rect class="green" x="754" y="262" width="100" height="42"/>
+  <text class="txt num" x="800" y="290">3</text>
+  <rect class="green" x="754" y="208" width="100" height="42"/>
+  <text class="txt num" x="800" y="236">2</text>
+  <rect class="ghost" x="754" y="154" width="100" height="42"/>
+  <text class="txt num" x="800" y="182">1 ✗</text>
+  <text class="txt small muted" x="734" y="320">amortized: each item</text>
+  <text class="txt small muted" x="734" y="338">moves twice total</text>
+</svg>
