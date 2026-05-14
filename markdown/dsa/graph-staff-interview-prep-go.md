@@ -177,10 +177,10 @@ This works because the BFS invariant only requires "everything in the queue has 
 
 **Problem family**
 
-- LC 542: 01 Matrix (every `1` finds its nearest `0`)
-- LC 994: Rotting Oranges (multiple rotten cells at t=0)
-- LC 1162: As Far From Land As Possible
-- TakeUForward: nearest cell with `1` from every `0`
+- [LC 542 — 01 Matrix](https://leetcode.com/problems/01-matrix/): for each `1` find the distance to the nearest `0`. Seed every `0` at dist 0.
+- [LC 994 — Rotting Oranges](https://leetcode.com/problems/rotting-oranges/): minutes until every fresh orange rots; multiple rotten oranges are the t=0 sources.
+- [LC 1162 — As Far From Land As Possible](https://leetcode.com/problems/as-far-from-land-as-possible/): water cell whose nearest land is the farthest; sources are every land cell.
+- TakeUForward: nearest cell with `1` from every `0` — same multi-source pattern as LC 542.
 
 ```go
 // Multi-source: seed every source at dist 0.
@@ -247,10 +247,10 @@ Notice the layer-by-layer drain (the `q[:0]` reuse). When you want to know which
 
 **Problem family**
 
-- LC 127: Word Ladder
-- LC 752: Open the Lock (vertex = 4-digit state, edge = ±1 on a wheel)
-- LC 773: Sliding Puzzle (vertex = board permutation)
-- LC 909: Snakes and Ladders
+- [LC 127 — Word Ladder](https://leetcode.com/problems/word-ladder/): shortest one-letter-mutation chain from `begin` to `end`; vertices are words, edges are mutations.
+- [LC 752 — Open the Lock](https://leetcode.com/problems/open-the-lock/): fewest single-digit wheel turns to reach the target while avoiding dead-ends. Vertex = 4-digit state.
+- [LC 773 — Sliding Puzzle](https://leetcode.com/problems/sliding-puzzle/): minimum moves to sort a 2×3 board. Vertex = board permutation as a 6-char string.
+- [LC 909 — Snakes and Ladders](https://leetcode.com/problems/snakes-and-ladders/): minimum dice rolls to reach the last square; each square is a vertex, dice rolls are edges.
 
 ### 4.3 Variation: 0-1 BFS
 
@@ -296,9 +296,9 @@ func zeroOneBFS(adj [][]Edge, src, n int) []int {
 
 **Problem family**
 
-- LC 1368: Minimum Cost to Make at Least One Valid Path in a Grid (sign flip = cost 1, follow arrow = cost 0)
-- LC 2290: Minimum Obstacle Removal to Reach Corner
-- Codeforces classics on door-toggle grids
+- [LC 1368 — Minimum Cost to Make at Least One Valid Path in a Grid](https://leetcode.com/problems/minimum-cost-to-make-at-least-one-valid-path-in-a-grid/): each cell has a fixed arrow; following it costs 0, flipping it costs 1. Classic 0-1 BFS.
+- [LC 2290 — Minimum Obstacle Removal to Reach Corner](https://leetcode.com/problems/minimum-obstacle-removal-to-reach-corner/): minimum blocks to clear; empty cell = weight 0, obstacle = weight 1.
+- Codeforces classics on door-toggle grids — flipping a door costs 1, walking through an open one is free.
 
 ### 4.4 Variation: Bidirectional BFS
 
@@ -320,8 +320,8 @@ loop:
 
 **Problem family**
 
-- LC 127: Word Ladder (the optimized form most editorials show)
-- Any state-space problem with a known goal and big branching factor
+- [LC 127 — Word Ladder](https://leetcode.com/problems/word-ladder/): the optimized form most editorials show — BFS from both `begin` and `end`, swap the smaller side each round.
+- Any state-space problem with a known goal and big branching factor — bidirectional cuts the explored area from `b^d` to `2·b^(d/2)`.
 
 ---
 
@@ -427,10 +427,10 @@ func hasCycleUndirected(adj [][]int, n int) bool {
 
 **Problem family**
 
-- LC 207: Course Schedule (directed cycle = unsatisfiable)
-- LC 261: Graph Valid Tree (undirected: must be connected and acyclic)
-- LC 802: Find Eventual Safe States (every path must end at a terminal — equivalent to "not on any cycle")
-- LC 1059: All Paths from Source Lead to Destination
+- [LC 207 — Course Schedule](https://leetcode.com/problems/course-schedule/): can you finish all courses given prerequisites? A directed cycle in the prereq graph means unsatisfiable.
+- [LC 261 — Graph Valid Tree](https://leetcode.com/problems/graph-valid-tree/): an undirected graph is a tree iff it is connected, has `n-1` edges, and has no cycle.
+- [LC 802 — Find Eventual Safe States](https://leetcode.com/problems/find-eventual-safe-states/): list vertices from which every path ends at a terminal — exactly the vertices not on any cycle.
+- [LC 1059 — All Paths from Source Lead to Destination](https://leetcode.com/problems/all-paths-from-source-lead-to-destination/): every walk from `src` must terminate at `dst`; cycle anywhere on a reachable path is a fail.
 
 ### 5.2 DFS Variation: Topological Sort By Post-Order
 
@@ -520,11 +520,11 @@ The two algorithms are duals:
 
 **Problem family**
 
-- LC 207 / 210: Course Schedule I/II
-- LC 269: Alien Dictionary (extract letter constraints, then topo)
-- LC 1136: Parallel Courses (layer count = number of semesters; Kahn's is the natural choice)
-- LC 2050: Parallel Courses III (DAG + max path = critical-path scheduling)
-- LC 444: Sequence Reconstruction (is the topo order *unique*? — at most one node with indeg 0 at every step)
+- [LC 207 — Course Schedule](https://leetcode.com/problems/course-schedule/) / [LC 210 — Course Schedule II](https://leetcode.com/problems/course-schedule-ii/): can you finish, and in what order? Topo sort gives the order or detects a cycle.
+- [LC 269 — Alien Dictionary](https://leetcode.com/problems/alien-dictionary/): infer letter order from sorted alien words — extract pairwise constraints, then topo sort the letter graph.
+- [LC 1136 — Parallel Courses](https://leetcode.com/problems/parallel-courses/): minimum semesters when independent courses can run in parallel; layer count of Kahn's BFS.
+- [LC 2050 — Parallel Courses III](https://leetcode.com/problems/parallel-courses-iii/): same shape with per-course durations; longest path on the DAG via topo-order DP (critical-path scheduling).
+- [LC 444 — Sequence Reconstruction](https://leetcode.com/problems/sequence-reconstruction/): is the topological order *unique*? Yes iff Kahn's queue has at most one ready vertex at every step.
 
 ### 5.4 DFS Variation: Connected Components
 
@@ -555,10 +555,10 @@ func countComponents(adj [][]int, n int) int {
 
 **Problem family**
 
-- LC 200: Number of Islands (the grid is the implicit graph)
-- LC 547: Number of Provinces (matrix representation)
-- LC 695: Max Area of Island (accumulate size while traversing)
-- LC 1319: Number of Operations to Make Network Connected (components - 1 ≤ extra edges)
+- [LC 200 — Number of Islands](https://leetcode.com/problems/number-of-islands/): count 4-connected `1`-regions in a binary grid; each outer loop hit on an unvisited `1` is one component.
+- [LC 547 — Number of Provinces](https://leetcode.com/problems/number-of-provinces/): count components when the friendship graph is given as an adjacency matrix.
+- [LC 695 — Max Area of Island](https://leetcode.com/problems/max-area-of-island/): return the largest connected `1`-region; accumulate size during each DFS.
+- [LC 1319 — Number of Operations to Make Network Connected](https://leetcode.com/problems/number-of-operations-to-make-network-connected/): minimum cables to rearrange equals `components − 1`, but only if there are enough extra edges.
 
 ---
 
@@ -637,12 +637,12 @@ The lazy-deletion trick (`if it.Dist > dist[it.Node]: continue`) is what every s
 
 **Problem family**
 
-- LC 743: Network Delay Time
-- LC 1631: Path With Minimum Effort (relax on `max(path)` instead of sum)
-- LC 1514: Path with Maximum Probability (use a max-heap on product)
-- LC 787: Cheapest Flights Within K Stops (state must include `hops_used`; see §6.4)
-- LC 1976: Number of Ways to Arrive at Destination (carry a count alongside dist)
-- TakeUForward: Shortest Path in a Binary Maze, Cheapest Path with Weights
+- [LC 743 — Network Delay Time](https://leetcode.com/problems/network-delay-time/): how long until every node receives a signal from `k`? Max of single-source Dijkstra distances.
+- [LC 1631 — Path With Minimum Effort](https://leetcode.com/problems/path-with-minimum-effort/): minimize the maximum step height on the path; relax on `max(dist[u], |h[u]−h[v]|)` instead of sum.
+- [LC 1514 — Path with Maximum Probability](https://leetcode.com/problems/path-with-maximum-probability/): maximize a product of probabilities; max-heap, multiplicative relaxation.
+- [LC 787 — Cheapest Flights Within K Stops](https://leetcode.com/problems/cheapest-flights-within-k-stops/): shortest path with at most `K+1` edges; either augment state with `hops_used` or Bellman-Ford for `K+1` rounds (see §6.4).
+- [LC 1976 — Number of Ways to Arrive at Destination](https://leetcode.com/problems/number-of-ways-to-arrive-at-destination/): count the shortest-path multiplicities; carry a counter alongside `dist`.
+- TakeUForward: Shortest Path in a Binary Maze, Cheapest Path with Weights — Dijkstra warm-ups on grids and weighted graphs.
 
 ### 6.2 Dijkstra Variation: Modified Cost Functions
 
@@ -751,9 +751,9 @@ func findCheapestPriceBF(n int, flights [][]int, src, dst, k int) int {
 
 **Problem family**
 
-- LC 787: Cheapest Flights Within K Stops
-- TakeUForward: Bellman-Ford Algorithm, Detect Negative Cycle
-- Currency arbitrage detection (negative log of exchange rate → negative cycle)
+- [LC 787 — Cheapest Flights Within K Stops](https://leetcode.com/problems/cheapest-flights-within-k-stops/): "at most K stops" maps directly to "at most K+1 edges" — Bellman-Ford for K+1 rounds is the textbook fit.
+- TakeUForward: Bellman-Ford Algorithm, Detect Negative Cycle — the canonical "is there a reachable negative cycle?" drill.
+- Currency arbitrage detection — set `w(u,v) = −log(rate(u,v))`; a profitable cycle is a negative-weight cycle.
 
 ### 6.5 Floyd-Warshall: DP Over Intermediates
 
@@ -794,9 +794,9 @@ Use when:
 
 **Problem family**
 
-- LC 1334: Find the City With the Smallest Number of Neighbors at a Threshold Distance
-- LC 1462: Course Schedule IV (transitive closure: replace `min` with `or`)
-- TakeUForward: Floyd Warshall Algorithm
+- [LC 1334 — Find the City With the Smallest Number of Neighbors at a Threshold Distance](https://leetcode.com/problems/find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance/): all-pairs shortest path, then count reachable neighbors per city.
+- [LC 1462 — Course Schedule IV](https://leetcode.com/problems/course-schedule-iv/): answer many "is a a prerequisite of b?" queries — transitive closure, swap `min` for boolean OR.
+- TakeUForward: Floyd Warshall Algorithm — the reference implementation and its negative-cycle check.
 
 ### 6.6 Decision Table: Which Shortest-Path Algorithm?
 
@@ -874,17 +874,17 @@ DFS recomputes components from scratch. DSU lets you *answer connectivity querie
 
 **Problem family**
 
-- LC 547: Number of Provinces (single pass, union friends)
-- LC 684: Redundant Connection (first edge whose union returns false)
-- LC 685: Redundant Connection II (directed: first handle multi-parent, then cycle)
-- LC 721: Accounts Merge (union by shared email)
-- LC 952: Largest Component Size by Common Factor (union by shared prime)
-- LC 990: Satisfiability of Equality Equations (union `==` first, then check `!=`)
-- LC 1319: Number of Operations to Make Network Connected
-- LC 1584: Min Cost to Connect All Points (Kruskal's via DSU; see §8)
-- LC 1971: Find if Path Exists in Graph
-- LC 2316: Count Unreachable Pairs of Nodes (sum of products of component sizes)
-- LC 305: Number of Islands II (queries arrive online — DSU is the only practical algorithm)
+- [LC 547 — Number of Provinces](https://leetcode.com/problems/number-of-provinces/): same as the DFS version — union every connected pair, count distinct roots.
+- [LC 684 — Redundant Connection](https://leetcode.com/problems/redundant-connection/): in a tree+1 edge, return the first edge whose union returns false (i.e., closes a cycle).
+- [LC 685 — Redundant Connection II](https://leetcode.com/problems/redundant-connection-ii/): directed version — first resolve the "two parents" case, then the cycle case.
+- [LC 721 — Accounts Merge](https://leetcode.com/problems/accounts-merge/): merge user accounts that share any email; union by shared email key.
+- [LC 952 — Largest Component Size by Common Factor](https://leetcode.com/problems/largest-component-size-by-common-factor/): two numbers are connected if they share a prime factor; union over primes.
+- [LC 990 — Satisfiability of Equality Equations](https://leetcode.com/problems/satisfiability-of-equality-equations/): process all `==` unions first, then verify every `!=` separates components.
+- [LC 1319 — Number of Operations to Make Network Connected](https://leetcode.com/problems/number-of-operations-to-make-network-connected/): same problem, DSU view — `components − 1` rewires if there are enough spare cables.
+- [LC 1584 — Min Cost to Connect All Points](https://leetcode.com/problems/min-cost-to-connect-all-points/): MST on a complete graph of Manhattan distances; Kruskal via DSU drops in directly (see §8).
+- [LC 1971 — Find if Path Exists in Graph](https://leetcode.com/problems/find-if-path-exists-in-graph/): connectivity query — union all edges, then `Find(src) == Find(dst)`.
+- [LC 2316 — Count Unreachable Pairs of Nodes](https://leetcode.com/problems/count-unreachable-pairs-of-nodes/): build components, answer is `Σ size_i · (n − Σ_{j≤i} size_j)`.
+- [LC 305 — Number of Islands II](https://leetcode.com/problems/number-of-islands-ii/): land cells arrive online — DSU is the only practical algorithm because DFS would re-scan from scratch every step.
 
 ### Variation: DSU With Weights / Offsets
 
@@ -898,9 +898,9 @@ Union(a, b, w_ab): connect with adjusted offset so that a = w_ab * b.
 
 **Problem family**
 
-- LC 399: Evaluate Division (weighted DSU)
-- LC 1632: Rank Transform of a Matrix
-- Codeforces classics on parity-DSU (bipartite check while adding edges)
+- [LC 399 — Evaluate Division](https://leetcode.com/problems/evaluate-division/): given `a/b = k` facts, answer `x/y` queries. Store the ratio to the parent in DSU.
+- [LC 1632 — Rank Transform of a Matrix](https://leetcode.com/problems/rank-transform-of-a-matrix/): assign each cell a rank so that equality and ordering are preserved; union equal cells and propagate ranks.
+- Codeforces classics on parity-DSU — "these two are on different sides" while edges stream, bipartite check breaks the moment a union forces equal parity.
 
 ---
 
@@ -990,11 +990,11 @@ This is the variation. Both algorithms greedily extend a frontier in non-decreas
 
 **Problem family**
 
-- LC 1135: Connecting Cities With Minimum Cost
-- LC 1168: Optimize Water Distribution in a Village (virtual node trick: a well at vertex `i` becomes an edge from vertex `0` to `i`)
-- LC 1584: Min Cost to Connect All Points (complete graph, all-pairs Manhattan — Prim is better)
-- LC 1489: Find Critical and Pseudo-Critical Edges in MST (run Kruskal with each edge forced in or excluded; staff-level)
-- TakeUForward: MST Prim's / Kruskal's
+- [LC 1135 — Connecting Cities With Minimum Cost](https://leetcode.com/problems/connecting-cities-with-minimum-cost/): plain MST on a connected weighted graph; return `−1` if disconnected.
+- [LC 1168 — Optimize Water Distribution in a Village](https://leetcode.com/problems/optimize-water-distribution-in-a-village/): wells and pipes — add a virtual vertex `0` connected to each house with the well cost; now it is one MST.
+- [LC 1584 — Min Cost to Connect All Points](https://leetcode.com/problems/min-cost-to-connect-all-points/): complete graph of `n` points with Manhattan-distance edges — Prim (matrix or heap) is the natural fit on dense graphs.
+- [LC 1489 — Find Critical and Pseudo-Critical Edges in MST](https://leetcode.com/problems/find-critical-and-pseudo-critical-edges-in-minimum-spanning-tree/): rerun Kruskal with each edge force-included or excluded, compare totals — staff-level MST stress test.
+- TakeUForward: MST Prim's / Kruskal's — back-to-back implementations to internalize the two perspectives.
 
 ---
 
@@ -1056,8 +1056,8 @@ func bridges(adj [][]int, n int) [][2]int {
 
 **Problem family**
 
-- LC 1192: Critical Connections in a Network (literally bridge detection)
-- Codeforces problems on robustness of communication networks
+- [LC 1192 — Critical Connections in a Network](https://leetcode.com/problems/critical-connections-in-a-network/): list edges whose removal disconnects the graph — verbatim bridge detection with Tarjan's `low`.
+- Codeforces problems on robustness of communication networks — same algorithm, framed as "which links are single points of failure?"
 
 ### 9.2 Articulation Points (Undirected)
 
@@ -1180,9 +1180,9 @@ func kosaraju(adj [][]int, n int) [][]int {
 
 **Problem family**
 
-- LC 1192: Critical Connections (bridges, not SCC, but Tarjan-flavored)
-- LC 2127: Maximum Employees to Be Invited to a Meeting (uses functional-graph SCC ideas)
-- Educative / CP problems on 2-SAT (reduces to SCC on implication graph)
+- [LC 1192 — Critical Connections in a Network](https://leetcode.com/problems/critical-connections-in-a-network/): bridges rather than SCC, but the same Tarjan time-stamp machinery.
+- [LC 2127 — Maximum Employees to Be Invited to a Meeting](https://leetcode.com/problems/maximum-employees-to-be-invited-to-a-meeting/): functional graph (each node has out-degree 1); SCCs are exactly the cycles, then layer the chains hanging off length-2 cycles.
+- Educative / CP problems on 2-SAT — clauses become implication edges; a variable is satisfiable iff `x` and `¬x` are in different SCCs.
 
 ### 9.4 Condensation Graph
 
@@ -1237,9 +1237,9 @@ func isBipartite(adj [][]int, n int) bool {
 
 **Problem family**
 
-- LC 785: Is Graph Bipartite?
-- LC 886: Possible Bipartition (dislikes graph)
-- LC 1042: Flower Planting With No Adjacent (4-coloring, but the structure is the same)
+- [LC 785 — Is Graph Bipartite?](https://leetcode.com/problems/is-graph-bipartite/): direct application — 2-color via BFS, fail on a same-color edge.
+- [LC 886 — Possible Bipartition](https://leetcode.com/problems/possible-bipartition/): build the "dislikes" graph; bipartite iff the group assignment exists.
+- [LC 1042 — Flower Planting With No Adjacent](https://leetcode.com/problems/flower-planting-with-no-adjacent/): 4-coloring of a graph with max degree 3 — greedy color choice; same alternating-color structure.
 
 ---
 
@@ -1287,14 +1287,14 @@ func bfsGrid(grid [][]byte, sr, sc int) {
 
 **Problem family**
 
-- LC 200 / 695 / 463 / 733: flood-fill family
-- LC 1091: Shortest Path in Binary Matrix (8 directions)
-- LC 994: Rotting Oranges (multi-source BFS)
-- LC 542: 01 Matrix
-- LC 317: Shortest Distance from All Buildings (BFS from each building; harder cousin)
-- LC 778: Swim in Rising Water (Dijkstra on a grid)
-- LC 407: Trapping Rain Water II (priority-queue BFS from the boundary)
-- LC 1631: Path With Minimum Effort (Dijkstra on `max` cost)
+- [LC 200 — Number of Islands](https://leetcode.com/problems/number-of-islands/) / [LC 695 — Max Area of Island](https://leetcode.com/problems/max-area-of-island/) / [LC 463 — Island Perimeter](https://leetcode.com/problems/island-perimeter/) / [LC 733 — Flood Fill](https://leetcode.com/problems/flood-fill/): flood-fill family — DFS over the implicit grid, vary only what you accumulate.
+- [LC 1091 — Shortest Path in Binary Matrix](https://leetcode.com/problems/shortest-path-in-binary-matrix/): BFS on an 8-connected grid from top-left to bottom-right.
+- [LC 994 — Rotting Oranges](https://leetcode.com/problems/rotting-oranges/): multi-source BFS on a grid; every rotten orange is a source at t=0.
+- [LC 542 — 01 Matrix](https://leetcode.com/problems/01-matrix/): distance to the nearest `0` for every `1`; seed all `0`s.
+- [LC 317 — Shortest Distance from All Buildings](https://leetcode.com/problems/shortest-distance-from-all-buildings/): run a BFS from each building and sum distances; harder cousin of 542 because each empty cell must be reachable from *all* buildings.
+- [LC 778 — Swim in Rising Water](https://leetcode.com/problems/swim-in-rising-water/): minimum time when you wait for water to cover the maximum elevation on your path — Dijkstra with the `max` relaxation.
+- [LC 407 — Trapping Rain Water II](https://leetcode.com/problems/trapping-rain-water-ii/): water height bounded by the lowest wall along *any* outward path — priority-queue BFS from the boundary inward.
+- [LC 1631 — Path With Minimum Effort](https://leetcode.com/problems/path-with-minimum-effort/): minimize maximum step-height; Dijkstra on `max(dist[u], |h[u]−h[v]|)`.
 
 ### 11.2 State-Space Graphs
 
@@ -1311,13 +1311,13 @@ The trap with state-space search is the state explosion. You want to:
 
 **Problem family**
 
-- LC 127: Word Ladder
-- LC 433: Minimum Genetic Mutation
-- LC 752: Open the Lock
-- LC 773: Sliding Puzzle (encode board as a 9-character string)
-- LC 854: K-Similar Strings
-- LC 864: Shortest Path to Get All Keys (state = `(row, col, keyMask)`)
-- LC 1293: Shortest Path in a Grid with Obstacles Elimination (state = `(row, col, eliminationsUsed)`)
+- [LC 127 — Word Ladder](https://leetcode.com/problems/word-ladder/): fewest one-letter mutations between two words constrained to a dictionary.
+- [LC 433 — Minimum Genetic Mutation](https://leetcode.com/problems/minimum-genetic-mutation/): identical structure to Word Ladder, alphabet `{A,C,G,T}` instead of `a..z`.
+- [LC 752 — Open the Lock](https://leetcode.com/problems/open-the-lock/): minimum wheel turns to reach a target, dead-ends pruned.
+- [LC 773 — Sliding Puzzle](https://leetcode.com/problems/sliding-puzzle/): fewest moves to sort a small board — encode the board as a string so visited is hashable.
+- [LC 854 — K-Similar Strings](https://leetcode.com/problems/k-similar-strings/): fewest swaps to turn `A` into `B`; vertex = current string, edge = fix the leftmost mismatch.
+- [LC 864 — Shortest Path to Get All Keys](https://leetcode.com/problems/shortest-path-to-get-all-keys/): state = `(row, col, keyMask)` because the same cell visited with different keys is a different vertex.
+- [LC 1293 — Shortest Path in a Grid with Obstacles Elimination](https://leetcode.com/problems/shortest-path-in-a-grid-with-obstacles-elimination/): state = `(row, col, eliminationsUsed)`; budget is part of the vertex.
 
 The pattern is always: identify the right state, then plug it into the BFS / Dijkstra you already know.
 
@@ -1331,7 +1331,7 @@ Two superficially similar questions with very different answers.
 | --- | --- | --- |
 | Condition | undirected: 0 or 2 vertices of odd degree, all edges in one component | NP-hard in general |
 | Algorithm | Hierholzer's, `O(V+E)` | bitmask DP `O(2^V · V²)` for `V ≤ ~20` |
-| Named LC | 332: Reconstruct Itinerary | 943: Smallest Superstring; 847: Shortest Path Visiting All Nodes |
+| Named LC | [332 — Reconstruct Itinerary](https://leetcode.com/problems/reconstruct-itinerary/) | [847 — Shortest Path Visiting All Nodes](https://leetcode.com/problems/shortest-path-visiting-all-nodes/); [943 — Find the Shortest Superstring](https://leetcode.com/problems/find-the-shortest-superstring/) |
 
 ```go
 // Hierholzer's: maintain a stack, pop when stuck.
@@ -1484,55 +1484,90 @@ That is the staff bar.
 
 ## Appendix B: Curated Problem List
 
-Grouped by section, sourced from LeetCode, TakeUForward, Educative, and Coding Ninjas. Solve in this order and the variations compound.
+Grouped by section, sourced from LeetCode, TakeUForward, Educative, and Coding Ninjas. Each line names the *variation* the problem teaches; solve in this order and the variations compound.
 
 **§4 BFS**
 
-- LC 102, 199 (level traversal warm-up on trees as graphs)
-- LC 994, 542, 1162 (multi-source BFS)
-- LC 127, 433, 752, 773 (state-space BFS)
-- LC 1091 (8-direction BFS)
-- LC 864, 1293 (state augmentation)
-- LC 1368, 2290 (0-1 BFS)
+- [LC 102 — Binary Tree Level Order Traversal](https://leetcode.com/problems/binary-tree-level-order-traversal/) — level wave on a tree as the simplest BFS.
+- [LC 199 — Binary Tree Right Side View](https://leetcode.com/problems/binary-tree-right-side-view/) — last node of each BFS layer.
+- [LC 994 — Rotting Oranges](https://leetcode.com/problems/rotting-oranges/) — multi-source BFS on a grid.
+- [LC 542 — 01 Matrix](https://leetcode.com/problems/01-matrix/) — multi-source distance to nearest target.
+- [LC 1162 — As Far From Land As Possible](https://leetcode.com/problems/as-far-from-land-as-possible/) — same shape, ask for the farthest cell.
+- [LC 127 — Word Ladder](https://leetcode.com/problems/word-ladder/) — state-space BFS over strings.
+- [LC 433 — Minimum Genetic Mutation](https://leetcode.com/problems/minimum-genetic-mutation/) — same shape, alphabet of four letters.
+- [LC 752 — Open the Lock](https://leetcode.com/problems/open-the-lock/) — state-space BFS with dead-ends.
+- [LC 773 — Sliding Puzzle](https://leetcode.com/problems/sliding-puzzle/) — state encoded as a permutation string.
+- [LC 1091 — Shortest Path in Binary Matrix](https://leetcode.com/problems/shortest-path-in-binary-matrix/) — 8-direction BFS.
+- [LC 864 — Shortest Path to Get All Keys](https://leetcode.com/problems/shortest-path-to-get-all-keys/) — state augmentation with a key bitmask.
+- [LC 1293 — Shortest Path in a Grid with Obstacles Elimination](https://leetcode.com/problems/shortest-path-in-a-grid-with-obstacles-elimination/) — state augmentation with a budget.
+- [LC 1368 — Minimum Cost to Make at Least One Valid Path in a Grid](https://leetcode.com/problems/minimum-cost-to-make-at-least-one-valid-path-in-a-grid/) — canonical 0-1 BFS.
+- [LC 2290 — Minimum Obstacle Removal to Reach Corner](https://leetcode.com/problems/minimum-obstacle-removal-to-reach-corner/) — 0-1 BFS on a grid.
 
 **§5 DFS**
 
-- LC 200, 695, 463, 733 (flood-fill)
-- LC 547, 323 (connected components)
-- LC 207, 210 (cycle in directed graph)
-- LC 261 (cycle in undirected graph)
-- LC 269 (alien dictionary, topo on inferred edges)
-- LC 444, 1136, 2050 (topo variations)
-- LC 802 (eventual safe states)
+- [LC 200 — Number of Islands](https://leetcode.com/problems/number-of-islands/) — flood-fill counting.
+- [LC 695 — Max Area of Island](https://leetcode.com/problems/max-area-of-island/) — flood-fill with accumulator.
+- [LC 463 — Island Perimeter](https://leetcode.com/problems/island-perimeter/) — flood-fill that counts edges to water.
+- [LC 733 — Flood Fill](https://leetcode.com/problems/flood-fill/) — the warm-up of the family.
+- [LC 547 — Number of Provinces](https://leetcode.com/problems/number-of-provinces/) — components on an adjacency matrix.
+- [LC 323 — Number of Connected Components in an Undirected Graph](https://leetcode.com/problems/number-of-connected-components-in-an-undirected-graph/) — components on an edge list.
+- [LC 207 — Course Schedule](https://leetcode.com/problems/course-schedule/) — directed cycle detection (3-coloring or Kahn).
+- [LC 210 — Course Schedule II](https://leetcode.com/problems/course-schedule-ii/) — also emit the topological order.
+- [LC 261 — Graph Valid Tree](https://leetcode.com/problems/graph-valid-tree/) — undirected cycle detection plus connectivity check.
+- [LC 269 — Alien Dictionary](https://leetcode.com/problems/alien-dictionary/) — infer edges, then topo sort.
+- [LC 444 — Sequence Reconstruction](https://leetcode.com/problems/sequence-reconstruction/) — uniqueness of a topo order.
+- [LC 1136 — Parallel Courses](https://leetcode.com/problems/parallel-courses/) — layer count of Kahn's BFS.
+- [LC 2050 — Parallel Courses III](https://leetcode.com/problems/parallel-courses-iii/) — critical-path DP on a DAG.
+- [LC 802 — Find Eventual Safe States](https://leetcode.com/problems/find-eventual-safe-states/) — reverse-graph topo to peel safe vertices.
 
 **§6 Shortest path**
 
-- LC 743, 1631, 1514, 1976 (Dijkstra core)
-- LC 787 (Bellman-Ford vs Dijkstra-with-state)
-- LC 1334, 1462 (Floyd-Warshall)
-- LC 778, 407 (Dijkstra on grids)
+- [LC 743 — Network Delay Time](https://leetcode.com/problems/network-delay-time/) — single-source Dijkstra.
+- [LC 1631 — Path With Minimum Effort](https://leetcode.com/problems/path-with-minimum-effort/) — Dijkstra with `max` relaxation.
+- [LC 1514 — Path with Maximum Probability](https://leetcode.com/problems/path-with-maximum-probability/) — Dijkstra with multiplicative max relaxation.
+- [LC 1976 — Number of Ways to Arrive at Destination](https://leetcode.com/problems/number-of-ways-to-arrive-at-destination/) — Dijkstra carrying a path counter.
+- [LC 787 — Cheapest Flights Within K Stops](https://leetcode.com/problems/cheapest-flights-within-k-stops/) — Bellman-Ford rounds or Dijkstra with `(city, hops)`.
+- [LC 1334 — Find the City With the Smallest Number of Neighbors at a Threshold Distance](https://leetcode.com/problems/find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance/) — Floyd-Warshall, then count reachable.
+- [LC 1462 — Course Schedule IV](https://leetcode.com/problems/course-schedule-iv/) — transitive closure (Floyd-Warshall with OR).
+- [LC 778 — Swim in Rising Water](https://leetcode.com/problems/swim-in-rising-water/) — Dijkstra on a grid with `max` cost.
+- [LC 407 — Trapping Rain Water II](https://leetcode.com/problems/trapping-rain-water-ii/) — priority-queue BFS inward from the boundary.
 
 **§7 DSU**
 
-- LC 547, 684, 685, 721, 990, 1319, 1971, 2316, 305, 952
-- LC 399 (weighted DSU)
+- [LC 547 — Number of Provinces](https://leetcode.com/problems/number-of-provinces/) — count components via DSU roots.
+- [LC 684 — Redundant Connection](https://leetcode.com/problems/redundant-connection/) — first edge that fails to union.
+- [LC 685 — Redundant Connection II](https://leetcode.com/problems/redundant-connection-ii/) — directed: split into two-parents and cycle cases.
+- [LC 721 — Accounts Merge](https://leetcode.com/problems/accounts-merge/) — union by shared email.
+- [LC 952 — Largest Component Size by Common Factor](https://leetcode.com/problems/largest-component-size-by-common-factor/) — union by shared prime factor.
+- [LC 990 — Satisfiability of Equality Equations](https://leetcode.com/problems/satisfiability-of-equality-equations/) — equalities first, inequalities last.
+- [LC 1319 — Number of Operations to Make Network Connected](https://leetcode.com/problems/number-of-operations-to-make-network-connected/) — `components − 1` rewires.
+- [LC 1971 — Find if Path Exists in Graph](https://leetcode.com/problems/find-if-path-exists-in-graph/) — connectivity query.
+- [LC 2316 — Count Unreachable Pairs of Nodes](https://leetcode.com/problems/count-unreachable-pairs-of-nodes/) — pair sum across component sizes.
+- [LC 305 — Number of Islands II](https://leetcode.com/problems/number-of-islands-ii/) — online DSU as land is added.
+- [LC 399 — Evaluate Division](https://leetcode.com/problems/evaluate-division/) — weighted DSU (ratio to parent).
 
 **§8 MST**
 
-- LC 1135, 1168, 1584, 1489
+- [LC 1135 — Connecting Cities With Minimum Cost](https://leetcode.com/problems/connecting-cities-with-minimum-cost/) — vanilla MST.
+- [LC 1168 — Optimize Water Distribution in a Village](https://leetcode.com/problems/optimize-water-distribution-in-a-village/) — virtual-node trick.
+- [LC 1584 — Min Cost to Connect All Points](https://leetcode.com/problems/min-cost-to-connect-all-points/) — dense complete graph; Prim or Kruskal.
+- [LC 1489 — Find Critical and Pseudo-Critical Edges in MST](https://leetcode.com/problems/find-critical-and-pseudo-critical-edges-in-minimum-spanning-tree/) — rerun Kruskal with each edge forced/excluded.
 
 **§9 Tarjan family**
 
-- LC 1192 (bridges)
-- LC 2127 (functional graph + SCC ideas)
+- [LC 1192 — Critical Connections in a Network](https://leetcode.com/problems/critical-connections-in-a-network/) — bridges via `low`.
+- [LC 2127 — Maximum Employees to Be Invited to a Meeting](https://leetcode.com/problems/maximum-employees-to-be-invited-to-a-meeting/) — functional-graph SCC plus chain layering.
 
 **§10 Bipartite**
 
-- LC 785, 886, 1042
+- [LC 785 — Is Graph Bipartite?](https://leetcode.com/problems/is-graph-bipartite/) — BFS 2-coloring.
+- [LC 886 — Possible Bipartition](https://leetcode.com/problems/possible-bipartition/) — same on a "dislikes" graph.
+- [LC 1042 — Flower Planting With No Adjacent](https://leetcode.com/problems/flower-planting-with-no-adjacent/) — greedy 4-coloring on bounded-degree graphs.
 
 **§12 Euler / Hamilton**
 
-- LC 332 (Euler)
-- LC 847, 943 (Hamilton via bitmask)
+- [LC 332 — Reconstruct Itinerary](https://leetcode.com/problems/reconstruct-itinerary/) — Eulerian path via Hierholzer's.
+- [LC 847 — Shortest Path Visiting All Nodes](https://leetcode.com/problems/shortest-path-visiting-all-nodes/) — Hamilton on small graphs via `(node, mask)` BFS.
+- [LC 943 — Find the Shortest Superstring](https://leetcode.com/problems/find-the-shortest-superstring/) — Hamilton bitmask DP on a string-overlap graph.
 
 Practice tip: when you complete a problem, write one sentence describing *which variation of which skeleton* it is. After 30 problems, the skeleton list collapses to about six. That is the goal.
