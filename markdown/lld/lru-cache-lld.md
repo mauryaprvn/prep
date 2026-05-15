@@ -225,6 +225,8 @@ type EvictionListener[K comparable, V any] interface {
 
 ## Entity and Communication Diagram
 
+![Facade + Strategy + Decorators — every cross-cutting concern is a wrapper](assets/lru-cache/05-class-design.svg)
+
 ```mermaid
 classDiagram
     %% ── Interfaces ─
@@ -341,6 +343,8 @@ entries.
 
 ## Conceptual Foundation: Why a HashMap *and* a Doubly Linked List?
 
+![Two indexes, one record — the central LRU insight](assets/lru-cache/01-shared-entry-two-views.svg)
+
 The core insight is that LRU needs **two access paths to the same record**:
 
 1. **By key** — for `Get(key)` and `Put(key, ...)`. Requires O(1) lookup → hash map.
@@ -367,6 +371,8 @@ correctly. We reject it.
 ---
 
 ## Why Not a Simple/Naive Approach?
+
+![Why the three naive alternatives all fail on one hot operation](assets/lru-cache/04-why-not-naive.svg)
 
 ### Naive: Just a HashMap with a `lastAccess` timestamp
 
@@ -410,6 +416,10 @@ so we never search twice.
 ---
 
 ## Chosen Algorithm — Visualised
+
+![Get hit — unlink and insert-after-head in 6 pointer writes](assets/lru-cache/02-get-move-to-head.svg)
+
+![Put at capacity — evict tail.prev, then insert at head](assets/lru-cache/03-put-eviction.svg)
 
 ```
 Initial cache (capacity 3, currently 2 entries):
@@ -681,6 +691,8 @@ correctness bug: two concurrent `Get`s would race on `policy.OnAccess`.
 
 ## Concurrency Model
 
+![Lock scope timeline — capture (k, v, reason), unlock, then notify](assets/lru-cache/06-lock-scope-timeline.svg)
+
 ```
             ┌──────────────────────────────────────────────────────┐
             │  caller goroutines (N)                               │
@@ -720,6 +732,8 @@ list. There is no per-key data structure to protect — the recency order is
 inherently global.
 
 ### When the single mutex stops scaling: sharding
+
+![ShardedCache — N independent caches, hashed by key, no shared mutex](assets/lru-cache/07-sharded-cache.svg)
 
 At ~1M ops/sec on a single core's mutex, we hit contention. The fix is **N
 independent caches, hashed by key**.
@@ -813,6 +827,8 @@ boxing of the value (pre-generics) or an extra indirection (post-generics).
 Hand-rolling the DLL is ~30 lines and erases all three costs.
 
 ### Decision: Lazy TTL expiry by default
+
+![TTL flow — lazy expiry on Get/Peek; rejected alternatives side-by-side](assets/lru-cache/08-ttl-lazy-expiry.svg)
 
 **Chosen:** Check `expiresAt` on `Get` and `Peek`. No background goroutine.
 
