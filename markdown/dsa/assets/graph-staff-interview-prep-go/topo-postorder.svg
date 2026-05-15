@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="title desc">
+  <title id="title">Topological sort from DFS post-order</title>
+  <desc id="desc">Each vertex is pushed onto a stack when DFS finishes. The reversed stack is a topological order.</desc>
+  <defs>
+    <marker id="arrow-po" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <style>
+      .bg { fill: #fbfaf7; }
+      .panel { fill: #ffffff; stroke: #d8d3c7; stroke-width: 1.4; rx: 16; }
+      .node { fill: #edf1f5; stroke: #8fa4b8; stroke-width: 1.6; }
+      .node-hot { fill: #d9ebff; stroke: #3b7dbd; stroke-width: 1.8; }
+      .edge { stroke: #3b5b7d; stroke-width: 2; fill: none; marker-end: url(#arrow-po); }
+      .slot { fill: #fff1dc; stroke: #c47b24; stroke-width: 1.4; rx: 6; }
+      .txt { font-family: Inter, ui-sans-serif, system-ui, sans-serif; fill: #27313b; }
+      .muted { fill: #66717d; }
+      .label { font-size: 16px; font-weight: 650; }
+      .small { font-size: 13px; }
+      .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 13px; fill: #27313b; }
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="360"/>
+
+  <rect class="panel" x="22" y="22" width="500" height="316"/>
+  <text class="txt label" x="48" y="58">DAG with finish times</text>
+
+  <path class="edge" d="M 110 130 L 230 130"/>
+  <path class="edge" d="M 110 130 L 110 250"/>
+  <path class="edge" d="M 230 130 L 350 130"/>
+  <path class="edge" d="M 230 130 L 230 250"/>
+  <path class="edge" d="M 350 130 L 460 130"/>
+  <path class="edge" d="M 230 250 L 350 250"/>
+  <path class="edge" d="M 350 250 L 460 250"/>
+  <path class="edge" d="M 110 250 L 230 250"/>
+
+  <circle class="node" cx="110" cy="130" r="22"/>
+  <circle class="node" cx="230" cy="130" r="22"/>
+  <circle class="node" cx="350" cy="130" r="22"/>
+  <circle class="node-hot" cx="460" cy="130" r="22"/>
+  <circle class="node" cx="110" cy="250" r="22"/>
+  <circle class="node" cx="230" cy="250" r="22"/>
+  <circle class="node" cx="350" cy="250" r="22"/>
+  <circle class="node" cx="460" cy="250" r="22"/>
+
+  <text class="mono" x="104" y="135">A</text>
+  <text class="mono" x="224" y="135">B</text>
+  <text class="mono" x="344" y="135">C</text>
+  <text class="mono" x="454" y="135">D</text>
+  <text class="mono" x="104" y="255">E</text>
+  <text class="mono" x="224" y="255">F</text>
+  <text class="mono" x="344" y="255">G</text>
+  <text class="mono" x="454" y="255">H</text>
+
+  <text class="txt small muted" x="48" y="308">D finishes first (no out-edges) → bottom of finish order.</text>
+
+  <rect class="panel" x="542" y="22" width="396" height="316"/>
+  <text class="txt label" x="568" y="58">Push on DFS finish</text>
+
+  <g transform="translate(620,90)">
+    <rect class="slot" x="0" y="0" width="200" height="32"/>
+    <text class="mono" x="14" y="22">D   ← pushed first</text>
+    <rect class="slot" x="0" y="36" width="200" height="32"/>
+    <text class="mono" x="14" y="58">C</text>
+    <rect class="slot" x="0" y="72" width="200" height="32"/>
+    <text class="mono" x="14" y="94">H</text>
+    <rect class="slot" x="0" y="108" width="200" height="32"/>
+    <text class="mono" x="14" y="130">G</text>
+    <rect class="slot" x="0" y="144" width="200" height="32"/>
+    <text class="mono" x="14" y="166">F</text>
+    <rect class="slot" x="0" y="180" width="200" height="32"/>
+    <text class="mono" x="14" y="202">B</text>
+    <rect class="slot" x="0" y="216" width="200" height="32"/>
+    <text class="mono" x="14" y="238">E</text>
+    <rect class="slot" x="0" y="252" width="200" height="32"/>
+    <text class="mono" x="14" y="274">A   ← pushed last</text>
+  </g>
+
+  <text class="txt small muted" x="568" y="318">Reverse → A E B F G H C D  is a valid topological order.</text>
+</svg>
