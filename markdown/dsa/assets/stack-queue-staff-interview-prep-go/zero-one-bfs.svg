@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="320" viewBox="0 0 960 320" role="img" aria-labelledby="title desc">
+  <title id="title">0-1 BFS deque</title>
+  <desc id="desc">Push 0-cost neighbors to the front, 1-cost neighbors to the back; the deque maintains non-decreasing distance order.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .d0{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.6;rx:8}
+      .d1{fill:#dff0e2;stroke:#3b9d56;stroke-width:1.6;rx:8}
+      .new0{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8;rx:8}
+      .new1{fill:#f5e8d2;stroke:#9d6b3b;stroke-width:1.8;rx:8}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:13px}
+      .num{font-size:14px;font-weight:680}
+      .arrow{stroke:#3b5b7d;stroke-width:2;fill:none;marker-end:url(#arr)}
+      .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;fill:#27313b}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="320"/>
+
+  <text class="txt label" x="42" y="34">deque holds cells with distances ∈ {d, d+1}; pop from front gives the next-smallest distance</text>
+
+  <rect class="panel" x="42" y="54" width="876" height="240"/>
+
+  <text class="txt small muted" x="80" y="92">push to front (cost 0)</text>
+  <path class="arrow" d="M 222 110 L 270 110"/>
+
+  <rect class="new0" x="284" y="92" width="80" height="40"/>
+  <text class="num" x="304" y="116">A · d</text>
+  <rect class="d0" x="378" y="92" width="80" height="40"/>
+  <text class="num" x="398" y="116">B · d</text>
+  <rect class="d0" x="472" y="92" width="80" height="40"/>
+  <text class="num" x="492" y="116">C · d</text>
+  <rect class="d1" x="566" y="92" width="80" height="40"/>
+  <text class="num" x="586" y="116">D · d+1</text>
+  <rect class="d1" x="660" y="92" width="80" height="40"/>
+  <text class="num" x="680" y="116">E · d+1</text>
+  <rect class="new1" x="754" y="92" width="80" height="40"/>
+  <text class="num" x="774" y="116">F · d+1</text>
+
+  <path class="arrow" d="M 850 110 L 898 110"/>
+  <text class="txt small muted" x="850" y="92">push to back (cost 1)</text>
+
+  <text class="txt small muted" x="284" y="156">front (next dequeue)</text>
+  <text class="txt small muted" x="754" y="156">back</text>
+
+  <text class="mono" x="80" y="206">when d := pop_front(); for each neighbor n:</text>
+  <text class="mono" x="100" y="226">if cost(d→n) == 0:  push_front(n)</text>
+  <text class="mono" x="100" y="246">else:                push_back(n)</text>
+  <text class="txt small muted" x="80" y="278">Invariant preserved: front-to-back distances are monotone non-decreasing.</text>
+</svg>
