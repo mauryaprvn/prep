@@ -215,6 +215,63 @@ Reading guide: in a real system you usually have **3–5 of these together**: on
 
 ## 6. Primary Key Design
 
+### 6.0 Key Vocabulary (pin these down before going further)
+
+Three terms get conflated constantly in interviews. Define each one out loud.
+
+**Primary key (PK).** The one identifier that names a row uniquely and forever. Every table/collection has exactly one PK. The database itself enforces it: not null, not duplicated. If you change the PK, you've created a new row. *Example*: `user_id = 01HQ...` for the `users` table.
+
+**Secondary key (a.k.a. secondary index, alternate key).** Any *additional* way to find a row that isn't the primary key. It's a lookup path, not an identity. May or may not be unique. Built on top of the table; can be dropped and rebuilt without losing data. *Example*: an index on `users.email` so `WHERE email=?` is fast. The PK is still `user_id`; email is just another route to the same row.
+
+**Composite key.** A key (primary *or* secondary) made of **two or more columns combined**, where the *combination* is unique, not the individual parts. *Example*: `PRIMARY KEY (tenant_id, resource_id)` — many tenants share the same `resource_id` value, but `(tenant, resource)` together is unique.
+
+```
+   PK ─── identity (one per row, enforced)
+   │
+   ├── single column:    PRIMARY KEY (id)
+   └── composite:        PRIMARY KEY (tenant_id, id)        ← still ONE PK,
+                                                              just multi-column
+
+   SK ─── lookup path (any number, optional, droppable)
+   │
+   ├── single column:    INDEX (email)
+   ├── composite:        INDEX (author_id, created_at)
+   └── unique:           UNIQUE INDEX (email)               ← enforces uniqueness
+                                                              without being the PK
+```
+
+### How they're represented across databases
+
+The vocabulary varies more than the concepts. Same idea, different syntax.
+
+| Database | Primary key | Secondary key | Composite key |
+|---|---|---|---|
+| **PostgreSQL / MySQL** | `PRIMARY KEY (id)` — one per table | `CREATE INDEX`, `CREATE UNIQUE INDEX` | `PRIMARY KEY (a, b)` or `INDEX (a, b)` |
+| **DynamoDB** | "Partition key" alone, or "partition key + sort key" together = PK | **GSI** (Global Secondary Index, own partitioning) and **LSI** (Local Secondary Index, same partition as base) | PK *is* composite when you define both partition + sort key |
+| **Cassandra / ScyllaDB** | `PRIMARY KEY (partition_key, clustering_cols...)` | Secondary index (limited; usually build a second table) | `PRIMARY KEY ((a, b), c, d)` — `(a,b)` is composite partition key, `c,d` are clustering |
+| **MongoDB** | `_id` (auto-generated `ObjectId` unless you set it) | `db.coll.createIndex({field: 1})` | Compound index: `createIndex({a: 1, b: -1})` |
+| **Redis** | The key string itself (`user:123`) | No native concept; emulate with extra keys or RediSearch | Compose into the key string: `user:{tenant}:{id}` |
+| **Bigtable / HBase** | Row key (a single string/byte array) | None native; build a second table or use a CDC projection | Compose into the row key: `tenant#user#ts` |
+| **Elasticsearch / OpenSearch** | `_id` of the document | Every field is indexed by default; no "secondary key" concept | Multi-field queries; not really "keys" |
+| **S3 / GCS (object store)** | Object key (the full path-like string) | None — list by prefix only | Composed via key path: `videos/{video_id}/{rendition}.mp4` |
+| **Spanner / CockroachDB** | `PRIMARY KEY (...)` | `CREATE INDEX`, including interleaved | `PRIMARY KEY (a, b)`; interleaving uses leading prefix |
+
+Three subtle traps worth naming:
+
+1. **DynamoDB's "primary key" is often composite.** When people say "the PK is `user_id`" they may mean just the partition key. The full PK in DynamoDB is `(partition_key, sort_key)` if sort key exists. Items with the same partition key but different sort keys are *different rows*.
+2. **Cassandra's `PRIMARY KEY` syntax has two parentheses.** `PRIMARY KEY ((a, b), c)` — the outer `(a, b)` is the composite partition key (decides which node holds the row), `c` is the clustering column (decides ordering inside the partition). Beginners write `PRIMARY KEY (a, b, c)` and accidentally make only `a` the partition key.
+3. **A "secondary index" in DynamoDB or Cassandra is much more expensive than in Postgres.** In an SQL DB it's a B-tree inside the same shard. In a distributed KV/wide-column store, a GSI is essentially a *second copy of the table* partitioned differently, with its own write cost and (often) eventual consistency. Treat it as a projection, not free.
+
+| Concept | Detail |
+|---|---|
+| **Definition** | PK = identity. SK = lookup path. Composite = multi-column version of either. |
+| **Example** | `payments` has PK=`payment_id`, unique SK on `idem_key`, and `LIST by customer` uses a composite index `(customer_id, created_at)`. |
+| **When to use** | PK always. SK when an access pattern requires non-PK lookup. Composite when uniqueness or query order spans more than one column. |
+| **Common mistake** | Calling a non-unique index a "key"; assuming a Dynamo GSI is free; conflating partition key with primary key in Cassandra. |
+| **Interview signal** | You distinguish identity from lookup path, and name the write/storage cost of each secondary index. |
+
+---
+
 ### Natural vs synthetic
 
 - **Natural key**: derived from data (email, ISBN, slug). Pro: meaningful. Con: changes break references; uniqueness assumed but rarely true.
