@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320" role="img" aria-labelledby="t d">
+  <title id="t">Minimum depth half-leaf trap</title>
+  <desc id="d">A node with only a right child. Using min of both children would wrongly count the missing left side as depth 1.</desc>
+  <style>
+    .edge{stroke:#94a3b8;stroke-width:2}
+    .miss{stroke:#dc2626;stroke-width:2;stroke-dasharray:4 4}
+    .node{fill:#fff;stroke:#334155;stroke-width:2}
+    .leaf{fill:#dcfce7;stroke:#16a34a;stroke-width:2.5}
+    .nilbox{fill:#fee2e2;stroke:#dc2626;stroke-width:1.5}
+    .nt{font:14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .bad{font:13px ui-sans-serif,system-ui,sans-serif;fill:#dc2626}
+    .ok{font:13px ui-sans-serif,system-ui,sans-serif;fill:#16a34a}
+    .lab{font:13px ui-sans-serif,system-ui,sans-serif;fill:#475569}
+    .h{font:600 15px ui-sans-serif,system-ui,sans-serif;fill:#0f172a}
+  </style>
+  <text class="h" x="20" y="26">A nil child is not a leaf: 1+min(left,right) is wrong when one side is missing</text>
+
+  <line class="miss" x1="320" y1="72" x2="230" y2="150"/>
+  <line class="edge" x1="320" y1="72" x2="410" y2="150"/>
+  <line class="edge" x1="410" y1="150" x2="410" y2="225"/>
+  <circle class="node" cx="320" cy="72" r="18"/><text class="nt" x="320" y="72">2</text>
+  <rect class="nilbox" x="218" y="142" width="24" height="24" rx="3"/><text class="bad" x="230" y="186" text-anchor="middle">nil</text>
+  <circle class="node" cx="410" cy="150" r="18"/><text class="nt" x="410" y="150">3</text>
+  <circle class="leaf" cx="410" cy="225" r="18"/><text class="nt" x="410" y="225">4</text>
+
+  <text class="bad"  x="170" y="120">wrong: min(0, ...) = 0  &#8594;  depth 1</text>
+  <text class="ok"   x="440" y="110">right: only the real leaf 4 counts  &#8594;  depth 3</text>
+
+  <text class="lab" x="20" y="270">Rule: if a child is nil, the answer for this node must come from the other child only.</text>
+  <text class="lab" x="20" y="292">Same shape, opposite handling from Maximum Depth &#8212; that asymmetry is the whole interview point.</text>
+</svg>

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="340" viewBox="0 0 720 340" role="img" aria-labelledby="t d">
+  <title id="t">Flatten to linked list: reverse-preorder with a prev pointer</title>
+  <desc id="d">Visiting right, then left, then rewiring node.Right to the previously visited node builds the preorder linked list backward without losing pointers.</desc>
+  <style>
+    .edge{stroke:#94a3b8;stroke-width:2}
+    .gone{stroke:#dc2626;stroke-width:1.8;stroke-dasharray:4 4}
+    .node{fill:#fff;stroke:#334155;stroke-width:2}
+    .nt{font:13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .arr{stroke:#16a34a;stroke-width:2.2;fill:none;marker-end:url(#g)}
+    .lab{font:13px ui-sans-serif,system-ui,sans-serif;fill:#475569}
+    .mono{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .h{font:600 15px ui-sans-serif,system-ui,sans-serif;fill:#0f172a}
+  </style>
+  <defs><marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#16a34a"/></marker></defs>
+  <text class="h" x="20" y="26">dfs(node): dfs(right); dfs(left); node.Right = prev; node.Left = nil; prev = node</text>
+
+  <!-- original tree -->
+  <text class="lab" x="40" y="62">original</text>
+  <line class="gone" x1="120" y1="80" x2="80" y2="140"/>
+  <line class="edge" x1="120" y1="80" x2="180" y2="140"/>
+  <line class="gone" x1="80" y1="140" x2="55" y2="200"/>
+  <line class="edge" x1="80" y1="140" x2="105" y2="200"/>
+  <line class="edge" x1="180" y1="140" x2="210" y2="200"/>
+  <circle class="node" cx="120" cy="80" r="16"/><text class="nt" x="120" y="80">1</text>
+  <circle class="node" cx="80" cy="140" r="16"/><text class="nt" x="80" y="140">2</text>
+  <circle class="node" cx="180" cy="140" r="16"/><text class="nt" x="180" y="140">5</text>
+  <circle class="node" cx="55" cy="200" r="16"/><text class="nt" x="55" y="200">3</text>
+  <circle class="node" cx="105" cy="200" r="16"/><text class="nt" x="105" y="200">4</text>
+  <circle class="node" cx="210" cy="200" r="16"/><text class="nt" x="210" y="200">6</text>
+  <text class="lab" fill="#dc2626" x="30" y="248">dashed left links get cleared</text>
+
+  <!-- flattened chain -->
+  <text class="lab" x="380" y="62">after flatten (all on .Right, .Left = nil)</text>
+  <g transform="translate(400,100)">
+    <circle class="node" cx="0" cy="0" r="16"/><text class="nt" x="0" y="0">1</text>
+    <circle class="node" cx="0" cy="44" r="16"/><text class="nt" x="0" y="44">2</text>
+    <circle class="node" cx="0" cy="88" r="16"/><text class="nt" x="0" y="88">3</text>
+    <circle class="node" cx="0" cy="132" r="16"/><text class="nt" x="0" y="132">4</text>
+    <circle class="node" cx="0" cy="176" r="16"/><text class="nt" x="0" y="176">5</text>
+    <path class="arr" d="M0 16 L0 28"/><path class="arr" d="M0 60 L0 72"/><path class="arr" d="M0 104 L0 116"/><path class="arr" d="M0 148 L0 160"/>
+    <circle class="node" cx="0" cy="220" r="16"/><text class="nt" x="0" y="220">6</text>
+    <path class="arr" d="M0 192 L0 204"/>
+  </g>
+  <text class="mono" x="450" y="120">build order: 6, 5, 4, 3, 2, 1</text>
+  <text class="lab" x="450" y="146">visiting right-then-left means</text>
+  <text class="lab" x="450" y="166">the node we just finished is</text>
+  <text class="lab" x="450" y="186">always the correct successor.</text>
+
+  <text class="lab" x="20" y="300">Mutation safety = traversal order. Invert: any order. Prune / Delete-and-return-forest: postorder, because a child must finalize its own root before the parent might vanish.</text>
+</svg>
