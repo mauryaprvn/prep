@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 460" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 15px; font-weight: 600; fill: #111827; }
+    .label { fill: #111827; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .state { fill: #f3f4f6; stroke: #111827; stroke-width: 1.5; }
+    .terminal { fill: #d1fae5; stroke: #047857; stroke-width: 2; }
+    .terminalBad { fill: #fee2e2; stroke: #b91c1c; stroke-width: 2; }
+    .edge { fill: none; stroke: #1f2937; stroke-width: 1.5; }
+    .bad-edge { stroke: #b91c1c; }
+    .good-edge { stroke: #047857; }
+  </style>
+
+  <text x="450" y="22" text-anchor="middle" class="title">Offer state machine — every path has a bounded outcome</text>
+
+  <defs>
+    <marker id="arrowK" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#1f2937"/>
+    </marker>
+    <marker id="arrowG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#047857"/>
+    </marker>
+    <marker id="arrowR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#b91c1c"/>
+    </marker>
+  </defs>
+
+  <!-- States -->
+  <rect x="40"  y="90"  width="130" height="50" rx="6" class="state"/>
+  <text x="105" y="115" text-anchor="middle" class="label" font-weight="700">Pending</text>
+  <text x="105" y="130" text-anchor="middle" class="muted">in DISCO batch</text>
+
+  <rect x="250" y="90"  width="130" height="50" rx="6" class="state"/>
+  <text x="315" y="115" text-anchor="middle" class="label" font-weight="700">CAS attempt</text>
+  <text x="315" y="130" text-anchor="middle" class="muted">PUT offer:D if absent</text>
+
+  <rect x="460" y="90"  width="130" height="50" rx="6" class="state"/>
+  <text x="525" y="115" text-anchor="middle" class="label" font-weight="700">Offered</text>
+  <text x="525" y="130" text-anchor="middle" class="muted">push sent, TTL=15s</text>
+
+  <rect x="670" y="40"  width="180" height="50" rx="6" class="terminal"/>
+  <text x="760" y="64" text-anchor="middle" class="label" font-weight="700">Accepted → Trip</text>
+  <text x="760" y="80" text-anchor="middle" class="muted">delete key, mark on-trip</text>
+
+  <rect x="670" y="115" width="180" height="50" rx="6" class="state"/>
+  <text x="760" y="139" text-anchor="middle" class="label" font-weight="700">Declined</text>
+  <text x="760" y="155" text-anchor="middle" class="muted">free driver, retry next batch</text>
+
+  <rect x="670" y="190" width="180" height="50" rx="6" class="state"/>
+  <text x="760" y="214" text-anchor="middle" class="label" font-weight="700">Expired (TTL)</text>
+  <text x="760" y="230" text-anchor="middle" class="muted">DISCO crash / push lost</text>
+
+  <rect x="460" y="220" width="130" height="50" rx="6" class="state"/>
+  <text x="525" y="244" text-anchor="middle" class="label" font-weight="700">CAS failed</text>
+  <text x="525" y="260" text-anchor="middle" class="muted">another DISCO won</text>
+
+  <rect x="40"  y="220" width="130" height="50" rx="6" class="state"/>
+  <text x="105" y="244" text-anchor="middle" class="label" font-weight="700">Retry queue</text>
+  <text x="105" y="260" text-anchor="middle" class="muted">recent_declines updated</text>
+
+  <rect x="40"  y="330" width="130" height="50" rx="6" class="terminalBad"/>
+  <text x="105" y="354" text-anchor="middle" class="label" font-weight="700">Failed</text>
+  <text x="105" y="370" text-anchor="middle" class="muted">N retries or T elapsed</text>
+
+  <rect x="460" y="330" width="130" height="50" rx="6" class="terminalBad"/>
+  <text x="525" y="354" text-anchor="middle" class="label" font-weight="700">Cancelled</text>
+  <text x="525" y="370" text-anchor="middle" class="muted">rider tombstone seen</text>
+
+  <!-- Edges -->
+  <path d="M 170 115 H 250" class="edge" marker-end="url(#arrowK)"/>
+  <text x="210" y="108" text-anchor="middle" class="muted">dispatch</text>
+
+  <path d="M 380 115 H 460" class="edge good-edge" marker-end="url(#arrowG)"/>
+  <text x="420" y="108" text-anchor="middle" class="muted">200 OK</text>
+
+  <path d="M 380 130 Q 410 200, 460 235" class="edge bad-edge" marker-end="url(#arrowR)"/>
+  <text x="395" y="200" class="muted" fill="#b91c1c">409</text>
+
+  <path d="M 460 235 Q 300 235, 170 245" class="edge" marker-end="url(#arrowK)"/>
+  <text x="300" y="225" text-anchor="middle" class="muted">return for next batch</text>
+
+  <path d="M 105 270 V 330" class="edge bad-edge" marker-end="url(#arrowR)"/>
+  <text x="115" y="305" class="muted" fill="#b91c1c">N exceeded</text>
+
+  <path d="M 105 220 Q 105 175, 105 140" class="edge" marker-end="url(#arrowK)"/>
+  <text x="50"  y="190" class="muted">retry</text>
+
+  <!-- Offered → Accepted -->
+  <path d="M 590 105 H 670" class="edge good-edge" marker-end="url(#arrowG)"/>
+  <text x="625" y="98" text-anchor="middle" class="muted">accept</text>
+
+  <!-- Offered → Declined -->
+  <path d="M 590 130 H 670" class="edge bad-edge" marker-end="url(#arrowR)"/>
+  <text x="625" y="123" text-anchor="middle" class="muted">decline</text>
+
+  <!-- Offered → Expired -->
+  <path d="M 590 140 Q 625 165, 670 210" class="edge bad-edge" marker-end="url(#arrowR)"/>
+  <text x="608" y="190" class="muted" fill="#b91c1c">TTL</text>
+
+  <!-- Declined → Retry queue -->
+  <path d="M 670 140 Q 400 175, 170 240" class="edge" marker-end="url(#arrowK)"/>
+  <text x="430" y="172" text-anchor="middle" class="muted">free driver, requeue request</text>
+
+  <!-- Expired → Retry queue (same path, shifted) -->
+  <path d="M 670 215 Q 400 295, 170 260" class="edge" marker-end="url(#arrowK)"/>
+
+  <!-- Pending → Cancelled -->
+  <path d="M 105 140 V 200 H 460 V 330" class="edge bad-edge" marker-end="url(#arrowR)"/>
+  <text x="290" y="195" class="muted" fill="#b91c1c">rider cancels (any time)</text>
+
+  <!-- Legend -->
+  <rect x="40" y="410" width="820" height="36" rx="6" fill="#f9fafb" stroke="#d1d5db"/>
+  <text x="450" y="432" text-anchor="middle" class="label">
+    Every state has a bounded TTL or retry budget. No path can wedge a driver forever; no path can stall a rider silently.
+  </text>
+</svg>
