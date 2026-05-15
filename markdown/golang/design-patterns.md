@@ -1,40 +1,72 @@
-# Design Patterns in Go
+# Design Patterns in Go - Staff-Level Tutorial
 
-A staff-level walkthrough of the classic GoF design patterns adapted to idiomatic
-Go. The goal is not to translate Java line by line, but to learn the *intuition*
-each pattern captures and how Go's interfaces, first-class functions, and
-composition reshape the implementation.
+A pattern is just a **recurring shape in a class diagram**. If you can recognize the
+shape, you've recognized the pattern. Once you've seen "*implements `I` and holds
+an `I`*" enough times, your eyes catch Decorator before the code finishes
+loading.
+
+This note teaches patterns the way an experienced reviewer reads code: starting
+from the **structural fingerprint** (the UML skeleton), then naming what that
+shape unlocks, then collapsing it to idiomatic Go.
 
 ---
 
-## How to Read This Note
+## 1. The Structural Fingerprint Framework
 
-Patterns are tools to name a recurring shape, not a checklist to apply. For each
-pattern you'll see:
+Almost every pattern can be reduced to three questions:
 
-1. **Intuition** - the problem in plain language.
-2. **Shape** - a small diagram of who depends on whom.
-3. **Go code** - idiomatic, readable, no Java cosplay.
-4. **Gotchas** - where the pattern hurts more than it helps.
-5. **Differs from** - the cousin patterns it gets confused with.
+1. **Does the wrapper share an interface with the wrapped?** (same shape vs. translation)
+2. **What does it hold a reference to?** (same interface, different interface, list, nothing)
+3. **What does it return?** (the wrapped result, a new state, self, a clone)
 
-### Why Go bends the GoF book
+Memorize this table. It is the entire pattern catalog compressed into 12 lines:
 
-Several patterns *exist* primarily to work around limitations Go doesn't have:
-
-| GoF pain point | Go's answer |
+| Recognition rule (skeleton) | Pattern |
 |---|---|
-| No multiple inheritance | Embedding + small interfaces |
-| Verbose anonymous classes | First-class functions and closures |
-| Rigid constructors | Variadic functional options |
-| Type erasure / generics gaps | Generics (1.18+) and `any` with type switches |
-| Manual observer wiring | Channels and goroutines |
+| `Wrapper implements I` **AND** `holds I` **AND** delegates | **Decorator** |
+| `Wrapper implements I` **AND** `holds I` **AND** *gates* the call (auth, lazy, remote, cache) | **Proxy** |
+| `Wrapper implements I` **AND** `holds I` **AND** *may stop* the chain | **Chain of Responsibility** |
+| `Wrapper implements I` **AND** `holds []I` | **Composite** (aggregate) or **Observer** (broadcast) |
+| `Wrapper implements I` **AND** `holds J` (different type) | **Adapter** |
+| `Abstraction holds Impl` where both are interfaces with their own subclasses | **Bridge** |
+| `func New(...) I` (returns interface, hides concrete) | **Factory Method** |
+| `interface Factory { NewA() A; NewB() B }` (returns *multiple* interfaces) | **Abstract Factory** |
+| `func(*T) Option` applied in `New(opts ...Option)` | **Builder** (functional options) |
+| `interface { Clone() Same }` (method returns same type) | **Prototype** |
+| Method `Op() State` returns **next state** of same interface | **State** |
+| `Context holds Strategy` where Strategy has *one* method | **Strategy** |
+| `Skeleton method calls injected hooks` | **Template Method** |
+| `Node.Accept(v Visitor)` calls back `v.VisitConcrete(this)` (double dispatch) | **Visitor** |
+| `Peers hold *Mediator`, never each other | **Mediator** |
+| `Subject holds []Observer`, fires `OnEvent` | **Observer** |
+| `interface Command { Execute() }` (request as object) | **Command** |
+| `interface Iterator { Next() (T, bool) }` | **Iterator** |
+| `Memento` opaque type returned by `Save()`, accepted by `Restore()` | **Memento** |
+| `Pool map[Key]*T` returning shared immutable instances | **Flyweight** |
+| `sync.Once` + package-level pointer | **Singleton** |
+| Single struct holding *N unrelated* subsystem clients | **Facade** |
 
-That means several patterns (Strategy, Command, Observer, Iterator, Template
-Method) collapse into something much smaller in Go. We'll call that out each
-time it happens.
+If you can read code and immediately answer "what does this struct *implement*,
+what does it *hold*, what does it *return*?" - patterns become a vocabulary, not
+a memorization task.
 
-### The three families at a glance
+---
+
+## 2. How Go Bends the GoF Book
+
+Several patterns exist primarily because Java/C++ lack features Go has built-in:
+
+| GoF pain point | Go's structural answer | Patterns it collapses |
+|---|---|---|
+| No multiple inheritance | Embedding + small interfaces | Template Method, Decorator |
+| Verbose anonymous classes | First-class functions, closures | Command, Strategy, Observer |
+| Telescoping constructors | Variadic functional options | Builder |
+| Type erasure | Generics (1.18+) + type switches | Visitor (shrinks to type switch) |
+| Manual observer wiring | Channels + goroutines | Observer (becomes pub/sub) |
+
+The patterns themselves don't disappear - their *shape* does. A `func` is still a
+Strategy; a closure is still a Command. The fingerprint moves from class diagram
+to type signature.
 
 ```mermaid
 flowchart LR
@@ -74,33 +106,35 @@ flowchart LR
 
 # Creational Patterns
 
-These patterns hide the messy logic of *constructing* objects so callers get a
-ready-to-use value without knowing the concrete type, dependencies, or wiring.
+Patterns that hide the messy logic of *constructing* objects.
 
-## 1. Singleton
+## 3. Singleton
 
-**Intuition:** "There must be exactly one of these in the whole process."
-Think: a config registry, a connection pool, a metrics sink.
+**Skeleton:**
 
 ```mermaid
-flowchart LR
-    Caller1[Caller A] --> Instance((Singleton))
-    Caller2[Caller B] --> Instance
-    Caller3[Caller C] --> Instance
+classDiagram
+    class Config {
+        -instance: *Config $
+        -once: sync.Once $
+        +Get() *Config $
+    }
+    note for Config "package-level vars guarded by sync.Once"
 ```
 
-**Idiomatic Go** uses `sync.Once` so initialization is safe and lazy without
-double-checked locking:
+**Recognition rule:** *Package-level pointer + `sync.Once` that creates it on first
+read.*
+
+**What this skeleton buys you:** A guaranteed single instance with lazy, race-free
+initialization. The `sync.Once` is the *only* reason to write this in Go - if
+you don't need laziness, a plain `var = newConfig()` is the same thing eagerly.
 
 ```go
 package config
 
 import "sync"
 
-type Config struct {
-    DSN   string
-    Debug bool
-}
+type Config struct{ DSN string; Debug bool }
 
 var (
     once     sync.Once
@@ -108,43 +142,69 @@ var (
 )
 
 func Get() *Config {
-    once.Do(func() {
-        instance = &Config{DSN: loadDSN(), Debug: loadDebug()}
-    })
+    once.Do(func() { instance = &Config{DSN: loadDSN(), Debug: loadDebug()} })
     return instance
 }
 ```
 
-**Gotchas**
+**Production callouts**
 
-- Singletons are global state. They wreck testability: parallel tests share the
-  same instance. Prefer dependency injection unless the value is truly process-wide.
-- A package-level `var` initialized at import time is also a singleton - cheaper
-  but eager. Use `sync.Once` when init has side effects you want lazy.
-- Don't expose the pointer if you want to forbid mutation; return a copy or an
-  interface with only read methods.
+- `database/sql`'s default driver registry, `expvar.Publish`, `log.Default()` -
+  all package-level singletons.
+- A Kubernetes controller's `clientset` is *often* singleton-per-process; the
+  cost of two informers running side-by-side is real (double watch + cache).
+
+**Failure modes**
+
+- **Test parallelism:** singletons inject global state into `t.Parallel()` and
+  corrupt counters / mocks. Default to dependency injection; reach for singleton
+  only when "two of these in one process is meaningless or catastrophic"
+  (process-wide cache, signal handler, prometheus default registry).
+- **Init-order traps:** if `Get()` is called from another package's `init()`,
+  the order depends on import graph. Document the dependency explicitly or
+  initialize from `main()`.
+- **Hidden state for race detector:** if the singleton holds mutable state,
+  every reader needs a mutex. The `sync.Once` only protects creation, not use.
 
 **Differs from**
 
-- *Monostate / package-level vars* - same effect, but no explicit object.
-- *Flyweight* - many shared small objects vs. exactly one.
+- *Flyweight* - many shared immutables, keyed by identity. Singleton is exactly
+  one, keyed by nothing.
+- *Monostate* - all instances share the same fields; no enforced uniqueness.
+  Rare in Go.
 
 ---
 
-## 2. Factory Method
+## 4. Factory Method
 
-**Intuition:** "Callers want a `Shape`; they shouldn't know whether it's a
-`Circle` or a `Square`." A function returns an interface, hiding the concrete
-type behind it.
+**Skeleton:**
 
 ```mermaid
-flowchart LR
-    Client --> Factory["NewShape(kind)"]
-    Factory --> Circle
-    Factory --> Square
-    Circle -. implements .-> Shape
-    Square -. implements .-> Shape
+classDiagram
+    class Shape {
+        <<interface>>
+        +Area() float64
+    }
+    class Circle
+    class Square
+    Circle ..|> Shape
+    Square ..|> Shape
+    class NewShape {
+        <<function>>
+        +NewShape(kind, dim) Shape
+    }
+    NewShape ..> Circle : creates
+    NewShape ..> Square : creates
+    NewShape ..> Shape : returns
 ```
+
+**Recognition rule:** *A function (or method) that **returns an interface**, while
+internally choosing a concrete type the caller never names.*
+
+**What this skeleton buys you:** Callers depend only on the interface; the
+constructor becomes the single seam where the concrete choice lives. Swap the
+implementation behind it (test fake, in-mem variant, sharded version) without
+touching call sites.
 
 ```go
 type Shape interface{ Area() float64 }
@@ -164,37 +224,55 @@ func NewShape(kind string, dim float64) (Shape, error) {
 }
 ```
 
-**Tip to remember:** In Go, *any function that returns an interface* is already
-a factory method. You don't need a class hierarchy; you need a constructor.
+**Tip:** In Go, *any function that returns an interface* is already a factory
+method. There is no class hierarchy required - Go callers consume the seam, not
+the taxonomy.
 
-**Gotchas**
+**Staff-level subtleties**
 
-- Don't return a concrete pointer when callers should only see the interface.
-  Returning `*circle` re-couples them to the type.
-- Avoid string-keyed factories when a typed enum or generic would do; typos
-  become runtime errors.
+- Returning a *concrete pointer* (`*circle`) leaks the type and breaks the
+  seam. Return the interface even if the package has only one implementation -
+  it future-proofs callers.
+- String keys are runtime-typed; prefer a typed enum (`type Kind int`) so
+  unknown shapes are a compile error, not a 4 AM page.
+- For test isolation, factories often take a `clock`, `randSource`, or
+  `idGen` so that the seam is also a *time/randomness boundary*.
 
-**Differs from** Abstract Factory (next) which produces *families* of related
-objects, not one.
+**Differs from Abstract Factory:** Factory Method returns *one* product. Abstract
+Factory returns a *family* (button + menu + dialog) that must be consistent.
 
 ---
 
-## 3. Abstract Factory
+## 5. Abstract Factory
 
-**Intuition:** "Switch a whole *family* of objects together." A GUI toolkit
-that produces matching `Button`, `Menu`, and `Window` for either macOS or
-Windows is the canonical example - you don't want a Mac button on a Windows menu.
+**Skeleton:**
 
 ```mermaid
-flowchart TB
-    Client --> UIFactory
-    UIFactory --> MacFactory[MacFactory]
-    UIFactory --> WinFactory[WinFactory]
-    MacFactory --> MacButton
-    MacFactory --> MacMenu
-    WinFactory --> WinButton
-    WinFactory --> WinMenu
+classDiagram
+    class UIFactory {
+        <<interface>>
+        +NewButton() Button
+        +NewMenu() Menu
+    }
+    class MacFactory
+    class WinFactory
+    MacFactory ..|> UIFactory
+    WinFactory ..|> UIFactory
+    class Button { <<interface>> }
+    class Menu { <<interface>> }
+    MacFactory ..> MacButton : creates
+    MacFactory ..> MacMenu : creates
+    WinFactory ..> WinButton : creates
+    WinFactory ..> WinMenu : creates
+    MacButton ..|> Button
+    WinButton ..|> Button
+    MacMenu ..|> Menu
+    WinMenu ..|> Menu
 ```
+
+**Recognition rule:** *One interface whose methods return **multiple** distinct
+product interfaces.* The factory's role is to keep the family **internally
+consistent** (no Mac button on a Windows menu).
 
 ```go
 type Button interface{ Render() string }
@@ -219,31 +297,56 @@ func FactoryFor(os string) UIFactory {
 }
 ```
 
-**Mental model:** Factory Method = *one* product. Abstract Factory = *kit* of
-products that must stay consistent.
+**Production callouts**
 
-**Gotchas**
+- `database/sql` is an abstract factory: a `driver.Driver` returns a `Conn`
+  which returns `Stmt`s and `Tx`s. Switch from Postgres to MySQL by swapping
+  the driver, and *all* the products switch together.
+- Cloud SDK clients (`aws.Config` → `s3.Client` + `ec2.Client` + ...) form a
+  loose abstract factory keyed on region/credentials.
 
-- Adding a new product type (say `Tooltip`) means changing every factory
-  implementation. The interface widens. Use only when the product set is stable.
+**Failure mode:** *open-closed asymmetry.* Adding a new product (a Tooltip) means
+modifying *every* factory implementation. Abstract Factory is *closed* to new
+products but *open* to new families - the opposite tradeoff from Visitor.
+
+**Differs from**
+
+- *Factory Method* - one product vs. a family.
+- *Builder* - Builder produces *one configured* product step-by-step; Abstract
+  Factory swaps the whole product line atomically.
 
 ---
 
-## 4. Builder
+## 6. Builder
 
-**Intuition:** Constructing an object with many optional fields without the
-"telescoping constructor" antipattern (`New(a, b, c, d, e, f, g)`).
-
-Go has a famously idiomatic answer: **functional options**. Skip the classic
-Director/Builder/Product class hierarchy.
+**Skeleton (functional options - the Go-idiomatic form):**
 
 ```mermaid
-flowchart LR
-    Client -- "WithTimeout(5s)" --> Options
-    Client -- "WithRetries(3)" --> Options
-    Options --> NewServer
-    NewServer --> Server
+classDiagram
+    class Server {
+        +Addr: string
+        +Timeout: Duration
+        +Retries: int
+    }
+    class Option {
+        <<type alias>>
+        func(*Server)
+    }
+    class New {
+        <<function>>
+        +NewServer(addr, opts...) *Server
+    }
+    New ..> Server : creates
+    New ..> Option : applies
+    Option ..> Server : mutates
 ```
+
+**Recognition rule:** *A variadic `opts ...Option` where `Option = func(*T)`. The
+constructor applies each option to a zero-defaulted struct.*
+
+**What this skeleton buys you:** Optional, named, order-independent configuration
+without the telescoping-constructor antipattern (`New(a, b, c, d, e, f, g)`) and
+without exposing the internal struct fields publicly.
 
 ```go
 type Server struct {
@@ -257,10 +360,10 @@ type Option func(*Server)
 
 func WithTimeout(d time.Duration) Option { return func(s *Server) { s.Timeout = d } }
 func WithRetries(n int) Option           { return func(s *Server) { s.Retries = n } }
-func WithTLS()           Option          { return func(s *Server) { s.TLS = true } }
+func WithTLS()                  Option   { return func(s *Server) { s.TLS = true } }
 
 func NewServer(addr string, opts ...Option) *Server {
-    s := &Server{Addr: addr, Timeout: 30 * time.Second, Retries: 1}
+    s := &Server{Addr: addr, Timeout: 30 * time.Second, Retries: 1} // defaults
     for _, opt := range opts { opt(s) }
     return s
 }
@@ -269,30 +372,78 @@ func NewServer(addr string, opts ...Option) *Server {
 srv := NewServer(":8080", WithTimeout(5*time.Second), WithTLS())
 ```
 
-**When you really want a classic Builder** (e.g. building a SQL query
-incrementally): use a fluent struct that returns itself.
+**Classic fluent Builder skeleton:**
+
+```mermaid
+classDiagram
+    class QueryBuilder {
+        -table: string
+        -where: string
+        -limit: int
+        +From(t) *QueryBuilder
+        +Where(w) *QueryBuilder
+        +Limit(n) *QueryBuilder
+        +Build() string
+    }
+    QueryBuilder --> QueryBuilder : returns self
+```
+
+**Recognition rule:** *Every mutating method returns `*Self`*. Use this when steps
+must be ordered, validated mid-build, or produce intermediate snapshots (SQL
+builders, protobuf message builders).
 
 ```go
 type Query struct{ table, where string; limit int }
-func (q *Query) From(t string) *Query   { q.table = t; return q }
-func (q *Query) Where(w string) *Query  { q.where = w; return q }
-func (q *Query) Limit(n int) *Query     { q.limit = n; return q }
-func (q *Query) Build() string { /* ... */ }
+func (q *Query) From(t string)  *Query { q.table = t; return q }
+func (q *Query) Where(w string) *Query { q.where = w; return q }
+func (q *Query) Limit(n int)    *Query { q.limit = n; return q }
+func (q *Query) Build() string { /* assemble */ }
 ```
 
-**Gotchas**
+**Production callouts**
 
-- Functional options balloon when you have 30+ knobs. Group related options
-  into a config struct and pass it directly.
-- Don't let options panic; validate at `NewServer` time and return `error`.
+- `google.golang.org/grpc`'s `Dial(opts...)`, `prometheus.NewCounterOpts`,
+  `aws-sdk-go-v2`'s `LoadDefaultConfig(opts...)` - all functional options.
+- `strings.Builder` is the fluent kind, used purely for performance (no
+  allocation per concat).
+
+**Staff-level subtleties**
+
+- Functional options balloon past ~10 knobs. At that point a `Config` struct +
+  `NewFromConfig(cfg)` is more honest, and you can validate the whole config
+  in one place.
+- Options shouldn't panic. Validate at `New` time and return `error`.
+- Don't combine the two styles in the same API - pick one. Half-fluent,
+  half-option APIs surprise readers.
 
 ---
 
-## 5. Prototype
+## 7. Prototype
 
-**Intuition:** Cloning an existing configured object is cheaper than rebuilding
-one from scratch. Common when an object is expensive to construct (DB query
-result, heavy template) but trivial to copy.
+**Skeleton:**
+
+```mermaid
+classDiagram
+    class Cloneable~T~ {
+        <<interface>>
+        +Clone() T
+    }
+    class Document {
+        +Title: string
+        +Sections: []string
+        +Tags: map
+        +Clone() *Document
+    }
+    Document ..|> Cloneable
+    Document --> Document : returns deep copy
+```
+
+**Recognition rule:** *A method named `Clone()` returning the **same type** as the
+receiver.*
+
+**What this skeleton buys you:** Object creation by copy when the object is
+expensive to build from scratch but cheap to duplicate (parsed templates, JIT
+code, pre-warmed connection objects).
 
 ```go
 type Document struct {
@@ -302,48 +453,68 @@ type Document struct {
 }
 
 func (d *Document) Clone() *Document {
-    cp := *d                                    // shallow
-    cp.Sections = append([]string{}, d.Sections...)  // deep copy slice
-    cp.Tags = maps.Clone(d.Tags)                // deep copy map (Go 1.21+)
+    cp := *d                                          // shallow header copy
+    cp.Sections = append([]string{}, d.Sections...)   // deep copy slice
+    cp.Tags     = maps.Clone(d.Tags)                  // deep copy map (Go 1.21+)
     return &cp
 }
 ```
 
-**Gotchas - the deep copy trap**
+**The deep-copy trap (visual):**
 
 ```mermaid
 flowchart LR
     A[original] --> M((shared map))
-    B[clone] --> M
+    B[naive clone] --> M
     style M fill:#fdd
 ```
 
-A naive `cp := *original` copies the *header* of slices and maps but not the
-backing array. Mutations to `clone.Tags["k"]` will leak into the original.
-Always document what `Clone` actually copies.
+A naive `cp := *original` copies the *header* of slices/maps but not the
+backing storage. Mutations to `clone.Tags["k"]` leak into the original. Decide
+explicitly: *deep, shallow, or shared-by-design* - and document it on the
+method.
 
-**Differs from Builder** - Builder constructs from a *spec*; Prototype copies
-from an *existing instance*.
+**Production callouts**
+
+- `proto.Clone` (protobuf) - canonical example, used heavily where messages are
+  mutated downstream of validation.
+- `text/template` parses once, *clones* per request for thread-safe rendering.
+- `*time.Time` values; `slices.Clone` (Go 1.21+).
+
+**Differs from Builder:** Builder constructs from a *spec*. Prototype copies from
+an *existing instance*.
 
 ---
 
 # Structural Patterns
 
-These patterns are about *composing* small things into bigger things without
-locking the design.
+Patterns that compose small things into bigger things without locking the
+design.
 
-## 6. Adapter
+## 8. Adapter
 
-**Intuition:** You have an interface the caller expects (`PaymentGateway`), and
-a third-party library with a different shape (`StripeClient.Charge(...)`).
-Wrap it.
+**Skeleton:**
 
 ```mermaid
-flowchart LR
-    Client --> Target[Target interface]
-    Target -. implemented by .-> Adapter
-    Adapter --> Adaptee[Third-party client]
+classDiagram
+    class PaymentGateway {
+        <<interface>>
+        +Pay(cents, cur) (txID, error)
+    }
+    class StripeClient {
+        +Charge(req) (res, error)
+    }
+    class StripeAdapter {
+        -c: *StripeClient
+        +Pay(cents, cur) (txID, error)
+    }
+    StripeAdapter ..|> PaymentGateway : implements target
+    StripeAdapter --> StripeClient : holds DIFFERENT type
 ```
+
+**Recognition rule:** *Implements interface `Target` **AND** holds an
+incompatible type `Adaptee`*. The two surfaces don't share an interface - the
+adapter is the translation layer.
 
 ```go
 type PaymentGateway interface {
@@ -359,36 +530,62 @@ func (a stripeAdapter) Pay(amount int, cur string) (string, error) {
 }
 ```
 
-**Tip:** Anywhere you write a thin wrapper that exists *just* to satisfy an
-interface, you're writing an Adapter.
+**Production callouts**
+
+- `io.Reader` adapters: `bufio.NewReader(net.Conn)` adapts a net stream into a
+  buffered reader. Half of `io` is adapters.
+- `database/sql/driver` adapts vendor protocols (pq, mysql) to a uniform
+  `Driver` interface.
+- `http.HandlerFunc` adapts a plain function to the `http.Handler` interface.
+
+**Staff-level subtleties**
+
+- **Lossy adapters** are dangerous. If `Charge` returns "partial success" but
+  `Pay` only has `(string, error)`, you've thrown away a state the caller
+  needed. Either widen the target or refuse to adapt.
+- An adapter is an excellent place to enforce *units, formats, and timezones*
+  - everything that touches the boundary gets normalized.
 
 **Differs from**
 
-- *Facade* - Facade hides a *subsystem* with many parts. Adapter changes the
-  *shape* of one thing to match what the caller wants.
-- *Decorator* - Decorator preserves the same interface; Adapter translates
-  between *different* interfaces.
+| | Adapter | Facade | Decorator |
+|---|---|---|---|
+| Wrapped side has the same interface as the wrapper? | No (different) | No (many things) | Yes (same) |
+| Purpose | Translate | Hide complexity | Add behavior |
 
 ---
 
-## 7. Bridge
+## 9. Bridge
 
-**Intuition:** Avoid an exploding subclass matrix. If you have N shapes and M
-renderers, you don't want N×M classes. Split the hierarchy in two and connect
-them by composition.
+**Skeleton:**
 
 ```mermaid
-flowchart LR
-    subgraph Abstraction
-        Shape --> Circle
-        Shape --> Square
-    end
-    subgraph Implementation
-        Renderer --> SVGRenderer
-        Renderer --> RasterRenderer
-    end
-    Shape -. holds .-> Renderer
+classDiagram
+    class Shape {
+        -r: Renderer
+        +Draw()
+    }
+    class Circle
+    class Square
+    Circle --|> Shape : extends/embeds
+    Square --|> Shape
+    class Renderer {
+        <<interface>>
+        +DrawCircle(x, y, r)
+    }
+    class SVGRenderer
+    class RasterRenderer
+    SVGRenderer ..|> Renderer
+    RasterRenderer ..|> Renderer
+    Shape o--> Renderer : bridge (holds DIFFERENT interface)
 ```
+
+**Recognition rule:** *Two parallel hierarchies (`Shape×Renderer`) where one
+holds a reference to the other's interface*. The "bridge" is the composition
+edge that prevents a Cartesian explosion of subclasses (NxM → N+M).
+
+**What this skeleton buys you:** Two axes of variation can grow independently.
+Add a shape: no renderer changes. Add a renderer: no shape changes.
 
 ```go
 type Renderer interface{ DrawCircle(x, y, r float64) }
@@ -397,35 +594,55 @@ type svgRenderer struct{}
 func (svgRenderer) DrawCircle(x, y, r float64) { /* emit SVG */ }
 
 type rasterRenderer struct{}
-func (rasterRenderer) DrawCircle(x, y, r float64) { /* draw pixels */ }
+func (rasterRenderer) DrawCircle(x, y, r float64) { /* pixels */ }
 
 type Circle struct {
     X, Y, R float64
-    R0      Renderer // the "bridge"
+    R0      Renderer // the bridge
 }
 func (c Circle) Draw() { c.R0.DrawCircle(c.X, c.Y, c.R) }
 ```
 
-**Mental model:** "*Has-a Renderer*" beats "*is-a SVGCircle*". The two axes
-(shape, renderer) vary independently.
+**Production callouts**
 
-**Differs from Adapter** - Adapter retrofits an existing incompatible class.
-Bridge is a *design choice up front* to split a hierarchy into two.
+- `log/slog` Handler: a `*slog.Logger` (abstraction) holds a `slog.Handler`
+  (implementation - JSON, text, custom). Same logger surface, swappable
+  backend.
+- `database/sql.DB` (abstraction) over `driver.Conn` (implementation).
+
+**Differs from Adapter:** Adapter is *retrofit*; Bridge is *up-front design*
+choice to split a hierarchy in two before it explodes.
 
 ---
 
-## 8. Composite
+## 10. Composite
 
-**Intuition:** Treat a tree of objects and a single leaf the same way. Files
-and folders; UI containers and widgets; expression trees.
+**Skeleton:**
 
 ```mermaid
-flowchart TB
-    Folder1[Folder] --> File1[File]
-    Folder1 --> Folder2[Folder]
-    Folder2 --> File2[File]
-    Folder2 --> File3[File]
+classDiagram
+    class Node {
+        <<interface>>
+        +Size() int64
+    }
+    class File {
+        +Bytes: int64
+        +Size() int64
+    }
+    class Folder {
+        -Children: []Node
+        +Size() int64
+    }
+    File ..|> Node
+    Folder ..|> Node
+    Folder o--> Node : holds []Node (RECURSIVE)
 ```
+
+**Recognition rule:** *Implements `I` **AND** holds `[]I`*. The `[]I` is what makes
+it recursive - a Folder is a Node *and* contains Nodes.
+
+**What this skeleton buys you:** Uniform traversal: clients write `root.Size()`
+without caring if `root` is a single file or a 1-million-node tree.
 
 ```go
 type Node interface{ Size() int64 }
@@ -441,28 +658,62 @@ func (f Folder) Size() int64 {
 }
 ```
 
-The recursion is invisible to the caller: `root.Size()` works whether `root`
-is a single file or a deep tree.
+**Production callouts**
 
-**Gotchas**
+- `context.Context` - every derived context holds a parent `Context` and
+  *is* a `Context`. Cancel/values propagate through the recursive structure.
+- React/SwiftUI/HTML DOM trees, AST nodes in `go/ast`.
 
-- Decide if leaves should expose container methods that error out (`Add`,
-  `Remove`) or if the interface stays minimal. Minimal interface = cleaner Go.
+**Staff-level subtleties**
+
+- *Transparent vs safe composite*: do leaves expose `Add/Remove` and panic, or
+  is the interface minimal? Idiomatic Go favors **minimal** - keep `Node` to
+  `Size()`, and let only `Folder` expose mutation.
+- For huge trees, expose an iterator (or a `Walk(func(Node) error)` callback)
+  so callers don't have to allocate full subtrees in memory.
+
+**Differs from Observer:** Same skeleton (`[]I`), different intent. Composite
+**aggregates** (one method call fans out and *reduces*); Observer **broadcasts**
+(one event call fans out for *side effects*).
 
 ---
 
-## 9. Decorator
+## 11. Decorator
 
-**Intuition:** Add behavior to an object *without* modifying it or
-subclassing. Layers wrap the original, each adding a feature.
+**Skeleton:**
 
-This is **the most-used pattern in idiomatic Go** because `net/http` middleware
-is exactly this.
+```mermaid
+classDiagram
+    class Handler {
+        <<interface>>
+        +Serve(Request) Response
+    }
+    class RealHandler
+    class Logging {
+        -next: Handler
+        +Serve(Request) Response
+    }
+    class Auth {
+        -next: Handler
+        +Serve(Request) Response
+    }
+    RealHandler ..|> Handler
+    Logging ..|> Handler : SAME interface
+    Auth ..|> Handler : SAME interface
+    Logging o--> Handler : holds SAME interface
+    Auth o--> Handler : holds SAME interface
+```
+
+**Recognition rule:** *Implements `I` **AND** holds `I` **AND** delegates to the
+held `I`*. Same shape in and out - that's what makes layers stackable.
 
 ```mermaid
 flowchart LR
     Req --> Logging --> Auth --> RateLimit --> Handler
 ```
+
+**What this skeleton buys you:** Open/closed at runtime. New behavior is a *new
+wrapper struct*, not a change to the existing types. Composes by nesting.
 
 ```go
 type Handler interface{ Serve(req Request) Response }
@@ -481,11 +732,11 @@ func (a auth) Serve(req Request) Response {
     return a.next.Serve(req)
 }
 
-// Compose by wrapping outward-in:
 h := logging{next: auth{next: rateLimit{next: realHandler{}}}}
 ```
 
-The Go-standard idiom uses functions, not structs:
+**The Go-native form** is a function-of-functions (middleware), which is the
+same skeleton with the struct field implicit in a closure:
 
 ```go
 type Middleware func(http.Handler) http.Handler
@@ -496,32 +747,56 @@ func chain(h http.Handler, mws ...Middleware) http.Handler {
 }
 ```
 
-**Tip to remember:** Decorator = *onion*. Each layer keeps the same shape but
-adds a flavor.
+**Production callouts (Decorator is the most-used pattern in Go)**
+
+- `net/http` middleware everywhere.
+- `io` is a Decorator stack: `bufio.NewReader(gzip.NewReader(http.Response.Body))`.
+  Every layer is "implements Reader, holds Reader".
+- gRPC interceptors, `context.WithTimeout / WithValue / WithCancel`.
+- `database/sql.DB.WithContext` and tracing wrappers.
+
+**Staff-level subtleties**
+
+- **Order matters**, and it's not commutative: `logging(auth(h))` logs auth
+  failures; `auth(logging(h))` logs nothing on 401. Document the chain order.
+- **Allocation per request:** struct decorators are cheap; closure middleware
+  may allocate captures. Profile before assuming either is "free."
+- **Visibility:** stack traces nest one frame per layer. Useful for debug,
+  noisy in panics - consider `errors.Wrap`-style layering instead of recursive
+  middleware for pure error annotation.
 
 **Differs from**
 
-- *Proxy* - same shape, but the wrapper controls *access*, not behavior
-  enrichment.
-- *Adapter* - different shape on each side.
-- *Chain of Responsibility* - chain may stop early and not call the next; a
-  decorator always calls through (typically).
+- *Proxy* - same skeleton, but Proxy may *refuse* to call the wrapped object
+  (auth, lazy, remote). Decorator always delegates.
+- *Adapter* - different interfaces on the two sides; Decorator preserves the
+  interface.
+- *Chain of Responsibility* - link may stop early; Decorator usually delegates.
 
 ---
 
-## 10. Facade
+## 12. Facade
 
-**Intuition:** Hide a chaotic subsystem behind a small, friendly API. The
-client shouldn't have to know about the eight collaborators inside.
+**Skeleton:**
 
 ```mermaid
-flowchart LR
-    Client --> Facade
-    Facade --> Auth
-    Facade --> Billing
-    Facade --> Inventory
-    Facade --> Notify
+classDiagram
+    class OrderService {
+        -auth: AuthClient
+        -billing: BillingClient
+        -inventory: InventoryClient
+        -notify: NotifyClient
+        +PlaceOrder(userID, sku) error
+    }
+    OrderService --> AuthClient : holds DIFFERENT
+    OrderService --> BillingClient : holds DIFFERENT
+    OrderService --> InventoryClient : holds DIFFERENT
+    OrderService --> NotifyClient : holds DIFFERENT
 ```
+
+**Recognition rule:** *One struct holding **N unrelated** subsystem clients,
+exposing a small task-shaped API.* The clients don't share an interface, and
+the Facade doesn't implement any of theirs.
 
 ```go
 type OrderService struct {
@@ -543,77 +818,121 @@ func (s *OrderService) PlaceOrder(userID, sku string) error {
 }
 ```
 
-**Tip:** Most "service" structs in Go that orchestrate two or more repositories
-or clients are facades. Naming them `Service` is fine.
+**Production callouts**
 
-**Differs from Adapter** - Adapter changes one thing's *shape*; Facade hides
-many things' *complexity*.
+- Almost every `Service` struct in a layered Go app.
+- AWS SDK service clients: an `s3.Client` is a facade over signing + http +
+  retry + serialization subsystems.
+
+**Staff-level subtleties**
+
+- A Facade is the natural place to put **distributed coordination concerns**:
+  compensating actions, the orchestration of two-phase commits, the saga
+  step ordering. Don't push those into the subsystems.
+- Resist the temptation to widen the facade into a god-object. If it accrues
+  unrelated methods (`PlaceOrder`, `ResetPassword`, `GenerateReport`), split.
+
+**Differs from Adapter:** Adapter translates *one* incompatible interface.
+Facade hides *many* collaborators behind a task-shaped API.
 
 ---
 
-## 11. Flyweight
+## 13. Flyweight
 
-**Intuition:** When you'd have millions of nearly-identical objects, split the
-state into *intrinsic* (shared) and *extrinsic* (per-instance), and cache the
-shared parts.
-
-Classic example: a text editor with millions of `Character` objects - share the
-`Font/Glyph` flyweight; keep only `(x, y, charCode)` per character.
+**Skeleton:**
 
 ```mermaid
-flowchart LR
-    Char1[Char x=1 y=1] --> Glyph[Glyph 'A' / Arial 12pt]
-    Char2[Char x=2 y=1] --> Glyph
-    Char3[Char x=3 y=1] --> Glyph
+classDiagram
+    class Glyph {
+        +Char: rune
+        +Font: string
+        +Bitmap: []byte
+        <<immutable>>
+    }
+    class GlyphPool {
+        -pool: map~Key,*Glyph~
+        +GlyphFor(c, font, size) *Glyph
+    }
+    GlyphPool o--> Glyph : shares
+    class Char1
+    class Char2
+    class Char3
+    Char1 --> Glyph : refers
+    Char2 --> Glyph : refers
+    Char3 --> Glyph : refers
 ```
+
+**Recognition rule:** *A pool keyed by intrinsic state, returning **shared
+immutable** instances. Per-instance state stays outside the pooled object.*
+
+**What this skeleton buys you:** Memory savings when you'd otherwise allocate
+millions of near-identical objects.
 
 ```go
 type Glyph struct {
-    Char    rune
-    Font    string
-    Size    int
-    Bitmap  []byte // expensive
+    Char, Font string
+    Size int
+    Bitmap []byte // expensive
 }
 
-var glyphPool = map[string]*Glyph{}
-var poolMu    sync.Mutex
+var (
+    glyphPool = map[string]*Glyph{}
+    poolMu    sync.Mutex
+)
 
 func GlyphFor(c rune, font string, size int) *Glyph {
     key := fmt.Sprintf("%c/%s/%d", c, font, size)
     poolMu.Lock(); defer poolMu.Unlock()
     if g, ok := glyphPool[key]; ok { return g }
-    g := &Glyph{Char: c, Font: font, Size: size, Bitmap: rasterize(c, font, size)}
+    g := &Glyph{Char: string(c), Font: font, Size: size, Bitmap: rasterize(c, font, size)}
     glyphPool[key] = g
     return g
 }
 ```
 
-**Gotchas**
+**Production callouts**
 
-- Flyweights must be *immutable* (or treated as such) once shared. Otherwise
-  one client mutates state another relied on.
-- In Go, also consider `sync.Pool` for ephemeral reuse; that's a different
-  pattern (object pooling) but fills a similar memory-pressure role.
+- `regexp.MustCompile` results, cached and reused.
+- Interned strings (Go's compiler interns short strings).
+- `sync.Pool` is **related but distinct** - it's *object pooling for reuse of
+  ephemeral allocations*, not shared identity. Don't confuse them.
+
+**Staff-level subtleties**
+
+- Flyweights **must be immutable** post-publication. Any mutable field is a
+  race waiting to happen across users.
+- Unbounded pools become memory leaks. Decide on an eviction policy (LRU,
+  TTL) or cap the pool.
 
 ---
 
-## 12. Proxy
+## 14. Proxy
 
-**Intuition:** Stand in for the real object, controlling when and how it's
-accessed. Four common flavors:
-
-| Flavor | Purpose |
-|---|---|
-| Virtual | Lazy-load the heavy real object on first use |
-| Protection | Authorize the call before forwarding |
-| Remote | Forward across a network (gRPC stubs are proxies) |
-| Caching | Memoize results |
+**Skeleton (identical to Decorator):**
 
 ```mermaid
-flowchart LR
-    Client --> Proxy
-    Proxy -- "lazy / auth / cache" --> Real[RealSubject]
+classDiagram
+    class Image {
+        <<interface>>
+        +Display()
+    }
+    class RealImage {
+        +Display()
+    }
+    class LazyImage {
+        -path: string
+        -real: *RealImage
+        +Display()
+    }
+    RealImage ..|> Image
+    LazyImage ..|> Image : SAME interface
+    LazyImage --> RealImage : may create / gate access
 ```
+
+**Recognition rule:** *Same skeleton as Decorator - **implements `I` and holds
+`I`** - but the wrapper **controls access** to the wrapped object (lazy, auth,
+remote, cache) rather than enriching its behavior.* The held reference may
+even be `nil` until needed.
 
 ```go
 type Image interface{ Display() }
@@ -634,23 +953,65 @@ func (l *lazyImage) Display() {
 }
 ```
 
-**Differs from Decorator** - both share the subject's interface, but Proxy
-*controls access* (auth, lazy, remote) while Decorator *enriches behavior*
-(logging, formatting). A proxy may refuse to call the real object; a decorator
-typically delegates.
+**Four flavors (memorize):**
+
+| Flavor | What the proxy adds |
+|---|---|
+| **Virtual** | Lazy construction (defer expensive init) |
+| **Protection** | Authorization gate before forwarding |
+| **Remote** | Network hop - gRPC stubs are remote proxies |
+| **Caching** | Memoize results |
+
+**Production callouts**
+
+- gRPC client stubs - the client struct *is* a remote proxy with the same
+  interface as the server.
+- `http.RoundTripper` chains - caching, retry, and circuit-breaker layers.
+- `k8s.io/client-go`'s lazy informers.
+
+**Distinguishing rule of thumb:**
+*Decorator and Proxy have the **same UML**. The difference is intent: Decorator
+asks "what extra do I add **around** the call?"; Proxy asks "should I make
+this call **at all**, and if so, **how**?"*
 
 ---
 
 # Behavioral Patterns
 
-These patterns are about *how objects coordinate* - who calls whom, in what
-order, and how state and policy flow through the system.
+Patterns about *how objects collaborate* - who calls whom, in what order, how
+state flows.
 
-## 13. Chain of Responsibility
+## 15. Chain of Responsibility
 
-**Intuition:** A request walks down a chain. Each handler either deals with
-it or passes to the next. Used for: validation pipelines, request middleware,
-help-tier escalation, log filters.
+**Skeleton:**
+
+```mermaid
+classDiagram
+    class Handler {
+        <<interface>>
+        +Handle(req) (resp, error)
+        +SetNext(h)
+    }
+    class Validator {
+        -next: Handler
+    }
+    class Authz {
+        -next: Handler
+    }
+    class Cache {
+        -next: Handler
+    }
+    Validator ..|> Handler
+    Authz ..|> Handler
+    Cache ..|> Handler
+    Validator --> Handler : next (may STOP)
+    Authz --> Handler : next (may STOP)
+    Cache --> Handler : next (may STOP)
+```
+
+**Recognition rule:** *Same skeleton as Decorator, **but each link may
+short-circuit** - reject, return cached, return error - without calling
+`next`.*
 
 ```mermaid
 flowchart LR
@@ -677,31 +1038,56 @@ func (a *authz) Handle(req *Request) (*Response, error) {
 }
 ```
 
-**Tip:** The Go idiom for this is *also* "middleware". The distinction from
-Decorator: a chain link is *allowed to short-circuit*. Decorators are usually
-expected to delegate.
+**Production callouts**
 
-**Gotcha:** Forgetting to set the terminal handler leaves the chain dangling
-(`a.next == nil`). Either always set a sentinel "default" handler or check for
-nil at each step.
+- HTTP middleware that 401s on missing auth is literally CoR.
+- Logging pipelines (filter → enrich → sink), where filters drop entries.
+- Event-bus filter chains.
+
+**Staff-level subtleties**
+
+- **Dangling-tail trap:** `a.next == nil` at the last link must be intentional.
+  Either always set a sentinel "default" handler or guard at every link.
+- The chain is **stateful order**: rearranging links changes the response,
+  which means tests must cover ordering, not just per-link behavior.
+
+**Differs from Decorator:** Decorator is *expected to delegate*; CoR is
+*expected to sometimes stop*. Same wire, different contract.
 
 ---
 
-## 14. Command
+## 16. Command
 
-**Intuition:** Wrap an action as an object so it can be queued, logged,
-undone, or scheduled. Each command knows *what to do* and on *which receiver*.
+**Skeleton:**
 
 ```mermaid
-flowchart LR
-    Invoker --> CmdQueue[(queue)]
-    CmdQueue --> Cmd1[Cmd: Open]
-    CmdQueue --> Cmd2[Cmd: Close]
-    Cmd1 --> Receiver
-    Cmd2 --> Receiver
+classDiagram
+    class Command {
+        <<interface>>
+        +Execute() error
+        +Undo() error
+    }
+    class MoveCmd {
+        -robot: *Robot
+        -from, to: Point
+    }
+    class OpenCmd {
+        -door: *Door
+    }
+    MoveCmd ..|> Command
+    OpenCmd ..|> Command
+    class Invoker {
+        -queue: []Command
+    }
+    Invoker o--> Command : holds many
+    MoveCmd --> Robot : receiver
+    OpenCmd --> Door : receiver
 ```
 
-In Go, a *command is usually just a function*:
+**Recognition rule:** *An action wrapped as an object (or function) with a
+fixed `Execute()` signature, decoupled from when and where it runs.*
+
+In Go, **a command is usually just a `func() error`**:
 
 ```go
 type Command func() error
@@ -713,12 +1099,11 @@ func (q *Queue) Run() error {
     return nil
 }
 
-// Usage:
 q.Submit(func() error { return door.Open() })
 q.Submit(func() error { return light.On() })
 ```
 
-When you need *undo*, use a struct so the command can carry inverse state:
+Promote to a struct when you need **undo** or **introspection**:
 
 ```go
 type Command interface {
@@ -734,21 +1119,48 @@ func (m *MoveCmd) Do()   error { return m.Robot.MoveTo(m.To) }
 func (m *MoveCmd) Undo() error { return m.Robot.MoveTo(m.From) }
 ```
 
-**Differs from Strategy** - Strategy *replaces an algorithm* at a single
-point. Command *captures a request* so it can be passed around as data.
+**Production callouts**
+
+- Kubernetes controllers' workqueue: items are *commands* (reconcile requests)
+  consumed by worker goroutines.
+- `database/sql.Tx` stmt objects - each statement is a command queued in a tx.
+- Cobra CLI's `*cobra.Command` - literally named.
+
+**Staff-level subtleties**
+
+- **Replayability:** if commands persist (event sourcing), they must be
+  deterministic given their captured state. Beware closures over mutable
+  pointers.
+- **Idempotency:** a command may be retried by the invoker. Either make
+  `Execute` idempotent or attach an idempotency key.
+
+**Differs from Strategy:** Strategy *replaces an algorithm* at a single point
+(swap the pricing rule). Command *captures a request* you can queue, log,
+serialize, and undo.
 
 ---
 
-## 15. Iterator
+## 17. Iterator
 
-**Intuition:** Walk a collection without exposing how it's stored internally.
+**Skeleton:**
 
-Go has two idiomatic answers:
+```mermaid
+classDiagram
+    class Iterator~T~ {
+        <<interface>>
+        +Next() (T, bool)
+    }
+```
 
-**(a) `range` and the `for` loop** - for built-in types and slices/maps,
-nothing more is needed.
+**Recognition rule:** *A method returning `(value, ok)` advancing through a
+collection.* In Go 1.23+, the canonical form is the **push iterator**
+`iter.Seq[T] = func(yield func(T) bool)`.
 
-**(b) Channel iterators** - for lazy/infinite sequences:
+Go's three idiomatic flavors:
+
+**(a) `range` for built-in collections** - usually sufficient.
+
+**(b) Channel iterator** - lazy or infinite:
 
 ```go
 func PrimeStream(ctx context.Context) <-chan int {
@@ -766,11 +1178,10 @@ func PrimeStream(ctx context.Context) <-chan int {
     }()
     return out
 }
-
-for p := range PrimeStream(ctx) { ... }
+for p := range PrimeStream(ctx) { /* ... */ }
 ```
 
-**(c) Pull-style iterator (Go 1.23+ `iter` package):**
+**(c) `iter.Seq` (Go 1.23+)** - push iterator with no goroutine:
 
 ```go
 func Reverse[T any](s []T) iter.Seq[T] {
@@ -780,19 +1191,44 @@ func Reverse[T any](s []T) iter.Seq[T] {
         }
     }
 }
-for v := range Reverse([]int{1, 2, 3}) { ... }
+for v := range Reverse([]int{1, 2, 3}) { /* ... */ }
 ```
 
-**Gotcha:** Channel iterators leak goroutines if the consumer breaks early
-without cancelling the context. Always plumb a `context` or a "done" channel.
+**Staff-level subtlety: choosing the flavor**
+
+| Flavor | Cost | Use when |
+|---|---|---|
+| `range` over slice/map/chan | Free | Built-in collection |
+| Channel iterator | Goroutine + chan ops per item | Producer/consumer cross goroutine boundary |
+| `iter.Seq` | Function call per item | In-process traversal, generics-friendly |
+
+**Gotcha:** channel iterators **leak goroutines** if the consumer `break`s
+without cancelling. Always plumb a `ctx`.
 
 ---
 
-## 16. Mediator
+## 18. Mediator
 
-**Intuition:** Instead of N components talking to each other (N² edges), they
-all talk to a central mediator (N edges). Think: chatroom, air traffic
-controller, UI form coordinator.
+**Skeleton:**
+
+```mermaid
+classDiagram
+    class ChatRoom {
+        -users: map~string,User~
+        +Send(from, msg)
+    }
+    class User {
+        -room: *ChatRoom
+        +Say(msg)
+        +Receive(from, msg)
+    }
+    ChatRoom o--> User : holds many
+    User --> ChatRoom : back-ref
+    note for User "Users do NOT hold each other"
+```
+
+**Recognition rule:** *Peers hold a back-reference to one **Mediator**; peers
+never reference each other directly.* N² peer edges collapse to N.
 
 ```mermaid
 flowchart TB
@@ -823,60 +1259,97 @@ func (r *ChatRoom) Send(from, msg string) {
 }
 
 type User struct{ Name string; room *ChatRoom }
-func (u *User) Say(msg string) { u.room.Send(u.Name, msg) }
-func (u *User) Receive(from, msg string) { fmt.Printf("%s -> %s: %s\n", from, u.Name, msg) }
+func (u *User) Say(msg string)            { u.room.Send(u.Name, msg) }
+func (u *User) Receive(from, msg string)  { fmt.Printf("%s -> %s: %s\n", from, u.Name, msg) }
 ```
 
-**Differs from Facade** - Facade is one-way (clients call into the subsystem).
-Mediator is *bidirectional* coordination among peers.
+**Production callouts**
+
+- An event bus / message broker is a Mediator at scale.
+- `sync.Cond` is a tiny mediator between goroutines around a shared predicate.
+
+**Differs from Facade:** Facade is *unidirectional* (clients → subsystem).
+Mediator is *bidirectional* coordination among peers; peers call **into** the
+mediator and the mediator calls **back**.
 
 ---
 
-## 17. Memento
+## 19. Memento
 
-**Intuition:** Snapshot an object's state so it can be restored later, without
-the snapshot exposing the object's internals.
-
-```go
-type EditorMemento struct{ content string } // opaque token
-
-type Editor struct{ content string }
-func (e *Editor) Type(s string)        { e.content += s }
-func (e *Editor) Save() EditorMemento  { return EditorMemento{content: e.content} }
-func (e *Editor) Restore(m EditorMemento) { e.content = m.content }
-
-// Usage as undo stack:
-type History struct{ stack []EditorMemento }
-func (h *History) Push(m EditorMemento)   { h.stack = append(h.stack, m) }
-func (h *History) Pop() (EditorMemento, bool) {
-    if len(h.stack) == 0 { return EditorMemento{}, false }
-    top := h.stack[len(h.stack)-1]
-    h.stack = h.stack[:len(h.stack)-1]
-    return top, true
-}
-```
-
-**Tip:** Keep the memento type in the *same package* as the originator, with
-unexported fields. The history class can hold mementos but can't peek inside.
-
-**Differs from Prototype** - Prototype clones a *whole* live object. Memento
-captures *just enough state to restore*.
-
----
-
-## 18. Observer
-
-**Intuition:** "Tell me when X changes." A subject keeps a list of subscribers
-and notifies them on events.
+**Skeleton:**
 
 ```mermaid
-flowchart LR
-    Subject -- event --> Sub1[Observer A]
-    Subject -- event --> Sub2[Observer B]
-    Subject -- event --> Sub3[Observer C]
+classDiagram
+    class Originator {
+        -content: string
+        +Save() Memento
+        +Restore(Memento)
+    }
+    class Memento {
+        -content: string
+        <<opaque>>
+    }
+    class Caretaker {
+        -history: []Memento
+    }
+    Originator ..> Memento : creates / consumes
+    Caretaker o--> Memento : stores
+    note for Memento "Fields unexported; only Originator can peek"
 ```
 
-**Classic** (struct registry):
+**Recognition rule:** *An opaque token returned by `Save()` and consumed by
+`Restore()`. The token's fields are unexported; only the originator's package
+can read them.*
+
+```go
+type EditorMemento struct{ content string } // package-private fields
+
+type Editor struct{ content string }
+func (e *Editor) Type(s string)            { e.content += s }
+func (e *Editor) Save() EditorMemento      { return EditorMemento{content: e.content} }
+func (e *Editor) Restore(m EditorMemento)  { e.content = m.content }
+```
+
+**Production callouts**
+
+- `database/sql.Tx` savepoints (logical mementos).
+- Editor undo stacks; `go/scanner.State`-style checkpoints.
+
+**Staff-level subtlety:** Big mementos eat memory. For long undo histories,
+prefer **command-based undo** (store inverse commands) over **state-based
+undo** (store snapshots). Command-undo is O(actions) memory; memento is
+O(actions × state size).
+
+**Differs from Prototype:** Prototype clones an entire live object for *new
+use*; Memento captures a frozen snapshot for *eventual restore*.
+
+---
+
+## 20. Observer
+
+**Skeleton:**
+
+```mermaid
+classDiagram
+    class Observer {
+        <<interface>>
+        +OnEvent(e)
+    }
+    class Subject {
+        -obs: []Observer
+        +Subscribe(Observer)
+        +Publish(Event)
+    }
+    Subject o--> Observer : holds many
+    class ObsA
+    class ObsB
+    ObsA ..|> Observer
+    ObsB ..|> Observer
+```
+
+**Recognition rule:** *Same skeleton as Composite (`holds []I`), but events
+flow **outbound** rather than calls flowing inbound.* Composite reduces;
+Observer broadcasts.
 
 ```go
 type Observer interface{ OnEvent(e Event) }
@@ -894,8 +1367,7 @@ func (s *Subject) Publish(e Event) {
 }
 ```
 
-**Channels** (the Go-native flavor): an observer is a channel. Publishing is
-a fan-out send.
+**Channel-based Observer (the Go-native flavor):**
 
 ```go
 type Broker struct {
@@ -910,26 +1382,58 @@ func (b *Broker) Subscribe() <-chan Event {
 func (b *Broker) Publish(e Event) {
     b.mu.RLock(); defer b.mu.RUnlock()
     for _, ch := range b.subs {
-        select { case ch <- e: default: /* slow sub, drop */ }
+        select { case ch <- e: default: /* drop slow sub */ }
     }
 }
 ```
 
-**Gotchas**
+**Production callouts**
 
-- Slow subscribers can block publish. Use buffered channels and a drop policy,
-  or run delivery in goroutines.
-- Don't forget to *unsubscribe* - leaked observers retain whatever they
-  reference and prevent GC.
-- Be explicit about whether delivery is sync or async; that's an API contract.
+- Kubernetes informers' `AddEventHandler`.
+- `signal.Notify(ch, syscall.SIGTERM)` - the runtime is the subject.
+- Prometheus' `prometheus.Collector` notifications.
+
+**Staff-level subtleties (these matter in design reviews)**
+
+- **Slow-subscriber problem:** synchronous Publish blocks on the slowest
+  observer. Pick a policy explicitly: drop, buffer, block. Document it.
+- **Unsubscribe is mandatory** for long-running subjects. Otherwise observers
+  pin references and prevent GC.
+- **Reentrancy:** an observer that publishes while handling can deadlock. Hold
+  the lock only while *snapshotting* the slice, then dispatch unlocked.
+- **Delivery semantics:** at-least-once vs at-most-once vs exactly-once. Be
+  explicit; in-memory observers usually give at-most-once under back-pressure.
 
 ---
 
-## 19. State
+## 21. State
 
-**Intuition:** When an object's behavior depends on its current state, and the
-list of states is finite (and growing), replace the giant `switch` with one
-type per state.
+**Skeleton:**
+
+```mermaid
+classDiagram
+    class State {
+        <<interface>>
+        +Submit(*Order) State
+        +Approve(*Order) State
+        +Reject(*Order) State
+    }
+    class Draft
+    class Submitted
+    class Approved
+    class Rejected
+    Draft ..|> State
+    Submitted ..|> State
+    Approved ..|> State
+    Rejected ..|> State
+    Draft ..> Submitted : returns
+    Submitted ..> Approved : returns
+    Submitted ..> Rejected : returns
+    note for State "Methods return State (same interface)"
+```
+
+**Recognition rule:** *Interface methods return the **same interface** they're
+defined on.* The object *replaces itself* with its next state.
 
 ```mermaid
 stateDiagram-v2
@@ -950,11 +1454,11 @@ type State interface {
 
 type Draft struct{}
 func (Draft) Submit(*Order) State  { return Submitted{} }
-func (Draft) Approve(*Order) State { return Draft{} }      // no-op
+func (Draft) Approve(*Order) State { return Draft{} }
 func (Draft) Reject(*Order) State  { return Draft{} }
 
 type Submitted struct{}
-func (Submitted) Submit(*Order) State  { return Submitted{} } // idempotent
+func (Submitted) Submit(*Order) State  { return Submitted{} }
 func (Submitted) Approve(*Order) State { return Approved{} }
 func (Submitted) Reject(*Order) State  { return Rejected{} }
 
@@ -963,29 +1467,51 @@ func (o *Order) Submit()  { o.state = o.state.Submit(o) }
 func (o *Order) Approve() { o.state = o.state.Approve(o) }
 ```
 
-**Differs from Strategy** - Strategy: client *picks* the algorithm once.
-State: the object *transitions* among states autonomously based on events.
-Same shape, opposite ownership of "who decides".
+**Staff-level subtleties**
+
+- States are usually **stateless flyweights** - one instance per state, shared
+  across all entities. Don't allocate per-transition.
+- Forbidden transitions: return the **same state** for no-ops, or a dedicated
+  `Invalid` state, or an `(State, error)` pair. Pick one and stay consistent.
+- For complex FSMs, generate the table; for trivial ones, keep it inline. A
+  `map[stateKind]map[eventKind]stateKind` is sometimes clearer than 10 types.
+
+**Differs from Strategy:** **Same UML** (context holds an interface). The
+difference is *who chooses*: Strategy = caller picks once. State = object
+transitions itself based on events.
 
 ---
 
-## 20. Strategy
+## 22. Strategy
 
-**Intuition:** Plug in interchangeable algorithms at runtime: sort order,
-pricing rule, compression codec, retry policy.
+**Skeleton:**
 
 ```mermaid
-flowchart LR
-    Context --> Strategy
-    Strategy --> AlgoA
-    Strategy --> AlgoB
-    Strategy --> AlgoC
+classDiagram
+    class Strategy {
+        <<interface>>
+        +Algo(...) ...
+    }
+    class Context {
+        -s: Strategy
+    }
+    class AlgoA
+    class AlgoB
+    Context o--> Strategy : holds (ONE method)
+    AlgoA ..|> Strategy
+    AlgoB ..|> Strategy
+    note for Context "Context does NOT implement Strategy"
 ```
 
-```go
-type PricingStrategy func(basePrice int, qty int) int
+**Recognition rule:** *Context **holds** a Strategy (but does not implement it)
+and delegates to it.* The strategy usually has *one* primary method.
 
-func Flat(p, q int) int     { return p * q }
+**In Go, the strategy is often just a function value:**
+
+```go
+type PricingStrategy func(basePrice, qty int) int
+
+func Flat(p, q int) int { return p * q }
 func BulkDiscount(p, q int) int {
     if q >= 10 { return p * q * 90 / 100 }
     return p * q
@@ -1001,21 +1527,44 @@ func (c *Cart) Total(items []Item) int {
 }
 ```
 
-**Tip to remember:** In Go, a *function value* already *is* a strategy.
-Promote to interface only when the strategy needs multiple methods or its own
-state.
+**Production callouts**
 
-**Gotcha** - don't ship a strategy that hides important configuration the
-caller needs (e.g. tax rate). Make it explicit input, not implicit state.
+- `sort.Slice(s, func(i, j int) bool { ... })` - the less-func is a strategy.
+- `http.Client.Transport` (an interface) - swap real network for a fake.
+- `tls.Config.GetCertificate` - strategy for certificate selection at
+  handshake time.
+
+**Differs from State:** see above (same UML, opposite ownership).
+
+**Differs from Template Method:** Strategy *replaces the whole algorithm*;
+Template Method *fills in steps* of a fixed skeleton.
 
 ---
 
-## 21. Template Method
+## 23. Template Method
 
-**Intuition:** A base algorithm defines the *skeleton*; subclasses fill in the
-varying steps. In Java/C++ this uses inheritance heavily.
+**Skeleton:**
 
-Go has no inheritance. The idiomatic equivalent is **strategy injection**:
+```mermaid
+classDiagram
+    class ReportSteps {
+        +Fetch: func() ([]Row, error)
+        +Process: func([]Row) []Row
+        +Format: func([]Row) string
+    }
+    class Report {
+        -steps: ReportSteps
+        +Run() (string, error)
+    }
+    Report --> ReportSteps : holds hooks
+    note for Report "Run() defines the SKELETON; hooks fill the gaps"
+```
+
+**Recognition rule:** *A method that hard-codes the **sequence of steps**, with
+each step delegated to an injected hook (function field, interface method, or
+override).*
+
+Go has no inheritance, so the **idiomatic form is hook injection**:
 
 ```go
 type ReportSteps struct {
@@ -1031,32 +1580,58 @@ func RunReport(s ReportSteps) (string, error) {
 }
 ```
 
-Or, if you want the skeleton on a struct, use embedding + hook methods:
+**Production callouts**
 
-```go
-type Report struct{ hooks ReportSteps }
-func (r Report) Run() (string, error) { /* same skeleton */ }
-```
+- `testing.T.Run` is a template method: setup → test func → teardown.
+- `http.Server.Serve` calls `Listener.Accept` then a per-conn handler -
+  skeleton + hook.
 
-**Tip:** When you reach for Template Method in Go, ask "is this just a struct
-of functions?" Usually yes - which is Strategy in disguise.
+**Staff-level subtleties**
+
+- **Embedding does not give virtual dispatch in Go.** `func (b Base) Run() { b.step1() }`
+  *always* calls `Base.step1`, even if an embedder defined its own `step1`. If
+  you reach for "Java-style Template Method via embedding," you'll find Go
+  bites you. Use **function fields** instead.
+- When Template Method and Strategy converge ("hooks are just strategies"),
+  prefer the one that names the structure better. If there are 3+ correlated
+  hooks, Template Method; if there's 1 hook, Strategy.
 
 ---
 
-## 22. Visitor
+## 24. Visitor
 
-**Intuition:** You want to add a new *operation* across a class hierarchy
-without modifying each class. The visitor walks the tree and dispatches on
-type.
+**Skeleton:**
 
 ```mermaid
-flowchart LR
-    Visitor -- visits --> File
-    Visitor -- visits --> Folder
-    Visitor -- visits --> Symlink
+classDiagram
+    class Node {
+        <<interface>>
+        +Accept(v Visitor)
+    }
+    class Visitor {
+        <<interface>>
+        +VisitFile(*File)
+        +VisitFolder(*Folder)
+    }
+    class File {
+        +Accept(v Visitor)
+    }
+    class Folder {
+        +Accept(v Visitor)
+    }
+    File ..|> Node
+    Folder ..|> Node
+    File ..> Visitor : v.VisitFile(this)
+    Folder ..> Visitor : v.VisitFolder(this)
+    class SizeVisitor
+    class PrintVisitor
+    SizeVisitor ..|> Visitor
+    PrintVisitor ..|> Visitor
 ```
 
-**Classic dispatch** (double dispatch via methods):
+**Recognition rule:** *Double dispatch - `Node.Accept(v)` calls back
+`v.VisitConcrete(this)`.* The visitor interface has **one method per concrete
+node type**; adding a new node means widening every visitor.
 
 ```go
 type Visitor interface {
@@ -1073,12 +1648,12 @@ func (f *Folder) Accept(v Visitor) {
 }
 
 type SizeVisitor struct{ Total int64 }
-func (s *SizeVisitor) VisitFile(f *File)     { s.Total += f.Bytes }
-func (s *SizeVisitor) VisitFolder(*Folder)   {}
+func (s *SizeVisitor) VisitFile(f *File)   { s.Total += f.Bytes }
+func (s *SizeVisitor) VisitFolder(*Folder) {}
 ```
 
-**Go-idiomatic shortcut** - if you control the types, a `switch` on type is
-often clearer:
+**The Go shortcut:** if you control the node types, a `switch t := n.(type)`
+is usually clearer than the double-dispatch dance:
 
 ```go
 func Size(n Node) int64 {
@@ -1093,74 +1668,168 @@ func Size(n Node) int64 {
 }
 ```
 
-**When to actually use Visitor in Go:** when the *same set of types* gets many
-unrelated operations (size, render, export, validate), and you don't want
-each operation tangled inside the node types.
+**Production callouts**
 
-**Gotcha:** Adding a new node type forces every visitor to update. Classic
-Visitor is closed to new nodes, open to new operations. If your axis is
-"more node types", don't use Visitor.
+- `go/ast` walking - the `ast.Walk(v, node)` API is classic visitor.
+- protobuf reflection (`protoreflect`) - a visitor over the schema.
+
+**Open/closed trade-off (memorize):**
+
+|  | Add a new operation | Add a new node type |
+|---|---|---|
+| **Visitor** | Easy - new visitor struct | Hard - every visitor updates |
+| **Type switch** | Hard - every site updates | Easy - one case |
+
+Pick Visitor when **operations grow faster than types** (the AST case). Pick
+type switch when types grow.
 
 ---
 
-# Pattern Cousins: Visual Cheat Sheet
+# 25. Cousin-Pattern Disambiguation (Visual)
 
-The hardest part of patterns is telling near-cousins apart. Here are the
-common confusions side by side.
+Hardest part of patterns: telling near-cousins apart. Side-by-side:
+
+### Same skeleton, different intent
 
 ```mermaid
 flowchart TB
-    subgraph "Adapter vs Decorator vs Proxy (same shape, different intent)"
-        direction LR
-        AD[Adapter<br/>changes interface]
-        DC[Decorator<br/>adds behavior]
-        PX[Proxy<br/>controls access]
+    subgraph Decorator
+        D1[Wrapper] -- holds I --> D2[Wrapped]
+        D1 -. always delegates .-> D2
+    end
+    subgraph Proxy
+        P1[Wrapper] -- holds I --> P2[Wrapped]
+        P1 -. gates / lazy .-> P2
+    end
+    subgraph ChainOfResponsibility
+        C1[Wrapper] -- next I --> C2[Wrapped]
+        C1 -. may short-circuit .-> C2
     end
 ```
 
-| If you need to... | Use |
+All three are "**implements `I` and holds `I`**". Distinguish by the **call
+discipline**:
+
+- Decorator **always** calls `next` (enriches).
+- Proxy **may not** call `next` (gates).
+- CoR **may stop** at the link (filters).
+
+### State vs Strategy
+
+```mermaid
+flowchart LR
+    subgraph Strategy
+        Ctx1[Context] -- holds --> Strat[Strategy]
+        Client -. picks .-> Strat
+    end
+    subgraph State
+        Ctx2[Context] -- holds --> St[State]
+        St -. returns next .-> St
+    end
+```
+
+Both are "**context holds an interface**". Distinguish by *who chooses*:
+
+- Strategy: **caller** picks the algorithm.
+- State: **object** transitions itself.
+
+### Composite vs Observer
+
+Both are "**holds `[]I`**". Distinguish by *flow direction*:
+
+- Composite: caller-in, aggregation flows up.
+- Observer: subject-out, events flow down to subscribers.
+
+### Adapter vs Facade vs Bridge
+
+```mermaid
+flowchart TB
+    subgraph Adapter["Adapter (1 incompatible thing → translate)"]
+        A1[Adapter] -- implements --> Target
+        A1 -- holds --> Adaptee
+    end
+    subgraph Facade["Facade (N unrelated things → simplify)"]
+        F1[Facade]
+        F1 --> Sub1
+        F1 --> Sub2
+        F1 --> Sub3
+    end
+    subgraph Bridge["Bridge (2 parallel hierarchies)"]
+        Abs[Abstraction] -- holds --> Impl[Implementor]
+    end
+```
+
+| | Adapter | Facade | Bridge |
+|---|---|---|---|
+| How many wrapped things | 1 | N | 1 (but interface-typed) |
+| Wrapped shares interface | No | No | Yes (interface) |
+| Purpose | Translate shapes | Hide complexity | Decouple two axes |
+| Retro vs prospective | Retrofit | Either | Up-front design |
+
+---
+
+# 26. How Patterns Combine in Real Systems
+
+Staff-level understanding shows up in **how patterns layer**. A real service
+isn't "a decorator" - it's a small graph of patterns.
+
+| Combination | Where you see it |
 |---|---|
-| Make incompatible APIs talk | Adapter |
-| Wrap-in features without changing the type | Decorator |
-| Lazy-load, authorize, cache, or remote-stub | Proxy |
-| Walk through a chain that may short-circuit | Chain of Responsibility |
-| Turn a request into a value you can queue / undo | Command |
-| Pick an algorithm at runtime | Strategy |
-| Have the object's behavior follow an FSM | State |
-| Add operations to a closed type hierarchy | Visitor |
-| Snapshot state for undo | Memento |
-| Build a complex object step-by-step | Builder |
-| Hide a noisy subsystem behind one call | Facade |
-| Share lots of small immutable objects | Flyweight |
+| **Decorator + Factory Method** | HTTP middleware stack constructed by a factory (`NewServerWithMiddleware`) |
+| **Strategy + Factory** | Pluggable algorithms selected by config (`NewCompressor("gzip")`) |
+| **Composite + Visitor** | AST + walker. `go/ast.Walk` is exactly this |
+| **Composite + Iterator** | DOM-style tree with a flat traversal API |
+| **Command + Memento** | Undo stack: each command pushes a memento before applying |
+| **State + Flyweight** | FSMs where state objects are shared singletons (no per-entity allocation) |
+| **Observer + Mediator** | Event bus - the bus is a Mediator that observers subscribe to |
+| **Adapter + Facade** | "Anti-corruption layer" wrapping a legacy service with a clean API |
+| **Builder + Prototype** | Build a template once, clone-and-tweak per request |
+| **Proxy + Singleton** | A process-wide remote client (gRPC stub) with a single shared connection |
+| **Chain of Responsibility + Strategy** | Each link picks its own algorithm (caching strategy, retry policy) |
+
+### Worked example: a request pipeline
+
+```mermaid
+flowchart LR
+    Req --> F[NewServer<br/>Factory]
+    F --> M1[Logging<br/>Decorator]
+    M1 --> M2[Auth<br/>CoR - may 401]
+    M2 --> M3[Cache<br/>Proxy - may return early]
+    M3 --> M4[Retry<br/>Strategy chosen by route]
+    M4 --> Handler
+    Handler --> Subs[Observer<br/>fan-out audit log]
+```
+
+In ~50 lines of real code you've used Factory, Decorator, CoR, Proxy,
+Strategy, and Observer. Naming them helps reviewers - but the architecture is
+your **module boundaries**, not the patterns inside them.
 
 ---
 
-# Anti-Patterns Specific to Go
+# 27. Go-Specific Anti-Patterns
 
-A few traps that show up when developers translate Java/C# patterns literally.
-
-1. **Big interfaces.** Go interfaces should be small (`io.Reader` is one
-   method). A 12-method `IRepository` is a Java tell.
+1. **Big interfaces.** `io.Reader` is one method. A 12-method `IRepository` is
+   a Java tell. Interfaces should be small and *consumer-side*.
 2. **Abstract Factory for everything.** Most "factories" in Go are just
-   `NewFoo(...) Foo`. You don't need a hierarchy.
+   `NewFoo(...) Foo`. A package of `func NewX() Iface` is enough.
 3. **Class-style Builder when functional options would do.** Reach for the
-   fluent struct builder only when steps must be ordered or validated
-   mid-build.
-4. **Implementing Observer with shared slices and no `sync.RWMutex`.** Either
-   protect access or switch to channels.
-5. **Template Method via embedding hacks.** Embedding does not give you
-   virtual dispatch. The base method calling `b.hook()` still binds at compile
-   time. Use a `Hook func()` field.
-6. **Visitor when a type switch is clearer.** If the types live in your own
-   package and there are only two or three operations, a `switch t := n.(type)`
-   is more readable.
-7. **Premature pattern naming.** Patterns earn their name by *recurring*. The
-   first time you see a shape, just write the code. Name it when you see it
-   the third time.
+   fluent struct builder only when steps must be **ordered** or validated
+   mid-build (SQL builders, fluent assertions).
+4. **Shared-slice Observer without a mutex.** Either lock or use channels;
+   a `[]Observer` mutated from multiple goroutines is a data race.
+5. **Template Method via embedding.** Embedding does **not** give virtual
+   dispatch. `(Base).Run` calling `b.step1()` always binds to
+   `Base.step1`, even from an embedder. Use **function fields**.
+6. **Visitor when a type switch is clearer.** If types live in your package
+   and you have ≤3 operations, `switch t := n.(type)` is more readable.
+7. **Premature pattern naming.** Patterns earn names by *recurring*. First
+   sighting: write the code. Third sighting: name it.
+8. **Singleton for testability convenience.** Globals make `t.Parallel()`
+   unsafe. Default to DI; reserve singletons for "two-of is meaningless".
 
 ---
 
-# A Final Mental Map
+# 28. Final Mental Map
 
 ```mermaid
 mindmap
@@ -1192,14 +1861,19 @@ mindmap
       Visitor
 ```
 
-**Three takeaways for interviews and real systems:**
+### Three takeaways
 
-1. Name the *intent* of the pattern, not just its structure. "I'd use
-   Decorator here because I want to add retry behavior without touching the
-   client" is a far better answer than "I'd use Decorator."
-2. In Go, **composition + small interfaces + first-class functions** absorbs
-   half the GoF book. Don't import Java taxonomy when a `func` will do.
-3. Patterns are vocabulary, not architecture. The architecture is your
-   *boundaries* - which module owns what state, what's read vs. written,
-   where the seams are. Patterns are just the local moves you make inside
-   those boundaries.
+1. **Read patterns by their skeleton, not their name.** Three questions:
+   *what does it implement, what does it hold, what does it return?* Decorator,
+   Proxy, CoR all answer the first two identically - the third (and the
+   call discipline) tells them apart.
+
+2. **In Go, half the GoF book collapses** into small interfaces, first-class
+   functions, and composition. A `func` is a Strategy. A closure is a Command.
+   A struct holding the interface it implements is a Decorator. Don't
+   import Java taxonomy when a `func` will do.
+
+3. **Patterns are vocabulary, not architecture.** Architecture is your
+   *boundaries* - module ownership, state location, where the seams are.
+   Patterns are the local moves you make inside those boundaries. Use them
+   to name what's there; don't reach for one before there's a reason.
