@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
+  <title id="title">State graph BFS (Open the Lock)</title>
+  <desc id="desc">Each state is a 4-digit string; neighbors are produced by ±1 on each digit; BFS finds the shortest transformation.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .node{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:8}
+      .src{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8;rx:8}
+      .l1{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.4;rx:8}
+      .l2{fill:#dff0e2;stroke:#3b9d56;stroke-width:1.4;rx:8}
+      .dead{fill:#ffe1e1;stroke:#c44a4a;stroke-width:1.4;rx:8}
+      .target{fill:#f5e8d2;stroke:#9d6b3b;stroke-width:2;rx:8}
+      .edge{stroke:#bfc4cb;stroke-width:1.2;fill:none}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:13px}
+      .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;fill:#27313b}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="380"/>
+
+  <text class="txt label" x="42" y="34">graph is implicit: the next() function expands a state into 8 neighbors</text>
+
+  <rect class="panel" x="42" y="54" width="500" height="306"/>
+
+  <line class="edge" x1="252" y1="200" x2="120" y2="120"/>
+  <line class="edge" x1="252" y1="200" x2="252" y2="120"/>
+  <line class="edge" x1="252" y1="200" x2="384" y2="120"/>
+  <line class="edge" x1="252" y1="200" x2="120" y2="280"/>
+  <line class="edge" x1="252" y1="200" x2="252" y2="280"/>
+  <line class="edge" x1="252" y1="200" x2="384" y2="280"/>
+  <line class="edge" x1="120" y1="120" x2="60" y2="60"/>
+  <line class="edge" x1="120" y1="280" x2="60" y2="320"/>
+  <line class="edge" x1="384" y1="120" x2="450" y2="60"/>
+
+  <rect class="src" x="216" y="180" width="76" height="40"/>
+  <text class="mono" x="230" y="206">"0000"</text>
+
+  <rect class="l1" x="84" y="100" width="76" height="40"/>
+  <text class="mono" x="98" y="126">"1000"</text>
+  <rect class="l1" x="216" y="100" width="76" height="40"/>
+  <text class="mono" x="230" y="126">"0100"</text>
+  <rect class="l1" x="348" y="100" width="76" height="40"/>
+  <text class="mono" x="362" y="126">"0010"</text>
+  <rect class="l1" x="84" y="260" width="76" height="40"/>
+  <text class="mono" x="98" y="286">"9000"</text>
+  <rect class="l1" x="216" y="260" width="76" height="40"/>
+  <text class="mono" x="230" y="286">"0900"</text>
+  <rect class="dead" x="348" y="260" width="76" height="40"/>
+  <text class="mono" x="362" y="286">"0020"</text>
+  <text class="txt small muted" x="354" y="316">in deadends</text>
+
+  <rect class="l2" x="24" y="40" width="76" height="40"/>
+  <text class="mono" x="38" y="66">"2000"</text>
+  <rect class="target" x="24" y="300" width="76" height="40"/>
+  <text class="mono" x="38" y="326">"8000"</text>
+  <text class="txt small muted" x="24" y="354">target</text>
+  <rect class="l2" x="416" y="40" width="76" height="40"/>
+  <text class="mono" x="430" y="66">"0020"...</text>
+
+  <rect class="panel" x="562" y="54" width="374" height="306"/>
+  <text class="txt label" x="580" y="84">key choices</text>
+  <text class="txt small muted" x="580" y="114">state representation = canonical string</text>
+  <text class="txt small muted" x="580" y="134">  → trivially hashable in seen{} set</text>
+  <text class="txt small muted" x="580" y="166">cost per edge = 1 (turn one wheel)</text>
+  <text class="txt small muted" x="580" y="186">  → BFS gives shortest count</text>
+  <text class="txt small muted" x="580" y="218">deadends checked at expansion,</text>
+  <text class="txt small muted" x="580" y="238">  not after generation, to avoid</text>
+  <text class="txt small muted" x="580" y="258">  ever enqueuing them.</text>
+  <text class="txt small muted" x="580" y="290">when branching factor is high (b=26</text>
+  <text class="txt small muted" x="580" y="310">in Word Ladder), bidirectional BFS</text>
+  <text class="txt small muted" x="580" y="330">drops cost from b^d to 2·b^(d/2).</text>
+</svg>

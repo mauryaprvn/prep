@@ -75,6 +75,7 @@ When the user asks a preparation question, asks for study material, or asks to e
 - Prefer reusable learning artifacts: definitions, mental models, tradeoffs, diagrams, implementation notes, interview framing, and practice prompts.
 - For code-heavy topics, include runnable or idiomatic examples where helpful.
 - Keep edits iterative. If the user gives feedback, update the source Markdown first.
+- Treat user confusion as a section-quality signal. If the user asks "why this condition?", "why shrink here?", or a similar local question, add the explanation near the relevant code or diagram rather than only in a generic summary elsewhere.
 - Avoid dumping unrelated material into a note. Create separate notes when topics naturally diverge.
 
 ## Interview Tutorial Pattern
@@ -89,6 +90,7 @@ For interview-prep tutorials, especially DSA, Go, LLD, and system design notes:
 - Prefer visual explanations whenever they reduce cognitive load. Use SVGs, diagrams, timelines, arrays, stacks, queues, state transitions, or small tables where a picture is clearer than another paragraph.
 - Avoid filler sections such as generic cheat sheets, recognition drills, scripts, or broad motivational text unless they directly improve recall.
 - Use implementation details only after the mental model is clear. For Go-heavy notes, include idiomatic Go code with meaningful variable names and concise comments.
+- Show code diffs only when the next idea truly builds from the previous one. If a problem changes conceptually, first explain the new state, invariant, or boundary behavior instead of forcing a fake diff.
 - Call out subtle interview choices explicitly, for example why indexes are stored instead of values, what a pop proves, how circular traversal changes the search space, or why prefix sums turn a problem into an ordering problem.
 - Keep examples memorable and reusable: each example should teach a reusable move, not just solve one instance.
 - For polished/tutorial-heavy notes, maintain both the Markdown source and an HTML preview when the visual layout matters.

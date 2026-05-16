@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 540" font-family="monospace, sans-serif">
+  <rect width="980" height="540" fill="#f8fafc" rx="12"/>
+  <text x="490" y="32" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Lock scope — what runs inside the mutex, what runs outside</text>
+  <text x="490" y="52" text-anchor="middle" fill="#475569" font-size="12">the staff-level signal: capture (k, v, reason) into stack locals, Unlock, THEN notify</text>
+
+  <!-- ── Timeline backbone ── -->
+  <line x1="60" y1="160" x2="920" y2="160" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="50" y="165" text-anchor="end" fill="#475569" font-size="11">time →</text>
+
+  <!-- Acquire -->
+  <circle cx="100" cy="160" r="8" fill="#3b82f6"/>
+  <text x="100" y="142" text-anchor="middle" fill="#1d4ed8" font-size="11" font-weight="bold">Lock()</text>
+
+  <!-- Critical section box -->
+  <rect x="100" y="150" width="500" height="20" fill="#dbeafe" stroke="#3b82f6"/>
+  <text x="350" y="195" text-anchor="middle" fill="#1d4ed8" font-size="12" font-weight="bold">CRITICAL SECTION (holds c.mu)</text>
+
+  <!-- Unlock -->
+  <circle cx="600" cy="160" r="8" fill="#3b82f6"/>
+  <text x="600" y="142" text-anchor="middle" fill="#1d4ed8" font-size="11" font-weight="bold">Unlock()</text>
+
+  <!-- Post-lock box -->
+  <rect x="600" y="150" width="280" height="20" fill="#fff7ed" stroke="#f59e0b"/>
+  <text x="740" y="195" text-anchor="middle" fill="#b45309" font-size="12" font-weight="bold">POST-LOCK SIDE EFFECTS</text>
+
+  <!-- Return -->
+  <circle cx="880" cy="160" r="8" fill="#f59e0b"/>
+  <text x="880" y="142" text-anchor="middle" fill="#b45309" font-size="11" font-weight="bold">return</text>
+
+  <!-- ── Operations inside lock ── -->
+  <rect x="80" y="220" width="540" height="180" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" rx="8"/>
+  <text x="350" y="244" text-anchor="middle" fill="#1d4ed8" font-size="13" font-weight="bold">Inside the lock — fast, in-memory, never blocking</text>
+  <text x="100" y="270" fill="#1e3a8a" font-size="11">• map lookup    items[key]</text>
+  <text x="100" y="290" fill="#1e3a8a" font-size="11">• map insert / delete</text>
+  <text x="100" y="310" fill="#1e3a8a" font-size="11">• policy.OnAccess  // unlink + insertAfterHead</text>
+  <text x="100" y="330" fill="#1e3a8a" font-size="11">• policy.OnInsert</text>
+  <text x="100" y="350" fill="#1e3a8a" font-size="11">• policy.Evict       // returns victim *Entry</text>
+  <text x="100" y="370" fill="#1e3a8a" font-size="11">• capture (k, v, reason) into LOCAL variables</text>
+  <text x="100" y="390" fill="#1e3a8a" font-size="11">• TTL check via c.clock.Now()</text>
+
+  <!-- Operations outside lock -->
+  <rect x="640" y="220" width="280" height="180" fill="#fff7ed" stroke="#f59e0b" stroke-width="1.5" rx="8"/>
+  <text x="780" y="244" text-anchor="middle" fill="#b45309" font-size="13" font-weight="bold">Outside the lock — may block</text>
+  <text x="660" y="270" fill="#9a3412" font-size="11">• listener.OnEvict(k, v, reason)</text>
+  <text x="660" y="290" fill="#9a3412" font-size="11">• write-back to backing store</text>
+  <text x="660" y="310" fill="#9a3412" font-size="11">• metrics export / log line</text>
+  <text x="660" y="330" fill="#9a3412" font-size="11">• re-entrant cache.Get from listener</text>
+  <text x="660" y="350" fill="#9a3412" font-size="11">• returning the value to caller</text>
+
+  <!-- ── Two hazards rejected ── -->
+  <rect x="80" y="430" width="400" height="90" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5" rx="8"/>
+  <text x="100" y="452" fill="#991b1b" font-size="12" font-weight="bold">Hazard A — listener inside lock → DEADLOCK</text>
+  <text x="100" y="472" fill="#7f1d1d" font-size="10.5">listener calls cache.Get → cache.mu.Lock() blocks forever</text>
+  <text x="100" y="488" fill="#7f1d1d" font-size="10.5">on the same goroutine that already holds it.</text>
+  <text x="100" y="508" fill="#7f1d1d" font-size="10.5" font-style="italic">Rejected. Listener must run after Unlock().</text>
+
+  <rect x="500" y="430" width="400" height="90" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5" rx="8"/>
+  <text x="520" y="452" fill="#991b1b" font-size="12" font-weight="bold">Hazard B — RWMutex.RLock for Get → DATA RACE</text>
+  <text x="520" y="472" fill="#7f1d1d" font-size="10.5">Get mutates the recency list (OnAccess). Two RLock-protected</text>
+  <text x="520" y="488" fill="#7f1d1d" font-size="10.5">readers race on unlink/insertAfterHead.</text>
+  <text x="520" y="508" fill="#7f1d1d" font-size="10.5" font-style="italic">Rejected. Plain sync.Mutex is correct.</text>
+</svg>

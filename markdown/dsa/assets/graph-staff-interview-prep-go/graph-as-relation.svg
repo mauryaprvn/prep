@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="title desc">
+  <title id="title">A graph is a relation</title>
+  <desc id="desc">Three views of the same relation: a set of pairs, a node-link diagram, and a problem-question framing.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <style>
+      .bg { fill: #fbfaf7; }
+      .panel { fill: #ffffff; stroke: #d8d3c7; stroke-width: 1.4; rx: 16; }
+      .node { fill: #edf1f5; stroke: #8fa4b8; stroke-width: 1.6; }
+      .node-hot { fill: #d9ebff; stroke: #3b7dbd; stroke-width: 1.8; }
+      .edge { stroke: #6f7e8c; stroke-width: 1.8; fill: none; }
+      .txt { font-family: Inter, ui-sans-serif, system-ui, sans-serif; fill: #27313b; }
+      .muted { fill: #66717d; }
+      .label { font-size: 16px; font-weight: 650; }
+      .small { font-size: 13px; }
+      .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 13px; fill: #27313b; }
+      .arrow { stroke: #3b5b7d; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="360"/>
+
+  <rect class="panel" x="22" y="32" width="290" height="296"/>
+  <text class="txt label" x="48" y="68">Set of pairs</text>
+  <text class="txt small muted" x="48" y="90">E = {(A,B), (A,C), (B,D), (C,D), (D,E)}</text>
+  <text class="mono" x="48" y="130">V = { A, B, C, D, E }</text>
+  <text class="mono" x="48" y="156">E = { A-B, A-C, B-D,</text>
+  <text class="mono" x="48" y="178">      C-D, D-E }</text>
+  <text class="txt small muted" x="48" y="216">A graph is a relation on V.</text>
+  <text class="txt small muted" x="48" y="238">Nothing more.</text>
+
+  <rect class="panel" x="332" y="32" width="290" height="296"/>
+  <text class="txt label" x="358" y="68">Node-link picture</text>
+  <line class="edge" x1="420" y1="140" x2="540" y2="140"/>
+  <line class="edge" x1="420" y1="140" x2="420" y2="240"/>
+  <line class="edge" x1="540" y1="140" x2="540" y2="240"/>
+  <line class="edge" x1="420" y1="240" x2="540" y2="240"/>
+  <line class="edge" x1="540" y1="240" x2="600" y2="290"/>
+  <circle class="node-hot" cx="420" cy="140" r="22"/>
+  <circle class="node" cx="540" cy="140" r="22"/>
+  <circle class="node" cx="420" cy="240" r="22"/>
+  <circle class="node" cx="540" cy="240" r="22"/>
+  <circle class="node" cx="600" cy="290" r="22"/>
+  <text class="txt label" x="412" y="146">A</text>
+  <text class="txt label" x="532" y="146">B</text>
+  <text class="txt label" x="412" y="246">C</text>
+  <text class="txt label" x="532" y="246">D</text>
+  <text class="txt label" x="592" y="296">E</text>
+
+  <rect class="panel" x="642" y="32" width="296" height="296"/>
+  <text class="txt label" x="668" y="68">The question is the algorithm</text>
+  <text class="mono" x="668" y="106">reachable?</text>
+  <text class="txt small muted" x="668" y="124">→ traversal (BFS/DFS)</text>
+  <text class="mono" x="668" y="156">cheapest path?</text>
+  <text class="txt small muted" x="668" y="174">→ Dijkstra / Bellman-Ford</text>
+  <text class="mono" x="668" y="206">order with no contradictions?</text>
+  <text class="txt small muted" x="668" y="224">→ topological sort</text>
+  <text class="mono" x="668" y="256">equivalence classes?</text>
+  <text class="txt small muted" x="668" y="274">→ components / SCC</text>
+  <text class="mono" x="668" y="306">critical edge?</text>
+  <text class="txt small muted" x="668" y="324">→ Tarjan bridges</text>
+</svg>

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="340" viewBox="0 0 960 340" role="img" aria-labelledby="title desc">
+  <title id="title">Binary recursion tree</title>
+  <desc id="desc">Each call recurses on left and right; the recursion tree branches.</desc>
+  <defs>
+    <marker id="bar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c47b24"/>
+    </marker>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .node{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.6}
+      .nodeBase{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:12px}
+      .num{font-size:14px;font-weight:720}
+      .edge{stroke:#8fa4b8;stroke-width:1.6;fill:none}
+      .up{stroke:#c47b24;stroke-width:1.8;fill:none;marker-end:url(#bar)}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="340"/>
+  <rect class="panel" x="30" y="30" width="900" height="280"/>
+  <text class="txt label" x="60" y="62">Binary recursion: each call recurses left and right</text>
+  <text class="txt small muted" x="60" y="82">Total work ∝ number of nodes; depth = tree height.</text>
+
+  <g transform="translate(0,20)">
+    <line class="edge" x1="480" y1="120" x2="320" y2="180"/>
+    <line class="edge" x1="480" y1="120" x2="640" y2="180"/>
+    <line class="edge" x1="320" y1="200" x2="220" y2="250"/>
+    <line class="edge" x1="320" y1="200" x2="420" y2="250"/>
+    <line class="edge" x1="640" y1="200" x2="540" y2="250"/>
+    <line class="edge" x1="640" y1="200" x2="740" y2="250"/>
+
+    <circle class="node" cx="480" cy="120" r="24"/><text class="txt num" x="464" y="125">f(n)</text>
+    <circle class="node" cx="320" cy="200" r="22"/><text class="txt num" x="304" y="205">f(L)</text>
+    <circle class="node" cx="640" cy="200" r="22"/><text class="txt num" x="624" y="205">f(R)</text>
+    <circle class="nodeBase" cx="220" cy="270" r="20"/><text class="txt num" x="206" y="275">base</text>
+    <circle class="nodeBase" cx="420" cy="270" r="20"/><text class="txt num" x="406" y="275">base</text>
+    <circle class="nodeBase" cx="540" cy="270" r="20"/><text class="txt num" x="526" y="275">base</text>
+    <circle class="nodeBase" cx="740" cy="270" r="20"/><text class="txt num" x="726" y="275">base</text>
+
+    <path class="up" d="M323 178 Q 400 140 460 130"/>
+    <path class="up" d="M637 178 Q 560 140 500 130"/>
+    <text class="txt small muted" x="380" y="150">combine returns</text>
+  </g>
+</svg>

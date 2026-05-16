@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="620" viewBox="0 0 1080 620">
+  <title>BST inorder creates a sorted stream</title>
+  <desc>Inorder traversal of a BST emits values in sorted order, which creates kth smallest and iterator problems.</desc>
+  <rect width="1080" height="620" fill="#ffffff"/>
+  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Start from inorder: left, node, right becomes sorted order</text>
+  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">In a BST, every left subtree is smaller and every right subtree is larger, so inorder is a sorted stream.</text>
+
+  <rect x="36" y="106" width="458" height="358" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <rect x="526" y="106" width="518" height="358" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <text x="62" y="140" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">BST shape</text>
+  <text x="552" y="140" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Inorder stream</text>
+
+  <line x1="265" y1="184" x2="184" y2="254" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="265" y1="184" x2="346" y2="254" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="184" y1="254" x2="136" y2="328" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="184" y1="254" x2="232" y2="328" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="346" y1="254" x2="298" y2="328" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="346" y1="254" x2="394" y2="328" stroke="#94a3b8" stroke-width="2"/>
+  <circle cx="265" cy="184" r="27" fill="#ffedd5" stroke="#d97706" stroke-width="3"/><text x="265" y="190" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#0f172a">8</text>
+  <circle cx="184" cy="254" r="25" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/><text x="184" y="260" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">3</text>
+  <circle cx="346" cy="254" r="25" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="346" y="260" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">10</text>
+  <circle cx="136" cy="328" r="23" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="136" y="334" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">1</text>
+  <circle cx="232" cy="328" r="23" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="232" y="334" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">6</text>
+  <circle cx="298" cy="328" r="23" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="298" y="334" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">9</text>
+  <circle cx="394" cy="328" r="23" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="394" y="334" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">14</text>
+
+  <text x="82" y="408" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Inorder visits the whole left side before 8, then the right side after 8.</text>
+
+  <line x1="574" y1="244" x2="998" y2="244" stroke="#94a3b8" stroke-width="3"/>
+  <polygon points="998,244 978,234 978,254" fill="#94a3b8"/>
+  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">
+    <rect x="572" y="204" width="50" height="50" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="597" y="235">1</text>
+    <rect x="632" y="204" width="50" height="50" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="657" y="235">3</text>
+    <rect x="692" y="204" width="50" height="50" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="717" y="235">6</text>
+    <rect x="752" y="204" width="50" height="50" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="3"/><text x="777" y="235">8</text>
+    <rect x="812" y="204" width="50" height="50" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="837" y="235">9</text>
+    <rect x="872" y="204" width="50" height="50" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="897" y="235">10</text>
+    <rect x="932" y="204" width="50" height="50" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="957" y="235">14</text>
+  </g>
+  <text x="754" y="286" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#d97706">k=4 -> answer 8</text>
+  <rect x="570" y="328" width="420" height="88" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+  <text x="594" y="356" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Tweak 1: stop after k emissions -> Kth Smallest.</text>
+  <text x="594" y="384" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Tweak 2: expose one emission at a time -> BST Iterator.</text>
+
+  <rect x="36" y="500" width="1008" height="74" rx="14" fill="#fefce8" stroke="#fde68a" stroke-width="1.5"/>
+  <text x="62" y="528" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Bottom-up intuition: before learning any advanced BST trick, learn that inorder turns tree shape into a sorted stream.</text>
+  <text x="62" y="554" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Many BST problems are just different ways to consume, validate, or avoid fully materializing that stream.</text>
+</svg>

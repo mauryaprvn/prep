@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
+  <title id="title">Trapping Rain Water: the shorter side finalizes its column</title>
+  <desc id="desc">When heights[left] is less than heights[right], the right side is guaranteed to be at least as tall, so water above column left is bounded by leftMax alone.</desc>
+  <defs>
+    <marker id="arrow4" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      .title { font: 600 17px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .label { font: 600 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .ground { fill: #d6d3d1; stroke: #57534e; stroke-width: 1.2; }
+      .leftFront { fill: #fde68a; stroke: #f59e0b; stroke-width: 2; }
+      .rightFront { fill: #bae6fd; stroke: #0ea5e9; stroke-width: 2; }
+      .water { fill: #93c5fd; fill-opacity: 0.65; stroke: #2563eb; stroke-dasharray: 5 3; }
+      .maxLine { stroke: #f59e0b; stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
+      .arrow { stroke: #334155; stroke-width: 2; marker-end: url(#arrow4); fill: none; }
+    </style>
+  </defs>
+
+  <text x="32" y="30" class="title">Trapping Rain Water: heights[left] &lt; heights[right] proves water at column left = leftMax - heights[left]</text>
+
+  <g transform="translate(64 80)">
+    <rect class="leftFront" x="0" y="150" width="40" height="60"/>
+    <rect class="ground" x="50" y="90" width="40" height="120"/>
+    <rect class="ground" x="100" y="170" width="40" height="40"/>
+    <rect class="ground" x="150" y="130" width="40" height="80"/>
+    <rect class="ground" x="200" y="110" width="40" height="100"/>
+    <rect class="ground" x="250" y="170" width="40" height="40"/>
+    <rect class="ground" x="300" y="60" width="40" height="150"/>
+    <rect class="rightFront" x="350" y="30" width="40" height="180"/>
+
+    <rect class="water" x="50" y="90" width="40" height="60"/>
+    <rect class="water" x="100" y="90" width="40" height="80"/>
+    <rect class="water" x="150" y="90" width="40" height="40"/>
+    <rect class="water" x="200" y="110" width="40" height="0"/>
+    <rect class="water" x="250" y="90" width="40" height="80"/>
+
+    <path class="maxLine" d="M0 90 L340 90"/>
+    <text class="small" x="345" y="94">leftMax</text>
+
+    <text class="label" x="14" y="232">L</text>
+    <text class="label" x="364" y="232">R</text>
+    <text class="small" x="-2" y="252">h = 2</text>
+    <text class="small" x="352" y="252">h = 6</text>
+  </g>
+
+  <g transform="translate(560 80)">
+    <text class="title" x="0" y="0">Why we can finalize column L</text>
+    <text class="small" x="0" y="26">heights[L] = 2 &lt; heights[R] = 6.</text>
+    <text class="small" x="0" y="46">So rightMax (the tallest to the right of L)</text>
+    <text class="small" x="0" y="66">is at least heights[R] = 6.</text>
+    <text class="small" x="0" y="92">Water above column L =</text>
+    <text class="small" x="0" y="112">  min(leftMax, rightMax) - heights[L]</text>
+    <text class="small" x="0" y="132">= min(leftMax, &gt;= 6) - 2</text>
+    <text class="small" x="0" y="152">= leftMax - 2 (because leftMax &lt;= 6 here)</text>
+
+    <rect x="0" y="180" width="360" height="80" rx="8" fill="#fff7ed" stroke="#f97316"/>
+    <text class="label" x="14" y="206">Why no precomputed arrays</text>
+    <text class="small" x="14" y="228">The comparison tells us which side is</text>
+    <text class="small" x="14" y="246">the binding wall, so a single scalar</text>
+    <text class="small" x="14" y="264">per side replaces an O(n) prefix array.</text>
+  </g>
+</svg>

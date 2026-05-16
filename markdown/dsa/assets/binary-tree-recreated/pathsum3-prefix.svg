@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="380" viewBox="0 0 720 380" role="img" aria-labelledby="t d">
+  <title id="t">Path Sum III: prefix subtraction along the root-to-node path</title>
+  <desc id="d">Running prefix sums down a path; a target segment that does not start at the root is found by looking up currentPrefix minus target in a map of ancestor prefixes that is backtracked like the call stack.</desc>
+  <style>
+    .edge{stroke:#94a3b8;stroke-width:2}
+    .node{fill:#fff;stroke:#334155;stroke-width:2}
+    .seg{fill:none;stroke:#16a34a;stroke-width:4;opacity:.85}
+    .nt{font:14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .pre{font:13px ui-monospace,Menlo,monospace;fill:#2563eb}
+    .lab{font:13px ui-sans-serif,system-ui,sans-serif;fill:#475569}
+    .mono{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .h{font:600 15px ui-sans-serif,system-ui,sans-serif;fill:#0f172a}
+    .box{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+  </style>
+  <text class="h" x="20" y="26">currentPrefix &#8722; oldPrefix = target  &#8658;  the path AFTER oldPrefix sums to target</text>
+
+  <!-- vertical path -->
+  <line class="edge" x1="170" y1="78" x2="170" y2="160"/>
+  <line class="edge" x1="170" y1="160" x2="170" y2="242"/>
+  <line class="edge" x1="170" y1="242" x2="170" y2="324"/>
+  <circle class="node" cx="170" cy="60" r="18"/><text class="nt" x="170" y="60">10</text><text class="pre" x="200" y="60">prefix 10</text>
+  <circle class="node" cx="170" cy="178" r="18"/><text class="nt" x="170" y="178">5</text><text class="pre" x="200" y="178">prefix 15</text>
+  <circle class="node" cx="170" cy="260" r="18"/><text class="nt" x="170" y="260">3</text><text class="pre" x="200" y="260">prefix 18  &#8592; current node</text>
+
+  <!-- the implied virtual root before everything -->
+  <text class="pre" x="200" y="100">prefix 0  (virtual start)</text>
+  <line class="edge" x1="170" y1="42" x2="170" y2="60" stroke-dasharray="3 3"/>
+  <circle cx="170" cy="34" r="6" fill="#cbd5e1"/>
+
+  <!-- matched segment 5 -> 3 -->
+  <path class="seg" d="M170 196 L170 242"/>
+  <text class="mono" fill="#16a34a" x="60" y="222" text-anchor="end" transform="rotate(-90 60 222)">segment sum 8</text>
+
+  <text class="mono" x="340" y="60">target = 8</text>
+  <text class="mono" x="340" y="86">at node 3: want oldPrefix = 18 &#8722; 8 = 10</text>
+  <text class="mono" x="340" y="112">10 is in the map &#8658; segment 5&#8594;3 = 8  &#8730;</text>
+
+  <!-- map box -->
+  <rect class="box" x="340" y="140" width="340" height="150" rx="8"/>
+  <text class="h" x="356" y="166">count map while node 3 is on the stack</text>
+  <text class="mono" x="356" y="194">{ 0: 1,   // virtual start (root-to-leaf paths)</text>
+  <text class="mono" x="356" y="218">  10: 1,  // ancestor 10</text>
+  <text class="mono" x="356" y="242">  15: 1 } // ancestor 5</text>
+  <text class="lab" x="356" y="270">contains ONLY prefixes on the current path</text>
+
+  <text class="lab" x="20" y="356">Backtrack the map (<tspan class="mono">count[prefix]--</tspan> on exit). A sibling's prefix is not an ancestor &#8212; it must not be visible. This is the subarray prefix-sum trick living on a path.</text>
+</svg>

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
+  <title id="title">Backtracking decision tree with choose / explore / unchoose</title>
+  <desc id="desc">Each node is a partial solution; each edge a choice. Pruned branches are dashed.</desc>
+  <defs>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .node{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.6}
+      .nodeLeaf{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8}
+      .nodePruned{fill:#f3eee3;stroke:#a8a092;stroke-width:1.4;stroke-dasharray:4 4}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .pruned{fill:#a8a092}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:12px}
+      .num{font-size:14px;font-weight:700}
+      .edge{stroke:#8fa4b8;stroke-width:1.6;fill:none}
+      .edgeP{stroke:#a8a092;stroke-width:1.4;stroke-dasharray:4 4;fill:none}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="380"/>
+  <rect class="panel" x="30" y="30" width="900" height="320"/>
+  <text class="txt label" x="60" y="62">Backtracking: choose · explore · unchoose · prune infeasible</text>
+  <text class="txt small muted" x="60" y="82">The unchoose restores state so siblings start clean.</text>
+
+  <g transform="translate(0,30)">
+    <line class="edge" x1="480" y1="80" x2="220" y2="160"/>
+    <line class="edge" x1="480" y1="80" x2="480" y2="160"/>
+    <line class="edgeP" x1="480" y1="80" x2="740" y2="160"/>
+
+    <line class="edge" x1="220" y1="180" x2="120" y2="250"/>
+    <line class="edge" x1="220" y1="180" x2="320" y2="250"/>
+    <line class="edgeP" x1="480" y1="180" x2="420" y2="250"/>
+    <line class="edge" x1="480" y1="180" x2="540" y2="250"/>
+
+    <circle class="node" cx="480" cy="70" r="24"/><text class="txt num" x="470" y="74">∅</text>
+
+    <circle class="node" cx="220" cy="170" r="22"/><text class="txt num" x="210" y="174">a</text>
+    <circle class="node" cx="480" cy="170" r="22"/><text class="txt num" x="470" y="174">b</text>
+    <circle class="nodePruned" cx="740" cy="170" r="22"/><text class="txt num pruned" x="730" y="174">c</text>
+
+    <circle class="nodeLeaf" cx="120" cy="270" r="20"/><text class="txt num" x="106" y="274">a b</text>
+    <circle class="nodeLeaf" cx="320" cy="270" r="20"/><text class="txt num" x="306" y="274">a c</text>
+    <circle class="nodePruned" cx="420" cy="270" r="20"/><text class="txt num pruned" x="406" y="274">b a</text>
+    <circle class="nodeLeaf" cx="540" cy="270" r="20"/><text class="txt num" x="526" y="274">b c</text>
+
+    <text class="txt small muted" x="700" y="200">pruned: feasibility fails</text>
+    <text class="txt small muted" x="380" y="295">pruned: same-depth duplicate</text>
+  </g>
+</svg>

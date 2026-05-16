@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="340" viewBox="0 0 960 340" role="img" aria-labelledby="title desc">
+  <title id="title">Merge two sorted arrays in place from the back</title>
+  <desc id="desc">Three pointers (i in nums1, j in nums2, w as the write index at the tail of nums1) move backward so writes never clobber unread values.</desc>
+  <defs>
+    <marker id="arrow7" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      .title { font: 600 17px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .label { font: 600 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .cellText { font: 600 16px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .cell { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; }
+      .reserved { fill: #fef3c7; stroke: #f59e0b; stroke-dasharray: 4 3; }
+      .source { fill: #dbeafe; stroke: #3b82f6; stroke-width: 1.8; }
+      .written { fill: #dcfce7; stroke: #22c55e; stroke-width: 1.8; }
+      .arrow { stroke: #334155; stroke-width: 2; marker-end: url(#arrow7); fill: none; }
+    </style>
+  </defs>
+
+  <text x="32" y="30" class="title">nums1 has m valid + n reserved slots. Merge from the back to avoid shifting.</text>
+
+  <g transform="translate(48 70)">
+    <text class="label" x="0" y="0">nums1 (size m+n = 6)</text>
+    <rect class="cell" x="0" y="14" width="50" height="46" rx="6"/>
+    <rect class="cell" x="50" y="14" width="50" height="46" rx="6"/>
+    <rect class="cell" x="100" y="14" width="50" height="46" rx="6"/>
+    <rect class="reserved" x="150" y="14" width="50" height="46" rx="6"/>
+    <rect class="reserved" x="200" y="14" width="50" height="46" rx="6"/>
+    <rect class="written" x="250" y="14" width="50" height="46" rx="6"/>
+    <text class="cellText" x="20" y="44">1</text>
+    <text class="cellText" x="70" y="44">3</text>
+    <text class="cellText" x="120" y="44">5</text>
+    <text class="cellText" x="172" y="44">_</text>
+    <text class="cellText" x="222" y="44">_</text>
+    <text class="cellText" x="272" y="44">6</text>
+
+    <path class="arrow" d="M125 110 L125 68"/>
+    <text class="label" x="116" y="128">i</text>
+    <path class="arrow" d="M225 110 L225 68"/>
+    <text class="label" x="216" y="128">w</text>
+  </g>
+
+  <g transform="translate(48 200)">
+    <text class="label" x="0" y="0">nums2 (size n = 3)</text>
+    <rect class="source" x="0" y="14" width="50" height="46" rx="6"/>
+    <rect class="source" x="50" y="14" width="50" height="46" rx="6"/>
+    <rect class="cell" x="100" y="14" width="50" height="46" rx="6"/>
+    <text class="cellText" x="20" y="44">2</text>
+    <text class="cellText" x="70" y="44">4</text>
+    <text class="cellText" x="120" y="44">6</text>
+
+    <path class="arrow" d="M75 110 L75 68"/>
+    <text class="label" x="66" y="128">j</text>
+  </g>
+
+  <g transform="translate(440 80)">
+    <text class="title" x="0" y="0">Why right-to-left</text>
+    <text class="small" x="0" y="24">w starts at the last reserved slot.</text>
+    <text class="small" x="0" y="44">It is always &gt; both i and j, so writing</text>
+    <text class="small" x="0" y="64">nums1[w] never overwrites an unread value.</text>
+
+    <text class="title" x="0" y="100">Step rule</text>
+    <text class="small" x="0" y="124">Compare nums1[i] with nums2[j].</text>
+    <text class="small" x="0" y="144">Place the larger at nums1[w]. Decrement</text>
+    <text class="small" x="0" y="164">w and the side that contributed.</text>
+
+    <text class="title" x="0" y="200">Why no need to drain i</text>
+    <text class="small" x="0" y="224">If only nums1 has values left, they are</text>
+    <text class="small" x="0" y="244">already in the correct sorted prefix.</text>
+  </g>
+</svg>

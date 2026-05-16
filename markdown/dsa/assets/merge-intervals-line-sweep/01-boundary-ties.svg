@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="190" viewBox="0 0 720 190" role="img" aria-labelledby="title desc">
+  <title id="title">Boundary tie rules</title>
+  <desc id="desc">Closed intervals process starts before ends at the same coordinate. Half-open intervals process ends before starts.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}.b{font:700 12px system-ui,sans-serif}
+    .box{fill:#f8fafc;stroke:#cbd5e1;rx:8}.good{fill:#dcfce7;stroke:#16a34a;rx:5}.bad{fill:#fee2e2;stroke:#dc2626;rx:5}
+    .iv{fill:#dbeafe;stroke:#2563eb;stroke-width:2;rx:6}.mt{fill:#ede9fe;stroke:#7c3aed;stroke-width:2;rx:6}
+  </style></defs>
+  <text x="28" y="30" class="t">Same coordinate events encode interval semantics</text>
+  <g transform="translate(42 58)">
+    <rect class="box" x="0" y="0" width="300" height="104"/>
+    <text x="16" y="24" class="b" fill="#0f172a">Closed merge</text>
+    <rect class="iv" x="36" y="42" width="86" height="22"/><text x="60" y="57" class="s">[1,4]</text>
+    <rect class="iv" x="122" y="42" width="86" height="22"/><text x="146" y="57" class="s">[4,6]</text>
+    <rect class="good" x="16" y="74" width="250" height="22"/><text x="28" y="89" class="s">at 4: start before end -> stays connected</text>
+  </g>
+  <g transform="translate(378 58)">
+    <rect class="box" x="0" y="0" width="300" height="104"/>
+    <text x="16" y="24" class="b" fill="#0f172a">Half-open meetings</text>
+    <rect class="mt" x="36" y="42" width="86" height="22"/><text x="58" y="57" class="s">[1,4)</text>
+    <rect class="mt" x="122" y="42" width="86" height="22"/><text x="144" y="57" class="s">[4,6)</text>
+    <rect class="good" x="16" y="74" width="250" height="22"/><text x="28" y="89" class="s">at 4: end before start -> room is reused</text>
+  </g>
+</svg>

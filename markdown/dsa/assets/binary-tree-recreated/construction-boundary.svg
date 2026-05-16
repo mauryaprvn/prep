@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="320" viewBox="0 0 720 320" role="img" aria-labelledby="t d">
+  <title id="t">Construction is boundary management</title>
+  <desc id="d">Preorder gives the next root token; locating that value in inorder splits the remaining range into left and right subtrees.</desc>
+  <style>
+    .cell{fill:#fff;stroke:#94a3b8;stroke-width:1.6}
+    .root{fill:#dbeafe;stroke:#2563eb;stroke-width:2.4}
+    .left{fill:#dcfce7;stroke:#16a34a;stroke-width:1.8}
+    .right{fill:#fef9c3;stroke:#ca8a04;stroke-width:1.8}
+    .t{font:14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .lab{font:13px ui-sans-serif,system-ui,sans-serif;fill:#475569}
+    .mono{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .h{font:600 15px ui-sans-serif,system-ui,sans-serif;fill:#0f172a}
+    .br{stroke:#64748b;stroke-width:1.4;fill:none}
+  </style>
+  <text class="h" x="20" y="28">Pick what identifies the root, then what bounds each subtree</text>
+
+  <text class="mono" x="40" y="78" text-anchor="start">preorder</text>
+  <g transform="translate(150,60)">
+    <rect class="root"  x="0"   y="0" width="46" height="36"/><text class="t" x="23" y="18">3</text>
+    <rect class="cell"  x="46"  y="0" width="46" height="36"/><text class="t" x="69" y="18">9</text>
+    <rect class="cell"  x="92"  y="0" width="46" height="36"/><text class="t" x="115" y="18">20</text>
+    <rect class="cell"  x="138" y="0" width="46" height="36"/><text class="t" x="161" y="18">15</text>
+    <rect class="cell"  x="184" y="0" width="46" height="36"/><text class="t" x="207" y="18">7</text>
+    <text class="lab" x="23" y="58">root = next preorder token</text>
+  </g>
+
+  <text class="mono" x="40" y="178" text-anchor="start">inorder</text>
+  <g transform="translate(150,160)">
+    <rect class="left"  x="0"   y="0" width="46" height="36"/><text class="t" x="23" y="18">9</text>
+    <rect class="root"  x="46"  y="0" width="46" height="36"/><text class="t" x="69" y="18">3</text>
+    <rect class="right" x="92"  y="0" width="46" height="36"/><text class="t" x="115" y="18">15</text>
+    <rect class="right" x="138" y="0" width="46" height="36"/><text class="t" x="161" y="18">20</text>
+    <rect class="right" x="184" y="0" width="46" height="36"/><text class="t" x="207" y="18">7</text>
+    <path class="br" d="M0 44 L0 52 L46 52 L46 44"/><text class="lab" fill="#16a34a" x="23" y="70" text-anchor="middle">left subtree</text>
+    <path class="br" d="M92 44 L92 52 L230 52 L230 44"/><text class="lab" fill="#ca8a04" x="161" y="70" text-anchor="middle">right subtree</text>
+  </g>
+
+  <text class="lab" x="20" y="278">postorder + inorder: take the root from the END of postorder instead. preorder + postorder: the split is ambiguous unless the tree is full. Sorted array: root is the middle index. Serialized string: root is the next token, null markers are the boundaries.</text>
+</svg>

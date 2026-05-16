@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="280" viewBox="0 0 960 280" role="img" aria-labelledby="title desc">
+  <title id="title">Sliding window invariant</title>
+  <desc id="desc">The right pointer expands the candidate window and the left pointer repairs violations while both pointers move only forward.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      .label { font: 600 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .small { font: 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .cellText { font: 600 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .cell { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; }
+      .inside { fill: #dcfce7; stroke: #22c55e; }
+      .bad { fill: #fee2e2; stroke: #ef4444; }
+      .pointer { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
+      .arrow { stroke: #334155; stroke-width: 2.2; marker-end: url(#arrow); fill: none; }
+    </style>
+  </defs>
+
+  <text x="48" y="42" class="label">Core sliding window loop</text>
+  <text x="48" y="68" class="small">Expand with right. If the invariant breaks, move left until the window is valid again.</text>
+
+  <g transform="translate(64 104)">
+    <rect class="cell" x="0" y="0" width="64" height="52" rx="6"/>
+    <rect class="inside" x="64" y="0" width="64" height="52" rx="6"/>
+    <rect class="inside" x="128" y="0" width="64" height="52" rx="6"/>
+    <rect class="inside" x="192" y="0" width="64" height="52" rx="6"/>
+    <rect class="bad" x="256" y="0" width="64" height="52" rx="6"/>
+    <rect class="cell" x="320" y="0" width="64" height="52" rx="6"/>
+    <rect class="cell" x="384" y="0" width="64" height="52" rx="6"/>
+    <rect class="cell" x="448" y="0" width="64" height="52" rx="6"/>
+
+    <text class="cellText" x="25" y="33">2</text>
+    <text class="cellText" x="89" y="33">1</text>
+    <text class="cellText" x="153" y="33">4</text>
+    <text class="cellText" x="217" y="33">2</text>
+    <text class="cellText" x="281" y="33">7</text>
+    <text class="cellText" x="345" y="33">1</text>
+    <text class="cellText" x="409" y="33">3</text>
+    <text class="cellText" x="473" y="33">5</text>
+
+    <path class="arrow" d="M96 88 L96 58"/>
+    <path class="arrow" d="M288 88 L288 58"/>
+    <text class="label" x="81" y="116">L</text>
+    <text class="label" x="273" y="116">R</text>
+    <text class="small" x="68" y="-14">current candidate window</text>
+    <text class="small" x="235" y="-14">new value may violate</text>
+  </g>
+
+  <g transform="translate(640 100)">
+    <rect class="pointer" x="0" y="0" width="250" height="130" rx="10"/>
+    <text class="label" x="22" y="34">Invariant checklist</text>
+    <text class="small" x="22" y="64">1. Add nums[right]</text>
+    <text class="small" x="22" y="88">2. While invalid, remove nums[left]</text>
+    <text class="small" x="22" y="112">3. Record answer for this right</text>
+  </g>
+</svg>

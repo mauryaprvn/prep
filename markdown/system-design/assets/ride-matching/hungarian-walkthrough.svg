@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 460" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 15px; font-weight: 600; fill: #111827; }
+    .step { font-size: 13px; font-weight: 700; fill: #111827; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .cell { stroke: #d1d5db; fill: white; }
+    .head { fill: #f3f4f6; }
+    .zero { fill: #d1fae5; }
+    .pick { fill: #fde68a; stroke: #b45309; stroke-width: 2; }
+    .cover { stroke: #2563eb; stroke-width: 2; }
+    .num { font-family: ui-monospace, monospace; font-size: 14px; fill: #111827; }
+    .label { fill: #111827; }
+  </style>
+
+  <text x="470" y="22" text-anchor="middle" class="title">Hungarian algorithm on a 3×3 cost matrix (intuition)</text>
+  <text x="470" y="40" text-anchor="middle" class="muted">Key idea: any constant subtracted from a whole row or column doesn't change the optimal assignment. So reduce until we can pick zeros.</text>
+
+  <!-- STEP 1: original matrix -->
+  <g transform="translate(40, 80)">
+    <text x="90" y="-10" class="step">1. Original cost</text>
+    <g class="cell">
+      <rect x="0"   y="0"  width="180" height="30" class="head"/>
+      <rect x="0"   y="30" width="180" height="90"/>
+      <line x1="60" y1="0" x2="60" y2="120"/>
+      <line x1="120" y1="0" x2="120" y2="120"/>
+      <line x1="0" y1="60" x2="180" y2="60"/>
+      <line x1="0" y1="90" x2="180" y2="90"/>
+      <line x1="0" y1="120" x2="180" y2="120"/>
+    </g>
+    <text x="30" y="20" text-anchor="middle" class="label" font-weight="700">D1</text>
+    <text x="90" y="20" text-anchor="middle" class="label" font-weight="700">D2</text>
+    <text x="150" y="20" text-anchor="middle" class="label" font-weight="700">D3</text>
+
+    <g class="num" text-anchor="middle">
+      <text x="30" y="50">4</text><text x="90" y="50">1</text><text x="150" y="50">3</text>
+      <text x="30" y="80">2</text><text x="90" y="80">0</text><text x="150" y="80">5</text>
+      <text x="30" y="110">3</text><text x="90" y="110">2</text><text x="150" y="110">2</text>
+    </g>
+
+    <text x="-15" y="50"  text-anchor="end" class="muted">R1</text>
+    <text x="-15" y="80"  text-anchor="end" class="muted">R2</text>
+    <text x="-15" y="110" text-anchor="end" class="muted">R3</text>
+
+    <text x="0" y="150" class="muted">row mins: 1, 0, 2</text>
+  </g>
+
+  <!-- arrow -->
+  <text x="245" y="155" font-size="20">→</text>
+
+  <!-- STEP 2: row-reduced -->
+  <g transform="translate(280, 80)">
+    <text x="90" y="-10" class="step">2. Subtract row min</text>
+    <g class="cell">
+      <rect x="0"   y="0"  width="180" height="30" class="head"/>
+      <rect x="0"   y="30" width="60"  height="90" class="zero"/>
+      <rect x="60"  y="30" width="60"  height="30" class="zero"/>
+      <rect x="60"  y="60" width="60"  height="30" class="zero"/>
+      <rect x="120" y="90" width="60"  height="30" class="zero"/>
+      <rect x="60"  y="90" width="60"  height="30" class="zero"/>
+      <line x1="60" y1="0" x2="60" y2="120"/>
+      <line x1="120" y1="0" x2="120" y2="120"/>
+      <line x1="0" y1="60" x2="180" y2="60"/>
+      <line x1="0" y1="90" x2="180" y2="90"/>
+      <line x1="0" y1="120" x2="180" y2="120"/>
+      <line x1="0" y1="30" x2="180" y2="30"/>
+    </g>
+    <text x="30" y="20" text-anchor="middle" class="label" font-weight="700">D1</text>
+    <text x="90" y="20" text-anchor="middle" class="label" font-weight="700">D2</text>
+    <text x="150" y="20" text-anchor="middle" class="label" font-weight="700">D3</text>
+
+    <g class="num" text-anchor="middle">
+      <text x="30" y="50">3</text><text x="90" y="50">0</text><text x="150" y="50">2</text>
+      <text x="30" y="80">2</text><text x="90" y="80">0</text><text x="150" y="80">5</text>
+      <text x="30" y="110">1</text><text x="90" y="110">0</text><text x="150" y="110">0</text>
+    </g>
+
+    <text x="0" y="150" class="muted">col mins: 1, 0, 0</text>
+  </g>
+
+  <text x="485" y="155" font-size="20">→</text>
+
+  <!-- STEP 3: col-reduced -->
+  <g transform="translate(520, 80)">
+    <text x="90" y="-10" class="step">3. Subtract col min</text>
+    <g class="cell">
+      <rect x="0"   y="0"  width="180" height="30" class="head"/>
+      <!-- zeros at: R1D2, R2D2, R3D1, R3D2, R3D3 -->
+      <rect x="60"  y="30" width="60"  height="30" class="zero"/>
+      <rect x="60"  y="60" width="60"  height="30" class="zero"/>
+      <rect x="0"   y="90" width="180" height="30" class="zero"/>
+      <line x1="60" y1="0" x2="60" y2="120"/>
+      <line x1="120" y1="0" x2="120" y2="120"/>
+      <line x1="0" y1="60" x2="180" y2="60"/>
+      <line x1="0" y1="90" x2="180" y2="90"/>
+      <line x1="0" y1="120" x2="180" y2="120"/>
+      <line x1="0" y1="30" x2="180" y2="30"/>
+    </g>
+    <text x="30" y="20" text-anchor="middle" class="label" font-weight="700">D1</text>
+    <text x="90" y="20" text-anchor="middle" class="label" font-weight="700">D2</text>
+    <text x="150" y="20" text-anchor="middle" class="label" font-weight="700">D3</text>
+
+    <g class="num" text-anchor="middle">
+      <text x="30" y="50">2</text><text x="90" y="50">0</text><text x="150" y="50">2</text>
+      <text x="30" y="80">1</text><text x="90" y="80">0</text><text x="150" y="80">5</text>
+      <text x="30" y="110">0</text><text x="90" y="110">0</text><text x="150" y="110">0</text>
+    </g>
+
+    <!-- cover lines -->
+    <line x1="90" y1="30" x2="90" y2="120" class="cover"/>
+    <line x1="0" y1="105" x2="180" y2="105" class="cover"/>
+    <text x="0" y="150" class="muted">2 lines cover all zeros &lt; n=3</text>
+    <text x="0" y="166" class="muted">→ adjust by min uncovered (=1)</text>
+  </g>
+
+  <text x="725" y="155" font-size="20">→</text>
+
+  <!-- STEP 4: after adjust + pick -->
+  <g transform="translate(760, 80)">
+    <text x="90" y="-10" class="step">4. Adjust &amp; pick</text>
+    <g class="cell">
+      <rect x="0"   y="0"  width="180" height="30" class="head"/>
+      <!-- after adjust:
+           uncovered cells - 1 (R1D1, R1D3, R2D1, R2D3)
+           doubly covered + 1 (R3D2)
+           covered-once unchanged -->
+      <rect x="60"  y="30" width="60"  height="30" class="zero"/>
+      <rect x="60"  y="60" width="60"  height="30" class="zero"/>
+      <rect x="0"   y="90" width="60"  height="30" class="zero"/>
+      <rect x="120" y="90" width="60"  height="30" class="zero"/>
+      <line x1="60" y1="0" x2="60" y2="120"/>
+      <line x1="120" y1="0" x2="120" y2="120"/>
+      <line x1="0" y1="60" x2="180" y2="60"/>
+      <line x1="0" y1="90" x2="180" y2="90"/>
+      <line x1="0" y1="120" x2="180" y2="120"/>
+      <line x1="0" y1="30" x2="180" y2="30"/>
+    </g>
+    <text x="30" y="20" text-anchor="middle" class="label" font-weight="700">D1</text>
+    <text x="90" y="20" text-anchor="middle" class="label" font-weight="700">D2</text>
+    <text x="150" y="20" text-anchor="middle" class="label" font-weight="700">D3</text>
+
+    <g class="num" text-anchor="middle">
+      <text x="30" y="50">1</text><text x="90" y="50">0</text><text x="150" y="50">1</text>
+      <text x="30" y="80">0</text><text x="90" y="80">0</text><text x="150" y="80">4</text>
+      <text x="30" y="110">0</text><text x="90" y="110">1</text><text x="150" y="110">0</text>
+    </g>
+
+    <!-- highlight one assignment: R1->D2, R2->D1, R3->D3 -->
+    <rect x="60" y="30" width="60" height="30" class="pick" fill="none"/>
+    <rect x="0"  y="60" width="60" height="30" class="pick" fill="none"/>
+    <rect x="120" y="90" width="60" height="30" class="pick" fill="none"/>
+
+    <text x="0" y="150" class="muted">Pick one zero per row & col</text>
+    <text x="0" y="166" class="muted">→ R1→D2, R2→D1, R3→D3</text>
+  </g>
+
+  <!-- Footer -->
+  <rect x="40" y="290" width="860" height="150" rx="6" fill="#f9fafb" stroke="#d1d5db"/>
+  <text x="60" y="312" class="step">Why this works</text>
+  <text x="60" y="332" class="label">• Subtracting a constant from a whole row (or column) shifts every possible assignment by that same constant.</text>
+  <text x="60" y="350" class="label">• Therefore the <tspan font-style="italic">argmin</tspan> assignment is invariant — only the absolute cost changes.</text>
+  <text x="60" y="368" class="label">• After reduction we have lots of zeros. If we can pick one zero per row and column, that assignment has cost = 0 in the reduced matrix,</text>
+  <text x="60" y="386" class="label">  which is provably optimal in the original.</text>
+  <text x="60" y="408" class="muted">• Complexity: O(n³). For n ≤ ~500 (typical per-batch city size) this is well under 10 ms — fits comfortably inside the 1–2 s batch window.</text>
+  <text x="60" y="426" class="muted">• For larger n, use LAP-JV (Jonker–Volgenant, ~3× faster constant) or min-cost flow; for sparse cost matrices, auction algorithm scales better.</text>
+</svg>

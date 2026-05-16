@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" role="img" aria-labelledby="title desc">
+  <title id="title">Frequency debt trace</title>
+  <desc id="desc">The target AABC starts with debt A two, B one, C one. A window is valid only after all debt reaches zero or below.</desc>
+  <defs>
+    <style>
+      .title { font: 700 22px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .label { font: 600 17px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .small { font: 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .cell { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; }
+      .hit { fill: #dcfce7; stroke: #22c55e; stroke-width: 2; }
+      .break { fill: #fee2e2; stroke: #ef4444; stroke-width: 2; }
+      .box { fill: #fff7ed; stroke: #f97316; stroke-width: 2; rx: 12; }
+      .txt { font: 700 20px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .mono { font: 700 17px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #0f172a; }
+    </style>
+  </defs>
+
+  <text x="48" y="46" class="title">Frequency debt for t = "AABC"</text>
+  <text x="48" y="74" class="small">A valid window must pay two A copies, one B copy, and one C copy. Extra characters do not matter.</text>
+
+  <g transform="translate(66 122)">
+    <rect class="hit" x="0" y="0" width="58" height="54" rx="6"/>
+    <rect class="cell" x="58" y="0" width="58" height="54" rx="6"/>
+    <rect class="cell" x="116" y="0" width="58" height="54" rx="6"/>
+    <rect class="hit" x="174" y="0" width="58" height="54" rx="6"/>
+    <rect class="cell" x="232" y="0" width="58" height="54" rx="6"/>
+    <rect class="hit" x="290" y="0" width="58" height="54" rx="6"/>
+    <rect class="hit" x="348" y="0" width="58" height="54" rx="6"/>
+
+    <text class="txt" x="20" y="35">A</text>
+    <text class="txt" x="78" y="35">D</text>
+    <text class="txt" x="136" y="35">O</text>
+    <text class="txt" x="194" y="35">B</text>
+    <text class="txt" x="252" y="35">E</text>
+    <text class="txt" x="310" y="35">C</text>
+    <text class="txt" x="368" y="35">A</text>
+
+    <text x="0" y="-18" class="label">window = "ADOBECA"</text>
+    <text x="0" y="88" class="small">after scanning this window: need(A)=0, need(B)=0, need(C)=0, missing=0</text>
+  </g>
+
+  <g transform="translate(560 110)">
+    <rect class="box" x="0" y="0" width="330" height="166" rx="12"/>
+    <text x="24" y="36" class="label">Debt accounting</text>
+    <text x="24" y="68" class="mono">start: A:2 B:1 C:1</text>
+    <text x="24" y="98" class="mono">after: A:0 B:0 C:0</text>
+    <text x="24" y="128" class="mono">missing = 0</text>
+    <text x="24" y="150" class="small">valid, so record and try shrinking</text>
+  </g>
+
+  <g transform="translate(66 242)">
+    <rect class="break" x="0" y="0" width="58" height="46" rx="6"/>
+    <text class="txt" x="20" y="30">A</text>
+    <text x="74" y="29" class="small">If left removes this required A, need(A) becomes 1 and missing becomes 1. Coverage breaks.</text>
+  </g>
+</svg>

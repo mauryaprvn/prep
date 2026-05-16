@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="310" viewBox="0 0 960 310" role="img" aria-labelledby="title desc">
+  <title id="title">Minimum window frequency debt</title>
+  <desc id="desc">A covering window tracks remaining required characters, shrinks while all requirements are paid, and stops when removing the left character creates debt again.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      .title { font: 700 22px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .label { font: 600 17px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .small { font: 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .cell { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; rx: 6; }
+      .cover { fill: #dcfce7; stroke: #22c55e; stroke-width: 2; }
+      .drop { fill: #fee2e2; stroke: #ef4444; stroke-width: 2; }
+      .debt { fill: #fff7ed; stroke: #f97316; stroke-width: 2; rx: 10; }
+      .arrow { stroke: #334155; stroke-width: 2.2; marker-end: url(#arrow); fill: none; }
+      .txt { font: 600 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+    </style>
+  </defs>
+
+  <text x="48" y="46" class="title">Minimum covering window</text>
+  <text x="48" y="74" class="small">The window is valid when all required frequency debt is paid. Then shrink left until the next removal would break coverage.</text>
+
+  <g transform="translate(58 124)">
+    <rect class="cell" x="0" y="0" width="54" height="50" rx="6"/>
+    <rect class="cover" x="54" y="0" width="54" height="50" rx="6"/>
+    <rect class="cell" x="108" y="0" width="54" height="50" rx="6"/>
+    <rect class="cover" x="162" y="0" width="54" height="50" rx="6"/>
+    <rect class="cell" x="216" y="0" width="54" height="50" rx="6"/>
+    <rect class="cover" x="270" y="0" width="54" height="50" rx="6"/>
+    <rect class="drop" x="324" y="0" width="54" height="50" rx="6"/>
+    <rect class="cell" x="378" y="0" width="54" height="50" rx="6"/>
+    <rect class="cell" x="432" y="0" width="54" height="50" rx="6"/>
+
+    <text class="txt" x="19" y="32">x</text>
+    <text class="txt" x="72" y="32">A</text>
+    <text class="txt" x="126" y="32">x</text>
+    <text class="txt" x="181" y="32">B</text>
+    <text class="txt" x="234" y="32">x</text>
+    <text class="txt" x="288" y="32">C</text>
+    <text class="txt" x="342" y="32">A</text>
+    <text class="txt" x="397" y="32">x</text>
+    <text class="txt" x="451" y="32">x</text>
+
+    <path class="arrow" d="M81 88 L81 56"/>
+    <path class="arrow" d="M351 88 L351 56"/>
+    <text class="label" x="66" y="118">L</text>
+    <text class="label" x="336" y="118">R</text>
+    <text class="small" x="64" y="-16">valid cover: A, B, C are present</text>
+    <text class="small" x="126" y="146">record answer, then move L while coverage remains</text>
+  </g>
+
+  <g transform="translate(650 116)">
+    <rect class="debt" x="0" y="0" width="250" height="132" rx="12"/>
+    <text class="label" x="24" y="36">Frequency debt</text>
+    <text class="small" x="24" y="66">need[c] &gt; 0 means missing</text>
+    <text class="small" x="24" y="90">need[c] == 0 means paid</text>
+    <text class="small" x="24" y="114">need[c] &lt; 0 means surplus</text>
+  </g>
+</svg>

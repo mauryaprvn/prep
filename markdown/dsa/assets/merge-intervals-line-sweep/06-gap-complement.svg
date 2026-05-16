@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="190" viewBox="0 0 720 190" role="img" aria-labelledby="title desc">
+  <title id="title">Gaps as complement of busy time</title>
+  <desc id="desc">After merging busy intervals, free time is the gap between consecutive busy components.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}.axis{stroke:#64748b;stroke-width:2}
+    .busy{fill:#dbeafe;stroke:#2563eb;stroke-width:2;rx:6}.gap{fill:#dcfce7;stroke:#16a34a;stroke-width:2;rx:6}
+  </style></defs>
+  <text x="28" y="30" class="t">Output tweak: emit gaps instead of covered components</text>
+  <g transform="translate(62 82)">
+    <line class="axis" x1="0" y1="50" x2="580" y2="50"/>
+    <rect class="busy" x="40" y="28" width="170" height="30"/><text x="92" y="48" class="s">busy [1,5]</text>
+    <rect class="gap" x="220" y="28" width="90" height="30"/><text x="246" y="48" class="s">free</text>
+    <rect class="busy" x="320" y="28" width="160" height="30"/><text x="368" y="48" class="s">busy [8,12]</text>
+    <text x="214" y="92" class="s">gap = previous busy end to next busy start</text>
+  </g>
+</svg>

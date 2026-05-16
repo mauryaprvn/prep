@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="520" viewBox="0 0 1080 520">
+  <title>Insert walks the existing path and creates only missing children</title>
+  <desc>Inserting card after car only adds the missing 'd' node and flips its terminal bit.</desc>
+  <rect width="1080" height="520" fill="#ffffff"/>
+  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Insert: walk the shared prefix, allocate only what is missing</text>
+  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">Start with {cat, car} already inserted. Inserting "card" reuses c-a-r and only creates the 'd' node.</text>
+
+  <rect x="36" y="102" width="500" height="380" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <rect x="556" y="102" width="488" height="380" rx="14" fill="#ecfeff" stroke="#a5f3fc" stroke-width="1.5"/>
+
+  <text x="62" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Before: {cat, car}</text>
+  <text x="582" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">After insert("card")</text>
+
+  <!-- Before tree -->
+  <g>
+    <line x1="276" y1="180" x2="276" y2="232" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="276" y1="232" x2="276" y2="300" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="276" y1="300" x2="216" y2="368" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="276" y1="300" x2="336" y2="368" stroke="#94a3b8" stroke-width="2"/>
+    <text x="288" y="218" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">c</text>
+    <text x="288" y="276" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">a</text>
+    <text x="234" y="346" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">t</text>
+    <text x="316" y="346" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">r</text>
+    <circle cx="276" cy="180" r="22" fill="#ffffff" stroke="#475569" stroke-width="2.5"/>
+    <text x="276" y="186" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="12" fill="#0f172a">root</text>
+    <circle cx="276" cy="232" r="20" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+    <text x="276" y="237" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="12" fill="#0f172a">c</text>
+    <circle cx="276" cy="300" r="20" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+    <text x="276" y="305" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="12" fill="#0f172a">ca</text>
+    <circle cx="216" cy="368" r="22" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+    <text x="216" y="374" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700" fill="#0f172a">cat*</text>
+    <circle cx="336" cy="368" r="22" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+    <text x="336" y="374" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700" fill="#0f172a">car*</text>
+  </g>
+
+  <!-- After tree -->
+  <g>
+    <line x1="800" y1="180" x2="800" y2="232" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="800" y1="232" x2="800" y2="296" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="800" y1="296" x2="740" y2="360" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="800" y1="296" x2="860" y2="360" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="860" y1="360" x2="860" y2="424" stroke="#0ea5e9" stroke-width="3" stroke-dasharray="6 4"/>
+    <text x="812" y="218" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">c</text>
+    <text x="812" y="272" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">a</text>
+    <text x="758" y="340" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">t</text>
+    <text x="840" y="340" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">r</text>
+    <text x="868" y="402" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0ea5e9">d (new)</text>
+    <circle cx="800" cy="180" r="22" fill="#ffffff" stroke="#475569" stroke-width="2.5"/>
+    <text x="800" y="186" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="12" fill="#0f172a">root</text>
+    <circle cx="800" cy="232" r="20" fill="#e0e7ff" stroke="#6366f1" stroke-width="2.5"/>
+    <text x="800" y="237" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="12" fill="#0f172a">c</text>
+    <circle cx="800" cy="296" r="20" fill="#e0e7ff" stroke="#6366f1" stroke-width="2.5"/>
+    <text x="800" y="301" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="12" fill="#0f172a">ca</text>
+    <circle cx="740" cy="360" r="22" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+    <text x="740" y="366" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700" fill="#0f172a">cat*</text>
+    <circle cx="860" cy="360" r="22" fill="#e0e7ff" stroke="#6366f1" stroke-width="3"/>
+    <text x="860" y="366" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700" fill="#0f172a">car*</text>
+    <circle cx="860" cy="424" r="22" fill="#bae6fd" stroke="#0ea5e9" stroke-width="3"/>
+    <text x="860" y="430" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="10" font-weight="700" fill="#0f172a">card*</text>
+
+    <text x="582" y="468" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">Indigo nodes were touched but not allocated. Sky-blue node is the single allocation.</text>
+  </g>
+</svg>

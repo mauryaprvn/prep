@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="190" viewBox="0 0 720 190" role="img" aria-labelledby="title desc">
+  <title id="title">Start sorted last merged block</title>
+  <desc id="desc">After sorting by start, only the last merged block in the output can still grow.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}
+    .done{fill:#e2e8f0;stroke:#64748b;rx:6}.front{fill:#dbeafe;stroke:#2563eb;stroke-width:2;rx:6}.next{fill:#ede9fe;stroke:#7c3aed;stroke-width:2;rx:6}
+    .arr{stroke:#64748b;stroke-width:2;marker-end:url(#a);fill:none}
+  </style><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#64748b"/></marker></defs>
+  <text x="28" y="30" class="t">Optimization: keep the last merged block instead of all events</text>
+  <g transform="translate(54 78)">
+    <rect class="done" x="0" y="34" width="92" height="28"/><text x="18" y="52" class="s">final [1,2]</text>
+    <rect class="front" x="126" y="34" width="150" height="28"/><text x="146" y="52" class="s">last block [4,9]</text>
+    <rect class="next" x="310" y="34" width="116" height="28"/><text x="336" y="52" class="s">next [7,11]</text>
+    <path class="arr" d="M434 48 H520"/>
+    <rect class="front" x="536" y="34" width="138" height="28"/><text x="552" y="52" class="s">last block [4,11]</text>
+    <text x="126" y="92" class="s">if next.start &lt;= lastBlock.end, extend only the right edge</text>
+  </g>
+</svg>

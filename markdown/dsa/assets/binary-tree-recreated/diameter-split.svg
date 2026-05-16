@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="380" viewBox="0 0 720 380" role="img" aria-labelledby="t d">
+  <title id="t">Diameter: turn-at-node answer versus extendable return</title>
+  <desc id="d">At a node, the global answer is left height plus right height (a path that turns here), but the value returned to the parent is only the taller single branch plus one.</desc>
+  <style>
+    .edge{stroke:#cbd5e1;stroke-width:2}
+    .turn{stroke:#dc2626;stroke-width:4;fill:none;opacity:.85}
+    .ext{stroke:#2563eb;stroke-width:4;fill:none;opacity:.85}
+    .node{fill:#fff;stroke:#334155;stroke-width:2}
+    .pivot{fill:#fff7ed;stroke:#ea580c;stroke-width:3}
+    .nt{font:13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .lab{font:13px ui-sans-serif,system-ui,sans-serif;fill:#475569}
+    .red{font:600 13px ui-sans-serif,system-ui,sans-serif;fill:#dc2626}
+    .blue{font:600 13px ui-sans-serif,system-ui,sans-serif;fill:#2563eb}
+    .h{font:600 15px ui-sans-serif,system-ui,sans-serif;fill:#0f172a}
+  </style>
+  <text class="h" x="20" y="26">One node, two roles &#8212; the source of almost every "height + global" problem</text>
+
+  <!-- parent stub -->
+  <line class="edge" x1="360" y1="60" x2="360" y2="95"/>
+  <circle class="node" cx="360" cy="48" r="14"/><text class="nt" x="360" y="48">P</text>
+
+  <!-- pivot -->
+  <circle class="pivot" cx="360" cy="115" r="20"/><text class="nt" x="360" y="115">N</text>
+
+  <!-- left subtree -->
+  <line class="edge" x1="360" y1="115" x2="250" y2="185"/>
+  <line class="edge" x1="250" y1="185" x2="200" y2="255"/>
+  <line class="edge" x1="200" y1="255" x2="170" y2="320"/>
+  <circle class="node" cx="250" cy="185" r="16"/>
+  <circle class="node" cx="200" cy="255" r="16"/>
+  <circle class="node" cx="170" cy="320" r="16"/>
+
+  <!-- right subtree -->
+  <line class="edge" x1="360" y1="115" x2="470" y2="185"/>
+  <line class="edge" x1="470" y1="185" x2="520" y2="255"/>
+  <circle class="node" cx="470" cy="185" r="16"/>
+  <circle class="node" cx="520" cy="255" r="16"/>
+
+  <!-- turn path: deepest left ... N ... deepest right -->
+  <polyline class="turn" points="170,320 200,255 250,185 360,115 470,185 520,255"/>
+  <!-- extendable return: taller branch only (left, length 3) up to parent -->
+  <polyline class="ext" points="360,48 360,115 250,185 200,255 170,320"/>
+
+  <text class="red"  x="540" y="300">global = leftH + rightH = 3 + 2 = 5 edges  (path TURNS at N, cannot go higher)</text>
+  <text class="blue" x="200" y="60">return = 1 + max(leftH, rightH) = 1 + 3 = 4  (only ONE branch can extend through P)</text>
+
+  <text class="lab" x="20" y="350">Max Path Sum is this picture with heights replaced by gains and negative branches clamped to 0. Longest Univalue Path is this picture restricted to equal-valued edges.</text>
+</svg>

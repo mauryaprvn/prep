@@ -1,0 +1,1198 @@
+# Binary Tree, Recreated From One Recursion (Go)
+
+Audience: senior and staff interviews
+Language: Go 1.22+
+Goal: build the whole binary-tree problem universe bottom-up — start from one recursion, change exactly one thing at a time, and watch each named LeetCode problem fall out as a consequence.
+
+This note is deliberately **not** a list of problems with solutions. The flow, like the monotonic-stack note, is:
+
+```text
+definition -> invariant -> variation -> why this variation creates the problem -> code
+```
+
+Binary search trees are **out of scope** here. A BST is this same skeleton plus the "inorder is sorted" invariant; that progression lives in [bst-staff-interview-prep-go.md](bst-staff-interview-prep-go.md).
+
+Source scan used while recreating this note:
+
+- [LeetCode `binary-tree` tag](https://leetcode.com/tag/binary-tree/) and the [binary-tree problem list](https://leetcode.com/problem-list/binary-tree/) for the full tagged surface.
+- [LeetCode "Master Tree Patterns"](https://leetcode.com/discuss/post/5020529/master-tree-patterns-by-mercer80-8b0z/) and [Tree question pattern (placement)](https://leetcode.com/discuss/study-guide/1337373/tree-question-pattern-2021-placement) for how the tag clusters into traversal, BFS, DFS-return, path, LCA, construction, and mutation buckets.
+- [AlgoMaster: Binary Tree Maximum Path Sum](https://algomaster.io/learn/dsa/binary-tree-maximum-path-sum) and [Hello Interview: 124. Max Path Sum](https://www.hellointerview.com/community/questions/binary-tree-max-sum/cm5eh7nrh04qg838ohcis83zd) for the "dual role of a node" framing (return one branch, score the fork).
+- [Labuladong: thinking recursion from a binary tree perspective](https://labuladong.online/algo/en/essential-technique/binary-tree-summary/) for the "traverse vs. divide-and-conquer" split that this note reframes as preorder-down vs. postorder-up.
+- [takeUforward binary tree blogs](https://takeuforward.org/blogs/binary-tree) for the Striver-style spread: traversals, views, diameter, LCA, distance K, serialization, construction.
+
+It is a synthesis, not a copy of any solution text.
+
+---
+
+## The One Mechanism
+
+Every binary-tree solution in the tag is a single function:
+
+```text
+dfs(node, down) -> up
+```
+
+`down` is whatever the parent hands the child (the **preorder slot**). `up` is whatever the child reports back (the **postorder slot**). The call stack while you stand at a node is exactly the root-to-node path, and the siblings of that path are *not* on the stack.
+
+![Recursion stack is the root-to-node path](assets/binary-tree-recreated/recursion-as-pathstack.svg)
+
+That picture is the whole design space. You never pick "a template". You pick:
+
+1. **What goes down** — nothing, a scalar, a small struct, a mutable path, a backtracked map.
+2. **What comes up** — nothing, a height, a sum, a tuple of states, a canonical fingerprint, a pruned subtree.
+3. **What you record on the side** — a global best, a list, a frequency map.
+4. **What order you read the answer** — before children (preorder), after children (postorder), or by distance from root (BFS).
+
+The rest of this note turns each of those knobs, one at a time. Here is the map of where the knobs lead:
+
+![Binary tree variation map](assets/binary-tree-recreated/variation-map.svg)
+
+---
+
+## Go Baseline
+
+The LeetCode node and the closure-DFS shape we will keep reusing:
+
+```go
+type TreeNode struct {
+	Val   int
+	Left  *TreeNode
+	Right *TreeNode
+}
+
+// The reusable shell. Fill in `down`, `up`, and the side-effect.
+func solve(root *TreeNode) int {
+	best := 0
+
+	var dfs func(node *TreeNode) int // <- the `up` type changes per variation
+	dfs = func(node *TreeNode) int {
+		if node == nil {
+			return 0 // <- the base case *is* the definition of `up`
+		}
+		left := dfs(node.Left)
+		right := dfs(node.Right)
+		_ = left
+		_ = right
+		// score `best` here, then return the summary for the parent
+		return 0
+	}
+
+	dfs(root)
+	return best
+}
+```
+
+The base case is not boilerplate — it declares what `up` *means*:
+
+| `dfs(nil)` returns | `up` means | Used by |
+| --- | --- | --- |
+| `0` | height in nodes, count, sum | Maximum Depth, count problems |
+| `-1` | impossible / balance failure / height in edges | Balanced Tree variants |
+| `math.MinInt` | a best that may be negative | Maximum Path Sum |
+| `(0, true)` | a value plus a validity flag | Balanced (tuple form) |
+| `(0, 0)` | two competing states | House Robber III |
+| `""` or a sentinel id | canonical subtree fingerprint | Find Duplicate Subtrees |
+
+Pick the base case from the invariant, never from habit.
+
+---
+
+## Postorder Return: Pick What The Subtree Reports Upward
+
+**Starting algorithm.** The smallest non-trivial postorder function is *height*:
+
+```go
+func maxDepth(root *TreeNode) int {
+	if root == nil {
+		return 0
+	}
+	return 1 + max(maxDepth(root.Left), maxDepth(root.Right))
+}
+```
+
+**Invariant:** `dfs(node)` returns the height of the subtree rooted at `node`; `dfs(nil) = 0`.
+
+![Height as a postorder return value](assets/binary-tree-recreated/height-postorder.svg)
+
+Everything below changes *one* thing about that return: its operator, its payload, its arity, or its meaning. The named problems are consequences.
+
+### Variation 1 — Flip the combining operator
+
+**What we tweak:** `max` becomes `min`.
+
+> **Problem statement.** *Minimum Depth of Binary Tree.* Return the number of nodes along the shortest root-to-leaf path.
+
+The naive diff is wrong:
+
+```diff
+- return 1 + max(maxDepth(root.Left), maxDepth(root.Right))
++ return 1 + min(minDepth(root.Left), minDepth(root.Right))
+```
+
+It is wrong because **a nil child is not a leaf**. A node with one child must take the *real* side, not the missing one (`min` would pick the `0` from the absent side and report depth `1`).
+
+![Minimum depth half-leaf trap](assets/binary-tree-recreated/mindepth-trap.svg)
+
+```go
+func minDepth(root *TreeNode) int {
+	if root == nil {
+		return 0
+	}
+	if root.Left == nil {
+		return 1 + minDepth(root.Right)
+	}
+	if root.Right == nil {
+		return 1 + minDepth(root.Left)
+	}
+	return 1 + min(minDepth(root.Left), minDepth(root.Right))
+}
+```
+
+Correct diff from `maxDepth`:
+
+```diff
+- return 1 + max(maxDepth(root.Left), maxDepth(root.Right))
++ if root.Left == nil  { return 1 + minDepth(root.Right) }
++ if root.Right == nil { return 1 + minDepth(root.Left) }
++ return 1 + min(minDepth(root.Left), minDepth(root.Right))
+```
+
+**Problem set created:** Minimum Depth of Binary Tree (and, by the same shape, "smallest" variants where the missing side must be ignored).
+
+### Variation 2 — Carry a failure flag next to the return
+
+**What we tweak:** `up` becomes `(height, ok)`. The height is still the useful payload; `ok` is a local validity check attached to it.
+
+> **Problem statement.** *Balanced Binary Tree.* Return true if for every node the heights of its two subtrees differ by at most 1.
+
+```go
+func isBalanced(root *TreeNode) bool {
+	var dfs func(*TreeNode) (int, bool)
+	dfs = func(node *TreeNode) (int, bool) {
+		if node == nil {
+			return 0, true
+		}
+		lh, lok := dfs(node.Left)
+		if !lok {
+			return 0, false
+		}
+		rh, rok := dfs(node.Right)
+		if !rok {
+			return 0, false
+		}
+		if abs(lh-rh) > 1 {
+			return 0, false
+		}
+		return max(lh, rh) + 1, true
+	}
+	_, ok := dfs(root)
+	return ok
+}
+```
+
+Diff from `maxDepth`: the return type gained a flag, and a short-circuit reads it.
+
+```diff
+- func maxDepth(node) int { ... return 1 + max(l, r) }
++ func dfs(node) (int, bool) {
++     ... if !lok { return 0, false }
++     ... if !rok { return 0, false }
++     if abs(lh-rh) > 1 { return 0, false }
++     return max(lh, rh) + 1, true
++ }
+```
+
+**Problem set created:** Balanced Binary Tree; the same "value + validity" return is the shape behind Maximum Sum BST (Variation 7).
+
+### Variation 3 — Split the node's two roles: return one branch, score the fork
+
+**What we tweak:** the return value and the recorded answer become *different things*. The return is what can extend *through* the parent (one branch only — a tree path cannot fork at the parent). The side answer is what *turns* at the current node (two branches) and therefore stops being extendable.
+
+> **Problem statement.** *Diameter of Binary Tree.* Return the length (in edges) of the longest path between any two nodes.
+
+![Diameter: turn-at-node answer versus extendable return](assets/binary-tree-recreated/diameter-split.svg)
+
+```go
+func diameterOfBinaryTree(root *TreeNode) int {
+	best := 0
+	var height func(*TreeNode) int
+	height = func(node *TreeNode) int {
+		if node == nil {
+			return 0
+		}
+		l := height(node.Left)
+		r := height(node.Right)
+		best = max(best, l+r)   // path TURNS here: cannot go higher
+		return max(l, r) + 1    // only one branch extends through the parent
+	}
+	height(root)
+	return best
+}
+```
+
+Diff from `maxDepth`: same return, plus one global update before returning.
+
+```diff
+  l := height(node.Left)
+  r := height(node.Right)
++ best = max(best, l+r)
+  return max(l, r) + 1
+```
+
+This `return-one / score-two` split is the single most reused idea in the tag. Memorize the sentence:
+
+```text
+return value   = what survives going up through the parent
+global answer  = what is best if the path bends at this node and ends here
+```
+
+**Problem set created:** Diameter of Binary Tree; Longest Univalue Path and Longest ZigZag Path are the same picture with an extra constraint on which edges may extend.
+
+### Variation 4 — Heights become sums; a negative branch is dropped
+
+**What we tweak:** the payload changes from "height" to "gain", and `max(0, child)` clamps a branch that makes the path worse than empty.
+
+> **Problem statement.** *Binary Tree Maximum Path Sum.* Return the maximum sum of any non-empty path. The path may start and end anywhere and need not pass through the root.
+
+![Max path sum clamps negative child gains to zero](assets/binary-tree-recreated/maxpathsum-clamp.svg)
+
+```go
+func maxPathSum(root *TreeNode) int {
+	best := math.MinInt
+	var gain func(*TreeNode) int
+	gain = func(node *TreeNode) int {
+		if node == nil {
+			return 0
+		}
+		l := max(0, gain(node.Left))
+		r := max(0, gain(node.Right))
+		best = max(best, node.Val+l+r) // fork: down-left, node, down-right
+		return node.Val + max(l, r)    // extend: node + best single branch
+	}
+	gain(root)
+	return best
+}
+```
+
+Diff from Diameter:
+
+```diff
+- best = 0
++ best = math.MinInt
+- l := height(node.Left)
+- r := height(node.Right)
++ l := max(0, gain(node.Left))
++ r := max(0, gain(node.Right))
+- best = max(best, l+r)
++ best = max(best, node.Val+l+r)
+- return max(l, r) + 1
++ return node.Val + max(l, r)
+```
+
+Two interview traps live here: `max(0, child)` (never extend into a strictly harmful branch) and `best = math.MinInt` (an all-negative tree must still return its least-bad single node).
+
+**Problem set created:** Binary Tree Maximum Path Sum.
+
+### Variation 5 — Restrict which edges may extend
+
+**What we tweak:** before extending into a child, check a relation between `node.Val` and `child.Val`. Only the qualifying child contributes to the return; both qualifying children contribute to the global.
+
+> **Problem statement.** *Longest Univalue Path.* Return the number of edges on the longest path where every node has the same value.
+
+```go
+func longestUnivaluePath(root *TreeNode) int {
+	best := 0
+	// returns: longest equal-valued chain going DOWN from `node`, in edges
+	var dfs func(*TreeNode) int
+	dfs = func(node *TreeNode) int {
+		if node == nil {
+			return 0
+		}
+		l := dfs(node.Left)
+		r := dfs(node.Right)
+
+		lExt, rExt := 0, 0
+		if node.Left != nil && node.Left.Val == node.Val {
+			lExt = l + 1
+		}
+		if node.Right != nil && node.Right.Val == node.Val {
+			rExt = r + 1
+		}
+		best = max(best, lExt+rExt) // fork at node
+		return max(lExt, rExt)      // extend one equal-valued branch
+	}
+	dfs(root)
+	return best
+}
+```
+
+Diff from Diameter: the child's contribution is gated by an equality test instead of always being `l+1`.
+
+```diff
+- best = max(best, l+r)
+- return max(l, r) + 1
++ lExt := 0; if node.Left  != nil && node.Left.Val  == node.Val { lExt = l + 1 }
++ rExt := 0; if node.Right != nil && node.Right.Val == node.Val { rExt = r + 1 }
++ best = max(best, lExt+rExt)
++ return max(lExt, rExt)
+```
+
+**Problem set created:** Longest Univalue Path; Longest ZigZag Path is the same gating idea where the rule is "alternate direction" instead of "equal value", so the return becomes a pair `(longestEndingGoingLeft, longestEndingGoingRight)`.
+
+### Variation 6 — Return a tuple of competing states (tree DP)
+
+**What we tweak:** a single scalar cannot answer locally, because the parent's best choice depends on whether the child was "used" or "skipped". So `up` becomes a small tuple, and the parent recombines.
+
+> **Problem statement.** *House Robber III.* Each node has a value. You cannot rob a node and its direct child. Return the maximum total you can rob.
+
+![Tuple return: rob versus skip bubbling up](assets/binary-tree-recreated/dp-state-tuple.svg)
+
+```go
+func rob(root *TreeNode) int {
+	// up = (best if this node is robbed, best if this node is skipped)
+	var dfs func(*TreeNode) (int, int)
+	dfs = func(node *TreeNode) (int, int) {
+		if node == nil {
+			return 0, 0
+		}
+		lRob, lSkip := dfs(node.Left)
+		rRob, rSkip := dfs(node.Right)
+		robThis := node.Val + lSkip + rSkip
+		skipThis := max(lRob, lSkip) + max(rRob, rSkip)
+		return robThis, skipThis
+	}
+	a, b := dfs(root)
+	return max(a, b)
+}
+```
+
+Diff from `maxDepth`: the scalar return became a 2-tuple, and the combine step encodes the constraint.
+
+```diff
+- return 1 + max(maxDepth(l), maxDepth(r))
++ robThis  := node.Val + lSkip + rSkip
++ skipThis := max(lRob, lSkip) + max(rRob, rSkip)
++ return robThis, skipThis
+```
+
+Same template, different tuple:
+
+| Problem | `up` tuple | Combine rule |
+| --- | --- | --- |
+| House Robber III | `(rob, skip)` | parent rob needs both children skipped |
+| Binary Tree Cameras | one of `{needsCover, hasCamera, covered}` | greedy: a child that `needsCover` forces a camera |
+| Distribute Coins | surplus `coins - 1` of the subtree | moves `+= abs(leftSurplus) + abs(rightSurplus)` |
+| Maximum Sum BST | `(ok, subtreeMin, subtreeMax, sum)` | valid only if `leftMax < node.Val < rightMin` |
+
+```go
+func minCameraCover(root *TreeNode) int {
+	const needsCover, hasCamera, covered = 0, 1, 2
+	cameras := 0
+	var dfs func(*TreeNode) int
+	dfs = func(node *TreeNode) int {
+		if node == nil {
+			return covered // an absent child must not force a camera
+		}
+		l := dfs(node.Left)
+		r := dfs(node.Right)
+		if l == needsCover || r == needsCover {
+			cameras++
+			return hasCamera
+		}
+		if l == hasCamera || r == hasCamera {
+			return covered
+		}
+		return needsCover
+	}
+	if dfs(root) == needsCover {
+		cameras++
+	}
+	return cameras
+}
+```
+
+**Problem set created:** House Robber III, Binary Tree Cameras, Distribute Coins in Binary Tree, Maximum Sum BST in Binary Tree.
+
+### Variation 7 — Return a canonical fingerprint of the subtree
+
+**What we tweak:** `up` becomes a *shape-aware identity* so two subtrees can be compared in O(1).
+
+> **Problem statement.** *Find Duplicate Subtrees.* Return one root for each subtree shape (structure + values) that appears more than once.
+
+Serializing to strings works but re-hashes long strings; assigning each distinct `(val, leftId, rightId)` a small integer id is the staff move.
+
+```go
+func findDuplicateSubtrees(root *TreeNode) []*TreeNode {
+	type key struct {
+		val, left, right int
+	}
+	ids := map[key]int{}
+	freq := map[int]int{}
+	next := 1
+	var ans []*TreeNode
+	var dfs func(*TreeNode) int
+	dfs = func(node *TreeNode) int {
+		if node == nil {
+			return 0
+		}
+		k := key{node.Val, dfs(node.Left), dfs(node.Right)}
+		id, ok := ids[k]
+		if !ok {
+			id, ids[k] = next, next
+			next++
+		}
+		if freq[id]++; freq[id] == 2 {
+			ans = append(ans, node)
+		}
+		return id
+	}
+	dfs(root)
+	return ans
+}
+```
+
+Diff from `maxDepth`: the return is now an id derived from `(node.Val, leftReturn, rightReturn)`, and we count ids.
+
+```diff
+- return 1 + max(maxDepth(l), maxDepth(r))
++ k := key{node.Val, dfs(node.Left), dfs(node.Right)}
++ id := intern(k)          // assign/lookup a small integer
++ if freq[id]++; freq[id] == 2 { ans = append(ans, node) }
++ return id
+```
+
+**Problem set created:** Find Duplicate Subtrees; Count Univalue Subtrees, Subtree of Another Tree (hash/serialize), and Most Frequent Subtree Sum (return the subtree sum, count sums) are siblings.
+
+---
+
+## Preorder Pass-Down: Add One Parameter
+
+So far `dfs` took only `node`. Now reintroduce `down`: `dfs(node)` becomes `dfs(node, ctx)`. That single added argument is the entire ancestor-context family. Postorder and preorder are not exclusive — most of these still return something up too.
+
+### Variation 1 — Carry one scalar fact about the ancestors
+
+**What we tweak:** add a scalar `down` summarizing the root-to-parent path; each child receives its **own copy**, so siblings can't corrupt each other.
+
+> **Problem statement.** *Count Good Nodes in Binary Tree.* A node is *good* if no node on the path from the root to it has a strictly greater value. Return the number of good nodes.
+
+![Pass-down context: every child gets its own copy](assets/binary-tree-recreated/passdown-context.svg)
+
+```go
+func goodNodes(root *TreeNode) int {
+	var dfs func(node *TreeNode, maxSoFar int) int
+	dfs = func(node *TreeNode, maxSoFar int) int {
+		if node == nil {
+			return 0
+		}
+		good := 0
+		if node.Val >= maxSoFar {
+			good, maxSoFar = 1, node.Val
+		}
+		return good + dfs(node.Left, maxSoFar) + dfs(node.Right, maxSoFar)
+	}
+	return dfs(root, math.MinInt)
+}
+```
+
+Diff from "just visit every node":
+
+```diff
+- dfs(node)
++ dfs(node, maxSoFar)
+```
+
+Swap the carried fact and you swap problems:
+
+| `down` carried | Problem | Score it... |
+| --- | --- | --- |
+| `maxSoFar` | Count Good Nodes | when `node.Val >= maxSoFar` |
+| `minSoFar, maxSoFar` | Maximum Difference Between Node and Ancestor | `best = max(best, max(\|node-min\|, \|node-max\|))` |
+| running `sum` | Path Sum | only at a leaf: `sum+node.Val == target` |
+| running number `cur*10+node.Val` | Sum Root to Leaf Numbers | accumulate at leaves |
+| parity `mask ^= 1<<node.Val` | Pseudo-Palindromic Paths | leaf is valid if `mask` has ≤ 1 bit set |
+| `depth` | Deepest Leaves Sum, Maximum Level Sum | by depth |
+
+> **Problem statement.** *Path Sum.* Return true if some root-to-leaf path sums to `target`.
+
+```go
+func hasPathSum(root *TreeNode, target int) bool {
+	if root == nil {
+		return false
+	}
+	if root.Left == nil && root.Right == nil {
+		return root.Val == target
+	}
+	rest := target - root.Val
+	return hasPathSum(root.Left, rest) || hasPathSum(root.Right, rest)
+}
+```
+
+Memory hook: "root to leaf" means the **leaf is the only legal scoring point** — the nil base case must return false, not true.
+
+### Variation 2 — Carry the path itself, with backtracking
+
+**What we tweak:** the scalar `down` becomes a *mutable slice* representing the current root-to-node path. Because all branches share that slice, you must pop on the way out.
+
+> **Problem statement.** *Binary Tree Paths.* Return every root-to-leaf path as `"a->b->c"` strings. (*Path Sum II* is the same with a numeric filter and `[]int` paths.)
+
+```go
+func binaryTreePaths(root *TreeNode) []string {
+	var ans []string
+	var path []string
+	var dfs func(*TreeNode)
+	dfs = func(node *TreeNode) {
+		if node == nil {
+			return
+		}
+		path = append(path, strconv.Itoa(node.Val))
+		if node.Left == nil && node.Right == nil {
+			ans = append(ans, strings.Join(path, "->"))
+		} else {
+			dfs(node.Left)
+			dfs(node.Right)
+		}
+		path = path[:len(path)-1] // backtrack: leave the node
+	}
+	dfs(root)
+	return ans
+}
+```
+
+Diff from Variation 1: scalar `down` → shared slice + explicit pop.
+
+```diff
+- dfs(node, sum)              // independent copy per child
++ path = append(path, v)      // one shared slice
++ ...
++ path = path[:len(path)-1]   // must pop, or siblings see stale entries
+```
+
+Go trap: if you store `path` into `ans` (for `[][]int` output), **copy it first** — `append([]int(nil), path...)` — otherwise later mutations corrupt your saved answer.
+
+### Variation 3 — Carry a prefix sum plus a backtracked map
+
+**What we tweak:** root-to-leaf scoring becomes *any-ancestor-to-node* scoring. A path that starts at some ancestor and ends at the current node sums to `currentPrefix - oldPrefix`. So carry the running prefix down and keep a map of ancestor prefixes — and backtrack that map exactly like the call stack, because a sibling's prefix is not an ancestor.
+
+> **Problem statement.** *Path Sum III.* Return the number of downward paths (parent to child direction, any start, any end) whose values sum to `target`.
+
+![Path Sum III: prefix subtraction along the root-to-node path](assets/binary-tree-recreated/pathsum3-prefix.svg)
+
+```go
+func pathSum(root *TreeNode, target int) int {
+	count := map[int]int{0: 1} // the virtual "before root" prefix
+	ans := 0
+	var dfs func(node *TreeNode, prefix int)
+	dfs = func(node *TreeNode, prefix int) {
+		if node == nil {
+			return
+		}
+		prefix += node.Val
+		ans += count[prefix-target] // how many ancestor bookmarks make a target-segment?
+		count[prefix]++
+		dfs(node.Left, prefix)
+		dfs(node.Right, prefix)
+		count[prefix]-- // backtrack: this prefix is not visible to siblings
+	}
+	dfs(root, 0)
+	return ans
+}
+```
+
+Diff from Variation 1's "carry a running sum":
+
+```diff
+- carry sum; compare sum == target only at leaves
++ carry prefix; ans += count[prefix-target] at every node
++ count[prefix]++ before recursing, count[prefix]-- after  // map mirrors the stack
++ seed count with {0:1}                                    // allows paths that start at the root
+```
+
+This is the array prefix-sum trick living on a path. Pseudo-Palindromic Paths is the same shape with a parity bitmask instead of a sum (and the "map" collapses to a single carried `mask` because the test is local to the leaf).
+
+**Problem set created:** Path Sum III; Pseudo-Palindromic Paths in a Binary Tree; Count Good Leaf Nodes Pairs (return a depth histogram up, combine at each node).
+
+---
+
+## Break The Downward-Only Rule: Tree As A Graph
+
+Every variation so far moved information along existing edges, parent→child or child→parent. The next family needs to move **up** the tree from an arbitrary node — the original pointers don't allow that, so we either add parent links or let recursion bubble *evidence*.
+
+### Variation 1 — Bubble target evidence (LCA)
+
+**What we tweak:** the return is "did I find a target in my subtree, and if so what?". The first node that receives non-nil evidence from *both* sides is the lowest common ancestor; otherwise a single finding bubbles up unchanged.
+
+> **Problem statement.** *Lowest Common Ancestor of a Binary Tree.* Given `p` and `q` (both guaranteed present), return their lowest common ancestor.
+
+![LCA as evidence bubbling up postorder](assets/binary-tree-recreated/lca-evidence.svg)
+
+```go
+func lowestCommonAncestor(root, p, q *TreeNode) *TreeNode {
+	if root == nil || root == p || root == q {
+		return root // finding a target is enough evidence for this subtree
+	}
+	left := lowestCommonAncestor(root.Left, p, q)
+	right := lowestCommonAncestor(root.Right, p, q)
+	if left != nil && right != nil {
+		return root // the split point: this is the LCA
+	}
+	if left != nil {
+		return left
+	}
+	return right
+}
+```
+
+This is mostly postorder (the parent needs both child results to detect a split); the `root == p || root == q` short-circuit is justified *only* by the "both present" guarantee. **Do not delete that check** — without it, a leaf target returns `nil` and its parent never learns the target exists.
+
+**If a node may be missing**, the early return is unsound (it would return `p` when `q` is absent). Switch to a postorder proof: return whether `p` was seen and whether `q` was seen, and snapshot the first node where both are true.
+
+```go
+func lcaMaybeMissing(root, p, q *TreeNode) *TreeNode {
+	var ans *TreeNode
+	var dfs func(*TreeNode) (bool, bool)
+	dfs = func(node *TreeNode) (bool, bool) {
+		if node == nil {
+			return false, false
+		}
+		lp, lq := dfs(node.Left)
+		rp, rq := dfs(node.Right)
+		hasP := node == p || lp || rp
+		hasQ := node == q || lq || rq
+		if ans == nil && hasP && hasQ {
+			ans = node // first postorder node covering both; never overwrite
+		}
+		return hasP, hasQ
+	}
+	hp, hq := dfs(root)
+	if hp && hq {
+		return ans
+	}
+	return nil
+}
+```
+
+Diff from classic LCA: the boolean *proof* replaces the pointer *shortcut*.
+
+```diff
+- if root == p || root == q { return root }   // assumes existence
++ hasP := node == p || lp || rp
++ hasQ := node == q || lq || rq
++ if ans == nil && hasP && hasQ { ans = node } // prove, then commit once
+```
+
+If parent pointers exist (or you build a parent map first), LCA degenerates to "mark every ancestor of `p`, then walk up from `q` until you hit a marked node" — and the same map validates that both pointers are actually in the tree.
+
+**Problem set created:** LCA of a Binary Tree; LCA II/III/IV (missing nodes, parent pointers, a set of nodes); Lowest Common Ancestor of Deepest Leaves; Step-By-Step Directions (find root→start and root→dest paths, drop the common prefix).
+
+### Variation 2 — Add parent links, then BFS the undirected tree
+
+**What we tweak:** build `child -> parent` edges so the tree becomes an undirected graph, then BFS from a node. Distance is now layers, not depth.
+
+> **Problem statement.** *All Nodes Distance K in Binary Tree.* Given the root, a `target` node, and `k`, return all node values whose shortest path to `target` has exactly `k` edges. Answers may be ancestors, descendants, or in a different subtree reached by going up first.
+
+![All Nodes Distance K: parent links turn the tree into an undirected graph](assets/binary-tree-recreated/parent-map-bfs.svg)
+
+```go
+func distanceK(root, target *TreeNode, k int) []int {
+	parent := map[*TreeNode]*TreeNode{}
+	var build func(node, par *TreeNode)
+	build = func(node, par *TreeNode) {
+		if node == nil {
+			return
+		}
+		parent[node] = par
+		build(node.Left, node)
+		build(node.Right, node)
+	}
+	build(root, nil)
+
+	seen := map[*TreeNode]bool{target: true}
+	q := []*TreeNode{target}
+	for dist := 0; len(q) > 0; dist++ {
+		if dist == k {
+			ans := make([]int, 0, len(q))
+			for _, n := range q {
+				ans = append(ans, n.Val)
+			}
+			return ans
+		}
+		var next []*TreeNode
+		for _, n := range q {
+			for _, nb := range []*TreeNode{n.Left, n.Right, parent[n]} {
+				if nb != nil && !seen[nb] {
+					seen[nb] = true
+					next = append(next, nb)
+				}
+			}
+		}
+		q = next
+	}
+	return nil
+}
+```
+
+Diff from a plain BFS-down: each node now has *three* neighbours, and you need `seen` because the graph has no orientation.
+
+```diff
+- neighbours(n) = {n.Left, n.Right}
++ neighbours(n) = {n.Left, n.Right, parent[n]}
++ seen set, because you can revisit your own parent
+```
+
+**Problem set created:** All Nodes Distance K; Amount of Time for Binary Tree to Be Infected (count BFS layers until everything reachable is burned); Step-By-Step Directions (path diff, no BFS needed); Distance Between Two Nodes (`depth(a) + depth(b) - 2*depth(lca)`).
+
+---
+
+## BFS Level Wave: Change The Unit Of Work
+
+DFS thinks in subtrees. BFS changes the unit to a **level**. The skeleton — freeze `size := len(queue)`, then drain exactly that many — never changes; every named problem is a different *read* of the wave, a different carried *index*, or a different *stop* condition.
+
+> **Problem statement.** *Binary Tree Level Order Traversal.* Return the node values level by level, top to bottom.
+
+![BFS processes one full level per outer iteration](assets/binary-tree-recreated/bfs-level-wave.svg)
+
+```go
+func levelOrder(root *TreeNode) [][]int {
+	if root == nil {
+		return nil
+	}
+	var ans [][]int
+	q := []*TreeNode{root}
+	for len(q) > 0 {
+		size := len(q)
+		level := make([]int, 0, size)
+		for i := 0; i < size; i++ {
+			n := q[0]
+			q = q[1:]
+			level = append(level, n.Val)
+			if n.Left != nil {
+				q = append(q, n.Left)
+			}
+			if n.Right != nil {
+				q = append(q, n.Right)
+			}
+		}
+		ans = append(ans, level)
+	}
+	return ans
+}
+```
+
+### Variation 1 — Re-read the same wave
+
+| Tweak inside the level loop | Problem |
+| --- | --- |
+| keep `level[0]` | Binary Tree Left Side View |
+| keep `level[size-1]` | Binary Tree Right Side View |
+| reverse `level` on odd depths | Binary Tree Zigzag Level Order |
+| keep `sum/size` or `max(level)` | Average of Levels, Find Largest Value in Each Tree Row |
+| stop when you dequeue the first leaf | Minimum Depth (BFS form) |
+| reverse the final `ans` | Level Order Bottom-Up |
+| reverse `level` on odd depths *in place* | Reverse Odd Levels of Binary Tree |
+| at depth `d-1`, splice a new row of `val` | Add One Row to Tree |
+
+Diff for Right Side View — one line:
+
+```diff
+- level = append(level, n.Val)            // collect all
++ if i == size-1 { ans = append(ans, n.Val) }   // collect only the last per level
+```
+
+### Variation 2 — Carry a heap index alongside the node
+
+**What we tweak:** each queued entry is `(node, idx)` where `left = 2*idx`, `right = 2*idx+1` (the slot in a *full* binary tree). Width counts the missing slots; normalize per level so the index doesn't explode.
+
+> **Problem statement.** *Maximum Width of Binary Tree.* Return the maximum width of any level, where width is the distance between the leftmost and rightmost non-null nodes, *including* the null slots between them.
+
+![Maximum Width: carry the heap index, count the null gaps](assets/binary-tree-recreated/bfs-width-index.svg)
+
+```go
+func widthOfBinaryTree(root *TreeNode) int {
+	if root == nil {
+		return 0
+	}
+	type item struct {
+		node *TreeNode
+		idx  int
+	}
+	best := 0
+	q := []item{{root, 0}}
+	for len(q) > 0 {
+		size := len(q)
+		base := q[0].idx
+		var first, last int
+		for i := 0; i < size; i++ {
+			it := q[0]
+			q = q[1:]
+			idx := it.idx - base // normalize: widths are shift-invariant
+			if i == 0 {
+				first = idx
+			}
+			if i == size-1 {
+				last = idx
+			}
+			if it.node.Left != nil {
+				q = append(q, item{it.node.Left, idx * 2})
+			}
+			if it.node.Right != nil {
+				q = append(q, item{it.node.Right, idx*2 + 1})
+			}
+		}
+		best = max(best, last-first+1)
+	}
+	return best
+}
+```
+
+Diff from plain level order: the queue carries an index, and the answer is `last-first+1` instead of the values.
+
+```diff
+- q := []*TreeNode{root}
++ q := []item{{root, 0}}                 // (node, full-tree slot index)
+- level = append(level, n.Val)
++ best = max(best, last-first+1)         // gaps count
++ base := q[0].idx; idx := it.idx - base // keep indices small
+```
+
+### Variation 3 — Carry (row, col) and group by column
+
+**What we tweak:** the carried coordinate is 2-D: `left -> (row+1, col-1)`, `right -> (row+1, col+1)`. Grouping by `col` gives vertical views; grouping by `row` gives side views; first/last seen per `col` gives top/bottom views.
+
+> **Problem statement.** *Vertical Order Traversal of a Binary Tree.* Return columns left to right; within a column, top to bottom; for nodes at the same `(row, col)`, in increasing value order.
+
+![Coordinates turn a tree into grid cells](assets/binary-tree-recreated/coordinates-grid.svg)
+
+```go
+func verticalTraversal(root *TreeNode) [][]int {
+	type pt struct{ col, row, val int }
+	var pts []pt
+	var dfs func(node *TreeNode, row, col int)
+	dfs = func(node *TreeNode, row, col int) {
+		if node == nil {
+			return
+		}
+		pts = append(pts, pt{col, row, node.Val})
+		dfs(node.Left, row+1, col-1)
+		dfs(node.Right, row+1, col+1)
+	}
+	dfs(root, 0, 0)
+	sort.Slice(pts, func(i, j int) bool {
+		if pts[i].col != pts[j].col {
+			return pts[i].col < pts[j].col
+		}
+		if pts[i].row != pts[j].row {
+			return pts[i].row < pts[j].row
+		}
+		return pts[i].val < pts[j].val
+	})
+	var ans [][]int
+	for i := 0; i < len(pts); {
+		j, col := i, pts[i].col
+		var group []int
+		for j < len(pts) && pts[j].col == col {
+			group = append(group, pts[j].val)
+			j++
+		}
+		ans = append(ans, group)
+		i = j
+	}
+	return ans
+}
+```
+
+Diff from Variation 1 (pass-down): the carried `down` is `(row, col)` and the answer is *assembled by sorting*, not read off the wave.
+
+```diff
+- dfs(node, scalarCtx)
++ dfs(node, row, col)
++ collect (col, row, val) for every node
++ sort by col, then row, then val ; cut into column groups
+```
+
+Interview detail: *Vertical Order Traversal* (LC 987) breaks ties by value; the older *Vertical Order* (LC 314) breaks ties by BFS visitation order. Same coordinates, different tie policy. **Top View** = first node seen per `col` in BFS; **Bottom View** = last; **Right Side View** = last per `row`.
+
+---
+
+## Construction: Root Token + Boundary Range
+
+These are array/string-parsing problems wearing a tree costume. Decide two things: **what identifies the root** and **what bounds each subtree**.
+
+![Construction is boundary management](assets/binary-tree-recreated/construction-boundary.svg)
+
+| Input | Root from | Boundary from |
+| --- | --- | --- |
+| preorder + inorder | next preorder token | root's index in inorder |
+| postorder + inorder | next postorder token *from the end* | root's index in inorder |
+| preorder + postorder | preorder head | ambiguous unless the tree is full |
+| serialized string with nulls | next token | null markers are the boundaries |
+| sorted array | middle index | index range *(this is a BST — see the BST note)* |
+
+> **Problem statement.** *Construct Binary Tree from Preorder and Inorder Traversal.* Given both arrays (all values distinct), rebuild the tree.
+
+```go
+func buildTree(preorder, inorder []int) *TreeNode {
+	pos := make(map[int]int, len(inorder))
+	for i, v := range inorder {
+		pos[v] = i
+	}
+	pre := 0
+	var build func(lo, hi int) *TreeNode
+	build = func(lo, hi int) *TreeNode {
+		if lo > hi {
+			return nil
+		}
+		rootVal := preorder[pre]
+		pre++
+		mid := pos[rootVal]
+		return &TreeNode{
+			Val:   rootVal,
+			Left:  build(lo, mid-1),  // preorder continues into the LEFT subtree first
+			Right: build(mid+1, hi),
+		}
+	}
+	return build(0, len(inorder)-1)
+}
+```
+
+Why left first: preorder is `root, [entire left subtree], [entire right subtree]`, so once inorder fixes the left subtree's size, the next preorder token must be the left subtree's root. For postorder + inorder you consume from the *end* and build **right before left** for the mirror reason.
+
+> **Problem statement.** *Serialize and Deserialize Binary Tree.* Encode the tree to a string and decode it back.
+
+A single traversal without null markers cannot recover shape, so emit them:
+
+```go
+func serialize(root *TreeNode) string {
+	var out []string
+	var dfs func(*TreeNode)
+	dfs = func(node *TreeNode) {
+		if node == nil {
+			out = append(out, "#")
+			return
+		}
+		out = append(out, strconv.Itoa(node.Val))
+		dfs(node.Left)
+		dfs(node.Right)
+	}
+	dfs(root)
+	return strings.Join(out, ",")
+}
+
+func deserialize(data string) *TreeNode {
+	tok := strings.Split(data, ",")
+	i := 0
+	var build func() *TreeNode
+	build = func() *TreeNode {
+		t := tok[i]
+		i++
+		if t == "#" {
+			return nil
+		}
+		v, _ := strconv.Atoi(t)
+		return &TreeNode{Val: v, Left: build(), Right: build()}
+	}
+	return build()
+}
+```
+
+Diff from `buildTree`: instead of a *second* array supplying boundaries, the **null token** is the boundary, so one traversal suffices.
+
+```diff
+- need preorder AND inorder to fix subtree sizes
++ preorder WITH "#" for every nil child fixes the shape on its own
+```
+
+**Problem set created:** Construct from Preorder+Inorder, Inorder+Postorder, Preorder+Postorder; Serialize/Deserialize Binary Tree; Recover a Tree From Preorder Traversal (depth markers instead of null markers); Verify Preorder Serialization of a Binary Tree (slot counting).
+
+---
+
+## Mutation: Traversal Order Protects Pointers
+
+When you rewire pointers, the only real question is "have I already read everything I need from this pointer before I overwrite it?". So the *order* is the algorithm.
+
+| Operation | Safe order | Why |
+| --- | --- | --- |
+| Invert Binary Tree | any | swapping children commutes |
+| Flatten to Linked List | reverse preorder with a `prev` pointer, or iterative | the node you just finished is the correct successor |
+| Prune / Binary Tree Pruning | postorder | a child decides whether it survives before the parent looks at it |
+| Delete Nodes and Return Forest | postorder + an `isRoot` flag passed *down* | combines `down` and `up`: parent tells child "you may be a new root", child returns its possibly-deleted self |
+| Populating Next Right Pointers | BFS, or a perfect-tree pointer walk | siblings are a level concept |
+| Recover swapped BST | inorder | the two out-of-order pairs are visible only in sorted order *(BST note)* |
+
+> **Problem statement.** *Flatten Binary Tree to Linked List.* In place, flatten the tree to a "linked list" using only the right pointers, in preorder.
+
+![Flatten to linked list: reverse-preorder with a prev pointer](assets/binary-tree-recreated/flatten-rewire.svg)
+
+```go
+func flatten(root *TreeNode) {
+	var prev *TreeNode
+	var dfs func(*TreeNode)
+	dfs = func(node *TreeNode) {
+		if node == nil {
+			return
+		}
+		dfs(node.Right) // build the list backward: ..., right subtree, then this node
+		dfs(node.Left)
+		node.Right = prev
+		node.Left = nil
+		prev = node
+	}
+	dfs(root)
+}
+```
+
+> **Problem statement.** *Delete Nodes and Return Forest.* Given values to delete, delete those nodes; return the roots of the remaining trees.
+
+```go
+func delNodes(root *TreeNode, toDelete []int) []*TreeNode {
+	del := make(map[int]bool, len(toDelete))
+	for _, v := range toDelete {
+		del[v] = true
+	}
+	var forest []*TreeNode
+	var dfs func(node *TreeNode, isRoot bool) *TreeNode
+	dfs = func(node *TreeNode, isRoot bool) *TreeNode {
+		if node == nil {
+			return nil
+		}
+		deleted := del[node.Val]
+		if isRoot && !deleted {
+			forest = append(forest, node)
+		}
+		node.Left = dfs(node.Left, deleted)  // a child becomes a root iff its parent was deleted
+		node.Right = dfs(node.Right, deleted)
+		if deleted {
+			return nil
+		}
+		return node
+	}
+	dfs(root, true)
+	return forest
+}
+```
+
+This is the cleanest example of the full mechanism: `isRoot` flows **down**, the pruned (or `nil`) subtree flows **up**, and a side list collects new roots — all in one postorder pass.
+
+**Problem set created:** Invert Binary Tree; Flatten Binary Tree to a Linked List; Binary Tree Pruning; Delete Nodes and Return Forest; Populating Next Right Pointers I & II; Add One Row to Tree.
+
+---
+
+## Identity & Canonical Forms (quick)
+
+When the question *compares* trees, you need a shape-aware comparison. These are all "two-pointer recursion" or "fingerprint" problems:
+
+| Problem | Move |
+| --- | --- |
+| Same Tree | pairwise recursion: `a.Val==b.Val && rec(a.L,b.L) && rec(a.R,b.R)` |
+| Symmetric Tree | mirror recursion: `rec(a.L,b.R) && rec(a.R,b.L)` |
+| Subtree of Another Tree | at each node of the big tree, run Same-Tree; or compare serializations |
+| Leaf-Similar Trees | compare the leaf sequences |
+| Flip Equivalent Binary Trees | match children in either order |
+| Find Duplicate Subtrees | Variation 7 above (subtree ids) |
+
+```go
+func isSymmetric(root *TreeNode) bool {
+	var mirror func(a, b *TreeNode) bool
+	mirror = func(a, b *TreeNode) bool {
+		if a == nil || b == nil {
+			return a == b
+		}
+		return a.Val == b.Val && mirror(a.Left, b.Right) && mirror(a.Right, b.Left)
+	}
+	return root == nil || mirror(root.Left, root.Right)
+}
+```
+
+---
+
+## The Variation Ladder
+
+Each row changes exactly one knob from the row above. Say the change out loud — that is the recall drill.
+
+| Step | Knob turned | Becomes | Representative problems |
+| --- | --- | --- | --- |
+| 0 | — | `dfs(node) -> height` | Maximum Depth |
+| 1 | combining operator (`max`→`min`, with the nil-child guard) | shortest path | Minimum Depth |
+| 2 | add a validity flag to `up` | value + validity | Balanced Binary Tree |
+| 3 | split: return one branch, score the fork | extendable vs. turning | Diameter, Longest Univalue/ZigZag Path |
+| 4 | payload height→sum, clamp negatives | best path sum | Binary Tree Maximum Path Sum |
+| 5 | `up` becomes a tuple of states | tree DP | House Robber III, Cameras, Distribute Coins, Max Sum BST |
+| 6 | `up` becomes a canonical id | subtree comparison | Find Duplicate Subtrees, Subtree of Another Tree |
+| 7 | add a scalar `down` | ancestor context | Count Good Nodes, Max Ancestor Diff, Path Sum, Sum Root to Leaf |
+| 8 | `down` becomes a backtracked slice | materialized path | Binary Tree Paths, Path Sum II |
+| 9 | `down` becomes prefix + backtracked map | any-ancestor segment | Path Sum III, Pseudo-Palindromic Paths |
+| 10 | bubble target evidence | split detection | LCA (and missing-node / parent-pointer variants) |
+| 11 | add parent links, BFS undirected | distance is layers | All Nodes Distance K, Infect Tree |
+| 12 | unit of work = level | level wave | Level Order, Views, Zigzag, Min Depth (BFS) |
+| 13 | carry a heap index | gaps count | Maximum Width |
+| 14 | carry (row, col) | grid views | Vertical Order, Top/Bottom View |
+| 15 | input is array/string, output is tree | root token + boundary | Build from traversals, Serialize/Deserialize |
+| 16 | rewire pointers | order protects pointers | Invert, Flatten, Prune, Delete-and-Return-Forest |
+
+---
+
+## Decision Summary
+
+| If the prompt says... | Turn this knob |
+| --- | --- |
+| height / depth / count below a node | postorder scalar return |
+| longest path *between* nodes / path that bends | return one branch, score the fork |
+| sums, negatives matter | clamp child gains to 0, init best to `MinInt` |
+| can't decide locally without "used vs. skipped" | tuple return (tree DP) |
+| compare or dedup subtrees | canonical id / serialization |
+| "no ancestor is greater", "from the root", "root to leaf" | pass a scalar `down`, score at the right moment |
+| return the actual path | pass a slice `down`, backtrack |
+| path may start at *any* ancestor | prefix sum + backtracked map |
+| two nodes, LCA, directions | bubble evidence (or build a parent map) |
+| distance K, infection, "shortest path to" | parent map + BFS on the undirected tree |
+| level-by-level, views, zigzag, min depth | BFS, `size := len(q)` |
+| width / completeness | BFS carrying a heap index, normalized per level |
+| vertical / top / bottom / diagonal | DFS or BFS carrying `(row, col)` |
+| input is a traversal/string | pick the root token and the boundary source |
+| output is a modified tree | pick the order that reads pointers before overwriting them |
+
+---
+
+## Complexity Notes
+
+For all of the above, time is `O(n)` — every node is visited a constant number of times — unless an explicit sort is involved (Vertical Order: `O(n log n)`). Space is `O(h)` for the recursion stack (`O(log n)` balanced, `O(n)` skewed), plus `O(n)` when you build a parent map, a prefix map, an id table, or a BFS queue. The amortized argument is the same as the monotonic note's: each node is pushed once and popped once from any structure it enters.
+
+---
+
+## Common Pitfalls
+
+- Using `1 + min(left, right)` for Minimum Depth without the nil-child guard — a half-leaf is reported at depth 1.
+- Returning a two-branch value to the parent when only one branch can extend upward (Diameter / Max Path Sum).
+- Initializing `best = 0` for Max Path Sum when all values may be negative — use `math.MinInt`.
+- Deleting the `root == p || root == q` base case in LCA, or using classic LCA when a target may be absent.
+- Forgetting to backtrack the prefix map in Path Sum III, so sibling subtrees see each other's prefixes.
+- Forgetting to backtrack a shared path slice, or appending it into the answer without copying.
+- Letting heap indices overflow in Maximum Width by not normalizing per level.
+- Using BFS visitation order for Vertical Order Traversal (LC 987) when ties must be broken by value.
+- Overwriting `node.Left`/`node.Right` during a mutation before both children have been processed.
+- Picking the nil base case before deciding what `up` means.
+
+---
+
+## Minimal Go Helpers
+
+```go
+func max(a, b int) int { if a > b { return a }; return b }
+func min(a, b int) int { if a < b { return a }; return b }
+func abs(x int) int    { if x < 0 { return -x }; return x }
+```
+
+Use `math.MinInt`, `math.MaxInt`, `sort.Slice`, `strconv`, and `strings` as needed. Go 1.22+ has builtin `min`/`max`, but LeetCode's Go version sometimes lags, so keep the helpers handy.
+
+---
+
+## The Recollection Script
+
+Before writing anything, answer these five — the implementation is then mechanical:
+
+```text
+1. What does dfs RETURN, and what does dfs(nil) mean?
+2. What does dfs CARRY DOWN (nothing / scalar / slice / prefix+map)?
+3. Where is the answer recorded — before children, at leaves, after children, or per level?
+4. Can the answer use BOTH children, or must the returned value extend through ONE child?
+5. Do I need order, coordinates, a heap index, parent links, or mutation-safe ordering?
+```
