@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="340" viewBox="0 0 960 340" role="img" aria-labelledby="title desc">
+  <title id="title">Grid as implicit graph</title>
+  <desc id="desc">Each cell is a vertex and each orthogonally adjacent cell pair is an edge generated on the fly.</desc>
+  <defs>
+    <style>
+      .bg { fill: #fbfaf7; }
+      .panel { fill: #ffffff; stroke: #d8d3c7; stroke-width: 1.4; rx: 16; }
+      .cell { fill: #ffffff; stroke: #c7c1b3; stroke-width: 1.2; }
+      .cell-block { fill: #4a5662; stroke: #2a313b; stroke-width: 1.2; }
+      .cell-hot { fill: #d9ebff; stroke: #3b7dbd; stroke-width: 1.6; }
+      .edge { stroke: #3b7dbd; stroke-width: 1.8; fill: none; }
+      .txt { font-family: Inter, ui-sans-serif, system-ui, sans-serif; fill: #27313b; }
+      .muted { fill: #66717d; }
+      .label { font-size: 16px; font-weight: 650; }
+      .small { font-size: 13px; }
+      .mono { font-family: ui-monospace, monospace; font-size: 13px; fill: #27313b; }
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="340"/>
+
+  <rect class="panel" x="22" y="22" width="450" height="296"/>
+  <text class="txt label" x="48" y="58">Grid</text>
+  <g transform="translate(70,90)">
+    <rect class="cell" x="0" y="0" width="60" height="60"/>
+    <rect class="cell" x="60" y="0" width="60" height="60"/>
+    <rect class="cell-block" x="120" y="0" width="60" height="60"/>
+    <rect class="cell" x="180" y="0" width="60" height="60"/>
+    <rect class="cell" x="240" y="0" width="60" height="60"/>
+
+    <rect class="cell" x="0" y="60" width="60" height="60"/>
+    <rect class="cell-hot" x="60" y="60" width="60" height="60"/>
+    <rect class="cell" x="120" y="60" width="60" height="60"/>
+    <rect class="cell" x="180" y="60" width="60" height="60"/>
+    <rect class="cell-block" x="240" y="60" width="60" height="60"/>
+
+    <rect class="cell" x="0" y="120" width="60" height="60"/>
+    <rect class="cell" x="60" y="120" width="60" height="60"/>
+    <rect class="cell" x="120" y="120" width="60" height="60"/>
+    <rect class="cell" x="180" y="120" width="60" height="60"/>
+    <rect class="cell" x="240" y="120" width="60" height="60"/>
+  </g>
+  <text class="txt small muted" x="48" y="298">Dark cells are walls; light blue cell is current.</text>
+
+  <rect class="panel" x="492" y="22" width="446" height="296"/>
+  <text class="txt label" x="518" y="58">Implicit neighbor generation</text>
+  <g transform="translate(630,160)">
+    <rect class="cell-hot" x="0" y="0" width="60" height="60"/>
+    <text class="mono" x="22" y="36">u</text>
+    <line class="edge" x1="30" y1="0" x2="30" y2="-50"/>
+    <line class="edge" x1="30" y1="60" x2="30" y2="110"/>
+    <line class="edge" x1="0" y1="30" x2="-50" y2="30"/>
+    <line class="edge" x1="60" y1="30" x2="110" y2="30"/>
+    <rect class="cell" x="-80" y="0" width="60" height="60"/>
+    <rect class="cell" x="80" y="0" width="60" height="60"/>
+    <rect class="cell" x="0" y="-80" width="60" height="60"/>
+    <rect class="cell" x="0" y="80" width="60" height="60"/>
+  </g>
+  <text class="mono" x="518" y="100">for d in {↑, ↓, ←, →}:</text>
+  <text class="mono" x="518" y="118">  n = u + d</text>
+  <text class="mono" x="518" y="136">  if in bounds and not wall:</text>
+  <text class="mono" x="518" y="154">    visit n</text>
+  <text class="txt small muted" x="518" y="288">No allocation. Edges exist only while we look at them.</text>
+</svg>

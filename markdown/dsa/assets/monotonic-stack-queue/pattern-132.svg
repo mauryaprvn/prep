@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
+  <title id="title">132 Pattern right-to-left traversal with monotonic stack</title>
+  <desc id="desc">Shows the 132 pattern: nums[i] smaller than nums[k] smaller than nums[j], solved right-to-left with a stack tracking candidate k values.</desc>
+  <rect width="960" height="380" fill="#f8fafc"/>
+
+  <!-- Title -->
+  <text x="40" y="42" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#0f172a">132 Pattern: scan right-to-left, track candidate "3" and "2" separately</text>
+
+  <!-- Array: [3, 5, 0, 3, 4] -->
+  <!-- index: 0  1  2  3  4  -->
+  <!-- Goal: find nums[i] < nums[k] < nums[j] with i<j<k -->
+
+  <!-- Boxes for array -->
+  <text x="40" y="85" font-family="Arial, sans-serif" font-size="15" fill="#64748b">Array: [3, 5, 0, 3, 4]     Target: find  i &lt; j &lt; k  where  nums[i] &lt; nums[k] &lt; nums[j]</text>
+
+  <!-- Array cells -->
+  <rect x="50"  y="100" width="70" height="55" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="135" y="100" width="70" height="55" rx="8" fill="#fde68a" stroke="#f59e0b" stroke-width="2"/>
+  <rect x="220" y="100" width="70" height="55" rx="8" fill="#bbf7d0" stroke="#16a34a" stroke-width="2"/>
+  <rect x="305" y="100" width="70" height="55" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="390" y="100" width="70" height="55" rx="8" fill="#fde68a" stroke="#f59e0b" stroke-width="2"/>
+
+  <text x="85"  y="135" font-family="Arial, sans-serif" font-size="26" font-weight="700" text-anchor="middle" fill="#334155">3</text>
+  <text x="170" y="135" font-family="Arial, sans-serif" font-size="26" font-weight="700" text-anchor="middle" fill="#92400e">5</text>
+  <text x="255" y="135" font-family="Arial, sans-serif" font-size="26" font-weight="700" text-anchor="middle" fill="#15803d">0</text>
+  <text x="340" y="135" font-family="Arial, sans-serif" font-size="26" font-weight="700" text-anchor="middle" fill="#334155">3</text>
+  <text x="425" y="135" font-family="Arial, sans-serif" font-size="26" font-weight="700" text-anchor="middle" fill="#92400e">5→4</text>
+
+  <text x="85"  y="170" font-family="Arial, sans-serif" font-size="13" text-anchor="middle" fill="#64748b">idx=0</text>
+  <text x="170" y="170" font-family="Arial, sans-serif" font-size="13" text-anchor="middle" fill="#92400e">j="3"</text>
+  <text x="255" y="170" font-family="Arial, sans-serif" font-size="13" text-anchor="middle" fill="#15803d">i="1"</text>
+  <text x="340" y="170" font-family="Arial, sans-serif" font-size="13" text-anchor="middle" fill="#64748b">idx=3</text>
+  <text x="425" y="170" font-family="Arial, sans-serif" font-size="13" text-anchor="middle" fill="#92400e">j="3"</text>
+
+  <!-- Legend -->
+  <rect x="530" y="100" width="15" height="15" rx="3" fill="#fde68a" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="552" y="113" font-family="Arial, sans-serif" font-size="13" fill="#64748b">"3" value: nums[j], the peak</text>
+  <rect x="530" y="125" width="15" height="15" rx="3" fill="#bbf7d0" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="552" y="138" font-family="Arial, sans-serif" font-size="13" fill="#64748b">"1" value: nums[i], the small left</text>
+  <rect x="530" y="150" width="15" height="15" rx="3" fill="#fecdd3" stroke="#e11d48" stroke-width="1.5"/>
+  <text x="552" y="163" font-family="Arial, sans-serif" font-size="13" fill="#64748b">"2" value: nums[k], popped from stack</text>
+
+  <!-- Right-to-left scan explanation -->
+  <text x="40" y="210" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#0f172a">Right-to-left scan invariant:</text>
+
+  <!-- Step boxes -->
+  <rect x="40" y="225" width="270" height="120" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="60" y="248" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#1e40af">Stack role</text>
+  <text x="60" y="270" font-family="Arial, sans-serif" font-size="13" fill="#1e40af">Stores candidates for nums[j] (the "3").</text>
+  <text x="60" y="290" font-family="Arial, sans-serif" font-size="13" fill="#1e40af">When current val > stack top, pop it —</text>
+  <text x="60" y="308" font-family="Arial, sans-serif" font-size="13" fill="#1e40af">that popped value becomes candidate k</text>
+  <text x="60" y="326" font-family="Arial, sans-serif" font-size="13" fill="#1e40af">(the "2"). Track it as third = popped.</text>
+
+  <rect x="330" y="225" width="270" height="120" rx="8" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="350" y="248" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#15803d">Pattern found</text>
+  <text x="350" y="270" font-family="Arial, sans-serif" font-size="13" fill="#15803d">If current val &lt; third (candidate k),</text>
+  <text x="350" y="290" font-family="Arial, sans-serif" font-size="13" fill="#15803d">we found the "1" (nums[i]). At this</text>
+  <text x="350" y="308" font-family="Arial, sans-serif" font-size="13" fill="#15803d">point: current = i,  third = k,</text>
+  <text x="350" y="326" font-family="Arial, sans-serif" font-size="13" fill="#15803d">stack held j.  Return true.</text>
+
+  <rect x="620" y="225" width="310" height="120" rx="8" fill="#fff7ed" stroke="#f97316" stroke-width="1.5"/>
+  <text x="640" y="248" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#9a3412">Why right-to-left?</text>
+  <text x="640" y="270" font-family="Arial, sans-serif" font-size="13" fill="#9a3412">j (the "3") is in the middle. Scanning</text>
+  <text x="640" y="290" font-family="Arial, sans-serif" font-size="13" fill="#9a3412">right-to-left lets us maintain a</text>
+  <text x="640" y="310" font-family="Arial, sans-serif" font-size="13" fill="#9a3412">decreasing stack of candidates for j,</text>
+  <text x="640" y="330" font-family="Arial, sans-serif" font-size="13" fill="#9a3412">while tracking the best k via pops.</text>
+
+  <!-- Arrow showing direction -->
+  <defs>
+    <marker id="arr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <line x1="440" y1="128" x2="100" y2="128" stroke="#64748b" stroke-width="2.5" stroke-dasharray="6,3" marker-end="url(#arr)"/>
+  <text x="270" y="95" font-family="Arial, sans-serif" font-size="14" fill="#64748b" text-anchor="middle">scan direction →  right to left</text>
+</svg>

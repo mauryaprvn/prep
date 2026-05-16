@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 15px; font-weight: 600; fill: #111827; }
+    .label { fill: #111827; font-weight: 600; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .center { fill: #fde68a; stroke: #111827; stroke-width: 2; }
+    .ring1 { fill: #d1fae5; stroke: #111827; }
+    .ring2 { fill: #dbeafe; stroke: #111827; }
+    .ring3 { fill: #ede9fe; stroke: #111827; }
+  </style>
+
+  <text x="360" y="22" text-anchor="middle" class="title">Candidate retrieval: expand kRing until enough supply</text>
+
+  <g transform="translate(50, 50)">
+    <!-- Ring 3 (18 cells) - drawn first so they're underneath -->
+    <g class="ring3">
+      <!-- 18 cells of ring 3, R=20, spacing 34.6/30 -->
+      <polygon points="403.8,200 421.1,210 421.1,230 403.8,240 386.5,230 386.5,210"/>
+      <polygon points="386.5,170 403.8,180 403.8,200 386.5,210 369.2,200 369.2,180"/>
+      <polygon points="369.2,140 386.5,150 386.5,170 369.2,180 351.9,170 351.9,150"/>
+      <polygon points="351.9,110 369.2,120 369.2,140 351.9,150 334.6,140 334.6,120"/>
+      <polygon points="317.3,110 334.6,120 334.6,140 317.3,150 300,140 300,120"/>
+      <polygon points="282.7,110 300,120 300,140 282.7,150 265.4,140 265.4,120"/>
+      <polygon points="248.1,110 265.4,120 265.4,140 248.1,150 230.8,140 230.8,120"/>
+      <polygon points="230.8,140 248.1,150 248.1,170 230.8,180 213.5,170 213.5,150"/>
+      <polygon points="213.5,170 230.8,180 230.8,200 213.5,210 196.2,200 196.2,180"/>
+      <polygon points="196.2,200 213.5,210 213.5,230 196.2,240 178.9,230 178.9,210"/>
+      <polygon points="213.5,230 230.8,240 230.8,260 213.5,270 196.2,260 196.2,240"/>
+      <polygon points="230.8,260 248.1,270 248.1,290 230.8,300 213.5,290 213.5,270"/>
+      <polygon points="248.1,290 265.4,300 265.4,320 248.1,330 230.8,320 230.8,300"/>
+      <polygon points="282.7,290 300,300 300,320 282.7,330 265.4,320 265.4,300"/>
+      <polygon points="317.3,290 334.6,300 334.6,320 317.3,330 300,320 300,300"/>
+      <polygon points="351.9,290 369.2,300 369.2,320 351.9,330 334.6,320 334.6,300"/>
+      <polygon points="369.2,260 386.5,270 386.5,290 369.2,300 351.9,290 351.9,270"/>
+      <polygon points="386.5,230 403.8,240 403.8,260 386.5,270 369.2,260 369.2,240"/>
+    </g>
+
+    <!-- Ring 2 (12 cells) -->
+    <g class="ring2">
+      <polygon points="369.2,200 386.5,210 386.5,230 369.2,240 351.9,230 351.9,210"/>
+      <polygon points="351.9,170 369.2,180 369.2,200 351.9,210 334.6,200 334.6,180"/>
+      <polygon points="334.6,140 351.9,150 351.9,170 334.6,180 317.3,170 317.3,150"/>
+      <polygon points="300,140 317.3,150 317.3,170 300,180 282.7,170 282.7,150"/>
+      <polygon points="265.4,140 282.7,150 282.7,170 265.4,180 248.1,170 248.1,150"/>
+      <polygon points="248.1,170 265.4,180 265.4,200 248.1,210 230.8,200 230.8,180"/>
+      <polygon points="230.8,200 248.1,210 248.1,230 230.8,240 213.5,230 213.5,210"/>
+      <polygon points="248.1,230 265.4,240 265.4,260 248.1,270 230.8,260 230.8,240"/>
+      <polygon points="265.4,260 282.7,270 282.7,290 265.4,300 248.1,290 248.1,270"/>
+      <polygon points="300,260 317.3,270 317.3,290 300,300 282.7,290 282.7,270"/>
+      <polygon points="334.6,260 351.9,270 351.9,290 334.6,300 317.3,290 317.3,270"/>
+      <polygon points="351.9,230 369.2,240 369.2,260 351.9,270 334.6,260 334.6,240"/>
+    </g>
+
+    <!-- Ring 1 (6 cells) -->
+    <g class="ring1">
+      <polygon points="334.6,200 351.9,210 351.9,230 334.6,240 317.3,230 317.3,210"/>
+      <polygon points="317.3,170 334.6,180 334.6,200 317.3,210 300,200 300,180"/>
+      <polygon points="282.7,170 300,180 300,200 282.7,210 265.4,200 265.4,180"/>
+      <polygon points="265.4,200 282.7,210 282.7,230 265.4,240 248.1,230 248.1,210"/>
+      <polygon points="282.7,230 300,240 300,260 282.7,270 265.4,260 265.4,240"/>
+      <polygon points="317.3,230 334.6,240 334.6,260 317.3,270 300,260 300,240"/>
+    </g>
+
+    <!-- Center (pickup) -->
+    <polygon class="center" points="300,200 317.3,210 317.3,230 300,240 282.7,230 282.7,210"/>
+    <circle cx="300" cy="220" r="4" fill="#dc2626"/>
+    <text x="300" y="208" text-anchor="middle" font-size="11" font-weight="700" fill="#7f1d1d">P</text>
+
+    <!-- Legend -->
+    <g transform="translate(0, 0)">
+      <rect x="0" y="0" width="22" height="22" class="center"/>
+      <text x="30" y="16" class="label">k=0 — pickup cell — 1 cell</text>
+
+      <rect x="0" y="32" width="22" height="22" class="ring1"/>
+      <text x="30" y="48" class="label">k=1 — 6 cells, total 7</text>
+
+      <rect x="0" y="64" width="22" height="22" class="ring2"/>
+      <text x="30" y="80" class="label">k=2 — 12 cells, total 19</text>
+
+      <rect x="0" y="96" width="22" height="22" class="ring3"/>
+      <text x="30" y="112" class="label">k=3 — 18 cells, total 37</text>
+
+      <text x="0" y="150" class="label">Decision tree:</text>
+      <text x="0" y="170" class="muted">if |drivers| ≥ min_pool at k=1 → stop</text>
+      <text x="0" y="186" class="muted">else expand to k=2, retry</text>
+      <text x="0" y="202" class="muted">cap at k=3 (~1 km at r=9)</text>
+      <text x="0" y="218" class="muted">beyond cap → fail-soft message</text>
+      <text x="0" y="244" class="label">Why bounded?</text>
+      <text x="0" y="262" class="muted">unbounded expansion is how the</text>
+      <text x="0" y="278" class="muted">P99 latency tail explodes.</text>
+    </g>
+
+    <!-- Pickup label arrow -->
+    <line x1="470" y1="220" x2="330" y2="220" stroke="#111827" stroke-width="1"/>
+    <text x="478" y="224" class="muted">pickup point P</text>
+
+    <!-- Counter -->
+    <text x="300" y="355" text-anchor="middle" class="muted">|kRing(P, k)| = 1 + 3k(k+1)</text>
+  </g>
+</svg>

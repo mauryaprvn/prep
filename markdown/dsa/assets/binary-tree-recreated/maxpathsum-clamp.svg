@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="330" viewBox="0 0 700 330" role="img" aria-labelledby="t d">
+  <title id="t">Max path sum clamps negative child gains to zero</title>
+  <desc id="d">A node whose right child gain is negative. The right branch is dropped (clamped to zero) before computing the fork answer and the return value.</desc>
+  <style>
+    .edge{stroke:#cbd5e1;stroke-width:2}
+    .keep{stroke:#16a34a;stroke-width:4;opacity:.85}
+    .drop{stroke:#dc2626;stroke-width:3;stroke-dasharray:5 4;opacity:.8}
+    .node{fill:#fff;stroke:#334155;stroke-width:2}
+    .pivot{fill:#fff7ed;stroke:#ea580c;stroke-width:3}
+    .nt{font:13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .lab{font:13px ui-sans-serif,system-ui,sans-serif;fill:#475569}
+    .mono{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .h{font:600 15px ui-sans-serif,system-ui,sans-serif;fill:#0f172a}
+  </style>
+  <text class="h" x="20" y="26">left,right := max(0,gain(L)), max(0,gain(R)) &#8212; a worse-than-empty branch is never taken</text>
+
+  <line class="keep" x1="330" y1="95" x2="240" y2="170"/>
+  <line class="drop" x1="330" y1="95" x2="420" y2="170"/>
+  <circle class="pivot" cx="330" cy="80" r="20"/><text class="nt" x="330" y="80">10</text>
+  <circle class="node" cx="240" cy="170" r="18"/><text class="nt" x="240" y="170">9</text>
+  <circle class="node" cx="420" cy="170" r="18"/><text class="nt" x="420" y="170">-25</text>
+
+  <line class="edge" x1="420" y1="170" x2="370" y2="245"/>
+  <line class="edge" x1="420" y1="170" x2="470" y2="245"/>
+  <circle class="node" cx="370" cy="245" r="16"/><text class="nt" x="370" y="245">3</text>
+  <circle class="node" cx="470" cy="245" r="16"/><text class="nt" x="470" y="245">4</text>
+
+  <text class="mono" x="120" y="150">gain(L)=9  &#8594;  keep</text>
+  <text class="mono" x="460" y="150" fill="#dc2626">gain(R)=-18  &#8594;  clamp to 0</text>
+
+  <text class="mono" x="20" y="290">fork answer here = 10 + 9 + 0 = 19      return to parent = 10 + max(9,0) = 19</text>
+  <text class="lab"  x="20" y="312">Init <tspan class="mono">best = math.MinInt</tspan>, never 0 &#8212; an all-negative tree must still produce its least-bad single node.</text>
+</svg>

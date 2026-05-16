@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 300" width="780" height="300">
+  <rect width="780" height="300" fill="#fafcfe" rx="10"/>
+
+  <!-- Title -->
+  <text x="390" y="26" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="13" fill="#5b667a" text-anchor="middle" font-weight="700">Line Sweep — vertical line moves left→right, counter updates at each event</text>
+
+  <!-- ── coordinate helpers ──
+       number line: 0..12 mapped to x=60..720  step = 55px
+       x(v) = 60 + v*55
+  -->
+
+  <!-- Interval bars  [start, end, y, color, label] -->
+  <!-- [1,5] blue at y=60  -->
+  <rect x="115" y="60" width="220" height="22" rx="4" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="225" y="75" font-family="monospace" font-size="11" fill="#1e40af" text-anchor="middle" font-weight="700">[1, 5]</text>
+
+  <!-- [2,8] green at y=90 -->
+  <rect x="170" y="90" width="330" height="22" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="335" y="105" font-family="monospace" font-size="11" fill="#166534" text-anchor="middle" font-weight="700">[2, 8]</text>
+
+  <!-- [4,6] orange at y=120 -->
+  <rect x="280" y="120" width="110" height="22" rx="4" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
+  <text x="335" y="135" font-family="monospace" font-size="11" fill="#9a3412" text-anchor="middle" font-weight="700">[4, 6]</text>
+
+  <!-- [7,11] purple at y=60 (right side, no overlap with blue) -->
+  <rect x="445" y="60" width="220" height="22" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="555" y="75" font-family="monospace" font-size="11" fill="#5b21b6" text-anchor="middle" font-weight="700">[7, 11]</text>
+
+  <!-- Number line axis -->
+  <line x1="60" y1="200" x2="720" y2="200" stroke="#94a3b8" stroke-width="2"/>
+  <polygon points="720,196 730,200 720,204" fill="#94a3b8"/>
+
+  <!-- Tick marks and labels 0..12 -->
+  <g font-family="monospace" font-size="11" fill="#475569" text-anchor="middle">
+    <line x1="60"  y1="197" x2="60"  y2="207" stroke="#94a3b8" stroke-width="1.5"/>  <text x="60"  y="220">0</text>
+    <line x1="115" y1="197" x2="115" y2="207" stroke="#94a3b8" stroke-width="1.5"/>  <text x="115" y="220">1</text>
+    <line x1="170" y1="197" x2="170" y2="207" stroke="#94a3b8" stroke-width="1.5"/>  <text x="170" y="220">2</text>
+    <line x1="225" y1="197" x2="225" y2="207" stroke="#94a3b8" stroke-width="1.5"/>  <text x="225" y="220">3</text>
+    <line x1="280" y1="197" x2="280" y2="207" stroke="#94a3b8" stroke-width="1.5"/>  <text x="280" y="220">4</text>
+    <line x1="335" y1="197" x2="335" y2="207" stroke="#94a3b8" stroke-width="1.5"/>  <text x="335" y="220">5</text>
+    <line x1="390" y1="197" x2="390" y2="207" stroke="#94a3b8" stroke-width="1.5"/>  <text x="390" y="220">6</text>
+    <line x1="445" y1="197" x2="445" y2="207" stroke="#94a3b8" stroke-width="1.5"/>  <text x="445" y="220">7</text>
+    <line x1="500" y1="197" x2="500" y2="207" stroke="#94a3b8" stroke-width="1.5"/>  <text x="500" y="220">8</text>
+    <line x1="555" y1="197" x2="555" y2="207" stroke="#94a3b8" stroke-width="1.5"/>  <text x="555" y="220">9</text>
+    <line x1="610" y1="197" x2="610" y2="207" stroke="#94a3b8" stroke-width="1.5"/>  <text x="610" y="220">10</text>
+    <line x1="665" y1="197" x2="665" y2="207" stroke="#94a3b8" stroke-width="1.5"/>  <text x="665" y="220">11</text>
+    <line x1="720" y1="197" x2="720" y2="207" stroke="#94a3b8" stroke-width="1.5"/>  <text x="720" y="220">12</text>
+  </g>
+
+  <!-- Sweep line at x=335 (position 5) -->
+  <line x1="335" y1="45" x2="335" y2="198" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="6,3"/>
+  <text x="335" y="42" font-family="-apple-system,sans-serif" font-size="11" fill="#dc2626" text-anchor="middle" font-weight="700">sweep x=5</text>
+
+  <!-- Active interval highlight dots on axis -->
+  <circle cx="335" cy="200" r="6" fill="#dc2626"/>
+
+  <!-- Counter badge -->
+  <rect x="620" y="100" width="130" height="70" rx="8" fill="#fff7f7" stroke="#fca5a5" stroke-width="1.5"/>
+  <text x="685" y="122" font-family="-apple-system,sans-serif" font-size="11" fill="#9f1239" text-anchor="middle" font-weight="700">At x = 5</text>
+  <text x="685" y="143" font-family="monospace" font-size="22" fill="#dc2626" text-anchor="middle" font-weight="900">count = 3</text>
+  <text x="685" y="162" font-family="-apple-system,sans-serif" font-size="10" fill="#9f1239" text-anchor="middle">[1,5] [2,8] [4,6] overlap</text>
+
+  <!-- Legend -->
+  <text x="60" y="258" font-family="-apple-system,sans-serif" font-size="11" fill="#64748b">
+    Key insight: we only need to track <tspan font-weight="700" fill="#1d4ed8">+1 at start</tspan> and <tspan font-weight="700" fill="#dc2626">−1 at end</tspan> — the sweep never examines interval internals
+  </text>
+</svg>

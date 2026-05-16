@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="380" viewBox="0 0 780 380" role="img" aria-labelledby="t d">
+  <title id="t">Recursion stack is the root-to-node path</title>
+  <desc id="d">A binary tree with the active DFS path highlighted, and the matching call-stack frames showing the down parameter slot (preorder) and the up return slot (postorder).</desc>
+  <style>
+    .edge{stroke:#94a3b8;stroke-width:2;fill:none}
+    .edgeOn{stroke:#2563eb;stroke-width:3;fill:none}
+    .node{fill:#fff;stroke:#334155;stroke-width:2}
+    .nodeOn{fill:#dbeafe;stroke:#2563eb;stroke-width:3}
+    .nt{font:14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .lab{font:13px ui-sans-serif,system-ui,sans-serif;fill:#475569}
+    .h{font:600 15px ui-sans-serif,system-ui,sans-serif;fill:#0f172a}
+    .frame{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .frameOn{fill:#eff6ff;stroke:#2563eb;stroke-width:2}
+    .arr{stroke:#0f172a;stroke-width:1.6;fill:none;marker-end:url(#a)}
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker></defs>
+
+  <text class="h" x="24" y="28">Tree: the highlighted branch is the path currently on the call stack</text>
+
+  <!-- tree -->
+  <line class="edgeOn" x1="150" y1="80" x2="100" y2="140"/>
+  <line class="edge"   x1="150" y1="80" x2="220" y2="140"/>
+  <line class="edgeOn" x1="100" y1="140" x2="70" y2="210"/>
+  <line class="edge"   x1="100" y1="140" x2="135" y2="210"/>
+  <circle class="nodeOn" cx="150" cy="80" r="18"/><text class="nt" x="150" y="80">A</text>
+  <circle class="nodeOn" cx="100" cy="140" r="18"/><text class="nt" x="100" y="140">B</text>
+  <circle class="node"   cx="220" cy="140" r="18"/><text class="nt" x="220" y="140">C</text>
+  <circle class="nodeOn" cx="70"  cy="210" r="18"/><text class="nt" x="70" y="210">D</text>
+  <circle class="node"   cx="135" cy="210" r="18"/><text class="nt" x="135" y="210">E</text>
+
+  <!-- call stack -->
+  <text class="h" x="430" y="28">Call stack while visiting D</text>
+  <rect class="frameOn" x="430" y="60"  width="300" height="44" rx="6"/><text class="nt" x="450" y="82" text-anchor="start">dfs(A, ctxFromRoot)</text>
+  <rect class="frameOn" x="430" y="112" width="300" height="44" rx="6"/><text class="nt" x="450" y="134" text-anchor="start">dfs(B, ctxFromA)</text>
+  <rect class="frameOn" x="430" y="164" width="300" height="44" rx="6"/><text class="nt" x="450" y="186" text-anchor="start">dfs(D, ctxFromB)  &#8592; top</text>
+
+  <!-- down / up arrows -->
+  <path class="arr" d="M412 70 L412 200"/>
+  <text class="lab" x="406" y="135" text-anchor="end" transform="rotate(-90 406 135)">param flows DOWN  =  preorder slot (state from ancestors)</text>
+  <path class="arr" d="M748 200 L748 70"/>
+  <text class="lab" x="770" y="135" text-anchor="end" transform="rotate(-90 770 135)">return flows UP  =  postorder slot (subtree summary)</text>
+
+  <text class="lab" x="24" y="290">Every binary tree solution is one function: <tspan font-family="ui-monospace,Menlo,monospace" fill="#0f172a">dfs(node, down) -&gt; up</tspan>.</text>
+  <text class="lab" x="24" y="312">The stack frames below D are exactly its ancestors A and B. That is why "what crosses each edge" is the only design choice.</text>
+  <text class="lab" x="24" y="334">Sibling subtrees (C, E) are <tspan font-style="italic">not</tspan> on the stack while D runs &#8212; so down-state must be passed by value or backtracked.</text>
+</svg>

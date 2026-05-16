@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
+  <title id="title">Two pointers eliminate a row or column of the pair grid</title>
+  <desc id="desc">A single comparison between values at left and right discards an entire row or column of candidate pairs, which is why two pointers runs in linear time.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      .title { font: 600 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .cellText { font: 600 16px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .arr { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; }
+      .live { fill: #dcfce7; stroke: #22c55e; }
+      .dead { fill: #fee2e2; stroke: #ef4444; }
+      .pointer { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
+      .arrow { stroke: #334155; stroke-width: 2; marker-end: url(#arrow); fill: none; }
+      .gridCell { fill: #f1f5f9; stroke: #cbd5e1; }
+      .gridLive { fill: #dcfce7; stroke: #22c55e; }
+      .gridDead { fill: #fee2e2; stroke: #ef4444; }
+    </style>
+  </defs>
+
+  <text x="32" y="32" class="title">One comparison discards a whole row or column of the pair grid</text>
+  <text x="32" y="54" class="small">Brute force checks all n*n pairs. Two pointers proves a single comparison eliminates O(n) pairs at once.</text>
+
+  <g transform="translate(40 100)">
+    <text class="title" x="0" y="-10">Sorted array</text>
+    <rect class="live" x="0" y="0" width="48" height="44" rx="6"/>
+    <rect class="live" x="48" y="0" width="48" height="44" rx="6"/>
+    <rect class="live" x="96" y="0" width="48" height="44" rx="6"/>
+    <rect class="live" x="144" y="0" width="48" height="44" rx="6"/>
+    <rect class="live" x="192" y="0" width="48" height="44" rx="6"/>
+    <rect class="live" x="240" y="0" width="48" height="44" rx="6"/>
+    <text class="cellText" x="18" y="28">1</text>
+    <text class="cellText" x="66" y="28">3</text>
+    <text class="cellText" x="114" y="28">5</text>
+    <text class="cellText" x="162" y="28">6</text>
+    <text class="cellText" x="210" y="28">8</text>
+    <text class="cellText" x="258" y="28">9</text>
+
+    <path class="arrow" d="M24 84 L24 50"/>
+    <path class="arrow" d="M264 84 L264 50"/>
+    <text class="title" x="12" y="106">L</text>
+    <text class="title" x="252" y="106">R</text>
+    <text class="small" x="0" y="132">sum = 1 + 9 = 10, target = 13</text>
+    <text class="small" x="0" y="152">10 &lt; 13, so every pair (L, k &lt;= R) is &lt; 13.</text>
+    <text class="small" x="0" y="172">Entire row for L is dead. Advance L.</text>
+  </g>
+
+  <g transform="translate(420 80)">
+    <text class="title" x="0" y="14">Implicit pair grid</text>
+    <text class="small" x="0" y="34">columns indexed by R, rows indexed by L</text>
+
+    <g transform="translate(50 50)">
+      <rect class="gridLive" x="0" y="0" width="34" height="34"/>
+      <rect class="gridLive" x="34" y="0" width="34" height="34"/>
+      <rect class="gridLive" x="68" y="0" width="34" height="34"/>
+      <rect class="gridLive" x="102" y="0" width="34" height="34"/>
+      <rect class="gridLive" x="136" y="0" width="34" height="34"/>
+      <rect class="gridDead" x="170" y="0" width="34" height="34"/>
+
+      <rect class="gridDead" x="0" y="34" width="34" height="34"/>
+      <rect class="gridLive" x="34" y="34" width="34" height="34"/>
+      <rect class="gridLive" x="68" y="34" width="34" height="34"/>
+      <rect class="gridLive" x="102" y="34" width="34" height="34"/>
+      <rect class="gridLive" x="136" y="34" width="34" height="34"/>
+      <rect class="gridDead" x="170" y="34" width="34" height="34"/>
+
+      <rect class="gridDead" x="0" y="68" width="34" height="34"/>
+      <rect class="gridDead" x="34" y="68" width="34" height="34"/>
+      <rect class="gridLive" x="68" y="68" width="34" height="34"/>
+      <rect class="gridLive" x="102" y="68" width="34" height="34"/>
+      <rect class="gridLive" x="136" y="68" width="34" height="34"/>
+      <rect class="gridDead" x="170" y="68" width="34" height="34"/>
+
+      <rect class="gridDead" x="0" y="102" width="34" height="34"/>
+      <rect class="gridDead" x="34" y="102" width="34" height="34"/>
+      <rect class="gridDead" x="68" y="102" width="34" height="34"/>
+      <rect class="gridLive" x="102" y="102" width="34" height="34"/>
+      <rect class="gridLive" x="136" y="102" width="34" height="34"/>
+      <rect class="gridDead" x="170" y="102" width="34" height="34"/>
+
+      <rect class="gridDead" x="0" y="136" width="34" height="34"/>
+      <rect class="gridDead" x="34" y="136" width="34" height="34"/>
+      <rect class="gridDead" x="68" y="136" width="34" height="34"/>
+      <rect class="gridDead" x="102" y="136" width="34" height="34"/>
+      <rect class="gridLive" x="136" y="136" width="34" height="34"/>
+      <rect class="gridDead" x="170" y="136" width="34" height="34"/>
+
+      <rect class="gridDead" x="0" y="170" width="34" height="34"/>
+      <rect class="gridDead" x="34" y="170" width="34" height="34"/>
+      <rect class="gridDead" x="68" y="170" width="34" height="34"/>
+      <rect class="gridDead" x="102" y="170" width="34" height="34"/>
+      <rect class="gridDead" x="136" y="170" width="34" height="34"/>
+      <rect class="gridDead" x="170" y="170" width="34" height="34"/>
+    </g>
+
+    <text class="small" x="50" y="270">green = still possibly optimal</text>
+    <text class="small" x="50" y="288">red = eliminated by a previous comparison</text>
+    <text class="small" x="50" y="306">Each step kills an entire edge stripe.</text>
+  </g>
+
+  <g transform="translate(720 100)">
+    <rect class="pointer" x="0" y="-20" width="220" height="180" rx="10"/>
+    <text class="title" x="18" y="10">Why O(n) total work</text>
+    <text class="small" x="18" y="38">Each step:</text>
+    <text class="small" x="18" y="58">- moves one pointer by 1</text>
+    <text class="small" x="18" y="78">- eliminates ~ n remaining pairs</text>
+    <text class="small" x="18" y="106">Both pointers together cross</text>
+    <text class="small" x="18" y="124">the array at most once, so the</text>
+    <text class="small" x="18" y="142">loop runs at most 2n times.</text>
+  </g>
+</svg>

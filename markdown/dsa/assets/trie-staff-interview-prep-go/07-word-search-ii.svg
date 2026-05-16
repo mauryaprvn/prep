@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="600" viewBox="0 0 1080 600">
+  <title>Word Search II: grid DFS pruned by trie</title>
+  <desc>Walk grid neighbors only while the corresponding trie child exists. Trie state lives on the DFS stack.</desc>
+  <rect width="1080" height="600" fill="#ffffff"/>
+  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Variation: trie + grid DFS -> Word Search II</text>
+  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">Words {oath, eat}. The trie limits which neighbor moves are even considered.</text>
+
+  <rect x="36" y="102" width="500" height="476" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <rect x="556" y="102" width="488" height="476" rx="14" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.5"/>
+
+  <text x="62" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Grid (oath path highlighted)</text>
+  <text x="582" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Trie of {oath, eat}</text>
+
+  <!-- Grid 4x4 -->
+  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="20" font-weight="700">
+    <g>
+      <rect x="86" y="170" width="80" height="80" fill="#bae6fd" stroke="#0ea5e9" stroke-width="3"/><text x="126" y="222" text-anchor="middle" fill="#0f172a">o</text>
+      <rect x="170" y="170" width="80" height="80" fill="#bae6fd" stroke="#0ea5e9" stroke-width="3"/><text x="210" y="222" text-anchor="middle" fill="#0f172a">a</text>
+      <rect x="254" y="170" width="80" height="80" fill="#ffffff" stroke="#cbd5e1"/><text x="294" y="222" text-anchor="middle" fill="#0f172a">a</text>
+      <rect x="338" y="170" width="80" height="80" fill="#ffffff" stroke="#cbd5e1"/><text x="378" y="222" text-anchor="middle" fill="#0f172a">n</text>
+
+      <rect x="86" y="254" width="80" height="80" fill="#ffffff" stroke="#cbd5e1"/><text x="126" y="306" text-anchor="middle" fill="#0f172a">e</text>
+      <rect x="170" y="254" width="80" height="80" fill="#bae6fd" stroke="#0ea5e9" stroke-width="3"/><text x="210" y="306" text-anchor="middle" fill="#0f172a">t</text>
+      <rect x="254" y="254" width="80" height="80" fill="#ffffff" stroke="#cbd5e1"/><text x="294" y="306" text-anchor="middle" fill="#0f172a">a</text>
+      <rect x="338" y="254" width="80" height="80" fill="#ffffff" stroke="#cbd5e1"/><text x="378" y="306" text-anchor="middle" fill="#0f172a">e</text>
+
+      <rect x="86" y="338" width="80" height="80" fill="#ffffff" stroke="#cbd5e1"/><text x="126" y="390" text-anchor="middle" fill="#0f172a">i</text>
+      <rect x="170" y="338" width="80" height="80" fill="#bae6fd" stroke="#0ea5e9" stroke-width="3"/><text x="210" y="390" text-anchor="middle" fill="#0f172a">h</text>
+      <rect x="254" y="338" width="80" height="80" fill="#ffffff" stroke="#cbd5e1"/><text x="294" y="390" text-anchor="middle" fill="#0f172a">k</text>
+      <rect x="338" y="338" width="80" height="80" fill="#ffffff" stroke="#cbd5e1"/><text x="378" y="390" text-anchor="middle" fill="#0f172a">r</text>
+
+      <rect x="86" y="422" width="80" height="80" fill="#ffffff" stroke="#cbd5e1"/><text x="126" y="474" text-anchor="middle" fill="#0f172a">i</text>
+      <rect x="170" y="422" width="80" height="80" fill="#ffffff" stroke="#cbd5e1"/><text x="210" y="474" text-anchor="middle" fill="#0f172a">f</text>
+      <rect x="254" y="422" width="80" height="80" fill="#ffffff" stroke="#cbd5e1"/><text x="294" y="474" text-anchor="middle" fill="#0f172a">l</text>
+      <rect x="338" y="422" width="80" height="80" fill="#ffffff" stroke="#cbd5e1"/><text x="378" y="474" text-anchor="middle" fill="#0f172a">v</text>
+    </g>
+    <!-- arrows for oath path -->
+    <g stroke="#0284c7" stroke-width="3" fill="none">
+      <line x1="148" y1="232" x2="180" y2="232" marker-end="url(#arr)"/>
+      <line x1="210" y1="248" x2="210" y2="282" marker-end="url(#arr)"/>
+      <line x1="210" y1="328" x2="210" y2="362" marker-end="url(#arr)"/>
+    </g>
+  </g>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0284c7"/>
+    </marker>
+  </defs>
+
+  <text x="68" y="540" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">DFS sits on (0,0)=o while trie node = root.kids['o']. Moves only where trie has a child.</text>
+  <text x="68" y="562" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">Path o -&gt; a -&gt; t -&gt; h reaches a terminal; emit "oath" and keep going (other words may share path).</text>
+
+  <!-- Trie -->
+  <g>
+    <line x1="780" y1="180" x2="700" y2="240" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="780" y1="180" x2="860" y2="240" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="700" y1="240" x2="700" y2="304" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="700" y1="304" x2="700" y2="368" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="700" y1="368" x2="700" y2="432" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="860" y1="240" x2="860" y2="304" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="860" y1="304" x2="860" y2="368" stroke="#94a3b8" stroke-width="2"/>
+
+    <text x="708" y="222" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">o</text>
+    <text x="868" y="222" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">e</text>
+    <text x="708" y="286" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">a</text>
+    <text x="708" y="350" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">t</text>
+    <text x="708" y="414" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">h</text>
+    <text x="868" y="286" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">a</text>
+    <text x="868" y="350" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">t</text>
+
+    <circle cx="780" cy="180" r="20" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+    <text x="780" y="186" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" fill="#0f172a">root</text>
+    <circle cx="700" cy="240" r="18" fill="#bae6fd" stroke="#0284c7" stroke-width="2.5"/>
+    <text x="700" y="245" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">o</text>
+    <circle cx="860" cy="240" r="18" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+    <text x="860" y="245" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">e</text>
+    <circle cx="700" cy="304" r="18" fill="#bae6fd" stroke="#0284c7" stroke-width="2.5"/>
+    <text x="700" y="309" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="11" fill="#0f172a">oa</text>
+    <circle cx="700" cy="368" r="18" fill="#bae6fd" stroke="#0284c7" stroke-width="2.5"/>
+    <text x="700" y="373" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="11" fill="#0f172a">oat</text>
+    <circle cx="700" cy="432" r="22" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+    <text x="700" y="438" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="10" font-weight="700" fill="#0f172a">oath*</text>
+    <circle cx="860" cy="304" r="18" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+    <text x="860" y="309" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="11" fill="#0f172a">ea</text>
+    <circle cx="860" cy="368" r="22" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+    <text x="860" y="374" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="10" font-weight="700" fill="#0f172a">eat*</text>
+  </g>
+
+  <text x="582" y="490" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">Without trie: O(cells * 4^L * |words|). With trie: O(cells * 4^L) once, terminal check at each node.</text>
+  <text x="582" y="512" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">Optimization: prune dead branches (cut child after its word is collected and subtree empties).</text>
+  <text x="582" y="540" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-style="italic" fill="#475569">The trie carries "what could still match"; the grid DFS carries "where we are in space".</text>
+</svg>

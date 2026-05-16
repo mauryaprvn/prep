@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 310" width="780" height="310">
+  <rect width="780" height="310" fill="#fafcfe" rx="10"/>
+
+  <text x="390" y="26" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="13" fill="#5b667a" text-anchor="middle" font-weight="700">Step 2 — Sweep sorted events: running count reveals max overlap and gap boundaries</text>
+
+  <!-- Column positions for 8 events, x=70 to x=700, step=90 -->
+  <!-- cols: 70, 160, 250, 340, 430, 520, 610, 700 -->
+
+  <!-- ═══ Event row ═══ -->
+  <text x="30" y="55" font-family="-apple-system,sans-serif" font-size="11" fill="#374151" font-weight="700">event</text>
+  <g font-family="monospace" font-size="12" text-anchor="middle" font-weight="700">
+    <rect x="25"  y="60" width="80" height="28" rx="4" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/><text x="65"  y="78" fill="#1e40af">1 <tspan fill="#15803d">+1</tspan></text>
+    <rect x="115" y="60" width="80" height="28" rx="4" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/><text x="155" y="78" fill="#1e40af">2 <tspan fill="#15803d">+1</tspan></text>
+    <rect x="205" y="60" width="80" height="28" rx="4" fill="#fff1f2" stroke="#ef4444" stroke-width="1.5"/><text x="245" y="78" fill="#1e40af">4 <tspan fill="#dc2626">−1</tspan></text>
+    <rect x="295" y="60" width="80" height="28" rx="4" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/><text x="335" y="78" fill="#1e40af">4 <tspan fill="#15803d">+1</tspan></text>
+    <rect x="385" y="60" width="80" height="28" rx="4" fill="#fff1f2" stroke="#ef4444" stroke-width="1.5"/><text x="425" y="78" fill="#1e40af">5 <tspan fill="#dc2626">−1</tspan></text>
+    <rect x="475" y="60" width="80" height="28" rx="4" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/><text x="515" y="78" fill="#1e40af">5 <tspan fill="#15803d">+1</tspan></text>
+    <rect x="565" y="60" width="80" height="28" rx="4" fill="#fff1f2" stroke="#ef4444" stroke-width="1.5"/><text x="605" y="78" fill="#1e40af">7 <tspan fill="#dc2626">−1</tspan></text>
+    <rect x="655" y="60" width="80" height="28" rx="4" fill="#fff1f2" stroke="#ef4444" stroke-width="1.5"/><text x="695" y="78" fill="#1e40af">9 <tspan fill="#dc2626">−1</tspan></text>
+  </g>
+
+  <!-- ═══ Delta row ═══ -->
+  <text x="30" y="120" font-family="-apple-system,sans-serif" font-size="11" fill="#374151" font-weight="700">delta</text>
+  <g font-family="monospace" font-size="15" text-anchor="middle" font-weight="900">
+    <text x="65"  y="122" fill="#15803d">+1</text>
+    <text x="155" y="122" fill="#15803d">+1</text>
+    <text x="245" y="122" fill="#dc2626">−1</text>
+    <text x="335" y="122" fill="#15803d">+1</text>
+    <text x="425" y="122" fill="#dc2626">−1</text>
+    <text x="515" y="122" fill="#15803d">+1</text>
+    <text x="605" y="122" fill="#dc2626">−1</text>
+    <text x="695" y="122" fill="#dc2626">−1</text>
+  </g>
+
+  <!-- ═══ Running count row ═══ -->
+  <text x="30" y="155" font-family="-apple-system,sans-serif" font-size="11" fill="#374151" font-weight="700">count</text>
+  <g font-family="monospace" font-size="16" text-anchor="middle" font-weight="900">
+    <text x="65"  y="158" fill="#0369a1">1</text>
+    <text x="155" y="158" fill="#0369a1">2</text>
+    <text x="245" y="158" fill="#0369a1">1</text>
+    <text x="335" y="158" fill="#0369a1">2</text>
+    <text x="425" y="158" fill="#0369a1">1</text>
+    <text x="515" y="158" fill="#0369a1">2</text>
+    <text x="605" y="158" fill="#0369a1">1</text>
+    <text x="695" y="158" fill="#0369a1">0</text>
+  </g>
+
+  <!-- ═══ Bar chart of counts ═══ -->
+  <!-- bars scaled: 1 unit = 30px, base y = 240 -->
+  <line x1="25" y1="245" x2="745" y2="245" stroke="#e2e8f0" stroke-width="1.5"/>
+  <g fill="#bfdbfe" stroke="#3b82f6" stroke-width="1">
+    <!-- col 1: count=1 → height=30 -->
+    <rect x="35"  y="215" width="60" height="30" rx="3" fill="#bfdbfe"/>
+    <!-- col 2: count=2 → height=60 -->
+    <rect x="125" y="185" width="60" height="60" rx="3" fill="#93c5fd"/>
+    <!-- col 3: count=1 → height=30 -->
+    <rect x="215" y="215" width="60" height="30" rx="3" fill="#bfdbfe"/>
+    <!-- col 4: count=2 → height=60 -->
+    <rect x="305" y="185" width="60" height="60" rx="3" fill="#93c5fd"/>
+    <!-- col 5: count=1 → height=30 -->
+    <rect x="395" y="215" width="60" height="30" rx="3" fill="#bfdbfe"/>
+    <!-- col 6: count=2 → height=60 -->
+    <rect x="485" y="185" width="60" height="60" rx="3" fill="#93c5fd"/>
+    <!-- col 7: count=1 → height=30 -->
+    <rect x="575" y="215" width="60" height="30" rx="3" fill="#bfdbfe"/>
+    <!-- col 8: count=0 → nothing -->
+  </g>
+
+  <!-- max line -->
+  <line x1="25" y1="185" x2="745" y2="185" stroke="#dc2626" stroke-width="1" stroke-dasharray="4,3"/>
+  <text x="750" y="189" font-family="-apple-system,sans-serif" font-size="10" fill="#dc2626" font-weight="700">max=2</text>
+
+  <!-- count labels on bars -->
+  <g font-family="monospace" font-size="12" fill="#1e3a5f" text-anchor="middle" font-weight="700">
+    <text x="65"  y="210">1</text>
+    <text x="155" y="181">2</text>
+    <text x="245" y="210">1</text>
+    <text x="335" y="181">2</text>
+    <text x="425" y="210">1</text>
+    <text x="515" y="181">2</text>
+    <text x="605" y="210">1</text>
+    <text x="695" y="241">0</text>
+  </g>
+
+  <!-- Key insight annotations -->
+  <text x="390" y="275" font-family="-apple-system,sans-serif" font-size="11" fill="#374151" text-anchor="middle">
+    <tspan font-weight="700" fill="#dc2626">max(count) = 2</tspan> → min meeting rooms needed  |
+    <tspan font-weight="700" fill="#64748b">count = 0</tspan> → interval gap (no active intervals)
+  </text>
+  <text x="390" y="295" font-family="-apple-system,sans-serif" font-size="11" fill="#374151" text-anchor="middle">
+    Tie-break rule: process <tspan font-weight="700">END (−1) before START (+1)</tspan> at same position → [1,2] and [2,3] do NOT overlap
+  </text>
+</svg>
