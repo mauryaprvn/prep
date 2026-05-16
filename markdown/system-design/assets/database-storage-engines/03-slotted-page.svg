@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .label { fill: #111827; font-weight: 600; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .header { fill: #fde68a; stroke: #92400e; }
+    .slot   { fill: #c7d2fe; stroke: #3730a3; }
+    .free   { fill: #f3f4f6; stroke: #9ca3af; stroke-dasharray: 4 3; }
+    .tuple  { fill: #d1fae5; stroke: #047857; }
+    .arrow  { stroke: #b91c1c; stroke-width: 1.5; fill: none; marker-end: url(#a); }
+    .arrow-dim { stroke: #6b7280; stroke-width: 1; fill: none; marker-end: url(#b); stroke-dasharray: 3 2; }
+    .ptr    { fill: #b91c1c; font-size: 11px; font-weight: 700; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/>
+    </marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+
+  <text x="480" y="28" text-anchor="middle" class="title">Slotted page layout — the universal on-disk row container</text>
+  <text x="480" y="48" text-anchor="middle" class="muted">slot array grows ↓ from the header · tuples grow ↑ from the end · free space is the gap in the middle</text>
+
+  <!-- The page itself, vertical -->
+  <g transform="translate(80, 80)">
+    <rect x="0" y="0" width="280" height="400" rx="6" fill="#ffffff" stroke="#111827" stroke-width="2"/>
+
+    <!-- Page Header -->
+    <rect x="0" y="0" width="280" height="60" class="header"/>
+    <text x="140" y="22" text-anchor="middle" class="label">Page Header (24 B)</text>
+    <text x="140" y="40" text-anchor="middle" class="muted">LSN · checksum · free-space ptr</text>
+    <text x="140" y="55" text-anchor="middle" class="muted">flags · special-space offset</text>
+
+    <!-- Slot array -->
+    <rect x="0" y="60" width="280" height="90" class="slot"/>
+    <text x="140" y="78" text-anchor="middle" class="label">Slot Array (grows ↓)</text>
+    <line x1="20" y1="88" x2="260" y2="88" stroke="#3730a3" stroke-dasharray="2 2"/>
+    <text x="40" y="106" class="muted">slot[0] = (offset=370, len=42)</text>
+    <text x="40" y="124" class="muted">slot[1] = (offset=320, len=50)</text>
+    <text x="40" y="142" class="muted">slot[2] = (offset=270, len=50)</text>
+
+    <!-- Free space -->
+    <rect x="0" y="150" width="280" height="100" class="free"/>
+    <text x="140" y="195" text-anchor="middle" class="muted">free space</text>
+    <text x="140" y="213" text-anchor="middle" class="muted">(120 bytes available)</text>
+
+    <!-- Tuples region (3 tuples, ascending from bottom) -->
+    <rect x="0" y="250" width="280" height="50" class="tuple"/>
+    <text x="140" y="278" text-anchor="middle" class="label">Tuple 2 (50 B) — Bob</text>
+
+    <rect x="0" y="300" width="280" height="50" class="tuple"/>
+    <text x="140" y="328" text-anchor="middle" class="label">Tuple 1 (50 B) — Carol</text>
+
+    <rect x="0" y="350" width="280" height="42" class="tuple"/>
+    <text x="140" y="376" text-anchor="middle" class="label">Tuple 0 (42 B) — Alice</text>
+
+    <!-- Special footer -->
+    <rect x="0" y="392" width="280" height="8" fill="#e5e7eb"/>
+
+    <!-- Address labels on the right -->
+    <text x="294" y="13" class="muted">offset 0</text>
+    <text x="294" y="395" class="muted">offset 8191</text>
+  </g>
+
+  <!-- Annotated arrows from slots to tuples -->
+  <path d="M340 105 Q 460 105 460 375" class="arrow"/>
+  <text x="470" y="105" class="ptr">slot[0] → tuple at offset 370</text>
+
+  <path d="M340 123 Q 480 123 480 325" class="arrow"/>
+  <text x="490" y="123" class="ptr">slot[1] → tuple at offset 320</text>
+
+  <path d="M340 141 Q 500 141 500 275" class="arrow"/>
+  <text x="510" y="141" class="ptr">slot[2] → tuple at offset 270</text>
+
+  <!-- Side notes -->
+  <g transform="translate(560, 80)">
+    <rect x="0" y="0" width="340" height="400" rx="8" fill="#f9fafb" stroke="#d1d5db"/>
+    <text x="20" y="26" class="label">Why slotted, not flat?</text>
+    <text x="20" y="50" class="muted">• Rows are variable length → flat layout would</text>
+    <text x="20" y="68" class="muted">  fragment immediately on update/delete.</text>
+
+    <text x="20" y="96" class="label">TID = (page_no, slot_no)</text>
+    <text x="20" y="120" class="muted">• Indexes store TIDs, not byte offsets.</text>
+    <text x="20" y="138" class="muted">• A tuple can be relocated within the page;</text>
+    <text x="20" y="156" class="muted">  only the slot entry's offset updates.</text>
+    <text x="20" y="174" class="muted">• Indexes don't need to change.</text>
+
+    <text x="20" y="206" class="label">DELETE = mark slot dead</text>
+    <text x="20" y="230" class="muted">• Slot keeps its index, set flag = unused.</text>
+    <text x="20" y="248" class="muted">• Tuple bytes reclaimed at next compaction.</text>
+
+    <text x="20" y="280" class="label">INSERT</text>
+    <text x="20" y="304" class="muted">• Find first dead slot, or append new slot.</text>
+    <text x="20" y="322" class="muted">• Write tuple bytes into free area, downward</text>
+    <text x="20" y="340" class="muted">  from current free-space top.</text>
+    <text x="20" y="358" class="muted">• Update page header free-space pointer.</text>
+
+    <text x="20" y="386" class="muted" font-style="italic">PostgreSQL, Oracle, SQL Server — same shape.</text>
+  </g>
+
+  <!-- Footer caption -->
+  <text x="480" y="508" text-anchor="middle" class="muted">8 KB (PostgreSQL) · 16 KB (InnoDB) · 8 KB (SQL Server) — fixed per cluster, multiplication maps page_no → byte offset</text>
+</svg>

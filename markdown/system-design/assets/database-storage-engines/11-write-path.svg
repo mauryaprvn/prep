@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .label { fill: #111827; font-weight: 600; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .client { fill: #e0e7ff; stroke: #3730a3; stroke-width: 1.5; }
+    .mem    { fill: #fef3c7; stroke: #b45309; stroke-width: 1.5; }
+    .wal    { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.5; }
+    .data   { fill: #d1fae5; stroke: #047857; stroke-width: 1.5; }
+    .sync   { fill: #fecaca; stroke: #b91c1c; stroke-width: 3; }
+    .async  { fill: #f3f4f6; stroke: #6b7280; stroke-width: 1.5; stroke-dasharray: 4 2; }
+    .arrow  { stroke: #1f2937; stroke-width: 1.5; fill: none; marker-end: url(#a); }
+    .red    { fill: #b91c1c; font-weight: 700; }
+    .green  { fill: #047857; font-weight: 700; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f2937"/>
+    </marker>
+  </defs>
+
+  <text x="500" y="28" text-anchor="middle" class="title">INSERT end-to-end: the critical path is the WAL fsync</text>
+  <text x="500" y="48" text-anchor="middle" class="muted">red boxes = synchronous (client waits) · gray dashed = asynchronous (background)</text>
+
+  <!-- Top: client request line -->
+  <g transform="translate(40, 80)">
+    <rect x="0" y="0" width="160" height="44" rx="6" class="client"/>
+    <text x="80" y="20" text-anchor="middle" class="label">Client</text>
+    <text x="80" y="38" text-anchor="middle" class="muted">INSERT … VALUES (…)</text>
+  </g>
+
+  <!-- Step 1: parse plan -->
+  <g transform="translate(240, 80)">
+    <rect x="0" y="0" width="160" height="44" rx="6" class="client"/>
+    <text x="80" y="20" text-anchor="middle" class="label">Parse + Plan</text>
+    <text x="80" y="38" text-anchor="middle" class="muted">~25 µs</text>
+  </g>
+
+  <!-- Step 2: Executor + heap insert in buffer pool -->
+  <g transform="translate(440, 80)">
+    <rect x="0" y="0" width="180" height="44" rx="6" class="mem"/>
+    <text x="90" y="20" text-anchor="middle" class="label">Heap insert (buf pool)</text>
+    <text x="90" y="38" text-anchor="middle" class="muted">find page → write tuple, dirty</text>
+  </g>
+
+  <!-- Step 3: Index insert -->
+  <g transform="translate(660, 80)">
+    <rect x="0" y="0" width="180" height="44" rx="6" class="mem"/>
+    <text x="90" y="20" text-anchor="middle" class="label">Index insert (B-Tree)</text>
+    <text x="90" y="38" text-anchor="middle" class="muted">leaf page dirtied · maybe split</text>
+  </g>
+
+  <!-- Step 4: WAL append + FSYNC -->
+  <g transform="translate(240, 180)">
+    <rect x="0" y="0" width="180" height="48" rx="6" class="wal"/>
+    <text x="90" y="22" text-anchor="middle" class="label">WAL append</text>
+    <text x="90" y="40" text-anchor="middle" class="muted">in WAL buffer (memory)</text>
+  </g>
+
+  <g transform="translate(450, 180)">
+    <rect x="0" y="0" width="180" height="48" rx="6" class="sync"/>
+    <text x="90" y="22" text-anchor="middle" class="red">fsync(WAL)</text>
+    <text x="90" y="40" text-anchor="middle" class="muted">~30–100 µs · group commit</text>
+  </g>
+
+  <g transform="translate(660, 180)">
+    <rect x="0" y="0" width="180" height="48" rx="6" class="client"/>
+    <text x="90" y="22" text-anchor="middle" class="label">ACK to client</text>
+    <text x="90" y="40" text-anchor="middle" class="green">durable!</text>
+  </g>
+
+  <!-- Arrows on top row -->
+  <path d="M200 102 L 240 102" class="arrow"/>
+  <path d="M400 102 L 440 102" class="arrow"/>
+  <path d="M620 102 L 660 102" class="arrow"/>
+
+  <!-- Down-arrow to WAL block -->
+  <path d="M740 124 Q 740 152 420 180" class="arrow"/>
+  <path d="M420 204 L 450 204" class="arrow"/>
+  <path d="M630 204 L 660 204" class="arrow"/>
+
+  <!-- Divider: end of synchronous phase -->
+  <g transform="translate(40, 250)">
+    <line x1="0" y1="0" x2="920" y2="0" stroke="#9ca3af" stroke-dasharray="4 3"/>
+    <rect x="350" y="-12" width="240" height="24" fill="white"/>
+    <text x="470" y="4" text-anchor="middle" class="muted">— client unblocks here. everything below is async —</text>
+  </g>
+
+  <!-- Async layer -->
+  <g transform="translate(80, 290)">
+    <rect x="0" y="0" width="240" height="50" rx="6" class="async"/>
+    <text x="120" y="20" text-anchor="middle" class="label">Background writer</text>
+    <text x="120" y="38" text-anchor="middle" class="muted">flushes dirty pages periodically</text>
+  </g>
+
+  <g transform="translate(380, 290)">
+    <rect x="0" y="0" width="240" height="50" rx="6" class="async"/>
+    <text x="120" y="20" text-anchor="middle" class="label">Checkpoint</text>
+    <text x="120" y="38" text-anchor="middle" class="muted">every N seconds → bound recovery</text>
+  </g>
+
+  <g transform="translate(680, 290)">
+    <rect x="0" y="0" width="240" height="50" rx="6" class="async"/>
+    <text x="120" y="20" text-anchor="middle" class="label">WAL archiving</text>
+    <text x="120" y="38" text-anchor="middle" class="muted">replicate · ship to standby</text>
+  </g>
+
+  <!-- The critical-path summary box -->
+  <g transform="translate(40, 380)">
+    <rect x="0" y="0" width="920" height="100" rx="8" fill="#f9fafb" stroke="#d1d5db"/>
+    <text x="20" y="24" class="label">The synchronous critical path</text>
+    <text x="20" y="46" class="muted">Network → Parse → Plan → Heap insert (mem) → Index insert (mem) → WAL append → <tspan class="red">fsync(WAL)</tspan> → ACK</text>
+    <text x="20" y="68" class="muted">Hot path is ~100 µs on NVMe. The fsync dominates. Group commit pools many transactions per fsync — at 1000 concurrent</text>
+    <text x="20" y="86" class="muted">inserts, the same 50 µs fsync amortizes across all of them, scaling throughput 10–100×.</text>
+  </g>
+
+  <!-- LSM mini variant -->
+  <g transform="translate(40, 500)">
+    <rect x="0" y="0" width="920" height="90" rx="8" fill="#fffbeb" stroke="#b45309"/>
+    <text x="20" y="24" class="label">LSM variant (RocksDB / Cassandra)</text>
+    <text x="20" y="46" class="muted">1. WriteBatch built · 2. append to WAL · 3. <tspan class="red">fsync(WAL)</tspan> · 4. insert into memtable (skip list) · 5. ACK.</text>
+    <text x="20" y="66" class="muted">All disk writes after the WAL fsync are <tspan class="green">background</tspan>: memtable flush to L0 SSTable, then compaction.</text>
+    <text x="20" y="86" class="muted">Same critical path shape · no random page reads or writes on the synchronous path → millions of writes/sec per node.</text>
+  </g>
+</svg>
