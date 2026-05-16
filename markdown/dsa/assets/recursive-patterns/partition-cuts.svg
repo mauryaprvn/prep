@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="340" viewBox="0 0 960 340" role="img" aria-labelledby="title desc">
+  <title id="title">Partition recursion: choose where to cut</title>
+  <desc id="desc">At position i, choose each valid right-end k; recurse on s[k+1..].</desc>
+  <defs>
+    <marker id="par" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .cell{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:6}
+      .cellHot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.8;rx:6}
+      .cellCut{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8;rx:6}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:12px}
+      .num{font-size:18px;font-weight:700}
+      .arrow{stroke:#3b5b7d;stroke-width:1.6;fill:none;marker-end:url(#par)}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="340"/>
+  <rect class="panel" x="30" y="30" width="900" height="280"/>
+  <text class="txt label" x="60" y="62">String partition: at i, pick the right-end k of the next piece</text>
+  <text class="txt small muted" x="60" y="82">e.g. palindrome partition or word break</text>
+
+  <g transform="translate(80,110)">
+    <rect class="cellHot" x="0"   y="0" width="44" height="44"/><text class="txt num" x="14" y="30">a</text>
+    <rect class="cell"    x="46"  y="0" width="44" height="44"/><text class="txt num" x="60" y="30">a</text>
+    <rect class="cell"    x="92"  y="0" width="44" height="44"/><text class="txt num" x="106" y="30">b</text>
+    <rect class="cell"    x="138" y="0" width="44" height="44"/><text class="txt num" x="152" y="30">a</text>
+    <rect class="cell"    x="184" y="0" width="44" height="44"/><text class="txt num" x="198" y="30">a</text>
+    <text class="txt small muted" x="0" y="68">i = 0</text>
+  </g>
+
+  <g transform="translate(80,210)">
+    <text class="txt small muted" x="0" y="-8">k = 0 → piece "a", recurse on i=1</text>
+    <rect class="cellCut" x="0"   y="0" width="44" height="34"/><text class="txt num" x="14" y="24">a</text>
+    <rect class="cell"    x="46"  y="0" width="44" height="34"/><text class="txt num" x="60" y="24">a</text>
+    <rect class="cell"    x="92"  y="0" width="44" height="34"/><text class="txt num" x="106" y="24">b</text>
+    <rect class="cell"    x="138" y="0" width="44" height="34"/><text class="txt num" x="152" y="24">a</text>
+    <rect class="cell"    x="184" y="0" width="44" height="34"/><text class="txt num" x="198" y="24">a</text>
+  </g>
+
+  <g transform="translate(380,210)">
+    <text class="txt small muted" x="0" y="-8">k = 1 → piece "aa", recurse on i=2</text>
+    <rect class="cellCut" x="0"   y="0" width="44" height="34"/><text class="txt num" x="14" y="24">a</text>
+    <rect class="cellCut" x="46"  y="0" width="44" height="34"/><text class="txt num" x="60" y="24">a</text>
+    <rect class="cell"    x="92"  y="0" width="44" height="34"/><text class="txt num" x="106" y="24">b</text>
+    <rect class="cell"    x="138" y="0" width="44" height="34"/><text class="txt num" x="152" y="24">a</text>
+    <rect class="cell"    x="184" y="0" width="44" height="34"/><text class="txt num" x="198" y="24">a</text>
+  </g>
+
+  <g transform="translate(680,210)">
+    <text class="txt small muted" x="0" y="-8">k = 4 → piece "aabaa", recurse on i=5 (base)</text>
+    <rect class="cellCut" x="0"   y="0" width="44" height="34"/><text class="txt num" x="14" y="24">a</text>
+    <rect class="cellCut" x="46"  y="0" width="44" height="34"/><text class="txt num" x="60" y="24">a</text>
+    <rect class="cellCut" x="92"  y="0" width="44" height="34"/><text class="txt num" x="106" y="24">b</text>
+    <rect class="cellCut" x="138" y="0" width="44" height="34"/><text class="txt num" x="152" y="24">a</text>
+    <rect class="cellCut" x="184" y="0" width="44" height="34"/><text class="txt num" x="198" y="24">a</text>
+  </g>
+
+  <path class="arrow" d="M170 165 L 150 210"/>
+  <path class="arrow" d="M195 165 L 450 210"/>
+  <path class="arrow" d="M250 165 L 760 210"/>
+</svg>

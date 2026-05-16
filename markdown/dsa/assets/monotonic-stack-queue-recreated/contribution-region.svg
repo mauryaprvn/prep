@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="390" viewBox="0 0 960 390" role="img" aria-labelledby="title desc">
+  <title id="title">Subarray minimum contribution region</title>
+  <desc id="desc">An index contributes as the minimum for every start and end pair inside its previous and next smaller boundaries.</desc>
+  <defs>
+    <style>
+      .bg { fill: #fbfaf7; }
+      .card { fill: #fff; stroke: #d8d3c7; stroke-width: 1.3; rx: 16; }
+      .cell { fill: #edf1f5; stroke: #8fa4b8; stroke-width: 1.2; rx: 8; }
+      .focus { fill: #d9ebff; stroke: #2f73b7; stroke-width: 1.8; rx: 8; }
+      .bound { fill: #fff1dc; stroke: #c47b24; stroke-width: 1.7; rx: 8; }
+      .choice { fill: #dff0e8; stroke: #318060; stroke-width: 1.4; rx: 6; }
+      .txt { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #27313b; }
+      .title { font-size: 18px; font-weight: 720; }
+      .small { font-size: 13px; fill: #66717d; }
+      .num { font-size: 18px; font-weight: 720; }
+      .math { font-size: 16px; font-weight: 650; }
+      .line { stroke: #7f8f9e; stroke-width: 1.6; stroke-dasharray: 6 6; }
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="390"/>
+  <text class="txt title" x="60" y="52">Contribution: count subarrays where a[i] is the minimum</text>
+  <text class="txt small" x="60" y="78">For a[i] = 2, starts choose from (L, i], ends choose from [i, R).</text>
+
+  <rect class="card" x="54" y="108" width="510" height="220"/>
+  <text class="txt small" x="83" y="139">a = [4, 2, 5, 1, 3]</text>
+
+  <rect class="cell" x="92" y="178" width="62" height="48"/><text class="txt num" x="116" y="209">4</text>
+  <rect class="focus" x="168" y="178" width="62" height="48"/><text class="txt num" x="192" y="209">2</text>
+  <rect class="cell" x="244" y="178" width="62" height="48"/><text class="txt num" x="268" y="209">5</text>
+  <rect class="bound" x="320" y="178" width="62" height="48"/><text class="txt num" x="344" y="209">1</text>
+  <rect class="cell" x="396" y="178" width="62" height="48"/><text class="txt num" x="420" y="209">3</text>
+
+  <text class="txt small" x="114" y="246">0</text>
+  <text class="txt small" x="190" y="246">1</text>
+  <text class="txt small" x="266" y="246">2</text>
+  <text class="txt small" x="342" y="246">3</text>
+  <text class="txt small" x="418" y="246">4</text>
+
+  <line class="line" x1="73" y1="166" x2="73" y2="264"/>
+  <text class="txt small" x="64" y="285">L = -1</text>
+  <line class="line" x1="351" y1="166" x2="351" y2="264"/>
+  <text class="txt small" x="322" y="285">R = 3</text>
+  <text class="txt math" x="120" y="305">left choices = 1 - (-1) = 2</text>
+  <text class="txt math" x="120" y="328">right choices = 3 - 1 = 2</text>
+
+  <rect class="card" x="608" y="108" width="298" height="220"/>
+  <text class="txt title" x="636" y="145">The count is a grid</text>
+  <rect class="choice" x="650" y="178" width="82" height="38"/><text class="txt small" x="666" y="202">start 0</text>
+  <rect class="choice" x="748" y="178" width="82" height="38"/><text class="txt small" x="764" y="202">start 1</text>
+  <rect class="choice" x="650" y="230" width="82" height="38"/><text class="txt small" x="670" y="254">end 1</text>
+  <rect class="choice" x="748" y="230" width="82" height="38"/><text class="txt small" x="768" y="254">end 2</text>
+  <text class="txt math" x="636" y="298">contribution = 2 x 2 x a[i]</text>
+</svg>

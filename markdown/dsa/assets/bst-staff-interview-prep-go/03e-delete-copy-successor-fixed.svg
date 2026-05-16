@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="660" viewBox="0 0 1080 660">
+  <title>BST delete by copying the successor value</title>
+  <desc>Delete key 5 by copying successor value 6 into the current node, then deleting the duplicate 6 from the right subtree.</desc>
+  <rect width="1080" height="660" fill="#ffffff"/>
+
+  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Copy successor: 5 becomes 6, then duplicate 6 is removed</text>
+  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">This variant returns the current root because the subtree root object stays in place.</text>
+
+  <rect x="36" y="108" width="310" height="398" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <rect x="386" y="108" width="310" height="398" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <rect x="736" y="108" width="308" height="398" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+
+  <text x="62" y="142" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">1. Delete key 5</text>
+  <text x="412" y="142" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">2. Copy successor value</text>
+  <text x="762" y="142" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">3. Delete duplicate</text>
+
+  <line x1="192" y1="202" x2="120" y2="282" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="192" y1="202" x2="264" y2="282" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="120" y1="282" x2="88" y2="354" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="120" y1="282" x2="152" y2="354" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="264" y1="282" x2="232" y2="354" stroke="#d97706" stroke-width="4"/>
+  <line x1="264" y1="282" x2="296" y2="354" stroke="#94a3b8" stroke-width="2"/>
+  <circle cx="192" cy="202" r="28" fill="#fee2e2" stroke="#dc2626" stroke-width="4"/><text x="192" y="208" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#0f172a">5</text>
+  <circle cx="120" cy="282" r="25" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/><text x="120" y="288" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">3</text>
+  <circle cx="264" cy="282" r="25" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="264" y="288" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">8</text>
+  <circle cx="88" cy="354" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="88" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">2</text>
+  <circle cx="152" cy="354" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="152" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">4</text>
+  <circle cx="232" cy="354" r="22" fill="#ffedd5" stroke="#d97706" stroke-width="3"/><text x="232" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">6</text>
+  <circle cx="296" cy="354" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="296" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">9</text>
+  <text x="80" y="432" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">successor is 6</text>
+
+  <line x1="542" y1="202" x2="470" y2="282" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="542" y1="202" x2="614" y2="282" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="470" y1="282" x2="438" y2="354" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="470" y1="282" x2="502" y2="354" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="614" y1="282" x2="582" y2="354" stroke="#dc2626" stroke-width="4"/>
+  <line x1="614" y1="282" x2="646" y2="354" stroke="#94a3b8" stroke-width="2"/>
+  <circle cx="542" cy="202" r="31" fill="#ffedd5" stroke="#d97706" stroke-width="4"/><text x="542" y="199" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#0f172a">5 to</text><text x="542" y="214" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">6</text>
+  <circle cx="470" cy="282" r="25" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/><text x="470" y="288" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">3</text>
+  <circle cx="614" cy="282" r="25" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="614" y="288" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">8</text>
+  <circle cx="438" cy="354" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="438" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">2</text>
+  <circle cx="502" cy="354" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="502" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">4</text>
+  <circle cx="582" cy="354" r="22" fill="#fee2e2" stroke="#dc2626" stroke-width="3"/><text x="582" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">6</text>
+  <circle cx="646" cy="354" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="646" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">9</text>
+  <text x="426" y="432" font-family="SFMono-Regular,Consolas,Liberation Mono,monospace" font-size="13" fill="#1f2937">root.Val = successor.Val</text>
+
+  <line x1="892" y1="202" x2="820" y2="282" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="892" y1="202" x2="964" y2="282" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="820" y1="282" x2="788" y2="354" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="820" y1="282" x2="852" y2="354" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="964" y1="282" x2="964" y2="354" stroke="#94a3b8" stroke-width="2"/>
+  <circle cx="892" cy="202" r="28" fill="#ffedd5" stroke="#d97706" stroke-width="4"/><text x="892" y="208" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#0f172a">6</text>
+  <circle cx="820" cy="282" r="25" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/><text x="820" y="288" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">3</text>
+  <circle cx="964" cy="282" r="25" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="964" y="288" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">8</text>
+  <circle cx="788" cy="354" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="788" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">2</text>
+  <circle cx="852" cy="354" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="852" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">4</text>
+  <circle cx="964" cy="354" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="964" y="360" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">9</text>
+  <text x="780" y="432" font-family="SFMono-Regular,Consolas,Liberation Mono,monospace" font-size="13" fill="#1f2937">root.Right = deleteNode(root.Right, 6)</text>
+
+  <rect x="36" y="540" width="1008" height="74" rx="14" fill="#fefce8" stroke="#fde68a"/>
+  <text x="62" y="568" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">The old value 5 is the value being deleted. The copied value is 6 because 6 is the inorder successor.</text>
+  <text x="62" y="592" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">After copying, the duplicate 6 is removed from the right subtree, and this function returns the current root.</text>
+</svg>

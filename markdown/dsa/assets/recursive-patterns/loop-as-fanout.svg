@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="460" viewBox="0 0 960 460" role="img" aria-labelledby="title desc">
+  <title id="title">Loop body fans out across siblings while recursion descends</title>
+  <desc id="desc">A single recursive frame iterates over its children left to right; each iteration descends into a subtree and returns before the next iteration begins.</desc>
+  <defs>
+    <marker id="far" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3b7dbd"/>
+    </marker>
+    <marker id="fau" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c47b24"/>
+    </marker>
+    <marker id="fhoriz" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .frame{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8;rx:12}
+      .child{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.6;rx:10}
+      .leaf{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:8}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:13px}
+      .tag{font-size:12px;font-weight:700;fill:#3b5b7d}
+      .tagOrange{font-size:12px;font-weight:700;fill:#c47b24}
+      .num{font-size:14px;font-weight:720}
+      .step{font-size:13px;font-weight:720;fill:#3b5b7d}
+      .down{stroke:#3b7dbd;stroke-width:2;fill:none;marker-end:url(#far)}
+      .up{stroke:#c47b24;stroke-width:2;fill:none;marker-end:url(#fau)}
+      .horiz{stroke:#3b5b7d;stroke-width:1.6;fill:none;marker-end:url(#fhoriz);stroke-dasharray:4 4}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="460"/>
+
+  <rect class="panel" x="30" y="30" width="900" height="400"/>
+  <text class="txt label" x="60" y="62">dfs(state) — loop iterates over candidates; each call descends and returns</text>
+  <text class="txt small muted" x="60" y="82">Down arrows: enter child's subtree.   Up arrows: return value.   Dashed: loop advances to next sibling.</text>
+
+  <!-- Parent frame -->
+  <rect class="frame" x="320" y="110" width="320" height="60"/>
+  <text class="txt tagOrange" x="340" y="138">parent frame: dfs(state)</text>
+  <text class="txt small muted" x="340" y="156">for choice in [a, b, c]: r = dfs(child); use(r)</text>
+
+  <!-- Children -->
+  <rect class="child" x="100" y="220" width="180" height="56"/>
+  <text class="txt tag" x="120" y="244">dfs(a)</text>
+  <text class="txt small muted" x="120" y="262">subtree under a</text>
+
+  <rect class="child" x="390" y="220" width="180" height="56"/>
+  <text class="txt tag" x="410" y="244">dfs(b)</text>
+  <text class="txt small muted" x="410" y="262">subtree under b</text>
+
+  <rect class="child" x="680" y="220" width="180" height="56"/>
+  <text class="txt tag" x="700" y="244">dfs(c)</text>
+  <text class="txt small muted" x="700" y="262">subtree under c</text>
+
+  <!-- Grandchild placeholders -->
+  <rect class="leaf" x="110" y="320" width="70" height="36"/><text class="txt num" x="130" y="343">leaf</text>
+  <rect class="leaf" x="200" y="320" width="70" height="36"/><text class="txt num" x="220" y="343">leaf</text>
+  <rect class="leaf" x="400" y="320" width="70" height="36"/><text class="txt num" x="420" y="343">leaf</text>
+  <rect class="leaf" x="490" y="320" width="70" height="36"/><text class="txt num" x="510" y="343">leaf</text>
+  <rect class="leaf" x="690" y="320" width="70" height="36"/><text class="txt num" x="710" y="343">leaf</text>
+  <rect class="leaf" x="780" y="320" width="70" height="36"/><text class="txt num" x="800" y="343">leaf</text>
+
+  <!-- Numbered traversal order: down a, up, down b, up, down c, up -->
+  <path class="down"  d="M380 172 L 200 218"/>
+  <text class="step" x="270" y="190">① down</text>
+  <path class="up"    d="M210 218 L 390 172"/>
+  <text class="step" x="270" y="208">② up: r_a</text>
+
+  <path class="down"  d="M480 172 L 480 218"/>
+  <text class="step" x="490" y="195">③ down</text>
+  <path class="up"    d="M495 218 L 495 172"/>
+  <text class="step" x="500" y="210">④ up: r_b</text>
+
+  <path class="down"  d="M580 172 L 760 218"/>
+  <text class="step" x="610" y="190">⑤ down</text>
+  <path class="up"    d="M755 218 L 575 172"/>
+  <text class="step" x="660" y="210">⑥ up: r_c</text>
+
+  <!-- Horizontal dashed lines between children: loop advances -->
+  <path class="horiz" d="M280 248 L 388 248"/>
+  <path class="horiz" d="M570 248 L 678 248"/>
+  <text class="txt small muted" x="290" y="240">loop → next iter</text>
+  <text class="txt small muted" x="580" y="240">loop → next iter</text>
+
+  <!-- Annotations -->
+  <text class="txt small" x="60" y="395">Vertical axis = recursion (descend, run subtree, return).</text>
+  <text class="txt small" x="60" y="413">Horizontal axis = loop (siblings under the same parent).</text>
+  <text class="txt small muted" x="540" y="395">When dfs(a) returns r_a, the parent frame's locals are intact;</text>
+  <text class="txt small muted" x="540" y="413">use(r_a) runs, then the loop moves on to b. Same for c.</text>
+</svg>

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" role="img" aria-labelledby="title desc">
+  <title id="title">Histogram rectangle boundaries</title>
+  <desc id="desc">A popped bar uses the new index as the right smaller boundary and the new stack top as the left smaller boundary.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#475866"/>
+    </marker>
+    <style>
+      .bg { fill: #fbfaf7; }
+      .axis { stroke: #9a958c; stroke-width: 1.4; }
+      .bar { fill: #e8edf2; stroke: #7e96ac; stroke-width: 1.4; }
+      .short { fill: #f7e6d0; stroke: #b56f23; stroke-width: 1.8; }
+      .floor { fill: #d9ebff; stroke: #2f73b7; stroke-width: 1.8; }
+      .rect { fill: #6aa9e6; opacity: 0.18; stroke: #2f73b7; stroke-width: 2; }
+      .txt { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #27313b; }
+      .title { font-size: 18px; font-weight: 720; }
+      .small { font-size: 13px; fill: #66717d; }
+      .num { font-size: 14px; font-weight: 650; }
+      .arrow { stroke: #475866; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .guide { stroke: #9fb4c7; stroke-width: 1.5; stroke-dasharray: 6 6; }
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="420"/>
+  <text class="txt title" x="70" y="54">Largest Rectangle: when height 5 is popped</text>
+  <text class="txt small" x="70" y="80">left = previous smaller index, right = current smaller index, width = right - left - 1</text>
+
+  <line class="axis" x1="90" y1="338" x2="760" y2="338"/>
+  <line class="axis" x1="90" y1="110" x2="90" y2="338"/>
+
+  <rect class="bar" x="126" y="266" width="62" height="72"/>
+  <rect class="short" x="210" y="302" width="62" height="36"/>
+  <rect class="floor" x="294" y="158" width="62" height="180"/>
+  <rect class="bar" x="378" y="122" width="62" height="216"/>
+  <rect class="short" x="462" y="266" width="62" height="72"/>
+  <rect class="bar" x="546" y="230" width="62" height="108"/>
+
+  <rect class="rect" x="294" y="158" width="146" height="180"/>
+  <line class="guide" x1="272" y1="110" x2="272" y2="342"/>
+  <line class="guide" x1="462" y1="110" x2="462" y2="342"/>
+
+  <text class="txt num" x="151" y="359">0</text>
+  <text class="txt num" x="235" y="359">1</text>
+  <text class="txt num" x="319" y="359">2</text>
+  <text class="txt num" x="403" y="359">3</text>
+  <text class="txt num" x="487" y="359">4</text>
+  <text class="txt num" x="571" y="359">5</text>
+
+  <text class="txt num" x="148" y="258">2</text>
+  <text class="txt num" x="232" y="294">1</text>
+  <text class="txt num" x="316" y="150">5</text>
+  <text class="txt num" x="400" y="114">6</text>
+  <text class="txt num" x="484" y="258">2</text>
+  <text class="txt num" x="568" y="222">3</text>
+
+  <path class="arrow" d="M 330 102 C 310 98, 286 100, 272 119"/>
+  <text class="txt small" x="206" y="103">left smaller = 1</text>
+  <path class="arrow" d="M 492 102 C 476 100, 464 103, 462 124"/>
+  <text class="txt small" x="500" y="103">right smaller = 4</text>
+
+  <text class="txt title" x="660" y="174">area = 5 x 2 = 10</text>
+  <text class="txt small" x="660" y="202">The popped bar is the floor.</text>
+  <text class="txt small" x="660" y="224">All bars between left and right</text>
+  <text class="txt small" x="660" y="246">are at least height 5.</text>
+</svg>

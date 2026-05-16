@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 540" font-family="monospace, sans-serif">
+  <rect width="900" height="540" fill="#f8fafc" rx="12"/>
+  <text x="450" y="32" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Get(A) — unlink &amp; insert-after-head (4 pointer writes, O(1))</text>
+
+  <!-- ── State 0: before ── -->
+  <text x="40" y="78" fill="#475569" font-size="12" font-weight="bold">① Before — A is in the middle of the list</text>
+  <g font-size="11" fill="#0f172a">
+    <rect x="50" y="92" width="80" height="42" fill="#e0e7ff" stroke="#4338ca"/><text x="90" y="118" text-anchor="middle" font-weight="bold">HEAD</text>
+    <rect x="170" y="92" width="80" height="42" fill="#fef3c7" stroke="#d97706"/><text x="210" y="118" text-anchor="middle" font-weight="bold">B</text>
+    <rect x="290" y="92" width="80" height="42" fill="#fee2e2" stroke="#dc2626" stroke-width="2.4"/><text x="330" y="118" text-anchor="middle" font-weight="bold">A</text>
+    <rect x="410" y="92" width="80" height="42" fill="#fef3c7" stroke="#d97706"/><text x="450" y="118" text-anchor="middle" font-weight="bold">C</text>
+    <rect x="530" y="92" width="80" height="42" fill="#fef3c7" stroke="#d97706"/><text x="570" y="118" text-anchor="middle" font-weight="bold">D</text>
+    <rect x="650" y="92" width="80" height="42" fill="#e0e7ff" stroke="#4338ca"/><text x="690" y="118" text-anchor="middle" font-weight="bold">TAIL</text>
+  </g>
+  <g stroke="#475569" stroke-width="1.5" fill="none">
+    <line x1="130" y1="113" x2="168" y2="113"/><polygon points="168,109 168,117 174,113" fill="#475569"/>
+    <line x1="250" y1="113" x2="288" y2="113"/><polygon points="288,109 288,117 294,113" fill="#475569"/>
+    <line x1="370" y1="113" x2="408" y2="113"/><polygon points="408,109 408,117 414,113" fill="#475569"/>
+    <line x1="490" y1="113" x2="528" y2="113"/><polygon points="528,109 528,117 534,113" fill="#475569"/>
+    <line x1="610" y1="113" x2="648" y2="113"/><polygon points="648,109 648,117 654,113" fill="#475569"/>
+  </g>
+
+  <!-- ── State 1: unlink ── -->
+  <text x="40" y="180" fill="#475569" font-size="12" font-weight="bold">② Unlink A — splice B↔C (writes A.prev.next = A.next, A.next.prev = A.prev)</text>
+  <g font-size="11" fill="#0f172a">
+    <rect x="50" y="194" width="80" height="42" fill="#e0e7ff" stroke="#4338ca"/><text x="90" y="220" text-anchor="middle" font-weight="bold">HEAD</text>
+    <rect x="170" y="194" width="80" height="42" fill="#fef3c7" stroke="#d97706"/><text x="210" y="220" text-anchor="middle" font-weight="bold">B</text>
+    <rect x="290" y="194" width="80" height="42" fill="#fee2e2" stroke="#dc2626" stroke-dasharray="4 3"/><text x="330" y="220" text-anchor="middle" font-weight="bold" opacity="0.55">A (detached)</text>
+    <rect x="410" y="194" width="80" height="42" fill="#fef3c7" stroke="#d97706"/><text x="450" y="220" text-anchor="middle" font-weight="bold">C</text>
+    <rect x="530" y="194" width="80" height="42" fill="#fef3c7" stroke="#d97706"/><text x="570" y="220" text-anchor="middle" font-weight="bold">D</text>
+    <rect x="650" y="194" width="80" height="42" fill="#e0e7ff" stroke="#4338ca"/><text x="690" y="220" text-anchor="middle" font-weight="bold">TAIL</text>
+  </g>
+  <g stroke="#475569" stroke-width="1.5" fill="none">
+    <line x1="130" y1="215" x2="168" y2="215"/><polygon points="168,211 168,219 174,215" fill="#475569"/>
+    <path d="M 250 215 Q 330 250 410 215" stroke="#16a34a" stroke-width="2.2"/>
+    <polygon points="406,213 416,215 408,221" fill="#16a34a"/>
+    <line x1="490" y1="215" x2="528" y2="215"/><polygon points="528,211 528,217 534,215" fill="#475569"/>
+    <line x1="610" y1="215" x2="648" y2="215"/><polygon points="648,211 648,217 654,215" fill="#475569"/>
+  </g>
+  <text x="335" y="262" text-anchor="middle" fill="#16a34a" font-size="10" font-style="italic">A leaves the chain; B and C close the gap</text>
+
+  <!-- ── State 2: insert after head ── -->
+  <text x="40" y="298" fill="#475569" font-size="12" font-weight="bold">③ Insert A after HEAD — 4 pointer writes total</text>
+  <g font-size="11" fill="#0f172a">
+    <rect x="50" y="312" width="80" height="42" fill="#e0e7ff" stroke="#4338ca"/><text x="90" y="338" text-anchor="middle" font-weight="bold">HEAD</text>
+    <rect x="170" y="312" width="80" height="42" fill="#dcfce7" stroke="#16a34a" stroke-width="2.4"/><text x="210" y="338" text-anchor="middle" font-weight="bold">A (MRU)</text>
+    <rect x="290" y="312" width="80" height="42" fill="#fef3c7" stroke="#d97706"/><text x="330" y="338" text-anchor="middle" font-weight="bold">B</text>
+    <rect x="410" y="312" width="80" height="42" fill="#fef3c7" stroke="#d97706"/><text x="450" y="338" text-anchor="middle" font-weight="bold">C</text>
+    <rect x="530" y="312" width="80" height="42" fill="#fef3c7" stroke="#d97706"/><text x="570" y="338" text-anchor="middle" font-weight="bold">D</text>
+    <rect x="650" y="312" width="80" height="42" fill="#e0e7ff" stroke="#4338ca"/><text x="690" y="338" text-anchor="middle" font-weight="bold">TAIL</text>
+  </g>
+  <g stroke="#475569" stroke-width="1.5" fill="none">
+    <line x1="130" y1="333" x2="168" y2="333"/><polygon points="168,329 168,337 174,333" fill="#475569"/>
+    <line x1="250" y1="333" x2="288" y2="333"/><polygon points="288,329 288,337 294,333" fill="#475569"/>
+    <line x1="370" y1="333" x2="408" y2="333"/><polygon points="408,329 408,337 414,333" fill="#475569"/>
+    <line x1="490" y1="333" x2="528" y2="333"/><polygon points="528,329 528,337 534,333" fill="#475569"/>
+    <line x1="610" y1="333" x2="648" y2="333"/><polygon points="648,329 648,337 654,333" fill="#475569"/>
+  </g>
+
+  <!-- ── Code block ── -->
+  <rect x="40" y="380" width="820" height="140" fill="#0f172a" rx="8"/>
+  <text x="55" y="402" fill="#cbd5e1" font-size="11" font-weight="bold">func (p *lruPolicy) OnAccess(e *Entry) {  // called by Get/Put on a hit</text>
+  <text x="55" y="420" fill="#94a3b8" font-size="11">    p.unlink(e)                          // 2 writes: e.prev.next, e.next.prev</text>
+  <text x="55" y="438" fill="#94a3b8" font-size="11">    p.insertAfterHead(e)                 // 4 writes: e.prev, e.next, head.next, head.next.prev</text>
+  <text x="55" y="456" fill="#cbd5e1" font-size="11" font-weight="bold">}</text>
+  <text x="55" y="486" fill="#fbbf24" font-size="11.5">// Total: 6 pointer writes, zero allocations, zero traversal — O(1) hard guarantee.</text>
+  <text x="55" y="506" fill="#fbbf24" font-size="11.5">// Sentinels mean unlink and insertAfterHead never branch on nil.</text>
+</svg>

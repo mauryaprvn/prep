@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
+  <title id="title">Multi-source BFS contagion</title>
+  <desc id="desc">All sources are seeded into the queue at distance 0; one BFS produces nearest-source distance for every cell.</desc>
+  <defs>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .cell{fill:#fff;stroke:#cdc7b8;stroke-width:1}
+      .src{fill:#fff1dc;stroke:#c47b24;stroke-width:1.6}
+      .l1{fill:#fdebd0;stroke:#c47b24;stroke-width:1}
+      .l2{fill:#fdd9b3;stroke:#c47b24;stroke-width:1}
+      .l3{fill:#fbc88f;stroke:#c47b24;stroke-width:1}
+      .l4{fill:#f6b070;stroke:#c47b24;stroke-width:1}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:13px}
+      .num{font-size:13px;font-weight:680}
+      .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;fill:#27313b}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="380"/>
+
+  <text class="txt label" x="42" y="34">2 sources seeded at distance 0; cells colored by distance to nearest source</text>
+
+  <rect class="panel" x="42" y="54" width="420" height="306"/>
+  <g transform="translate(72,82)">
+    <!-- 6x6 grid; sources at (0,0) and (5,5); distance = max-distance manhattan-ish -->
+    <!-- helper layout 50px squares -->
+    <g>
+    <!-- row 0 -->
+    <rect class="src" x="0" y="0" width="50" height="50"/><text class="num" x="22" y="30">0</text>
+    <rect class="l1" x="50" y="0" width="50" height="50"/><text class="num" x="72" y="30">1</text>
+    <rect class="l2" x="100" y="0" width="50" height="50"/><text class="num" x="122" y="30">2</text>
+    <rect class="l3" x="150" y="0" width="50" height="50"/><text class="num" x="172" y="30">3</text>
+    <rect class="l3" x="200" y="0" width="50" height="50"/><text class="num" x="222" y="30">3</text>
+    <rect class="l2" x="250" y="0" width="50" height="50"/><text class="num" x="272" y="30">2</text>
+    <!-- row 1 -->
+    <rect class="l1" x="0" y="50" width="50" height="50"/><text class="num" x="22" y="80">1</text>
+    <rect class="l2" x="50" y="50" width="50" height="50"/><text class="num" x="72" y="80">2</text>
+    <rect class="l3" x="100" y="50" width="50" height="50"/><text class="num" x="122" y="80">3</text>
+    <rect class="l4" x="150" y="50" width="50" height="50"/><text class="num" x="172" y="80">4</text>
+    <rect class="l3" x="200" y="50" width="50" height="50"/><text class="num" x="222" y="80">3</text>
+    <rect class="l2" x="250" y="50" width="50" height="50"/><text class="num" x="272" y="80">2</text>
+    <!-- row 2 -->
+    <rect class="l2" x="0" y="100" width="50" height="50"/><text class="num" x="22" y="130">2</text>
+    <rect class="l3" x="50" y="100" width="50" height="50"/><text class="num" x="72" y="130">3</text>
+    <rect class="l4" x="100" y="100" width="50" height="50"/><text class="num" x="122" y="130">4</text>
+    <rect class="l3" x="150" y="100" width="50" height="50"/><text class="num" x="172" y="130">3</text>
+    <rect class="l2" x="200" y="100" width="50" height="50"/><text class="num" x="222" y="130">2</text>
+    <rect class="l1" x="250" y="100" width="50" height="50"/><text class="num" x="272" y="130">1</text>
+    <!-- row 3 -->
+    <rect class="l3" x="0" y="150" width="50" height="50"/><text class="num" x="22" y="180">3</text>
+    <rect class="l4" x="50" y="150" width="50" height="50"/><text class="num" x="72" y="180">4</text>
+    <rect class="l3" x="100" y="150" width="50" height="50"/><text class="num" x="122" y="180">3</text>
+    <rect class="l2" x="150" y="150" width="50" height="50"/><text class="num" x="172" y="180">2</text>
+    <rect class="l1" x="200" y="150" width="50" height="50"/><text class="num" x="222" y="180">1</text>
+    <rect class="src" x="250" y="150" width="50" height="50"/><text class="num" x="272" y="180">0</text>
+    </g>
+  </g>
+
+  <rect class="panel" x="482" y="54" width="454" height="306"/>
+  <text class="txt label" x="500" y="84">why one BFS, not two</text>
+  <text class="txt small muted" x="500" y="114">queue := all sources, each at d=0</text>
+  <text class="txt small muted" x="500" y="134">layer k of BFS = cells at distance k</text>
+  <text class="txt small muted" x="500" y="154">  from the SET of sources.</text>
+  <text class="txt small muted" x="500" y="184">Useful when problem says</text>
+  <text class="mono" x="500" y="206">"for each cell, distance to nearest X"</text>
+  <text class="txt small muted" x="500" y="234">Examples:</text>
+  <text class="mono" x="500" y="256">LC 994 Rotting Oranges     sources = rotten</text>
+  <text class="mono" x="500" y="276">LC 542 01 Matrix          sources = 0s</text>
+  <text class="mono" x="500" y="296">LC 286 Walls and Gates    sources = gates</text>
+  <text class="mono" x="500" y="316">LC 1162 Far From Land     sources = land</text>
+  <text class="txt small muted" x="500" y="346">all the same algorithm — only the seed set changes</text>
+</svg>

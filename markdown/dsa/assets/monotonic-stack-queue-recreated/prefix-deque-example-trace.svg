@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500" role="img" aria-labelledby="title desc">
+  <title id="title">Prefix sum deque trace</title>
+  <desc id="desc">A concrete trace for nums equals [2, -1, 2, 1] and K equals 3, showing prefix sums and deque entries as index-prefix pairs.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#425466"/>
+    </marker>
+    <style>
+      .bg { fill: #fbfaf7; }
+      .panel { fill: #fff; stroke: #d8d3c7; stroke-width: 1.3; rx: 16; }
+      .cell { fill: #edf1f5; stroke: #8097ac; stroke-width: 1.3; rx: 8; }
+      .front { fill: #d9ebff; stroke: #2f73b7; stroke-width: 1.8; rx: 8; }
+      .drop { fill: #fff1dc; stroke: #c47b24; stroke-width: 1.8; rx: 8; }
+      .valid { fill: #dff0e8; stroke: #318060; stroke-width: 1.8; rx: 8; }
+      .new { fill: #eef7df; stroke: #6b8f1a; stroke-width: 1.8; rx: 8; }
+      .txt { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #27313b; }
+      .title { font-size: 18px; font-weight: 720; }
+      .label { font-size: 15px; font-weight: 700; }
+      .small { font-size: 13px; fill: #66717d; }
+      .mono { font-size: 13px; font-weight: 680; }
+      .num { font-size: 17px; font-weight: 720; }
+      .arrow { stroke: #425466; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="500"/>
+  <text class="txt title" x="54" y="50">Prefix deque trace: nums = [2, -1, 2, 1], K = 3</text>
+  <text class="txt small" x="54" y="76">Deque entries are (prefix index, prefix value), ordered by increasing prefix value.</text>
+
+  <rect class="panel" x="54" y="104" width="852" height="104"/>
+  <text class="txt label" x="82" y="134">Prefix array</text>
+  <text class="txt small" x="82" y="158">P[0]=0, P[1]=2, P[2]=1, P[3]=3, P[4]=4</text>
+  <rect class="cell" x="270" y="144" width="70" height="42"/><text class="txt mono" x="292" y="169">0:0</text>
+  <rect class="cell" x="352" y="144" width="70" height="42"/><text class="txt mono" x="374" y="169">1:2</text>
+  <rect class="cell" x="434" y="144" width="70" height="42"/><text class="txt mono" x="456" y="169">2:1</text>
+  <rect class="cell" x="516" y="144" width="70" height="42"/><text class="txt mono" x="538" y="169">3:3</text>
+  <rect class="cell" x="598" y="144" width="70" height="42"/><text class="txt mono" x="620" y="169">4:4</text>
+
+  <rect class="panel" x="54" y="238" width="262" height="192"/>
+  <text class="txt label" x="82" y="270">i = 2, P = 1</text>
+  <text class="txt small" x="82" y="292">new start dominates older larger prefix</text>
+  <rect class="front" x="88" y="322" width="78" height="38"/><text class="txt mono" x="107" y="346">(0,0)</text>
+  <rect class="drop" x="178" y="322" width="78" height="38"/><text class="txt mono" x="197" y="346">(1,2)</text>
+  <path class="arrow" d="M 218 370 L 218 360"/>
+  <text class="txt small" x="82" y="394">pop back because 2 &gt;= 1</text>
+  <text class="txt small" x="82" y="414">after push: [(0,0), (2,1)]</text>
+
+  <rect class="panel" x="350" y="238" width="262" height="192"/>
+  <text class="txt label" x="378" y="270">i = 3, P = 3</text>
+  <text class="txt small" x="378" y="292">front gives first valid subarray</text>
+  <rect class="valid" x="384" y="322" width="78" height="38"/><text class="txt mono" x="403" y="346">(0,0)</text>
+  <rect class="front" x="474" y="322" width="78" height="38"/><text class="txt mono" x="493" y="346">(2,1)</text>
+  <text class="txt small" x="378" y="394">3 - 0 &gt;= 3, length = 3</text>
+  <text class="txt small" x="378" y="414">pop front 0; push (3,3)</text>
+
+  <rect class="panel" x="646" y="238" width="260" height="192"/>
+  <text class="txt label" x="674" y="270">i = 4, P = 4</text>
+  <text class="txt small" x="674" y="292">a shorter valid subarray appears</text>
+  <rect class="valid" x="680" y="322" width="78" height="38"/><text class="txt mono" x="699" y="346">(2,1)</text>
+  <rect class="front" x="770" y="322" width="78" height="38"/><text class="txt mono" x="789" y="346">(3,3)</text>
+  <text class="txt small" x="674" y="394">4 - 1 &gt;= 3, length = 2</text>
+  <text class="txt small" x="674" y="414">best = 2 for subarray [2,4)</text>
+
+  <text class="txt small" x="54" y="462">Back pop maintains increasing prefix sums. Front pop records a valid subarray; it is not fixed-window expiry.</text>
+</svg>

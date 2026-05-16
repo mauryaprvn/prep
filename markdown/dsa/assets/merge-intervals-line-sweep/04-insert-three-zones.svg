@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="210" viewBox="0 0 720 210" role="img" aria-labelledby="title desc">
+  <title id="title">Insert interval three zones</title>
+  <desc id="desc">A sorted disjoint list can be split into left intervals, overlapping intervals absorbed into the new interval, and right intervals.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}
+    .left{fill:#e2e8f0;stroke:#64748b;rx:6}.mid{fill:#dbeafe;stroke:#2563eb;stroke-width:2;rx:6}.new{fill:#ede9fe;stroke:#7c3aed;stroke-width:2;rx:6}.right{fill:#dcfce7;stroke:#16a34a;rx:6}
+    .axis{stroke:#64748b;stroke-width:2}.brace{stroke:#0f172a;stroke-width:1.8;fill:none}
+  </style></defs>
+  <text x="28" y="30" class="t">Insert one interval: split the already-clean list into three zones</text>
+  <g transform="translate(50 78)">
+    <line class="axis" x1="0" y1="52" x2="610" y2="52"/>
+    <rect class="left" x="26" y="38" width="78" height="28"/><text x="44" y="57" class="s">[1,2]</text>
+    <rect class="mid" x="158" y="38" width="92" height="28"/><text x="178" y="57" class="s">[4,6]</text>
+    <rect class="mid" x="278" y="38" width="92" height="28"/><text x="298" y="57" class="s">[7,9]</text>
+    <rect class="right" x="464" y="38" width="96" height="28"/><text x="486" y="57" class="s">[13,15]</text>
+    <rect class="new" x="210" y="0" width="178" height="28"/><text x="244" y="19" class="s">new [5,10]</text>
+    <path class="brace" d="M26 88 V104 H104 V88"/><text x="44" y="124" class="s">copy left</text>
+    <path class="brace" d="M158 88 V104 H370 V88"/><text x="210" y="124" class="s">absorb and grow new</text>
+    <path class="brace" d="M464 88 V104 H560 V88"/><text x="480" y="124" class="s">copy right</text>
+  </g>
+</svg>

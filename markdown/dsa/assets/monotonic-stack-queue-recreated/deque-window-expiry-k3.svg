@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="430" viewBox="0 0 960 430" role="img" aria-labelledby="title desc">
+  <title id="title">Monotonic deque expiry example for sliding window maximum</title>
+  <desc id="desc">For k equals 3, index 1 expires when i equals 4; then the new value removes smaller tail candidates.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#475866"/>
+    </marker>
+    <style>
+      .bg { fill: #fbfaf7; }
+      .card { fill: #fff; stroke: #d8d3c7; stroke-width: 1.3; rx: 16; }
+      .cell { fill: #edf1f5; stroke: #8fa4b8; stroke-width: 1.2; rx: 8; }
+      .win { fill: #dff0e8; stroke: #318060; stroke-width: 1.7; rx: 8; }
+      .max { fill: #d9ebff; stroke: #2f73b7; stroke-width: 1.8; rx: 8; }
+      .expired { fill: #f4e7e2; stroke: #b4543c; stroke-width: 1.8; rx: 8; }
+      .drop { fill: #fff1dc; stroke: #c47b24; stroke-width: 1.7; rx: 8; }
+      .new { fill: #d9ebff; stroke: #2f73b7; stroke-width: 1.8; rx: 8; }
+      .txt { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #27313b; }
+      .title { font-size: 18px; font-weight: 720; }
+      .label { font-size: 14px; font-weight: 700; }
+      .small { font-size: 13px; fill: #66717d; }
+      .num { font-size: 18px; font-weight: 720; }
+      .mono { font-size: 13px; font-weight: 680; }
+      .arrow { stroke: #475866; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="430"/>
+  <text class="txt title" x="54" y="52">Sliding window max: remove expired front, then dominated tail</text>
+  <text class="txt small" x="54" y="78">Example a = [1, 3, -1, -3, 5], k = 3. At i = 4, valid indexes are [2, 3, 4].</text>
+
+  <rect class="card" x="54" y="108" width="852" height="112"/>
+  <text class="txt label" x="82" y="140">Array state at i = 4</text>
+  <rect class="cell" x="104" y="166" width="58" height="36"/><text class="txt num" x="128" y="190">1</text>
+  <rect class="expired" x="176" y="166" width="58" height="36"/><text class="txt num" x="200" y="190">3</text>
+  <rect class="win" x="248" y="166" width="58" height="36"/><text class="txt num" x="266" y="190">-1</text>
+  <rect class="win" x="320" y="166" width="58" height="36"/><text class="txt num" x="338" y="190">-3</text>
+  <rect class="new" x="392" y="166" width="58" height="36"/><text class="txt num" x="416" y="190">5</text>
+  <text class="txt small" x="124" y="210">0</text>
+  <text class="txt small" x="196" y="210">1</text>
+  <text class="txt small" x="268" y="210">2</text>
+  <text class="txt small" x="340" y="210">3</text>
+  <text class="txt small" x="412" y="210">4</text>
+  <text class="txt small" x="520" y="176">window starts at i-k+1 = 2</text>
+  <text class="txt small" x="520" y="196">index 1 is expired because 1 &lt; 2</text>
+
+  <rect class="card" x="54" y="248" width="260" height="132"/>
+  <text class="txt label" x="82" y="280">Before reading i = 4</text>
+  <text class="txt small" x="82" y="302">deque front -> back</text>
+  <rect class="expired" x="92" y="326" width="56" height="36"/><text class="txt mono" x="105" y="349">(1,3)</text>
+  <rect class="cell" x="160" y="326" width="62" height="36"/><text class="txt mono" x="172" y="349">(2,-1)</text>
+  <rect class="cell" x="234" y="326" width="62" height="36"/><text class="txt mono" x="246" y="349">(3,-3)</text>
+  <text class="txt small" x="92" y="396">front expires: dq[0] &lt;= i-k</text>
+
+  <path class="arrow" d="M 326 314 L 408 314"/>
+
+  <rect class="card" x="420" y="248" width="210" height="132"/>
+  <text class="txt label" x="448" y="280">After expiry</text>
+  <rect class="drop" x="458" y="326" width="62" height="36"/><text class="txt mono" x="470" y="349">(2,-1)</text>
+  <rect class="drop" x="532" y="326" width="62" height="36"/><text class="txt mono" x="544" y="349">(3,-3)</text>
+  <text class="txt small" x="448" y="396">then 5 removes smaller tail entries</text>
+
+  <path class="arrow" d="M 642 314 L 724 314"/>
+
+  <rect class="card" x="736" y="248" width="170" height="132"/>
+  <text class="txt label" x="764" y="280">After push</text>
+  <rect class="max" x="786" y="326" width="62" height="36"/><text class="txt mono" x="799" y="349">(4,5)</text>
+  <text class="txt small" x="764" y="396">front is current max</text>
+</svg>

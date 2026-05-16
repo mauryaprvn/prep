@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" font-family="'Courier New', Courier, monospace">
+  <rect width="720" height="300" fill="#fafafa" rx="8"/>
+
+  <text x="360" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#1a202c">K-Way Merge: One Cursor per Stream</text>
+  <text x="360" y="40" text-anchor="middle" font-size="10" fill="#718096">Each heap entry = (value, list_idx, elem_idx). Extract min → advance that list's cursor.</text>
+
+  <!-- Three sorted lists on left side -->
+  <!-- List labels -->
+  <text x="16" y="75" font-size="11" fill="#1a202c" font-weight="bold">Lists</text>
+
+  <!-- List 0: [1, 4, 7] -->
+  <text x="16" y="110" font-size="10" fill="#64748b">L0:</text>
+  <rect x="42"  y="95" width="36" height="28" fill="#bfdbfe" rx="3" stroke="#3b82f6" stroke-width="2"/>
+  <text x="60"  y="114" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e40af">1</text>
+  <rect x="80"  y="95" width="36" height="28" fill="#f1f5f9" rx="3" stroke="#94a3b8" stroke-width="1"/>
+  <text x="98"  y="114" text-anchor="middle" font-size="13" fill="#64748b">4</text>
+  <rect x="118" y="95" width="36" height="28" fill="#f1f5f9" rx="3" stroke="#94a3b8" stroke-width="1"/>
+  <text x="136" y="114" text-anchor="middle" font-size="13" fill="#64748b">7</text>
+
+  <!-- List 1: [2, 5, 8] -->
+  <text x="16" y="160" font-size="10" fill="#64748b">L1:</text>
+  <rect x="42"  y="145" width="36" height="28" fill="#d1fae5" rx="3" stroke="#059669" stroke-width="2"/>
+  <text x="60"  y="164" text-anchor="middle" font-size="14" font-weight="bold" fill="#064e3b">2</text>
+  <rect x="80"  y="145" width="36" height="28" fill="#f1f5f9" rx="3" stroke="#94a3b8" stroke-width="1"/>
+  <text x="98"  y="164" text-anchor="middle" font-size="13" fill="#64748b">5</text>
+  <rect x="118" y="145" width="36" height="28" fill="#f1f5f9" rx="3" stroke="#94a3b8" stroke-width="1"/>
+  <text x="136" y="164" text-anchor="middle" font-size="13" fill="#64748b">8</text>
+
+  <!-- List 2: [3, 6, 9] -->
+  <text x="16" y="210" font-size="10" fill="#64748b">L2:</text>
+  <rect x="42"  y="195" width="36" height="28" fill="#fce7f3" rx="3" stroke="#ec4899" stroke-width="2"/>
+  <text x="60"  y="214" text-anchor="middle" font-size="14" font-weight="bold" fill="#9d174d">3</text>
+  <rect x="80"  y="195" width="36" height="28" fill="#f1f5f9" rx="3" stroke="#94a3b8" stroke-width="1"/>
+  <text x="98"  y="214" text-anchor="middle" font-size="13" fill="#64748b">6</text>
+  <rect x="118" y="195" width="36" height="28" fill="#f1f5f9" rx="3" stroke="#94a3b8" stroke-width="1"/>
+  <text x="136" y="214" text-anchor="middle" font-size="13" fill="#64748b">9</text>
+
+  <!-- Cursor brackets -->
+  <text x="38" y="93" font-size="10" fill="#3b82f6">↓ ptr</text>
+  <text x="38" y="143" font-size="10" fill="#059669">↓ ptr</text>
+  <text x="38" y="193" font-size="10" fill="#ec4899">↓ ptr</text>
+
+  <!-- Arrow to heap -->
+  <line x1="162" y1="155" x2="205" y2="155" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrowGray)"/>
+  <text x="180" y="149" text-anchor="middle" font-size="9" fill="#94a3b8">init</text>
+
+  <!-- Min-heap (initial state) showing 3 cursor entries -->
+  <text x="280" y="68" text-anchor="middle" font-size="11" fill="#1a202c" font-weight="bold">Min-Heap (by value)</text>
+
+  <!-- Heap tree: root=(1,L0,0), L=(2,L1,0), R=(3,L2,0) -->
+  <line x1="280" y1="108" x2="235" y2="152" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="280" y1="108" x2="325" y2="152" stroke="#94a3b8" stroke-width="1.5"/>
+
+  <!-- root: (1, L0) -->
+  <rect x="248" y="78" width="64" height="32" fill="#bfdbfe" rx="6" stroke="#3b82f6" stroke-width="2"/>
+  <text x="280" y="92" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e40af">1,L0,0</text>
+  <text x="280" y="72" text-anchor="middle" font-size="9" fill="#3b82f6">root=min</text>
+
+  <!-- left child: (2, L1) -->
+  <rect x="204" y="155" width="62" height="30" fill="#d1fae5" rx="5" stroke="#059669" stroke-width="1.5"/>
+  <text x="235" y="171" text-anchor="middle" font-size="12" fill="#064e3b">2,L1,0</text>
+
+  <!-- right child: (3, L2) -->
+  <rect x="294" y="155" width="62" height="30" fill="#fce7f3" rx="5" stroke="#ec4899" stroke-width="1.5"/>
+  <text x="325" y="171" text-anchor="middle" font-size="12" fill="#9d174d">3,L2,0</text>
+
+  <!-- Pop min arrow -->
+  <path d="M 318 90 Q 380 90 380 140" fill="none" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrowAmber)"/>
+  <text x="370" y="82" font-size="9" fill="#92400e">pop (1,L0,0)</text>
+  <text x="370" y="93" font-size="9" fill="#92400e">→ output 1</text>
+  <text x="370" y="104" font-size="9" fill="#92400e">→ push (4,L0,1)</text>
+
+  <!-- After first pop: heap has (2,L1,0), (3,L2,0), (4,L0,1) -->
+  <text x="530" y="68" text-anchor="middle" font-size="11" fill="#1a202c" font-weight="bold">After pop(1)</text>
+
+  <line x1="530" y1="108" x2="485" y2="152" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="530" y1="108" x2="578" y2="152" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="485" y1="185" x2="465" y2="210" stroke="#94a3b8" stroke-width="1.5"/>
+
+  <rect x="498" y="78" width="64" height="32" fill="#d1fae5" rx="6" stroke="#059669" stroke-width="2"/>
+  <text x="530" y="96" text-anchor="middle" font-size="12" font-weight="bold" fill="#064e3b">2,L1,0</text>
+  <text x="530" y="72" text-anchor="middle" font-size="9" fill="#059669">new root</text>
+
+  <rect x="454" y="155" width="62" height="30" fill="#fce7f3" rx="5" stroke="#ec4899" stroke-width="1.5"/>
+  <text x="485" y="171" text-anchor="middle" font-size="12" fill="#9d174d">3,L2,0</text>
+
+  <rect x="547" y="155" width="62" height="30" fill="#bfdbfe" rx="5" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="578" y="171" text-anchor="middle" font-size="12" fill="#1e40af">4,L0,1</text>
+
+  <!-- Output stream -->
+  <text x="360" y="248" text-anchor="middle" font-size="11" fill="#1a202c" font-weight="bold">Output (merged sorted):</text>
+  <!-- boxes for output -->
+  <rect x="192" y="255" width="30" height="26" fill="#bfdbfe" rx="3"/>
+  <text x="207" y="273" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e40af">1</text>
+  <rect x="226" y="255" width="30" height="26" fill="#d1fae5" rx="3"/>
+  <text x="241" y="273" text-anchor="middle" font-size="14" font-weight="bold" fill="#064e3b">2</text>
+  <rect x="260" y="255" width="30" height="26" fill="#fce7f3" rx="3"/>
+  <text x="275" y="273" text-anchor="middle" font-size="14" font-weight="bold" fill="#9d174d">3</text>
+  <rect x="294" y="255" width="30" height="26" fill="#bfdbfe" rx="3"/>
+  <text x="309" y="273" text-anchor="middle" font-size="13" fill="#1e40af">4</text>
+  <rect x="328" y="255" width="30" height="26" fill="#d1fae5" rx="3"/>
+  <text x="343" y="273" text-anchor="middle" font-size="13" fill="#064e3b">5</text>
+  <rect x="362" y="255" width="30" height="26" fill="#fce7f3" rx="3"/>
+  <text x="377" y="273" text-anchor="middle" font-size="13" fill="#9d174d">6</text>
+  <rect x="396" y="255" width="30" height="26" fill="#bfdbfe" rx="3"/>
+  <text x="411" y="273" text-anchor="middle" font-size="13" fill="#1e40af">7</text>
+  <rect x="430" y="255" width="30" height="26" fill="#d1fae5" rx="3"/>
+  <text x="445" y="273" text-anchor="middle" font-size="13" fill="#064e3b">8</text>
+  <rect x="464" y="255" width="30" height="26" fill="#fce7f3" rx="3"/>
+  <text x="479" y="273" text-anchor="middle" font-size="13" fill="#9d174d">9</text>
+
+  <!-- Complexity -->
+  <rect x="12" y="286" width="696" height="10" fill="#f1f5f9" rx="2"/>
+  <text x="360" y="295" text-anchor="middle" font-size="9" fill="#64748b">Time: O(N log k) where N = total elements, k = number of lists   ·   Space: O(k) for the heap</text>
+
+  <defs>
+    <marker id="arrowGray" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/>
+    </marker>
+    <marker id="arrowAmber" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#f59e0b"/>
+    </marker>
+  </defs>
+</svg>

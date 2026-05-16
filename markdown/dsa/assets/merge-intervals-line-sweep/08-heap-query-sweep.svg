@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="200" viewBox="0 0 720 200" role="img" aria-labelledby="title desc">
+  <title id="title">Offline query sweep with heap</title>
+  <desc id="desc">At each query point, push intervals that started, pop intervals that ended, and read the heap root.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}.axis{stroke:#64748b;stroke-width:2}
+    .iv{fill:#dbeafe;stroke:#2563eb;stroke-width:2;rx:6}.q{fill:#fee2e2;stroke:#dc2626;stroke-width:2}.heap{fill:#f8fafc;stroke:#7c3aed;stroke-width:2;rx:8}
+  </style></defs>
+  <text x="28" y="30" class="t">Event tweak: queries ask about active intervals at points</text>
+  <g transform="translate(58 78)">
+    <line class="axis" x1="0" y1="54" x2="420" y2="54"/>
+    <rect class="iv" x="50" y="24" width="170" height="24"/><text x="105" y="41" class="s">[2,9]</text>
+    <rect class="iv" x="120" y="66" width="90" height="24"/><text x="146" y="83" class="s">[5,8]</text>
+    <circle class="q" cx="160" cy="54" r="7"/><text x="146" y="118" class="s">query 6</text>
+    <rect class="heap" x="470" y="22" width="150" height="78"/><text x="490" y="48" class="s">heap by interval size</text><text x="500" y="74" class="s">top = [5,8]</text>
+  </g>
+</svg>

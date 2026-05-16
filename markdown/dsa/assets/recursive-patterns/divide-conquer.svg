@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
+  <title id="title">Divide and conquer with linear merge</title>
+  <desc id="desc">Array is split in halves, each half solved recursively, then merged in linear time.</desc>
+  <defs>
+    <marker id="dar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .cell{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:6}
+      .cellHot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.6;rx:6}
+      .cellOut{fill:#fff1dc;stroke:#c47b24;stroke-width:1.6;rx:6}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:12px}
+      .num{font-size:14px;font-weight:700}
+      .arrow{stroke:#3b5b7d;stroke-width:1.6;fill:none;marker-end:url(#dar)}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="380"/>
+  <rect class="panel" x="30" y="30" width="900" height="320"/>
+  <text class="txt label" x="60" y="62">Merge sort: divide, recurse, merge</text>
+  <text class="txt small muted" x="60" y="82">T(n) = 2 T(n/2) + O(n)   ⇒   O(n log n)</text>
+
+  <g transform="translate(0,90)">
+    <text class="txt small muted" x="60" y="0">level 0</text>
+    <g transform="translate(360,0)">
+      <rect class="cell" x="0"  y="10" width="34" height="34"/><text class="txt num" x="10" y="34">5</text>
+      <rect class="cell" x="36" y="10" width="34" height="34"/><text class="txt num" x="46" y="34">2</text>
+      <rect class="cell" x="72" y="10" width="34" height="34"/><text class="txt num" x="82" y="34">7</text>
+      <rect class="cell" x="108" y="10" width="34" height="34"/><text class="txt num" x="118" y="34">1</text>
+      <rect class="cell" x="144" y="10" width="34" height="34"/><text class="txt num" x="154" y="34">8</text>
+      <rect class="cell" x="180" y="10" width="34" height="34"/><text class="txt num" x="190" y="34">3</text>
+      <rect class="cell" x="216" y="10" width="34" height="34"/><text class="txt num" x="226" y="34">6</text>
+      <rect class="cell" x="252" y="10" width="34" height="34"/><text class="txt num" x="262" y="34">4</text>
+    </g>
+
+    <path class="arrow" d="M430 50 L 360 90"/>
+    <path class="arrow" d="M610 50 L 680 90"/>
+
+    <text class="txt small muted" x="60" y="115">level 1</text>
+    <rect class="cellHot" x="280" y="100" width="180" height="34"/>
+    <text class="txt num" x="290" y="124">5  2  7  1</text>
+    <rect class="cellHot" x="540" y="100" width="180" height="34"/>
+    <text class="txt num" x="550" y="124">8  3  6  4</text>
+
+    <path class="arrow" d="M310 140 L 240 180"/>
+    <path class="arrow" d="M430 140 L 380 180"/>
+    <path class="arrow" d="M580 140 L 530 180"/>
+    <path class="arrow" d="M700 140 L 660 180"/>
+
+    <text class="txt small muted" x="60" y="200">level 2</text>
+    <rect class="cellHot" x="170" y="185" width="80" height="30"/><text class="txt num" x="184" y="206">5  2</text>
+    <rect class="cellHot" x="330" y="185" width="80" height="30"/><text class="txt num" x="346" y="206">7  1</text>
+    <rect class="cellHot" x="490" y="185" width="80" height="30"/><text class="txt num" x="506" y="206">8  3</text>
+    <rect class="cellHot" x="650" y="185" width="80" height="30"/><text class="txt num" x="666" y="206">6  4</text>
+
+    <text class="txt small muted" x="60" y="248">merge ↑</text>
+    <rect class="cellOut" x="170" y="232" width="80" height="30"/><text class="txt num" x="184" y="253">2  5</text>
+    <rect class="cellOut" x="330" y="232" width="80" height="30"/><text class="txt num" x="346" y="253">1  7</text>
+    <rect class="cellOut" x="490" y="232" width="80" height="30"/><text class="txt num" x="506" y="253">3  8</text>
+    <rect class="cellOut" x="650" y="232" width="80" height="30"/><text class="txt num" x="666" y="253">4  6</text>
+
+    <rect class="cellOut" x="220" y="270" width="180" height="30"/><text class="txt num" x="244" y="291">1  2  5  7</text>
+    <rect class="cellOut" x="540" y="270" width="180" height="30"/><text class="txt num" x="564" y="291">3  4  6  8</text>
+  </g>
+</svg>

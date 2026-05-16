@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="240" viewBox="0 0 720 240" role="img" aria-labelledby="title desc">
+  <title id="title">Merge interval pattern map</title>
+  <desc id="desc">A decision map for choosing between sweep, last-block merge, two pointers, greedy selection, online ordered sets, and dynamic programming.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}.box{fill:#f8fafc;stroke:#cbd5e1;rx:8}.yes{fill:#dcfce7;stroke:#16a34a;rx:8}.no{fill:#fee2e2;stroke:#dc2626;rx:8}.arr{stroke:#64748b;stroke-width:1.8;marker-end:url(#a);fill:none}
+  </style><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#64748b"/></marker></defs>
+  <text x="28" y="30" class="t">Decision map: what state answers the prompt?</text>
+  <rect class="box" x="260" y="54" width="190" height="36"/><text x="298" y="77" class="s">interval prompt</text>
+  <path class="arr" d="M260 72 H90 V118"/><rect class="yes" x="30" y="118" width="170" height="42"/><text x="54" y="143" class="s">coverage/count/gap: sweep</text>
+  <path class="arr" d="M355 90 V118"/><rect class="box" x="270" y="118" width="170" height="42"/><text x="298" y="143" class="s">clean sorted lists: cursors</text>
+  <path class="arr" d="M450 72 H620 V118"/><rect class="no" x="520" y="118" width="170" height="42"/><text x="548" y="143" class="s">choose subset: greedy/DP</text>
+  <path class="arr" d="M355 160 V190"/><rect class="box" x="270" y="190" width="170" height="36"/><text x="300" y="213" class="s">online: ordered neighbors</text>
+</svg>

@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" role="img" aria-labelledby="title desc">
+  <title id="title">next(u) for Word Ladder by position and letter</title>
+  <desc id="desc">For each of the three positions in "hit", try every letter; keep only the resulting words that appear in the dictionary.</desc>
+  <defs>
+    <marker id="arrow-i" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <style>
+      .bg { fill: #fbfaf7; }
+      .panel { fill: #ffffff; stroke: #d8d3c7; stroke-width: 1.4; rx: 16; }
+      .word { fill: #d9ebff; stroke: #3b7dbd; stroke-width: 2; rx: 8; }
+      .cand { fill: #ffffff; stroke: #c7c1b3; stroke-width: 1.2; rx: 6; }
+      .cand-bad { fill: #f6e6e6; stroke: #b88a8a; stroke-width: 1.2; rx: 6; }
+      .cand-good { fill: #eaf6e1; stroke: #5a9c52; stroke-width: 1.6; rx: 6; }
+      .arrow { stroke: #3b5b7d; stroke-width: 1.6; fill: none; marker-end: url(#arrow-i); }
+      .txt { font-family: Inter, ui-sans-serif, system-ui, sans-serif; fill: #27313b; }
+      .muted { fill: #66717d; }
+      .label { font-size: 16px; font-weight: 650; }
+      .small { font-size: 13px; }
+      .mono { font-family: ui-monospace, monospace; font-size: 14px; fill: #27313b; }
+      .pat { font-family: ui-monospace, monospace; font-size: 13px; fill: #c47b24; font-weight: 700; }
+      .hdr { font-family: ui-monospace, monospace; font-size: 12px; fill: #66717d; }
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="420"/>
+
+  <rect class="panel" x="22" y="22" width="916" height="376"/>
+  <text class="txt label" x="48" y="58">next("hit"): vary one position at a time, keep dictionary hits</text>
+  <text class="txt small muted" x="48" y="80">dict = {hot, dot, lot, dog, log, cog, bit, hat, hut, hop}</text>
+
+  <rect class="word" x="60" y="110" width="80" height="44"/>
+  <text class="mono" x="84" y="138">hit</text>
+
+  <path class="arrow" d="M 140 132 L 200 132"/>
+
+  <text class="pat" x="210" y="120">position 0: *it</text>
+  <g transform="translate(210,138)">
+    <rect class="cand-bad" x="0" y="0" width="44" height="28"/><text class="mono" x="10" y="20">ait</text>
+    <rect class="cand-good" x="50" y="0" width="44" height="28"/><text class="mono" x="60" y="20">bit</text>
+    <rect class="cand-bad" x="100" y="0" width="44" height="28"/><text class="mono" x="110" y="20">cit</text>
+    <text class="mono muted" x="150" y="20">...</text>
+    <rect class="cand-bad" x="180" y="0" width="44" height="28"/><text class="mono" x="190" y="20">zit</text>
+  </g>
+
+  <text class="pat" x="210" y="200">position 1: h*t</text>
+  <g transform="translate(210,218)">
+    <rect class="cand-good" x="0" y="0" width="44" height="28"/><text class="mono" x="8" y="20">hat</text>
+    <rect class="cand-bad" x="50" y="0" width="44" height="28"/><text class="mono" x="58" y="20">hbt</text>
+    <text class="mono muted" x="105" y="20">...</text>
+    <rect class="cand-good" x="135" y="0" width="44" height="28"/><text class="mono" x="143" y="20">hot</text>
+    <text class="mono muted" x="190" y="20">...</text>
+    <rect class="cand-good" x="220" y="0" width="44" height="28"/><text class="mono" x="228" y="20">hut</text>
+  </g>
+
+  <text class="pat" x="210" y="280">position 2: hi*</text>
+  <g transform="translate(210,298)">
+    <rect class="cand-bad" x="0" y="0" width="44" height="28"/><text class="mono" x="8" y="20">hia</text>
+    <rect class="cand-bad" x="50" y="0" width="44" height="28"/><text class="mono" x="58" y="20">hib</text>
+    <text class="mono muted" x="105" y="20">...</text>
+    <rect class="cand-bad" x="135" y="0" width="44" height="28"/><text class="mono" x="143" y="20">hiz</text>
+    <text class="txt small muted" x="190" y="20">(none in dict)</text>
+  </g>
+
+  <text class="txt label" x="560" y="120">filtered neighbors of "hit"</text>
+  <g transform="translate(560,138)">
+    <rect class="cand-good" x="0" y="0" width="60" height="32"/><text class="mono" x="14" y="22">bit</text>
+    <rect class="cand-good" x="68" y="0" width="60" height="32"/><text class="mono" x="82" y="22">hat</text>
+    <rect class="cand-good" x="136" y="0" width="60" height="32"/><text class="mono" x="150" y="22">hot</text>
+    <rect class="cand-good" x="204" y="0" width="60" height="32"/><text class="mono" x="218" y="22">hut</text>
+  </g>
+  <text class="txt small muted" x="560" y="200">cost per word: O(L · 26) = O(78) here.</text>
+  <text class="txt small muted" x="560" y="222">Independent of dictionary size.</text>
+
+  <text class="txt label" x="560" y="270">Generalizes to:</text>
+  <text class="txt small" x="560" y="294">• Open the Lock — 4 wheels × ±1 = 8 candidates</text>
+  <text class="txt small" x="560" y="312">• Sliding Puzzle — swap blank with 2–4 neighbors</text>
+  <text class="txt small" x="560" y="330">• Snakes &amp; Ladders — square + 1..6, redirect</text>
+  <text class="txt small" x="560" y="348">• Genetic Mutation — same as Word Ladder, ACGT alphabet</text>
+
+  <text class="txt small muted" x="48" y="386">Neighbors materialize only when we pop a vertex. The graph never lives in memory.</text>
+</svg>
