@@ -306,10 +306,61 @@ Close with:
 | Sequence | `sequenceDiagram` | End-to-end flow across components over time |
 | ASCII box flow | Plain code fence | Component lifecycle with inline side effects |
 | ASCII floor line | Plain code fence | Algorithm comparison (FIFO vs LOOK, etc.) |
+| Hand-authored SVG | `assets/<topic>/NN-name.svg` | Cognitive-load reducer for data-layout, before/after pointer walks, lock-scope timelines, sharding pictures — anything where colour, spatial layout, and arrows beat text |
 
 Never use a Mermaid diagram for algorithm comparison — ASCII floor lines are far
 clearer. Never use ASCII for state machines — Mermaid renders them better and is
 required by the PDF pipeline.
+
+### SVG Diagram Tip — reduce cognitive load with hand-authored SVGs
+
+ASCII and Mermaid carry structure but not emphasis. When a section forces the
+reader to hold several moving parts in their head at once — two data structures
+sharing memory, a pointer walk across three states, a critical section vs. a
+post-lock side effect — ship a **hand-authored SVG** alongside the prose. The
+goal is not decoration; it is to externalise the working memory the reader
+would otherwise spend on parsing your text.
+
+Rules of thumb:
+
+- **Author SVGs by hand**, not via tooling. Inline `<rect>`, `<line>`,
+  `<text>`, and a small palette is enough. Hand-authored SVGs are diffable,
+  searchable, lightweight, and render identically in every PDF/browser. No
+  external dependencies. No image bloat.
+- **Store under `assets/<topic-slug>/NN-name.svg`** — numeric prefix so the
+  filesystem order matches the reading order. Mirror this in markdown
+  references with `![alt](assets/<topic>/NN-name.svg)`.
+- **One SVG, one idea.** If you find yourself drawing two unrelated concepts,
+  split into two files. Each SVG should be summarisable in one sentence.
+- **Place SVGs immediately above the prose that uses them**, not in a gallery
+  at the end. The reader sees the picture, then reads the explanation that
+  references it.
+- **Annotate inside the SVG**, not in a caption. Labels, arrows, and
+  side-callouts (e.g. "invariant: …", "rejected — deadlock") should live in
+  the SVG so the picture stands alone if a reader skims.
+- **Use a consistent palette** across a topic's SVGs: one colour for the
+  primary data structure, one for the rejected alternative, one for the lock
+  boundary, one for warnings. Consistency cuts the second-pass cognitive cost
+  to near zero.
+- **Show before / during / after** for any algorithm step that mutates state.
+  A single "after" picture forces the reader to reconstruct the transition;
+  three frames make it obvious.
+
+Topics where an SVG almost always pays off:
+
+- Data-layout diagrams that show **shared identity** (map + list pointing to
+  the same `*Entry`, child pointers crossing levels, ring-buffer indices).
+- **Pointer walks** for unlink/insert/rotate — draw the before state, the
+  detached state with arrows highlighted, and the final state.
+- **Lock-scope timelines** — what runs inside the critical section vs.
+  outside, with the unlock point marked.
+- **Sharding / partitioning** pictures — N independent boxes with the hash
+  arrow making it visually obvious that no shared state exists.
+- **Why-not-naive** comparisons — three small panels, each with a red
+  highlight on the O(n) operation that kills it.
+
+When in doubt: if explaining the section to a colleague would have you
+reaching for a whiteboard, draw the SVG.
 
 ---
 

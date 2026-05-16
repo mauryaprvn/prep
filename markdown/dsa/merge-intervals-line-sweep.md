@@ -1,686 +1,939 @@
-# Merge Intervals And Line Sweep
+# Merge Intervals And Line Sweep In Go
 
-Audience: Senior and staff interviews
+Audience: senior and staff interviews
 Language: Go 1.22
-Goal: learn one mechanism — sort the boundary events, walk left to right, keep a small piece of state — then watch every named interval problem fall out as a variation of *what that state is*.
+Goal: learn interval problems as a sequence of state changes over ordered boundaries.
 
-This note is intentionally not a list of problem statements at the top. The flow is:
+This note is intentionally bottom-up:
 
 ```text
-definition -> invariant -> variation (tweak the state) -> problem family -> code -> diff from previous
+boundary events -> one small state change -> problem family created -> code delta -> full Go solution
 ```
 
-Each section keeps the same skeleton and changes exactly one thing. By Variation 9 you should be able to look at a new interval problem and ask "which earlier variation is this, plus what?" instead of reaching for a memorized template.
+Source scan used:
+
+- [Mastering the Sweep Line Algorithm: From LeetCode to Real-World](https://medium.com/@hanxuyang0826/mastering-the-sweep-line-algorithm-from-leetcode-to-real-world-a3ae111e61bb) for the event-array intuition and scheduling framing.
+- [LeetCode Discuss: Line Sweep Algorithms](https://leetcode.com/discuss/post/2166045/line-sweep-algorithms-by-c0d3m-8ebq/) for the broader sweep-line problem surface.
+- LeetCode GraphQL scrape on 2026-05-13:
+  - `question(titleSlug: "merge-intervals")` similar questions.
+  - `questionList(filters: { tags: ["line-sweep"] })`.
+  - `questionList(filters: { searchKeywords: "interval" })`.
+  - selected ordered-set/calendar/range problems whose titles or tags make them interval problems.
+
+Important scrape finding:
+
+```text
+LeetCode does not have one canonical "intervals" topic tag.
+Merge Intervals itself is tagged Array + Sorting, while several true interval problems are tagged
+Sweep Line, Ordered Set, Heap, Prefix Sum, Greedy, Binary Search, or Segment Tree.
+```
+
+So the practice list below is curated by invariant, not by one LeetCode tag.
 
 ---
 
-## Line Sweep: Definition
+## 0. Put Every Boundary On One Timeline
 
-A line sweep imagines a vertical line dragged across the number line from left to right. Nothing interesting happens *between* boundaries — the picture only changes when the line crosses an interval's start or end. So we throw away the continuous interiors and keep only the boundary **events**.
-
-An interval `[s, e]` contributes exactly two facts:
+An interval only changes the world at two coordinates:
 
 ```text
-at position s:  something begins   (+1)
-at position e:  something ends     (-1)
+at start: something becomes active
+at end:   something stops being active
 ```
 
-![Line sweep intuition](assets/merge-intervals-line-sweep/sweep-intuition.svg)
+Line sweep turns intervals into boundary events, sorts them, then walks left to right.
+Read the visual in two passes: first create the event row, then sweep that row to decide where covered time starts and ends.
 
-The whole algorithm is then:
+![Split intervals into sorted events](assets/merge-intervals-line-sweep/00-split-sort-events.svg)
 
-```text
-1. turn every interval into two events: (s, +1) and (e, -1)
-2. sort events by position
-3. walk left to right, updating a running piece of state
-4. read the answer off that state
-```
+![Sweep active count into merged output](assets/merge-intervals-line-sweep/00-sweep-count-output.svg)
 
-![Splitting intervals into sorted events](assets/merge-intervals-line-sweep/event-points.svg)
-
-![Scanning the sorted events, running count](assets/merge-intervals-line-sweep/prefix-scan.svg)
-
-It is O(n log n): the sort dominates, the scan is linear.
-
-### The one subtlety: ties
-
-When a start and an end share a position, the sort order between them changes the answer.
-
-![Tie-break: end before start vs start before end](assets/merge-intervals-line-sweep/tie-break.svg)
-
-| Tie order | Effect on `[1,2]` and `[2,3]` |
-| --- | --- |
-| END (−1) before START (+1) | not overlapping at 2 — good for half-open `[s, e)` |
-| START (+1) before END (−1) | overlapping at 2 — good for closed `[s, e]` |
-
-Say the choice out loud in an interview. Silently picking the wrong one fails edge cases without an error.
-
-> **The state is the whole story.** Every variation below keeps the sort-and-walk skeleton and changes only what gets carried across the scan: a running interval, a counter, a difference array, a max-heap, a sort key, two cursors, a heap of active intervals, two sorted arrays, or a live ordered set.
-
----
-
-## Variation 1: Carry One Running Interval — Merge
-
-**What we tweak:** nothing yet. This is the base. The state is a single interval `curr`, the union of everything seen so far that is still connected.
-
-Sort by start. Walk the intervals. For each next one:
-
-```text
-if next.start <= curr.end:  extend curr.end (they touch or overlap)
-else:                       flush curr to the output, start a new curr = next
-```
-
-![Greedy merge: extend vs flush](assets/merge-intervals-line-sweep/greedy-merge.svg)
-
-The invariant: the output list is always sorted and disjoint, and `curr` is the one interval that might still grow.
-
-**Problem sets created**
-
-- Merge Intervals
-- Insert Interval
-- Remove Covered Intervals
-
-Code segment — the merge pass:
+Base event shape:
 
 ```go
-sort.Slice(intervals, func(i, j int) bool { return intervals[i][0] < intervals[j][0] })
-result := [][]int{intervals[0]}
-for _, next := range intervals[1:] {
-	curr := result[len(result)-1]
-	if next[0] <= curr[1] { // touch or overlap
-		if next[1] > curr[1] {
-			curr[1] = next[1] // extend
-		}
-	} else {
-		result = append(result, next) // gap → flush, start new
-	}
+type Event struct {
+	x     int
+	delta int
 }
 ```
 
-Insert Interval is the same idea but the input is already sorted, so you skip the sort and do a three-phase walk: copy intervals entirely left of the new one, merge everything that overlaps it, copy the rest. That keeps it O(n).
-
-Remove Covered Intervals is also the same skeleton with one extra sort rule — at equal start, put the *wider* interval first (descending end) — so any narrower interval at that start is guaranteed to fail the `next[1] > maxEnd` check and gets counted as covered.
-
----
-
-## Variation 2: Carry A Counter — Count Overlaps
-
-**What we tweak:** stop folding intervals into one running interval. Split each interval into its two events and carry a **counter** instead. `+1` on a start, `−1` on an end. The peak counter over the whole scan is the answer.
-
-![State change: running interval (V1) → counter (V2)](assets/merge-intervals-line-sweep/v2-count-vs-merge.svg)
-
-The invariant: after processing an event, `count` equals the number of intervals currently active (open) at that position.
-
-**Problem sets created**
-
-- Meeting Rooms (is the peak ever > 1?)
-- Meeting Rooms II (what *is* the peak?)
-- Divide Intervals Into Minimum Number of Groups (peak = min groups)
-- My Calendar III (re-sweep after each insert; return the peak)
-
-Code segment — sweep for the peak:
+Base skeleton:
 
 ```go
-type Event struct{ pos, delta int }
 events := make([]Event, 0, len(intervals)*2)
-for _, iv := range intervals {
-	events = append(events, Event{iv[0], +1}, Event{iv[1], -1})
+for _, interval := range intervals {
+	events = append(events, Event{x: interval[0], delta: +1})
+	events = append(events, Event{x: interval[1], delta: -1})
 }
 sort.Slice(events, func(i, j int) bool {
-	if events[i].pos != events[j].pos {
-		return events[i].pos < events[j].pos
-	}
-	return events[i].delta < events[j].delta // end before start at a tie
+	return events[i].x < events[j].x
 })
-count, peak := 0, 0
-for _, e := range events {
-	count += e.delta
-	if count > peak {
-		peak = count
-	}
+
+active := 0
+for _, event := range events {
+	active += event.delta
+	// read answer from active
 }
 ```
 
-Diff from Variation 1:
+The invariant:
+
+```text
+Between two neighboring event coordinates, active is constant.
+Therefore every answer about coverage or overlap can only change at an event coordinate.
+```
+
+From this one primitive, changing what you read from `active` creates the first problem family:
+
+| State read from sweep | Problems created |
+|---|---|
+| `active > 0` | Merge Intervals by sweep: output regions covered by at least one interval |
+| `active == 0` between covered blocks | Employee Free Time: output gaps between busy regions |
+| `max(active)` | Meeting Rooms II / Groups: output peak overlap |
+| `active > capacity` | Car Pooling: reject when running load exceeds capacity |
+
+Problem this creates: given intervals on a timeline, determine the merged union, the peak overlap, or the uncovered gaps.
+
+## 1. First Decide What Touching Means
+
+Sometimes the whole problem is decided by what happens at one shared endpoint. The first change is not a data structure change. It is a meaning change.
+
+At the same coordinate, should an end happen before a start, or should a start happen before an end?
+
+![Boundary tie rules](assets/merge-intervals-line-sweep/01-boundary-ties.svg)
+
+Closed merge intervals:
+
+```text
+[1,4] and [4,5] overlap at point 4.
+At coordinate 4, process start before end so active never falls to 0.
+```
+
+Half-open meeting intervals:
+
+```text
+[1,4) and [4,5) do not overlap.
+At coordinate 4, process end before start so the room is reusable.
+```
+
+Code delta from the base skeleton:
 
 ```diff
-- result := [][]int{intervals[0]}        // carry a running interval
-- if next.start <= curr.end: extend
-- else: flush, start new
-+ events := split each interval into (start,+1) and (end,-1)
-+ sort events by position (end before start at ties)
-+ count += delta; peak = max(peak, count)   // carry a counter
+ sort.Slice(events, func(i, j int) bool {
+-    return events[i].x < events[j].x
++    if events[i].x != events[j].x {
++        return events[i].x < events[j].x
++    }
++    return events[i].delta > events[j].delta // closed merge: start before end
+ })
 ```
 
-Same data, same sort-and-walk. We just stopped reconstructing intervals and started tallying how many are open. "Meeting Rooms II" is not a new algorithm; it is "what is the maximum value the merge pass's overlap count ever reached."
-
----
-
-## Variation 3: Carry A Difference Array — Skip The Sort
-
-**What we tweak:** if the coordinates are small dense integers (stops `0..1000`, years `1950..2050`), you do not need a sorted event list at all. Allocate an array indexed by coordinate, do `diff[s] += w` and `diff[e] -= w`, then a prefix sum reconstructs the count at every position in one linear pass. The "sort" is replaced by "the array index *is* the order."
-
-![Difference array: marks at endpoints, prefix sum reconstructs the load](assets/merge-intervals-line-sweep/v3-diff-array.svg)
-
-The invariant: after the prefix sum, `diff[i]` holds the count active at position `i` — exactly what Variation 2's counter would report there.
-
-**Problem sets created**
-
-- Car Pooling (does the running load ever exceed capacity?)
-- Corporate Flight Bookings (report the final per-flight totals)
-- Maximum Population Year (which index has the max prefix?)
-- Range Addition (the prefix sum itself is the answer)
-- Check if All Integers in a Range Are Covered
-
-Code segment — bounded-range sweep:
-
-```go
-diff := make([]int, maxCoord+2)
-for _, iv := range intervals { // iv = [start, end] or [weight, from, to]
-	diff[iv[0]] += weight
-	diff[iv[1]] -= weight // use iv[1]+1 instead if the endpoint is inclusive
-}
-cur, best := 0, 0
-for i := range diff {
-	cur += diff[i]
-	if cur > best {
-		best = i // or `cur`, depending on what the problem wants
-	}
-}
-```
-
-Diff from Variation 2:
+For meeting rooms:
 
 ```diff
-- events := split into (pos, delta); sort by pos       // O(n log n)
-- count += delta; peak = max(peak, count)
-+ diff := array sized to the coordinate range          // O(n + range)
-+ diff[start] += w; diff[end] -= w                     // mark, do not sort
-+ prefix sum over diff; peak = max over the prefix
+- return events[i].delta > events[j].delta
++ return events[i].delta < events[j].delta // half-open meetings: end before start
 ```
 
-It is the same +1/−1 sweep. We just exploited a small universe to use array indexing instead of sorting. When coordinates blow up to `10^9`, you fall back to Variation 2's sorted events.
+Problem set created:
 
----
+- Merge Intervals: merge `[1,4]` and `[4,5]` into `[1,5]` because closed intervals share endpoint `4`.
+- Meeting Rooms: decide whether a person can attend all meetings, where `[1,4)` and `[4,5)` do not conflict.
+- Divide Intervals Into Minimum Number of Groups: place inclusive intervals into the fewest groups, so `[1,4]` conflicts with `[4,6]`.
 
-## Variation 4: Carry A Max-Heap — Events With A Value
+Problem this creates: given intervals that touch at one endpoint, decide whether they should be treated as connected or separate.
 
-**What we tweak:** until now an event carried a sign only. Now it carries a **value** (a building height), and the question is the *maximum* active value, not the *sum*. So the counter becomes a max-heap: a start pushes its height, an end removes it, and the answer changes whenever the heap's top changes.
+## 2. Turn Active Count Into Merged Blocks
 
-![Skyline sweep: max-heap of active heights, emit on top change](assets/merge-intervals-line-sweep/v4-skyline-heap.svg)
+Sometimes you will be asked not just whether intervals overlap, but what the final covered timeline looks like. The base sweep only tells you how many intervals are active. Merge Intervals needs something more concrete: the actual block of timeline that is currently covered.
 
-The invariant: after processing the events at position `x`, the heap contains exactly the heights of buildings covering `x`, so `heap.top` is the skyline height there.
+So the change is: keep the count, but also remember where the current covered block began.
 
-**Problem sets created**
-
-- The Skyline Problem
-- Rectangle Area II (sweep x; the "value" is the active set of y-intervals, integrated)
-- Falling Squares (the "value" is stack height over a coordinate range)
-
-Code segment — skyline sweep skeleton:
-
-```go
-// events: left edge -> (x, height, enter), right edge -> (x, height, exit)
-// sort by x; at a tie: enters before exits; among enters higher first; among exits lower first
-active := &MaxHeap{0}
-heap.Init(active)
-result := [][]int{}
-for _, e := range events {
-	if e.enter {
-		heap.Push(active, e.height)
-	} else {
-		active.lazyRemove(e.height) // heaps can't delete arbitrary keys → removal-count map
-	}
-	top := active.peek()
-	if len(result) == 0 || result[len(result)-1][1] != top {
-		result = append(result, []int{e.x, top})
-	}
-}
+```text
+componentStart = coordinate where active changes 0 -> positive
+emit [componentStart, x] when active changes positive -> 0
 ```
 
-Diff from Variation 2:
+![Covered component sweep](assets/merge-intervals-line-sweep/02-covered-component.svg)
+
+Code delta:
 
 ```diff
-- count += delta                       // a scalar counter
-- peak = max(peak, count)
-+ heap.Push(height) on enter            // a max-heap of active values
-+ heap.lazyRemove(height) on exit
-+ emit (x, heap.top) whenever heap.top changes
+ active := 0
++componentStart := 0
++res := [][]int{}
+ for _, event := range events {
++    if active == 0 && event.delta > 0 {
++        componentStart = event.x
++    }
+     active += event.delta
++    if active == 0 {
++        res = append(res, []int{componentStart, event.x})
++    }
+ }
 ```
 
-The new wrinkle is heap deletion: you can't pull a specific element out of a binary heap cheaply, so you keep a count of "logically removed" values and discard them when they surface at the top — or use a sorted multiset. That is the entire difficulty gap between Meeting Rooms II and Skyline.
+Problem set created:
 
----
+- Merge Intervals by line sweep: return the union of all input intervals.
+- Summary Ranges: continuously report disjoint ranges after numbers arrive from a stream.
+- Covered ranges in a bounded domain: return the portions of a fixed range covered by at least one interval.
 
-## Variation 5: Change The Sort Key — Sort By End, Keep The Earliest Finisher
+Problem this creates: given closed intervals, return the smallest sorted list of intervals that covers every input point.
 
-**What we tweak:** the sort key flips from start to end. Instead of merging or counting, we walk and **greedily commit** to each interval whose start is clear of the last committed end. Sorting by *end* is the point: the interval that finishes earliest leaves the most room for everything after it. (This is "activity selection.")
+Why line sweep solves it:
 
-![Why sort by end: earliest finish leaves the most room](assets/merge-intervals-line-sweep/v5-sort-by-end.svg)
-
-The invariant: `lastEnd` is the end of the most recently kept interval, and every interval we skipped overlapped something we kept — so it had to go.
-
-**Problem sets created**
-
-- Non-overlapping Intervals (count the skips = min removals)
-- Minimum Number of Arrows to Burst Balloons (count the keeps = min arrows)
-- Maximum Number of Events That Can Be Attended (a heap-flavored cousin: each day, attend the available event ending soonest)
-
-Code segment — earliest-finish greedy:
-
-```go
-sort.Slice(intervals, func(i, j int) bool { return intervals[i][1] < intervals[j][1] }) // by END
-removals, lastEnd := 0, math.MinInt32
-for _, iv := range intervals {
-	if iv[0] >= lastEnd {
-		lastEnd = iv[1] // keep
-	} else {
-		removals++ // overlaps a kept interval that ends no later → remove this one
-	}
-}
+```text
+While active > 0, the number line is covered by at least one interval.
+When active returns to 0, no active interval can extend the current component.
 ```
 
-Diff from Variation 1:
+## 3. Shortcut For Merge: Keep The Last Merged Block
+
+Sometimes the prompt is the classic Merge Intervals problem: just return the union, no peak count, no query points, no online updates. In that case, you can simplify the event sweep. Plain Merge Intervals does not need to physically split every interval into events.
+
+Because every interval has a start and an end, sorting by start gives the same connected blocks with less machinery. Instead of tracking `active`, keep the last merged block in the answer and decide whether the next interval extends it.
+
+![Start sorted last-block merge](assets/merge-intervals-line-sweep/03-last-merged-block.svg)
+
+Invariant:
+
+```text
+res is sorted and non-overlapping.
+Only res[len(res)-1], the last merged block, can still grow.
+If next.start > lastBlock.end, that last block is finished forever.
+```
+
+Code delta from event sweep:
 
 ```diff
-- sort.Slice(intervals, by START)
-- if next.start <= curr.end: extend       // grow a union
-- else: flush, start new
-+ sort.Slice(intervals, by END)
-+ if iv.start >= lastEnd: keep, lastEnd = iv.end   // commit greedily
-+ else: count it as removed
+-events := split every interval into (start,+1), (end,-1)
+-sort.Slice(events, byCoordinateThenTie)
+-active := 0
+-for _, event := range events { open/close component }
++sort.Slice(intervals, byStart)
++for _, interval := range intervals {
++    if interval.start <= last.end {
++        last.end = max(last.end, interval.end)
++    } else {
++        append a new merged block
++    }
++}
 ```
 
-Same sort-and-walk. We swapped the sort key and changed "extend the union" into "commit and count." Burst Balloons vs Non-overlapping Intervals differ only in whether *touching* counts as a conflict (`>` vs `>=`).
+Problem set created:
 
----
+- Merge Intervals: sort intervals and merge every overlapping/touching block.
+- Insert Interval: insert one new interval into an already sorted disjoint list.
+- Count Ways to Group Overlapping Ranges: first merge overlapping ranges, then count independent merged blocks.
+- Count Days Without Meetings: merge meeting days, then count days outside the merged busy blocks.
+- Minimize Connected Groups by Inserting Interval: find how one inserted interval can connect existing merged groups.
 
-## Variation 6: Two Cursors — Intersect Two Sorted Lists
+Problem this creates: given unsorted intervals, merge all overlapping intervals and return sorted disjoint intervals.
 
-**What we tweak:** there are now two already-sorted interval lists, and we want their pairwise intersections. One event cursor becomes **two cursors** walking in lockstep. The overlap of the two current intervals is `[max(lo), min(hi)]`; emit it if non-empty; then advance whichever interval ends first.
+This is still the sweep idea, compressed:
 
-![Two-pointer intersection: advance the one ending sooner](assets/merge-intervals-line-sweep/v6-two-pointer.svg)
-
-The invariant: `A[i]` and `B[j]` are the two earliest intervals not yet fully processed; everything before them is done. Advancing the one that ends sooner is safe because the other one might still reach into the next interval on its side.
-
-**Problem sets created**
-
-- Interval List Intersections
-- Meeting Scheduler (same scan; stop at the first overlap of length ≥ `duration`)
-
-Code segment — two-cursor merge:
-
-```go
-i, j := 0, 0
-for i < len(A) && j < len(B) {
-	lo := max(A[i][0], B[j][0])
-	hi := min(A[i][1], B[j][1])
-	if lo <= hi {
-		result = append(result, []int{lo, hi})
-	}
-	if A[i][1] < B[j][1] {
-		i++ // A's interval can't reach anything new; B's still might
-	} else {
-		j++
-	}
-}
+```text
+start-sorted interval scan = event sweep where you only care about connected components,
+not the exact overlap depth inside the component.
 ```
 
-Diff from Variation 1:
+## 4. Insert One Interval Into An Already Clean List
+
+Sometimes you will be given a stronger input guarantee: the existing list is already sorted and disjoint, and only one new interval arrives.
+
+That input guarantee removes the global sort. Instead of comparing every interval against an output list, let the new interval grow as it absorbs anything it overlaps.
+
+The new interval splits the scan into three zones:
+
+```text
+left:    intervals ending before new.start
+middle: intervals overlapping new
+right:   intervals starting after merged new.end
+```
+
+![Insert interval three zones](assets/merge-intervals-line-sweep/04-insert-three-zones.svg)
+
+Code delta from Merge Intervals:
 
 ```diff
-- one stream of events from one sorted list
-- carry a running interval
-+ two sorted lists, cursors i and j
-+ overlap = [max(A[i].lo, B[j].lo), min(A[i].hi, B[j].hi)]
-+ advance whichever interval has the smaller end
+-sort.Slice(intervals, byStart)
+-for each interval:
+-    compare with last output interval
++i := 0
++copy all intervals with interval.end < new.start
++absorb all intervals with interval.start <= new.end
++append merged new interval
++copy the remaining right side
 ```
 
-No merging, no heap — O(n + m). It is the same "walk sorted boundaries" idea, just zipped across two inputs.
+Problem set created:
 
----
+- Insert Interval: insert one interval into a clean list and merge only the intervals it touches.
+- One-off calendar insertion: place a new appointment into an already clean schedule.
+- Minimize Connected Groups by Inserting Interval: use one new interval to connect as many existing groups as possible.
 
-## Variation 7: Carry A Heap Of Active Intervals — Fold Queries Into The Sweep
+Problem this creates: given a sorted disjoint list and one new interval, insert it so the result remains sorted and disjoint.
 
-**What we tweak:** the event stream now also contains **query points**. We sort intervals and queries together (offline). As the sweep reaches a query `q`, we've pushed every interval with `start <= q` into a heap and lazily evicted every interval with `end < q` — so the heap holds exactly the intervals covering `q`. Read whatever the heap is ordered by (smallest size, etc.).
+Why not line sweep here:
 
-![Heap sweep with interleaved queries](assets/merge-intervals-line-sweep/v7-heap-sweep-queries.svg)
-
-The invariant: at the moment we answer query `q`, the heap contains precisely `{ intervals : start ≤ q ≤ end }`, ordered by the metric the problem asks about.
-
-**Problem sets created**
-
-- Minimum Interval to Include Each Query (heap by interval size; answer = top)
-- Employee Free Time (merge everyone's intervals, then the gaps between merged blocks are the answer — a sort-and-walk with a heap of next-events across `k` lists)
-- Smallest Range Covering Elements from K Lists (heap of one element per list; sweep the min upward)
-
-Code segment — offline query sweep:
-
-```go
-sort.Slice(intervals, func(i, j int) bool { return intervals[i][0] < intervals[j][0] })
-order := sortedIndicesByQueryValue(queries)
-h := &minHeapBySize{} // entries: [size, end]
-heap.Init(h)
-ptr := 0
-for _, qi := range order {
-	q := queries[qi]
-	for ptr < len(intervals) && intervals[ptr][0] <= q { // push everything that has started
-		iv := intervals[ptr]
-		heap.Push(h, [2]int{iv[1] - iv[0] + 1, iv[1]})
-		ptr++
-	}
-	for h.Len() > 0 && (*h)[0][1] < q { // evict everything that has ended
-		heap.Pop(h)
-	}
-	if h.Len() > 0 {
-		ans[qi] = (*h)[0][0]
-	} else {
-		ans[qi] = -1
-	}
-}
+```text
+Appending the new interval and re-sorting works, but throws away the strongest input guarantee.
+The clean-list invariant gives an O(n) three-zone scan.
 ```
 
-Diff from Variation 2:
+## 5. Count Peak Overlap For Rooms And Groups
+
+Sometimes the output is not the merged timeline at all. If the prompt asks "how many at once?", do not emit intervals.
+
+Keep the running `active` count and track its maximum. This changes the output from "which blocks are covered?" to "how crowded does the timeline ever get?"
+
+![Counter sweep for peak overlap](assets/merge-intervals-line-sweep/04-counter-peak.svg)
+
+Code delta from covered component:
 
 ```diff
-- carry a scalar counter; +1 on start, -1 on end
-- read the peak
-+ carry a min-heap of active intervals (keyed by size / end / whatever the problem asks)
-+ fold the query points into the sorted event stream
-+ at each query: push all started intervals, lazily evict all ended intervals, read heap.top
+-componentStart := 0
+-res := [][]int{}
++best := 0
+ for _, event := range events {
+-    if active == 0 && event.delta > 0 { componentStart = event.x }
+     active += event.delta
+-    if active == 0 { res = append(res, []int{componentStart, event.x}) }
++    if active > best { best = active }
+ }
+-return res
++return best
 ```
 
-"Offline" is the trick: because we control the order in which we answer queries, we can sweep them alongside the intervals with a single forward pointer. Streaming queries would force a different structure (that is Variation 9).
+Problem set created:
 
----
+- Meeting Rooms II: return how many rooms are needed at the busiest moment.
+- Divide Intervals Into Minimum Number of Groups: return the maximum number of inclusive intervals that overlap.
+- My Calendar III: after each booking, return the maximum booking depth seen so far.
+- Maximum Population Year: find the year with the largest active population.
+- Maximum Team Size with Overlapping Intervals: find the largest set of intervals sharing a common time.
 
-## Variation 8: Two Sorted Arrays — Binary-Search The Counts Directly
+Problem this creates: given intervals, return the maximum number of intervals active at the same time.
 
-**What we tweak:** if all a query needs is "how many intervals cover point `q`", that number is just `(#starts ≤ q) − (#ends < q)`. Sort the start coordinates into one array and the end coordinates into another, once. Each query is then two binary searches — no sweep, no heap, nothing to maintain.
+Boundary detail:
 
-![Binary search on sorted starts[] and ends[]](assets/merge-intervals-line-sweep/v8-binary-search.svg)
-
-The invariant: `upperBound(starts, q) − lowerBound(ends, q)` = intervals that have started but not yet ended at `q` = intervals covering `q`.
-
-**Problem sets created**
-
-- Number of Flowers in Full Bloom
-- Find Right Interval (binary-search the sorted starts for the smallest `start ≥ thisEnd`)
-
-Code segment — count by binary search:
-
-```go
-sort.Ints(starts)
-sort.Ints(ends)
-for i, q := range queries {
-	bloomed := sort.SearchInts(starts, q+1) // # starts <= q
-	faded := sort.SearchInts(ends, q)       // # ends   <  q
-	ans[i] = bloomed - faded
-}
+```text
+Meeting Rooms II uses half-open intervals: [start,end).
+Divide Intervals Into Groups uses inclusive intervals: [left,right], so an interval ending at 4
+conflicts with one starting at 4. Model the end event at right+1.
 ```
 
-Diff from Variation 7:
+## 6. Dense Timelines: Use A Difference Array
+
+Sometimes the coordinates are small integers, like stops `0..1000` or flights `1..n`. If coordinates are small and dense, the array index already gives sorted order.
+
+Instead of sorting event objects, write the event changes directly into an array and prefix-sum it. This is the same sweep, but the coordinate system itself provides the order.
+
+```text
+diff[start] += weight
+diff[end]   -= weight
+prefix sum diff left to right
+```
+
+![Difference array sweep](assets/merge-intervals-line-sweep/05-difference-array.svg)
+
+Code delta from event sweep:
 
 ```diff
-- carry a heap of active intervals; fold queries into a sorted sweep
-- per query: push started, evict ended, read top
-+ pre-sort the start coords and end coords into two arrays (once)
-+ per query: two binary searches; answer = upperBound(starts,q) - lowerBound(ends,q)
+-events := append(events, Event{x:start, delta:+w}, Event{x:end, delta:-w})
+-sort.Slice(events, byX)
+-for _, event := range events { active += event.delta }
++diff[start] += w
++diff[end] -= w
++for x := range diff { active += diff[x] }
 ```
 
-When you only need a *count* (or a successor lookup) and the queries are read-only, you don't need to carry anything across a sweep at all — the two sorted arrays already encode every prefix count.
+Problem set created:
 
----
+- Car Pooling: add passengers at pickup stops, remove them at drop-off stops, and check capacity.
+- Corporate Flight Bookings: add seats to every flight in an inclusive booking range.
+- Range Addition: apply many range increments and return the final array.
+- Points That Intersect With Cars: count integer points covered by at least one car interval.
+- Check if All Integers in a Range Are Covered: verify every integer in a target range has positive coverage.
 
-## Variation 9: Carry A Live Ordered Set — Online Intervals
+Problem this creates: given range updates on a small integer axis, compute the active load or final value at each point.
 
-**What we tweak:** intervals now arrive one at a time and the caller wants an answer after each. The sorted-event list becomes a **balanced BST / ordered set** kept disjoint at all times. Each insertion does a `log n` lookup to find its left and right neighbors, merges with any it overlaps, and reports the new state.
+When not to use it:
 
-![Online insertion: find neighbors, merge in place](assets/merge-intervals-line-sweep/v9-online-set.svg)
-
-The invariant: the set is always sorted and disjoint after every operation, exactly the post-condition of Variation 1's offline merge pass — but maintained incrementally instead of rebuilt.
-
-**Problem sets created**
-
-- My Calendar I (reject if the new interval overlaps anything)
-- My Calendar II (keep a second set of "double-booked" overlaps; reject only on a triple)
-- Data Stream as Disjoint Intervals (`addNum` then return the merged interval list)
-- Range Module (segment tree with lazy propagation for `addRange` / `removeRange` / `queryRange`)
-- Count Integers in Intervals (maintain the set plus a running total of covered integers)
-
-Code segment — insert-and-merge into a sorted disjoint set:
-
-```go
-// set: sorted, disjoint intervals. Insert [s, e], merging neighbors it touches.
-func (set *DisjointIntervals) Add(s, e int) {
-	merged := []int{s, e}
-	out := make([][]int, 0, len(set.iv)+1)
-	placed := false
-	for _, iv := range set.iv {
-		if iv[1] < merged[0]-0 { // entirely left, no touch
-			out = append(out, iv)
-		} else if iv[0] > merged[1]+0 { // entirely right, no touch
-			if !placed {
-				out = append(out, merged)
-				placed = true
-			}
-			out = append(out, iv)
-		} else { // overlaps/touches → absorb
-			merged[0] = min(merged[0], iv[0])
-			merged[1] = max(merged[1], iv[1])
-		}
-	}
-	if !placed {
-		out = append(out, merged)
-	}
-	set.iv = out
-}
+```text
+If coordinates can be 1e9 and only n boundaries exist, use an event map or sorted event array.
 ```
 
-(For real `O(log n)` per op, back the set with `github.com/google/btree` or a balanced BST; the slice version above is the readable `O(n)` shape that shows the merge logic.)
+## 7. Free Time Is The Gap Between Busy Blocks
 
-Diff from Variation 1:
+Sometimes the prompt asks for where intervals are **not** active. Gaps are the complement of merged busy time.
+
+Do not invent a new algorithm. First merge all busy intervals into busy blocks. Then change only the output: emit the space between one busy block's end and the next busy block's start.
+
+![Gaps as complement of busy time](assets/merge-intervals-line-sweep/06-gap-complement.svg)
+
+Code delta from last-block merge:
 
 ```diff
-- sort all intervals once, then one left-to-right merge pass
-+ keep a sorted disjoint set live
-+ on each arriving interval: log n lookup for neighbors, absorb overlaps, update the set
-+ answer queries against the current set at any time
+-if start < curEnd {
+-    append a new merged busy component
+-}
++if start > curEnd {
++    free = append(free, []int{curEnd, start})
++    curEnd = end
++}
 ```
 
-It is Variation 1's invariant — sorted and disjoint — held continuously rather than produced in a single batch.
+That `start > curEnd` condition is deliberate. Here we are detecting a **gap**, not detecting overlap:
 
----
+```text
+if start <= curEnd: busy blocks overlap or touch, so extend curEnd if needed
+if start > curEnd:  there is free time from curEnd to start
+```
 
-## Problem Set: Code
+If you were writing the merge condition, you would ask `start <= curEnd`.
+But this section is changing the output from "append merged busy blocks" to "append the empty space between busy blocks," so the branch fires on the opposite condition: `start > curEnd`.
 
-Now the named problems, each with its statement and a full Go solution. Every one is a variation above; the comment names which.
+Problem set created:
 
-### Merge Intervals — Variation 1
+- Employee Free Time: merge everyone's busy time, then return the finite gaps between busy blocks.
+- Count Days Without Meetings: merge meeting days, then count days not covered by any meeting.
+- Available working windows: inside a fixed workday boundary, return the gaps between occupied intervals.
 
-> **Problem statement**
->
-> Given an array of intervals `intervals[i] = [start_i, end_i]`, merge all overlapping intervals and return the non-overlapping intervals that cover all the input intervals.
+Problem this creates: given busy intervals, return finite intervals where nobody is busy.
+
+Interview detail:
+
+```text
+Do not return free time before the first busy interval or after the last busy interval
+unless the prompt gives a global domain boundary.
+```
+
+## 8. Two Clean Lists: Walk Both With Two Pointers
+
+Sometimes there are two already-clean interval lists, such as two calendars or two lists of available slots. Two clean interval lists do not need a global event array.
+
+Use two pointers. At each step, the current interval from list A and the current interval from list B are the only pair that can produce the next intersection.
+
+![Two sorted interval streams](assets/merge-intervals-line-sweep/07-two-cursors.svg)
+
+Current pair:
+
+```text
+a = firstList[i]
+b = secondList[j]
+overlap = [max(a.start,b.start), min(a.end,b.end)]
+```
+
+Move the interval that ends first.
+
+Code delta from one last-block scan:
+
+```diff
+-for _, interval := range intervals {
+-    compare interval with the last merged block
+-}
++for i < len(A) && j < len(B) {
++    lo := max(A[i].start, B[j].start)
++    hi := min(A[i].end, B[j].end)
++    if lo <= hi { emit [lo,hi] }
++    advance the interval with smaller end
++}
+```
+
+Problem set created:
+
+- Interval List Intersections: return every overlap between two sorted disjoint interval lists.
+- Meeting Scheduler: return the earliest overlap long enough for a requested duration.
+- Multiple sorted availability streams: generalize the same idea to find common available time.
+
+Problem this creates: given two sorted disjoint interval lists, return every interval where both lists are active.
+
+Call it correctly:
+
+```text
+Yes, this can be solved with sweep line:
+split both lists into tagged events, track whether list A is active and list B is active,
+and emit regions where both are active.
+
+But because both lists are already sorted and disjoint, two pointers use that guarantee directly.
+It is simpler, avoids event tie bugs, and runs in O(n+m).
+```
+
+## 9. Point Queries: Keep The Best Active Interval In A Heap
+
+Some prompts ask:
+
+```text
+At query q, which active interval is best?
+```
+
+Now the sweep line carries a heap of active intervals. The count alone is not enough because the query asks for the smallest, tallest, cheapest, or otherwise best interval among the active ones.
+
+![Offline query sweep with heap](assets/merge-intervals-line-sweep/08-heap-query-sweep.svg)
+
+Invariant:
+
+```text
+Before answering query q:
+1. every interval with start <= q has been pushed
+2. every interval with end < q has been popped
+3. heap root is the best active interval by the prompt metric
+```
+
+Code delta from peak counter:
+
+```diff
+-active += delta
+-best = max(best, active)
++push intervals whose start <= query
++pop intervals whose end < query
++answer from heap root
+```
+
+Problem set created:
+
+- Minimum Interval to Include Each Query: for each query point, return the smallest interval covering it.
+- Smallest Range Covering Elements from K Lists: keep one active candidate from each list and minimize the covered range.
+- Skyline Problem: sweep building edges while a heap tells you the tallest active building.
+
+Problem this creates: for each query point, return the size of the smallest interval containing that point.
+
+Why this is still line sweep:
+
+```text
+The sweep coordinate is the query value.
+The heap is the active set, not just an active count.
+```
+
+## 10. Point Queries: Count Starts And Ends
+
+Sometimes each query only asks for a count, not the best interval itself. This absolutely can be done by line sweep: sort the queries with the interval events, walk left to right, and record the active count at each query.
+
+There is also a shorter offline version. Sort starts and ends separately, then answer each query by binary search. This is still the same event idea: an interval is active at `q` if it has started but has not already ended.
+
+![Endpoint counts by binary search](assets/merge-intervals-line-sweep/09-query-binary-search.svg)
+
+For inclusive intervals `[start,end]`:
+
+```text
+active at q = count(starts <= q) - count(ends < q)
+```
+
+Code delta from heap query sweep:
+
+```diff
+-sort queries and sweep them with a heap
+-answer from active heap root
++if you only need counts, drop the heap
++sort starts[]
++sort ends[]
++for each query q:
++    answer = upper_bound(starts, q) - lower_bound(ends, q)
+```
+
+Problem set created:
+
+- Number of Flowers in Full Bloom: for each person time, count flowers whose inclusive bloom interval contains it.
+- Active interval counts at query times: return how many intervals cover each query point.
+- Find Right Interval: for each interval, binary-search the smallest start that is at least its end.
+
+Problem this creates: for each query time, return how many closed intervals contain it.
+
+Call it correctly:
+
+```text
+This is line-sweep logic in a binary-search form.
+Instead of walking all queries in sorted order, each query asks:
+"how many starts have I passed, and how many ends have I passed?"
+```
+
+## 11. Choosing Intervals: Switch To End-Sorted Greedy
+
+Sometimes the prompt asks which intervals to keep, not what the timeline looks like.
+
+That is where line sweep stops being the main solution. You can use a sweep to detect overlap, but it will not choose the best interval to keep.
+
+![End sorted interval selection](assets/merge-intervals-line-sweep/10-end-sorted-selection.svg)
+
+Greedy invariant:
+
+```text
+Sort by end.
+Among all ways to keep the same number of intervals so far,
+the greedy set has the smallest possible lastEnd.
+```
+
+Code delta from start-sorted merge:
+
+```diff
+-sort by start
+-if start <= lastBlock.end { lastBlock.end = max(lastBlock.end, end) }
++sort by end
++if start >= lastEnd { keep interval; lastEnd = end }
++else { remove or skip interval }
+```
+
+Problem set created:
+
+- Non-overlapping Intervals: remove the fewest intervals so the remaining intervals do not overlap.
+- Minimum Number of Arrows to Burst Balloons: choose the fewest points that hit all interval balloons.
+- Set Intersection Size At Least Two: choose points so every interval contains at least two chosen points.
+- Maximum Number of Events That Can Be Attended: each day, attend the available event ending soonest.
+
+Problem this creates: given intervals, remove the minimum number so the rest are non-overlapping.
+
+Why not line sweep:
+
+```text
+An active counter can tell there is overlap.
+It cannot tell which interval should survive.
+Selection needs an exchange argument or DP.
+```
+
+## 12. Online Bookings: Check Neighbor Intervals
+
+Sometimes intervals are not all available upfront. Offline intervals can be sorted once.
+
+Online intervals arrive one call at a time. If the saved bookings are already sorted and non-overlapping, a new booking can only conflict with the interval immediately before it or immediately after it.
+
+![Online booking neighbor checks](assets/merge-intervals-line-sweep/11-online-neighbors.svg)
+
+Invariant for no-overlap calendars:
+
+```text
+bookings are sorted and disjoint.
+A new interval can only conflict with its predecessor or successor by start.
+```
+
+Code delta from Insert Interval:
+
+```diff
+-scan left zone, overlap zone, right zone
++idx := first booking with start >= new.start
++check predecessor end > new.start
++check successor start < new.end
++insert at idx if both checks pass
+```
+
+Problem set created:
+
+- My Calendar I: accept a booking only if it does not overlap existing bookings.
+- My Calendar II and III: allow limited overlap or return maximum overlap after each booking.
+- Range Module: add, remove, and query covered ranges online.
+- Count Integers in Intervals: maintain disjoint intervals and return total covered integers.
+- Data Stream as Disjoint Intervals: insert numbers one at a time and return merged ranges.
+- Amount of New Area Painted Each Day: add painted ranges and report newly covered length each day.
+
+Problem this creates: implement `Book(start,end)` and accept it only if it does not violate previously accepted intervals.
+
+Go note:
+
+```text
+Go has no standard TreeMap.
+For interview clarity, use a sorted slice first; discuss replacing it with a balanced tree,
+treap, skip list, or segment tree when constraints require O(log n) mutation.
+```
+
+## 13. Weighted Intervals: Use DP Instead Of Greedy
+
+Sometimes each interval has a value or profit. Weights break earliest-finish greedy.
+
+The change is not "sort harder." The state has to remember the best profit so far, because a short early interval may be much worse than a longer profitable interval.
+
+![Weighted interval scheduling DP](assets/merge-intervals-line-sweep/12-weighted-dp.svg)
+
+DP invariant:
+
+```text
+Sort jobs by end.
+dp[i] = best profit using the first i jobs.
+For job i, binary search how many earlier jobs end <= job.start.
+```
+
+Code delta from end-sorted greedy:
+
+```diff
+-if job.start >= lastEnd { keep job }
++compatibleCount := first index with end > job.start
++take := dp[compatibleCount] + job.profit
++skip := dp[i]
++dp[i+1] = max(take, skip)
+```
+
+Problem set created:
+
+- Maximum Profit in Job Scheduling: choose compatible jobs with maximum total profit.
+- Maximum Score of Non-overlapping Intervals: choose a bounded number of non-overlapping intervals for maximum score.
+- Weighted activity selection variants: any version where intervals have different values and compatibility matters.
+
+Problem this creates: given jobs with start, end, and profit, choose non-overlapping jobs with maximum total profit.
+
+Why not line sweep:
+
+```text
+The sweep sees overlap count.
+The objective needs the best compatible profit subset.
+```
+
+## 14. How To Choose The Pattern
+
+![Merge interval pattern map](assets/merge-intervals-line-sweep/13-pattern-map.svg)
+
+Use this table under pressure.
+
+| Prompt asks for | Main state | Pattern |
+|---|---|---|
+| merged coverage | covered block or last merged block | line sweep or start-sort merge |
+| insert one interval into clean list | one growing new interval | three-zone scan |
+| remove one interval from clean list | local split | interval subtraction |
+| peak overlap | active counter | event sweep / min heap |
+| dense range updates | prefix sum over diff array | difference array |
+| common gaps | merged busy blocks | complement of busy union |
+| two clean lists | two current intervals | two pointers |
+| best interval for each query point | active heap | offline query sweep |
+| count active intervals per query | sorted starts and ends | binary search |
+| choose max compatible subset | last kept end | end-sorted greedy |
+| online insert/query | predecessor/successor or delta map | ordered structure / segment tree |
+| weighted compatible subset | DP over end order | binary search + DP |
+
+## 15. LeetCode Problem Surface From Scrape
+
+The scrape was noisy because `searchKeywords: "interval"` returns both true interval problems and unrelated words like "integer" and "interleaving". This is the curated interval surface after filtering by title, tags, and known interval mechanics.
+
+| Pattern | LeetCode problems |
+|---|---|
+| Start-sort union | 56 Merge Intervals, 57 Insert Interval, 2580 Count Ways to Group Overlapping Ranges, 3169 Count Days Without Meetings, 3323 Minimize Connected Groups by Inserting Interval |
+| Interval subtraction / coverage | 1272 Remove Interval, 1288 Remove Covered Intervals, 2848 Points That Intersect With Cars |
+| Two sorted streams | 986 Interval List Intersections, 1229 Meeting Scheduler |
+| Peak overlap | 252 Meeting Rooms, 253 Meeting Rooms II, 2406 Divide Intervals Into Minimum Number of Groups, 3893 Maximum Team Size with Overlapping Intervals |
+| Difference array / prefix sweep | 370 Range Addition, 1094 Car Pooling, 1109 Corporate Flight Bookings, 2021 Brightest Position on Street |
+| Free gaps | 759 Employee Free Time, 3169 Count Days Without Meetings |
+| Query sweep with heap | 1851 Minimum Interval to Include Each Query, 218 The Skyline Problem, 850 Rectangle Area II |
+| Endpoint binary search | 2251 Number of Flowers in Full Bloom, 436 Find Right Interval |
+| Greedy selection | 435 Non-overlapping Intervals, 452 Minimum Number of Arrows to Burst Balloons, 757 Set Intersection Size At Least Two, 1353 Maximum Number of Events That Can Be Attended |
+| Online ordered intervals | 729 My Calendar I, 731 My Calendar II, 732 My Calendar III, 715 Range Module, 352 Data Stream as Disjoint Intervals, 2276 Count Integers in Intervals, 2158 Amount of New Area Painted Each Day |
+| Weighted selection | 1235 Maximum Profit in Job Scheduling, 3414 Maximum Score of Non-overlapping Intervals |
+
+## 16. Full Go Code
+
+Each snippet is standalone for its LeetCode problem. Shared helpers appear once where useful.
+
+### Merge Intervals
+
+Problem: Given intervals, merge all overlapping intervals and return a sorted non-overlapping union.
 
 ```go
 func merge(intervals [][]int) [][]int {
-	sort.Slice(intervals, func(i, j int) bool { return intervals[i][0] < intervals[j][0] })
-	result := [][]int{intervals[0]}
-	for _, next := range intervals[1:] {
-		curr := result[len(result)-1]
-		if next[0] <= curr[1] {
-			if next[1] > curr[1] {
-				curr[1] = next[1]
-			}
-		} else {
-			result = append(result, next)
+	if len(intervals) == 0 {
+		return nil
+	}
+
+	sort.Slice(intervals, func(i, j int) bool {
+		if intervals[i][0] == intervals[j][0] {
+			return intervals[i][1] < intervals[j][1]
+		}
+		return intervals[i][0] < intervals[j][0]
+	})
+
+	res := make([][]int, 0, len(intervals))
+	for _, interval := range intervals {
+		start, end := interval[0], interval[1]
+		if len(res) == 0 || start > res[len(res)-1][1] {
+			res = append(res, []int{start, end})
+			continue
+		}
+		if end > res[len(res)-1][1] {
+			res[len(res)-1][1] = end
 		}
 	}
-	return result
+	return res
 }
 ```
 
-### Insert Interval — Variation 1
+### Merge Intervals By Sweep
 
-> **Problem statement**
->
-> Given a sorted list of non-overlapping intervals and a `newInterval`, insert it so the result stays sorted and non-overlapping (merging where needed). Do it in O(n).
+Problem: Given closed intervals, merge them using event sweep.
+
+```go
+type Event struct {
+	x     int
+	delta int
+}
+
+func mergeBySweep(intervals [][]int) [][]int {
+	if len(intervals) == 0 {
+		return nil
+	}
+
+	events := make([]Event, 0, len(intervals)*2)
+	for _, interval := range intervals {
+		events = append(events, Event{x: interval[0], delta: +1})
+		events = append(events, Event{x: interval[1], delta: -1})
+	}
+
+	sort.Slice(events, func(i, j int) bool {
+		if events[i].x == events[j].x {
+			return events[i].delta > events[j].delta // closed: start before end
+		}
+		return events[i].x < events[j].x
+	})
+
+	active := 0
+	start := 0
+	res := make([][]int, 0)
+
+	for _, event := range events {
+		if active == 0 && event.delta > 0 {
+			start = event.x
+		}
+		active += event.delta
+		if active == 0 {
+			res = append(res, []int{start, event.x})
+		}
+	}
+	return res
+}
+```
+
+### Insert Interval
+
+Problem: Given sorted non-overlapping intervals and one new interval, insert it and merge if needed.
 
 ```go
 func insert(intervals [][]int, newInterval []int) [][]int {
-	result := [][]int{}
-	i, n := 0, len(intervals)
-	for i < n && intervals[i][1] < newInterval[0] { // entirely left
-		result = append(result, intervals[i])
+	res := make([][]int, 0, len(intervals)+1)
+	i := 0
+	start, end := newInterval[0], newInterval[1]
+
+	for i < len(intervals) && intervals[i][1] < start {
+		res = append(res, []int{intervals[i][0], intervals[i][1]})
 		i++
 	}
-	for i < n && intervals[i][0] <= newInterval[1] { // overlaps → absorb
-		if intervals[i][0] < newInterval[0] {
-			newInterval[0] = intervals[i][0]
+
+	for i < len(intervals) && intervals[i][0] <= end {
+		if intervals[i][0] < start {
+			start = intervals[i][0]
 		}
-		if intervals[i][1] > newInterval[1] {
-			newInterval[1] = intervals[i][1]
+		if intervals[i][1] > end {
+			end = intervals[i][1]
 		}
 		i++
 	}
-	result = append(result, newInterval)
-	return append(result, intervals[i:]...)
+
+	res = append(res, []int{start, end})
+
+	for i < len(intervals) {
+		res = append(res, []int{intervals[i][0], intervals[i][1]})
+		i++
+	}
+	return res
 }
 ```
 
-### Remove Covered Intervals — Variation 1
+### Remove Interval
 
-> **Problem statement**
->
-> Given a list of intervals, remove every interval that is covered by another interval in the list. Return the number of remaining intervals.
+Problem: Given disjoint intervals and one interval to remove, return the remaining pieces.
 
 ```go
-func removeCoveredIntervals(intervals [][]int) int {
-	sort.Slice(intervals, func(i, j int) bool {
-		if intervals[i][0] != intervals[j][0] {
-			return intervals[i][0] < intervals[j][0]
+func removeInterval(intervals [][]int, toBeRemoved []int) [][]int {
+	removeStart, removeEnd := toBeRemoved[0], toBeRemoved[1]
+	res := make([][]int, 0, len(intervals))
+
+	for _, interval := range intervals {
+		start, end := interval[0], interval[1]
+		if end <= removeStart || removeEnd <= start {
+			res = append(res, []int{start, end})
+			continue
 		}
-		return intervals[i][1] > intervals[j][1] // wider first at equal start
-	})
-	kept, maxEnd := 0, 0
-	for _, iv := range intervals {
-		if iv[1] > maxEnd {
-			kept++
-			maxEnd = iv[1]
+		if start < removeStart {
+			res = append(res, []int{start, removeStart})
+		}
+		if removeEnd < end {
+			res = append(res, []int{removeEnd, end})
 		}
 	}
-	return kept
+	return res
 }
 ```
 
-### Meeting Rooms II — Variation 2
+### Meeting Rooms II
 
-> **Problem statement**
->
-> Given meeting time intervals, return the minimum number of conference rooms required so that no two meetings sharing a room overlap.
+Problem: Given half-open meeting intervals, return the minimum number of rooms required.
 
 ```go
 func minMeetingRooms(intervals [][]int) int {
-	type Event struct{ pos, delta int }
 	events := make([]Event, 0, len(intervals)*2)
-	for _, iv := range intervals {
-		events = append(events, Event{iv[0], +1}, Event{iv[1], -1})
+	for _, interval := range intervals {
+		events = append(events, Event{x: interval[0], delta: +1})
+		events = append(events, Event{x: interval[1], delta: -1})
 	}
+
 	sort.Slice(events, func(i, j int) bool {
-		if events[i].pos != events[j].pos {
-			return events[i].pos < events[j].pos
+		if events[i].x == events[j].x {
+			return events[i].delta < events[j].delta // half-open: end before start
 		}
-		return events[i].delta < events[j].delta // a meeting ending at t frees the room before one starting at t
+		return events[i].x < events[j].x
 	})
-	rooms, peak := 0, 0
-	for _, e := range events {
-		rooms += e.delta
-		if rooms > peak {
-			peak = rooms
-		}
-	}
-	return peak
-}
-```
 
-### Divide Intervals Into Minimum Number of Groups — Variation 2
-
-> **Problem statement**
->
-> Given `intervals[i] = [left_i, right_i]` (inclusive), partition them into the minimum number of groups so that no two intervals in the same group intersect.
-
-```go
-func minGroups(intervals [][]int) int {
-	events := make([][2]int, 0, len(intervals)*2)
-	for _, iv := range intervals {
-		events = append(events, [2]int{iv[0], +1}, [2]int{iv[1] + 1, -1}) // +1: inclusive endpoints
-	}
-	sort.Slice(events, func(i, j int) bool {
-		if events[i][0] != events[j][0] {
-			return events[i][0] < events[j][0]
-		}
-		return events[i][1] < events[j][1]
-	})
-	active, peak := 0, 0
-	for _, e := range events {
-		active += e[1]
-		if active > peak {
-			peak = active
-		}
-	}
-	return peak
-}
-```
-
-### My Calendar III — Variation 2 (re-swept per insert)
-
-> **Problem statement**
->
-> Implement `book(start, end)` for half-open events `[start, end)`. After each booking, return the largest `k` such that some point is covered by `k` events ("max k-booking").
-
-```go
-type MyCalendarThree struct{ diff map[int]int }
-
-func Constructor() MyCalendarThree { return MyCalendarThree{diff: map[int]int{}} }
-
-func (c *MyCalendarThree) Book(start, end int) int {
-	c.diff[start]++
-	c.diff[end]--
-	keys := make([]int, 0, len(c.diff))
-	for k := range c.diff {
-		keys = append(keys, k)
-	}
-	sort.Ints(keys)
-	cur, best := 0, 0
-	for _, k := range keys {
-		cur += c.diff[k]
-		if cur > best {
-			best = cur
+	active, best := 0, 0
+	for _, event := range events {
+		active += event.delta
+		if active > best {
+			best = active
 		}
 	}
 	return best
 }
-// O(n log n) per Book. For O(n log n) total across n calls: segment tree with lazy propagation.
 ```
 
-### Car Pooling — Variation 3
+### Divide Intervals Into Minimum Number Of Groups
 
-> **Problem statement**
->
-> A car has `capacity` empty seats. `trips[i] = [numPassengers_i, from_i, to_i]` means picking up `numPassengers_i` at `from_i` and dropping them at `to_i`. Return whether every trip fits without exceeding capacity. Locations are `0..1000`.
+Problem: Given inclusive intervals, return the minimum number of groups so intervals in one group do not intersect.
+
+```go
+func minGroups(intervals [][]int) int {
+	events := make([]Event, 0, len(intervals)*2)
+	for _, interval := range intervals {
+		events = append(events, Event{x: interval[0], delta: +1})
+		events = append(events, Event{x: interval[1] + 1, delta: -1})
+	}
+	sort.Slice(events, func(i, j int) bool {
+		if events[i].x == events[j].x {
+			return events[i].delta < events[j].delta
+		}
+		return events[i].x < events[j].x
+	})
+
+	active, best := 0, 0
+	for _, event := range events {
+		active += event.delta
+		if active > best {
+			best = active
+		}
+	}
+	return best
+}
+```
+
+### Car Pooling
+
+Problem: Trips are `[passengers, start, end)`. Return whether capacity is ever exceeded.
 
 ```go
 func carPooling(trips [][]int, capacity int) bool {
 	var diff [1002]int
-	for _, t := range trips {
-		num, from, to := t[0], t[1], t[2]
-		diff[from] += num
-		diff[to] -= num // passengers leave at `to`; not in the car at that stop
+	for _, trip := range trips {
+		passengers, start, end := trip[0], trip[1], trip[2]
+		diff[start] += passengers
+		diff[end] -= passengers
 	}
-	cur := 0
-	for _, d := range diff {
-		cur += d
-		if cur > capacity {
+
+	active := 0
+	for _, delta := range diff {
+		active += delta
+		if active > capacity {
 			return false
 		}
 	}
@@ -688,216 +941,118 @@ func carPooling(trips [][]int, capacity int) bool {
 }
 ```
 
-### Corporate Flight Bookings — Variation 3
+### Corporate Flight Bookings
 
-> **Problem statement**
->
-> There are `n` flights labeled `1..n`. `bookings[i] = [first_i, last_i, seats_i]` reserves `seats_i` on every flight from `first_i` to `last_i` inclusive. Return an array of the total seats reserved per flight.
+Problem: Each booking adds seats to every flight in an inclusive range. Return seats per flight.
 
 ```go
 func corpFlightBookings(bookings [][]int, n int) []int {
-	diff := make([]int, n+2)
-	for _, b := range bookings {
-		diff[b[0]] += b[2]
-		diff[b[1]+1] -= b[2]
+	diff := make([]int, n+1)
+	for _, booking := range bookings {
+		first, last, seats := booking[0], booking[1], booking[2]
+		diff[first-1] += seats
+		if last < n {
+			diff[last] -= seats
+		}
 	}
-	ans := make([]int, n)
-	cur := 0
-	for f := 1; f <= n; f++ {
-		cur += diff[f]
-		ans[f-1] = cur
+
+	res := make([]int, n)
+	active := 0
+	for i := 0; i < n; i++ {
+		active += diff[i]
+		res[i] = active
 	}
-	return ans
+	return res
 }
 ```
 
-### The Skyline Problem — Variation 4
+### Employee Free Time
 
-> **Problem statement**
->
-> Given buildings `[left_i, right_i, height_i]`, return the skyline as a list of "key points" `[x, height]` — the left endpoint of each horizontal segment of the outline, sorted by `x`, with the final point at ground level.
+Problem: Given employee busy schedules, return finite common free intervals.
 
 ```go
-import "container/heap"
-
-func getSkyline(buildings [][]int) [][]int {
-	type ev struct{ x, h, typ int } // typ: 0 = enter, 1 = exit
-	events := make([]ev, 0, len(buildings)*2)
-	for _, b := range buildings {
-		events = append(events, ev{b[0], b[2], 0}, ev{b[1], b[2], 1})
+func employeeFreeTime(schedule [][][]int) [][]int {
+	busy := make([][]int, 0)
+	for _, employee := range schedule {
+		for _, interval := range employee {
+			busy = append(busy, []int{interval[0], interval[1]})
+		}
 	}
-	sort.Slice(events, func(i, j int) bool {
-		if events[i].x != events[j].x {
-			return events[i].x < events[j].x
+	if len(busy) == 0 {
+		return nil
+	}
+
+	sort.Slice(busy, func(i, j int) bool {
+		if busy[i][0] == busy[j][0] {
+			return busy[i][1] < busy[j][1]
 		}
-		if events[i].typ != events[j].typ {
-			return events[i].typ < events[j].typ // enters before exits at a tie
-		}
-		if events[i].typ == 0 {
-			return events[i].h > events[j].h // among enters, taller first
-		}
-		return events[i].h < events[j].h // among exits, shorter first
+		return busy[i][0] < busy[j][0]
 	})
 
-	count := map[int]int{0: 1} // active heights (lazy multiset), ground always present
-	h := &maxHeap{0}
-	heap.Init(h)
-	prev := 0
-	result := [][]int{}
-	for _, e := range events {
-		if e.typ == 0 {
-			count[e.h]++
-			heap.Push(h, e.h)
-		} else {
-			count[e.h]--
+	free := make([][]int, 0)
+	curEnd := busy[0][1]
+	for i := 1; i < len(busy); i++ {
+		start, end := busy[i][0], busy[i][1]
+		if start > curEnd {
+			free = append(free, []int{curEnd, start})
+			curEnd = end
+			continue
 		}
-		for h.Len() > 0 && count[(*h)[0]] == 0 { // discard logically-removed tops
-			heap.Pop(h)
-		}
-		cur := (*h)[0]
-		if cur != prev {
-			result = append(result, []int{e.x, cur})
-			prev = cur
+		if end > curEnd {
+			curEnd = end
 		}
 	}
-	return result
-}
-
-type maxHeap []int
-
-func (h maxHeap) Len() int            { return len(h) }
-func (h maxHeap) Less(i, j int) bool  { return h[i] > h[j] }
-func (h maxHeap) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }
-func (h *maxHeap) Push(x any)         { *h = append(*h, x.(int)) }
-func (h *maxHeap) Pop() any           { a := *h; v := a[len(a)-1]; *h = a[:len(a)-1]; return v }
-```
-
-### Non-overlapping Intervals — Variation 5
-
-> **Problem statement**
->
-> Given intervals, return the minimum number you must remove so the rest are non-overlapping.
-
-```go
-func eraseOverlapIntervals(intervals [][]int) int {
-	sort.Slice(intervals, func(i, j int) bool { return intervals[i][1] < intervals[j][1] })
-	removals, lastEnd := 0, math.MinInt32
-	for _, iv := range intervals {
-		if iv[0] >= lastEnd {
-			lastEnd = iv[1]
-		} else {
-			removals++
-		}
-	}
-	return removals
+	return free
 }
 ```
 
-### Minimum Number of Arrows to Burst Balloons — Variation 5
+### Interval List Intersections
 
-> **Problem statement**
->
-> Balloons are intervals `[start_i, end_i]` on the x-axis. An arrow shot at `x` bursts every balloon with `start ≤ x ≤ end`. Return the minimum number of arrows to burst them all.
+Problem: Given two sorted disjoint interval lists, return all intersections.
 
 ```go
-func findMinArrowShots(points [][]int) int {
-	sort.Slice(points, func(i, j int) bool { return points[i][1] < points[j][1] })
-	arrows, end := 1, points[0][1]
-	for _, p := range points[1:] {
-		if p[0] > end { // touching still bursts → use strict >
-			arrows++
-			end = p[1]
-		}
-	}
-	return arrows
-}
-```
-
-### Maximum Number of Events That Can Be Attended — Variation 5 (with a heap)
-
-> **Problem statement**
->
-> `events[i] = [start_i, end_i]`. You attend exactly one event per day, on any day in `[start_i, end_i]`. Return the maximum number of events you can attend.
-
-```go
-import "container/heap"
-
-func maxEvents(events [][]int) int {
-	sort.Slice(events, func(i, j int) bool { return events[i][0] < events[j][0] })
-	h := &intMinHeap{} // end days of currently-available events
-	heap.Init(h)
-	attended, day, i := 0, 0, 0
-	for i < len(events) || h.Len() > 0 {
-		if h.Len() == 0 {
-			day = events[i][0]
-		}
-		for i < len(events) && events[i][0] <= day {
-			heap.Push(h, events[i][1])
-			i++
-		}
-		for h.Len() > 0 && (*h)[0] < day { // already-expired events
-			heap.Pop(h)
-		}
-		if h.Len() > 0 {
-			heap.Pop(h) // attend the one ending soonest
-			attended++
-		}
-		day++
-	}
-	return attended
-}
-
-type intMinHeap []int
-
-func (h intMinHeap) Len() int            { return len(h) }
-func (h intMinHeap) Less(i, j int) bool  { return h[i] < h[j] }
-func (h intMinHeap) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }
-func (h *intMinHeap) Push(x any)         { *h = append(*h, x.(int)) }
-func (h *intMinHeap) Pop() any           { a := *h; v := a[len(a)-1]; *h = a[:len(a)-1]; return v }
-```
-
-### Interval List Intersections — Variation 6
-
-> **Problem statement**
->
-> Given two lists of closed intervals, each sorted and pairwise disjoint, return the intersection of the two lists.
-
-```go
-func intervalIntersection(A, B [][]int) [][]int {
-	result := [][]int{}
+func intervalIntersection(firstList [][]int, secondList [][]int) [][]int {
 	i, j := 0, 0
-	for i < len(A) && j < len(B) {
-		lo := max(A[i][0], B[j][0])
-		hi := min(A[i][1], B[j][1])
-		if lo <= hi {
-			result = append(result, []int{lo, hi})
+	res := make([][]int, 0)
+
+	for i < len(firstList) && j < len(secondList) {
+		a := firstList[i]
+		b := secondList[j]
+		start := max(a[0], b[0])
+		end := min(a[1], b[1])
+
+		if start <= end {
+			res = append(res, []int{start, end})
 		}
-		if A[i][1] < B[j][1] {
+		if a[1] < b[1] {
 			i++
 		} else {
 			j++
 		}
 	}
-	return result
+	return res
 }
 ```
 
-### Meeting Scheduler — Variation 6
+### Meeting Scheduler
 
-> **Problem statement**
->
-> Given two people's free-time slot lists and a meeting `duration`, return the earliest `[start, start+duration]` common slot, or `[]` if none exists.
+Problem: Given two people's availability slots and a duration, return the earliest meeting slot.
 
 ```go
-func minAvailableDuration(slots1, slots2 [][]int, duration int) []int {
-	sort.Slice(slots1, func(i, j int) bool { return slots1[i][0] < slots1[j][0] })
-	sort.Slice(slots2, func(i, j int) bool { return slots2[i][0] < slots2[j][0] })
+func minAvailableDuration(slots1 [][]int, slots2 [][]int, duration int) []int {
+	sort.Slice(slots1, func(i, j int) bool {
+		return slots1[i][0] < slots1[j][0]
+	})
+	sort.Slice(slots2, func(i, j int) bool {
+		return slots2[i][0] < slots2[j][0]
+	})
+
 	i, j := 0, 0
 	for i < len(slots1) && j < len(slots2) {
-		lo := max(slots1[i][0], slots2[j][0])
-		hi := min(slots1[i][1], slots2[j][1])
-		if hi-lo >= duration {
-			return []int{lo, lo + duration}
+		start := max(slots1[i][0], slots2[j][0])
+		end := min(slots1[i][1], slots2[j][1])
+		if end-start >= duration {
+			return []int{start, start + duration}
 		}
 		if slots1[i][1] < slots2[j][1] {
 			i++
@@ -905,275 +1060,358 @@ func minAvailableDuration(slots1, slots2 [][]int, duration int) []int {
 			j++
 		}
 	}
-	return []int{}
+	return nil
 }
 ```
 
-### Minimum Interval to Include Each Query — Variation 7
+### Minimum Interval To Include Each Query
 
-> **Problem statement**
->
-> Given `intervals[i] = [left_i, right_i]` and `queries[j]`, for each query return the size (`right - left + 1`) of the smallest interval that contains `queries[j]`, or `-1` if none does.
+Problem: For each query, return the size of the smallest interval containing it, or `-1`.
 
 ```go
-import "container/heap"
+type SizeEndHeap [][2]int // [size, end]
+
+func (h SizeEndHeap) Len() int           { return len(h) }
+func (h SizeEndHeap) Less(i, j int) bool { return h[i][0] < h[j][0] }
+func (h SizeEndHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *SizeEndHeap) Push(x any)        { *h = append(*h, x.([2]int)) }
+func (h *SizeEndHeap) Pop() any {
+	old := *h
+	x := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return x
+}
 
 func minInterval(intervals [][]int, queries []int) []int {
-	sort.Slice(intervals, func(i, j int) bool { return intervals[i][0] < intervals[j][0] })
-	n := len(queries)
-	order := make([]int, n)
+	sort.Slice(intervals, func(i, j int) bool {
+		return intervals[i][0] < intervals[j][0]
+	})
+
+	order := make([]int, len(queries))
 	for i := range order {
 		order[i] = i
 	}
-	sort.Slice(order, func(a, b int) bool { return queries[order[a]] < queries[order[b]] })
+	sort.Slice(order, func(i, j int) bool {
+		return queries[order[i]] < queries[order[j]]
+	})
 
-	ans := make([]int, n)
-	h := &sizeEndHeap{} // [size, end], min by size
+	ans := make([]int, len(queries))
+	h := &SizeEndHeap{}
 	heap.Init(h)
-	ptr := 0
+	i := 0
+
 	for _, qi := range order {
 		q := queries[qi]
-		for ptr < len(intervals) && intervals[ptr][0] <= q {
-			iv := intervals[ptr]
-			heap.Push(h, [2]int{iv[1] - iv[0] + 1, iv[1]})
-			ptr++
+		for i < len(intervals) && intervals[i][0] <= q {
+			interval := intervals[i]
+			size := interval[1] - interval[0] + 1
+			heap.Push(h, [2]int{size, interval[1]})
+			i++
 		}
 		for h.Len() > 0 && (*h)[0][1] < q {
 			heap.Pop(h)
 		}
-		if h.Len() > 0 {
-			ans[qi] = (*h)[0][0]
-		} else {
+		if h.Len() == 0 {
 			ans[qi] = -1
+		} else {
+			ans[qi] = (*h)[0][0]
 		}
 	}
 	return ans
 }
-
-type sizeEndHeap [][2]int
-
-func (h sizeEndHeap) Len() int            { return len(h) }
-func (h sizeEndHeap) Less(i, j int) bool  { return h[i][0] < h[j][0] }
-func (h sizeEndHeap) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }
-func (h *sizeEndHeap) Push(x any)         { *h = append(*h, x.([2]int)) }
-func (h *sizeEndHeap) Pop() any           { a := *h; v := a[len(a)-1]; *h = a[:len(a)-1]; return v }
 ```
 
-### Employee Free Time — Variation 7
+### Number Of Flowers In Full Bloom
 
-> **Problem statement**
->
-> Given the working-hour intervals of several employees (each employee's list sorted and disjoint), return the list of finite common free-time intervals, sorted.
-
-```go
-type Interval struct{ Start, End int }
-
-func employeeFreeTime(schedule [][]*Interval) []*Interval {
-	all := []*Interval{}
-	for _, emp := range schedule {
-		all = append(all, emp...)
-	}
-	sort.Slice(all, func(i, j int) bool { return all[i].Start < all[j].Start })
-
-	merged := []*Interval{all[0]}
-	for _, cur := range all[1:] {
-		last := merged[len(merged)-1]
-		if cur.Start <= last.End {
-			if cur.End > last.End {
-				last.End = cur.End
-			}
-		} else {
-			merged = append(merged, cur)
-		}
-	}
-	free := []*Interval{}
-	for i := 1; i < len(merged); i++ {
-		free = append(free, &Interval{merged[i-1].End, merged[i].Start})
-	}
-	return free
-}
-```
-
-### Number of Flowers in Full Bloom — Variation 8
-
-> **Problem statement**
->
-> `flowers[i] = [start_i, end_i]` (inclusive). For each `people[j]`, return how many flowers are in bloom at time `people[j]`.
+Problem: For each person time, return how many inclusive flower intervals contain that time.
 
 ```go
 func fullBloomFlowers(flowers [][]int, people []int) []int {
 	starts := make([]int, len(flowers))
 	ends := make([]int, len(flowers))
-	for i, f := range flowers {
-		starts[i], ends[i] = f[0], f[1]
+	for i, flower := range flowers {
+		starts[i] = flower[0]
+		ends[i] = flower[1]
 	}
+
 	sort.Ints(starts)
 	sort.Ints(ends)
+
 	ans := make([]int, len(people))
-	for i, p := range people {
-		bloomed := sort.SearchInts(starts, p+1) // starts <= p
-		faded := sort.SearchInts(ends, p)       // ends   <  p
-		ans[i] = bloomed - faded
+	for i, person := range people {
+		started := sort.SearchInts(starts, person+1) // starts <= person
+		ended := sort.SearchInts(ends, person)       // ends < person
+		ans[i] = started - ended
 	}
 	return ans
 }
 ```
 
-### Find Right Interval — Variation 8
+### Non-overlapping Intervals
 
-> **Problem statement**
->
-> Given intervals with unique starts, for each interval `i` find the interval `j` with the smallest `start_j ≥ end_i`; return the index of that `j`, or `-1`.
+Problem: Remove the minimum number of intervals so the rest are non-overlapping.
 
 ```go
-func findRightInterval(intervals [][]int) []int {
-	n := len(intervals)
-	starts := make([][2]int, n) // [start, originalIndex]
-	for i, iv := range intervals {
-		starts[i] = [2]int{iv[0], i}
+func eraseOverlapIntervals(intervals [][]int) int {
+	if len(intervals) == 0 {
+		return 0
 	}
-	sort.Slice(starts, func(i, j int) bool { return starts[i][0] < starts[j][0] })
-	ans := make([]int, n)
-	for i, iv := range intervals {
-		target := iv[1]
-		lo, hi := 0, n
-		for lo < hi {
-			mid := (lo + hi) / 2
-			if starts[mid][0] < target {
-				lo = mid + 1
-			} else {
-				hi = mid
-			}
+
+	sort.Slice(intervals, func(i, j int) bool {
+		if intervals[i][1] == intervals[j][1] {
+			return intervals[i][0] < intervals[j][0]
 		}
-		if lo < n {
-			ans[i] = starts[lo][1]
-		} else {
-			ans[i] = -1
+		return intervals[i][1] < intervals[j][1]
+	})
+
+	kept := 1
+	lastEnd := intervals[0][1]
+	for i := 1; i < len(intervals); i++ {
+		if intervals[i][0] >= lastEnd {
+			kept++
+			lastEnd = intervals[i][1]
 		}
 	}
-	return ans
+	return len(intervals) - kept
 }
 ```
 
-### My Calendar I — Variation 9
+### Minimum Number Of Arrows To Burst Balloons
 
-> **Problem statement**
->
-> Implement `book(start, end)` for half-open events `[start, end)`. Return `true` and store the event if it does not overlap any previously stored event; otherwise return `false`.
+Problem: One arrow at `x` bursts every closed interval containing `x`. Return minimum arrows.
 
 ```go
-type MyCalendar struct{ booked [][2]int }
+func findMinArrowShots(points [][]int) int {
+	if len(points) == 0 {
+		return 0
+	}
 
-func (c *MyCalendar) Book(start, end int) bool {
-	for _, b := range c.booked {
-		if start < b[1] && end > b[0] { // half-open overlap test
-			return false
+	sort.Slice(points, func(i, j int) bool {
+		if points[i][1] == points[j][1] {
+			return points[i][0] < points[j][0]
+		}
+		return points[i][1] < points[j][1]
+	})
+
+	arrows := 1
+	arrowAt := points[0][1]
+	for i := 1; i < len(points); i++ {
+		if points[i][0] > arrowAt {
+			arrows++
+			arrowAt = points[i][1]
 		}
 	}
-	c.booked = append(c.booked, [2]int{start, end})
+	return arrows
+}
+```
+
+### My Calendar I
+
+Problem: Implement `Book(start,end)`. Reject if the new half-open interval overlaps an existing booking.
+
+```go
+type MyCalendar struct {
+	books [][]int
+}
+
+func ConstructorCalendar() MyCalendar {
+	return MyCalendar{}
+}
+
+func (c *MyCalendar) Book(start int, end int) bool {
+	idx := sort.Search(len(c.books), func(i int) bool {
+		return c.books[i][0] >= start
+	})
+
+	if idx > 0 && c.books[idx-1][1] > start {
+		return false
+	}
+	if idx < len(c.books) && c.books[idx][0] < end {
+		return false
+	}
+
+	c.books = append(c.books, nil)
+	copy(c.books[idx+1:], c.books[idx:])
+	c.books[idx] = []int{start, end}
 	return true
 }
-// O(n) per Book; a sorted slice + binary search on start gives O(log n) lookup.
 ```
 
-### My Calendar II — Variation 9
+### My Calendar II
 
-> **Problem statement**
->
-> Like My Calendar I, but a booking succeeds unless it would create a *triple* booking (some point covered by three events).
+Problem: Accept a booking unless it creates a triple booking.
 
 ```go
 type MyCalendarTwo struct {
-	once, twice [][2]int
+	once  [][]int
+	twice [][]int
 }
 
-func (c *MyCalendarTwo) Book(start, end int) bool {
-	for _, b := range c.twice {
-		if start < b[1] && end > b[0] {
-			return false // would be a triple booking
+func ConstructorCalendarTwo() MyCalendarTwo {
+	return MyCalendarTwo{}
+}
+
+func (c *MyCalendarTwo) Book(start int, end int) bool {
+	for _, interval := range c.twice {
+		if start < interval[1] && interval[0] < end {
+			return false
 		}
 	}
-	for _, b := range c.once {
-		lo, hi := max(start, b[0]), min(end, b[1])
-		if lo < hi {
-			c.twice = append(c.twice, [2]int{lo, hi})
+
+	for _, interval := range c.once {
+		overlapStart := max(start, interval[0])
+		overlapEnd := min(end, interval[1])
+		if overlapStart < overlapEnd {
+			c.twice = append(c.twice, []int{overlapStart, overlapEnd})
 		}
 	}
-	c.once = append(c.once, [2]int{start, end})
+
+	c.once = append(c.once, []int{start, end})
 	return true
 }
 ```
 
-### Data Stream as Disjoint Intervals — Variation 9
+### My Calendar III
 
-> **Problem statement**
->
-> Implement `addNum(value)` over an integer stream and `getIntervals()` returning the disjoint intervals covering all values seen so far, sorted.
+Problem: After each booking, return the maximum number of overlapping bookings.
 
 ```go
-type SummaryRanges struct{ iv [][]int } // sorted, disjoint
-
-func (s *SummaryRanges) AddNum(value int) {
-	merged := []int{value, value}
-	out := make([][]int, 0, len(s.iv)+1)
-	placed := false
-	for _, cur := range s.iv {
-		if cur[1]+1 < merged[0] { // entirely left, not adjacent
-			out = append(out, cur)
-		} else if cur[0]-1 > merged[1] { // entirely right, not adjacent
-			if !placed {
-				out = append(out, merged)
-				placed = true
-			}
-			out = append(out, cur)
-		} else { // overlaps or adjacent → absorb
-			if cur[0] < merged[0] {
-				merged[0] = cur[0]
-			}
-			if cur[1] > merged[1] {
-				merged[1] = cur[1]
-			}
-		}
-	}
-	if !placed {
-		out = append(out, merged)
-	}
-	s.iv = out
+type MyCalendarThree struct {
+	delta map[int]int
 }
 
-func (s *SummaryRanges) GetIntervals() [][]int { return s.iv }
-// O(n) per AddNum here for clarity; a balanced BST keyed by start gives O(log n).
+func ConstructorCalendarThree() MyCalendarThree {
+	return MyCalendarThree{delta: make(map[int]int)}
+}
+
+func (c *MyCalendarThree) Book(start int, end int) int {
+	c.delta[start]++
+	c.delta[end]--
+
+	times := make([]int, 0, len(c.delta))
+	for time := range c.delta {
+		times = append(times, time)
+	}
+	sort.Ints(times)
+
+	active, best := 0, 0
+	for _, time := range times {
+		active += c.delta[time]
+		if active > best {
+			best = active
+		}
+	}
+	return best
+}
 ```
 
----
+### Remove Covered Intervals
 
-## Amortized Analysis
+Problem: Remove every interval covered by another interval and return how many remain.
 
-The repeated inner loops do not make anything quadratic (except the deliberately-simple slice versions of the online structures, which a BST fixes):
+```go
+func removeCoveredIntervals(intervals [][]int) int {
+	sort.Slice(intervals, func(i, j int) bool {
+		if intervals[i][0] == intervals[j][0] {
+			return intervals[i][1] > intervals[j][1]
+		}
+		return intervals[i][0] < intervals[j][0]
+	})
 
-- Sort-and-walk variations: one sort, then each event touched once → O(n log n).
-- Difference array: one pass to mark, one pass to prefix-sum → O(n + range).
-- Heap sweeps: each interval pushed once and popped (or lazily evicted) at most once → O((n + q) log n).
-- Two-pointer: each cursor advances at most `n`/`m` times → O(n + m).
+	remaining := 0
+	maxEnd := -1
+	for _, interval := range intervals {
+		if interval[1] > maxEnd {
+			remaining++
+			maxEnd = interval[1]
+		}
+	}
+	return remaining
+}
+```
 
-Every "while" loop in the code spends work that an earlier insertion paid for. Total pushes ≈ total pops.
+### Weighted Job Scheduling
 
----
+Problem: Choose non-overlapping jobs with maximum total profit.
 
-## Decision Summary
+```go
+type Job struct {
+	start  int
+	end    int
+	profit int
+}
 
-| If the problem asks for… | Carry this state | Variation |
-| --- | --- | --- |
-| the merged / combined interval list | one running interval | 1 |
-| the max number overlapping at once | a counter (+1 / −1) | 2 |
-| same, but coordinates are small integers | a difference array, prefix-summed | 3 |
-| the max active *value* (heights), not count | a max-heap, emit on top change | 4 |
-| min removals / arrows / max kept | sort by **end**, greedily commit | 5 |
-| intersection of two sorted lists | two cursors, advance the earlier-ending | 6 |
-| per-query info about covering intervals (offline) | a heap of active intervals, queries folded into the sweep | 7 |
-| per-query *count* of covering intervals (read-only) | two sorted endpoint arrays, binary search | 8 |
-| answers after each interval arrives (online) | a live ordered set / BST, merge on insert | 9 |
+func jobScheduling(startTime []int, endTime []int, profit []int) int {
+	n := len(startTime)
+	jobs := make([]Job, n)
+	for i := 0; i < n; i++ {
+		jobs[i] = Job{
+			start:  startTime[i],
+			end:    endTime[i],
+			profit: profit[i],
+		}
+	}
 
-![Decision tree](assets/merge-intervals-line-sweep/decision-tree.svg)
+	sort.Slice(jobs, func(i, j int) bool {
+		if jobs[i].end == jobs[j].end {
+			return jobs[i].start < jobs[j].start
+		}
+		return jobs[i].end < jobs[j].end
+	})
 
-Recognize the variation first. The problem name should feel like a corollary — "this is Variation 2 read for the peak", "this is Variation 1's invariant kept online" — not a template you memorized.
+	ends := make([]int, n)
+	for i := range jobs {
+		ends[i] = jobs[i].end
+	}
+
+	dp := make([]int, n+1)
+	for i := 0; i < n; i++ {
+		compatibleCount := sort.Search(i, func(j int) bool {
+			return ends[j] > jobs[i].start
+		})
+
+		take := dp[compatibleCount] + jobs[i].profit
+		skip := dp[i]
+		if take > skip {
+			dp[i+1] = take
+		} else {
+			dp[i+1] = skip
+		}
+	}
+	return dp[n]
+}
+```
+
+Shared helpers:
+
+```go
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+func max(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+```
+
+## 17. Recall Sheet
+
+```text
+Need covered union?          sweep active 0->positive, or start-sort the last merged block.
+One interval inserted?       three zones: left, overlap, right.
+One interval removed?        split each affected interval into left/right remainders.
+Need peak overlap?           event counter; tie policy decides endpoint behavior.
+Dense integer coordinates?   difference array, then prefix sum.
+Need free gaps?              merge busy, emit gaps between busy blocks.
+Two sorted lists?            two cursors, emit max(start)..min(end), advance smaller end.
+Point queries?               sweep queries with active heap, or binary-search starts/ends.
+Choose intervals?            stop calling it sweep; use end-sorted greedy.
+Weighted choose intervals?   stop calling it greedy; use DP plus compatible-prefix search.
+Online intervals?            predecessor/successor, delta map, segment tree, or ordered set.
+```

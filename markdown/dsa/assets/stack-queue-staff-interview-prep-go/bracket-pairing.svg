@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="320" viewBox="0 0 960 320" role="img" aria-labelledby="title desc">
+  <title id="title">Bracket pairing pop</title>
+  <desc id="desc">Each opener pushes; a closer pops only when it matches the top opener.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
+    </marker>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .frame{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:8}
+      .frame-hot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.8;rx:8}
+      .frame-pop{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8;rx:8}
+      .frame-bad{fill:#ffe1e1;stroke:#c44a4a;stroke-width:1.8;rx:8}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:13px}
+      .num{font-size:22px;font-weight:720}
+      .arrow{stroke:#3b5b7d;stroke-width:2;fill:none;marker-end:url(#arr)}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="320"/>
+
+  <text class="txt label" x="42" y="36">input "([{}])" — three pushes, one match-pop, two more match-pops</text>
+
+  <rect class="panel" x="42" y="56" width="200" height="240"/>
+  <text class="txt small muted" x="60" y="80">after '(' '[' '{'</text>
+  <rect class="frame" x="100" y="232" width="80" height="42"/>
+  <text class="txt num" x="132" y="260">(</text>
+  <rect class="frame" x="100" y="180" width="80" height="42"/>
+  <text class="txt num" x="132" y="208">[</text>
+  <rect class="frame-hot" x="100" y="128" width="80" height="42"/>
+  <text class="txt num" x="132" y="156">{</text>
+  <text class="txt small muted" x="190" y="154">top</text>
+
+  <path class="arrow" d="M 256 168 L 308 168"/>
+  <text class="txt small" x="262" y="158">'}' arrives</text>
+
+  <rect class="panel" x="320" y="56" width="200" height="240"/>
+  <text class="txt small muted" x="338" y="80">'}' matches '{' → pop</text>
+  <rect class="frame" x="378" y="232" width="80" height="42"/>
+  <text class="txt num" x="412" y="260">(</text>
+  <rect class="frame-hot" x="378" y="180" width="80" height="42"/>
+  <text class="txt num" x="412" y="208">[</text>
+  <rect class="frame-pop" x="378" y="128" width="80" height="42"/>
+  <text class="txt num" x="412" y="156">{ ✓</text>
+
+  <path class="arrow" d="M 534 168 L 586 168"/>
+  <text class="txt small" x="540" y="158">']' ')'</text>
+
+  <rect class="panel" x="598" y="56" width="200" height="240"/>
+  <text class="txt small muted" x="616" y="80">all matched → empty</text>
+  <rect class="frame-pop" x="656" y="232" width="80" height="42"/>
+  <text class="txt num" x="690" y="260">(✓</text>
+  <rect class="frame-pop" x="656" y="180" width="80" height="42"/>
+  <text class="txt num" x="690" y="208">[✓</text>
+
+  <rect class="panel" x="812" y="56" width="124" height="240"/>
+  <text class="txt small muted" x="826" y="80">verdict</text>
+  <text class="txt num" x="838" y="170">valid</text>
+  <text class="txt small muted" x="826" y="198">empty stack</text>
+  <text class="txt small muted" x="826" y="216">at end of input</text>
+</svg>

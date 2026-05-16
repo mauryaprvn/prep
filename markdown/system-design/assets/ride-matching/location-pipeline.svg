@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 460" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 15px; font-weight: 600; fill: #111827; }
+    .label { fill: #111827; font-weight: 600; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .stage { fill: #ffffff; stroke: #111827; stroke-width: 1.5; }
+    .accent { fill: #fde68a; stroke: #92400e; stroke-width: 1.5; }
+    .hot { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.5; }
+    .cold { fill: #dbeafe; stroke: #1e40af; stroke-width: 1.5; }
+    .num { font-family: ui-monospace, monospace; font-weight: 700; fill: #b91c1c; }
+    .ok  { font-family: ui-monospace, monospace; font-weight: 700; fill: #047857; }
+    .edge { stroke: #111827; stroke-width: 1.5; fill: none; }
+  </style>
+
+  <text x="490" y="22" text-anchor="middle" class="title">Driver location ingest — where every order-of-magnitude problem hides</text>
+
+  <defs>
+    <marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#111827"/>
+    </marker>
+  </defs>
+
+  <!-- Stage 1: Driver app -->
+  <rect x="30" y="80" width="140" height="80" rx="6" class="accent"/>
+  <text x="100" y="105" text-anchor="middle" class="label">Driver App</text>
+  <text x="100" y="123" text-anchor="middle" class="muted">ping every 4s</text>
+  <text x="100" y="139" text-anchor="middle" class="muted">client-side Kalman filter</text>
+  <text x="100" y="155" text-anchor="middle" class="muted">drops &lt;3 m moves</text>
+
+  <!-- Throughput callout under stage 1 -->
+  <text x="100" y="185" text-anchor="middle" class="num">5M drivers × 0.25 Hz</text>
+  <text x="100" y="201" text-anchor="middle" class="num">= 1.25M writes/sec</text>
+
+  <!-- arrow -->
+  <path d="M 170 120 H 220" class="edge" marker-end="url(#ap)"/>
+
+  <!-- Stage 2: Driver Edge -->
+  <rect x="220" y="80" width="160" height="100" rx="6" class="stage"/>
+  <text x="300" y="105" text-anchor="middle" class="label">Driver Edge</text>
+  <text x="300" y="123" text-anchor="middle" class="muted">persistent gRPC stream</text>
+  <text x="300" y="139" text-anchor="middle" class="muted">multiplex pings per conn</text>
+  <text x="300" y="155" text-anchor="middle" class="muted">batch ~250 ms per driver</text>
+  <text x="300" y="171" text-anchor="middle" class="muted">drop oldest on overflow</text>
+
+  <text x="300" y="200" text-anchor="middle" class="ok">amortizes TCP cost</text>
+  <text x="300" y="216" text-anchor="middle" class="ok">avoids HTTP-per-ping melt</text>
+
+  <path d="M 380 130 H 430" class="edge" marker-end="url(#ap)"/>
+
+  <!-- Stage 3: Ringpop router -->
+  <rect x="430" y="80" width="160" height="100" rx="6" class="stage"/>
+  <text x="510" y="105" text-anchor="middle" class="label">Ringpop Router</text>
+  <text x="510" y="123" text-anchor="middle" class="muted">key = hash(h3CellAtRes5)</text>
+  <text x="510" y="139" text-anchor="middle" class="muted">gossip membership ~1s</text>
+  <text x="510" y="155" text-anchor="middle" class="muted">virtual nodes per replica</text>
+  <text x="510" y="171" text-anchor="middle" class="muted">routes to owner</text>
+
+  <text x="510" y="200" text-anchor="middle" class="ok">node loss → only ~1/N keys move</text>
+
+  <path d="M 590 130 H 640" class="edge" marker-end="url(#ap)"/>
+
+  <!-- Stage 4: Supply shard (in-memory) -->
+  <rect x="640" y="80" width="180" height="120" rx="6" class="hot"/>
+  <text x="730" y="105" text-anchor="middle" class="label">Supply Shard (hot path)</text>
+  <text x="730" y="123" text-anchor="middle" class="muted">in-memory:</text>
+  <text x="730" y="139" text-anchor="middle" class="muted">H3Cell → Set&lt;DriverID&gt;</text>
+  <text x="730" y="155" text-anchor="middle" class="muted">DriverID → DriverRecord</text>
+  <text x="730" y="171" text-anchor="middle" class="muted">idempotent on ping_ts</text>
+  <text x="730" y="187" text-anchor="middle" class="muted">cross-cell handoff</text>
+
+  <text x="730" y="216" text-anchor="middle" class="num">≈ 1 GB hot state global</text>
+  <text x="730" y="232" text-anchor="middle" class="ok">no DB write on hot path</text>
+
+  <!-- Branches: Kafka and Schemaless -->
+  <path d="M 730 200 V 280 H 560" class="edge" marker-end="url(#ap)"/>
+  <path d="M 730 200 V 280 H 900" class="edge" marker-end="url(#ap)"/>
+
+  <!-- Kafka -->
+  <rect x="430" y="280" width="160" height="80" rx="6" class="cold"/>
+  <text x="510" y="305" text-anchor="middle" class="label">Kafka cell-delta topic</text>
+  <text x="510" y="323" text-anchor="middle" class="muted">only on cell membership change</text>
+  <text x="510" y="339" text-anchor="middle" class="muted">subscribers: Surge, Heatmap, ML</text>
+  <text x="510" y="355" text-anchor="middle" class="muted">~10–50K events/sec global</text>
+
+  <!-- Schemaless / Cassandra -->
+  <rect x="820" y="280" width="160" height="80" rx="6" class="cold"/>
+  <text x="900" y="305" text-anchor="middle" class="label">Schemaless</text>
+  <text x="900" y="323" text-anchor="middle" class="muted">sampled snapshot every 15s</text>
+  <text x="900" y="339" text-anchor="middle" class="muted">recovery oracle for cold start</text>
+  <text x="900" y="355" text-anchor="middle" class="muted">~70K writes/sec, async</text>
+
+  <!-- Failure / Backpressure note -->
+  <rect x="30" y="280" width="350" height="120" rx="6" fill="#f9fafb" stroke="#d1d5db"/>
+  <text x="50" y="302" class="label">Why this shape</text>
+  <text x="50" y="322" class="muted">• Live position is a <tspan font-style="italic">stream</tspan>, not a row.</text>
+  <text x="50" y="340" class="muted">• Hot path stays in memory → P99 ingest &lt; 5 ms.</text>
+  <text x="50" y="358" class="muted">• Durability is sampled — losing 1–2 pings is fine.</text>
+  <text x="50" y="376" class="muted">• On node loss: drivers re-register within one ping (4 s).</text>
+  <text x="50" y="394" class="muted">• On cluster cold start: rebuild from Schemaless snapshot.</text>
+
+  <!-- Anti-pattern callout -->
+  <rect x="640" y="380" width="340" height="60" rx="6" fill="#fef3c7" stroke="#92400e"/>
+  <text x="660" y="402" class="label" fill="#92400e">Anti-pattern</text>
+  <text x="660" y="420" class="muted">Redis GEO + PostGIS look attractive in interviews —</text>
+  <text x="660" y="434" class="muted">they collapse at 1M writes/sec and give no shard control.</text>
+</svg>

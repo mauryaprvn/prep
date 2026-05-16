@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 480" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 15px; font-weight: 600; fill: #111827; }
+    .label { fill: #111827; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .ring { stroke: #9ca3af; stroke-width: 1.5; fill: none; }
+    .node { fill: #1f2937; }
+    .vnode { fill: #6b7280; }
+    .cell { fill: #fde68a; stroke: #92400e; }
+    .moved { fill: #fecaca; stroke: #b91c1c; }
+    .stable { fill: #d1fae5; stroke: #047857; }
+    .good { fill: #047857; font-weight: 700; }
+    .bad  { fill: #b91c1c; font-weight: 700; }
+  </style>
+
+  <text x="460" y="22" text-anchor="middle" class="title">Sharding Supply Service: consistent hashing on coarse H3 cells</text>
+
+  <!-- LEFT: healthy ring -->
+  <g transform="translate(50, 50)">
+    <text x="180" y="0" text-anchor="middle" class="title">Healthy: 4 Supply nodes own cell ranges</text>
+
+    <circle cx="180" cy="200" r="140" class="ring"/>
+
+    <!-- 4 nodes at 0, 90, 180, 270 -->
+    <circle cx="180" cy="60"  r="10" class="node"/>
+    <circle cx="320" cy="200" r="10" class="node"/>
+    <circle cx="180" cy="340" r="10" class="node"/>
+    <circle cx="40"  cy="200" r="10" class="node"/>
+
+    <text x="180" y="52"  text-anchor="middle" class="label" font-weight="700">N1</text>
+    <text x="338" y="204" class="label" font-weight="700">N2</text>
+    <text x="180" y="362" text-anchor="middle" class="label" font-weight="700">N3</text>
+    <text x="20" y="204" text-anchor="end" class="label" font-weight="700">N4</text>
+
+    <!-- Cells (H3 coarse) sprinkled on ring -->
+    <!-- arc-positioned by angle: x = cx + r*cos(a), y = cy + r*sin(a) -->
+    <!-- N1 owns cells between N4 (270°) and N1 (0°/north) on the right semicircle going clockwise. Actually let's just label them by which node they fall into. -->
+
+    <!-- Cells around top quadrant (between N4 and N1) → N1 -->
+    <g class="cell">
+      <rect x="120" y="64" width="14" height="14" rx="2"/>
+      <rect x="146" y="58" width="14" height="14" rx="2"/>
+      <rect x="200" y="58" width="14" height="14" rx="2"/>
+      <rect x="226" y="66" width="14" height="14" rx="2"/>
+      <rect x="250" y="78" width="14" height="14" rx="2"/>
+    </g>
+    <!-- N1 → N2 arc (right top) -->
+    <g class="cell">
+      <rect x="272" y="98" width="14" height="14" rx="2"/>
+      <rect x="294" y="128" width="14" height="14" rx="2"/>
+      <rect x="310" y="160" width="14" height="14" rx="2"/>
+    </g>
+    <!-- N2 → N3 arc (right bottom) -->
+    <g class="cell">
+      <rect x="310" y="226" width="14" height="14" rx="2"/>
+      <rect x="294" y="258" width="14" height="14" rx="2"/>
+      <rect x="272" y="288" width="14" height="14" rx="2"/>
+      <rect x="240" y="312" width="14" height="14" rx="2"/>
+    </g>
+    <!-- N3 → N4 arc (left bottom) -->
+    <g class="cell">
+      <rect x="200" y="328" width="14" height="14" rx="2"/>
+      <rect x="146" y="328" width="14" height="14" rx="2"/>
+      <rect x="100" y="316" width="14" height="14" rx="2"/>
+      <rect x="74" y="294" width="14" height="14" rx="2"/>
+    </g>
+    <!-- N4 → N1 arc (left top) -->
+    <g class="cell">
+      <rect x="56" y="258" width="14" height="14" rx="2"/>
+      <rect x="48" y="226" width="14" height="14" rx="2"/>
+      <rect x="48" y="160" width="14" height="14" rx="2"/>
+      <rect x="64" y="128" width="14" height="14" rx="2"/>
+      <rect x="86" y="98"  width="14" height="14" rx="2"/>
+    </g>
+
+    <text x="180" y="200" text-anchor="middle" class="muted">hash(H3_cell) mod 2π</text>
+    <text x="180" y="218" text-anchor="middle" class="muted">→ clockwise to next node</text>
+
+    <text x="180" y="410" text-anchor="middle" class="muted">key shape: shard = hash(h3CellAtRes5(driver))</text>
+  </g>
+
+  <!-- divider -->
+  <line x1="460" y1="60" x2="460" y2="420" stroke="#e5e7eb"/>
+
+  <!-- RIGHT: N3 fails -->
+  <g transform="translate(490, 50)">
+    <text x="180" y="0" text-anchor="middle" class="title">N3 dies → only its slice reassigns</text>
+
+    <circle cx="180" cy="200" r="140" class="ring"/>
+
+    <circle cx="180" cy="60"  r="10" class="node"/>
+    <circle cx="320" cy="200" r="10" class="node"/>
+    <circle cx="180" cy="340" r="10" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/>
+    <circle cx="40"  cy="200" r="10" class="node"/>
+
+    <!-- X over N3 -->
+    <line x1="172" y1="332" x2="188" y2="348" stroke="#b91c1c" stroke-width="2.5"/>
+    <line x1="188" y1="332" x2="172" y2="348" stroke="#b91c1c" stroke-width="2.5"/>
+
+    <text x="180" y="52"  text-anchor="middle" class="label" font-weight="700">N1</text>
+    <text x="338" y="204" class="label" font-weight="700">N2</text>
+    <text x="180" y="362" text-anchor="middle" class="bad">N3 (lost)</text>
+    <text x="20" y="204" text-anchor="end" class="label" font-weight="700">N4</text>
+
+    <!-- Cells: same positions; cells that were in N2->N3 arc remain stable on N2->N4 next clockwise (which becomes N4 after N3 drop) -->
+    <!-- Stable -->
+    <g class="stable">
+      <rect x="120" y="64" width="14" height="14" rx="2"/>
+      <rect x="146" y="58" width="14" height="14" rx="2"/>
+      <rect x="200" y="58" width="14" height="14" rx="2"/>
+      <rect x="226" y="66" width="14" height="14" rx="2"/>
+      <rect x="250" y="78" width="14" height="14" rx="2"/>
+      <rect x="272" y="98" width="14" height="14" rx="2"/>
+      <rect x="294" y="128" width="14" height="14" rx="2"/>
+      <rect x="310" y="160" width="14" height="14" rx="2"/>
+      <rect x="56" y="258" width="14" height="14" rx="2"/>
+      <rect x="48" y="226" width="14" height="14" rx="2"/>
+      <rect x="48" y="160" width="14" height="14" rx="2"/>
+      <rect x="64" y="128" width="14" height="14" rx="2"/>
+      <rect x="86" y="98"  width="14" height="14" rx="2"/>
+    </g>
+
+    <!-- Moved (formerly N3's slice): N2->N3 arc and N3->N4 arc reassign clockwise to N4 -->
+    <g class="moved">
+      <rect x="310" y="226" width="14" height="14" rx="2"/>
+      <rect x="294" y="258" width="14" height="14" rx="2"/>
+      <rect x="272" y="288" width="14" height="14" rx="2"/>
+      <rect x="240" y="312" width="14" height="14" rx="2"/>
+      <rect x="200" y="328" width="14" height="14" rx="2"/>
+      <rect x="146" y="328" width="14" height="14" rx="2"/>
+      <rect x="100" y="316" width="14" height="14" rx="2"/>
+      <rect x="74" y="294" width="14" height="14" rx="2"/>
+    </g>
+
+    <text x="180" y="200" text-anchor="middle" class="muted">~1/N keys move</text>
+    <text x="180" y="218" text-anchor="middle" class="muted">(here 8 of 25)</text>
+
+    <text x="180" y="410" text-anchor="middle" class="muted">remaining nodes untouched — no global reshuffle</text>
+  </g>
+
+  <!-- Footer: virtual nodes -->
+  <rect x="50" y="430" width="820" height="36" rx="6" fill="#f9fafb" stroke="#d1d5db"/>
+  <text x="460" y="453" text-anchor="middle" class="label">
+    In production: each physical node hosts ~100–200 <tspan font-style="italic">virtual nodes</tspan> on the ring → balanced load and graceful rebalance.
+  </text>
+</svg>

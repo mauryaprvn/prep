@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="400" viewBox="0 0 720 400" role="img" aria-labelledby="t d">
+  <title id="t">All Nodes Distance K: parent links turn the tree into an undirected graph</title>
+  <desc id="d">A binary tree with added child-to-parent edges, then a BFS from the target node showing distance rings.</desc>
+  <style>
+    .edge{stroke:#94a3b8;stroke-width:2}
+    .par{stroke:#a855f7;stroke-width:1.8;stroke-dasharray:4 3;fill:none;marker-end:url(#p)}
+    .ring{fill:none;stroke:#cbd5e1;stroke-width:1.4;stroke-dasharray:3 4}
+    .node{fill:#fff;stroke:#334155;stroke-width:2}
+    .tgt{fill:#dbeafe;stroke:#2563eb;stroke-width:3}
+    .r1{fill:#fef9c3;stroke:#ca8a04;stroke-width:2.5}
+    .r2{fill:#dcfce7;stroke:#16a34a;stroke-width:3}
+    .nt{font:13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .lab{font:13px ui-sans-serif,system-ui,sans-serif;fill:#475569}
+    .h{font:600 15px ui-sans-serif,system-ui,sans-serif;fill:#0f172a}
+  </style>
+  <defs><marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a855f7"/></marker></defs>
+  <text class="h" x="20" y="26">target = 5, k = 2  &#8658;  shortest path may go UP first, so add parent edges and BFS</text>
+
+  <!-- rings centered on node 5 -->
+  <circle class="ring" cx="200" cy="170" r="92"/>
+  <circle class="ring" cx="200" cy="170" r="172"/>
+
+  <!-- tree edges -->
+  <line class="edge" x1="320" y1="90" x2="200" y2="170"/>
+  <line class="edge" x1="320" y1="90" x2="470" y2="170"/>
+  <line class="edge" x1="200" y1="170" x2="120" y2="250"/>
+  <line class="edge" x1="200" y1="170" x2="290" y2="250"/>
+  <line class="edge" x1="470" y1="170" x2="400" y2="250"/>
+  <line class="edge" x1="470" y1="170" x2="540" y2="250"/>
+  <line class="edge" x1="290" y1="250" x2="250" y2="330"/>
+  <line class="edge" x1="290" y1="250" x2="335" y2="330"/>
+
+  <!-- parent edges (sample) -->
+  <path class="par" d="M210 156 L312 102"/>
+  <path class="par" d="M127 236 L193 184"/>
+  <path class="par" d="M283 236 L210 184"/>
+  <path class="par" d="M255 316 L286 264"/>
+  <path class="par" d="M333 316 L294 264"/>
+
+  <circle class="r1"  cx="320" cy="90"  r="18"/><text class="nt" x="320" y="90">3</text>
+  <circle class="tgt" cx="200" cy="170" r="20"/><text class="nt" x="200" y="170">5</text>
+  <circle class="node" cx="470" cy="170" r="18"/><text class="nt" x="470" y="170">1</text>
+  <circle class="r1"  cx="120" cy="250" r="18"/><text class="nt" x="120" y="250">6</text>
+  <circle class="r1"  cx="290" cy="250" r="18"/><text class="nt" x="290" y="250">2</text>
+  <circle class="r2"  cx="400" cy="250" r="18"/><text class="nt" x="400" y="250" fill="#94a3b8">0</text>
+  <circle class="node" cx="540" cy="250" r="18"/><text class="nt" x="540" y="250">8</text>
+  <circle class="r2"  cx="250" cy="330" r="16"/><text class="nt" x="250" y="330">7</text>
+  <circle class="r2"  cx="335" cy="330" r="16"/><text class="nt" x="335" y="330">4</text>
+
+  <text class="lab" fill="#ca8a04" x="20" y="368">ring 1 (dist 1): {6, 2, 3}</text>
+  <text class="lab" fill="#16a34a" x="220" y="368">ring 2 (dist 2): {7, 4, 1}  &#8592; the answer (node 0 is dist 3 via 1)</text>
+  <text class="lab" x="500" y="368">parent edges: dashed purple</text>
+</svg>

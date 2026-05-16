@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="190" viewBox="0 0 720 190" role="img" aria-labelledby="title desc">
+  <title id="title">End sorted interval selection</title>
+  <desc id="desc">For choosing the most compatible intervals, sort by end and keep the earliest finisher.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}.keep{fill:#dcfce7;stroke:#16a34a;stroke-width:2;rx:6}.drop{fill:#fee2e2;stroke:#dc2626;stroke-width:2;rx:6}.axis{stroke:#64748b;stroke-width:2}
+  </style></defs>
+  <text x="28" y="30" class="t">Objective tweak: selecting intervals is not active-count sweep</text>
+  <g transform="translate(58 78)">
+    <line class="axis" x1="0" y1="50" x2="590" y2="50"/>
+    <rect class="keep" x="40" y="22" width="90" height="24"/><text x="65" y="39" class="s">keep</text>
+    <rect class="drop" x="80" y="62" width="160" height="24"/><text x="132" y="79" class="s">drop</text>
+    <rect class="keep" x="252" y="22" width="120" height="24"/><text x="292" y="39" class="s">keep</text>
+    <text x="400" y="54" class="s">earliest finish leaves most room</text>
+  </g>
+</svg>
