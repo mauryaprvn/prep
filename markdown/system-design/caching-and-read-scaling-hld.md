@@ -14,23 +14,9 @@ Read scaling is the art of choosing **how many layers**, **how stale each may be
 
 ### The Layered Read Path
 
-```
-Client cache       (browser, mobile, SDK)
-  |
-Edge / CDN         (regional POPs)
-  |
-API gateway        (request coalescing, auth caching)
-  |
-App-local cache    (in-process LRU)
-  |
-Distributed cache  (Redis / Memcached cluster)
-  |
-Read replica       (async DB replica)
-  |
-Source of truth    (primary DB, event log)
-  |
-Materialized view  (CQRS read model, search index) <-- fed by SoT
-```
+![Layered read path: client → CDN → gateway → app cache → distributed cache → replica → SoT, with materialized view fed by SoT events](assets/caching-and-read-scaling/layered-read-path.svg)
+
+Reads flow top to bottom on miss; writes flow into the SoT first; invalidations and events fan out from there. Latency grows by roughly an order of magnitude per layer, so most QPS should die in the top three rows.
 
 Every layer must answer: **what is cached, under what key, who writes it, who invalidates it, and what happens on miss or failure?**
 
@@ -70,6 +56,10 @@ Use this loop in **every** HLD that involves reads. It is the reusable spine.
 14. **Define observability and SLOs.** Hit rate, miss rate, origin QPS, stale age, lag.
 
 If you walk through these 14 questions, you will produce a defensible read path for almost any HLD prompt.
+
+![14-step read-scaling loop with decision exits at steps 5 and 6](assets/caching-and-read-scaling/read-scaling-loop.svg)
+
+Steps 5 and 6 are exit gates: if an index or a replica already meets the requirement, you stop there. Steps 7–14 only run when the cheaper layers are insufficient.
 
 ---
 
@@ -214,6 +204,8 @@ Write:
 - **Use when:** Most general-purpose reads. Default starting point.
 - **Don't use when:** You cannot tolerate any stale read.
 
+![Cache-aside read and write flows](assets/caching-and-read-scaling/cache-aside.svg)
+
 ### 5.2 Read-Through
 
 ```text
@@ -284,6 +276,8 @@ Read:
 - **Consistency:** Bounded staleness for the grace window.
 - **Use when:** User-facing latency must be tight and small staleness is acceptable.
 - **Failure mode pair:** `stale-if-error` extends grace when origin is down.
+
+![SWR timeline: fresh band, stale-with-grace band, expired band](assets/caching-and-read-scaling/swr-timeline.svg)
 
 ### 5.8 Local LRU Cache
 
@@ -387,6 +381,8 @@ Not all reads deserve the same consistency. The freshness requirement is **per a
 | **Eventual consistency** | Readers converge eventually; no time bound promised. | Like counts, follower count, "trending" |
 | **Approximate reads** | The number is an estimate by design. | YouTube view count, X follower count rounded |
 
+![Freshness vs cost: example reads placed on consistency tiers](assets/caching-and-read-scaling/freshness-cost.svg)
+
 ### Examples Mapped
 
 | Read | Required tier | Implication |
@@ -459,18 +455,17 @@ A **cache stampede** is what happens when a single hot key expires (or is invali
 | **Stale-if-error** | Serve stale when origin is unavailable. |
 | **Negative caching with short TTL** | Prevents "miss storm" for non-existent keys. |
 
+![TTL jitter: without jitter, simultaneously-set keys all expire in a cliff; with jitter, expiry is spread over a window](assets/caching-and-read-scaling/ttl-jitter.svg)
+
 ### Concrete Flow: Viral Product Page
 
+Initial state: `cache["product:v2:p_42"]` holds the full product, TTL 300s, with 50,000 QPS hitting that one key. At `t=0` the key expires.
+
+![Origin QPS without protection vs with singleflight + soft TTL](assets/caching-and-read-scaling/stampede-comparison.svg)
+
 ```text
-Initial state:
-  cache: "product:v2:p_42" -> {price, name, ...}, ttl=300s
-  QPS on this key: 50,000
-
-t=0:   key expires.
-t=0+:  50,000 readers miss simultaneously.
-
 Without protection:
-  50,000 reads -> DB primary
+  50,000 concurrent reads -> DB primary
   DB CPU -> 100%, latency -> seconds
   app pool exhaustion, cascading failure
 
@@ -478,7 +473,7 @@ With singleflight + soft TTL:
   Reader 1 takes lock:product:v2:p_42 (5s lease)
   Readers 2..50,000 see soft-TTL stale and return immediately
   Reader 1 fetches DB, writes cache, releases lock
-  Hot key restored before hard TTL deadline
+  DB sees ~1 query instead of 50,000
 ```
 
 **Interview signal:** when discussing any hot read, proactively name stampede protection. Don't wait to be asked.
@@ -488,6 +483,8 @@ With singleflight + soft TTL:
 ## 10. Hot Keys and Skew
 
 Even with great caching, traffic is rarely uniform. A few keys carry an enormous fraction of traffic.
+
+![Read traffic by key follows a power-law: top 10 keys carry >50% of QPS, long tail is collectively small](assets/caching-and-read-scaling/skew-distribution.svg)
 
 ### Where Hot Keys Come From
 
@@ -520,15 +517,9 @@ Even with great caching, traffic is rarely uniform. A few keys carry an enormous
 
 ### Pattern: Decompose a Hot Object
 
-```text
-Bad: cache "video:42" = {title, thumb, duration, view_count, like_count, ...}, ttl=60s
-  Every increment to view_count invalidates everything. Stampede on every refresh.
+![Bad: single blob with mutable counters invalidates everything on every view. Good: separate slow-changing metadata from fast-changing counter](assets/caching-and-read-scaling/hot-key-decomposition.svg)
 
-Good:
-  cache "video:meta:v2:42" = {title, thumb, duration},          ttl=24h, edge-cacheable
-  store "video:counter:42" = sharded counter, eventual merge
-  endpoint composes them at read time
-```
+The bad design rewrites the entire blob on every view; the good design lets the slow-changing metadata stay cached for a day while the fast-changing counter lives in its own store with its own consistency model.
 
 ---
 
@@ -599,6 +590,10 @@ A **materialized view** is a durable read model precomputed from the SoT. Unlike
 - **Precomputed feed**: Twitter/Instagram timeline assembled by a writer fanout job.
 - **Aggregate table**: hourly/daily rollups for dashboards.
 - **Search index**: Elasticsearch built off CDC.
+
+![Event-driven projections: writer → SoT → event bus → multiple projections → durable read views](assets/caching-and-read-scaling/materialized-view-pipeline.svg)
+
+The cache equivalent of this picture would have ephemeral nodes that can be wiped at any moment. Here, the projections are durable, so the read path is independent of the SoT's availability for the views it serves.
 
 ### When Caches Are Too Fragile
 
@@ -722,6 +717,8 @@ Design asymmetrically. Cache **denies** longer, **allows** shorter, and **invali
 
 ### Concrete Flow: Document Access
 
+![Permission cache: ACL cache between app and authz service, invalidation bus propagates revokes to every region](assets/caching-and-read-scaling/permission-cache-flow.svg)
+
 ```text
 Read /doc/abc by user u_77 in tenant_acme:
 
@@ -803,7 +800,9 @@ You will be asked: "what happens when [X] fails?" Have an answer ready for each.
 - **No data** (cache down, miss storm): availability incident.
 - **Slow data** (cache slow, replica lag): latency incident.
 
-Each calls for a different mitigation. Staff-level answers name the category.
+![Failure triage: wrong vs missing vs slow, each with its own mitigation family](assets/caching-and-read-scaling/failure-triage.svg)
+
+Each calls for a different mitigation. Staff-level answers name the category before proposing the fix.
 
 ---
 
@@ -873,6 +872,8 @@ Each example shows the full read-path decision in the structure the rubric expec
 - **Failure modes**: Redis down → fall back to DB with rate limit; DB down → serve CDN stale (`stale-if-error`).
 - **Staff tradeoff**: "a redirect is essentially an immutable read; CDN does the heavy lifting; the app-tier cache is mostly a buffer for purges in flight."
 
+![URL shortener read path: CDN absorbs ~95% of QPS; Redis is the buffer; DB is rarely touched](assets/caching-and-read-scaling/url-shortener-flow.svg)
+
 ### 19.2 Product Detail Page
 
 - **Access pattern**: object read by product ID; high QPS; many fields (price, stock, name, images).
@@ -906,6 +907,8 @@ Each example shows the full read-path decision in the structure the rubric expec
 - **Hot-key risk**: not in reads; in writes during celebrity tweets. Fanout pipeline backpressure.
 - **Failure modes**: cache down → serve from view (slightly slower); view consumer lag → readers see slightly stale feed, surfaced as `last_updated`.
 - **Staff tradeoff**: "hybrid push/pull avoids the celebrity fanout disaster; the cache is in front of a durable materialized view, so cache loss is recoverable."
+
+![Twitter timeline hybrid: push for normal authors, pull for celebrities, merge at read](assets/caching-and-read-scaling/twitter-push-pull.svg)
 
 ### 19.4 YouTube Video Metadata and Playback
 
