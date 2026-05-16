@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" aria-labelledby="title desc">
+  <title id="title">Prefix state for any ancestor-to-current path</title>
+  <desc id="desc">A tree and prefix-sum equation showing how currentPrefix minus an old ancestor prefix identifies a downward path that sums to the target.</desc>
+  <defs>
+    <style>
+      .bg { fill: #fbfcfe; }
+      .panel { fill: #ffffff; stroke: #d7e2ea; stroke-width: 2; rx: 10; }
+      .edge { stroke: #8aa1b5; stroke-width: 3; fill: none; }
+      .path { stroke: #2f855a; stroke-width: 6; fill: none; stroke-linecap: round; }
+      .node { fill: #f4f7fb; stroke: #496579; stroke-width: 2; }
+      .bookmark { fill: #fff1c2; stroke: #c98300; stroke-width: 3; }
+      .active { fill: #dff7ea; stroke: #2f855a; stroke-width: 3; }
+      .current { fill: #d9ecff; stroke: #1d70b8; stroke-width: 3; }
+      .muted { fill: #eef2f6; stroke: #b7c5d0; stroke-width: 2; }
+      .title { font: 700 24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #102a43; }
+      .label { font: 700 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #102a43; text-anchor: middle; }
+      .small { font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #334e68; }
+      .mono { font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #1f2933; }
+      .monoStrong { font: 700 18px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #102a43; }
+      .green { fill: #276749; font-weight: 700; }
+      .blue { fill: #1d70b8; font-weight: 700; }
+      .orange { fill: #a85d00; font-weight: 700; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="960" height="520"/>
+  <text x="36" y="42" class="title">Pattern 3: prefix state finds paths that start at any ancestor</text>
+  <text x="36" y="70" class="small">A prefix is a bookmark for the sum from root to an ancestor. Subtract one bookmark from the current prefix to score only the segment after it.</text>
+
+  <rect x="34" y="100" width="430" height="380" class="panel"/>
+  <text x="54" y="132" class="small">Target = 8, current node = 3</text>
+
+  <line x1="225" y1="170" x2="135" y2="250" class="edge"/>
+  <line x1="225" y1="170" x2="320" y2="250" class="edge"/>
+  <line x1="135" y1="250" x2="82" y2="330" class="edge"/>
+  <line x1="135" y1="250" x2="190" y2="330" class="edge"/>
+  <line x1="320" y1="250" x2="365" y2="330" class="edge"/>
+  <line x1="82" y1="330" x2="58" y2="410" class="edge"/>
+  <line x1="82" y1="330" x2="112" y2="410" class="edge"/>
+  <line x1="190" y1="330" x2="220" y2="410" class="edge"/>
+
+  <path d="M 225 170 L 135 250 L 82 330" class="path"/>
+
+  <circle cx="225" cy="170" r="25" class="bookmark"/>
+  <text x="225" y="176" class="label">10</text>
+  <text x="225" y="210" class="small" text-anchor="middle">oldPrefix=10</text>
+
+  <circle cx="135" cy="250" r="25" class="active"/>
+  <text x="135" y="256" class="label">5</text>
+  <text x="135" y="288" class="small" text-anchor="middle">prefix=15</text>
+
+  <circle cx="320" cy="250" r="25" class="node"/>
+  <text x="320" y="256" class="label">-3</text>
+  <circle cx="82" cy="330" r="25" class="current"/>
+  <text x="82" y="336" class="label">3</text>
+  <text x="82" y="368" class="small" text-anchor="middle">current=18</text>
+
+  <circle cx="190" cy="330" r="25" class="node"/>
+  <text x="190" y="336" class="label">2</text>
+  <circle cx="365" cy="330" r="25" class="node"/>
+  <text x="365" y="336" class="label">11</text>
+  <circle cx="58" cy="410" r="21" class="muted"/>
+  <text x="58" y="416" class="label">3</text>
+  <circle cx="112" cy="410" r="21" class="muted"/>
+  <text x="112" y="416" class="label">-2</text>
+  <circle cx="220" cy="410" r="21" class="muted"/>
+  <text x="220" y="416" class="label">1</text>
+
+  <rect x="502" y="100" width="424" height="380" class="panel"/>
+  <text x="530" y="140" class="monoStrong">currentPrefix - target = oldPrefix</text>
+  <text x="530" y="180" class="mono"><tspan class="blue">18</tspan> - 8 = <tspan class="orange">10</tspan></text>
+  <text x="530" y="220" class="small">The old prefix 10 exists at the root bookmark.</text>
+  <text x="530" y="248" class="small">Therefore the segment after it is a valid path:</text>
+  <text x="530" y="286" class="monoStrong"><tspan class="green">5 -> 3 = 8</tspan></text>
+
+  <rect x="530" y="324" width="330" height="102" fill="#f7fafc" stroke="#d7e2ea" rx="8"/>
+  <text x="552" y="352" class="mono">count map on current branch</text>
+  <text x="552" y="380" class="mono">{0:1, 10:1, 15:1}</text>
+  <text x="552" y="408" class="mono">ans += count[18 - 8]</text>
+  <text x="530" y="450" class="small">After returning, decrement prefix 18.</text>
+  <text x="530" y="472" class="small">Siblings cannot see prefixes from this branch.</text>
+</svg>

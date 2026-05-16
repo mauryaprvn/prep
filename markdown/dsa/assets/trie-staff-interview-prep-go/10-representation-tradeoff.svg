@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="500" viewBox="0 0 1080 500">
+  <title>Trie representation tradeoffs: array vs map vs compressed</title>
+  <desc>Three common Trie node representations: fixed-size array, hash map, and radix/compressed.</desc>
+  <rect width="1080" height="500" fill="#ffffff"/>
+  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Choosing the children container is a staff-level decision</text>
+  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">All three implement the same interface. Pick by alphabet size, sparsity, and ordering needs.</text>
+
+  <g>
+    <rect x="36" y="102" width="320" height="368" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+    <text x="56" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">[R]Node array</text>
+    <text x="56" y="158" font-family="SFMono-Regular,Consolas,monospace" font-size="13" fill="#0f172a">kids [26]*Node</text>
+    <rect x="56" y="172" width="280" height="60" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <g font-family="SFMono-Regular,Consolas,monospace" font-size="11" fill="#0f172a">
+      <text x="68" y="194">a</text><text x="98" y="194">b</text><text x="128" y="194">c</text><text x="158" y="194">d</text>
+      <text x="188" y="194">e</text><text x="218" y="194">.</text><text x="248" y="194">.</text><text x="278" y="194">z</text>
+      <text x="68" y="218">nil</text><text x="92" y="218">nil</text><text x="120" y="218">*</text>
+      <text x="148" y="218">*</text><text x="178" y="218">nil</text>
+    </g>
+    <text x="56" y="262" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#16a34a">Pro</text>
+    <text x="56" y="282" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- O(1) child lookup, cache friendly.</text>
+    <text x="56" y="300" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Natural lex order from index.</text>
+    <text x="56" y="324" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#dc2626">Con</text>
+    <text x="56" y="344" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Wastes memory if sparse.</text>
+    <text x="56" y="362" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Bad for big alphabets (unicode).</text>
+    <text x="56" y="390" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#7e22ce">Use when</text>
+    <text x="56" y="410" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- alphabet small (a-z, 0-9, 0/1)</text>
+    <text x="56" y="428" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- dictionary is dense per node.</text>
+  </g>
+
+  <g>
+    <rect x="380" y="102" width="320" height="368" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+    <text x="400" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">map[rune]*Node</text>
+    <text x="400" y="158" font-family="SFMono-Regular,Consolas,monospace" font-size="13" fill="#0f172a">kids map[rune]*Node</text>
+    <rect x="400" y="172" width="280" height="60" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <g font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">
+      <text x="412" y="194">'c' -&gt; *Node</text>
+      <text x="412" y="214">'d' -&gt; *Node</text>
+    </g>
+    <text x="400" y="262" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#16a34a">Pro</text>
+    <text x="400" y="282" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Sparse-friendly, any rune.</text>
+    <text x="400" y="300" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Easy to extend (case, payload).</text>
+    <text x="400" y="324" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#dc2626">Con</text>
+    <text x="400" y="344" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Hash overhead, less cache friendly.</text>
+    <text x="400" y="362" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Iteration is not sorted.</text>
+    <text x="400" y="390" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#7e22ce">Use when</text>
+    <text x="400" y="410" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- alphabet unknown / unicode</text>
+    <text x="400" y="428" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- nodes are mostly sparse.</text>
+  </g>
+
+  <g>
+    <rect x="724" y="102" width="320" height="368" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+    <text x="744" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">Compressed (Radix)</text>
+    <text x="744" y="158" font-family="SFMono-Regular,Consolas,monospace" font-size="13" fill="#0f172a">edge label = string</text>
+    <g>
+      <line x1="824" y1="180" x2="784" y2="222" stroke="#94a3b8" stroke-width="2"/>
+      <line x1="824" y1="180" x2="884" y2="222" stroke="#94a3b8" stroke-width="2"/>
+      <text x="792" y="208" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">"car"</text>
+      <text x="876" y="208" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">"dog"</text>
+      <circle cx="824" cy="180" r="14" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+      <circle cx="784" cy="232" r="18" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+      <text x="784" y="237" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700">car*</text>
+      <circle cx="884" cy="232" r="18" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+      <text x="884" y="237" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700">dog*</text>
+    </g>
+    <text x="744" y="282" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#16a34a">Pro</text>
+    <text x="744" y="300" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Fewer nodes; great memory.</text>
+    <text x="744" y="318" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Common in IP routing, DBs.</text>
+    <text x="744" y="342" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#dc2626">Con</text>
+    <text x="744" y="360" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Insert/delete must split/merge.</text>
+    <text x="744" y="378" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- More code; rarely interview-needed.</text>
+    <text x="744" y="402" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#7e22ce">Use when</text>
+    <text x="744" y="420" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- long shared substrings</text>
+    <text x="744" y="438" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- memory matters more than code size</text>
+  </g>
+</svg>

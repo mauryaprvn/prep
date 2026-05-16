@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
+  <title id="title">Subset include / exclude tree for nums = [1, 2, 3]</title>
+  <desc id="desc">At each index, choose to include or exclude the element. Leaves are subsets.</desc>
+  <defs>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
+      .node{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.4}
+      .leaf{fill:#fff1dc;stroke:#c47b24;stroke-width:1.6}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
+      .muted{fill:#66717d}
+      .label{font-size:16px;font-weight:650}
+      .small{font-size:12px}
+      .tag{font-size:11px;font-weight:700;fill:#3b5b7d}
+      .num{font-size:13px;font-weight:700}
+      .edge{stroke:#8fa4b8;stroke-width:1.4;fill:none}
+      .edgeIn{stroke:#3b7dbd;stroke-width:1.6;fill:none}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="380"/>
+  <rect class="panel" x="30" y="30" width="900" height="320"/>
+  <text class="txt label" x="60" y="62">Subsets of [1, 2, 3] — exclude (left) vs include (right)</text>
+  <text class="txt small muted" x="60" y="82">Depth = index; left edge = skip, right edge = take.</text>
+
+  <text class="txt tag" x="60" y="120">i=0</text>
+  <text class="txt tag" x="60" y="190">i=1</text>
+  <text class="txt tag" x="60" y="260">i=2</text>
+  <text class="txt tag" x="60" y="330">leaves</text>
+
+  <line class="edge"   x1="480" y1="120" x2="280" y2="180"/>
+  <line class="edgeIn" x1="480" y1="120" x2="680" y2="180"/>
+  <line class="edge"   x1="280" y1="200" x2="180" y2="250"/>
+  <line class="edgeIn" x1="280" y1="200" x2="380" y2="250"/>
+  <line class="edge"   x1="680" y1="200" x2="580" y2="250"/>
+  <line class="edgeIn" x1="680" y1="200" x2="780" y2="250"/>
+
+  <line class="edge"   x1="180" y1="270" x2="130" y2="320"/>
+  <line class="edgeIn" x1="180" y1="270" x2="230" y2="320"/>
+  <line class="edge"   x1="380" y1="270" x2="330" y2="320"/>
+  <line class="edgeIn" x1="380" y1="270" x2="430" y2="320"/>
+  <line class="edge"   x1="580" y1="270" x2="530" y2="320"/>
+  <line class="edgeIn" x1="580" y1="270" x2="630" y2="320"/>
+  <line class="edge"   x1="780" y1="270" x2="730" y2="320"/>
+  <line class="edgeIn" x1="780" y1="270" x2="830" y2="320"/>
+
+  <circle class="node" cx="480" cy="110" r="18"/><text class="txt num" x="473" y="114">[]</text>
+  <circle class="node" cx="280" cy="190" r="18"/><text class="txt num" x="273" y="194">[]</text>
+  <circle class="node" cx="680" cy="190" r="18"/><text class="txt num" x="671" y="194">[1]</text>
+  <circle class="node" cx="180" cy="260" r="18"/><text class="txt num" x="173" y="264">[]</text>
+  <circle class="node" cx="380" cy="260" r="18"/><text class="txt num" x="371" y="264">[2]</text>
+  <circle class="node" cx="580" cy="260" r="18"/><text class="txt num" x="571" y="264">[1]</text>
+  <circle class="node" cx="780" cy="260" r="18"/><text class="txt num" x="767" y="264">[1,2]</text>
+
+  <rect class="leaf" x="110" y="320" width="42" height="22" rx="6"/><text class="txt num" x="120" y="336">[]</text>
+  <rect class="leaf" x="210" y="320" width="42" height="22" rx="6"/><text class="txt num" x="216" y="336">[3]</text>
+  <rect class="leaf" x="310" y="320" width="42" height="22" rx="6"/><text class="txt num" x="318" y="336">[2]</text>
+  <rect class="leaf" x="410" y="320" width="48" height="22" rx="6"/><text class="txt num" x="416" y="336">[2,3]</text>
+  <rect class="leaf" x="510" y="320" width="42" height="22" rx="6"/><text class="txt num" x="516" y="336">[1]</text>
+  <rect class="leaf" x="610" y="320" width="48" height="22" rx="6"/><text class="txt num" x="616" y="336">[1,3]</text>
+  <rect class="leaf" x="710" y="320" width="48" height="22" rx="6"/><text class="txt num" x="716" y="336">[1,2]</text>
+  <rect class="leaf" x="810" y="320" width="62" height="22" rx="6"/><text class="txt num" x="816" y="336">[1,2,3]</text>
+</svg>

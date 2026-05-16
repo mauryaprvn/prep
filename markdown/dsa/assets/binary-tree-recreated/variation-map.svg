@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="470" viewBox="0 0 860 470" role="img" aria-labelledby="t d">
+  <title id="t">Binary tree variation map</title>
+  <desc id="d">One recursion skeleton at the center, branching by which information crosses each edge: postorder return family, preorder pass-down family, BFS level family, graph family, construction, and mutation.</desc>
+  <style>
+    .core{fill:#0f172a}
+    .b{rx:10}
+    .l{stroke:#94a3b8;stroke-width:2;fill:none}
+    .ct{font:600 13px ui-monospace,Menlo,monospace;fill:#fff;text-anchor:middle}
+    .bt{font:600 13px ui-sans-serif,system-ui,sans-serif;text-anchor:middle}
+    .st{font:11.5px ui-sans-serif,system-ui,sans-serif;fill:#475569;text-anchor:middle}
+    .et{font:italic 11.5px ui-sans-serif,system-ui,sans-serif;fill:#64748b}
+  </style>
+
+  <!-- center -->
+  <rect class="b" x="330" y="200" width="200" height="64" rx="12" fill="#0f172a"/>
+  <text class="ct" x="430" y="226">dfs(node, down)</text>
+  <text class="ct" x="430" y="246" fill="#cbd5e1">-&gt; up</text>
+
+  <!-- links -->
+  <path class="l" d="M360 200 C300 150 250 120 200 100"/>
+  <path class="l" d="M360 200 C300 230 240 250 180 260"/>
+  <path class="l" d="M380 264 C330 320 280 350 220 380"/>
+  <path class="l" d="M500 200 C560 150 610 120 660 100"/>
+  <path class="l" d="M500 200 C560 230 620 250 680 260"/>
+  <path class="l" d="M480 264 C540 320 600 350 660 390"/>
+
+  <!-- nodes -->
+  <rect class="b" x="80" y="62" width="230" height="74" rx="12" fill="#dcfce7" stroke="#16a34a"/>
+  <text class="bt" x="195" y="84" fill="#166534">postorder return</text>
+  <text class="st" x="195" y="103">height &#8594; balance &#8594; diameter</text>
+  <text class="st" x="195" y="119">&#8594; max path sum &#8594; tuple DP</text>
+  <text class="st" x="195" y="135" fill="#16a34a">tweak: what the return means</text>
+
+  <rect class="b" x="40" y="222" width="240" height="74" rx="12" fill="#e0f2fe" stroke="#0284c7"/>
+  <text class="bt" x="160" y="244" fill="#075985">preorder pass-down</text>
+  <text class="st" x="160" y="263">good nodes &#8594; path sum &#8594; path list</text>
+  <text class="st" x="160" y="279">&#8594; prefix-sum map (Path Sum III)</text>
+  <text class="st" x="160" y="295" fill="#0284c7">tweak: add a down parameter</text>
+
+  <rect class="b" x="90" y="346" width="240" height="74" rx="12" fill="#ede9fe" stroke="#7c3aed"/>
+  <text class="bt" x="210" y="368" fill="#5b21b6">tree as a graph</text>
+  <text class="st" x="210" y="387">parent map &#8594; recursive LCA</text>
+  <text class="st" x="210" y="403">&#8594; distance K / infect time (BFS)</text>
+  <text class="st" x="210" y="419" fill="#7c3aed">tweak: allow moving UP</text>
+
+  <rect class="b" x="560" y="62" width="240" height="74" rx="12" fill="#fef9c3" stroke="#ca8a04"/>
+  <text class="bt" x="680" y="84" fill="#854d0e">BFS level wave</text>
+  <text class="st" x="680" y="103">level order &#8594; views &#8594; zigzag</text>
+  <text class="st" x="680" y="119">&#8594; width (heap index)</text>
+  <text class="st" x="680" y="135" fill="#ca8a04">tweak: unit of work = level</text>
+
+  <rect class="b" x="600" y="222" width="240" height="74" rx="12" fill="#fee2e2" stroke="#dc2626"/>
+  <text class="bt" x="720" y="244" fill="#991b1b">construction</text>
+  <text class="st" x="720" y="263">pre/post + inorder &#8594; build tree</text>
+  <text class="st" x="720" y="279">serialize / deserialize (nulls)</text>
+  <text class="st" x="720" y="295" fill="#dc2626">tweak: input is array/string</text>
+
+  <rect class="b" x="600" y="352" width="240" height="74" rx="12" fill="#f1f5f9" stroke="#475569"/>
+  <text class="bt" x="720" y="374" fill="#334155">mutation &amp; identity</text>
+  <text class="st" x="720" y="393">invert / flatten / prune / forest</text>
+  <text class="st" x="720" y="409">same / symmetric / dup subtrees</text>
+  <text class="st" x="720" y="425" fill="#475569">tweak: order protects pointers</text>
+
+  <text class="et" x="430" y="300" text-anchor="middle">every node visited once; what you carry across each edge is the only decision</text>
+  <text class="et" x="430" y="455" text-anchor="middle">(BST = this same skeleton + the inorder-is-sorted invariant &#8212; covered in the separate BST note)</text>
+</svg>

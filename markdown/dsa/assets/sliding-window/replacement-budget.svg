@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" role="img" aria-labelledby="title desc">
+  <title id="title">Replacement budget window</title>
+  <desc id="desc">A window can become all one character by keeping the most frequent character and replacing every other character.</desc>
+  <defs>
+    <style>
+      .title { font: 700 22px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .label { font: 600 17px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .small { font: 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .cell { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; }
+      .keep { fill: #dcfce7; stroke: #22c55e; stroke-width: 2; }
+      .replace { fill: #fee2e2; stroke: #ef4444; stroke-width: 2; }
+      .box { fill: #fff7ed; stroke: #f97316; stroke-width: 2; rx: 12; }
+      .txt { font: 700 20px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .formula { font: 700 20px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #0f172a; }
+    </style>
+  </defs>
+
+  <text x="48" y="46" class="title">Longest replacement window</text>
+  <text x="48" y="74" class="small">Pick the most frequent character as the target. Every other character consumes one replacement.</text>
+
+  <g transform="translate(70 120)">
+    <rect class="keep" x="0" y="0" width="58" height="54" rx="6"/>
+    <rect class="keep" x="58" y="0" width="58" height="54" rx="6"/>
+    <rect class="replace" x="116" y="0" width="58" height="54" rx="6"/>
+    <rect class="keep" x="174" y="0" width="58" height="54" rx="6"/>
+    <rect class="cell" x="232" y="0" width="58" height="54" rx="6"/>
+    <rect class="cell" x="290" y="0" width="58" height="54" rx="6"/>
+    <rect class="cell" x="348" y="0" width="58" height="54" rx="6"/>
+
+    <text class="txt" x="20" y="35">A</text>
+    <text class="txt" x="78" y="35">A</text>
+    <text class="txt" x="136" y="35">B</text>
+    <text class="txt" x="194" y="35">A</text>
+    <text class="txt" x="252" y="35">B</text>
+    <text class="txt" x="310" y="35">B</text>
+    <text class="txt" x="368" y="35">A</text>
+
+    <text x="0" y="-18" class="label">window = "AABA"</text>
+    <text x="0" y="90" class="small">keep three A's, replace one B</text>
+  </g>
+
+  <g transform="translate(560 112)">
+    <rect class="box" x="0" y="0" width="330" height="150" rx="12"/>
+    <text x="26" y="38" class="label">State inside the window</text>
+    <text x="26" y="70" class="small">length = 4</text>
+    <text x="26" y="96" class="small">maxFreq = 3 for target A</text>
+    <text x="26" y="124" class="formula">replacements = 4 - 3 = 1</text>
+  </g>
+
+  <text x="72" y="260" class="small">If k = 1, this window is valid. If a larger window needs more than k replacements, move left until valid again.</text>
+</svg>

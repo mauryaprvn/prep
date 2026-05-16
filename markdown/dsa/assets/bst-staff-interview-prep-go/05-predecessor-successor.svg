@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="600" viewBox="0 0 1080 600">
+  <title>BST predecessor and successor tweaks</title>
+  <desc>Closest value and Two Sum IV use predecessor/successor thinking over the sorted inorder stream.</desc>
+  <rect width="1080" height="600" fill="#ffffff"/>
+  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Tweak: ask for neighbors in sorted order -> closest value, two-sum</text>
+  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">Once inorder is a sorted stream, predecessor/successor are the values immediately around a target.</text>
+  <rect x="36" y="112" width="1008" height="300" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <text x="62" y="148" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Sorted view of the BST</text>
+  <line x1="124" y1="250" x2="958" y2="250" stroke="#94a3b8" stroke-width="3"/>
+  <polygon points="958,250 938,240 938,260" fill="#94a3b8"/>
+  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">
+    <rect x="126" y="210" width="58" height="54" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="155" y="243">1</text>
+    <rect x="214" y="210" width="58" height="54" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="243" y="243">3</text>
+    <rect x="302" y="210" width="58" height="54" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="331" y="243">6</text>
+    <rect x="390" y="210" width="58" height="54" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/><text x="419" y="243">8</text>
+    <rect x="478" y="210" width="58" height="54" rx="8" fill="#ffedd5" stroke="#d97706" stroke-width="3"/><text x="507" y="243">9</text>
+    <rect x="566" y="210" width="58" height="54" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="595" y="243">10</text>
+    <rect x="654" y="210" width="58" height="54" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="683" y="243">14</text>
+  </g>
+  <line x1="507" y1="178" x2="507" y2="206" stroke="#d97706" stroke-width="3"/>
+  <text x="472" y="168" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#d97706">target 9.2</text>
+  <text x="382" y="304" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#2563eb">predecessor</text>
+  <text x="556" y="304" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#059669">successor</text>
+  <rect x="760" y="188" width="230" height="128" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="784" y="220" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Closest Value:</text>
+  <text x="784" y="248" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">keep the nearest seen value</text>
+  <text x="784" y="276" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">while following search path.</text>
+  <rect x="92" y="448" width="420" height="78" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="116" y="478" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Two Sum IV: sorted stream + two pointers.</text>
+  <text x="116" y="504" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Small pointer moves right; large pointer moves left.</text>
+  <rect x="568" y="448" width="420" height="78" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="592" y="478" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Iterator variant: use two stacks as ascending and</text>
+  <text x="592" y="504" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">descending BST iterators instead of materializing array.</text>
+</svg>

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="700" viewBox="0 0 1080 700">
+  <title>BST iterative delete two-child reduction</title>
+  <desc>For a two-child delete, copy the predecessor value into the target, then delete the duplicate predecessor node using the one-child rewire block.</desc>
+  <rect width="1080" height="700" fill="#ffffff"/>
+
+  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Two children: reduce to the same one-child rewire</text>
+  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">Delete 8 by copying predecessor 6, then physically remove the lower duplicate 6.</text>
+
+  <rect x="36" y="108" width="310" height="430" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <rect x="386" y="108" width="310" height="430" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <rect x="736" y="108" width="308" height="430" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+
+  <text x="62" y="142" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">1. Find predecessor</text>
+  <text x="412" y="142" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">2. Copy pred.Val</text>
+  <text x="762" y="142" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">3. Delete duplicate pred</text>
+
+  <line x1="192" y1="204" x2="120" y2="292" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="192" y1="204" x2="264" y2="292" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="120" y1="292" x2="86" y2="370" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="120" y1="292" x2="154" y2="370" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="154" y1="370" x2="154" y2="444" stroke="#94a3b8" stroke-width="2"/>
+  <circle cx="192" cy="204" r="28" fill="#fee2e2" stroke="#dc2626" stroke-width="4"/><text x="192" y="210" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#0f172a">8</text>
+  <circle cx="120" cy="292" r="27" fill="#ffedd5" stroke="#d97706" stroke-width="4"/><text x="120" y="298" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">3</text>
+  <circle cx="264" cy="292" r="24" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="264" y="298" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">10</text>
+  <circle cx="86" cy="370" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="86" y="376" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">1</text>
+  <circle cx="154" cy="370" r="25" fill="#dbeafe" stroke="#2563eb" stroke-width="4"/><text x="154" y="376" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">6</text>
+  <circle cx="154" cy="444" r="22" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="154" y="450" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">4</text>
+  <text x="218" y="202" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#dc2626">curr</text>
+  <text x="52" y="266" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#d97706">predParent</text>
+  <text x="184" y="374" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#2563eb">pred</text>
+  <text x="70" y="496" font-family="SFMono-Regular,Consolas,Liberation Mono,monospace" font-size="13" fill="#1f2937">pred = rightmost(curr.Left)</text>
+
+  <line x1="542" y1="204" x2="470" y2="292" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="542" y1="204" x2="614" y2="292" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="470" y1="292" x2="436" y2="370" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="470" y1="292" x2="504" y2="370" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="504" y1="370" x2="504" y2="444" stroke="#94a3b8" stroke-width="2"/>
+  <circle cx="542" cy="204" r="31" fill="#fee2e2" stroke="#dc2626" stroke-width="4"/><text x="542" y="201" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#0f172a">8 to</text><text x="542" y="216" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">6</text>
+  <circle cx="470" cy="292" r="27" fill="#ffedd5" stroke="#d97706" stroke-width="4"/><text x="470" y="298" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">3</text>
+  <circle cx="614" cy="292" r="24" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="614" y="298" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">10</text>
+  <circle cx="436" cy="370" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="436" y="376" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">1</text>
+  <circle cx="504" cy="370" r="25" fill="#dbeafe" stroke="#2563eb" stroke-width="4"/><text x="504" y="376" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">6</text>
+  <circle cx="504" cy="444" r="22" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="504" y="450" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">4</text>
+  <text x="424" y="496" font-family="SFMono-Regular,Consolas,Liberation Mono,monospace" font-size="13" fill="#1f2937">curr.Val = pred.Val</text>
+  <text x="424" y="520" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#475569">Now the lower 6 is the physical delete target.</text>
+
+  <line x1="892" y1="204" x2="820" y2="292" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="892" y1="204" x2="964" y2="292" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="820" y1="292" x2="786" y2="370" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="820" y1="292" x2="854" y2="370" stroke="#059669" stroke-width="4"/>
+  <circle cx="892" cy="204" r="28" fill="#fee2e2" stroke="#dc2626" stroke-width="4"/><text x="892" y="210" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#0f172a">6</text>
+  <circle cx="820" cy="292" r="27" fill="#ffedd5" stroke="#d97706" stroke-width="4"/><text x="820" y="298" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">3</text>
+  <circle cx="964" cy="292" r="24" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="964" y="298" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">10</text>
+  <circle cx="786" cy="370" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="786" y="376" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">1</text>
+  <circle cx="854" cy="370" r="22" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="854" y="376" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#0f172a">4</text>
+  <text x="756" y="454" font-family="SFMono-Regular,Consolas,Liberation Mono,monospace" font-size="13" fill="#1f2937">parent = predParent</text>
+  <text x="756" y="478" font-family="SFMono-Regular,Consolas,Liberation Mono,monospace" font-size="13" fill="#1f2937">curr = pred</text>
+  <text x="756" y="502" font-family="SFMono-Regular,Consolas,Liberation Mono,monospace" font-size="13" fill="#1f2937">parent.Right = child</text>
+
+  <rect x="36" y="574" width="1008" height="80" rx="14" fill="#fefce8" stroke="#fde68a"/>
+  <text x="62" y="604" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">pred supplies the replacement value. predParent is remembered because after copying, the old pred node must be physically removed.</text>
+  <text x="62" y="630" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">The rightmost node in curr.Left has no right child, so deleting pred is always a zero-child or one-left-child rewire.</text>
+</svg>

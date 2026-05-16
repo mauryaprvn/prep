@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="620" viewBox="0 0 1080 620">
+  <title>BST range pruning tweaks</title>
+  <desc>Range Sum and Trim BST prune whole subtrees based on low and high bounds.</desc>
+  <rect width="1080" height="620" fill="#ffffff"/>
+  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Tweak: add a query range -> Range Sum and Trim BST</text>
+  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">If a node is too small, its whole left subtree is also too small. If too large, its whole right subtree is also too large.</text>
+  <rect x="36" y="106" width="650" height="390" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <rect x="716" y="106" width="328" height="390" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <text x="62" y="140" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Range [5, 13]</text>
+  <line x1="340" y1="188" x2="238" y2="270" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="340" y1="188" x2="448" y2="270" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="238" y1="270" x2="184" y2="358" stroke="#cbd5e1" stroke-width="2"/>
+  <line x1="238" y1="270" x2="292" y2="358" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="448" y1="270" x2="394" y2="358" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="448" y1="270" x2="502" y2="358" stroke="#cbd5e1" stroke-width="2"/>
+  <ellipse cx="172" cy="380" rx="58" ry="72" fill="#e5e7eb" opacity="0.65"/>
+  <ellipse cx="512" cy="380" rx="58" ry="72" fill="#e5e7eb" opacity="0.65"/>
+  <circle cx="340" cy="188" r="27" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="340" y="194" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#0f172a">8</text>
+  <circle cx="238" cy="270" r="25" fill="#fee2e2" stroke="#dc2626" stroke-width="3"/><text x="238" y="276" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">3</text>
+  <circle cx="448" cy="270" r="25" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="448" y="276" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">10</text>
+  <circle cx="184" cy="358" r="23" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/><text x="184" y="364" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#64748b">1</text>
+  <circle cx="292" cy="358" r="23" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="292" y="364" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">6</text>
+  <circle cx="394" cy="358" r="23" fill="#d1fae5" stroke="#059669" stroke-width="3"/><text x="394" y="364" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">9</text>
+  <circle cx="502" cy="358" r="23" fill="#fee2e2" stroke="#dc2626" stroke-width="3"/><text x="502" y="364" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="700" fill="#0f172a">14</text>
+  <text x="94" y="438" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#64748b">node 3 &lt; low: skip left subtree</text>
+  <text x="416" y="438" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#64748b">node 14 &gt; high: skip right subtree</text>
+  <text x="742" y="150" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Problems created</text>
+  <rect x="748" y="196" width="260" height="82" rx="10" fill="#ffffff" stroke="#cbd5e1"/><text x="770" y="228" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Range Sum: add only green</text><text x="770" y="254" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">nodes; prune gray regions.</text>
+  <rect x="748" y="320" width="260" height="88" rx="10" fill="#ffffff" stroke="#cbd5e1"/><text x="770" y="352" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Trim BST: return the tree</text><text x="770" y="378" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">after removing red/gray nodes.</text>
+  <rect x="36" y="526" width="1008" height="58" rx="14" fill="#fefce8" stroke="#fde68a"/>
+  <text x="62" y="562" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">The tweak is: combine binary-search comparisons with a range, so entire subtrees become provably irrelevant.</text>
+</svg>

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="500" viewBox="0 0 1080 500">
+  <title>Stream of characters: reverse-insert + walk backwards</title>
+  <desc>To match a stream suffix against a dictionary, insert words reversed and walk the most recent characters backwards.</desc>
+  <rect width="1080" height="500" fill="#ffffff"/>
+  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Variation: insert reversed -> match a streaming suffix</text>
+  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">Words {ab, cd, def}. Stream so far: ...a, b, c, d. Walking the trie backwards from latest char matches "cd".</text>
+
+  <rect x="36" y="102" width="540" height="368" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
+  <rect x="596" y="102" width="448" height="368" rx="14" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
+
+  <text x="62" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Reversed dictionary trie</text>
+  <text x="620" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Stream walk</text>
+
+  <!-- Reversed trie of {ba, dc, fed} -->
+  <line x1="306" y1="180" x2="180" y2="244" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="306" y1="180" x2="306" y2="244" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="306" y1="180" x2="432" y2="244" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="180" y1="244" x2="180" y2="312" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="306" y1="244" x2="306" y2="312" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="432" y1="244" x2="432" y2="312" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="432" y1="312" x2="432" y2="378" stroke="#94a3b8" stroke-width="2"/>
+
+  <text x="220" y="222" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">b</text>
+  <text x="316" y="222" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">d</text>
+  <text x="380" y="222" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">f</text>
+  <text x="188" y="290" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">a</text>
+  <text x="316" y="290" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">c</text>
+  <text x="440" y="290" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">e</text>
+  <text x="440" y="358" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">d</text>
+
+  <circle cx="306" cy="180" r="22" fill="#ffffff" stroke="#475569" stroke-width="2.5"/>
+  <text x="306" y="186" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" fill="#0f172a">root</text>
+  <circle cx="180" cy="244" r="20" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+  <text x="180" y="250" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12">b</text>
+  <circle cx="306" cy="244" r="20" fill="#fed7aa" stroke="#ea580c" stroke-width="3"/>
+  <text x="306" y="250" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12">d</text>
+  <circle cx="432" cy="244" r="20" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+  <text x="432" y="250" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12">f</text>
+  <circle cx="180" cy="312" r="22" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+  <text x="180" y="318" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700">ba*</text>
+  <circle cx="306" cy="312" r="24" fill="#fde68a" stroke="#ea580c" stroke-width="4"/>
+  <text x="306" y="318" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700">dc*</text>
+  <circle cx="432" cy="312" r="20" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+  <text x="432" y="317" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="11">fe</text>
+  <circle cx="432" cy="378" r="22" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+  <text x="432" y="384" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="10" font-weight="700">fed*</text>
+
+  <text x="68" y="432" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">Insert "cd" reversed as "dc". Now newest stream char leads the path.</text>
+  <text x="68" y="452" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">After query("d"): stream tail is ...a, b, c, d. Walk d -&gt; c hits dc*. Return true.</text>
+
+  <!-- right column -->
+  <text x="620" y="172" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Buffer the stream in a slice. On each</text>
+  <text x="620" y="192" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">query(c): append c, then walk the trie</text>
+  <text x="620" y="212" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">from root following buf in reverse order.</text>
+
+  <rect x="620" y="232" width="396" height="124" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="636" y="256" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">cur := root</text>
+  <text x="636" y="276" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">for i := len(buf)-1; i &gt;= 0; i--:</text>
+  <text x="636" y="296" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">  ch, ok := cur.kids[buf[i]]</text>
+  <text x="636" y="316" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">  if !ok: return false</text>
+  <text x="636" y="336" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">  if ch.end: return true</text>
+
+  <text x="620" y="386" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-style="italic" fill="#475569">Trick: bound the walk by maxLen of any</text>
+  <text x="620" y="404" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-style="italic" fill="#475569">dictionary word. The buffer can also be a</text>
+  <text x="620" y="422" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-style="italic" fill="#475569">ring of size maxLen to keep memory O(W).</text>
+</svg>
