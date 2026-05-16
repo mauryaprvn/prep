@@ -14,23 +14,31 @@ Read scaling is the art of choosing **how many layers**, **how stale each may be
 
 ### The Layered Read Path
 
+```mermaid
+flowchart TD
+    User([User / Client])
+    CC["Client Cache<br/>browser, mobile, SDK<br/>~0 ms"]
+    CDN["Edge / CDN<br/>regional POPs<br/>5-30 ms"]
+    GW["API Gateway<br/>auth + coalescing<br/>~1 ms"]
+    L1["App-Local Cache<br/>in-process LRU<br/>microseconds"]
+    L2["Distributed Cache<br/>Redis / Memcached<br/>1-5 ms"]
+    REP["Read Replica<br/>async, lag ~ms-s<br/>5-50 ms"]
+    SOT[("Source of Truth<br/>primary DB / event log<br/>writes land here")]
+    MV["Materialized View<br/>CQRS / search index<br/>derived"]
+
+    User --> CC --> CDN --> GW --> L1 --> L2 --> REP --> SOT
+    SOT -. events / CDC .-> MV
+    MV -. served by .-> GW
+
+    classDef sot fill:#fde2e1,stroke:#b03a36,color:#222;
+    classDef cache fill:#e7f1ff,stroke:#3a6db0,color:#222;
+    classDef derived fill:#eef9e7,stroke:#3a8f3a,color:#222;
+    class SOT sot;
+    class CC,CDN,L1,L2 cache;
+    class REP,MV derived;
 ```
-Client cache       (browser, mobile, SDK)
-  |
-Edge / CDN         (regional POPs)
-  |
-API gateway        (request coalescing, auth caching)
-  |
-App-local cache    (in-process LRU)
-  |
-Distributed cache  (Redis / Memcached cluster)
-  |
-Read replica       (async DB replica)
-  |
-Source of truth    (primary DB, event log)
-  |
-Materialized view  (CQRS read model, search index) <-- fed by SoT
-```
+
+Reads flow top to bottom on miss; writes flow into the SoT first, and invalidations / events fan out from there. Latency grows by an order of magnitude per layer, so most QPS should die in the top three rows.
 
 Every layer must answer: **what is cached, under what key, who writes it, who invalidates it, and what happens on miss or failure?**
 
@@ -70,6 +78,29 @@ Use this loop in **every** HLD that involves reads. It is the reusable spine.
 14. **Define observability and SLOs.** Hit rate, miss rate, origin QPS, stale age, lag.
 
 If you walk through these 14 questions, you will produce a defensible read path for almost any HLD prompt.
+
+```mermaid
+flowchart LR
+    A[1. Read patterns] --> B[2. QPS + latency]
+    B --> C[3. Freshness tier]
+    C --> D[4. Source of truth]
+    D --> E{5. Index<br/>enough?}
+    E -- yes --> Z[Done]
+    E -- no --> F{6. Replica<br/>enough?}
+    F -- yes --> Z
+    F -- no --> G[7. What to cache]
+    G --> H[8. Key design]
+    H --> I[9. TTL + invalidation]
+    I --> J[10. Miss path]
+    J --> K[11. Stampede protection]
+    K --> L[12. Hot key plan]
+    L --> M[13. Failure modes]
+    M --> N[14. Metrics + SLOs]
+    N --> Z
+
+    classDef decision fill:#fff4d6,stroke:#a17a00,color:#222;
+    class E,F decision;
+```
 
 ---
 
@@ -195,18 +226,25 @@ The pattern decides who reads, who writes, and who invalidates. These are the na
 
 ### 5.1 Cache-Aside (Lazy Loading)
 
-```text
-Read:
-  app -> cache.get(k)
-  if hit: return
-  if miss:
-    v = db.get(k)
-    cache.set(k, v, ttl)
-    return v
-
-Write:
-  app -> db.put(k, v)
-  app -> cache.delete(k)     # or set, but delete is safer
+```mermaid
+sequenceDiagram
+    autonumber
+    participant App
+    participant Cache
+    participant DB
+    Note over App,DB: READ path
+    App->>Cache: GET k
+    alt hit
+        Cache-->>App: value
+    else miss
+        Cache-->>App: nil
+        App->>DB: SELECT k
+        DB-->>App: value
+        App->>Cache: SET k=value, ttl
+    end
+    Note over App,DB: WRITE path
+    App->>DB: UPDATE k = v'
+    App->>Cache: DEL k
 ```
 
 - **Consistency:** Eventually consistent. There's a window between DB write and cache delete where readers may repopulate stale.
@@ -228,10 +266,16 @@ Read:
 
 ### 5.3 Write-Through
 
-```text
-Write:
-  app -> cache.set(k, v) -> cache writes to db synchronously
-  return success only after both succeed
+```mermaid
+sequenceDiagram
+    autonumber
+    participant App
+    participant Cache
+    participant DB
+    App->>Cache: SET k = v
+    Cache->>DB: persist k = v
+    DB-->>Cache: ok
+    Cache-->>App: ok (both succeeded)
 ```
 
 - **Consistency:** Cache and DB stay in step at write time.
@@ -252,10 +296,18 @@ Write:
 
 ### 5.5 Write-Behind (Write-Back)
 
-```text
-Write:
-  app -> cache.set(k, v) -> returns immediately
-  background flusher persists to db asynchronously
+```mermaid
+sequenceDiagram
+    autonumber
+    participant App
+    participant Cache
+    participant Q as Durable Queue
+    participant DB
+    App->>Cache: SET k = v
+    Cache-->>App: ok (fast)
+    Cache->>Q: enqueue write
+    Q->>DB: flush batch (async)
+    DB-->>Q: ack
 ```
 
 - **Consistency:** Cache is ahead of DB; durability risk if cache crashes before flush.
@@ -270,15 +322,30 @@ Write:
 
 ### 5.7 Stale-While-Revalidate (SWR)
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Client
+    participant Cache
+    participant Origin
+    Client->>Cache: GET k
+    alt fresh (age < soft-ttl)
+        Cache-->>Client: value (fast)
+    else stale within grace
+        Cache-->>Client: stale value (fast)
+        Cache->>Origin: async refresh
+        Origin-->>Cache: new value
+    else expired past grace
+        Cache->>Origin: blocking fetch
+        Origin-->>Cache: new value
+        Cache-->>Client: value (slow)
+    end
+```
+
 ```text
-Read:
-  v = cache.get(k)
-  if fresh: return v
-  if stale-but-within-grace:
-    return v immediately
-    background: refresh from origin
-  if expired beyond grace:
-    block, fetch from origin, set
+   |<-- soft TTL -->|<-- grace window -->|<-- hard TTL -->|
+   fresh             stale, return now    expired, block
+                     + async refresh      + fetch
 ```
 
 - **Consistency:** Bounded staleness for the grace window.
@@ -377,6 +444,27 @@ user:v3:gen:{generation_id}:{user_id}
 
 Not all reads deserve the same consistency. The freshness requirement is **per access pattern**, not per system.
 
+### Freshness vs Cost Landscape
+
+```text
+            ^ cost / engineering effort
+            |
+   strong  -+  payment, balance        (skip cache, SoT only)
+            |  permission revoke       (short TTL + event invalidation)
+            |
+   r-y-w   -+  profile edit            (sticky to primary, invalidate cache)
+            |
+   bounded -+  feed, search results    (cache + TTL + SWR)
+            |  product price           (short TTL + purge on change)
+            |
+  eventual -+  follower count          (counter store, lossy merge)
+            |  view count, likes       (sharded counter, approximate)
+            |
+   approx. -+  trending, top-K         (periodic materialization)
+            +----------------------------------> freshness budget
+                tighter <--                  --> looser
+```
+
 ### Consistency Tiers
 
 | Tier | What it means | Example reads |
@@ -455,30 +543,63 @@ A **cache stampede** is what happens when a single hot key expires (or is invali
 | **Soft TTL vs hard TTL** | Soft TTL: serve cached value but trigger async refresh. Hard TTL: must refresh before serving. Soft < hard ensures one rebuild per soft-TTL window. |
 | **Probabilistic early refresh (XFetch)** | Each reader probabilistically refreshes early as TTL approaches, smoothing the spike. |
 | **TTL jitter** | Add randomness to TTLs so a million keys set together do not expire together. |
+
+```text
+Without jitter (all set at t=0, ttl=300s):
+
+  expirations
+      ^
+      |                                     ||||||
+      |                                     ||||||  <- mass expiry
+      |                                     ||||||
+      |____________________________________ ||||||  __________> t
+                                            t=300
+
+With jitter (ttl = 300s +/- 60s):
+
+  expirations
+      ^
+      |                            . . :::|||:: . .
+      |                          . :: |||||||| :: .  <- smoothed
+      |                        .:::||||||||||||||:::.
+      |______________________ .:::||||||||||||||::::.____> t
+                                t=240            t=360
+```
+
 | **Refresh-ahead** | Background job refreshes hot keys before expiry. |
 | **Stale-if-error** | Serve stale when origin is unavailable. |
 | **Negative caching with short TTL** | Prevents "miss storm" for non-existent keys. |
 
 ### Concrete Flow: Viral Product Page
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant R as 50k Readers
+    participant C as Cache
+    participant L as Rebuild Lock
+    participant DB
+    Note over C: key expires at t=0
+    R->>C: GET product:v2:p_42 (50k concurrent)
+    C-->>R: stale (soft-ttl hit)
+    R->>L: try acquire lock:product:v2:p_42
+    Note over L: only Reader #1 wins
+    L->>DB: SELECT product
+    DB-->>L: row
+    L->>C: SET k=value, ttl=300s
+    L->>L: release lock
+    Note over R,DB: DB sees ~1 query instead of 50k
+```
+
 ```text
-Initial state:
-  cache: "product:v2:p_42" -> {price, name, ...}, ttl=300s
-  QPS on this key: 50,000
+Origin QPS without protection:        Origin QPS with singleflight:
 
-t=0:   key expires.
-t=0+:  50,000 readers miss simultaneously.
-
-Without protection:
-  50,000 reads -> DB primary
-  DB CPU -> 100%, latency -> seconds
-  app pool exhaustion, cascading failure
-
-With singleflight + soft TTL:
-  Reader 1 takes lock:product:v2:p_42 (5s lease)
-  Readers 2..50,000 see soft-TTL stale and return immediately
-  Reader 1 fetches DB, writes cache, releases lock
-  Hot key restored before hard TTL deadline
+  ^                                    ^
+  |     /\                             |
+  |    /  \                            |
+  |   /    \____                       |__.________________
+  |__/__________\____                  |   t=0
+       t=0  cliff                          one spike, then flat
 ```
 
 **Interview signal:** when discussing any hot read, proactively name stampede protection. Don't wait to be asked.
@@ -488,6 +609,27 @@ With singleflight + soft TTL:
 ## 10. Hot Keys and Skew
 
 Even with great caching, traffic is rarely uniform. A few keys carry an enormous fraction of traffic.
+
+### The Shape of Skew
+
+```text
+   request
+   QPS
+    ^
+    |  *
+    |  *
+    |  *
+    |  * *
+    |  * *
+    |  * * *
+    |  * * * * *
+    |  * * * * * * * * * *  *  *  *  *  *  *  *  *  *  *  *
+    +-------------------------------------------------------> keys
+       top-10 keys   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  long tail
+       carry >50%
+```
+
+Read traffic almost never spreads uniformly. A power-law / Zipfian distribution is the norm: a handful of keys carry most of the QPS, and a long tail of cold keys collectively matter less than the top 10. **Caching policy must be tuned to the head; eviction policy must be tuned to the tail.**
 
 ### Where Hot Keys Come From
 
@@ -520,15 +662,28 @@ Even with great caching, traffic is rarely uniform. A few keys carry an enormous
 
 ### Pattern: Decompose a Hot Object
 
-```text
-Bad: cache "video:42" = {title, thumb, duration, view_count, like_count, ...}, ttl=60s
-  Every increment to view_count invalidates everything. Stampede on every refresh.
+```mermaid
+flowchart LR
+    subgraph BAD["Bad: single hot blob"]
+        B1["video:42<br/>{title, thumb, duration,<br/>view_count, like_count}<br/>ttl=60s"]
+        B1 -. invalidated on every view .- B1
+    end
 
-Good:
-  cache "video:meta:v2:42" = {title, thumb, duration},          ttl=24h, edge-cacheable
-  store "video:counter:42" = sharded counter, eventual merge
-  endpoint composes them at read time
+    subgraph GOOD["Good: decomposed"]
+        G1["video:meta:v2:42<br/>{title, thumb, duration}<br/>ttl=24h, edge-cacheable"]
+        G2["video:counter:42<br/>sharded counter<br/>eventual merge"]
+        G3([read endpoint])
+        G1 --> G3
+        G2 --> G3
+    end
+
+    classDef bad fill:#fde2e1,stroke:#b03a36,color:#222;
+    classDef good fill:#eef9e7,stroke:#3a8f3a,color:#222;
+    class B1 bad;
+    class G1,G2,G3 good;
 ```
+
+The bad design rewrites the entire blob on every view; the good design keeps the slow-changing metadata cacheable for a day while the fast-changing counter lives in its own store with its own consistency model.
 
 ---
 
@@ -599,6 +754,28 @@ A **materialized view** is a durable read model precomputed from the SoT. Unlike
 - **Precomputed feed**: Twitter/Instagram timeline assembled by a writer fanout job.
 - **Aggregate table**: hourly/daily rollups for dashboards.
 - **Search index**: Elasticsearch built off CDC.
+
+```mermaid
+flowchart LR
+    W([Writer]) --> SOT[(Source of Truth<br/>OLTP DB)]
+    SOT -- CDC / events --> BUS{{Event Bus<br/>Kafka / Kinesis}}
+    BUS --> P1[Projection:<br/>feed timeline]
+    BUS --> P2[Projection:<br/>search index]
+    BUS --> P3[Projection:<br/>aggregate rollup]
+    P1 --> V1[(Feed Store)]
+    P2 --> V2[(ES / OpenSearch)]
+    P3 --> V3[(OLAP table)]
+    R([Reader]) --> V1
+    R --> V2
+    R --> V3
+
+    classDef sot fill:#fde2e1,stroke:#b03a36,color:#222;
+    classDef view fill:#eef9e7,stroke:#3a8f3a,color:#222;
+    class SOT sot;
+    class V1,V2,V3 view;
+```
+
+The cache equivalent of this diagram would have ephemeral nodes that can be wiped at any moment; here, the projections are durable, so the read path is independent of the SoT's availability for the views it serves.
 
 ### When Caches Are Too Fragile
 
@@ -722,20 +899,36 @@ Design asymmetrically. Cache **denies** longer, **allows** shorter, and **invali
 
 ### Concrete Flow: Document Access
 
-```text
-Read /doc/abc by user u_77 in tenant_acme:
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User u_77
+    participant App
+    participant C as ACL Cache
+    participant Z as Authz Service
+    participant BUS as Invalidation Bus
 
-1. Check acl:v4:acme:u_77:read:abc
-   - hit "ALLOW" -> serve
-   - hit "DENY"  -> 403
-   - miss -> call authz service -> SoT
-2. Cache decision with TTL=30s
-3. Listen to permission events; on "revoke u_77 read abc",
-   publish invalidate -> delete acl:v4:acme:u_77:read:abc in all regions
+    U->>App: GET /doc/abc
+    App->>C: GET acl:v4:acme:u_77:read:abc
+    alt hit ALLOW
+        C-->>App: ALLOW
+        App-->>U: 200 + doc
+    else hit DENY
+        C-->>App: DENY
+        App-->>U: 403
+    else miss
+        App->>Z: check(u_77, read, abc)
+        Z-->>App: ALLOW
+        App->>C: SET key=ALLOW ttl=30s
+        App-->>U: 200 + doc
+    end
 
-For destructive actions (delete, share-with-public):
-   bypass cache; always re-check.
+    Note over Z,BUS: admin revokes access
+    Z->>BUS: publish revoke(u_77, read, abc)
+    BUS-->>C: DEL key in every region
 ```
+
+Privileged or destructive actions (delete, share-public) skip the cache and re-check the SoT, even on hit.
 
 ### Common Mistakes
 
@@ -803,7 +996,23 @@ You will be asked: "what happens when [X] fails?" Have an answer ready for each.
 - **No data** (cache down, miss storm): availability incident.
 - **Slow data** (cache slow, replica lag): latency incident.
 
-Each calls for a different mitigation. Staff-level answers name the category.
+```mermaid
+flowchart TD
+    F([Cache trouble]) --> Q1{Is the answer<br/>wrong?}
+    Q1 -- yes --> WRONG["Correctness incident<br/>versioned keys, event<br/>invalidation, bypass for<br/>privileged actions"]
+    Q1 -- no --> Q2{Is the answer<br/>missing?}
+    Q2 -- yes --> NONE["Availability incident<br/>circuit-break + origin<br/>fallback + local L1"]
+    Q2 -- no --> SLOW["Latency incident<br/>hard timeout on cache,<br/>SWR, stale-if-error"]
+
+    classDef wrong fill:#fde2e1,stroke:#b03a36,color:#222;
+    classDef none fill:#fff4d6,stroke:#a17a00,color:#222;
+    classDef slow fill:#e7f1ff,stroke:#3a6db0,color:#222;
+    class WRONG wrong;
+    class NONE none;
+    class SLOW slow;
+```
+
+Each calls for a different mitigation. Staff-level answers name the category before proposing a fix.
 
 ---
 
@@ -873,6 +1082,33 @@ Each example shows the full read-path decision in the structure the rubric expec
 - **Failure modes**: Redis down → fall back to DB with rate limit; DB down → serve CDN stale (`stale-if-error`).
 - **Staff tradeoff**: "a redirect is essentially an immutable read; CDN does the heavy lifting; the app-tier cache is mostly a buffer for purges in flight."
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant CDN
+    participant App
+    participant R as Redis
+    participant DB
+    U->>CDN: GET /abc
+    alt edge hit (~95%)
+        CDN-->>U: 301 Location
+    else edge miss
+        CDN->>App: GET /abc
+        App->>R: GET short:v1:abc
+        alt redis hit
+            R-->>App: long_url
+        else redis miss
+            App->>R: SET lock:abc (singleflight)
+            App->>DB: SELECT long_url WHERE code=abc
+            DB-->>App: long_url
+            App->>R: SET short:v1:abc TTL=1h
+        end
+        App-->>CDN: 301 + Cache-Control
+        CDN-->>U: 301 Location
+    end
+```
+
 ### 19.2 Product Detail Page
 
 - **Access pattern**: object read by product ID; high QPS; many fields (price, stock, name, images).
@@ -906,6 +1142,20 @@ Each example shows the full read-path decision in the structure the rubric expec
 - **Hot-key risk**: not in reads; in writes during celebrity tweets. Fanout pipeline backpressure.
 - **Failure modes**: cache down → serve from view (slightly slower); view consumer lag → readers see slightly stale feed, surfaced as `last_updated`.
 - **Staff tradeoff**: "hybrid push/pull avoids the celebrity fanout disaster; the cache is in front of a durable materialized view, so cache loss is recoverable."
+
+```mermaid
+flowchart LR
+    NT([New tweet]) --> AUTH{Author<br/>celebrity?}
+    AUTH -- no --> FAN["Fanout: write to each<br/>follower's timeline (push)"]
+    AUTH -- yes --> CEL["Append to celebrity<br/>tweet store only"]
+    FAN --> MV[("Per-user timeline<br/>materialized view")]
+    CEL --> CS[("Celebrity feed store")]
+    R([Reader home feed]) --> CACHE["Cache<br/>timeline:v4:user:{u}:page:{c}"]
+    CACHE -- miss --> MV
+    CACHE -- miss --> MERGE["Merge<br/>my timeline + followed celebs"]
+    MERGE --> MV
+    MERGE --> CS
+```
 
 ### 19.4 YouTube Video Metadata and Playback
 
@@ -1018,84 +1268,86 @@ Each example shows the full read-path decision in the structure the rubric expec
 
 ### 20.1 Index vs Cache
 
-```
-Is the query slow because of plan/IO?
-  yes -> add/repair index first
-  no  -> are we re-reading the same small set of answers?
-           yes -> cache
-           no  -> we may need a different store (search index, view)
+```mermaid
+flowchart TD
+    A{Slow due to<br/>plan / IO?} -- yes --> B[Add or fix index first]
+    A -- no --> C{Re-reading the<br/>same small answers?}
+    C -- yes --> D[Cache]
+    C -- no --> E[Different store:<br/>search index / view]
 ```
 
 ### 20.2 Cache vs Read Replica
 
-```
-Is the bottleneck primary CPU on diverse queries?
-  yes -> read replica
-  no  -> is one shape of query 80%+ of reads?
-           yes -> cache that shape
-           no  -> consider both
+```mermaid
+flowchart TD
+    A{Bottleneck =<br/>primary CPU on<br/>diverse queries?} -- yes --> B[Read replica]
+    A -- no --> C{One query shape<br/>= 80%+ of reads?}
+    C -- yes --> D[Cache that shape]
+    C -- no --> E[Consider both]
 ```
 
 ### 20.3 Cache vs Materialized View
 
-```
-Can we tolerate cold-cache origin pressure?
-  yes -> cache is fine
-  no  -> the origin cannot answer this query shape -> materialized view
+```mermaid
+flowchart TD
+    A{Tolerate cold-cache<br/>origin pressure?} -- yes --> B[Cache is fine]
+    A -- no --> C{Origin can answer<br/>this query shape at all?}
+    C -- yes --> D[Cache + warm-up plan]
+    C -- no --> E[Materialized view]
 ```
 
 ### 20.4 CDN vs Origin Cache
 
-```
-Is the response public and uniform across users?
-  yes -> CDN
-  no  -> can we partition cleanly by tenant/region/locale?
-           yes -> CDN with Vary or per-tenant key
-           no  -> origin cache
+```mermaid
+flowchart TD
+    A{Response public +<br/>uniform across users?} -- yes --> B[CDN]
+    A -- no --> C{Partition by tenant /<br/>region / locale?}
+    C -- yes --> D[CDN with Vary or<br/>per-tenant key]
+    C -- no --> E[Origin cache]
 ```
 
 ### 20.5 TTL vs Explicit Invalidation
 
-```
-Is staleness within minutes acceptable?
-  yes -> TTL only
-  no  -> can we observe writes (CDC, events)?
-           yes -> event-driven invalidation + TTL safety net
-           no  -> short TTL + targeted purge
+```mermaid
+flowchart TD
+    A{Staleness within<br/>minutes ok?} -- yes --> B[TTL only]
+    A -- no --> C{Can we observe writes<br/>via CDC or events?}
+    C -- yes --> D[Event-driven invalidation<br/>+ TTL safety net]
+    C -- no --> E[Short TTL +<br/>targeted purge]
 ```
 
 ### 20.6 Cache-Aside vs Write-Through
 
-```
-Are writes rare and reads need fresh-after-write?
-  yes -> write-through (accept cache as write dependency)
-  no  -> cache-aside
+```mermaid
+flowchart TD
+    A{Writes rare AND<br/>need fresh-after-write?} -- yes --> B[Write-through<br/>cache as write dep]
+    A -- no --> C[Cache-aside]
 ```
 
 ### 20.7 Stale-While-Revalidate vs Strict Freshness
 
-```
-Is the read on a user-facing latency-critical path?
-  yes -> SWR with bounded grace
-  no  -> block on refresh
+```mermaid
+flowchart TD
+    A{User-facing<br/>latency critical?} -- yes --> B[SWR with bounded grace]
+    A -- no --> C[Block on refresh]
 ```
 
 ### 20.8 Local vs Distributed Cache
 
-```
-Is the value the same for all replicas and rarely changes?
-  yes -> local in-process cache
-  no  -> is the value per-entity and shared?
-           yes -> distributed cache
-           no  -> consider both with local as L1
+```mermaid
+flowchart TD
+    A{Same value for all<br/>replicas + rarely changes?} -- yes --> B[Local in-process cache]
+    A -- no --> C{Per-entity and shared?}
+    C -- yes --> D[Distributed cache]
+    C -- no --> E[Both: local L1 +<br/>distributed L2]
 ```
 
 ### 20.9 Query Cache vs Object Cache
 
-```
-Is the result set determined by query shape with high reuse?
-  yes -> query-result cache
-  no  -> cache the underlying entities (object cache)
+```mermaid
+flowchart TD
+    A{Query shape with<br/>high reuse?} -- yes --> B[Query-result cache]
+    A -- no --> C[Object cache<br/>cache the entities]
 ```
 
 ---
