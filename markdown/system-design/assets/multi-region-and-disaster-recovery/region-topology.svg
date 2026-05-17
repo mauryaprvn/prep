@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="12">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <style>
+    .lbl { fill:#222; font-weight:600; }
+    .sub { fill:#555; font-size:11px; }
+    .tag { fill:#888; font-size:10px; font-style:italic; }
+    .box { stroke-width:1.6; rx:8; ry:8; }
+    .region { fill:#f3f7ff; stroke:#3a6db0; stroke-dasharray:none; }
+    .az     { fill:#eaf3ff; stroke:#4f86c8; }
+    .cell   { fill:#dff0e0; stroke:#3a8f3a; }
+    .ctrl   { fill:#fff0e6; stroke:#b07a1f; }
+    .data   { fill:#fde2e1; stroke:#b03a36; }
+    .link   { stroke:#a04060; stroke-width:1.6; fill:none; stroke-dasharray:6 4; }
+    .header { font-weight:700; fill:#222; font-size:14px; }
+  </style>
+
+  <text x="20" y="26" class="header">Region → Availability Zone → Cell, with separate Control Plane and Data Plane</text>
+
+  <!-- Region A -->
+  <rect class="box region" x="30" y="50" width="380" height="430"/>
+  <text x="50" y="74" class="lbl">Region A  (e.g., us-east-1)</text>
+  <text x="50" y="90" class="tag">independent power, network, staff — top-level fault boundary</text>
+
+  <!-- AZ1 in A -->
+  <rect class="box az" x="50" y="110" width="170" height="170"/>
+  <text x="60" y="130" class="lbl">AZ A-1</text>
+  <text x="60" y="146" class="tag">independent DC inside region</text>
+  <rect class="box cell" x="62" y="160" width="146" height="48"/>
+  <text x="135" y="180" class="lbl" text-anchor="middle">Cell α</text>
+  <text x="135" y="194" class="sub" text-anchor="middle">tenants A–F</text>
+  <rect class="box cell" x="62" y="216" width="146" height="48"/>
+  <text x="135" y="236" class="lbl" text-anchor="middle">Cell β</text>
+  <text x="135" y="250" class="sub" text-anchor="middle">tenants G–M</text>
+
+  <!-- AZ2 in A -->
+  <rect class="box az" x="232" y="110" width="170" height="170"/>
+  <text x="242" y="130" class="lbl">AZ A-2</text>
+  <text x="242" y="146" class="tag">peer DC in same region</text>
+  <rect class="box cell" x="244" y="160" width="146" height="48"/>
+  <text x="317" y="180" class="lbl" text-anchor="middle">Cell α'</text>
+  <text x="317" y="194" class="sub" text-anchor="middle">replica of α</text>
+  <rect class="box cell" x="244" y="216" width="146" height="48"/>
+  <text x="317" y="236" class="lbl" text-anchor="middle">Cell β'</text>
+  <text x="317" y="250" class="sub" text-anchor="middle">replica of β</text>
+
+  <!-- Control & Data plane in A -->
+  <rect class="box ctrl" x="50" y="300" width="170" height="78"/>
+  <text x="135" y="322" class="lbl" text-anchor="middle">Control plane (regional)</text>
+  <text x="135" y="338" class="sub" text-anchor="middle">routing, placement, config</text>
+  <text x="135" y="354" class="tag" text-anchor="middle">low QPS, high consequence</text>
+
+  <rect class="box data" x="232" y="300" width="170" height="78"/>
+  <text x="317" y="322" class="lbl" text-anchor="middle">Data plane (regional)</text>
+  <text x="317" y="338" class="sub" text-anchor="middle">serves user requests</text>
+  <text x="317" y="354" class="tag" text-anchor="middle">high QPS; survives control-plane down</text>
+
+  <!-- Note inside A -->
+  <text x="50" y="408" class="sub">A cell is a self-contained shard (compute + storage + queue)</text>
+  <text x="50" y="424" class="sub">for a subset of tenants/keys — bounds blast radius.</text>
+  <text x="50" y="446" class="sub">AZs share the region but fail independently for power/network.</text>
+  <text x="50" y="462" class="sub">Quorum members live in different AZs to survive AZ loss.</text>
+
+  <!-- Region B -->
+  <rect class="box region" x="470" y="50" width="380" height="430"/>
+  <text x="490" y="74" class="lbl">Region B  (e.g., us-west-2)</text>
+  <text x="490" y="90" class="tag">DR peer — independent failure domain</text>
+
+  <rect class="box az" x="490" y="110" width="170" height="170"/>
+  <text x="500" y="130" class="lbl">AZ B-1</text>
+  <rect class="box cell" x="502" y="160" width="146" height="48"/>
+  <text x="575" y="180" class="lbl" text-anchor="middle">Cell α (standby)</text>
+  <text x="575" y="194" class="sub" text-anchor="middle">async replica of α</text>
+  <rect class="box cell" x="502" y="216" width="146" height="48"/>
+  <text x="575" y="236" class="lbl" text-anchor="middle">Cell β (standby)</text>
+  <text x="575" y="250" class="sub" text-anchor="middle">async replica of β</text>
+
+  <rect class="box az" x="672" y="110" width="170" height="170"/>
+  <text x="682" y="130" class="lbl">AZ B-2</text>
+  <rect class="box cell" x="684" y="160" width="146" height="48"/>
+  <text x="757" y="180" class="lbl" text-anchor="middle">Cell α' (standby)</text>
+  <rect class="box cell" x="684" y="216" width="146" height="48"/>
+  <text x="757" y="236" class="lbl" text-anchor="middle">Cell β' (standby)</text>
+
+  <rect class="box ctrl" x="490" y="300" width="170" height="78"/>
+  <text x="575" y="322" class="lbl" text-anchor="middle">Control plane (regional)</text>
+  <text x="575" y="338" class="sub" text-anchor="middle">independent of A's control plane</text>
+  <text x="575" y="354" class="tag" text-anchor="middle">no cross-region dependency to fail over</text>
+
+  <rect class="box data" x="672" y="300" width="170" height="78"/>
+  <text x="757" y="322" class="lbl" text-anchor="middle">Data plane (regional)</text>
+  <text x="757" y="338" class="sub" text-anchor="middle">cold/warm/hot per policy</text>
+  <text x="757" y="354" class="tag" text-anchor="middle">promoted on failover</text>
+
+  <text x="490" y="408" class="sub">Same hierarchy, mirrored. Cells map 1:1 with peer cells.</text>
+  <text x="490" y="424" class="sub">Standbys are not exercised unless you drill them.</text>
+  <text x="490" y="446" class="sub">Two regions = two control planes, two key bundles,</text>
+  <text x="490" y="462" class="sub">two operators on call — that is the actual DR boundary.</text>
+
+  <!-- cross-region replication links -->
+  <path class="link" d="M408,184 C 440,184 440,184 488,184" marker-end="url(#ar)"/>
+  <path class="link" d="M408,240 C 440,240 440,240 488,240" marker-end="url(#ar)"/>
+  <text x="440" y="174" class="tag" text-anchor="middle">async</text>
+  <text x="440" y="230" class="tag" text-anchor="middle">async</text>
+
+  <!-- legend bottom -->
+  <rect class="box region" x="30" y="500" width="14" height="14"/>
+  <text x="52" y="512" class="sub">Region</text>
+  <rect class="box az" x="120" y="500" width="14" height="14"/>
+  <text x="142" y="512" class="sub">Availability Zone</text>
+  <rect class="box cell" x="260" y="500" width="14" height="14"/>
+  <text x="282" y="512" class="sub">Cell (tenant shard)</text>
+  <rect class="box ctrl" x="410" y="500" width="14" height="14"/>
+  <text x="432" y="512" class="sub">Control plane</text>
+  <rect class="box data" x="540" y="500" width="14" height="14"/>
+  <text x="562" y="512" class="sub">Data plane</text>
+  <line class="link" x1="660" y1="507" x2="700" y2="507"/>
+  <text x="708" y="512" class="sub">Async replication</text>
+</svg>

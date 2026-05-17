@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="12">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+    <marker id="ax" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b03a36"/>
+    </marker>
+  </defs>
+  <style>
+    .lbl { fill:#222; font-weight:600; }
+    .sub { fill:#555; font-size:11px; }
+    .tag { fill:#888; font-size:10px; font-style:italic; }
+    .box { stroke-width:1.6; rx:8; ry:8; }
+    .leader { fill:#dff0e0; stroke:#3a8f3a; }
+    .stale  { fill:#fde2e1; stroke:#b03a36; }
+    .store  { fill:#eaf3ff; stroke:#3a6db0; }
+    .panel  { fill:#fafbfd; stroke:#cccccc; }
+    .ok     { fill:#dff0e0; stroke:#3a8f3a; }
+    .arrow { stroke:#444; stroke-width:1.6; fill:none; }
+    .x { stroke:#b03a36; stroke-width:2; fill:none; }
+    .header { font-weight:700; fill:#222; font-size:14px; }
+    .h2 { font-weight:700; fill:#222; font-size:13px; }
+  </style>
+
+  <text x="20" y="26" class="header">Split brain — and what storage uses to reject the stale leader</text>
+
+  <!-- Top: bad scenario -->
+  <rect class="box panel" x="20" y="46" width="860" height="220"/>
+  <text x="40" y="68" class="h2">Without fencing: both regions think they are primary, both write</text>
+
+  <rect class="box stale" x="50" y="100" width="160" height="60"/>
+  <text x="130" y="124" class="lbl" text-anchor="middle">Region A primary (old)</text>
+  <text x="130" y="142" class="sub" text-anchor="middle">isolated; thinks it still leads</text>
+  <text x="130" y="158" class="sub" text-anchor="middle">epoch = 7</text>
+
+  <rect class="box leader" x="660" y="100" width="160" height="60"/>
+  <text x="740" y="124" class="lbl" text-anchor="middle">Region B primary (new)</text>
+  <text x="740" y="142" class="sub" text-anchor="middle">promoted</text>
+  <text x="740" y="158" class="sub" text-anchor="middle">epoch = 8</text>
+
+  <rect class="box store" x="370" y="100" width="140" height="60"/>
+  <text x="440" y="124" class="lbl" text-anchor="middle">Storage / replica</text>
+  <text x="440" y="142" class="sub" text-anchor="middle">accepts the highest epoch</text>
+
+  <!-- arrows: both write -->
+  <path class="arrow" d="M210,118 L370,118" marker-end="url(#ar)"/>
+  <text x="290" y="110" class="tag" text-anchor="middle">writes with epoch 7</text>
+  <path class="arrow" d="M660,118 L510,118" marker-end="url(#ar)"/>
+  <text x="585" y="110" class="tag" text-anchor="middle">writes with epoch 8</text>
+
+  <!-- rejection -->
+  <text x="290" y="200" class="lbl" text-anchor="middle">storage REJECTS epoch 7</text>
+  <text x="290" y="216" class="sub" text-anchor="middle">old primary's writes never land</text>
+  <line class="x" x1="245" y1="145" x2="335" y2="125"/>
+  <line class="x" x1="245" y1="125" x2="335" y2="145"/>
+
+  <text x="585" y="200" class="lbl" text-anchor="middle">storage ACCEPTS epoch 8</text>
+  <text x="585" y="216" class="sub" text-anchor="middle">only one effective leader</text>
+
+  <!-- Bottom: mechanisms -->
+  <rect class="box panel" x="20" y="286" width="420" height="220"/>
+  <text x="40" y="310" class="h2">Defenses</text>
+
+  <rect class="box ok" x="40" y="326" width="380" height="36"/>
+  <text x="230" y="349" class="lbl" text-anchor="middle">Lease: time-bounded right to be primary; expires</text>
+
+  <rect class="box ok" x="40" y="370" width="380" height="36"/>
+  <text x="230" y="393" class="lbl" text-anchor="middle">Fencing token: monotonic ID; storage rejects stale</text>
+
+  <rect class="box ok" x="40" y="414" width="380" height="36"/>
+  <text x="230" y="437" class="lbl" text-anchor="middle">Generation / epoch: bumped on each promotion</text>
+
+  <rect class="box ok" x="40" y="458" width="380" height="36"/>
+  <text x="230" y="481" class="lbl" text-anchor="middle">Quorum + ext. control: small consensus store decides</text>
+
+  <rect class="box panel" x="460" y="286" width="420" height="220"/>
+  <text x="480" y="310" class="h2">Order of operations</text>
+  <text x="480" y="336" class="sub">1. Decide to fail over.</text>
+  <text x="480" y="354" class="sub">2. Increment epoch in the control plane.</text>
+  <text x="480" y="372" class="sub">3. Propagate the new epoch to storage / replicas.</text>
+  <text x="480" y="390" class="sub">4. Wait for the propagation to take effect.</text>
+  <text x="480" y="408" class="sub">5. Now promote the new primary.</text>
+  <text x="480" y="426" class="sub">6. Old primary's writes (carrying the old epoch) are rejected.</text>
+  <text x="480" y="452" class="tag">"Fence first, promote second." If you reverse this order,</text>
+  <text x="480" y="468" class="tag">you get two primaries simultaneously for a brief window —</text>
+  <text x="480" y="484" class="tag">which is enough to corrupt unique invariants.</text>
+</svg>
