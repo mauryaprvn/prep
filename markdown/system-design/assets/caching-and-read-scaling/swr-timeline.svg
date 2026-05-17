@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 280" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="13">
+  <style>
+    .lbl { fill:#222; font-weight:600; }
+    .sub { fill:#555; font-size:11px; }
+    .axis { stroke:#333; stroke-width:1.4; fill:none; }
+    .tick { stroke:#333; stroke-width:1.2; }
+    .fresh { fill:#cdeccd; stroke:#3a8f3a; }
+    .stale { fill:#fdeac8; stroke:#b07a1f; }
+    .expired { fill:#fcd6d4; stroke:#b03a36; }
+    .header { font-weight:700; fill:#222; font-size:14px; }
+    .anno { fill:#333; font-size:12px; }
+  </style>
+
+  <text x="20" y="26" class="header">Stale-while-revalidate timeline</text>
+  <text x="20" y="44" class="sub">Read latency stays low through the soft-ttl + grace window; only fully expired reads block.</text>
+
+  <!-- bands -->
+  <rect x="60"  y="80" width="200" height="60" class="fresh"/>
+  <rect x="260" y="80" width="240" height="60" class="stale"/>
+  <rect x="500" y="80" width="220" height="60" class="expired"/>
+
+  <text x="160" y="115" class="lbl" text-anchor="middle">fresh</text>
+  <text x="160" y="132" class="sub" text-anchor="middle">return cached value</text>
+
+  <text x="380" y="111" class="lbl" text-anchor="middle">stale — within grace</text>
+  <text x="380" y="128" class="sub" text-anchor="middle">return cached + async refresh</text>
+
+  <text x="610" y="111" class="lbl" text-anchor="middle">expired</text>
+  <text x="610" y="128" class="sub" text-anchor="middle">block + fetch from origin</text>
+
+  <!-- timeline axis -->
+  <line x1="60" y1="180" x2="720" y2="180" class="axis"/>
+  <polygon points="720,180 712,176 712,184" fill="#333"/>
+
+  <!-- ticks -->
+  <line x1="60"  y1="176" x2="60"  y2="184" class="tick"/>
+  <line x1="260" y1="176" x2="260" y2="184" class="tick"/>
+  <line x1="500" y1="176" x2="500" y2="184" class="tick"/>
+
+  <text x="60"  y="200" class="anno" text-anchor="middle">t = 0 (set)</text>
+  <text x="260" y="200" class="anno" text-anchor="middle">soft ttl</text>
+  <text x="500" y="200" class="anno" text-anchor="middle">hard ttl</text>
+  <text x="720" y="200" class="anno" text-anchor="end">time →</text>
+
+  <!-- callouts -->
+  <text x="60"  y="232" class="sub">read: instant from cache</text>
+  <text x="260" y="232" class="sub">read: instant + bg refresh</text>
+  <text x="500" y="232" class="sub">read: blocking; fall back to stale-if-error on origin failure</text>
+</svg>

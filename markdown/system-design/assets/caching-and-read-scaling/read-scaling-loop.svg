@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 460" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="13">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <style>
+    .lbl { fill:#222; font-weight:600; font-size:12px; }
+    .num { fill:#fff; font-weight:700; font-size:11px; }
+    .sub { fill:#555; font-size:10px; }
+    .box { stroke-width:1.4; rx:8; ry:8; }
+    .step { fill:#e7f1ff; stroke:#3a6db0; }
+    .dec { fill:#fff4d6; stroke:#a17a00; }
+    .last { fill:#eef9e7; stroke:#3a8f3a; }
+    .arrow { stroke:#444; stroke-width:1.4; fill:none; }
+    .header { font-weight:700; fill:#222; font-size:14px; }
+    .stepcircle { fill:#444; }
+  </style>
+
+  <text x="20" y="26" class="header">The 14-step read-scaling loop — reusable for every HLD with reads</text>
+
+  <!-- Row 1: 1-5 -->
+  <g>
+    <rect x="20"  y="60" width="140" height="60" class="box step"/>
+    <circle cx="38" cy="78" r="10" class="stepcircle"/><text x="38" y="82" class="num" text-anchor="middle">1</text>
+    <text x="100" y="92" class="lbl" text-anchor="middle">Read patterns</text>
+    <text x="100" y="108" class="sub" text-anchor="middle">point / list / search / feed</text>
+
+    <rect x="180" y="60" width="140" height="60" class="box step"/>
+    <circle cx="198" cy="78" r="10" class="stepcircle"/><text x="198" y="82" class="num" text-anchor="middle">2</text>
+    <text x="260" y="92" class="lbl" text-anchor="middle">QPS + latency</text>
+    <text x="260" y="108" class="sub" text-anchor="middle">per pattern, p50 + p99</text>
+
+    <rect x="340" y="60" width="140" height="60" class="box step"/>
+    <circle cx="358" cy="78" r="10" class="stepcircle"/><text x="358" y="82" class="num" text-anchor="middle">3</text>
+    <text x="410" y="92" class="lbl" text-anchor="middle">Freshness tier</text>
+    <text x="410" y="108" class="sub" text-anchor="middle">strong / bounded / eventual</text>
+
+    <rect x="500" y="60" width="140" height="60" class="box step"/>
+    <circle cx="518" cy="78" r="10" class="stepcircle"/><text x="518" y="82" class="num" text-anchor="middle">4</text>
+    <text x="570" y="92" class="lbl" text-anchor="middle">Source of truth</text>
+    <text x="570" y="108" class="sub" text-anchor="middle">where writes land</text>
+
+    <rect x="660" y="60" width="200" height="60" class="box dec"/>
+    <circle cx="678" cy="78" r="10" class="stepcircle"/><text x="678" y="82" class="num" text-anchor="middle">5</text>
+    <text x="760" y="92" class="lbl" text-anchor="middle">Index enough?</text>
+    <text x="760" y="108" class="sub" text-anchor="middle">often the actual fix</text>
+  </g>
+
+  <!-- Row 2: 6-10 -->
+  <g>
+    <rect x="660" y="160" width="200" height="60" class="box dec"/>
+    <circle cx="678" cy="178" r="10" class="stepcircle"/><text x="678" y="182" class="num" text-anchor="middle">6</text>
+    <text x="760" y="192" class="lbl" text-anchor="middle">Replica enough?</text>
+    <text x="760" y="208" class="sub" text-anchor="middle">CPU-bound diverse reads</text>
+
+    <rect x="500" y="160" width="140" height="60" class="box step"/>
+    <circle cx="518" cy="178" r="10" class="stepcircle"/><text x="518" y="182" class="num" text-anchor="middle">7</text>
+    <text x="570" y="192" class="lbl" text-anchor="middle">What to cache</text>
+    <text x="570" y="208" class="sub" text-anchor="middle">object / list / view / page</text>
+
+    <rect x="340" y="160" width="140" height="60" class="box step"/>
+    <circle cx="358" cy="178" r="10" class="stepcircle"/><text x="358" y="182" class="num" text-anchor="middle">8</text>
+    <text x="410" y="192" class="lbl" text-anchor="middle">Key design</text>
+    <text x="410" y="208" class="sub" text-anchor="middle">ns:vN:tenant:variant:id</text>
+
+    <rect x="180" y="160" width="140" height="60" class="box step"/>
+    <circle cx="198" cy="178" r="10" class="stepcircle"/><text x="198" y="182" class="num" text-anchor="middle">9</text>
+    <text x="260" y="192" class="lbl" text-anchor="middle">TTL + invalidation</text>
+    <text x="260" y="208" class="sub" text-anchor="middle">delete / event / generation</text>
+
+    <rect x="20"  y="160" width="140" height="60" class="box step"/>
+    <circle cx="38" cy="178" r="10" class="stepcircle"/><text x="38" y="182" class="num" text-anchor="middle">10</text>
+    <text x="100" y="192" class="lbl" text-anchor="middle">Miss path</text>
+    <text x="100" y="208" class="sub" text-anchor="middle">coalesced + bounded</text>
+  </g>
+
+  <!-- Row 3: 11-14 + done -->
+  <g>
+    <rect x="20"  y="260" width="140" height="60" class="box step"/>
+    <circle cx="38" cy="278" r="10" class="stepcircle"/><text x="38" y="282" class="num" text-anchor="middle">11</text>
+    <text x="100" y="292" class="lbl" text-anchor="middle">Stampede</text>
+    <text x="100" y="308" class="sub" text-anchor="middle">singleflight, soft TTL, jitter</text>
+
+    <rect x="180" y="260" width="140" height="60" class="box step"/>
+    <circle cx="198" cy="278" r="10" class="stepcircle"/><text x="198" y="282" class="num" text-anchor="middle">12</text>
+    <text x="260" y="292" class="lbl" text-anchor="middle">Hot keys</text>
+    <text x="260" y="308" class="sub" text-anchor="middle">edge, local, replication</text>
+
+    <rect x="340" y="260" width="140" height="60" class="box step"/>
+    <circle cx="358" cy="278" r="10" class="stepcircle"/><text x="358" y="282" class="num" text-anchor="middle">13</text>
+    <text x="410" y="292" class="lbl" text-anchor="middle">Failure modes</text>
+    <text x="410" y="308" class="sub" text-anchor="middle">cold / down / slow / lying</text>
+
+    <rect x="500" y="260" width="140" height="60" class="box step"/>
+    <circle cx="518" cy="278" r="10" class="stepcircle"/><text x="518" y="282" class="num" text-anchor="middle">14</text>
+    <text x="570" y="292" class="lbl" text-anchor="middle">Metrics + SLOs</text>
+    <text x="570" y="308" class="sub" text-anchor="middle">hit rate, origin QPS, lag</text>
+
+    <rect x="700" y="260" width="120" height="60" class="box last"/>
+    <text x="760" y="292" class="lbl" text-anchor="middle">Defensible</text>
+    <text x="760" y="308" class="lbl" text-anchor="middle">read path</text>
+  </g>
+
+  <!-- arrows row 1 -->
+  <path class="arrow" d="M160,90 L178,90" marker-end="url(#ar)"/>
+  <path class="arrow" d="M320,90 L338,90" marker-end="url(#ar)"/>
+  <path class="arrow" d="M480,90 L498,90" marker-end="url(#ar)"/>
+  <path class="arrow" d="M640,90 L658,90" marker-end="url(#ar)"/>
+
+  <!-- 5 -> 6 (yes shortcut) and 5 -> done (yes done) -->
+  <path class="arrow" d="M760,120 L760,158" marker-end="url(#ar)"/>
+  <text x="772" y="142" class="sub">no</text>
+  <path class="arrow" d="M860,90 C880,90 880,290 822,290" marker-end="url(#ar)"/>
+  <text x="868" y="200" class="sub" transform="rotate(90 868 200)">yes → done</text>
+
+  <!-- 6 -> 7..10 -->
+  <path class="arrow" d="M660,190 L642,190" marker-end="url(#ar)"/>
+  <text x="654" y="178" class="sub">no</text>
+  <path class="arrow" d="M500,190 L482,190" marker-end="url(#ar)"/>
+  <path class="arrow" d="M340,190 L322,190" marker-end="url(#ar)"/>
+  <path class="arrow" d="M180,190 L162,190" marker-end="url(#ar)"/>
+
+  <!-- 6 yes -> done -->
+  <path class="arrow" d="M860,190 C880,190 880,290 822,290" marker-end="url(#ar)"/>
+  <text x="868" y="240" class="sub" transform="rotate(90 868 240)">yes → done</text>
+
+  <!-- 10 down to 11 -->
+  <path class="arrow" d="M90,220 L90,258" marker-end="url(#ar)"/>
+
+  <!-- row 3 arrows -->
+  <path class="arrow" d="M160,290 L178,290" marker-end="url(#ar)"/>
+  <path class="arrow" d="M320,290 L338,290" marker-end="url(#ar)"/>
+  <path class="arrow" d="M480,290 L498,290" marker-end="url(#ar)"/>
+  <path class="arrow" d="M640,290 L698,290" marker-end="url(#ar)"/>
+
+  <text x="20" y="370" class="sub">Yellow boxes are decision steps — you can exit early at steps 5 and 6 if the cheaper layer already meets the need.</text>
+  <text x="20" y="388" class="sub">Steps 7–14 only kick in when index and replica are insufficient.</text>
+</svg>

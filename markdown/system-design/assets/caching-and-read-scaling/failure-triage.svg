@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 360" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="13">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <style>
+    .lbl { fill:#222; font-weight:600; }
+    .sub { fill:#555; font-size:11px; }
+    .box { stroke-width:1.6; rx:8; ry:8; }
+    .dec { fill:#fff4d6; stroke:#a17a00; }
+    .wrong { fill:#fde2e1; stroke:#b03a36; }
+    .none { fill:#fff7e6; stroke:#b07a1f; }
+    .slow { fill:#e7f1ff; stroke:#3a6db0; }
+    .start { fill:#eee; stroke:#555; }
+    .arrow { stroke:#444; stroke-width:1.6; fill:none; }
+    .header { font-weight:700; fill:#222; font-size:14px; }
+  </style>
+
+  <text x="20" y="26" class="header">Failure-mode triage: name the category before the fix</text>
+
+  <rect x="340" y="50" width="140" height="44" class="box start"/>
+  <text x="410" y="76" class="lbl" text-anchor="middle">Cache trouble</text>
+
+  <!-- Decision 1: wrong -->
+  <polygon points="410,120 510,165 410,210 310,165" class="dec box"/>
+  <text x="410" y="160" class="lbl" text-anchor="middle">Wrong</text>
+  <text x="410" y="178" class="sub" text-anchor="middle">answer?</text>
+
+  <path class="arrow" d="M410,94 L410,118" marker-end="url(#ar)"/>
+
+  <!-- wrong yes -->
+  <rect x="40" y="135" width="220" height="80" class="box wrong"/>
+  <text x="150" y="158" class="lbl" text-anchor="middle">Correctness incident</text>
+  <text x="150" y="178" class="sub" text-anchor="middle">versioned keys</text>
+  <text x="150" y="192" class="sub" text-anchor="middle">event-driven invalidation</text>
+  <text x="150" y="206" class="sub" text-anchor="middle">bypass for privileged actions</text>
+
+  <path class="arrow" d="M310,165 L260,165" marker-end="url(#ar)"/>
+  <text x="280" y="158" class="sub">yes</text>
+
+  <!-- wrong no -> Decision 2 -->
+  <path class="arrow" d="M510,165 L560,165 L560,255 L505,255" marker-end="url(#ar)"/>
+  <text x="520" y="158" class="sub">no</text>
+
+  <!-- Decision 2: missing -->
+  <polygon points="410,210 505,255 410,300 315,255" class="dec box"/>
+  <text x="410" y="250" class="lbl" text-anchor="middle">Missing</text>
+  <text x="410" y="268" class="sub" text-anchor="middle">answer?</text>
+
+  <!-- missing yes -->
+  <rect x="40" y="225" width="220" height="80" class="box none"/>
+  <text x="150" y="248" class="lbl" text-anchor="middle">Availability incident</text>
+  <text x="150" y="268" class="sub" text-anchor="middle">circuit break on cache</text>
+  <text x="150" y="282" class="sub" text-anchor="middle">origin fallback + local L1</text>
+  <text x="150" y="296" class="sub" text-anchor="middle">concurrency cap</text>
+
+  <path class="arrow" d="M315,255 L260,255" marker-end="url(#ar)"/>
+  <text x="278" y="248" class="sub">yes</text>
+
+  <!-- missing no -> slow -->
+  <rect x="560" y="225" width="220" height="80" class="box slow"/>
+  <text x="670" y="248" class="lbl" text-anchor="middle">Latency incident</text>
+  <text x="670" y="268" class="sub" text-anchor="middle">hard timeout on cache</text>
+  <text x="670" y="282" class="sub" text-anchor="middle">SWR + stale-if-error</text>
+  <text x="670" y="296" class="sub" text-anchor="middle">tail-aware retries</text>
+
+  <path class="arrow" d="M505,255 L558,255" marker-end="url(#ar)"/>
+  <text x="528" y="248" class="sub">no</text>
+
+  <text x="40" y="340" class="sub">"Wrong" = answer differs from SoT. "Missing" = cache gives nothing. "Slow" = cache responds but tail is unacceptable.</text>
+</svg>
