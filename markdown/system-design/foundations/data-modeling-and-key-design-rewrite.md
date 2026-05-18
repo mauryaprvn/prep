@@ -862,6 +862,206 @@ The failure mode worth designing for is the view-count aggregator falling behind
 
 The staff-level move is the one that protects the system from itself: **never store the binary in the database**. It bloats backups, slows everything, and forfeits the parallelism object stores give for free. The DB stores only the pointer. A related discipline: keep an immutable *master* rendition forever — re-transcoding from master is cheaper than asking creators to re-upload.
 
+## Worked Example: Payment Idempotency And Ledger
+
+Money. The system charges a card, the same request can be retried by clients with bad networks, and a double-charge is unacceptable. Full audit is required. Every cent must reconcile.
+
+Access patterns:
+
+- `POST /charge` with `Idempotency-Key: K` — if `K` has been seen, return the prior result; otherwise process.
+- `GET payment BY payment_id`
+- `LIST payments BY customer_id ORDER BY ts DESC`
+- `GET balance BY account_id` — derived.
+
+Source of truth has *two parts*, and the distinction matters:
+
+- A `payments` table — relational, transactional. The user-facing answer to *"what happened?"*.
+- A `ledger_entries` table — append-only. The accounting truth, where the balance is derived from.
+
+The schemas:
+
+```
+payments
+  payment_id        ULID PK
+  idem_key          TEXT
+  customer_id       ULID
+  amount_cents      BIGINT
+  currency          CHAR(3)
+  status            ENUM('pending','succeeded','failed')
+  result_json       JSONB
+  created_at, updated_at
+  UNIQUE(customer_id, idem_key)              -- the critical invariant
+
+ledger_entries (append-only)
+  entry_id    ULID PK
+  account_id  ULID
+  payment_id  ULID
+  delta_cents BIGINT
+  posted_at   TIMESTAMP
+  type        ENUM(...)
+  -- balance(account_id) = SUM(delta_cents)
+
+accounts (snapshot for fast reads)
+  account_id   PK
+  balance_cents (cached aggregate, eventually consistent)
+  as_of_entry_id
+```
+
+`payment_id` is an internal ULID. The unique constraint **`UNIQUE(customer_id, idem_key)`** is the enforcement mechanism for idempotency. Without it — relying on application logic to check "have I seen this key?" — two concurrent retries can both pass the check and both insert. The database refuses the second one structurally.
+
+Partitioning is by `customer_id` for both payments and the ledger. Per-customer history lives in one partition, which is what *"list my payments"* needs.
+
+Caching deserves a careful answer: **generally do not cache money**. Cache `balance(account_id)` only with explicit "as of" semantics: *"this balance reflects entries through `entry_id = X`."* The UI should always show pending transactions separately, because they are not in the balance yet.
+
+The hot key is the high-volume customer — a marketplace platform processing millions of transactions a day. Mitigations: dedicated tables or per-tenant capacity for the largest accounts, and partition the ledger as `(account_id, year_month)` so a single account's history is bounded per partition.
+
+Consistency is **strong**, top to bottom. The idempotency check and the payment insert must run in one transaction. Ledger entries are durable before the response returns.
+
+The failure mode that defines the system: the service crashes after charging the card but before writing the row. The pattern is the *write-ahead* approach. Insert a `pending` row first inside a transaction. *Only* call the payment processor if the row insert succeeded. On a retry, look up by `idem_key`, see the `pending` state, query the processor for the prior attempt's outcome, and write the final state. **Never call the processor twice for the same key.**
+
+The staff-level move is to keep the projection honest: **ledger is the source of truth; balance is a projection.** Reconciliation jobs run hourly to detect drift between the projected balance and the sum of ledger entries. Critically, **the projection is never directly writable** — every change to balance happens by appending a ledger entry. Allow direct writes to balance and you have two sources of truth, and the system silently goes wrong.
+
+## Worked Example: Ticketmaster-Style Seat Reservation
+
+Fixed inventory. A venue has seats. Users browse a map, *hold* a seat for five minutes, then check out. At sale open, a hundred thousand concurrent users compete for ten thousand seats. A seat must go to exactly one buyer.
+
+Access patterns:
+
+- `GET seat_map BY event_id`
+- `RESERVE(event_id, seat_id, user_id, TTL = 5 min)` — must be atomic.
+- `RELEASE(event_id, seat_id, user_id)`
+- `PURCHASE(event_id, seat_id, user_id)` — converts the hold to a sale.
+- `LIST holds BY user_id`
+
+Source of truth has to support **strong consistency on the seat record**. Either a relational database with transactions, or a strongly-consistent KV (Spanner, DynamoDB with transactions). What the choice is matters less than the property it provides.
+
+The schema:
+
+```
+seats
+  PK = (event_id, seat_id)
+  state          ENUM('available','held','sold')
+  held_by        ULID NULL
+  held_until     TIMESTAMP NULL
+  sold_to        ULID NULL
+  version        INT                  -- optimistic lock
+
+holds (TTL index)
+  PK = hold_id
+  event_id, seat_id, user_id, expires_at
+```
+
+`(event_id, seat_id)` is a composite primary key with `event_id` as the partition key — all seats for a single event co-locate. Sub-partition by section for genuinely massive events (`(event_id, section)`) so the load spreads while seat-level operations within a section stay co-located.
+
+Caching is a subtlety here. The *seat map structure* — which sections exist, where they are, the visual layout — is cached aggressively because it never changes. *Live seat state* must come from the source of truth on every read. Cache live state and users will see "available" for a seat that was sold five seconds ago, which is the worst possible UX.
+
+The hot key is the *event itself* at sale open — a hundred thousand users competing for the same partition. Throughput is not the bottleneck; **contention is**. The mitigations stack:
+
+- **A waiting room at the front door.** Queue users; limit concurrent attempts.
+- **A token-bucket rate limit per event.**
+- **CAS on the seat row.** `UPDATE seats SET state='held' WHERE PK=? AND state='available'`. A conditional write returns 0 or 1; on 0, the client retries with a different seat or surfaces a polite "this seat just went."
+
+Consistency: linearizable on seat updates. Eventual on analytics.
+
+The failure mode is the client that crashes mid-hold. The hold persists until its TTL expires. Two layers of safety: a sweeper job releases expired holds, *and* the seat-map endpoint treats expired holds as released at read time. Belt and suspenders — neither alone is sufficient.
+
+The staff-level move is the one that resists a tempting wrong answer: **do not use Redis as the source of truth, even though it is fast**. Redis is fine as a front-line throttle or queue, but the seat fact lives in a durable, transactional store. Money-adjacent state needs primary-grade durability and replication semantics, not "mostly consistent if nothing crashes."
+
+## Worked Example: Product Search
+
+A different problem entirely. A hundred million products. Search by keyword plus filters (category, price range, brand, rating) plus sort, with p99 under 200 ms.
+
+Access patterns:
+
+- `SEARCH(query_text, filters{}, sort, page) → products[]`
+- `GET product BY product_id` — after the user clicks through.
+- `LIST products BY seller_id` — admin.
+
+This is the canonical case where **the source of truth and the access shape live in different stores**. Products live in a relational or document store. Elasticsearch (or similar) is a *projection* for search.
+
+The schemas:
+
+```
+products (Postgres / DocStore — source of truth)
+  product_id ULID PK
+  title, description, brand_id, category_id, price_cents, currency,
+  inventory_status, attributes JSON, created_at, updated_at, version
+
+product_search (Elasticsearch — projection)
+  _id = product_id
+  fields:
+    title (analyzed), description (analyzed),
+    brand_id (keyword), category_id (keyword),
+    price_cents (numeric), rating (numeric), in_stock (bool),
+    embeddings[] (dense vector if semantic search is in scope)
+```
+
+`product_id` is the bridge. The search document's `_id` equals the database primary key. Updates flow one direction: write to the OLTP store, emit a `product_updated` event, consumer updates the search document.
+
+Partitioning is mostly automatic. The search engine handles its own shard topology by hashing `_id`. Pick the shard count based on index size — the common rule of thumb is to keep each shard under about 50 GB.
+
+Caching has two layers. Query results for popular queries can be cached briefly: `q:v1:{hash(query+filters)}` with a short TTL. The most common searches absorb a huge fraction of the load. Individual product pages are cached separately: `product:v1:{id}`.
+
+The hot keys are trending products on launch day. Cache them aggressively; consider keeping a "popular products" list pinned in memory at the application layer.
+
+Consistency: search is **eventual** (lag of seconds is normal). The product page from the source of truth is strong.
+
+Failure modes worth designing for: indexing lag means newly added products are not searchable for a moment — alert when lag exceeds 60 s. Indexing breaks entirely — fall back to category listing pages until the projection is repaired.
+
+The staff-level move is to refuse one specific anti-pattern: **never use the search index as truth**. It can be rebuilt from the source at any time, and you *will* need to rebuild it — mapping changes, sharding changes, schema additions, version upgrades. The rebuild plan is part of the design: shadow index, validate, atomically switch the alias, drop the old. Treating search as truth makes that plan impossible.
+
+## Worked Example: Rate Limiter Counters
+
+The last example is the case where almost every previous rule is suspended. *"Maximum 100 requests per minute per API key."* Hundreds of thousands of API keys. Sub-millisecond decisions. Slight inaccuracy is acceptable.
+
+Access pattern:
+
+- `CHECK_AND_INC(api_key, ts) → allowed | denied`
+
+Source of truth: **Redis**. This is the case where a cache *is* the truth, because the data is ephemeral and we tolerate small inaccuracies if Redis fails.
+
+The schema is logical:
+
+```
+rate_limit:{api_key}:{minute_bucket}    INT (TTL = 2 minutes)
+```
+
+Or as a token bucket:
+
+```
+rate_limit:{api_key}    HASH {tokens, last_refill_ts}
+```
+
+The key is `api_key` plus a time bucket. The bucket choice is the algorithm choice:
+
+- **Fixed window** — simple; suffers a double-spike at the bucket boundary.
+- **Sliding window** — smoother; more bookkeeping.
+- **Token bucket** — best for burst tolerance; the right default for API rate limits.
+
+Partitioning is by hash on `api_key`. Redis cluster distributes naturally. Co-locate the key with its TTL so the whole record expires together.
+
+Caching is not a concern here — *this is the cache*.
+
+The hot key is the abusive API key generating millions of requests per minute. Mitigations:
+
+- **Local in-process counter** that flushes to Redis every N requests. Small drift acceptable.
+- **Deny at the edge** when the counter says blocked — no database call, no application logic.
+- **Replicate the rate-limit decision** for the worst offenders across multiple Redis shards. Rare; reserved for the top-N abusers.
+
+Consistency is explicitly **approximate**. We accept ±5 % inaccuracy in exchange for sub-millisecond latency, and we document it.
+
+The failure mode is Redis down. Two choices, and which one is right is a product decision:
+
+- **Fail-open.** Allow traffic, alert. Right for read endpoints, where blocking real users to enforce a soft limit is worse than letting some abuse through.
+- **Fail-closed.** Deny traffic. Right for sensitive endpoints — payments, auth, write paths — where allowing unlimited traffic is worse than serving 503s.
+
+The staff-level move here is the one that pre-empts the interviewer's *"is this accurate?"* question. **State the algorithm and the precision you are trading away.** *"Fixed-window with one-minute buckets; we lose ~1 % precision at burst edges, and that is acceptable for this product."* Pretending the rate limit is exact is what marks a junior answer; naming the slop is the staff signal.
+
+The eight worked examples cover most of the access shapes you will see: a point read at scale (URL shortener), a hybrid feed (Twitter), an append plus range scan (Slack), metadata plus blobs (YouTube), strong-consistency money (Payments), strong-consistency contention (Ticketmaster), search projection (Product Search), and cache-as-truth (Rate Limiter). The same loop runs through every one of them; only the answers change.
+
+The remaining material in this article is the toolkit you carry into the design itself — a small set of decision trees for the choices that come up over and over, and a final cheat sheet that compresses the whole loop into something memorable.
+
+
 
 
 
