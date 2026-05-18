@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1040" viewBox="0 0 1600 1040" role="img" aria-labelledby="title desc">
+  <title id="title">OpenID Connect authorization code with PKCE flow</title>
+  <desc id="desc">A detailed OpenID Connect login flow showing the browser, relying party backend, identity provider, token endpoint, JWKS, ID token validation, and local session creation.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .lane { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.4; rx: 18; }
+      .browser { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.5; rx: 14; }
+      .rp { fill: #ecfeff; stroke: #0891b2; stroke-width: 1.5; rx: 14; }
+      .idp { fill: #fef3c7; stroke: #d97706; stroke-width: 1.5; rx: 14; }
+      .token { fill: #ecfdf5; stroke: #059669; stroke-width: 1.5; rx: 14; }
+      .title { font: 700 30px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .laneTitle { font: 700 20px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .h { font: 700 17px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .small { font: 500 13px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .code { font: 600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #334155; }
+      .arrow { stroke: #334155; stroke-width: 2.1; fill: none; marker-end: url(#arrow); }
+      .dash { stroke: #64748b; stroke-width: 1.8; stroke-dasharray: 7 7; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1600" height="1040"/>
+  <text class="title" x="56" y="58">OIDC login: remote identity proof becomes a local session</text>
+
+  <rect class="lane" x="52" y="98" width="330" height="820"/>
+  <text class="laneTitle" x="82" y="136">Browser</text>
+
+  <rect class="lane" x="438" y="98" width="360" height="820"/>
+  <text class="laneTitle" x="468" y="136">Relying Party backend</text>
+
+  <rect class="lane" x="854" y="98" width="330" height="820"/>
+  <text class="laneTitle" x="884" y="136">Identity Provider</text>
+
+  <rect class="lane" x="1240" y="98" width="310" height="820"/>
+  <text class="laneTitle" x="1270" y="136">Issuer keys and session</text>
+
+  <rect class="browser" x="86" y="174" width="260" height="78"/>
+  <text class="h" x="116" y="205">1. User clicks login</text>
+  <text class="small" x="116" y="229">Starts at app, not IdP.</text>
+
+  <line class="arrow" x1="346" y1="213" x2="474" y2="213"/>
+
+  <rect class="rp" x="474" y="168" width="288" height="102"/>
+  <text class="h" x="504" y="199">2. Create login attempt</text>
+  <text class="code" x="504" y="223">state, nonce</text>
+  <text class="code" x="504" y="246">code_verifier</text>
+
+  <line class="arrow" x1="618" y1="270" x2="618" y2="332"/>
+
+  <rect class="rp" x="474" y="334" width="288" height="116"/>
+  <text class="h" x="504" y="365">3. Redirect to IdP</text>
+  <text class="code" x="504" y="389">code_challenge = hash(verifier)</text>
+  <text class="code" x="504" y="412">send state, nonce, challenge</text>
+
+  <line class="arrow" x1="762" y1="392" x2="890" y2="392"/>
+
+  <rect class="idp" x="890" y="334" width="258" height="116"/>
+  <text class="h" x="920" y="365">4. Authenticate user</text>
+  <text class="small" x="920" y="389">password, passkey, MFA,</text>
+  <text class="small" x="920" y="410">enterprise IdP policy</text>
+
+  <line class="arrow" x1="1019" y1="450" x2="1019" y2="512"/>
+
+  <rect class="idp" x="890" y="514" width="258" height="96"/>
+  <text class="h" x="920" y="545">5. Redirect back</text>
+  <text class="code" x="920" y="569">/callback?code=abc</text>
+  <text class="code" x="920" y="592">&amp;state=original_state</text>
+
+  <line class="arrow" x1="890" y1="562" x2="762" y2="562"/>
+
+  <rect class="rp" x="474" y="514" width="288" height="96"/>
+  <text class="h" x="504" y="545">6. Validate state</text>
+  <text class="small" x="504" y="569">Reject if state does not match</text>
+  <text class="small" x="504" y="590">the login attempt.</text>
+
+  <line class="arrow" x1="762" y1="680" x2="890" y2="680"/>
+
+  <rect class="rp" x="474" y="632" width="288" height="96"/>
+  <text class="h" x="504" y="663">7. Redeem code</text>
+  <text class="code" x="504" y="687">POST /token</text>
+  <text class="code" x="504" y="710">code + code_verifier</text>
+
+  <rect class="token" x="890" y="632" width="258" height="112"/>
+  <text class="h" x="920" y="663">8. Check PKCE</text>
+  <text class="code" x="920" y="687">hash(code_verifier)</text>
+  <text class="code" x="920" y="710">== code_challenge</text>
+  <text class="small" x="920" y="731">Then mint tokens.</text>
+
+  <line class="dash" x1="1148" y1="688" x2="1278" y2="688"/>
+
+  <rect class="token" x="1278" y="632" width="230" height="112"/>
+  <text class="h" x="1308" y="663">Issuer signing key</text>
+  <text class="small" x="1308" y="687">Private key signs ID token.</text>
+  <text class="small" x="1308" y="710">Public key appears in JWKS.</text>
+
+  <line class="arrow" x1="890" y1="784" x2="762" y2="784"/>
+
+  <rect class="rp" x="474" y="762" width="288" height="116"/>
+  <text class="h" x="504" y="793">9. Validate ID token</text>
+  <text class="code" x="504" y="817">signature via JWKS</text>
+  <text class="code" x="504" y="840">iss, aud, exp, nonce</text>
+  <text class="small" x="504" y="861">Only then trust login result.</text>
+
+  <line class="dash" x1="762" y1="820" x2="1278" y2="820"/>
+
+  <rect class="token" x="1278" y="782" width="230" height="96"/>
+  <text class="h" x="1308" y="813">JWKS</text>
+  <text class="small" x="1308" y="837">Public verification keys</text>
+  <text class="small" x="1308" y="858">selected by kid.</text>
+
+  <line class="arrow" x1="474" y1="820" x2="346" y2="820"/>
+
+  <rect class="browser" x="86" y="762" width="260" height="116"/>
+  <text class="h" x="116" y="793">10. Local session cookie</text>
+  <text class="code" x="116" y="817">Set-Cookie: sid=...</text>
+  <text class="small" x="116" y="841">Browser now carries app session,</text>
+  <text class="small" x="116" y="862">not the whole login protocol.</text>
+
+  <rect class="rp" x="438" y="948" width="1112" height="42"/>
+  <text class="small" x="704" y="974">The code is a one-time handle. The ID token is the signed identity result. The session cookie is the app's local memory.</text>
+</svg>
