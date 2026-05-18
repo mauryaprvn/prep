@@ -2877,3 +2877,220 @@ configured-trusted issuer signs the assertion
 ```
 
 That is exactly the OIDC shape. Different format, same architecture. Different sharp edges, though — and SAML's sharp edges are different enough from JWT's to deserve their own beat.
+
+## SAML Has Its Own Sharp Edges
+
+Most SAML production incidents have not been failures of the trust shape; they've been failures of *implementation*, often around XML parsing, signature placement, or attribute trust. Worth naming them, because they reappear with disturbing regularity.
+
+| Failure | What it looks like |
+| --- | --- |
+| **XML signature wrapping** | The attacker rewrites the assertion so that one node is signed but a *different* node is the one the SP actually reads — typically by duplicating elements and exploiting parser quirks. Defeated by libraries that compute the canonicalized signed bytes and verify they correspond exactly to the parsed nodes the application acts on. |
+| **Trusting unsigned attributes** | An assertion is signed, but the SP reads attributes from the unsigned `<Response>` wrapper, or from extension elements that fall outside the signed scope. Anything the SP trusts must be inside what the signature covers. |
+| **Not requiring signed assertions/responses per policy** | Some configurations allow either the `<Response>` or the `<Assertion>` to be signed; an attacker can present an assertion signed by one party while the response wrapper carries claims from elsewhere. Pin which element *must* be signed for your trust model. |
+| **Weak audience or recipient checks** | The assertion validates cryptographically, but no one checks that the `Audience` is this SP and the `Recipient` is this SP's ACS URL. A cross-tenant or cross-SP replay then succeeds. |
+| **Missing `InResponseTo` validation** | For SP-initiated login, the assertion should reference the SAML request id the SP sent. Skipping this check opens the SAML equivalent of the missing-`nonce` attack on ID tokens. |
+| **Accepting assertions outside time bounds** | `NotBefore` / `NotOnOrAfter` violations get tolerated as "minor clock skew" by overly forgiving implementations. Bounded skew, yes; unbounded, no. |
+| **Reusing request IDs** | Replay protection requires unique, tracked request IDs and assertion IDs. Implementations that don't track recent IDs accept the same assertion twice. |
+| **Confusing entity IDs and endpoint URLs** | SAML has multiple identifiers (entity ID, ACS URL, SLO URL, metadata URL); designs that conflate them produce subtle trust mismatches. |
+| **Failing open during metadata rotation** | An IdP rotates its signing certificate; the SP doesn't have the new cert yet; the SP either rejects valid logins or, worse, accepts unsigned/unvalidated assertions to "keep things working." Plan rotations with overlap, like JWKS rotation. |
+
+SAML **metadata** is *configuration with security meaning*, and should be treated with the same discipline as JWT issuer configuration:
+
+| Practice | Why |
+| --- | --- |
+| Pin the expected IdP **entity ID** | Don't accept an assertion just because the signature verifies; verify the issuer is exactly the configured one. |
+| Store the expected **signing certificate(s)** | Pin them; don't auto-fetch arbitrary metadata over the network without integrity checks. |
+| Support **certificate rollover with overlap** | Same shape as JWKS rotation: publish the new cert, wait, swap, retire the old. |
+| Validate **destination** and **ACS URL** in every assertion | Stops assertions intended for one SP being replayed at another. |
+| Keep **clock skew bounded** | A few minutes, not unbounded. |
+| Log **assertion IDs and request IDs** safely | Useful for incident reconstruction; don't log raw assertion bodies, which contain credentials. |
+
+The XML shape can feel annoying compared to JSON, but the staff invariant is the same as for any signed credential:
+
+> Never trust an identity assertion until the signature, issuer, audience, time window, recipient, and replay context all line up.
+
+Six lines on a checklist. Skipping any one of them is how SAML failures happen.
+
+## Enterprise SSO Is Also A Lifecycle Problem
+
+Login is the *visible* part of enterprise identity. But for an enterprise customer, login is roughly a third of what they actually need — the rest is **lifecycle**: how do users *appear* in your application in the first place, how do their permissions stay current, and how do they *disappear* cleanly when they leave the customer's organization?
+
+What enterprise customers care about, beyond login:
+
+| Concern | What it means for your SaaS app |
+| --- | --- |
+| **Just-in-time user creation** | When a new employee logs in via SSO for the first time, an account should be created automatically, with sensible defaults derived from the IdP attributes. |
+| **SCIM provisioning** | The IdP pushes user create/update/delete events to the SaaS app over the SCIM protocol, so your app's user list stays in sync with the customer's directory. |
+| **Group and role mapping** | The customer's directory groups map to your app's roles or permissions, with explicit rules. Group `engineering-leads` becomes role `team_admin` for the right tenants. |
+| **Domain verification** | If a customer claims `example.com` as their domain, they have to *prove* it (DNS TXT record, etc.) before any login flow trusts emails from that domain as belonging to that customer. |
+| **Tenant routing** | A user typing their email at the login screen should be routed to *their* tenant's configured IdP. (Beat coming up.) |
+| **IdP-initiated vs SP-initiated login** | Some IdPs let users launch SaaS apps directly from a dashboard, bypassing the SP's normal login UI. Both have to be supported safely. |
+| **Multiple IdPs per organization** | Mergers, acquisitions, and sub-organizations can mean one tenant has more than one trusted IdP. |
+| **Break-glass local admin access** | If the IdP is down or misconfigured, the customer needs a local admin path that doesn't depend on federation — without that path becoming an everyday-use shortcut that undermines SSO. |
+| **Session duration policy** | Customers want to set their own session lifetimes per tenant. |
+| **MFA policy** | Some tenants require MFA; some require *specific* MFA factors; the app has to enforce what the IdP declared. |
+| **Audit export** | Enterprises need to pull authentication and authorization events into their own SIEM. |
+| **Emergency disablement** | An admin must be able to terminate all sessions for a user or for the entire tenant immediately. |
+
+The dangerous failure mode, and it is *the* recurring enterprise-SSO failure mode, is this:
+
+> A user leaves the company. The customer's IdP correctly removes them. But the SaaS application only learns identity at *login* time. The user is already logged in. Their local session is still valid for 30 days. They retain access until that session naturally expires.
+
+Mitigations for the deprovisioning gap, in roughly increasing order of investment:
+
+| Mitigation | Effect |
+| --- | --- |
+| **Short local session lifetimes for enterprise tenants** | Forces re-federation often enough that IdP changes propagate. |
+| **Periodic IdP group sync** | The app pulls (or receives) updated group memberships on a schedule. |
+| **SCIM deprovisioning** | The IdP actively pushes `delete user` events; the app revokes sessions on receipt. |
+| **User status checks on each request** | The app verifies the user is still active (from cache with invalidation, or from source-of-truth for highest-trust APIs). |
+| **Tenant-level session version** | An admin "log everyone out" action bumps a version and invalidates all sessions in O(1). |
+| **Admin-triggered revoke-all** | A UI button that immediately ends all sessions for a tenant. |
+
+The framing line:
+
+> SSO authenticates. Provisioning and policy keep access current.
+
+A SaaS application that supports SSO but doesn't support SCIM and doesn't bound local session lifetime is *technically* federated but operationally lagging — every enterprise security review will surface the deprovisioning gap, and every well-run customer will require an answer.
+
+## Logout Is Not One Button
+
+Logout looks simple from the UI. Behind it, in any system using federation, there are *several* sessions and credentials potentially in play:
+
+```text
+the identity provider's own session at the IdP
+the application's local session
+the API refresh-token family
+the mobile app's own session
+the browser tab's in-memory state
+the service worker's cache
+downstream apps that share the IdP (if true SSO is happening across multiple apps)
+```
+
+A naive "logout" button that just clears the local cookie leaves most of those alive. The user thinks they've logged out. They haven't, in any meaningful sense.
+
+The protocols have provisions for this. SAML defines **Single Logout (SLO)**; OIDC has **front-channel** and **back-channel logout** specifications. Both let an IdP notify all participating apps when a user signs out. In practice, these are *operationally fragile*: every participant has to receive, validate, and honor logout messages, often through browser-mediated mechanisms that can break for many ordinary reasons (popup blockers, third-party cookie restrictions, network issues during the IdP call).
+
+So design logout explicitly, rather than hoping the protocols will handle it:
+
+| Layer | Logout behavior |
+| --- | --- |
+| **Local logout** | Always revokes *this* application's session, both client-side (clear cookies) and server-side (mark the session revoked or delete it). Never depends on anything else working. |
+| **Global logout** | Attempts IdP logout when supported, *and* communicates the user's logout intent to the IdP (e.g., RP-initiated logout in OIDC). Treats success as best-effort. |
+| **Refresh tokens** | Are *actively* revoked or rotated out, not just left to expire. A leaked refresh token after logout is the same as the user never having logged out at all. |
+| **Browser cookies** | Are cleared with matching `Path` and `Domain` flags so the deletion actually takes effect. |
+| **Back-channel logout** | Is treated as best-effort unless the participants are inside the same trust boundary and you've verified delivery and idempotency. |
+| **High-sensitivity apps** | Require server-side revocation. "Deleting client-side storage" is not logout for them — it's logout *theater*. |
+
+The staff question to ask of any "logout works" claim:
+
+> After the user clicks logout, which credentials can still be used, and for how long?
+
+Honest answers include:
+
+- "The local session is dead immediately."
+- "The refresh token is revoked within 1 second."
+- "Access tokens issued under that refresh token continue to work until their expiry — at most 15 minutes — because we don't have access-token revocation."
+- "Other apps in the SSO group will log the user out within ~30 seconds via back-channel logout, but the IdP delivery is best-effort."
+
+That's an *honest* logout story. "We cleared the cookie" is not.
+
+## Account Linking Is A High-Risk Identity Join
+
+Account linking is the act of declaring that two identity proofs — from different sources — refer to the same person, and therefore should map to a single local account.
+
+Examples that come up routinely:
+
+- Link a new Google login to an existing email/password account.
+- Link an enterprise SSO account to an existing SaaS user who originally signed up with a personal email.
+- Link a GitHub identity to CI/CD permissions in your platform.
+- Link a new IdP to an old tenant domain after a customer migrates IdPs.
+
+The mechanism is innocuous. The *security implications* are the largest gap in many identity systems, because account linking is, in effect, an **authorization event** masquerading as a UX action.
+
+The classic attack:
+
+```text
+1. The victim has an account at your service, using user@example.com.
+2. The attacker controls *some other* identity that also reports the
+   email user@example.com (e.g., a different IdP, or a social provider
+   that doesn't strictly verify email ownership).
+3. The attacker uses that identity to "log in" or "sign up" at your
+   service.
+4. Your service sees a matching email and "links" the attacker's
+   external identity into the victim's account.
+5. The attacker can now log in as the victim — without ever needing
+   the victim's actual credentials or sessions.
+```
+
+The pivot is always "matching email is treated as proof of being the same person." Email matching is *not* a safe identity join. It is, at best, a *hint* — and only when the issuer is authoritative for the email's domain and has its own verification story.
+
+The safer patterns:
+
+| Practice | Why |
+| --- | --- |
+| Use `(issuer, subject)` as the federated identity key | Two `(issuer, subject)` tuples are never collapsed without an explicit, authorized link operation. |
+| Require an existing authenticated session before linking | The user must already be logged in (via the established identity) before they can attach a new one. |
+| Require proof of control of *both* accounts at link time | E.g., complete an OAuth flow with the new IdP *while* logged in with the old; both identities are confirmed in the same ceremony. |
+| Verify email only when the issuer is authoritative | If the IdP is `idp.example.com` and the email is `user@example.com`, the IdP is plausibly authoritative for that domain — and even then, the email must be marked `email_verified`. |
+| Require tenant-admin approval for enterprise-IdP linking | A B2B SSO link changes who can sign in as employees of a tenant; the tenant's admin, not an end user, should be the one to authorize it. |
+| Audit every link and unlink event | These are security-sensitive operations; treat them as such in logs and notifications. |
+| Notify affected users | Send the user an email when their account gains or loses a linked identity. This catches takeovers early. |
+
+The framing line:
+
+> Identity joins are authorization events, not convenience UX.
+
+A "click here to also log in with Google" button is a convenience. The actual *join* underneath it is a permission grant that, if done sloppily, can hand attackers full account access. Design it as a permission grant, not as a UI flourish.
+
+## Tenant Routing Must Happen Before Trust Is Assumed
+
+Multi-tenant SaaS adds one more wrinkle to federation: a user typing their email at your login screen could belong to *any* of several thousand tenants, each with its own configured IdP. Your application has to figure out *which* tenant's IdP to send them to *before* it can validate anything.
+
+The typical flow:
+
+```text
+1. User enters their email at the login screen.
+2. The app extracts the email domain (or, in some cases, asks the user
+   directly which organization they belong to).
+3. The app discovers the tenant(s) that domain is associated with.
+4. The app redirects the user to that tenant's configured IdP.
+5. The IdP authenticates the user and returns an assertion (SAML) or
+   an ID token (OIDC).
+6. The app maps the assertion to *the right tenant's* user record.
+```
+
+Each step has a sharp edge worth naming:
+
+| Sharp edge | Why it matters |
+| --- | --- |
+| **Email domain may belong to multiple tenants** | Generic domains (`gmail.com`, `outlook.com`) cannot identify a tenant. Even legitimate corporate domains can have multiple SaaS tenants (e.g., parent and subsidiary). |
+| **A tenant may have multiple IdPs** | Mergers and migrations leave tenants with more than one trusted IdP. The app must let the user pick or route deterministically. |
+| **Users may be guests in other tenants** | The same human might be a full employee of tenant A and a guest collaborator in tenant B. The login path has to disambiguate. |
+| **IdP-initiated login may skip routing UI entirely** | Some IdPs launch SaaS apps with an assertion in hand; the SP must still validate that the assertion was meant for this tenant. |
+| **An attacker may try to use a valid assertion from one tenant against another** | A perfectly cryptographically valid assertion from tenant A's IdP could be replayed at the application asserting tenant B. |
+
+That last one is the central trust failure. Validation of a federation assertion must bind *all* of these:
+
+```text
+issuer           — which IdP signed it
+subject          — which user it's about
+tenant           — which tenant this assertion is asserting under
+client_id /
+  entity_id      — the SP/RP it was meant for
+redirect_uri /
+  ACS            — the endpoint it was sent to
+audience         — the audience claim in the assertion
+```
+
+The discipline:
+
+> Never treat a signed assertion as globally valid just because the signature is good. The assertion is valid under a configured tenant relationship — and *only* that relationship.
+
+In practice, this means the lookup is: given `(iss, intended audience, intended ACS)`, which tenant's configuration matches? If no tenant configuration matches, the assertion is rejected — even though the signature would have verified.
+
+This is the federation analogue of the Beat 11 rule that "name matching is the point of web PKI." A web certificate is only valid for the *names it covers*; a federation assertion is only valid for the *tenant relationships it is configured under*. Without that scoping, the cryptographic validity of the assertion is doing strictly less work than it appears to.
+
+That closes Arc 8. Federation is, at heart, the same trust shape as everything else in this document: a narrow cryptographic proof (the signature on an assertion or ID token), wrapped in a trust binding (configured issuer-to-tenant relationships, audience and recipient checks), tied to a policy decision (the application creates and authorizes a local session). The protocols differ — SAML in XML for legacy enterprise, OIDC in JSON for modern web — but the architecture is one architecture.
+
+What remains is Arc 9: putting all of these pieces together in concrete end-to-end flows, choosing the right credential shape for a given problem, planning explicit failure modes, treating observability as part of the security boundary, and naming the final invariants that should hold across every IAM design.
