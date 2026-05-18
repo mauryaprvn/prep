@@ -2600,3 +2600,280 @@ ID token's nonce matches the pending login attempt's nonce
 Each of those defends a different edge of the protocol. Skipping any one creates a class of attacks the others don't cover. They are *layered*, not interchangeable.
 
 The beats to come — ID-token validation, access-token validation, client types, deprecated shapes, scopes, sender-constrained tokens — extend this protocol-edge discipline into the rest of the flow. The recurring theme: at every edge where data crosses a trust boundary, *something* has to be bound to the originating attempt, the intended recipient, or the specific request. Crypto alone is never enough; the binding is what makes the crypto mean anything.
+
+## ID Token Validation Is A Login Ceremony
+
+An ID token is a JWT with OIDC-specific semantics. It's the *signed login result* — the IdP saying "I authenticated this subject, here, using this method, at this time." The relying party (your application) is the audience.
+
+Validating an ID token is more than running a JWT validator. It's a small *ceremony* that combines the JWT gates from Arc 7 with several OIDC-specific checks tied to the login flow.
+
+The full check list a serious relying party runs on an inbound ID token:
+
+| Check | Purpose |
+| --- | --- |
+| `iss` is exactly the configured issuer for this IdP | The Beat 49 lesson: trust direction flows from configuration, not from the token. |
+| Signature validates under one of the issuer's *trusted* JWKS keys | Beat 50: keys come from a trusted source, not from a token hint. |
+| `aud` contains *this client's* `client_id` | The token was minted for this client, not another. |
+| `azp` is the expected authorized party where multiple `aud` values exist | OIDC's tie-breaker for multi-audience tokens. |
+| `exp` and `iat` are within acceptable bounds (with bounded skew) | The token hasn't expired and wasn't issued absurdly in the past or future. |
+| `nonce` matches the pending login attempt's nonce | Beat 62: prevents ID-token replay across attempts. |
+| `auth_time` satisfies `max_age` if the client requested one | If the client said "I want a recent authentication," the IdP must have honored that. |
+| `acr` / `amr` satisfy the application's authentication-context policy if required | Some applications require specific authentication strengths (e.g., MFA) for some users or flows. |
+| The token was received through the *expected flow* | An ID token returned via the wrong channel is suspicious — was it expected from the code redemption, or from the front channel? |
+
+Once those gates pass, the application maps the verified identity to a local account:
+
+```text
+(iss, sub)  ->  local user / account
+```
+
+That mapping is more subtle than it looks. The combination `(issuer, subject)` is the **stable federated identity key**. The subject identifier `sub` is stable *within* one issuer — the same human always gets the same `sub` from the same IdP. Across issuers, the same human will get *different* `sub` values. So `(iss, sub)` together is the right unique key for a federated identity.
+
+What is **not** a safe primary key is the user's email address. Two reasons:
+
+- **Same email, different issuers.** The same email string can appear in multiple IdPs. Just because `alice@example.com` shows up from `google.com` and from `okta.com` does not mean those are necessarily the same Alice with the same organizational authority. The trust meaning is different.
+- **Email ownership changes.** Domains change hands; employees leave and rejoin; corporate mail rules change. An email is an *attribute*, often a useful one — but it is not the foundation of identity.
+
+The safe pattern is:
+
+```text
+Primary key:        (iss, sub)
+Display attribute:  email, name, picture
+Verification:       trust the email only if the issuer is authoritative
+                    for that email's domain, AND the email is marked verified
+Linking:            see the account-linking beat coming up
+```
+
+The ID-token ceremony is the federated equivalent of "validating a password" in the local-login world. Once it succeeds, the application proceeds to the part it always owned: create a session, attach the authenticated context, decide what the user can do.
+
+## Access Token Validation Belongs To The Resource Server
+
+If the ID token's audience is the *client* (the application), the access token's audience is the **resource server** — the API the client is going to call on the user's behalf (or on its own behalf, for client-credentials flows).
+
+A common mistake is for the *client* to "validate" the access token before calling the API. The client *can't* meaningfully validate it in the security sense: the client isn't the audience, doesn't enforce the API's policy, and isn't the trust authority for "should this token be accepted at this endpoint?"
+
+That decision belongs to the API. Always.
+
+The resource server's validation pipeline:
+
+| Step | Why it matters |
+| --- | --- |
+| Identify the token's issuer (`iss`) and confirm it is a configured-trusted issuer for this RS | The verifier trusts a finite set of issuers; the token doesn't get to introduce a new one. |
+| Validate signature (for JWT access tokens) or call introspection (for opaque tokens) | The integrity / freshness check, whichever shape the token has. |
+| Verify `aud` (or resource indicator) names *this* API | Prevent audience confusion: a token minted for service A should not be honored by service B. |
+| Verify `exp`, `nbf` with bounded clock skew | The token is currently valid. |
+| Verify token *type* / profile | Reject ID tokens presented as access tokens; reject refresh tokens used directly. |
+| Validate `scope` against the requested operation | The scope grants the operation, or the request is rejected. |
+| Apply client-level constraints (e.g., allowed `client_id`, sender-constrained binding) | Some tokens are bound to a specific client identity or a specific key/cert. |
+| Apply tenant boundary checks | The token's tenant claim must match the tenant of the resource being accessed. |
+| Evaluate local authorization policy | Scopes are a *part* of authorization, not the *whole* of it — Beat 67 coming up. |
+
+The rule worth saying out loud:
+
+> Do not let a frontend client decide that an access token is valid for an API. The API is the relying party for access tokens.
+
+Frontend clients can decide *when to send a token* and *how to refresh it*, but they cannot decide whether the API should honor it. The browser is not the authority on API authorization, ever, under any circumstance.
+
+The same discipline applies between services. Service B does not get to skip validation just because Service A "already validated it." Every service that accepts a token is its own audience, runs its own pipeline, makes its own policy decision, and produces its own audit log entry.
+
+## OAuth Client Types Matter — A Lot
+
+OAuth divides clients into two categories: **confidential** clients can keep secrets; **public** clients cannot. That binary distinction drives which flows are safe to use, what kind of credentials the client can present, and what the deployment shape has to look like.
+
+| Client type | Can keep a long-term secret? | Examples | Typical authentication pattern |
+| --- | --- | --- | --- |
+| **Server-rendered web app** | Yes (the backend holds the secret) | Traditional MVC apps, Rails/Django/Spring web apps | Authorization Code, with a backend client secret or private-key JWT; sessions for the user. |
+| **Backend-for-Frontend** | Yes (BFF holds the secret server-side) | A small server that fronts a SPA | Authorization Code, HttpOnly session, tokens held server-side. |
+| **SPA only (no backend)** | **No** | A pure JS app served from a CDN, no app-owned backend | Authorization Code with PKCE; careful token storage (Beat 55); no client secret. |
+| **Native mobile app** | **No, in the OAuth sense** | iOS / Android apps with bundled code | Authorization Code with PKCE using the *system browser* (not an embedded webview). |
+| **CLI tool** | Usually no | `gh`, `aws`, dev tooling | Device Code flow, or Authorization Code with PKCE through a local loopback. |
+| **Backend service** (no user) | Yes | Microservices, cron jobs, integration backends | Client Credentials grant, with private-key JWT or mTLS for stronger client authentication. |
+
+Two anti-patterns this table is explicitly aiming to prevent:
+
+- **Treating a SPA's "client secret" as a secret.** It is in the browser. It is not a secret. A "client secret" in a SPA gives the same authority as no secret at all — but with a misleading name attached. Don't issue one.
+- **Asking a native app to protect a shared secret as if it were a backend.** Decompilers exist. Attackers extract secrets routinely. Mobile apps are public clients; treat them as such.
+
+The choice of flow follows from the choice of client type:
+
+- Confidential clients can use the full Authorization Code flow with a client secret, can do Client Credentials for service-to-service, and can be issued strong client authentication (mTLS, private-key JWT).
+- Public clients should use Authorization Code with PKCE, must not be issued client secrets, and must rely on flow-level proof (PKCE) and short token lifetimes.
+
+When a system mixes these up — "we issued our SPA a client secret because OAuth said clients have client secrets" — it creates a category error that no amount of crypto can paper over. Choose the client type honestly, then choose the flow that fits.
+
+## Avoid Deprecated OAuth Shapes In New Designs
+
+OAuth and OIDC are old enough that a number of patterns that were once acceptable are now known to be unsafe or replaced by better alternatives. New designs should not adopt them.
+
+The patterns to actively avoid:
+
+| Avoid | Why | Use instead |
+| --- | --- | --- |
+| **Implicit flow** for browser apps | Tokens delivered in URL fragments; vulnerable to leakage through history, referrers, browser extensions. | Authorization Code with PKCE. |
+| **Resource Owner Password Credentials** ("password grant") | The app collects the user's password directly — exactly what federation exists to *prevent*. | OIDC/Authorization Code flows. |
+| **Long-lived bearer tokens** in JavaScript-accessible storage | A single XSS bug or supply-chain compromise leaks them broadly. | Short-lived access tokens with refresh-token rotation; HttpOnly sessions where possible. |
+| **Wildcard redirect URIs** at the authorization server | Lets an attacker register a similar-looking path and capture authorization codes. | Exact, allowlisted redirect URIs only. |
+| **Open redirectors** in login callbacks | Attackers chain open redirects with phishing or with OAuth flows to redirect users to attacker-controlled pages. | No open redirectors; allowlist post-login destinations. |
+| **Accepting tokens from arbitrary issuers** | Lets an attacker present a perfectly-valid token from an issuer you don't trust and have it accepted. | Pin the trusted issuer set in configuration. |
+| **Accepting access tokens without audience checks** | The audience confusion bug from Beat 48. | Require `aud` to name this API. |
+| **Using ID tokens as API access tokens** | The misuse pattern from Beat 52. | Use the access token. |
+
+The modern baseline for new systems:
+
+- **Authorization Code with PKCE** for browser and native interactive flows.
+- **Client Credentials** for service-to-service where no user delegation is involved.
+- **mTLS or private-key JWT** for stronger confidential-client authentication.
+- **DPoP or mTLS-bound tokens** when bearer replay is too risky.
+- **Refresh-token rotation** when refresh tokens are issued to public clients.
+
+This list is current as of writing, but it *will* change. Security guidance evolves; algorithm choices age; new attacks teach new lessons. Design for *algorithm agility* — make it possible to add and retire flows, algorithms, and key types without rewriting the application. The systems that age best are the ones that planned, from the start, to be moved off whatever today's choices are.
+
+## Scopes Are Not A Complete Authorization Model
+
+OAuth scopes are *useful* — they let the token carry a coarse statement of *delegated permission*. An access token might say:
+
+```text
+scope: invoices:read invoices:write
+```
+
+That tells the resource server: "the user (or the client) consented to this client doing these things." Good information. Not sufficient.
+
+What scopes do not, on their own, tell the resource server:
+
+- Which **tenant** the user belongs to, and whether *this resource* belongs to that tenant.
+- Which **resource owner** owns the specific resource being acted on.
+- Whether the user has a *direct relationship* to the resource (membership, role, ownership).
+- The **environment** (production vs sandbox, region, residency).
+- The **data classification** of the resource (does this action move regulated data?).
+- The user's current **account status** (suspended, locked, under risk review).
+- The client's current **status** (compromised, deprecated, throttled).
+- Whether **step-up authentication** is required for this action.
+- Current **risk signals** (anomalous source, impossible travel, novel device).
+- The current **policy version** the system is enforcing.
+
+A realistic authorization decision combines the token's scopes with all of that local context:
+
+```text
+token grants invoices:read
+   AND user belongs to tenant acme
+   AND invoice belongs to tenant acme
+   AND account is not suspended
+   AND user has 'invoices.view' role in tenant acme
+   AND export of more than 10MB requires MFA within last 5 minutes
+   AND data residency: invoice's region matches user's allowed regions
+```
+
+Each of those clauses is a *local policy* check that the resource server has to perform. The scope is *necessary* — without `invoices:read`, the token doesn't grant the operation at all — but not *sufficient*.
+
+The rule:
+
+> Tokens carry claims. Services enforce policy.
+
+The temptation to push more and more authorization data into the token's claims ("just put the full role map in the JWT!") is real and common — and it always breaks against two walls:
+
+- **Freshness.** Claims in the token are *frozen at issuance*. The real authorization state can change before the token expires.
+- **Size and exposure.** Every claim added to the JWT increases its size, increases what's exposed if the token is captured, and increases the surface area of the issuer-to-resource-server contract.
+
+The mature pattern is to put *identity facts and coarse capabilities* in the token (subject, issuer, scopes, audience, client) and to keep *fine-grained authorization decisions* in the resource server's local policy engine, reading from its own up-to-date data.
+
+## Sender-Constrained Tokens Reduce Bearer Replay
+
+A bearer access token, as we've said several times now, is exactly what it says: *whoever holds it can use it*. That model is fine when the threat of token theft is low and bearer replay is acceptable. It is not fine for high-value APIs where a leaked token would mean substantial damage.
+
+The fix is to make the token *bound to something the legitimate caller has*, and to require the caller to *prove* that binding at use time:
+
+> The token is bound to a key (or certificate), and the caller must prove possession of that key (or certificate) when using the token.
+
+There are two production patterns for this, both of which we've foreshadowed in earlier beats:
+
+**mTLS-bound (certificate-bound) access tokens.** The token is bound to the client certificate that authenticated the TLS connection it was issued on. The resource server checks both that the token is valid *and* that the TLS connection presenting the token uses a certificate matching the binding.
+
+**DPoP-bound access tokens.** The token is bound to a key the client controls. With every API call, the client signs a small JWT (a *DPoP proof*) covering the HTTP method, URL, timestamp, and a hash of the token, using the bound key. The resource server validates the DPoP proof in addition to the token.
+
+Either way, the resource server now checks *two* things instead of one:
+
+```text
+1. The access token itself is valid (signature, claims, audience, scopes, expiry).
+2. The presenter proves possession of the key/certificate that the token is bound to.
+```
+
+This dramatically reduces the value of a leaked token. A leaked DPoP-bound token is useless without the corresponding private key — and the key was supposed to stay on the original client. A leaked mTLS-bound token is useless without the corresponding client cert and private key. The exfiltration target widens from "one token" to "token *and* key material," and key material is usually held in places that are much harder to exfiltrate from than logs or memory dumps.
+
+The honest caveats:
+
+- **The private key can still be stolen.** Hardware-backed keys (TPMs, secure enclaves) raise the bar, but determined attackers with code execution on the client can still abuse keys *in place*.
+- **The client runtime can be compromised.** A compromised browser or device can simply *use* the bound key to make calls the user didn't ask for.
+- **Replay windows still need controls.** DPoP proofs include a timestamp; the server must enforce a bounded skew window and may need to track recent proofs to prevent replay within that window.
+- **Resource servers must actually enforce the binding.** A bound token that the resource server treats as a plain bearer because nobody implemented the binding check is no safer than a bearer.
+
+Use sender-constrained tokens when:
+
+- The data is high-value (financial, identity, admin).
+- The bearer replay window (hours of access token lifetime) is unacceptable.
+- The client population can realistically implement the binding (which is true for backends and modern browsers, less true for very long-tail legacy integrations).
+
+The recurring trade is the same one as Beat 21: **bearer is the default because it's ergonomic; sender-constrained is the upgrade when bearer replay becomes an unacceptable blast radius.** Federation just adds new ways to apply the same principle.
+
+## SAML SSO Is The Same Trust Shape In XML
+
+We've spent most of this arc inside OIDC's plumbing, because it's where most new design happens. SAML is still everywhere in enterprise SSO, though, and it deserves its own short pass — not on its syntax (which is well-documented elsewhere) but on the trust shape, because the shape turns out to be *identical* to OIDC's, just dressed in XML.
+
+In SAML's vocabulary:
+
+- The **Service Provider** (SP) is the application — the relying party.
+- The **Identity Provider** (IdP) is the trusted authentication authority.
+- The **Assertion** is the signed login result (analogous to the ID token).
+- The **AssertionConsumerService (ACS)** is the SP's callback endpoint.
+
+The flow:
+
+```text
+1. SP starts or receives a login request.
+2. IdP authenticates the user under its own policy.
+3. IdP returns a signed SAML Response (containing one or more Assertions)
+   to the SP's ACS endpoint — typically as an HTTP POST with an
+   auto-submitted form, because assertions are too large for redirects.
+4. SP validates the Response/Assertion.
+5. SP creates a local session.
+```
+
+A conceptual assertion, simplified:
+
+```text
+issuer:                  https://idp.example.com
+subject:                 user_123
+audience:                https://app.example.com/saml/metadata
+recipient:               https://app.example.com/saml/acs
+not_before:              valid-from timestamp
+not_on_or_after:         valid-until timestamp
+in_response_to:          original SAML request id
+authn_context:           how the user authenticated (e.g., MFA class)
+attributes:              email, name, roles, group memberships, ...
+signature:               XML signature, signed by IdP private key
+```
+
+The SP's validation pipeline:
+
+| Check | Purpose |
+| --- | --- |
+| Validate the **XML signature** with the configured IdP certificate | Beat 49 lesson in XML form: the signing certificate comes from configuration, not from the assertion. |
+| Verify **issuer** | Matches the configured trusted IdP entity ID. |
+| Verify **audience restriction** | This assertion was intended for this SP. |
+| Verify **destination** and **recipient** | The assertion was meant for this SP's ACS URL. |
+| Verify the **time window** | Within `NotBefore` and `NotOnOrAfter`, allowing bounded clock skew. |
+| Verify **`InResponseTo`** for SP-initiated login | Matches a pending SAML request the SP issued. |
+| Validate **subject confirmation method** | Confirms how the bearer of this assertion is supposed to prove it (bearer is the common form). |
+| Apply **replay protections** | Track recently-seen assertion IDs to reject reuse. |
+| Validate **attribute mapping** | Convert the IdP's attributes to local user properties under explicit rules. |
+
+Then the SP creates a local session, and the rest of the application's identity model proceeds exactly as in Arc 6.
+
+The trust shape, stripped of XML:
+
+```text
+configured-trusted issuer signs the assertion
+  ->  application validates the assertion against that configured trust
+  ->  application creates a local session
+```
+
+That is exactly the OIDC shape. Different format, same architecture. Different sharp edges, though — and SAML's sharp edges are different enough from JWT's to deserve their own beat.
