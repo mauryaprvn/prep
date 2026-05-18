@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 540" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="12">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <style>
+    .lbl { fill:#222; font-weight:600; }
+    .sub { fill:#555; font-size:11px; }
+    .tag { fill:#888; font-size:10px; font-style:italic; }
+    .box { stroke-width:1.6; rx:8; ry:8; }
+    .step { fill:#eaf3ff; stroke:#3a6db0; }
+    .danger { fill:#fde2e1; stroke:#b03a36; }
+    .ok { fill:#dff0e0; stroke:#3a8f3a; }
+    .panel { fill:#fafbfd; stroke:#cccccc; }
+    .arrow { stroke:#444; stroke-width:1.6; fill:none; }
+    .header { font-weight:700; fill:#222; font-size:14px; }
+    .h2 { font-weight:700; fill:#222; font-size:13px; }
+    .num { fill:#fff; font-weight:700; font-size:11px; }
+    .numbg { fill:#222; }
+  </style>
+
+  <text x="20" y="26" class="header">Failover sequence — each step has its own failure mode</text>
+
+  <!-- top: sequence -->
+  <g>
+    <rect class="box step" x="30"  y="60" width="120" height="60"/>
+    <circle class="numbg" cx="44" cy="74" r="9"/><text x="44" y="78" class="num" text-anchor="middle">1</text>
+    <text x="90" y="86" class="lbl" text-anchor="middle">Detect</text>
+    <text x="90" y="102" class="sub" text-anchor="middle">multi-vantage probes</text>
+
+    <rect class="box step" x="160" y="60" width="120" height="60"/>
+    <circle class="numbg" cx="174" cy="74" r="9"/><text x="174" y="78" class="num" text-anchor="middle">2</text>
+    <text x="220" y="86" class="lbl" text-anchor="middle">Decide</text>
+    <text x="220" y="102" class="sub" text-anchor="middle">auto or human</text>
+
+    <rect class="box danger" x="290" y="60" width="120" height="60"/>
+    <circle class="numbg" cx="304" cy="74" r="9"/><text x="304" y="78" class="num" text-anchor="middle">3</text>
+    <text x="350" y="86" class="lbl" text-anchor="middle">Fence old primary</text>
+    <text x="350" y="102" class="sub" text-anchor="middle">epoch bump, lease revoke</text>
+
+    <rect class="box step" x="420" y="60" width="120" height="60"/>
+    <circle class="numbg" cx="434" cy="74" r="9"/><text x="434" y="78" class="num" text-anchor="middle">4</text>
+    <text x="480" y="86" class="lbl" text-anchor="middle">Promote</text>
+    <text x="480" y="102" class="sub" text-anchor="middle">log RPO realized</text>
+
+    <rect class="box step" x="550" y="60" width="120" height="60"/>
+    <circle class="numbg" cx="564" cy="74" r="9"/><text x="564" y="78" class="num" text-anchor="middle">5</text>
+    <text x="610" y="86" class="lbl" text-anchor="middle">Route</text>
+    <text x="610" y="102" class="sub" text-anchor="middle">DNS/LB/mesh flip</text>
+
+    <rect class="box step" x="680" y="60" width="120" height="60"/>
+    <circle class="numbg" cx="694" cy="74" r="9"/><text x="694" y="78" class="num" text-anchor="middle">6</text>
+    <text x="740" y="86" class="lbl" text-anchor="middle">Drain + retry</text>
+    <text x="740" y="102" class="sub" text-anchor="middle">idempotent reissue</text>
+
+    <rect class="box ok" x="810" y="60" width="60" height="60"/>
+    <circle class="numbg" cx="824" cy="74" r="9"/><text x="824" y="78" class="num" text-anchor="middle">7</text>
+    <text x="840" y="86" class="lbl" text-anchor="middle">Validate</text>
+    <text x="840" y="102" class="sub" text-anchor="middle">probes</text>
+  </g>
+
+  <!-- arrows between -->
+  <path class="arrow" d="M150,90 L160,90" marker-end="url(#ar)"/>
+  <path class="arrow" d="M280,90 L290,90" marker-end="url(#ar)"/>
+  <path class="arrow" d="M410,90 L420,90" marker-end="url(#ar)"/>
+  <path class="arrow" d="M540,90 L550,90" marker-end="url(#ar)"/>
+  <path class="arrow" d="M670,90 L680,90" marker-end="url(#ar)"/>
+  <path class="arrow" d="M800,90 L810,90" marker-end="url(#ar)"/>
+
+  <!-- under each step: what can go wrong -->
+  <rect class="box panel" x="20" y="150" width="860" height="340"/>
+  <text x="40" y="174" class="h2">Per-step risks, defenses, and signals</text>
+
+  <text x="40" y="206" class="lbl">1. Detect</text>
+  <text x="60" y="222" class="sub">Risk: flaky probe trips false failover. Defense: require N-of-M probes from outside the region; distinguish</text>
+  <text x="60" y="238" class="sub">read health from write health. Signal: "we never failover on a single vantage."</text>
+
+  <text x="40" y="262" class="lbl">2. Decide</text>
+  <text x="60" y="278" class="sub">Risk: human latency adds to RTO. Defense: pre-decided playbook; one-click promotion; clear "go" criteria.</text>
+  <text x="60" y="294" class="sub">Use auto for cellularized stateless; manual for stateful databases and money.</text>
+
+  <text x="40" y="318" class="lbl">3. Fence old primary</text>
+  <text x="60" y="334" class="sub">Risk: the most expensive bug in multi-region. If you promote before fencing, you get two primaries.</text>
+  <text x="60" y="350" class="sub">Defense: bump epoch/generation; storage rejects stale writes; revoke lease; network cut as belt-and-braces.</text>
+
+  <text x="40" y="374" class="lbl">4. Promote</text>
+  <text x="60" y="390" class="sub">Risk: promoted node's replication position is the RPO realized. Record it; alert if it exceeds budget.</text>
+  <text x="60" y="406" class="sub">Defense: pick the standby with lowest lag; verify its ability to accept writes before flipping traffic.</text>
+
+  <text x="40" y="430" class="lbl">5. Route</text>
+  <text x="60" y="446" class="sub">Risk: DNS TTL, client caches, sticky sessions. Defense: short TTL, anycast or L7 LB, server-side hint headers.</text>
+
+  <text x="40" y="470" class="lbl">6. Drain + retry &#160;&#160;&#160; 7. Validate</text>
+  <text x="60" y="486" class="sub">Risk: non-idempotent in-flight ops, cold cache, slow background workers. Defense: idempotency keys,</text>
+  <text x="60" y="502" class="sub">pre-warmed standby, synthetic probes covering both read and write paths before declaring success.</text>
+</svg>

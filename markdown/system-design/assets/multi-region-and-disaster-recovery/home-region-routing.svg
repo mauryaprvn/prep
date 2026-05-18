@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="12">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+    <marker id="ax" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#a04060"/>
+    </marker>
+  </defs>
+  <style>
+    .lbl { fill:#222; font-weight:600; }
+    .sub { fill:#555; font-size:11px; }
+    .tag { fill:#888; font-size:10px; font-style:italic; }
+    .box { stroke-width:1.6; rx:8; ry:8; }
+    .client { fill:#ede0ff; stroke:#6a4cb0; }
+    .edge   { fill:#fde9c8; stroke:#b07a1f; }
+    .region { fill:#eaf3ff; stroke:#3a6db0; }
+    .owner  { fill:#dff0e0; stroke:#3a8f3a; }
+    .panel  { fill:#fafbfd; stroke:#cccccc; }
+    .arrow { stroke:#444; stroke-width:1.6; fill:none; }
+    .hop   { stroke:#a04060; stroke-width:1.6; fill:none; stroke-dasharray:6 4; }
+    .header { font-weight:700; fill:#222; font-size:14px; }
+    .h2 { font-weight:700; fill:#222; font-size:13px; }
+  </style>
+
+  <text x="20" y="26" class="header">User-home-region routing — write owner is pinned, reads can be local</text>
+
+  <!-- Edge -->
+  <rect class="box edge" x="320" y="60" width="260" height="50"/>
+  <text x="450" y="83" class="lbl" text-anchor="middle">Edge / Global LB</text>
+  <text x="450" y="100" class="sub" text-anchor="middle">terminates TLS, reads user-home from token / directory</text>
+
+  <!-- Client US -->
+  <rect class="box client" x="40" y="60" width="140" height="50"/>
+  <text x="110" y="83" class="lbl" text-anchor="middle">User in US</text>
+  <text x="110" y="100" class="sub" text-anchor="middle">home_region = EU</text>
+
+  <!-- Client EU -->
+  <rect class="box client" x="720" y="60" width="140" height="50"/>
+  <text x="790" y="83" class="lbl" text-anchor="middle">User in EU</text>
+  <text x="790" y="100" class="sub" text-anchor="middle">home_region = EU</text>
+
+  <path class="arrow" d="M180,85 L320,85" marker-end="url(#ar)"/>
+  <path class="arrow" d="M720,85 L580,85" marker-end="url(#ar)"/>
+
+  <!-- Regions -->
+  <rect class="box region" x="40"  y="160" width="380" height="220"/>
+  <text x="60" y="184" class="h2">Region: us-east-1</text>
+  <text x="60" y="202" class="sub">serves: clients geographically near US</text>
+
+  <rect class="box" x="60" y="220" width="160" height="48" fill="#fafbfd" stroke="#cccccc"/>
+  <text x="140" y="242" class="lbl" text-anchor="middle">replica store</text>
+  <text x="140" y="258" class="sub" text-anchor="middle">read-only of EU data</text>
+
+  <rect class="box" x="240" y="220" width="160" height="48" fill="#fafbfd" stroke="#cccccc"/>
+  <text x="320" y="242" class="lbl" text-anchor="middle">forward proxy</text>
+  <text x="320" y="258" class="sub" text-anchor="middle">writes → home region</text>
+
+  <text x="60" y="296" class="sub">Local reads on tolerant data: served here (bounded staleness).</text>
+  <text x="60" y="312" class="sub">Writes by user with home=EU: forwarded to EU region.</text>
+  <text x="60" y="328" class="sub">Reads requiring strong consistency: forwarded to EU.</text>
+  <text x="60" y="346" class="tag">RTT cost paid only for writes / strong reads — most traffic stays local.</text>
+
+  <rect class="box owner" x="480" y="160" width="380" height="220"/>
+  <text x="500" y="184" class="h2">Region: eu-west-1 (HOME)</text>
+  <text x="500" y="202" class="sub">owner of all users with home=EU</text>
+
+  <rect class="box" x="500" y="220" width="160" height="48" fill="#fafbfd" stroke="#cccccc"/>
+  <text x="580" y="242" class="lbl" text-anchor="middle">primary store</text>
+  <text x="580" y="258" class="sub" text-anchor="middle">writable; source of truth</text>
+
+  <rect class="box" x="680" y="220" width="160" height="48" fill="#fafbfd" stroke="#cccccc"/>
+  <text x="760" y="242" class="lbl" text-anchor="middle">local apps + cache</text>
+
+  <text x="500" y="296" class="sub">Writes for home=EU users land here; epoch + fencing token applied.</text>
+  <text x="500" y="312" class="sub">Async replication out to peer regions (read replicas).</text>
+  <text x="500" y="328" class="sub">Failover: epoch bumps and another region takes over for these users.</text>
+  <text x="500" y="346" class="tag">Compliance: EU PII never leaves; metadata about ownership may.</text>
+
+  <!-- arrows from edge to regions -->
+  <path class="arrow" d="M380,110 L240,160" marker-end="url(#ar)"/>
+  <text x="290" y="138" class="tag" text-anchor="middle">local reads</text>
+  <path class="hop"   d="M450,110 L580,160" marker-end="url(#ax)"/>
+  <text x="528" y="138" class="tag" text-anchor="middle">writes / strong reads</text>
+
+  <!-- replication arrow -->
+  <path class="hop" d="M500,250 L220,250" marker-end="url(#ax)"/>
+  <text x="360" y="244" class="tag" text-anchor="middle">async replication</text>
+
+  <!-- bottom: notes -->
+  <rect class="box panel" x="20" y="400" width="860" height="90"/>
+  <text x="40" y="422" class="h2">Why routing must match ownership</text>
+  <text x="40" y="442" class="sub">• Routing a write to a non-owner region either takes a cross-region hop or creates a conflict.</text>
+  <text x="40" y="458" class="sub">• Sticky session keeps a user on one region for RYW; pinning by home region keeps a user on the right region for correctness.</text>
+  <text x="40" y="474" class="sub">• Failover changes the owner for a group of users; routing must be told within seconds, not on a stale TTL.</text>
+</svg>
