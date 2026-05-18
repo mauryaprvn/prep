@@ -436,3 +436,181 @@ Should I trust this random public key in front of me right now?
 That distinction matters because it tells you where CT belongs in the trust binding: it's an *operational* control that makes the whole ecosystem honest, not a *per-connection* check that decides whether to accept a single certificate. With CT plus short-lived certificates plus automated issuance, the modern web has roughly resolved the question Beat 1 opened: a public key, *plus* a chain, *plus* a hostname binding, *plus* an ecosystem watching for mis-issuance, *plus* an operational story for when something leaks, gets you to "yes, this is the bank."
 
 That is the trust binding for the transport layer. Next, we can finally look at what TLS itself is actually doing — because once you understand what the certificates *prove*, the popular shorthand about how TLS works falls apart in instructive ways.
+
+## What TLS Is Actually Doing
+
+You will hear, often:
+
+> TLS encrypts your traffic with the server's public key.
+
+That sentence is wrong, and the way it is wrong is the same way Beat 1 was wrong: it collapses three different operations into one. Modern TLS does not encrypt your application data with the server's public key. It does something more careful, and more interesting, that uses every primitive we've built so far.
+
+Here is the actual shape of a modern TLS connection:
+
+```text
+1. Client opens TCP connection to api.example.com.
+2. Server presents its certificate chain.
+3. Client validates the chain, validity, hostname, and policy.
+   (Arc 2 first half.)
+4. Server proves it controls the leaf certificate's private key
+   by signing handshake transcript data.
+5. Client and server run an ephemeral key agreement
+   (typically ECDHE over an elliptic curve).
+6. Both sides derive fresh symmetric traffic keys from the
+   key-agreement secret, mixed with handshake transcript hashes.
+7. From this point on, application data flows through an
+   authenticated symmetric cipher (typically AES-GCM or ChaCha20-Poly1305).
+```
+
+Look at which primitive does which job:
+
+| Job | Primitive doing it |
+| --- | --- |
+| "Am I talking to the right server?" | Certificate chain validation + hostname match. (Trust binding.) |
+| "Does this server actually possess the key in its certificate?" | A *signature* during the handshake, over data both sides can reproduce. |
+| "How do we get a shared symmetric secret without sending one?" | Ephemeral key agreement (ECDHE). |
+| "How do we protect the actual bytes of the request and response?" | Symmetric authenticated encryption with keys derived from the key agreement. |
+| "How do we make sure the handshake itself wasn't tampered with?" | A transcript hash mixed into key derivation, plus a `Finished` message that authenticates the whole exchange. |
+
+The server's certificate key is **not** decrypting application data. It is **authenticating the key agreement** so that you know who you derived the symmetric secret with. Once that's done, the certificate key has done its job for the session — the actual data protection runs on the much faster symmetric crypto we built in Beat 4.
+
+The staff-level one-liner is:
+
+> TLS authenticates the endpoint, negotiates fresh traffic keys through an authenticated handshake, and protects application data with symmetric authenticated encryption.
+
+Three jobs. Three primitives. One handshake.
+
+Saying it precisely matters because the next two beats — forward secrecy and TLS termination — only make sense once you've stopped believing the server's public key is doing the bulk encryption.
+
+## Forward Secrecy Limits Future Key Theft
+
+If the certificate's private key were directly used to derive traffic keys, then anyone who captured the encrypted traffic *today* and stole the certificate's private key *next year* could go back and decrypt that captured traffic. The long-term key would unlock the past.
+
+**Forward secrecy** is the property that prevents this: stealing the long-term key in the future should not let an attacker decrypt traffic from the past.
+
+Modern TLS gets forward secrecy from exactly the ephemeral key agreement we just walked through. The traffic keys are derived from a *fresh* key-agreement exchange — `ECDHE`, where the `E` stands for "ephemeral" — and the long-term certificate key is used only to *authenticate* that exchange, not to seed it.
+
+The concrete consequence:
+
+```text
+captured TLS 1.3 traffic from last month
+  + leaked certificate private key today
+  = the attacker can verify they were talking to the real server,
+    but still cannot decrypt the captured bytes.
+```
+
+That property is what makes modern TLS robust against long-term passive surveillance. An attacker who captures encrypted traffic today and stockpiles it has no path to plaintext later just by stealing the cert key.
+
+Two things follow:
+
+- **Ephemeral key agreement is not optional anymore.** TLS 1.3 removed the non-forward-secret modes that older TLS supported. The handshake choreography is now built around ECDHE.
+- **The "TLS encrypts with the public key" shorthand becomes actively misleading.** If that were true, forward secrecy would be impossible. The fact that forward secrecy *is* possible is a direct consequence of the certificate key being an *authenticator*, not the data-protection key.
+
+Forward secrecy is one of those properties that costs almost nothing once the handshake is designed correctly, and saves you enormously when a key eventually does leak. And keys do eventually leak — which brings us to where, exactly, the protected bytes stop being protected.
+
+## TLS Termination Moves The Trust Boundary
+
+A TLS connection protects bytes *between the two endpoints of that TLS connection*. The bytes are safe in transit. They are not safe forever, and they are not safe at every hop the request takes on its way to the application.
+
+In a real production architecture, a request usually traverses several layers:
+
+```text
+client -> CDN -> load balancer -> API gateway -> service mesh sidecar -> app
+```
+
+At each of those boundaries, somebody is *terminating* TLS — decrypting the bytes — and then either handing them to the next layer in plaintext (on a trusted internal network), re-encrypting them in a new TLS connection (private TLS or mTLS), or both. Each hop has its own protection model:
+
+| Hop | Typical protection |
+| --- | --- |
+| Browser → CDN | Public TLS, with a publicly trusted certificate the browser validates. |
+| CDN → origin / LB | Private TLS, often with a different cert and a different (private) CA. |
+| LB / gateway → service mesh | mTLS inside the mesh, with workload identities. |
+| Sidecar → app on localhost | Often plain HTTP, because the loopback interface is treated as trusted. |
+| Service A → Service B | gRPC over mTLS, often. |
+
+The credential that the *application* will eventually validate — the session cookie, the API key, the bearer token — is sitting *inside* those bytes. So the moment TLS terminates, the credential is in plaintext on whichever box did the terminating.
+
+That box's logs, traces, metrics, debug dumps, and support tooling are now part of your credential threat model.
+
+The staff review move is to ask, for every component on the path:
+
+> Where exactly is the credential visible in plaintext, and what touches it there?
+
+- Does the CDN log full request headers, including `Authorization`?
+- Does the LB capture cookies in access logs?
+- Does the API gateway emit credentials into distributed traces?
+- Does the sidecar's debug mode dump request bodies?
+
+If the answer to any of those is "yes" or "depends on a config we never audit," then "we have TLS" is doing less work than people think.
+
+TLS is **mandatory** for transport. It is **not sufficient** for credential protection. The instant the connection terminates, the discipline shifts from cryptography to operational hygiene — and operational hygiene is the topic of multiple later beats.
+
+## mTLS Authenticates Both Sides Of The Transport
+
+Standard HTTPS, as we've described it, authenticates the **server** to the **client**. The server proves it controls the certificate's private key; the client just shows up. For most public web traffic, that's the right asymmetry — the user doesn't have a meaningful "client identity" yet at the TLS layer.
+
+**Mutual TLS** (mTLS) flips the second half on: the *client* also presents a certificate, and *also* proves possession of the matching private key, during the handshake. Both sides walk away with the same useful claim about each other:
+
+```text
+This peer proved possession of the private key corresponding to a client certificate
+that chains to a trusted client CA, or matches an explicitly configured client identity.
+```
+
+mTLS shows up in places where the **client** is itself a service or a high-trust integration that genuinely has a stable identity worth pinning to the transport:
+
+| Use case | Why mTLS fits |
+| --- | --- |
+| Service-to-service inside a mesh | Every workload has a SPIFFE-style identity certificate; the mesh CA is the trust anchor. |
+| Internal control planes | Strong identity for tooling that controls infrastructure. |
+| High-trust partner integrations | Pre-exchanged client certs avoid the bearer-token-leak problem entirely. |
+| Certificate-bound OAuth clients | Token use is gated on possession of the same key that's bound to the cert. (We'll come back to this in the access-token beats.) |
+| Workload identity for managed runtimes | Cloud platforms issue short-lived workload certs automatically. |
+
+mTLS is powerful, but — and this is the recurring lesson — it is still *transport-layer* identity. It proves who the peer on the TCP connection is. It does **not** answer the application-layer questions:
+
+- Which client-cert identity maps to which application principal?
+- Which principals are allowed to call which APIs?
+- How are client certs issued, renewed, and rotated?
+- How is revocation handled when a client cert leaks?
+- How does the identity propagate cleanly across hops where TLS terminates (e.g., through a sidecar)?
+- What prevents a confused-deputy attack between services, where service A passes through service B's identity instead of its own?
+
+mTLS gives you a very strong handle on "who is on the other end of this connection." Translating that handle into "and therefore they may perform this action" is, as always, a separate decision.
+
+## Crypto Does Not Solve Key Custody
+
+We've spent thirteen beats on what cryptography proves, and one important truth has been quietly assumed the whole time: that private keys actually stay private. That assumption is not a cryptographic fact. It is an **operational** one, and it is where most real-world failures live.
+
+Cryptography says: *if* the private key stays private, *then* these guarantees hold. The interesting question is whether engineering keeps it private.
+
+The hard failures are mundane:
+
+- A private key committed to source control.
+- A private key baked into a container image.
+- A private key pasted into a support ticket to debug an integration.
+- A private key copied to too many services so deploys are easier.
+- A private key generated on a host with weak entropy at boot.
+- A private key loaded into memory on a process whose crash dumps go to a vendor.
+- A private key that has never been rotated because rotation broke clients last time.
+
+None of these are cryptographic problems. All of them break cryptographic guarantees completely.
+
+Good key custody is itself an architecture, not a checkbox. The shape of it typically includes:
+
+| Practice | What it gives you |
+| --- | --- |
+| Clear ownership | Someone is accountable for what the key signs and who has access. |
+| Hardware or managed key protection | HSMs, cloud KMS, secure enclaves — the key never leaves a controlled boundary, only signatures come out. |
+| Least-privilege signing access | Not every service that *uses* signed artifacts can *produce* them. |
+| Auditable signing operations | Every signature is attributable to a request, a caller, and a reason. |
+| Automated rotation | Routine renewal is a normal background event, not a quarterly fire drill. |
+| Emergency disablement | A single switch can take a compromised key out of service across the fleet. |
+| Inventory of where the public key is trusted | When a key is retired, you know exactly which verifiers need to forget it. |
+
+The staff-level habit, when reviewing any design that leans on a private key, is to ask not just "what does this key prove?" but:
+
+> If this key were quietly stolen today, how would we know, and how fast could we rotate everything that trusts it?
+
+If the answer is "we wouldn't know" or "we couldn't rotate without a quarter of work," then the cryptographic guarantees on paper are doing less work than the design assumes.
+
+That closes the transport arc. The bytes are protected, the endpoints are authenticated, the trust binding is anchored in a chain, and the keys are (we hope) actually private. Everything we've built so far gets us as far as **"the bytes arrived at the right server, intact and confidential."** It does not yet tell that server **who made the request, and what they're allowed to do.** That is the next arc.
