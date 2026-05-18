@@ -3321,3 +3321,219 @@ This table is a *starting point* for threat modeling, not a verdict. The right s
 - **Operational maturity.** A credential shape your team cannot rotate, monitor, and revoke is *less* secure than a simpler one your team can operate well.
 
 The recurring pattern is that **simplicity has security value**. A boring, well-operated session-cookie design with explicit lifetimes and clean revocation will outperform an exotic JWT architecture nobody on the team fully understands. Match the shape to the system and the team — not to the most impressive-sounding option.
+
+## Failure Mode Matrix
+
+Every component in the identity stack eventually fails. The interesting question isn't *if* — it's *what happens when it does*, and whether that behavior is *explicit* in the design or accidental.
+
+Two failure modes worth naming carefully:
+
+- **Fail closed** — when a check can't be performed, *reject* the request. The user can't get in, but the attacker can't either. Authority defaults off.
+- **Fail open** — when a check can't be performed, *allow* the request anyway. The user can still get in, but so can anyone. Authority defaults on.
+
+For authentication and authorization, the strong default is **fail closed**. Accepting unauthenticated traffic during an outage is much worse than rejecting legitimate traffic, because the rejection is recoverable when the outage ends; an unauthorized action may not be.
+
+For *non-security* personalization (recommendations, "recent activity," analytics enrichment), graceful **degradation** may be acceptable — fail to a generic experience rather than rejecting the request.
+
+The matrix:
+
+| Component fails | Bad fail-open outcome | Common fail-closed outcome | Staff design note |
+| --- | --- | --- | --- |
+| **Session store** (Redis, DB) | Accept unauthenticated requests because we couldn't verify the session. | Users temporarily can't authenticate; UI shows "sign in again" or an outage banner. | Auth fails closed. Personalization features may degrade gracefully. |
+| **JWKS fetch** | Accept tokens without current keys; verify against stale keys forever; or stop verifying signatures. | New tokens may fail to verify briefly after cache expires; rotations may not propagate. | Cache keys with a sane TTL; refresh on unknown `kid`; support emergency rotation. |
+| **Token introspection endpoint** | Accept expired or revoked tokens because we couldn't ask. | APIs reject valid tokens during the introspection outage. | Use a bounded cache only if the residual stale-trust window is acceptable for that API. |
+| **Rate limiter** | Unlimited abuse and brute-force during the outage. | Legitimate clients blocked. | Auth-related endpoints typically fail closed or degrade to local limits. |
+| **Revocation stream / change feed** | Revoked sessions/tokens remain accepted indefinitely. | More lookups to the source of truth; higher latency. | Define max stale window; alert when behind. |
+| **IdP outage** | Login fails everywhere; new session creation impossible. | Existing local sessions continue until their natural expiry. | Decouple login availability from app session availability — short outages shouldn't sign everyone out. |
+| **Clock skew (NTP failure)** | Expired tokens accepted, or future-dated tokens accepted. | Valid tokens rejected; login and API calls intermittently fail. | Monitor NTP. Allow bounded skew (minutes, not hours). |
+| **Logging redaction config drift** | Credentials leak into log streams, traces, data warehouse. | Loss of debugging detail. | Redaction must *win* over debuggability when they conflict. |
+| **Key management system** (HSM/KMS) | Use whatever keys are still cached, possibly past their rotation point. | Sign/verify operations fail. | Treat the KMS as a tier-1 dependency with its own SLOs. |
+| **DNS / certificate validation** | Accept connections to unintended endpoints. | Connections fail until DNS or certs recover. | Pin trust stores and validate hostnames strictly. |
+
+The staff-level habit:
+
+> Write the failure mode down in the design. *Before* the incident. Then make sure the system actually behaves the way the document says it will.
+
+The worst pattern is "we never decided." Systems that never decided usually fail open by accident, because the easiest code to write is the code without an `else` branch.
+
+## Observability Must Not Become Exfiltration
+
+Authentication and authorization need rich observability. That's not negotiable. Without it, you cannot detect attacks, debug outages, audit who did what, or recover from incidents.
+
+The dangerous corollary: every observability surface is a potential **credential exfiltration path**. The system must be deliberately designed so that the things operators *want* to see don't accidentally include the things attackers *would also like* to see.
+
+The signals operators legitimately need:
+
+| Signal | Why operators need it |
+| --- | --- |
+| Login success/failure | Detect attacks, outages, MFA breakage, UX regressions. |
+| Token validation failures (by reason) | Spot issuer misconfig, audience confusion, expiry drift, key-rotation problems. |
+| API key usage (by key id) | Attribute machine traffic; detect stale or leaked keys; drive rotation. |
+| Session creation and revocation | Reconstruct account access history; debug logout. |
+| Rotation events | Prove credential lifecycle actions actually happened; satisfy compliance. |
+| Suspicious source changes | Feed risk engines; trigger step-up or block. |
+| Rate-limit decisions | Separate abuse from legitimate throttling. |
+| Authorization denials (by policy) | Debug policy; detect probing. |
+| IdP errors | Distinguish your-app failures from upstream identity failures. |
+
+And the inverse — what observability must *not* capture:
+
+| Usually safe to log | Unsafe to log |
+| --- | --- |
+| Key id or prefix (`ak_live_7M4P2Q9K…`) | Raw API key |
+| Token issuer (`iss`) | Session id |
+| Token audience (`aud`) | Refresh token |
+| Token `kid` | Access token |
+| Session id hash *prefix* (a few bytes) | ID token |
+| User id | Authorization code |
+| Tenant id | Client secret |
+| Client id | Password |
+| Authorization decision reason | SAML assertion body |
+| Request id (UUID) | Raw signed assertion or any credential body |
+
+Three operating principles that turn this from a wishlist into a discipline:
+
+- **Redaction is part of the auth boundary, not an afterthought.** It belongs in the same architecture diagrams as the validators themselves. If a gateway, app, sidecar, tracer, metrics agent, or support console can see the credential and isn't required to redact it, the security model has a hole.
+- **Redact credential *families*, not specific header names.** `Authorization`, `X-API-Key`, `Cookie`, `Set-Cookie`, anything matching `*-Token` or `*-Secret`, plus type-prefixed secrets like `ak_live_`, `sk_live_`, `ghp_`. Attackers and well-meaning developers both invent new header names; the redaction has to be pattern-based, not header-name-based.
+- **Treat data warehouse exports as the final boundary.** Logs flow downstream. A 30-second leak in an application log becomes a permanent searchable column in the warehouse. Design the export path to redact at every stage, and audit it the same way you audit the auth path itself.
+
+The production-incident pattern, in one line:
+
+> The system was secure until debug logging turned credentials into data warehouse rows.
+
+Avoiding it is design discipline, not luck.
+
+## The Staff Review Checklist
+
+Pulling everything together: a single matrix to apply when you're reviewing an authentication design — yours, a colleague's, a vendor's, a system you've inherited. Each row is a question that, if it has a satisfying answer, gives you one solid piece of confidence in the design; if it doesn't, points at something to dig into.
+
+| Review area | Questions to ask |
+| --- | --- |
+| **Credential meaning** | What principal does this credential authenticate? Is it user, service, device, workload, tenant, or delegated client? Is it bearer or proof-of-possession? Is it long-lived or short-lived? Which arc of this document does it live in? |
+| **Trust anchor** | What does the verifier *already* trust before this request — a local database row, a root CA in the OS trust store, an OIDC issuer configuration, a SAML IdP certificate, a service-mesh CA, a customer-registered public key? Does the token get to redirect the verifier to a new anchor? (It shouldn't.) |
+| **Validation** | Is signature, MAC, or secret verification performed correctly? Are issuer, audience, time, nonce, state, and purpose all checked? Are algorithms allowlisted by the verifier (not chosen by the token)? Are keys selected only from trusted metadata? Is replay prevented where it matters? |
+| **Storage** | Where is the credential stored, both client-side and server-side? Does the server hold raw secrets, or only verifiers? Can JavaScript read it? Can logs, traces, metrics, support consoles, or crash dumps capture it? |
+| **Scope and authorization** | What is the credential authorized to do, separately from being *authenticated*? Is tenant and resource ownership checked locally? Are scopes too broad? Is step-up authentication needed for any sensitive action? Is least privilege actually possible to express, or does the system force everything to be "admin"? |
+| **Rotation and revocation** | How is routine rotation done? How is emergency rotation different? How fast does revocation take effect end-to-end (including caches)? Which caches can keep a revoked credential alive? Can customers or admins self-serve recovery without filing tickets? |
+| **Failure** | What happens when each dependency fails — session store, JWKS fetch, IdP, introspection endpoint, KMS? Which paths fail closed, which fail open, which degrade gracefully? What is the maximum stale-trust window in each case? How do operators know when stale trust is being served? |
+| **Audit** | Which actor, credential id (not the credential itself!), tenant, action, resource, decision, and reason are recorded? Are secrets redacted everywhere they could appear? Can an incident responder reconstruct the full decision path for any given request, after the fact? |
+
+If a design can give clean answers to those eight rows, it's probably solid. If two or three of them are vague, it's probably load-bearing on luck.
+
+## Interview Framing
+
+If you find yourself explaining this stack in an interview — or to a new teammate, or to a security reviewer — don't start by listing technologies. Start with *trust*. Names of protocols are easy to look up. Reasoning about trust is what the stack is really *for*.
+
+A staff-level explanation, compact:
+
+```text
+At the transport layer, TLS uses certificate-backed public keys to authenticate
+the server, authenticated key agreement to derive fresh symmetric traffic keys,
+and symmetric authenticated encryption to protect the bytes themselves.
+
+At the application layer, each request presents some credential — a session id,
+an API key, a signed request, an access token. The server validates that
+credential against a trust anchor it already trusts (a session record, a hashed
+key record, an OIDC issuer's JWKS, a SAML IdP cert), translates it into an
+authenticated context, and then authorizes the action under explicit local policy.
+
+For browser users, I usually prefer OIDC or SAML login into a server-side
+HttpOnly cookie session, because that combination is revocable, ergonomic, and
+keeps refresh tokens out of JavaScript.
+
+For machine clients, an API key with strong per-key policy is the simple
+baseline. mTLS, HMAC request signing, private-key JWT client authentication,
+or DPoP add proof-of-possession when bearer replay is too risky for the
+data being protected.
+
+For JWTs specifically, signature validation is only the first gate. Issuer,
+audience, algorithm allowlist, key source, expiry, token type, and purpose all
+have to be checked, in that order — because a perfectly verified signature
+under the wrong key proves the attacker controls a key, not that the token
+is trustworthy.
+```
+
+That answer demonstrates the thing interviewers actually want to see: that you can keep **primitives, protocols, products, and operations** separate, and that you know which question each layer is answering.
+
+A few moves that consistently elevate this kind of answer:
+
+- **Name what each layer is *not* doing.** "TLS protects transport; it does not authenticate the user." "JWT signature proves integrity and key possession; it does not prove identity." Engineers who say this out loud are unmistakably the ones who have thought through the stack.
+- **Be explicit about tradeoffs.** "JWTs make distribution easier and revocation harder." "Sessions are revocable but don't scale across organizational boundaries." Anybody can list features. Naming the *cost* of each design choice is a staff signal.
+- **Bring it back to operations.** "And rotation has to be a normal product action, not a special event, or you end up with immortal credentials." "Observability has to redact credential families, not specific header names, or your data warehouse becomes credential storage." Real systems live or die at the seam between cryptography and operations.
+
+The shortest framing line you can carry around:
+
+> Cryptography proves something narrow. The binding turns that narrow proof into identity. Policy decides what that identity is allowed to do. All three are required; none of them substitutes for any other.
+
+That sentence is the whole document, compressed.
+
+## The Final Invariants
+
+These are the lines worth defending in every IAM design, regardless of which credential shape it uses. If a design violates any of these, it has a known weakness — and that weakness will become a real incident eventually.
+
+> **Private keys stay in trusted custody, and every verifier knows exactly which public keys it trusts.** No verifier ever takes a key from a place the token chose. Trust direction flows from configuration, not from the credential. (Beats 18, 49, 50.)
+
+> **TLS is mandatory for credential transport, but credential exposure *after* TLS termination is part of the threat model.** Logs, traces, metrics, support tooling, and data exports must never become credential storage. (Beats 16, 29, 81.)
+
+> **API keys are high-entropy bearer secrets with public handles, hashed storage, redaction, scoped authorization, rate limits, audit trails, rotation, and immediate revocation.** "We issue API keys" is not a design; "we issue API keys with all of these properties" is. (Arc 4.)
+
+> **Sessions are random opaque handles mapped to server-side records, delivered through cookies with the right flags, rotated at trust boundaries, protected against CSRF, bounded by idle and absolute expiry, and revocable.** A "session" missing any of those properties is borrowing the word and skipping the work. (Arc 6.)
+
+> **JWTs are validated against trusted issuer metadata, expected algorithms, signature keys, issuer, audience, expiry, token type, purpose, and replay requirements.** Signature validation alone is theater. (Arc 7.)
+
+> **OIDC and SAML assertions are signed login results from configured issuers.** Applications validate them, map them carefully (`(iss, sub)`, not by email), and create local sessions. Federation does not remove the need for local identity design. (Arc 8.)
+
+> **Authorization is a separate policy decision after authentication.** Tokens carry claims; services enforce policy. Authentication's output is *facts*; authorization's output is a *decision* about whether those facts permit *this action*. (Beats 22, 67.)
+
+> **Logs, traces, metrics, support tools, and data exports must never become credential storage.** Redact credential families, not individual header names. Treat the data warehouse as the final boundary, not a debug pane. (Beat 81.)
+
+> **Failure modes are explicit.** Authentication usually fails closed. Non-security personalization may degrade. Token and key caches have *bounded* stale-trust windows that are *named* in the design. The system behaves the way the document says it will, because the team made sure it does. (Beat 80.)
+
+> **Rotation is routine; emergency rotation is rehearsed.** A credential the team cannot rotate calmly is a credential the team cannot rotate at 3 a.m. (Beats 28, 51.)
+
+The staff bar is not:
+
+```text
+We added auth.
+```
+
+The staff bar is:
+
+```text
+We know exactly what each credential proves, where trust starts, where trust
+ends, how the credential is scoped, how it can be replayed, how it can be
+rotated or revoked, and what happens when every dependency fails — and the
+on-call engineer can answer all of those questions out loud, today, without
+opening a wiki.
+```
+
+Defend those lines and most of the catastrophic identity failures you will ever read about become impossible in your system. The remaining ones are interesting, narrow, and worth your attention; the obvious ones are no longer your problem.
+
+## Standards Worth Reading
+
+The actual source documents pay for themselves many times over. When you're designing a real system — choosing flows, picking algorithms, debating defaults — these are the standards to revisit. They are denser than this guide, and they are correct in places where any second-hand summary (including this one) might drift.
+
+| Area | Source |
+| --- | --- |
+| TLS | [TLS 1.3 — RFC 8446](https://www.rfc-editor.org/rfc/rfc8446.html) |
+| Certificates and PKI | [X.509 PKI certificate validation — RFC 5280](https://www.rfc-editor.org/rfc/rfc5280.html) |
+| Cookies | [HTTP cookies — RFC 6265](https://www.rfc-editor.org/rfc/rfc6265.html), plus the active 6265bis drafts |
+| OAuth core | [OAuth 2.0 framework — RFC 6749](https://www.rfc-editor.org/rfc/rfc6749.html) |
+| Bearer tokens | [OAuth 2.0 bearer token usage — RFC 6750](https://www.rfc-editor.org/rfc/rfc6750.html) |
+| OAuth security | [OAuth 2.0 Security Best Current Practice — RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html) |
+| PKCE | [PKCE — RFC 7636](https://www.rfc-editor.org/rfc/rfc7636.html) |
+| Native apps | [OAuth 2.0 for Native Apps — RFC 8252](https://www.rfc-editor.org/rfc/rfc8252.html) |
+| mTLS / certificate-bound tokens | [OAuth 2.0 mutual TLS and certificate-bound tokens — RFC 8705](https://www.rfc-editor.org/rfc/rfc8705.html) |
+| DPoP | [DPoP — RFC 9449](https://www.rfc-editor.org/rfc/rfc9449.html) |
+| JWT | [JWT — RFC 7519](https://www.rfc-editor.org/rfc/rfc7519.html) |
+| JWT security | [JWT Best Current Practices — RFC 8725](https://www.rfc-editor.org/rfc/rfc8725.html) |
+| JWT access tokens | [JWT Profile for OAuth 2.0 Access Tokens — RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html) |
+
+The reading habit that pays back over time:
+
+- Read the **specification** for the protocols you actually deploy.
+- Then read the **security considerations** section of each, because it documents the failure modes the working group already knew about.
+- Then read the **Best Current Practice** documents (`OAuth 2.0 Security BCP`, `JWT Best Current Practices`) — those are where the *current* recommended posture lives, distilled from years of incidents.
+- Then revisit any of the above when you make a design change. Standards quietly evolve, and the right defaults today are not always the right defaults of five years ago.
+
+That closes the document. Eighty-five beats from "here is the bank's public key" to "what every verifier should already trust before any request arrives." The mechanics across the eight arcs differ enormously. The trust shape — **crypto proof, trust binding, policy decision** — is one shape, applied in every arc, at every layer, to every credential. Hold that frame, and the rest is plumbing you can learn one beat at a time.
