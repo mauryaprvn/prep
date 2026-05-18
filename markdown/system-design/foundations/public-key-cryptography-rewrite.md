@@ -1673,3 +1673,287 @@ That closes Arc 6. Sessions are the workhorse credential for human web users: a 
 The recurring shape is the same one Beat 1 set up: the cookie is a *narrow* cryptographic-grade handle; the session record is the *trust binding*; and the per-action policy is the *authorization decision*. Sessions are simply that pattern applied to "a human signed in to a web app."
 
 The next arc — **JWTs** — asks the obvious follow-up question: *if server-side sessions work this well, why do signed tokens like JWTs exist at all?*
+
+## Why JWTs Exist If Sessions Already Work
+
+Server-side sessions, as Arc 6 just laid out, are *excellent* when:
+
+- One application owns the login.
+- That application can cheaply ask its own session store what a browser cookie means.
+- The session is meaningful to exactly that one application.
+
+That model is perfect for a monolith, or for a web app that owns its session backend. It starts to strain the moment identity needs to cross a boundary — service, team, region, product, company, partner — that the session store doesn't naturally extend across.
+
+With a classic session, the credential is *only* a handle:
+
+```text
+sid=sess_abc  ->  "ask the session service what this means"
+```
+
+If ten APIs, an API gateway, a mobile backend, and three partner services all need to make local authorization decisions, every one of them has to be able to call (and trust) that same session service on every request. That's an enormous coupling — operational, organizational, and architectural. And it scales badly: the session service becomes a critical-path dependency for *every* hop in *every* fleet.
+
+JWTs were created for the other shape:
+
+```text
+token = signed envelope of claims
+verifier checks the signature and the claims locally,
+without calling back to the issuer
+```
+
+That isn't because sessions are bad. It's because sessions are a *local-memory* design, and distributed systems sometimes need *portable, verifiable statements* — facts that can be carried with the request and validated by anyone the issuer has shared a public key with.
+
+The pressures that push a design from session-style to JWT-style:
+
+| Pressure | Session-style answer | JWT-style answer | Price paid |
+| --- | --- | --- | --- |
+| Many resource servers | Every service calls the session/introspection service. | Services verify signed claims locally. | Revocation and claim freshness become harder. |
+| Cross-team APIs | Teams share session infrastructure or trust a single gateway. | Teams trust the issuer's keys and the token contract. | Token validation discipline becomes critical. |
+| Federation | Local session id means nothing outside the issuing app. | Issuer signs claims that other parties can verify. | Issuer, audience, and key trust have to be configured carefully. |
+| Mobile and API clients | Cookies don't always fit API boundaries cleanly. | Access tokens travel in `Authorization: Bearer`. | Bearer-token theft becomes a major risk. |
+| Edge / gateway enforcement | Gateway needs identity facts before app lookup. | Gateway validates the token and routes with the claims. | Gateway must handle key rotation and validation rules. |
+
+The right mental model:
+
+```text
+Session id  =  opaque pointer to server-side state.
+JWT         =  portable signed envelope of claims.
+```
+
+If every request goes to one web app, a server-side session is usually simpler, more revocable, and safer. If many independent verifiers need to trust the same issuer without calling the issuer on every request, a signed token becomes attractive.
+
+This is the choice point: it isn't "sessions vs JWTs" as a religious war. It's "where does the verifier live, and what is it willing to pay to verify locally?"
+
+## JWTs Solve Distribution, Not Revocation
+
+JWTs made one thing dramatically easier:
+
+```text
+local verification without a central lookup on every request
+```
+
+They made another thing dramatically harder:
+
+```text
+changing your mind before the token expires
+```
+
+That asymmetry is the single most important thing to understand about JWTs, because nearly every "we had a JWT incident" story in the wild is some flavor of "we couldn't revoke fast enough."
+
+With a session, revocation is straightforward:
+
+```text
+delete session record  ->  the very next request fails its lookup
+```
+
+With a self-contained JWT:
+
+```text
+the token remains cryptographically valid until exp,
+unless the verifier consults extra state on every request
+```
+
+If the verifier doesn't consult extra state, then "I revoked your access" doesn't actually take effect until the token expires on its own. Short token lifetimes help (we'll see this pattern many times), but a 15-minute access token is still 15 minutes of authority an attacker can exercise after you tried to take it away.
+
+That's why mature systems often combine both models rather than picking one:
+
+```text
+browser  ->  HttpOnly server-side session  (revocable, low latency for app)
+backend  ->  short-lived access tokens     (for calling other APIs)
+refresh tokens  ->  stored server-side or held under strong protection
+```
+
+The browser gets the revocable, ergonomic model. APIs get the portable, locally-verifiable model. Refresh tokens, which are long-lived by nature, get the strongest protection because they can mint new access tokens on demand.
+
+So: JWTs weren't invented to replace sessions everywhere. They were invented to standardize a compact, signed envelope of claims that:
+
+- Can be passed through HTTP-friendly channels (headers, URL fragments).
+- Can be verified by any party who trusts the issuer's public key.
+- Can carry arbitrary claims agreed between issuer and audience.
+- Can optionally be encrypted when confidentiality of the claims matters.
+
+That's a useful primitive. It just isn't a universal credential — and the revocation tradeoff is the line that decides which problem it actually fits.
+
+## A JWT Is A Signed Claim Envelope
+
+To make all of this concrete, let's open a JWT up.
+
+A server-side session says, in effect:
+
+> Here is an opaque handle. Ask my session store what it means.
+
+A JWT says:
+
+> Here is an encoded envelope of claims. Verify its cryptographic protection and its claims before trusting it.
+
+The wire format is three URL-safe Base64 segments joined by dots:
+
+```text
+base64url(header) . base64url(payload) . base64url(signature)
+```
+
+A representative header:
+
+```json
+{
+  "typ": "JWT",
+  "alg": "RS256",
+  "kid": "2026-05-key-a"
+}
+```
+
+A representative payload:
+
+```json
+{
+  "iss": "https://idp.example.com",
+  "sub": "user_123",
+  "aud": "api://billing",
+  "exp": 1770000000,
+  "iat": 1769996400,
+  "jti": "token-id-123",
+  "scope": "invoices:read invoices:write"
+}
+```
+
+The signature is computed over the exact bytes of `base64url(header) + "." + base64url(payload)` — the Beat 6 signing-input rule, faithfully applied. Change a single byte of the header or payload, and the signature fails to verify.
+
+Two things about this format are easy to get wrong:
+
+**Base64url is encoding, not encryption.** Anyone holding a JWT can decode the header and payload trivially — paste it into a debugger, paste it into [jwt.io](https://jwt.io/), or just `base64url -d` from the command line. The signature protects *integrity*, not *secrecy*. If a claim is sensitive, it should not be in a signed-only JWT in plaintext. Use an encrypted JWT (JWE — next beat) or don't put the data there at all.
+
+**The token tells the verifier nothing the verifier should trust *blindly*.** The `iss` claim says where the token claims to be from. The `alg` header says how it was signed. The `kid` header says which key was used. Every one of those is a *hint*, not a *fact*. The verifier must independently decide that the `iss` is a configured-trusted issuer, that the `alg` is an algorithm the verifier allows, and that the `kid` selects a key from a *trusted* key set — not from anywhere the token cares to point. (This is the next-but-one beat, but it's worth flagging now.)
+
+Useful standard claims to know:
+
+| Claim | Purpose |
+| --- | --- |
+| `iss` | Issuer — who signed the token. |
+| `sub` | Subject — who the token is about. |
+| `aud` | Audience — who is allowed to accept it. |
+| `exp` | Expiration time (UNIX seconds). |
+| `nbf` | Not-before time. Some flows set this. |
+| `iat` | Issued-at time. |
+| `jti` | A unique token id, useful for replay detection. |
+| `scope` | OAuth scopes granted. |
+| `azp` | Authorized party (for some OIDC profiles). |
+| `nonce` | Anti-replay value bound to a login attempt. |
+
+Anything beyond those is application-specific. Issuers and verifiers agree on the schema by contract.
+
+## JWT, JWS, And JWE Are Related But Different
+
+People say "JWT" loosely to mean three things that the standards keep separate. Pulling them apart pays off when you read RFCs, library docs, or other people's code.
+
+| Thing | What it is |
+| --- | --- |
+| **JWT** | A *claims format*. A JSON object holding standard and custom claims. Just a data shape. |
+| **JWS** | A *signed object format*. The thing that wraps some payload in a signature. |
+| **JWE** | An *encrypted object format*. The thing that wraps some payload in encryption. |
+
+The everyday "JWT" you see — three Base64 chunks separated by dots, signed but readable — is a JWT *carried inside* a JWS. The claims are the JWT; the signed envelope is the JWS. Almost all OAuth access tokens, OIDC ID tokens, and identity assertions in the wild are this combination.
+
+A less common but legitimate shape is a JWT carried inside a JWE: an *encrypted* envelope, where only the intended recipient can decrypt and read the claims. Same JWT data shape inside; different protection.
+
+The two protections answer different questions:
+
+**Signed (JWS), not encrypted:**
+
+```text
+Verifiers can see all the claims.
+Tampering is detectable.
+Anyone with the public key can verify.
+```
+
+**Encrypted (JWE):**
+
+```text
+Only intended decryptors can read the claims.
+Tampering is detectable.
+Decryptors are a narrower set than verifiers.
+```
+
+The two can be combined — sign-then-encrypt, encrypt-then-sign — but in practice almost nobody does, because the operational overhead is high and the common need is signing. When privacy of the claims actually matters, the cleaner pattern is usually to put the sensitive data *out* of the token (in the server's own database) and use a token id to look it up.
+
+The trap to avoid:
+
+> Do not rely on JWT opacity for confidentiality unless you are actually using encryption.
+
+Anyone who can capture a signed JWT can read its claims. If a claim is in there, treat it as visible to whoever holds the token. That isn't a flaw of JWTs — it's a clear-eyed reading of what signing-vs-encryption mean.
+
+## JWT Signatures Reuse The Same Primitive — But The Algorithm Changes The Trust Shape
+
+Verifying a JWT signature is exactly the primitive we already know from Beat 3, applied to a specific signing input.
+
+The signing input, fixed by the standard, is:
+
+```text
+base64url(header) + "." + base64url(payload)
+```
+
+For asymmetric algorithms (`RS256`, `ES256`, `EdDSA`):
+
+```text
+issuer private key    signs    signing_input  ->  signature
+verifier public key   verifies signature over signing_input
+```
+
+For the symmetric `HS256`:
+
+```text
+HMAC(shared_secret, signing_input)
+```
+
+Both *work*. The wire format and the validation pipeline look almost identical. But — and this is the lesson from Beat 3 cashed in — they have *different trust shapes*, and that difference reshapes who can mint tokens.
+
+| Algorithm | Trust shape | Implication |
+| --- | --- | --- |
+| `HS256` (symmetric) | Verifier and producer hold the same secret. | Every verifier can also forge tokens. |
+| `RS256` / `ES256` / `EdDSA` (asymmetric) | Verifier holds the public key; only the issuer holds the private key. | Verifiers can verify but not forge. |
+
+For a single tightly-controlled service that mints and verifies its own tokens, `HS256` may be fine — the verifier is also legitimately the producer, so the shape isn't a problem.
+
+For federation, multi-service verification, or anywhere the verifier population is large and the issuer population should be tiny, asymmetric signing is dramatically cleaner:
+
+```text
+identity provider  ->  keeps the private signing key
+resource servers   ->  receive only the public verification keys
+                  ->  can verify tokens
+                  ->  cannot mint tokens
+```
+
+A compromise of one resource server doesn't allow that server to issue identity tokens for the whole organization. That's the same lesson from Beat 3, now operationalized for OAuth and OIDC.
+
+There's a notorious failure mode worth naming here as a foreshadowing: **algorithm confusion**. If a verifier is configured to accept *whatever algorithm the token says it used*, an attacker can sign a token with `HS256` using the issuer's *public key* as the HMAC secret (since the public key is public), set `alg: HS256` in the header, and trick a misconfigured verifier into accepting it. Real libraries used to be vulnerable to exactly this; the fix is "the verifier — not the token — decides which algorithm is allowed." That's the first item in the validation gate beat coming up.
+
+## JWT Validation Is More Than Signature Validation
+
+A valid signature on a JWT proves *only* that:
+
+> Some holder of the matching signing key produced this exact byte sequence.
+
+That is necessary, but very far from sufficient. The verifier still has to decide whether *this* token is acceptable for *this* purpose, right now, in this context. That decision is best designed as a *sequence of gates*, each one rejecting the token if it fails.
+
+| Gate | What it checks | Common failure if skipped |
+| --- | --- | --- |
+| **Parse gate** | Parse the token safely. Reject malformed structure. Reject anything outside operational size limits. | Resource exhaustion, weird inputs reaching crypto code. |
+| **Algorithm gate** | Accept only the algorithms this verifier explicitly configures. Never let the *token* choose. | Algorithm confusion: attacker sets `alg: HS256` and signs with the issuer's public key. |
+| **Key gate** | Select the verification key only from a *trusted* key set tied to the configured issuer. Verify the signature *before* trusting any claim, including `iss`. | Attacker-controlled `jku` / `x5u` / embedded keys pointing at an attacker's JWKS. |
+| **Issuer gate** | Require `iss` to be exactly the expected issuer. | Tokens minted by an unrelated issuer accepted as if they were yours. |
+| **Audience gate** | Require `aud` to name *this* API / client. | Token minted for service A accepted by service B — "audience confusion." |
+| **Time gate** | Enforce `exp`. Enforce `nbf` if present. Allow only bounded clock skew (typically a few minutes). | Expired tokens still working, or future-dated tokens accepted. |
+| **Purpose gate** | Validate token *type* (ID token vs access token vs refresh token), profile, intended purpose. | ID token used as an access token — a classic OAuth misuse. |
+| **Claim gate** | Validate `scope`, `roles`, or entitlements under your local policy. | Authorization smuggled into the token; verifier accepts whatever claims arrive. |
+| **Login-flow gate** | Validate `nonce` and `azp` where the flow requires them. | Login replay; ID token from one login attempt accepted in another. |
+| **Replay gate** | For replay-sensitive uses, track `jti` and reject reuse. | Captured token replayed indefinitely within its lifetime. |
+
+The two failures that show up most often in incident reports:
+
+**Algorithm confusion.** Verifier accepts an algorithm the application did not intend. Almost always because the verifier was passing `alg` from the token into the library instead of pinning it.
+
+**Audience confusion.** Token minted for one service is accepted by another service that shares the same issuer. Almost always because `aud` was never checked, or was checked against a too-broad set.
+
+The compressed rule:
+
+> Signature first. Claims second. Purpose always.
+
+A signature without a claim check is integrity for the wrong content. A claim check without a signature is trust without verification. A purpose check ties the validated, verified token to a *specific intended use*. All three matter. That last one — *purpose* — is where the next beat reanchors the entire arc back to the Beat 1 frame.
