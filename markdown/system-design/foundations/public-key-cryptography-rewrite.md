@@ -266,3 +266,173 @@ protect bytes -> bind keys to names -> validate credentials -> remember login ->
 Each arc answers the question the previous arc leaves dangling. The frame from Beat 1 — crypto proof, trust binding, policy decision — applies inside *every* arc. The mechanics change. The three questions don't.
 
 With that map in hand, we can start the next arc, which picks up where the crypto-primitives arc just left us: we have signatures and key agreement, but a public key alone is not an identity. So how does a browser ever know that the public key it just received actually belongs to the bank?
+
+## Certificates Bind Keys To Names Under An Issuer
+
+The answer the web settled on is the **certificate**: a signed statement from a trusted party that binds a public key to a name, for a specific window of time, for a specific set of uses.
+
+A certificate isn't magic. It's an application of the primitive we already have — a digital signature — to a small, structured document describing a key. For a website, the statement the certificate is making is roughly:
+
+> For this validity window, this public key is bound to `api.example.com`, and this statement was issued by *me*, the certificate authority.
+
+Conceptually, a leaf web certificate carries something like:
+
+```text
+subject_alt_names:      ["api.example.com"]
+subject_public_key:     K_leaf
+issuer:                 "Intermediate CA"
+not_before:             2026-01-01
+not_after:              2026-04-01
+key_usage:              ["digitalSignature"]
+extended_key_usage:     ["serverAuth"]
+serial_number:          "..."
+```
+
+The CA signs the body of the certificate with its own private key. When a client receives the certificate, it can verify that signature using the CA's public key. If the signature checks out, the client has cryptographic evidence that *this CA* asserted *this binding*.
+
+But notice what just happened: we used a public key (the CA's) to verify a signature, but we had to get *that* public key from somewhere too. The problem we set out to solve — "should I trust this public key?" — hasn't disappeared. It has just been pushed one level up.
+
+```text
+Why should the client trust the CA's public key?
+```
+
+That recursion is exactly what certificate chains and trust stores resolve.
+
+## Certificate Chain Validation Is The Same Primitive, Repeated
+
+When a server presents its identity, it actually sends a *chain*:
+
+```text
+leaf certificate           (for api.example.com)
+intermediate certificate   (signed the leaf)
+[optionally, more intermediates]
+```
+
+What the server does *not* send — and could not be trusted to send if it tried — is the **root**. The root is held in the client's local **trust store**: a list of root CA certificates that the platform vendor, the operating system, the browser, or the enterprise administrator has decided to trust ahead of time. The root is trusted because the *client* chose to trust it, before this connection ever happened. A server cannot make a root trustworthy by sending it.
+
+The client then builds and verifies a path:
+
+```text
+trusted root public key      verifies   intermediate certificate
+intermediate public key      verifies   leaf certificate
+leaf certificate names       api.example.com   and contains K_leaf
+TLS handshake proves         the server controls the private key for K_leaf
+```
+
+The chain is not one magical signature. It is the same `verify(public_key, message, signature)` primitive we already know, applied repeatedly down a chain of structured documents.
+
+![Certificate chain of trust](assets/public-key-cryptography-api-keys-session-auth/04-certificate-chain-of-trust.svg)
+
+But "the signatures verify" is only part of what a serious client checks. The full validation pass looks more like this:
+
+| Check | Why it matters |
+| --- | --- |
+| Chain terminates at a locally trusted root | Without it, the chain proves nothing — anyone can mint signatures with their own root. |
+| Each signature is valid | The basic integrity guarantee. |
+| Each certificate is within its validity window | Expired certificates may correspond to keys that are no longer protected. |
+| Leaf certificate's SAN matches the hostname | Without this, *any* valid certificate could impersonate *any* site. (Next beat.) |
+| Leaf is allowed for server authentication | Stops a certificate issued for one purpose being used for another. |
+| Intermediates are allowed to act as CAs (`basicConstraints: CA:true`) | Stops a regular leaf certificate from acting as an issuer. |
+| Intermediates have key usage permitting certificate signing | Same idea — narrows what each cert in the chain can do. |
+| Critical extensions are understood and enforced | If a certificate marks an extension as critical and the verifier doesn't understand it, the verifier must reject — fail-closed against unknown rules. |
+| Path length and name constraints are respected when present | Lets a CA say "this sub-CA may only issue under `*.example.com`" or "no further sub-CAs allowed." |
+| Revocation policy is applied per platform | Revocation is messy enough to deserve its own beat. |
+
+The point of those checks, taken together, is to make sure that a normal-website certificate cannot be turned into an attacker's CA, and that issuance authority does not leak sideways across the ecosystem.
+
+## Name Matching Is The Real Point Of Web PKI
+
+Here is a subtle but central point. The browser is not asking the question:
+
+```text
+Is this certificate signed by someone trusted?
+```
+
+It is asking the much sharper question:
+
+```text
+Is this certificate valid for the DNS name I intended to reach?
+```
+
+That word — *intended* — does a lot of work. The user typed `https://api.example.com` into the address bar. That intent is the contract the browser has to defend. If a server, sitting at the IP address `api.example.com` resolves to, sends back a perfectly valid certificate for `cdn.example.net` — issued correctly, signed correctly, within its validity window — the browser must still refuse it. It is, after all, a certificate for `cdn.example.net`, not for `api.example.com`.
+
+The full trust binding for HTTPS is:
+
+```text
+user intent (api.example.com)
+  -> certificate names api.example.com in its SAN
+  -> certificate's chain terminates at a trusted root
+  -> server proves possession of the leaf's private key during TLS
+```
+
+Drop any one of those links and the binding becomes meaningless. A certificate without hostname verification proves only that *somebody* got a certificate signed for *some* name. That isn't identity for *this* connection.
+
+This is the same lesson from Beat 1, now grown teeth. The cryptography proves a narrow fact ("server controls this private key"). The trust binding — chain plus hostname match — is what turns that narrow fact into "and that key belongs to `api.example.com`."
+
+## Revocation Is Messier Than The Textbook
+
+Once you ship a binding, the world keeps moving. A certificate may need to die before its `not_after` for any of these reasons:
+
+- A private key leaks.
+- A certificate was mis-issued — for instance, issued to someone who didn't actually control the domain.
+- A domain changes hands.
+- A CA violates policy and a downstream sub-CA's authority has to be withdrawn.
+- A subordinate CA itself is compromised.
+
+The textbook offers several mechanisms for revocation:
+
+| Mechanism | Shape | Painful in practice because… |
+| --- | --- | --- |
+| **CRL** (Certificate Revocation List) | The CA publishes a periodically updated list of revoked serial numbers. | Lists get large, are fetched on a delay, and clients often cache them. |
+| **OCSP** | The client asks the CA "is this serial revoked right now?" over HTTP. | It is an extra network call per connection, leaks browsing patterns to the CA, and the CA's availability becomes part of the user's experience. |
+| **OCSP stapling** | The server includes a fresh OCSP response in the handshake itself, on the client's behalf. | Requires server-side configuration and discipline; not all servers staple correctly. |
+| **Browser blocklists** | Browser vendors push out targeted revocation data for high-impact cases (e.g., compromised intermediates). | Only covers what the vendor curates; not a general mechanism. |
+| **Short-lived certificates** | Don't bother revoking — let expiry handle it. | Requires automated renewal and the operational discipline to actually rotate. |
+| **CT monitoring** | Detect bad issuances after the fact. (Next beat.) | Detection, not prevention. |
+
+In practice, every live revocation mechanism has had to make a hard tradeoff: if the revocation source is unreachable at handshake time, do we **fail closed** (reject the certificate) or **soft-fail** (accept it and move on)? Many clients historically soft-fail, because failing closed turns a CA outage into a global internet outage. But soft-failing means an attacker who can block the revocation check can use a revoked certificate. There is no clean answer.
+
+Modern operations have largely shifted the weight off live revocation and onto:
+
+- **Short certificate lifetimes** (days or weeks, not years), so an unrevoked-but-stale certificate naturally dies soon.
+- **Automated renewal** (ACME / Let's Encrypt-style flows), so short lifetimes don't crush operators.
+- **Certificate Transparency** monitoring, so mis-issuances are detected and addressed across the ecosystem.
+- **Centralized issuance policy and key inventory**, so a compromise can be scoped and contained.
+- **Rapid incident response playbooks**, because in the bad case, revocation is one tool among several.
+
+Revocation, in other words, is not a single mechanism. It's an operational control plane. The staff-level question is not "do we support revocation?" but:
+
+> If a key leaks at 3 a.m., what is the worst-case time before that certificate stops being honored by clients in the wild, and what does our response runbook look like?
+
+## Certificate Transparency Adds Auditability, Not Trust By Itself
+
+The last piece of the PKI puzzle worth naming is **Certificate Transparency** (CT). CT requires publicly trusted CAs to publish every certificate they issue into append-only public logs. Browsers, in turn, only trust certificates that show up in those logs.
+
+What CT *gives* you:
+
+- A domain owner can search the logs for unexpected certificates issued for their names. ("Wait — why does that CA we don't use have a certificate for `mail.example.com`?")
+- Browser vendors and ecosystem watchers can spot CAs misbehaving at scale.
+- Mis-issuance is detected, often within hours of issuance.
+
+What CT does *not* give you:
+
+- It does not replace chain validation. A certificate in a log is still only valid if its chain is valid.
+- It does not replace hostname verification. A certificate in a log is still only valid for the names it actually contains.
+- It does not prove key possession. The TLS handshake still has to do that.
+- It does not decide whether a root is trustworthy. That is a local trust-store decision.
+
+In other words, think of CT as **surveillance of the CA ecosystem** rather than as a verification step a single connection performs. It answers:
+
+```text
+Did someone issue a certificate for my name that I did not expect?
+```
+
+It does not answer:
+
+```text
+Should I trust this random public key in front of me right now?
+```
+
+That distinction matters because it tells you where CT belongs in the trust binding: it's an *operational* control that makes the whole ecosystem honest, not a *per-connection* check that decides whether to accept a single certificate. With CT plus short-lived certificates plus automated issuance, the modern web has roughly resolved the question Beat 1 opened: a public key, *plus* a chain, *plus* a hostname binding, *plus* an ecosystem watching for mis-issuance, *plus* an operational story for when something leaks, gets you to "yes, this is the bank."
+
+That is the trust binding for the transport layer. Next, we can finally look at what TLS itself is actually doing — because once you understand what the certificates *prove*, the popular shorthand about how TLS works falls apart in instructive ways.
