@@ -108,6 +108,24 @@ For system design HLD notes:
 - Treat production failure modes as first-class content, not an afterthought.
 - Include organization or engineering-blog lessons only when they teach reusable design patterns, not as trivia.
 
+## Staff System Design Curriculum
+
+For staff-level system design curriculum work, use `markdown/system-design/adr.md`
+as the source of truth for the learning DAG and curriculum decisions.
+
+- Keep curriculum notes organized under:
+  - `markdown/system-design/foundations/`
+  - `markdown/system-design/buckets/`
+  - `markdown/system-design/drills/`
+- Keep note-scoped assets inside the matching area, for example `markdown/system-design/foundations/assets/<note-name>/` or `markdown/system-design/buckets/assets/<note-name>/`.
+- Do not create a `markdown/system-design/calibration/` folder.
+- Link external engineering posts, papers, talks, and blogs inline from the relevant foundation, bucket, or drill note instead of managing a separate calibration track.
+- Learn foundations to interview-ready depth first, then study buckets by dominant invariant.
+- Create topic notes one node at a time; do not create empty notes for every DAG node upfront.
+- Use `markdown/system-design/rubric.md` for exit criteria, drill standards, and staff signals.
+- Every bucket note should include the 13 writing beats from the ADR and the S1-S5 staff signals from the rubric.
+- Treat drills as gates. If a drill fails, update the prerequisite foundation or bucket notes before moving forward.
+
 ## Suggested Structure
 
 ```text
@@ -117,8 +135,16 @@ markdown/
   golang/
   lld/
   system-design/
-    assets/
-      rate-limiter/
+    adr.md
+    rubric.md
+    foundations/
+      index.md
+      assets/
+    buckets/
+      index.md
+      assets/
+    drills/
+      index.md
 
 pdf/
   ai/

@@ -8,7 +8,7 @@ Each bucket note must use the 13 writing beats from [../adr.md](../adr.md) and i
 
 - [B1] Read-heavy feeds - depends: F1, F2, F6, F8, F9
 - [B2] Realtime messaging / presence - depends: F4, F9, F10
-- [B3] Geo-spatial / proximity - depends: F2, F9, F13
+- [B3] Geo-spatial / proximity - depends: F2, F9, F13 - [Ride Matching HLD](ride-matching-hld.md)
 - [B4] Media storage / streaming - depends: F3, F4, F8, F9
 - [B5] Search / autocomplete - depends: F2, F8, F12
 - [B6] Scarce-resource reservation - depends: F2, F7, F10
@@ -16,10 +16,10 @@ Each bucket note must use the 13 writing beats from [../adr.md](../adr.md) and i
 - [B8] Counters / analytics - depends: F9, F11
 - [B9] File sync / cloud storage - depends: F2, F3, F10, F15
 - [B10] Collaborative editing - depends: F4, F9, F10, F14
-- [B11] Distributed coordination - depends: F7, F16
+- [B11] Distributed coordination - depends: F7, F16 - [Distributed Rate Limiter HLD](distributed-rate-limiter-hld.md)
 - [B12] Authorization / multi-tenancy - depends: F1, F2, F7, F8
 - [B13] Web crawler / batch pipeline - depends: F8, F9, F11
-- [B14] Notification / scheduler - depends: F9, F10
+- [B14] Notification / scheduler - depends: F9, F10 - [Workflow Engine As A Service HLD](workflow-engine-as-a-service-hld.md)
 - [B15] Observability platforms - depends: F9, F11, B8
 - [B16] Recommendations / ML serving - depends: F1, F8, F9, B5, B8
 
