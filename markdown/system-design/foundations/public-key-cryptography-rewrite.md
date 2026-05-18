@@ -1388,3 +1388,288 @@ The underlying principle:
 A cookie scoped to `*.example.com` is reachable from every subdomain — including any low-trust subdomain that someone spins up for marketing or experiments. A cookie scoped narrowly to one host, one path, with `HttpOnly`, `Secure`, and `SameSite=Lax`, has a much smaller blast radius if any single piece of the system gets compromised.
 
 Cookies, with all the right flags set, give the browser a workable credential delivery mechanism. But the act of *automatically* sending cookies on the user's behalf — which is exactly what makes them ergonomic — creates a new threat the bearer model didn't have. That threat is **CSRF**, and it's the next beat.
+
+## Cookies Trade XSS Theft Risk For CSRF Risk
+
+Cookies have one design property that powers all their ergonomics: **the browser sends them automatically, on the user's behalf, to the matching origin, on every relevant request.** That's why a logged-in user can navigate around your app without re-authenticating on every page. The browser is being helpful.
+
+It is also being helpful when a *different* site causes the user's browser to make a request to your origin. The browser still attaches the cookie. From the server's point of view, the request looks authenticated. From the user's point of view, they never asked for it to happen. That gap is **Cross-Site Request Forgery (CSRF)**.
+
+A classic CSRF scenario:
+
+```text
+1. The user is logged in to bank.example, so their browser holds
+   a valid session cookie for bank.example.
+2. The user visits malicious-blog.example in another tab.
+3. The blog's page contains:
+       <img src="https://bank.example/transfer?to=attacker&amount=1000">
+   or a hidden auto-submitted form, or a fetch() call.
+4. The browser issues the request to bank.example.
+5. The browser, being helpful, attaches the session cookie.
+6. bank.example sees an authenticated request to transfer funds
+   and — if nothing else stops it — processes the transfer.
+```
+
+The attacker never read the cookie. They didn't need to. They just *triggered* the cookie's use.
+
+The defenses against CSRF are layered, and a real system uses several:
+
+| Defense | What it does |
+| --- | --- |
+| `SameSite=Lax` (or `Strict`) | The browser refuses to attach the cookie to most cross-site subrequests. Cuts off a large class of CSRF without any application-level work. |
+| CSRF tokens on state-changing forms | A per-session (or per-request) secret the server gave the page; the request must echo it, and a cross-origin attacker can't read it. |
+| `Origin` / `Referer` header checks on sensitive writes | Reject requests where the origin doesn't match the expected one. |
+| Forbidding state changes on `GET` | `GET` should be safe and idempotent by design; nothing important should mutate via `GET`. |
+| Re-authentication on high-risk actions | The user has to actively re-prove identity for transfers, role changes, account deletion. |
+| Idempotency keys on sensitive submissions | A duplicate request — replay or genuine retry — produces the same outcome, not double the outcome. |
+
+The trade is worth naming explicitly:
+
+> Session cookies optimize browser ergonomics. CSRF protection is the bill we pay for that ergonomics.
+
+Some teams react to this by saying "fine — let's store the session token in `localStorage` or memory instead, and attach it manually with `Authorization: Bearer ...`. Then CSRF goes away." Which is true: a manually attached header isn't sent by the browser automatically, so CSRF stops being a concern.
+
+But the tradeoff just flipped. A JavaScript-readable token is now at the mercy of any script that runs in the page — meaning XSS escalates from "the attacker can act as the user *while* the page is loaded" to "the attacker can steal the token and act as the user *whenever they want*, from anywhere." The credential is now portable in a way the cookie wasn't.
+
+There is no free browser credential store. Each option has a different threat model:
+
+| Storage | Strength | Weakness |
+| --- | --- | --- |
+| `HttpOnly` `Secure` `SameSite` cookie | Not directly readable from JS; survives reload. | CSRF must be designed for. |
+| In-memory only (JS variable) | Not persisted; reduced theft window. | Lost on reload; XSS still acts while page is loaded. |
+| `localStorage` | Survives reload; easy to use. | Trivially stolen by XSS. |
+| `sessionStorage` | Per-tab lifetime is narrower. | Still stolen by XSS. |
+| IndexedDB | Async, holds more data. | Still stolen by XSS. |
+
+For most web applications, the strongest available shape is the `HttpOnly Secure SameSite` cookie, paired with explicit CSRF defenses, plus a Content Security Policy strict enough to make XSS hard in the first place. That combination optimizes for "compromise of any single piece is recoverable," which is the disposition you want for a credential that gates the user's whole account.
+
+## XSS Changes The Session Threat Model
+
+`HttpOnly` is sometimes oversold as "the XSS fix." It is not. It is a *specific, useful, narrow* defense against *one* class of XSS damage.
+
+Specifically: `HttpOnly` prevents JavaScript on the page from *reading* the session cookie. It does **not** prevent malicious JavaScript on the page from:
+
+- Making authenticated requests, because the browser still attaches the cookie automatically.
+- Reading the responses to those requests (full account data, balances, settings, profile info).
+- Changing account state — emails, passwords, MFA recovery, linked devices.
+- Initiating token refresh flows and capturing the new tokens via the page DOM.
+- Reading CSRF tokens from the page and replaying them on its own requests.
+- Exfiltrating data via DOM-readable surfaces that aren't the cookie itself.
+
+So when XSS lands on your page, an `HttpOnly` cookie reduces *exfiltration of the credential* — which is real and worth protecting against. It does not reduce *abuse of the credential while the page is open*. The attacker gets to act as the user for the lifetime of the compromise.
+
+That changes which controls actually matter against XSS:
+
+- **Use `HttpOnly` cookies for session ids.** Cheap. Useful. Stops one common exfiltration path.
+- **Maintain a strict Content Security Policy.** A CSP that restricts script sources, disallows inline scripts, and forbids `eval` makes XSS dramatically harder to land in the first place.
+- **Avoid injecting untrusted HTML.** Treat any user-supplied string as data, not as markup. Use frameworks' built-in escaping. Audit any place that calls `innerHTML` or its equivalents.
+- **Sanitize rich content carefully.** If users genuinely need to author HTML (comments, articles, custom emails), run it through a vetted sanitizer with an allowlist of safe tags and attributes — not a denylist.
+- **Protect high-risk actions with step-up authentication.** Transfers, password changes, MFA changes, account deletion, new device additions should require a fresh proof of identity *at the time of the action* — even if the session is valid.
+- **Bind sensitive operations to recent auth time or phishing-resistant MFA.** A 30-day-old session shouldn't be sufficient to authorize a wire transfer; require recent MFA in the last few minutes.
+
+The mental shift is: **XSS makes the *page* hostile, regardless of who is logged in.** Your defense in depth has to assume that at some point, a script with the user's authority will run, and limit what it can do without further proof.
+
+`HttpOnly` is one item on that list. Calling it "the XSS fix" sells the rest of the list short, and lets the wrong things into production.
+
+## Rotate Session IDs At Trust Boundaries
+
+There is a class of attack called **session fixation** that works like this:
+
+```text
+1. The attacker obtains a valid session id from the application
+   (just by visiting the site as an anonymous user, in many cases).
+2. The attacker tricks the victim into adopting that session id
+   — via a URL parameter, a planted cookie, a subdomain weakness,
+   or whatever foothold they have.
+3. The victim then logs in.
+4. If the application keeps the *same* session id across the login
+   boundary, the attacker — who already knows the session id —
+   now has access to the victim's authenticated session.
+```
+
+The fix is simple, surgical, and absolute: **whenever the meaning of "trust" attached to a session changes, rotate the session id.** The old id becomes invalid. A fresh, unpredictable id replaces it. The attacker's pre-known id no longer points to anything useful.
+
+Login is the clearest case, but it's not the only one. Any moment where the session's authority level *increases* deserves a rotation:
+
+| Trust boundary | Why rotate |
+| --- | --- |
+| Login | Anonymous → authenticated. The single most important rotation point. |
+| MFA completion | Authenticated → MFA-strong. Subsequent requests can rely on a stronger proof. |
+| Privilege elevation | User → admin (e.g., entering an admin console with a re-auth). |
+| Account recovery | Account-recovery flows often grant access — the post-recovery session should be fresh. |
+| Password reset | The session that completes a reset should not be the session that initiated it. |
+| Tenant switch | The user is now acting under different organizational authority. |
+| Admin role activation | A staff "act as customer" or "elevate to incident responder" mode should get a fresh handle. |
+| Device trust upgrade | Adding device trust changes what subsequent sessions can rely on. |
+
+What about state the user accumulated *before* login — cart items, preferences, draft work, partial form data? Don't preserve the *id*; *migrate the state*. Move the anonymous session's contents into the freshly-issued authenticated session, then discard the old id. The user loses nothing. The attacker's foothold dies.
+
+The invariant to defend:
+
+> More-trusted state always gets a fresh, unpredictable handle.
+
+If a single session id ever spans a privilege boundary, the system has the exposure even if no one ever exploits it.
+
+## Sessions Need Idle And Absolute Expiry
+
+Sessions don't last forever. Every session needs *two* clocks ticking on it.
+
+**Idle timeout** answers:
+
+```text
+How long since this session was actively used?
+```
+
+If the user walks away from their laptop for an hour, the session should die quietly. Idle timeouts limit damage from abandoned-browser scenarios — shared computers, unlocked screens, "I left it logged in at the coffee shop." Each authenticated request resets the clock.
+
+**Absolute timeout** answers:
+
+```text
+How long since this session was created, regardless of activity?
+```
+
+A user who keeps a tab open for three months should not have an immortal session. Absolute timeouts cap the total lifetime of any single session, so that even continuous activity eventually forces re-authentication. The clock does not reset.
+
+Use both. Idle alone lets active-but-stale sessions live forever. Absolute alone makes a single distraction expire a productive session unnecessarily.
+
+Beyond those two, real sessions usually track several additional clocks, because *what authentication actually demonstrated* changes meaning over time:
+
+| Clock | What it tells you |
+| --- | --- |
+| `auth_time` | When the user last authenticated (any factor). |
+| `mfa_time` | When MFA last completed. |
+| `password_changed_at` | When the user's password last changed — sessions issued before that change should die. |
+| `account_disabled_at` | The user has been disabled; any session that predates this is dead. |
+| `tenant_membership_version` | If the user's tenant membership changed, sessions from before the change should be re-evaluated. |
+| `risk_reviewed_at` | When the session last passed a risk check. |
+| `device_trust_expires_at` | When the device's trusted-status lapses. |
+
+For high-risk actions, the policy isn't just "valid session" — it's:
+
+```text
+require auth_time within the last N minutes
+require mfa_level >= phishing_resistant
+require session risk score below threshold
+```
+
+That's the step-up authentication referenced in Beat 22 and Beat 37, made concrete: certain actions don't accept "you logged in last week." They require fresher proof, then and there.
+
+One thing **not** to do: tie session identity to source IP. Mobile networks change IPs constantly. Corporate egress IPs change with infrastructure churn. Privacy relays (Apple's iCloud Private Relay, VPNs, Tor) deliberately shift IPs to protect user privacy. Pinning sessions to IP addresses produces a steady drumbeat of false rejections and customer support load. Use network signals as *risk inputs* — "this session jumped from a residential ISP in Toronto to a datacenter in Lithuania in 30 seconds" is worth a step-up — but not as session-identifying facts.
+
+## The Session Store Is On The Hot Path
+
+Every authenticated request, in a server-side session model, needs to look up the session record. That makes the session store a production dependency on the same hot path as your application's most important traffic.
+
+The tradeoff matrix:
+
+| Store | Strength | Weakness |
+| --- | --- | --- |
+| **Process memory** | Simple, fast, no extra system. | Breaks multi-instance deployments; sessions vanish on restart. Only usable for trivial single-process deployments. |
+| **Redis (or similar cache)** | Sub-millisecond reads, natural TTL, the standard web-scale choice. | Operational dependency; failover behavior must be designed for. |
+| **Relational database** | Strong durability, easy audit trails, transactionality with related data. | Higher latency; write pressure can become a problem on high-traffic apps. |
+| **Hybrid (cache in front of DB)** | Cache absorbs read load; DB is the source of truth. | Invalidation gets complex; the staleness window has to be reasoned about. |
+
+A typical session record:
+
+```text
+session_id_hash
+user_id
+tenant_id
+created_at
+last_seen_at
+idle_expires_at
+absolute_expires_at
+revoked_at
+auth_time
+mfa_level
+device_id
+risk_state
+session_version       -- for revoke-all flows
+```
+
+What matters more than the storage choice is the **failure mode**. The session store is on the critical path; eventually it will fail or slow down. What does the application do then?
+
+For authentication, the default should be **fail closed**:
+
+```text
+If we cannot verify the session, the request is treated as unauthenticated.
+```
+
+That's a hard answer — it means a Redis outage takes down login-required traffic. But the alternative — accepting requests as authenticated when you can't actually verify them — is much worse. The blast radius is unlimited.
+
+For *non-security* personalization, **graceful degradation** may be acceptable: show generic recommendations instead of personalized ones, defer "recent activity" display, etc. The principle is to fail closed for *authority* and to degrade for *experience*.
+
+Whichever choice gets made, **name it explicitly in the design**. The worst pattern is "we never thought about it" — which usually means "we accidentally fail open under some conditions and accidentally fail closed under others, and nobody can predict which."
+
+## Revocation Needs A Fast Path
+
+A session that exists must be killable, quickly, for any of these reasons:
+
+| Trigger | Why fast revocation matters |
+| --- | --- |
+| User clicks logout | The user has explicitly said "stop trusting this session." |
+| Password changed | Any session that predates the change must die. |
+| Account compromise detected | Every session for that user must die immediately, on every device. |
+| Device loss | "Sign out of my phone" must take effect before someone unlocks it. |
+| Admin disables user | The user's authority disappears at that moment, not on next renewal. |
+| Tenant membership removed | The user no longer belongs to the tenant; ongoing sessions there must end. |
+| Risk engine action | An anomaly score crossed a threshold; the system reacts proactively. |
+| Legal or compliance lock | A regulator, court order, or compliance event requires immediate cut-off. |
+
+The mechanisms divide into two flavors:
+
+**Direct revocation** — modify the session record itself:
+
+- Delete the record. (Hardest, simplest, most absolute.)
+- Set `revoked_at`. (Keeps audit data; the next lookup rejects.)
+
+**Indirect revocation** — change something the session is compared *against*:
+
+- Maintain a per-user `session_version`. Every session stores the version it was created at. Bump the user's current version; every existing session now fails its version check on the next lookup.
+- Same idea for tenant membership: `tenant_membership_version` lets you revoke every session that depended on a now-stale membership state.
+- "Revoke all sessions for device X." Indexed by device id at the session-record level.
+- "Revoke all sessions except current." A useful UX action; revokes everything except the one the user is currently using.
+
+Version-based revocation is particularly powerful because it scales: bumping a single user-level counter invalidates *all* of that user's sessions in O(1), without enumerating them. The trade-off is that the check `session.user_version == user.current_session_version` has to happen on every authenticated request, which means the user record (or a cached version of it) needs to be hot.
+
+The staff-level question:
+
+> How long after revocation can an old session still be accepted by some part of the system?
+
+If the session-store reads go through a cache, the answer is not zero. The cache TTL is the worst-case stale-trust window. Whether that's acceptable depends on what's being protected — for low-risk personalization, seconds of staleness are fine; for high-trust admin actions, the window needs to be near-zero, which usually means cache invalidation on revocation events or direct reads to the source of truth.
+
+Either way: name the worst-case stale window in the design. Don't discover it during an incident.
+
+## Multi-Device Session UX Is Security UX
+
+The last beat in the session arc is one many teams treat as polish, but it is actually a critical security control: showing users (and administrators) what sessions exist, where, and giving them the power to end them.
+
+When a user thinks "I might have left myself logged in somewhere," the recovery path runs through this UI. If the path doesn't exist, the user has no way to recover from a compromise short of changing their password — which is heavyweight, breaks every other device, and may not even fully evict the attacker if the system isn't disciplined about post-password-change session invalidation.
+
+A good multi-device session view typically surfaces, per session:
+
+- Device name (Chrome on macOS, Safari on iPhone, the official mobile app).
+- Browser or app identifier and version.
+- Approximate location (city / region — never a precise GPS coordinate).
+- Last active time.
+- Created time.
+- Whether this is the *current* session, clearly marked.
+- A "sign out" action for this single session.
+- A "sign out everywhere else" action that revokes all except current.
+
+For the security team, the same data — plus more — should be available:
+
+- Audit events for session creation and revocation.
+- Risk signals attached to each session (was it scored anomalous?).
+- Impossible-travel detection where the product supports it.
+- The source of the session (which IdP, which flow, which client).
+- MFA status at session creation.
+- IP / ASN history, with appropriate privacy safeguards.
+
+This isn't UI polish for its own sake. It is the *operational interface* for recovering from a credential incident — the user's own self-service "kill switch" plus the security team's instrument panel. A system that can revoke a session in microseconds but gives no one the UI to *trigger* the revocation is missing the human half of incident response.
+
+That closes Arc 6. Sessions are the workhorse credential for human web users: a server-side record with a short, opaque, recoverable handle, delivered through a cookie with the right flags, defended against CSRF and XSS by layered controls, rotated at trust boundaries, bounded by idle and absolute expiry, looked up from a hot-path store with explicit failure modes, killable on demand through versioned revocation, and visible to users and admins through an honest multi-device UI.
+
+The recurring shape is the same one Beat 1 set up: the cookie is a *narrow* cryptographic-grade handle; the session record is the *trust binding*; and the per-action policy is the *authorization decision*. Sessions are simply that pattern applied to "a human signed in to a web app."
+
+The next arc — **JWTs** — asks the obvious follow-up question: *if server-side sessions work this well, why do signed tokens like JWTs exist at all?*
