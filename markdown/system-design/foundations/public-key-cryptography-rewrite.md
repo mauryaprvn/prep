@@ -2297,3 +2297,306 @@ The rule that ties this beat to everything else in the JWT arc:
 That closes Arc 7. JWTs are a powerful primitive — portable, locally verifiable, standardized — and they cost real discipline to use correctly: tight validation pipelines, trust direction that flows from configuration not from tokens, careful JWKS rotation, strict token-type separation, honest acknowledgment that "stateless" is a lie at scale, and *especially* careful handling of where browser-held tokens live.
 
 The arc that follows — **federation** — answers the question OIDC really exists to answer: how can an application trust a login that some *other* identity system performed?
+
+## Why SAML And OIDC Exist If Sessions Already Work
+
+Sessions, as Arc 6 made clear, are excellent at answering a *local* question:
+
+> Has *this application* already authenticated *this browser*?
+
+Federation answers a fundamentally different question:
+
+> How can this application trust a login that some *other* identity system performed?
+
+That distinction is the entire heart of single sign-on. A session cookie from `app.example.com` is *meaningless* to `hr.example.net`, to `salesforce.com`, to `github.com`. And not just because cookies are scoped — though they are, deliberately, by the browser. Even if `app.example.com` could somehow share its session id with `salesforce.com`, that would be exactly the wrong trust model: a random session id from a random app shouldn't suddenly become an enterprise-wide identity credential.
+
+Before federation, every application had to own its own login. That world had specific, painful failure modes:
+
+| Local-login world | What broke at scale |
+| --- | --- |
+| Each app stores or verifies passwords. | Users acquired dozens of passwords; every app became a password-handling risk surface. |
+| Each app implements MFA separately. | Security policy fragmented; some apps had MFA, some didn't, and the user experience was incoherent. |
+| Each app has its own user lifecycle. | Employees kept access after leaving the company unless someone went through every app and disabled them. |
+| Each app has its own login UX. | SSO, conditional access, device posture, and audit became fragmented per app. |
+| Each app must integrate every identity source directly. | SaaS and enterprise integrations turned into bespoke, brittle, expensive engineering for both sides. |
+
+SAML and OIDC standardized a way around all of this. The pattern is the same in both protocols, with different formats:
+
+```text
+1. The application starts a login.
+2. It redirects the user to a trusted identity provider (IdP).
+3. The IdP authenticates the user under its own central policy.
+4. The IdP returns a signed assertion or ID token.
+5. The application validates the assertion / token.
+6. The application creates its own local session.
+```
+
+Notice step 6. It matters more than people think. Federation does *not* remove the need for local session design. It bootstraps it. The application still owns logout, idle timeout, tenant mapping, authorization, audit, step-up requirements, and everything else from Arc 6. SSO just changes *how login happens* — from "the app verified the password" to "the app validated a signed login result from a trusted external authority."
+
+The trust shape mirrors the Beat 1 frame exactly:
+
+- **Crypto proof** — the IdP's signature on the assertion / ID token verifies.
+- **Trust binding** — the verifier was *pre-configured* to trust this IdP for this tenant.
+- **Policy decision** — the application maps the assertion to a local user, evaluates local policy, and creates a local session.
+
+Each federation protocol (SAML, OAuth+OIDC) is a *standardized* version of that handoff. The next two beats explain why there are two of them, and why they evolved in the order they did — because the history isn't ornamental, it explains specific design choices both protocols still carry.
+
+## Why SAML Came First
+
+SAML was built for **enterprise web SSO**, and the world it was designed for had a specific shape:
+
+- A large company with a central identity provider.
+- Many SaaS and internal web applications, each one a Service Provider in SAML's vocabulary.
+- Browsers redirected between the two, sometimes via form POSTs because browser capabilities were what they were.
+- XML as the lingua franca for security standards of that era.
+- Enterprise metadata exchange — files that companies emailed each other to describe their endpoints.
+
+SAML's job was to give enterprises a standard way to say:
+
+> This user authenticated at our IdP. Here are signed attributes about them. This assertion is intended for *this* Service Provider, valid only for *this* time window and recipient.
+
+That solved a very real business problem. Before SAML, SaaS vendors collected employee passwords directly — which was wrong on every axis (password reuse, lifecycle, audit, MFA, deprovisioning). With SAML, SaaS apps could trust signed assertions from the customer's IdP and create local sessions after validation. No more collecting employee passwords.
+
+SAML's rough edges are mostly artifacts of the era and ecosystem it came out of:
+
+- **XML signatures** are notoriously easy to misimplement (signature wrapping attacks are their own genre of bug).
+- **Metadata files** describe endpoints, entity IDs, and signing certificates, and have to be exchanged out-of-band.
+- **Browser POST bindings** auto-submit hidden forms, because browser redirects weren't always sufficient for the data sizes involved.
+- **Entity IDs vs ACS URLs** — multiple identifiers floating around, easy to confuse.
+- **Enterprise rollout** involves real human coordination between IdP admins and SP admins, and it can be fragile.
+
+But the *trust idea* is still modern and clean:
+
+```text
+central IdP authenticates  ->  app validates the signed result  ->  app creates a local session
+```
+
+Strip away the XML and the metadata exchange, and that sentence describes OIDC just as well as it describes SAML. The plumbing differs. The trust shape is the same.
+
+## Why OIDC Was Created After SAML And OAuth
+
+OAuth 2.0 emerged separately from SAML, for a different problem: giving a *client* (an application) the ability to obtain an **access token** for an API on behalf of a user, without ever seeing the user's password. The phrase "OAuth for login" is something OAuth was never quite designed to do.
+
+But applications wanted to use OAuth for login anyway, because the user experience was nicer than SAML and the protocol was JSON-shaped. So they hacked it: get an access token, then call the provider's profile API to learn who the user was. This *worked*, but inconsistently — every provider had a different profile API, every implementation had subtly different security assumptions, and the access token's purpose was being stretched in ways that produced real vulnerabilities.
+
+OpenID Connect was the standardization of "login on top of OAuth." It added the missing piece — authentication semantics — to OAuth's authorization framework, using OAuth's flows but introducing concepts OAuth itself didn't have.
+
+| Need | OAuth 2.0 alone | OIDC addition |
+| --- | --- | --- |
+| Login result | Not standardized — call a profile API and hope. | **ID token** — a JWT with standardized claims about the authentication event. |
+| User identity claims | Provider-specific profile APIs (e.g., `/user.json`). | Standard claims set, plus a standardized **UserInfo** endpoint. |
+| Token verification keys | Not a core OAuth concern. | **Discovery metadata** and **JWKS** patterns. |
+| Browser-flow CSRF / replay protection | App-specific, often missing. | Standardized `state` and `nonce` parameters with specific defenses. |
+| Web/mobile/SPA fit | API authorization framework. | Login layer that works across web, mobile, SPA, and API clients. |
+
+OIDC also benefited from being newer: it uses JSON, HTTP redirects, JWTs, and JWKS — all things the modern web is already fluent in. SAML's XML machinery is heavier and harder to get right.
+
+The compact summary:
+
+```text
+SAML  standardized enterprise web SSO.
+OAuth standardized delegated API authorization.
+OIDC  standardized login identity on top of OAuth.
+```
+
+All three can end in the same place for a web application — the part that Arc 6 already covered:
+
+```text
+validated external identity result  ->  local server-side session
+```
+
+What changes between them is the wire format, the maturity in different ecosystems, and where each is at its best. SAML still dominates enterprise SSO into SaaS. OIDC dominates new consumer and developer-facing login. Both will be in production for a long time.
+
+## OAuth Is Delegated Authorization. OIDC Adds Authentication.
+
+This is the distinction that gets fudged the most in casual conversation, and the one most worth being precise about.
+
+**OAuth 2.0** is, in its core specification, an **authorization framework**. It defines how a client application can obtain an access token to call a resource server on someone's behalf. It says nothing, in itself, about *who the user is* or *whether and how they authenticated*. Its primary output is an access token.
+
+**OpenID Connect** sits on top of OAuth 2.0 and adds **authentication** semantics for login — primarily the **ID token** (a JWT describing the authentication event) and standardized identity claims. Its primary output, for the client, is an ID token.
+
+That distinction matters. A weak sentence you'll hear often:
+
+```text
+"We use OAuth for login."
+```
+
+What this typically means in practice is:
+
+```text
+"We use OIDC, which is layered on OAuth 2.0, with the Authorization Code flow and PKCE.
+The identity provider authenticates the user, returns an ID token to the relying party,
+and the app creates its own local session after validating that ID token."
+```
+
+That second sentence is six times longer for a reason. It correctly separates:
+
+- **OAuth access tokens** — for APIs.
+- **OIDC ID tokens** — for clients, as login results.
+- **The local session** — the application's own continuing fact, built *after* federation completes.
+
+If you collapse those three things in conversation, eventually you collapse them in design — and then you get bugs like "we use the access token as a session" or "we treat the ID token as an API credential" or "we never create a local session at all and just keep redirecting to the IdP." Each of those is a real production failure mode and each one comes from imprecise framing.
+
+The one-paragraph version:
+
+> SSO is a product experience. OIDC and SAML are the protocols that make it possible. OAuth is the authorization framework OIDC is built on. ID tokens are login results. Access tokens are API credentials. The local session is what the application uses to remember the user after federation.
+
+Five concepts, each playing its own role. None of them substitutable for any other.
+
+## OIDC Outsources Login, Not Your Session Model
+
+When an application enables SSO, the part that changes is *primary authentication* — the act of proving identity. The application stops collecting passwords and instead delegates that proof to a trusted IdP. The IdP returns a signed login result. The application validates it.
+
+What does **not** change is everything the application owns *after* that point:
+
+| The IdP now owns | The application still owns |
+| --- | --- |
+| Primary authentication (password, MFA, passkey, etc.) | Local session lifetime (idle, absolute, step-up). |
+| MFA enforcement policy | Local logout — both browser-side and server-side. |
+| User lifecycle in the identity directory | Tenant mapping and tenant membership. |
+| Per-user risk signals at the IdP | Authorization model and policy. |
+| Single Sign-On across multiple applications | Account linking when federation arrives for an existing user. |
+| IdP-level audit | Per-application audit, including which assertions led to which actions. |
+| Conditional access (device, network, posture) | User deprovisioning behavior when an external lifecycle event happens. |
+
+When an organization says "we have SSO," they often mean only the *primary authentication* layer changed. The local session model, the authorization model, the audit model, the deprovisioning model — those are still local engineering problems. SSO does not make them go away. It just means the *trigger* for creating a session is a validated assertion from an IdP instead of a validated password.
+
+The hardest follow-on problem is **deprovisioning**. An employee leaves the company. The IdP correctly deactivates them. But the SaaS application only learns about identity *at login time* — and the user is already logged in, with a 30-day local session. Unless the application has a story for either (a) syncing user status from the IdP (e.g., SCIM), (b) re-checking IdP authority on each request, or (c) keeping local sessions short, the user retains access until the local session naturally expires.
+
+A useful operating principle for federated enterprise apps:
+
+> SSO authenticates. Provisioning and policy keep access current.
+
+We'll come back to the operational side in the lifecycle beat near the end of this arc. Right now, the more immediate question is: *what does federated login actually look like over the wire*?
+
+## Authorization Code With PKCE Is The Modern Browser Shape
+
+For browser and native-app login through OAuth/OIDC, the modern default — for both consumer and enterprise apps — is the **Authorization Code flow with PKCE** (Proof Key for Code Exchange). PKCE adds proof that the party redeeming an authorization code is the same party that started the flow. That property turns out to matter enormously for any client that cannot safely keep a secret — which is every browser and every native app.
+
+![OIDC code flow with PKCE](assets/public-key-cryptography-api-keys-session-auth/05-oidc-code-pkce-flow.svg)
+
+The flow at a high level:
+
+```text
+[ Login start, in the client ]
+generate state                  — random per-attempt anti-CSRF value
+generate nonce                  — random per-attempt anti-replay value
+generate code_verifier          — random high-entropy secret kept by the client
+code_challenge = base64url(SHA-256(code_verifier))
+
+redirect the browser to the authorization endpoint with:
+    response_type=code
+    client_id
+    redirect_uri
+    scope=openid ...
+    state
+    nonce
+    code_challenge
+    code_challenge_method=S256
+
+[ User authenticates at the IdP. ]
+
+[ Callback to the client. ]
+GET /callback?code=abc&state=original_state
+
+[ Backend exchanges the code for tokens. ]
+validate state matches the pending login attempt
+POST /token at the authorization server with:
+    grant_type=authorization_code
+    code
+    redirect_uri
+    client_id
+    code_verifier            — the original secret, now revealed
+receive id_token, access_token, optionally refresh_token
+
+[ Backend validates the ID token. ]
+verify signature with the IdP's JWKS
+check iss, aud, exp, nbf, nonce, azp, auth_time, acr/amr
+map (iss, sub) to a local user account
+create a local server-side session
+
+[ Browser receives the session cookie. ]
+Set-Cookie: __Host-sid=...; HttpOnly; Secure; SameSite=Lax
+```
+
+The PKCE check happens at the authorization server when the code is redeemed:
+
+```text
+SHA-256(code_verifier) must equal the stored code_challenge
+```
+
+Three identities are floating around in this flow and it's worth being precise about each one:
+
+- **The authorization code** is *not* the login result. It is a one-time, short-lived ticket that proves "this party completed an authentication at the IdP." It's exchangeable for tokens, and only by the party that started the flow (that's what PKCE proves).
+- **The ID token** is the signed login result. Its claims describe the authentication event. The relying party validates it and uses it to derive the local user identity.
+- **The local session** is how the application remembers the user across subsequent requests. It is not an OAuth artifact; it's the Arc 6 session the application owns.
+
+If the local session step is skipped — if the application keeps redirecting to the IdP on every page load, or worse, stuffs the ID token into client-readable storage and pretends *that* is the session — the design is missing an entire layer. The federation gave the application what it needs to *start* a session; the application still has to actually *have* one.
+
+## `state` And `nonce` Defend Different Things
+
+Both `state` and `nonce` are random per-login-attempt values, but they protect different parts of the flow against different attacks, and using one and assuming the other is "for free" is a common mistake.
+
+**`state`** binds the *redirect response* to the login *attempt* the client started. It's the OAuth-level CSRF defense for the login flow itself.
+
+```text
+Without state:
+  Attacker sends a victim a link that looks like a callback URL from
+  some IdP, containing an authorization code the attacker obtained
+  (perhaps from their own account). Victim's browser hits the callback.
+  Application redeems the code, gets tokens for the *attacker's* account,
+  and the victim is now logged in to the application — *as the attacker*.
+  Anything the victim now stores in that session goes into the attacker's
+  account.
+
+With state:
+  Application generates a fresh state at the start of every login attempt
+  and stores it server-side. On the callback, application verifies that
+  the state matches a *pending* login attempt it started. The attacker
+  can't fabricate this.
+```
+
+**`nonce`** binds the *ID token* to the login *attempt*. It defends against ID-token replay across login attempts.
+
+```text
+Without nonce:
+  An attacker captures a legitimate ID token from one login attempt
+  (e.g., from logs, from an intermediary, from a debug pane) and
+  replays it into a different login attempt — possibly against a
+  different relying party that trusts the same IdP — to impersonate
+  the original user.
+
+With nonce:
+  Application generates a fresh nonce at the start of every login
+  attempt, sends it to the IdP in the authorization request, and the
+  IdP echoes it into the ID token's nonce claim. The application
+  rejects any ID token whose nonce does not match a *pending* login
+  attempt's nonce.
+```
+
+The two work at different layers — `state` at the OAuth redirect/code layer, `nonce` at the OIDC ID-token layer — and you need both. A useful login-attempt record:
+
+```text
+login_attempt_id
+state_hash
+nonce_hash
+code_verifier_encrypted_or_server_side
+redirect_uri
+issuer
+client_id
+created_at
+expires_at
+```
+
+On the callback, the application performs every one of these checks:
+
+```text
+state matches a pending login attempt
+issuer / client / redirect_uri all match the expected flow
+code is redeemed with the original code_verifier (PKCE)
+ID token's nonce matches the pending login attempt's nonce
+```
+
+Each of those defends a different edge of the protocol. Skipping any one creates a class of attacks the others don't cover. They are *layered*, not interchangeable.
+
+The beats to come — ID-token validation, access-token validation, client types, deprecated shapes, scopes, sender-constrained tokens — extend this protocol-edge discipline into the rest of the flow. The recurring theme: at every edge where data crosses a trust boundary, *something* has to be bound to the originating attempt, the intended recipient, or the specific request. Crypto alone is never enough; the binding is what makes the crypto mean anything.
