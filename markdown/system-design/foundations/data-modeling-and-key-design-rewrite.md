@@ -212,6 +212,156 @@ Once you internalize the shape-to-store mapping, the storage decision becomes me
 
 Source of truth in hand, the next step in the loop is the part of the design where most of the load-bearing decisions get quietly made: the keys themselves. Before we can talk about partition keys, sort keys, or secondary indexes, three pieces of vocabulary need to be pinned down — because they get conflated constantly, even by experienced engineers, and the confusion costs interviews.
 
+## Three Words: Primary, Secondary, Composite
+
+Three terms get fused in casual conversation: **primary key**, **secondary key**, **composite key**. They are not interchangeable. Define each one out loud before going further.
+
+**Primary key.** The one identifier that names a row uniquely and forever. Every table or collection has exactly one. The database itself enforces it — not null, not duplicated. If you change a row's primary key, you have not edited a row; you have created a new one. *Example*: `user_id = 01HQ...` for the `users` table.
+
+**Secondary key** (alternate key, secondary index). Any *additional* way to find a row that is not the primary key. It is a lookup path, not an identity. May or may not be unique. Built on top of the table; can be dropped and rebuilt without losing data. *Example*: an index on `users.email` so `WHERE email = ?` is fast. The primary key is still `user_id`; email is just another route to the same row.
+
+**Composite key.** A key — primary *or* secondary — made of two or more columns combined, where the *combination* is unique, not the individual parts. *Example*: `PRIMARY KEY (tenant_id, resource_id)`. Many tenants share the same `resource_id`, but `(tenant, resource)` together is unique.
+
+```
+   PK ─── identity (one per row, enforced)
+   │
+   ├── single column:    PRIMARY KEY (id)
+   └── composite:        PRIMARY KEY (tenant_id, id)        ← still ONE PK,
+                                                              just multi-column
+
+   SK ─── lookup path (any number, optional, droppable)
+   │
+   ├── single column:    INDEX (email)
+   ├── composite:        INDEX (author_id, created_at)
+   └── unique:           UNIQUE INDEX (email)               ← uniqueness without
+                                                              being the PK
+```
+
+The confusing part is that every database uses these three ideas, but each calls them something slightly different. The vocabulary varies more than the concepts:
+
+| Database | Primary key | Secondary key | Composite key |
+|---|---|---|---|
+| **Postgres / MySQL** | `PRIMARY KEY (id)` — one per table | `CREATE INDEX`, `CREATE UNIQUE INDEX` | `PRIMARY KEY (a, b)` or `INDEX (a, b)` |
+| **DynamoDB** | Partition key alone, or partition + sort key together | **GSI** (own partitioning), **LSI** (same partition) | The PK *is* composite when you define both partition + sort |
+| **Cassandra / ScyllaDB** | `PRIMARY KEY (partition_key, clustering_cols...)` | Limited; usually build a second table | `PRIMARY KEY ((a, b), c, d)` — `(a,b)` is composite partition |
+| **MongoDB** | `_id` (`ObjectId` by default) | `createIndex({field: 1})` | Compound index: `createIndex({a: 1, b: -1})` |
+| **Redis** | The key string itself (`user:123`) | None native; emulate with extra keys | Compose into the key: `user:{tenant}:{id}` |
+| **Bigtable / HBase** | Row key (a single byte string) | None native; second table or CDC projection | Compose into the row key: `tenant#user#ts` |
+| **Elasticsearch** | `_id` of the document | Every field indexed; no "key" concept | Multi-field queries; not really keys |
+| **S3 / GCS** | Object key (the full path) | None — list by prefix only | Composed via path: `videos/{video_id}/{rendition}.mp4` |
+| **Spanner / CockroachDB** | `PRIMARY KEY (...)` | `CREATE INDEX`, including interleaved | `PRIMARY KEY (a, b)`; interleaving uses leading prefix |
+
+Three subtle traps in that table earn their own warning:
+
+1. **DynamoDB's "primary key" is often composite.** When someone says *"the PK is `user_id`,"* they may mean only the partition key. The *full* primary key in DynamoDB is `(partition_key, sort_key)` when a sort key is defined. Two items with the same partition key but different sort keys are *different rows*.
+2. **Cassandra's `PRIMARY KEY` syntax has two parentheses for a reason.** `PRIMARY KEY ((a, b), c)` — the outer `(a, b)` is the composite *partition* key (it decides which node holds the row), and `c` is the clustering column (it decides ordering inside the partition). Beginners write `PRIMARY KEY (a, b, c)` and accidentally make only `a` the partition key.
+3. **A secondary index in DynamoDB or Cassandra is not free in the way a Postgres index is.** In a relational database it is a B-tree co-located with the data. In a distributed key-value or wide-column store, a GSI is essentially *a second copy of the table partitioned differently*, with its own write cost and (often) eventual consistency. Treat it as a projection, not a cheap add-on.
+
+With those three words pinned down, the next move is to focus on the most important of them: the primary key. Its purpose is small — name a row, uniquely, forever — and the way you name it shapes everything from sharding to security.
+
+## Choosing The Primary Key
+
+A primary key has one job: pick a row out of the table. Yet the *kind* of key you pick decides whether your system can shard, whether your URLs leak information, and whether your indexes degrade as the table grows.
+
+The first axis is **natural versus synthetic**.
+
+A **natural key** is derived from the data: an email address, an ISBN, a slug. It feels meaningful. It also rots. Emails change. ISBNs collide. Slugs need to be regenerated. Worse, every foreign key elsewhere in the system points at this changeable value, so any update touches half the database. Natural identifiers belong in the system, but they belong as *columns with unique indexes*, not as primary keys.
+
+A **synthetic key** is an opaque identifier you generate: a UUID, a ULID, a Snowflake, an auto-incrementing integer. It carries no business meaning and never changes. Foreign keys can point at it forever. **Default to synthetic.**
+
+The next decision is which *flavor* of synthetic. The choice is not aesthetic — different schemes have different properties:
+
+```
+                  Sortable?   Distributed?    Predictable?    Size
+Auto-increment    yes         NO (central)    YES (bad)       8B
+UUIDv4            no          yes             no              16B
+UUIDv7 / ULID     yes         yes             no              16B
+Snowflake (64b)   yes         yes             partial         8B
+KSUID             yes         yes             no              20B
+```
+
+Three observations:
+
+- **Auto-increment** is fine for a single primary database. It is fatal for a sharded system, because every shard would have to coordinate to assign the next value. It also leaks volume — `/orders/1042` tells every visitor roughly how many orders the company has processed.
+- **UUIDv4** solves the distributed-generation problem but throws away locality. Random inserts fragment a B-tree's leaf pages, so writes get slower as the table grows.
+- **UUIDv7, ULID, Snowflake** are the modern default. Each packs a timestamp into the leading bits, so IDs sort roughly by creation time. Inserts touch the rightmost B-tree pages, indexes stay healthy, and any range scan by `id` is also a range scan by time.
+
+Snowflake specifically packs `(timestamp, worker_id, sequence)` into 64 bits. That fits in a normal `BIGINT` column and is the smallest sortable distributed ID you can get away with.
+
+The third decision is **composite or single-column**. Composite primary keys do real work in real systems. `PRIMARY KEY (tenant_id, resource_id)` accomplishes three things at once: it enforces uniqueness *within a tenant*, it lets "list everything for tenant X" be a single range scan, and it makes sharding by tenant the trivial fall-out of the schema. Use composite primary keys liberally when the natural unit of access is "everything belonging to one parent."
+
+The fourth, often forgotten, decision is **public versus internal**. The ID a user sees in their URL bar and the ID your database joins on do not have to be the same thing:
+
+- **Internal ID.** A Snowflake or ULID, used everywhere inside the system — foreign keys, joins, indexes.
+- **Public ID.** A short, opaque base62 string — `abc123xyz` — that appears in URLs and API responses.
+
+Map between them with a single unique index. The split costs you almost nothing and gives you three properties for free: you can change the internal representation later without breaking URLs, you stop leaking volume to anyone watching IDs increment, and you make scraping enumeration much harder. Which leads to the security note that any primary key design has to acknowledge.
+
+Predictable IDs are an enumeration risk. If your URL is `/orders/1042`, anyone can type `/orders/1043` and probe whether it exists. There are two fixes, and you should always do both:
+
+- **Authorize every read** against the requesting principal. This is the real fix.
+- **Use unguessable IDs** (ULID, UUIDv7) so that even if authorization has a bug, the attacker cannot iterate. This is the second line of defense.
+
+Authorization closes the door. Unguessable IDs mean the attacker cannot find the doorknob.
+
+Primary key design decides identity. It does not yet decide *where each row physically lives* in a distributed store. That is the next step, and it is the single most important decision in the whole loop.
+
+## Partition Key — Where Scalability Lives
+
+Pick a partition key wrong and no amount of caching, sharding tricks, or hardware will save the system. Pick it right and most scaling problems quietly do not happen. It is the highest-leverage decision in the article.
+
+The partition key determines three things at once:
+
+1. **Where each row lives.** The store hashes (or ranges) the partition key and uses the result to pick a node.
+2. **Which queries are single-partition** (fast) **and which are scatter-gather** (slow).
+3. **Where your hot spots will appear.** Skewed partition keys produce skewed load — always.
+
+The decision sits between two opposing forces:
+
+```
+                READ LOCALITY                       WRITE DISTRIBUTION
+                "I want my data
+                 close together"                    "I want load spread evenly"
+
+   coarse PK    ───────────────●─────────────       ●──────────────────────  fine PK
+   (e.g.        good range scans                    bad scans, no hotspots
+   user_id)     hot user → hotspot                  (e.g. (user_id, hour))
+```
+
+A coarse partition key — say, `country` — gives you nice locality (all rows for a country live together) but terrible distribution (200 countries, billions of rows; one partition has half your traffic). A fine partition key — say, `(user_id, hour_bucket)` — distributes writes beautifully but turns *"list this user's history"* into a fan-out across many partitions.
+
+The right answer is the partition key that satisfies your *most common* access pattern with a single-partition read while spreading load enough that no single partition becomes the bottleneck. There is rarely a clean win; usually there is a tradeoff to name.
+
+Five properties are worth checking against any candidate partition key:
+
+- **Cardinality.** Enough distinct values to spread across the cluster? `country` has ~200 → terrible. `user_id` has millions → great.
+- **Skew.** Is one value disproportionately large? Justin Bieber. The `support@company.com` user. The `null` tenant. The `today` date.
+- **Write distribution.** Will writes spread across nodes, or hammer one?
+- **Read locality.** Does the common query fit one partition?
+- **Cross-partition cost.** How many queries need to span partitions? Each one is a scatter-gather.
+
+When the obvious partition key has a hot spot you cannot live with, there is a small playbook:
+
+**Salt the key.** Append a hash bucket to the partition key. Before: `PK = celebrity_id` — all writes go to one node. After: `PK = (celebrity_id, bucket)` where `bucket = hash(post_id) % 16`. Writes spread across 16 partitions. The cost is that *reads must query all 16 buckets and merge*, so this only works when reads can tolerate the fan-out.
+
+**Bucket by time.** Add `hour_bucket` or `day_bucket` to the partition key for time-series-like entities. Two payoffs: each partition is bounded in size (it cannot grow forever), and load spreads across time. The cost is that *"give me the whole history"* has to scan many partitions.
+
+**Add a tenant dimension.** Multi-tenant systems should almost always lead with `tenant_id`. `(tenant_id, user_id)` distributes per-tenant load across many partitions, gives you natural per-tenant locality, and makes the authorization invariant — *every query filters by tenant* — a structural property of the key, not a runtime check.
+
+**Move load from read to write.** Sometimes the right fix is not at the partition layer at all. If "everyone reads the celebrity's feed" creates one hot read partition, *fan out on write*: push each new post into every follower's inbox at write time. The hot read becomes many cool writes. This is the trick that makes social feeds scale — and we will revisit it in the worked examples.
+
+A few production realities that the playbook hides:
+
+- **The `null` tenant is the most common hot key in SaaS.** If `tenant_id` is nullable, every unowned row collides in one partition. Either make it non-null or handle the null case explicitly.
+- **The `today` date is the most common hot key in any system that partitions by date.** All current writes go to one partition. Mitigate with a salt bucket, or sub-shard by hour, or do not partition on raw date.
+- **Region in the partition key has a second job.** `(region, tenant_id, ...)` is a residency mechanism, not just a sharding choice. EU rows physically live on EU nodes; cross-region foreign keys become a code smell.
+
+The staff-level move in an interview is this: **name the hot key before the interviewer asks.** Once you have proposed a partition key, immediately walk through who the largest tenant, the biggest user, the most popular channel will be and what the partition looks like under that load. If it falls over, propose a mitigation in the same breath.
+
+Partition key in hand, the row lives somewhere predictable. What we still owe a reader is *order*: within a partition, in what sequence do the rows come back?
+
+
+
 
 
 
