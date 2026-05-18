@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 560" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-red" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#dc2626"/>
+    </marker>
+    <style>
+      .title { fill: #0f172a; font-size: 21px; font-weight: 800; }
+      .subtitle { fill: #475569; font-size: 13px; }
+      .panel { fill: #0f172a; font-size: 16px; font-weight: 800; }
+      .label { fill: #0f172a; font-size: 13px; font-weight: 800; }
+      .small { fill: #64748b; font-size: 10.5px; }
+      .tiny { fill: #64748b; font-size: 9.5px; }
+    </style>
+  </defs>
+  <rect width="1040" height="560" rx="16" fill="#f8fafc"/>
+  <text x="520" y="34" text-anchor="middle" class="title">CPU-Bound Work Is The Enemy Of The Loop</text>
+  <text x="520" y="56" text-anchor="middle" class="subtitle">Single-threaded servers are excellent for I/O-bound workloads. Heavy CPU must be bounded, streamed, cached, or offloaded.</text>
+
+  <rect x="46" y="90" width="430" height="384" rx="12" fill="#fef2f2" stroke="#fca5a5" stroke-width="2"/>
+  <text x="261" y="122" text-anchor="middle" class="panel">Bad Path: CPU Work In The Event Loop</text>
+  <rect x="84" y="174" width="122" height="58" rx="9" fill="#fee2e2" stroke="#ef4444"/>
+  <text x="145" y="198" text-anchor="middle" class="label">Request A</text>
+  <text x="145" y="217" text-anchor="middle" class="small">large JSON parse</text>
+  <rect x="278" y="154" width="142" height="98" rx="10" fill="#ffffff" stroke="#dc2626" stroke-width="2"/>
+  <text x="349" y="184" text-anchor="middle" class="label">Event Loop</text>
+  <text x="349" y="207" text-anchor="middle" class="small">busy for 800 ms</text>
+  <text x="349" y="228" text-anchor="middle" class="small">no other callbacks run</text>
+  <line x1="206" y1="203" x2="278" y2="203" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arrow-red)"/>
+  <rect x="84" y="310" width="336" height="62" rx="9" fill="#fff1f2" stroke="#f87171"/>
+  <text x="252" y="334" text-anchor="middle" class="label">Observable Symptoms</text>
+  <text x="252" y="354" text-anchor="middle" class="small">latency spike, timeouts, missed heartbeats, low CPU parallelism</text>
+  <path d="M349 252 C344 285, 312 296, 252 310" fill="none" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrow-red)"/>
+
+  <rect x="564" y="90" width="430" height="384" rx="12" fill="#f0fdf4" stroke="#86efac" stroke-width="2"/>
+  <text x="779" y="122" text-anchor="middle" class="panel">Good Path: Offload Or Slice The Work</text>
+  <rect x="604" y="174" width="124" height="58" rx="9" fill="#dcfce7" stroke="#22c55e"/>
+  <text x="666" y="198" text-anchor="middle" class="label">Request A</text>
+  <text x="666" y="217" text-anchor="middle" class="small">needs CPU job</text>
+  <rect x="790" y="154" width="142" height="98" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="2"/>
+  <text x="861" y="184" text-anchor="middle" class="label">Event Loop</text>
+  <text x="861" y="207" text-anchor="middle" class="small">enqueue job</text>
+  <text x="861" y="228" text-anchor="middle" class="small">serve other sockets</text>
+  <line x1="728" y1="203" x2="790" y2="203" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <rect x="646" y="300" width="266" height="74" rx="10" fill="#fdf4ff" stroke="#d946ef" stroke-width="1.5"/>
+  <text x="779" y="326" text-anchor="middle" class="label">Worker Pool / Separate Service</text>
+  <text x="779" y="348" text-anchor="middle" class="small">hashing, image resize, ML inference, compression</text>
+  <text x="779" y="366" text-anchor="middle" class="tiny">bounded queue, timeout, cancellation</text>
+  <path d="M861 252 C846 278, 822 286, 794 300" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M756 300 C734 278, 720 254, 700 232" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+  <text x="720" y="273" class="tiny">completion event</text>
+
+  <rect x="146" y="500" width="748" height="34" rx="8" fill="#e2e8f0" stroke="#cbd5e1"/>
+  <text x="520" y="522" text-anchor="middle" fill="#334155" font-size="12" font-weight="700">Rule of thumb: never run unbounded CPU, blocking file I/O, sync DNS, or huge serialization on the event-loop thread.</text>
+</svg>

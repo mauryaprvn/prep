@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 620" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      .title { fill: #0f172a; font-size: 21px; font-weight: 800; }
+      .subtitle { fill: #475569; font-size: 13px; }
+      .label { fill: #0f172a; font-size: 13px; font-weight: 800; }
+      .small { fill: #64748b; font-size: 10.5px; }
+      .tiny { fill: #64748b; font-size: 9.5px; }
+    </style>
+  </defs>
+
+  <rect width="1080" height="620" rx="16" fill="#f8fafc"/>
+  <text x="540" y="34" text-anchor="middle" class="title">Scaling The Pattern Beyond One CPU Core</text>
+  <text x="540" y="56" text-anchor="middle" class="subtitle">Production systems often run many single-threaded workers. Each worker stays simple; the fleet handles parallelism.</text>
+
+  <rect x="50" y="126" width="138" height="70" rx="10" fill="#ecfeff" stroke="#06b6d4" stroke-width="1.5"/>
+  <text x="119" y="154" text-anchor="middle" class="label">Clients</text>
+  <text x="119" y="175" text-anchor="middle" class="small">many connections</text>
+
+  <rect x="266" y="118" width="160" height="86" rx="10" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.5"/>
+  <text x="346" y="146" text-anchor="middle" class="label">Load Balancer</text>
+  <text x="346" y="168" text-anchor="middle" class="small">L4/L7 routing</text>
+  <text x="346" y="188" text-anchor="middle" class="tiny">or SO_REUSEPORT</text>
+
+  <line x1="188" y1="161" x2="266" y2="161" stroke="#334155" stroke-width="1.7" marker-end="url(#arrow)"/>
+
+  <rect x="508" y="86" width="180" height="92" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+  <text x="598" y="114" text-anchor="middle" class="label">Worker Process 1</text>
+  <text x="598" y="136" text-anchor="middle" class="small">one event loop</text>
+  <text x="598" y="156" text-anchor="middle" class="tiny">core 0 affinity optional</text>
+
+  <rect x="508" y="222" width="180" height="92" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+  <text x="598" y="250" text-anchor="middle" class="label">Worker Process 2</text>
+  <text x="598" y="272" text-anchor="middle" class="small">one event loop</text>
+  <text x="598" y="292" text-anchor="middle" class="tiny">separate heap</text>
+
+  <rect x="508" y="358" width="180" height="92" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+  <text x="598" y="386" text-anchor="middle" class="label">Worker Process N</text>
+  <text x="598" y="408" text-anchor="middle" class="small">one event loop</text>
+  <text x="598" y="428" text-anchor="middle" class="tiny">horizontal replica</text>
+
+  <path d="M426 154 C458 138, 478 126, 508 122" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M426 166 C460 204, 478 246, 508 260" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M426 176 C460 278, 474 390, 508 400" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="812" y="128" width="180" height="86" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="902" y="156" text-anchor="middle" class="label">Shared State</text>
+  <text x="902" y="178" text-anchor="middle" class="small">DB, cache, queues</text>
+  <text x="902" y="197" text-anchor="middle" class="tiny">source of truth outside worker</text>
+
+  <rect x="812" y="280" width="180" height="86" rx="10" fill="#fff7ed" stroke="#fb923c" stroke-width="1.5"/>
+  <text x="902" y="308" text-anchor="middle" class="label">Coordination</text>
+  <text x="902" y="330" text-anchor="middle" class="small">leases, pub/sub, routing</text>
+  <text x="902" y="349" text-anchor="middle" class="tiny">only when needed</text>
+
+  <path d="M688 132 C738 132, 768 156, 812 162" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M688 268 C744 262, 768 184, 812 176" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M688 404 C754 382, 770 342, 812 326" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="130" y="504" width="820" height="52" rx="9" fill="#e2e8f0" stroke="#cbd5e1"/>
+  <text x="540" y="526" text-anchor="middle" fill="#334155" font-size="12" font-weight="700">Staff tradeoff: many workers recover CPU parallelism, but local memory is no longer globally consistent.</text>
+  <text x="540" y="546" text-anchor="middle" fill="#64748b" font-size="10.5">Use sticky sessions only when useful; otherwise put shared correctness in external systems.</text>
+</svg>

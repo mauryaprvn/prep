@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 560" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <style>
+      .title { fill: #0f172a; font-size: 21px; font-weight: 800; }
+      .subtitle { fill: #475569; font-size: 13px; }
+      .row { fill: #334155; font-size: 12px; font-weight: 700; }
+      .small { fill: #475569; font-size: 10.5px; }
+      .tiny { fill: #64748b; font-size: 9.5px; }
+    </style>
+  </defs>
+  <rect width="1080" height="560" rx="16" fill="#f8fafc"/>
+  <text x="540" y="34" text-anchor="middle" class="title">Readiness Timeline: One Thread, Many Outstanding Waits</text>
+  <text x="540" y="56" text-anchor="middle" class="subtitle">The event loop is busy only during short CPU slices. Waiting happens in the kernel, network, DB, cache, or worker pool.</text>
+
+  <line x1="166" y1="104" x2="1010" y2="104" stroke="#94a3b8"/>
+  <text x="166" y="88" class="tiny">t0</text>
+  <text x="330" y="88" class="tiny">t1</text>
+  <text x="494" y="88" class="tiny">t2</text>
+  <text x="658" y="88" class="tiny">t3</text>
+  <text x="822" y="88" class="tiny">t4</text>
+  <text x="986" y="88" class="tiny">t5</text>
+
+  <text x="54" y="145" class="row">Event loop CPU</text>
+  <rect x="166" y="122" width="92" height="34" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="212" y="143" text-anchor="middle" class="small">accept A</text>
+  <rect x="288" y="122" width="108" height="34" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="342" y="143" text-anchor="middle" class="small">read A, DB call</text>
+  <rect x="430" y="122" width="88" height="34" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="474" y="143" text-anchor="middle" class="small">serve B</text>
+  <rect x="548" y="122" width="92" height="34" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="594" y="143" text-anchor="middle" class="small">serve C</text>
+  <rect x="690" y="122" width="124" height="34" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="752" y="143" text-anchor="middle" class="small">DB done, write A</text>
+  <rect x="850" y="122" width="96" height="34" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="898" y="143" text-anchor="middle" class="small">flush B</text>
+
+  <text x="54" y="217" class="row">Connection A</text>
+  <rect x="166" y="194" width="92" height="34" rx="6" fill="#ecfeff" stroke="#06b6d4"/>
+  <text x="212" y="215" text-anchor="middle" class="small">accepted</text>
+  <rect x="288" y="194" width="108" height="34" rx="6" fill="#ecfeff" stroke="#06b6d4"/>
+  <text x="342" y="215" text-anchor="middle" class="small">read request</text>
+  <rect x="396" y="194" width="294" height="34" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="5,4"/>
+  <text x="543" y="215" text-anchor="middle" class="small">waiting on DB, no thread held</text>
+  <rect x="690" y="194" width="124" height="34" rx="6" fill="#dcfce7" stroke="#22c55e"/>
+  <text x="752" y="215" text-anchor="middle" class="small">write response</text>
+
+  <text x="54" y="289" class="row">Connection B</text>
+  <rect x="430" y="266" width="88" height="34" rx="6" fill="#fef3c7" stroke="#f59e0b"/>
+  <text x="474" y="287" text-anchor="middle" class="small">read B</text>
+  <rect x="850" y="266" width="96" height="34" rx="6" fill="#dcfce7" stroke="#22c55e"/>
+  <text x="898" y="287" text-anchor="middle" class="small">write B</text>
+
+  <text x="54" y="361" class="row">Connection C</text>
+  <rect x="548" y="338" width="92" height="34" rx="6" fill="#fef3c7" stroke="#f59e0b"/>
+  <text x="594" y="359" text-anchor="middle" class="small">read C</text>
+
+  <text x="54" y="433" class="row">DB / cache</text>
+  <rect x="396" y="410" width="294" height="34" rx="6" fill="#fdf4ff" stroke="#d946ef"/>
+  <text x="543" y="431" text-anchor="middle" class="small">remote service works while event loop handles B and C</text>
+
+  <rect x="114" y="482" width="852" height="42" rx="8" fill="#e2e8f0" stroke="#cbd5e1"/>
+  <text x="540" y="507" text-anchor="middle" fill="#334155" font-size="12" font-weight="700">Interview phrasing: single-threaded servers hide waiting by converting call stacks into resumable connection state.</text>
+</svg>
