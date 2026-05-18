@@ -1061,6 +1061,234 @@ The eight worked examples cover most of the access shapes you will see: a point 
 
 The remaining material in this article is the toolkit you carry into the design itself — a small set of decision trees for the choices that come up over and over, and a final cheat sheet that compresses the whole loop into something memorable.
 
+## Decision Trees For The Choices That Come Up Every Time
+
+Every design produces a handful of choices that look hard but answer to short trees. Once these are internalized, you stop deliberating and start *picking*. That speed is what frees attention for the parts of the design that actually need thinking.
+
+**SQL or NoSQL?**
+
+```
+Multi-row transactions or complex constraints required?
+├── Yes → SQL.
+└── No → Do queries fit one entity by key, with predictable shape?
+        ├── Yes → KV / wide-column / document (NoSQL).
+        └── No  → Are queries ad-hoc / analytical?
+                  ├── Yes → SQL or a warehouse.
+                  └── No  → You probably need both.
+```
+
+**Key-value or wide-column?**
+
+```
+Need range scans inside a partition (timeline, messages, time-series)?
+├── Yes → Wide-column.
+└── No  → Pure point lookups?
+         ├── Yes → KV.
+         └── No  → Wide-column (more flexible).
+```
+
+**Cache or materialized view?**
+
+```
+Result computed from many sources / heavy join?
+├── Yes → Materialized view (durable, projection-backed).
+└── No  → Hot point read with tolerable staleness?
+         ├── Yes → Cache.
+         └── No  → Just hit the database; you do not need either yet.
+```
+
+**Search index or database index?**
+
+```
+Query is "find rows matching ranked criteria, ordered by relevance"?
+├── Yes → Search engine (inverted index).
+└── No  → Database index.
+
+Full-text, fuzzy match, faceting, or scoring?
+├── Yes → Search engine.
+└── No  → Database index.
+```
+
+**Event log or mutable table?**
+
+```
+Need history, replay, audit, or multiple downstream projections?
+├── Yes → Event log as source of truth; mutable tables are projections.
+└── No  → Mutable table is fine.
+
+Is the entity inherently a stream of facts (orders, payments, audits)?
+├── Yes → Event log + projection.
+└── No  → Mutable table.
+```
+
+**Object store or database blob?**
+
+```
+Blob > ~100 KB? Accessed via HTTP/CDN? Write-once-read-many?
+├── Yes → Object store; DB holds the pointer.
+└── No  → Inline in DB is OK.
+```
+
+**Normalize or denormalize?**
+
+```
+Read pattern dominates and the join is on the hot path?
+├── Yes → Denormalize. Plan invalidation and repair.
+└── No  → Updates frequent or invariants matter? Normalize.
+```
+
+These trees are not exhaustive; they are the ones whose answers come up most often. Each one is a place where a thirty-second decision saves an hour of debate.
+
+## What An Interviewer Is Actually Listening For
+
+Once a design is on the whiteboard, the questions that come back are remarkably predictable. They are not testing knowledge of any specific database — they are testing whether you understand the design well enough to *defend it*. A short catalog, with the kind of two-sentence answer that signals you have done this work before.
+
+- **What is the first hot key in this system?** Almost always: a celebrity user, a flagship product, a popular channel, the `today` time bucket, or `tenant_id = null`. Naming it first is the move.
+- **Which of your queries becomes cross-partition at scale?** Find one. Acknowledge the scatter-gather cost. Decide whether to live with it or denormalize.
+- **What does each index cost you on writes?** Every write to the base table writes to every index. With four GSIs, every write does five IOs. Quantify it.
+- **What happens if the cache has stale permission data?** Authorization should not be cached, or must be invalidated on revoke. Best: re-check at the source of truth for every privileged action.
+- **How do you migrate this schema online?** Add new column → backfill → dual-write → switch reads → drop old. Each step reversible.
+- **After denormalization, what is the source of truth?** One place — usually the normalized table or the event log. The denormalized copy is read-only-from-the-app and rebuilt from the source.
+- **How do you repair a failed projection?** Re-consume the event log from a checkpoint, or rebuild from a base table snapshot. The projection must be idempotent.
+- **What must be strongly consistent here, exactly?** Name the invariant: *"no two payments share an idem_key,"* *"balance never goes negative,"* *"seat assigned to ≤ 1 buyer."*
+- **What if your event consumer is down for 30 minutes?** Lag accumulates. SLO defines acceptable lag. Consumer catches up; projections lag the source of truth but recover.
+- **What if you need to add a region tomorrow?** Region must be in the key path. Otherwise: massive resharding.
+- **How do you handle a tenant doing 100× normal traffic?** Per-tenant quota; tenant-prefixed partition key localizes blast radius; optionally dedicate capacity.
+- **What is the cardinality of your partition key?** Should be high — millions or more. If it is under a thousand, redesign.
+- **What is your write amplification?** Quantify it. *"Each tweet causes 1 write to `tweets`, fan-out to ~500 followers' timelines, 1 search doc, 1 event log entry = ~503 writes."*
+- **What happens if Redis is wiped?** Cold start: database sees full load. Plan capacity, or warm the cache from a snapshot.
+- **How do you delete a user under GDPR?** Hard-delete in OLTP; tombstone or crypto-shred in the event log; cascade to search index, cache, projections, warehouse, backups within the retention SLA.
+- **What is your repair job for stale denormalized fields?** Periodic reconciliation: scan source, compare with projection, fix mismatches. Or full rebuild from the event log.
+- **How does this design handle a 10× traffic spike?** Identify which component breaks first. Often the hot partition, then the cache, then the projection consumer. Each needs an answer.
+- **What is the failure mode if your event log is unavailable?** Writes to the source of truth may still succeed, but projections diverge. Define whether writes block or proceed. Either is valid — name which.
+- **Why is this not a transaction across services?** Distributed transactions are operationally expensive. Sagas plus idempotency plus compensating actions are the norm. Name the saga steps.
+- **What is the consistency model your users actually experience?** Read-your-writes for own actions, eventual for others' actions, strong only for invariants like money. Be specific.
+
+Notice the through-line: every question is asking the same thing, in different costume. *Do you understand what you just designed, or did you copy a pattern?* The answer is always to **name the invariant, name the mechanism, name the failure mode** — in that order, in two sentences.
+
+## Rapid-Fire Drills
+
+Twenty common modeling problems, in their most compressed form. Each is a sketch, not a full design — enough to fix the pattern in mind. Use them as flash cards.
+
+1. **Pastebin.** `pastes(paste_id PK, content_s3_key, created_at, expires_at, owner_id NULL)`. View counter via sharded `paste_views(paste_id, shard_id, count)`. `paste_id = base62(snowflake)`; partition by hash. DB TTL on `expires_at`.
+
+2. **Geo-nearby restaurants.** `restaurants(restaurant_id PK, name, geohash, lat, lng, ...)` with an index on `geohash` (or S2 cell). Search by geohash prefix.
+
+3. **Inbox / DM.** `messages(PK = conversation_id, SK = (ts, message_id))` with `conversation_id = sorted_concat(user_a, user_b)`. `user_conversations(PK = user_id, SK = last_ts DESC)` for the inbox view.
+
+4. **News-feed reader (RSS).** `subscriptions(user_id PK, feed_id SK)`. `feed_items(feed_id PK, published_at DESC SK)`. `read_state(user_id, item_id, read_at)`. No fan-out; merge on read because N is small.
+
+5. **E-commerce cart.** `carts(user_id PK, item_id SK, qty, added_at)` with TTL. Strong consistency on quantity via CAS on a `version` column.
+
+6. **Hotel booking.** `room_inventory(hotel_id, date, room_type, count)` with transactional decrement. `reservations(reservation_id PK, hotel_id, room_type, check_in, check_out, user_id)`.
+
+7. **IoT sensor metrics.** Wide-column `metrics(PK = (sensor_id, day_bucket), SK = ts, value)`. Roll-ups to `metrics_hourly` and `metrics_daily`. TTL raw at 30 days.
+
+8. **Notification system.** `notifications(notif_id PK, user_id, type, payload, status, scheduled_at)`. `notif_dedupe(user_id, dedupe_key)` UNIQUE. `user_notif_index(user_id PK, scheduled_at DESC SK)`.
+
+9. **Comment threads.** `comments(post_id PK, comment_id SK)` for top-level. Materialized path for subtree queries; `parent_id` for adjacency. Pick encoding by dominant read.
+
+10. **Stock ticker.** Live in Redis `quote:{symbol}`. Historical wide-column `ohlc(PK = (symbol, granularity), SK = ts)`. Strong on exchange writes; eventual for charts.
+
+11. **MFA token store.** `mfa(user_id PK, factor_type SK, secret_encrypted, status, created_at)`. Encrypted at rest with per-tenant keys. Audit table on every read and write.
+
+12. **URL crawler queue.** `urls(url_hash PK, status, last_crawled_at, next_due_at)` with `url_hash = sha256(url)`. Index on `next_due_at`. Per-host rate limit via Redis.
+
+13. **Multiplayer match state.** Live state in Redis `match:{match_id}`. Summary `matches(match_id PK, players[], outcome, started_at, ended_at)` to durable store on completion. Tick log to event stream for replays.
+
+14. **Subscription billing.** `subscriptions(sub_id PK, customer_id, plan_id, status, current_period_end)`. `invoices(invoice_id PK, customer_id, period_start, period_end, amount, status)` with `UNIQUE(customer_id, period_start)`. Ledger pattern for the money entries.
+
+15. **Feature flags.** `flags(tenant_id, flag_name) PK, default, rules JSON`. `flag_overrides(tenant_id, user_id, flag_name) PK, value`. Cache key includes a `rev` so config changes invalidate cleanly.
+
+16. **Photo album sharing.** `albums(album_id PK, owner_id, ...)`, `photos(album_id PK, photo_id SK, s3_key)`, `album_shares(album_id, principal_id, role)`. Bytes in S3, thumbnails as separate keys. Authorize every access.
+
+17. **Job scheduler (cron at scale).** `jobs(job_id PK, owner_id, schedule, payload, next_run_at)`. Hot dispatch table: `job_runs_due(PK = minute_bucket, SK = job_id)` so the scheduler scans one bucket per minute.
+
+18. **Audit log.** Append-only `audit(PK = (tenant_id, day_bucket), SK = (ts, audit_id))`. GSIs on `actor_id` and `resource_id` for *"who touched X?"*. Long retention; cold-tier after 90 days.
+
+19. **Search history.** `search_history(user_id PK, query_hash SK, last_searched_at)`. Upsert on each search. List by `last_searched_at DESC`. Small Redis zset per user works too.
+
+20. **Distributed lock service.** Logical KV `lock:{resource} → {owner, lease_until}`. Acquire via CAS (set if not exists). Heartbeat to extend the lease. **Fencing token** returned with each acquisition so out-of-order writes from a previously-expired holder are rejected.
+
+Each of these collapses to a single sentence in an interview, and the sentence is always the same shape: *"PK is X, SK is Y, partition by Z, index on W for pattern P, hot key is V, consistency is C."* Practice them until that sentence falls out automatically.
+
+## The Cheat Sheet
+
+The full loop, compressed to the page you carry into the interview:
+
+```
+THE LOOP
+  entities → access patterns → invariants → R/W class → SoT
+  → PK → indexes → partition → sort → hot keys → denorm
+  → cache → consistency → retention/migration
+
+KEYS
+  Internal: ULID/Snowflake (sortable, distributed)
+  Public:   short opaque ID, mapped via unique index
+  Composite: (tenant_id, resource_id) almost always
+  Partition: high cardinality, no skew, locality for hot reads
+
+STORAGE BY SHAPE
+  Point R/W by key, simple shapes              → KV
+  Append + range inside partition              → Wide-column
+  Multi-row txn / constraints / joins          → SQL
+  Per-entity flexible nested doc               → Document
+  Full-text + facets + ranking                 → Search (projection!)
+  Many-hop traversal                           → Graph
+  Large blobs                                  → Object store (DB holds pointer)
+  Ephemeral, sub-ms                            → Cache (NOT truth)
+  Replayable propagation, audit                → Event log
+
+CACHE — answer all 6
+  what / who writes / who invalidates / staleness / miss / down
+
+CONSISTENCY — pick per pattern
+  Strong:    money, uniqueness, reservations, revokes
+  RYW:       your own actions
+  Eventual:  others' actions, search, feeds
+  Approx:    counters, trending, leaderboards
+
+HOT KEY PLAYBOOK
+  Identify (celebrity, today, null, top-100)
+  Mitigate: salt the key, sub-shard, time-bucket,
+            fan-out on write vs read, dedicated capacity,
+            CDN/edge cache, per-tenant quota
+
+DENORM RULES
+  Read pattern dominates? + staleness tolerable? → denorm
+  Always: 1 source of truth + repair job + invalidation path
+
+EVERY HOT TABLE NEEDS
+  partition key with good cardinality, no skew
+  sort key with tie-breaker
+  index per access pattern, no more
+  TTL or retention plan
+  online migration plan
+
+THINGS YOU MUST NAME OUT LOUD
+  source of truth per fact
+  primary key + reasoning
+  partition key + cardinality
+  hot key + mitigation
+  cache key + TTL + invalidation
+  one invariant + how it's enforced
+  one failure mode + degradation path
+  one migration path
+```
+
+## The Thing The Interviewer Is Actually Grading
+
+One final piece of judgment to leave with.
+
+The interviewer is not grading your knowledge of databases. They have read the same blog posts you have, and the brand names that sound impressive on a whiteboard impress no one with five years of experience watching candidates choose Cassandra for problems Postgres solves in twenty lines.
+
+What they are grading is whether you can **reason about a system you have never seen before** by starting from access patterns, naming invariants, and making tradeoffs explicit. Every follow-up question is the same question wearing different clothes: *do you understand what you just designed, or did you copy a pattern?*
+
+Memorize the loop, not the answers. The loop runs the same way on a URL shortener, a chat app, a payment processor, a ticketing system, and the thing your interviewer just invented on the spot. Walk it slowly. Name the source of truth. Name the partition key. Name the hot key before they ask. Name the consistency level per pattern. Name the failure mode and the recovery path.
+
+The article ends here, but the discipline does not. The next system you design is the practice.
+
+
 
 
 
