@@ -1957,3 +1957,343 @@ The compressed rule:
 > Signature first. Claims second. Purpose always.
 
 A signature without a claim check is integrity for the wrong content. A claim check without a signature is trust without verification. A purpose check ties the validated, verified token to a *specific intended use*. All three matter. That last one — *purpose* — is where the next beat reanchors the entire arc back to the Beat 1 frame.
+
+## A JWT Signature Is Not Identity By Itself
+
+Time to come back to the very first beat of this document. *"Here is the bank's public key"* — remember? Hand someone a public key, and they've learned almost nothing. They certainly haven't learned that the key belongs to the bank.
+
+The same thing is true of JWTs, and almost every catastrophic JWT misuse is some flavor of forgetting it.
+
+A JWT signature check proves a narrow, mechanical fact:
+
+> The token bytes were signed by the private key matching this public key, and the header and payload were not altered after signing.
+
+That gives you integrity. It gives you proof that *someone holding the private key for this public key* produced the token. It does **not**, by itself, give you any reason to *trust* the token.
+
+The reason this is dangerous in practice is that JWTs come with a small built-in mechanism for telling you *which public key signed them*. The header carries a `kid` ("key id") and sometimes more aggressive hints like `jku` (a URL to a JWKS) or `x5u` (a URL to certificates) or even an embedded certificate. If a verifier blindly follows those hints — fetches a key from wherever the token says, then uses it to verify the signature — the attacker wins immediately:
+
+```text
+1. Attacker generates a new key pair.
+2. Attacker mints a token signed with their new private key.
+3. Attacker sets `jku` in the token header to a JWKS the attacker controls.
+4. Verifier fetches the attacker's JWKS.
+5. Verifier verifies the signature with the attacker's public key.
+6. Signature is valid. Token is "authentic."
+```
+
+The token's signature is mathematically perfect. The verifier has *learned only* that the attacker controls the matching private key — which we already knew. The token has not become trustworthy.
+
+This is the bank-key trap, in JWT clothing.
+
+The correct trust direction is the opposite of "trust the token's hints":
+
+```text
+1. The verifier has a *configured* trusted issuer
+   (configuration, not something in the token).
+2. The verifier knows that issuer's trusted *discovery metadata*
+   or pinned JWKS URI (configuration).
+3. The verifier fetches the public key set from that trusted source.
+4. The token's `kid` *selects* a key from that *trusted* key set.
+5. The signature verifies against that key.
+6. The token's claims are checked: iss matches the configured issuer,
+   aud names this API, exp/nbf are in range, purpose fits.
+```
+
+Notice where trust *originates*: in *configuration*, not in the token. The token is allowed to point at a `kid` *within* a key set the verifier already trusts. It is not allowed to redirect the verifier to a different key set entirely.
+
+So the wrong question to ask of a JWT is:
+
+```text
+Does some public key verify this token?
+```
+
+The right question is:
+
+```text
+Does a public key that *this verifier trusts for this issuer* verify this token,
+and do the claims say the token was meant for *this* use?
+```
+
+This is the same lesson as certificates, restated for application tokens. A certificate chain binds a public key to a DNS name through a chain of pre-trusted CAs. JWT issuer configuration binds a public-key set to a token issuer through the verifier's pre-configured trust. The signature then proves *integrity* under that trusted key.
+
+Staff-level one-liner:
+
+> Signature verification gives integrity and proof of key possession. Issuer configuration gives identity binding. Claim validation gives purpose. All three are required, none of them substitutes for any other.
+
+That separation maps cleanly back onto the Beat 1 frame:
+
+- **Crypto proof** → the signature verifies.
+- **Trust binding** → the key came from a trusted source for a configured issuer.
+- **Policy decision** → the claims say this token is meant for this use, and the verifier's policy accepts it.
+
+Get any one of those wrong and the verification is theater.
+
+## JWKS Is Key Discovery, Not Trust Discovery
+
+The standard way for an issuer to publish its public verification keys is a **JSON Web Key Set** — a JSON document containing one or more keys, each with a `kid`. A typical OIDC issuer serves it at a well-known URL:
+
+```text
+https://idp.example.com/.well-known/jwks.json
+```
+
+A representative JWKS, simplified:
+
+```json
+{
+  "keys": [
+    { "kid": "2026-05-key-a", "kty": "RSA", "alg": "RS256", "use": "sig", "n": "...", "e": "AQAB" },
+    { "kid": "2026-04-key-z", "kty": "RSA", "alg": "RS256", "use": "sig", "n": "...", "e": "AQAB" }
+  ]
+}
+```
+
+The verifier reads the token's `kid`, finds the key with that id in the JWKS, and uses that key to verify the signature. Clean and standard.
+
+But — and this is the previous beat's lesson, sharpened — the verifier's trust path has to be:
+
+```text
+trusted issuer  (configured)
+  ->  trusted discovery metadata for that issuer  (configured)
+  ->  JWKS URI listed in that metadata
+  ->  fetch the JWKS over HTTPS
+  ->  pick the key matching the token's kid
+```
+
+Trust enters at the *first* line. Not from the token. Not from `jku`. Not from an embedded certificate.
+
+The headers that are genuinely dangerous if accepted without strict allowlisting:
+
+| Header | What it suggests | Why it's dangerous |
+| --- | --- | --- |
+| `jku` | A URL to fetch the JWKS from. | If the verifier follows it, the attacker chooses the key set. |
+| `x5u` | A URL to fetch an X.509 cert from. | Same problem — attacker-controlled trust material. |
+| `x5c` | An embedded X.509 certificate chain. | Same problem at the inline level. |
+| `kid` pointing into an unknown key set | The `kid` could be matched across *all* known issuers if the verifier is sloppy. | The token might verify under a *different* issuer's key. |
+| Token-provided issuer discovery from an unknown `iss` | Following `iss` blindly to discover an unknown issuer's keys. | Same trap: the verifier walks itself into the attacker's trust island. |
+
+The safe posture is: **the verifier knows up front which issuers it trusts, and for each one, where its keys come from. The token may select *which* key from *that* trusted set, and nothing more.**
+
+JWKS answers a narrow question:
+
+```text
+Which public key is this trusted issuer currently publishing for verification?
+```
+
+It does *not* answer:
+
+```text
+Should I trust this issuer in the first place?
+```
+
+That second question is configuration. It belongs in deployment, in the IaC, in the secret store, in the platform settings — not in the token.
+
+## JWKS Rotation Is A Choreography
+
+Issuers rotate signing keys for the same reasons everyone rotates everything: keys age, sometimes leak, and routine rotation is the only way to make emergency rotation tolerable. Because JWTs are verified by parties the issuer does not directly control, rotation can't be instant — there's a *dance* between issuer and verifiers that has to be done in the right order.
+
+The safe routine-rotation sequence:
+
+```text
+1. Issuer publishes the new public key in JWKS,
+   alongside the old key.
+2. Wait long enough for verifiers' JWKS caches to refresh
+   so they see both keys.
+3. Issuer starts signing new tokens with the new private key.
+4. Issuer continues to keep the old public key in JWKS
+   until the longest-lived token signed with the old key has expired.
+5. Issuer removes the old public key from JWKS.
+```
+
+Every step matters because every step has a corresponding failure mode if you skip or reorder it.
+
+| Failure | Cause |
+| --- | --- |
+| New tokens are rejected by verifiers | New private key used before the new public key has propagated to verifiers. |
+| Still-valid old tokens are suddenly rejected | Old public key removed from JWKS before the last old token expired. |
+| Verifiers miss the rotation entirely | Verifier JWKS cache TTL is longer than the rotation interval. |
+| Verifiers hammer the JWKS endpoint | Verifier JWKS cache TTL is too short; an issuer outage cascades. |
+| Wrong key gets selected | A new key reuses a previously-used `kid`. |
+| Compromise window is too wide | "Normal" rotation overlap is too long to use during incident response. |
+
+That last one is why issuers and verifiers should treat **emergency rotation** as a separate procedure from routine rotation, with its own playbook:
+
+| Routine rotation | Emergency rotation |
+| --- | --- |
+| Long, well-tested overlap. | Immediate cessation of signing with the compromised key. |
+| Tokens signed under the old key continue to be honored until their natural expiry. | Tokens signed under the compromised key are actively *rejected*, not just allowed to age out. |
+| Cache TTLs are respected. | Cache invalidation is forced if possible. |
+| No user-visible impact. | Sessions may be forced to refresh; refresh tokens may be revoked. |
+| Quarterly cadence. | Triggered by an event, with a runbook. |
+
+A verifier's JWKS caching strategy is itself a design decision. Too long, and rotations don't propagate. Too short, and a JWKS endpoint hiccup means every verifier in the world starts failing. The standard pattern is a moderately long TTL (minutes to tens of minutes) with a fast-refresh-on-unknown-`kid` behavior: if the verifier sees a `kid` it doesn't recognize, it refetches the JWKS *once*, even if the cache hasn't expired yet, and only then decides whether the key is unknown.
+
+The staff question for any JWT design:
+
+> If the issuer's signing key were known to be compromised right now, how fast can every verifier in the system stop honoring tokens signed with it — and what's the runbook?
+
+If the answer is "the cache TTL plus the max token lifetime, and there's no runbook," the system has a rotation gap.
+
+## ID Tokens, Access Tokens, And Refresh Tokens Are Different
+
+OAuth and OIDC define several token types that look superficially similar — they're often all JWTs, they often come from the same issuer, they often arrive in the same flow — but they have very different intended audiences and very different risk profiles. Confusing them is a recurring source of bugs.
+
+**ID token.** A login result. The OIDC identity provider authenticated a subject; the ID token tells the *client application* who that subject is and how the authentication happened. The audience is the **client**.
+
+**Access token.** A capability to call a resource server / API. The OAuth authorization server says "this client has been granted these scopes to call this API on behalf of this user (or itself)." The audience is the **resource server**.
+
+**Refresh token.** A long-lived credential the client holds to obtain *new* access tokens (and sometimes new ID tokens) without re-prompting the user. The audience is the **authorization server**.
+
+Side by side:
+
+| Token | Audience | Lifetime | Common risk | Validation rule |
+| --- | --- | --- | --- | --- |
+| **ID token** | The client app (relying party) | Short | Used as if it were an API token by mistake. | Validate as a login result. Map `(iss, sub)` to a local account. Do *not* present to APIs. |
+| **Access token** | The resource server (API) | Short | Bearer replay; audience confusion across APIs. | Validate `iss`, `aud`, `exp`, scopes, purpose, signature, optional sender constraint. |
+| **Refresh token** | The authorization server | Long | Long-lived account access if leaked. | Treat as a high-value secret. Protect strongly. Rotate on use where possible. |
+
+The most common misuse pattern:
+
+> Using the ID token as the access token for APIs.
+
+This works often enough to lull developers into thinking it's fine. The ID token verifies. The API library is happy. But the ID token was minted *for the client*, not for the API. Its `aud` claim names the client. If the API isn't checking `aud`, it accepts the ID token. If the API *is* checking `aud`, the ID token is rightly rejected — which then prompts developers to disable `aud` checking, which then blows up audience separation everywhere.
+
+The discipline:
+
+- **Treat ID tokens as login results only.** Use them to derive `(iss, sub)` and create a local session or to make a "yes, this user is authenticated" decision. They are not API credentials.
+- **Treat access tokens as API credentials only.** They are scoped, audience-bound, and short-lived. They go to the resource server identified in `aud`.
+- **Treat refresh tokens as long-lived account-level secrets.** Store them with the strongest available protection. Rotate them where the platform supports it. Bind them to a sender (DPoP, mTLS) where the threat model justifies it.
+
+The better design question — for any token in any flow — is not "is this a JWT?" but:
+
+> Which kind of token is this, who is the intended consumer, where is it stored, how is it validated, and how does it die?
+
+Answer those five for each token in a flow and the validation pipeline almost writes itself.
+
+## Access Tokens Are Not Always JWTs
+
+One thing that's easy to assume — and useful to unlearn — is that "OAuth access token" means "JWT." It does not. OAuth as a specification is agnostic about token format. An access token can be:
+
+**Opaque.** A high-entropy random string with no internal structure. The resource server has no way to verify it locally; it has to call an **introspection endpoint** (or a local gateway with a cached introspection result) to ask the authorization server what the token means right now.
+
+```text
+client    ->  Authorization: Bearer  q3J9b...random...
+RS        ->  POST /introspect  token=q3J9b...random
+auth srv  ->  { active: true, sub: ..., aud: ..., scope: ..., exp: ... }
+```
+
+**Self-contained (JWT).** A signed envelope of claims. The resource server can verify locally, with no per-request call to the authorization server.
+
+```text
+client    ->  Authorization: Bearer eyJ...JWT...
+RS        ->  verify signature, claims, audience, scopes — locally
+```
+
+The tradeoff is the same one Beat 44 named, in a different costume:
+
+| Shape | Strength | Weakness |
+| --- | --- | --- |
+| **Opaque** | Central revocation and policy changes take effect *immediately*. Easy to make introspection return up-to-date claims. | Resource server depends on introspection availability and latency. |
+| **JWT** | Local verification; lower per-request dependency on the auth server. | Revocation and claim freshness are *harder*; you're back in the JWT revocation problem. |
+
+JWT access tokens win when resource servers are *separated from the authorization server by scale, organization, or latency*. Think: hundreds of microservices each verifying tokens for millions of requests per second; partner APIs that don't want a hard dependency on the authorization server; edge gateways that need to make local routing decisions on identity claims.
+
+Opaque tokens win when *central control* — revocation, policy freshness, change-of-mind responsiveness — matters more than local verification. Think: high-value APIs where a single compromised session must be killable in real time; banking flows; admin APIs.
+
+Neither is universally better. The choice depends on which property you can tolerate giving up.
+
+A common hybrid: use **opaque tokens externally** (between clients and a gateway) and have the gateway exchange them for **short-lived JWTs internally** (between the gateway and downstream services). The external token is centrally revocable; the internal tokens are locally verifiable; the gateway's introspection cache absorbs the per-request load. You get both properties at the cost of one extra hop.
+
+## Stateless JWT Verification Reintroduces State Through The Side Door
+
+The headline appeal of JWTs — repeated in every introductory blog post — is that verification is *stateless*:
+
+```text
+verify the signature
+check the claims
+accept the token until exp
+```
+
+No session lookup. No database query. No call to the authorization server. The resource server is "just a verifier."
+
+That's true. Until you start writing down the things real systems need.
+
+A short list of things that *change* in the real world before a token expires, and that *need to influence* whether the token continues to be honored:
+
+- **Logout.** The user clicked "sign out." Their tokens should stop working.
+- **User disablement.** An admin disabled the account. Same expectation.
+- **Device loss.** "Remove this device from my account" should evict its tokens.
+- **Tenant membership changes.** The user left an organization; their access there should end.
+- **Scope changes.** The token granted `invoices:write` but the user's role no longer permits it.
+- **Consent withdrawal.** The user revoked the third-party app's permission.
+- **Key compromise.** The issuer's signing key was rotated under incident pressure; tokens signed under the old key should be rejected, not allowed to age out.
+- **Replay detection.** A specific `jti` was used and should not be reused.
+- **Refresh-token rotation events.** A replayed refresh token signals theft and should trigger a family-wide revocation.
+
+Pure stateless JWT verification supports *none* of those reactively. Every one of them requires the verifier to consult *some* state.
+
+The compensating patterns that real systems combine:
+
+| Pattern | What it gives back | What it costs |
+| --- | --- | --- |
+| **Short-lived access tokens** (minutes) | A natural revocation window. | Frequent token refreshes; more load on the auth server. |
+| **Refresh-token rotation** | Each refresh issues a new refresh token; replay of an old one signals theft and triggers revocation of the whole token family. | Client-side complexity; race conditions on parallel refreshes. |
+| **Token introspection** | Per-request freshness; central revocation. | The dependency the JWT was trying to avoid is back, partially. |
+| **Revocation lists** (e.g., a bloom filter of revoked `jti`s) | Targeted rejection of specific tokens. | Distribution and freshness of the list. |
+| **Session-version claims** | A claim like `session_version`; bump the user's current version to invalidate all their tokens. | Verifier needs to fetch the current version, somewhere. |
+| **User-version claims** | Same idea, scoped to the user account. | Same. |
+| **Gateway-side token cache with invalidation** | Local verification on the hot path; central revocation through cache invalidation. | Cache invalidation is hard. |
+| **Server-side browser session + backend-held tokens** | The browser only sees a revocable session id; tokens for downstream APIs live server-side. | Two systems instead of one. |
+
+None of this is a contradiction in the JWT model. It is what we might call the **identity law of conservation of state**:
+
+> If the real world can change before a token expires, *some* state, somewhere, has to represent that change. You can move the state around. You cannot eliminate it.
+
+The honest design question is therefore not "stateful or stateless?" but: *which state do we keep, where does it live, what is its freshness window, and how much of the JWT's local-verification benefit are we keeping?* Different answers fit different systems. Pretending the answer is "no state" is what gets people in trouble.
+
+## Browser Token Storage Is Usually The Trap
+
+When a browser becomes the holder of a token — an OAuth access token, an ID token, a refresh token — *where in the browser to put it* becomes a decision with major security consequences. Every option is a tradeoff; no option is "obviously right." The trap is choosing by convenience.
+
+| Storage | Strength | Weakness |
+| --- | --- | --- |
+| `HttpOnly` `Secure` `SameSite` cookie | Not directly readable from JS; persistent across reloads; well-understood semantics. | CSRF must be designed for. (Beat 36.) |
+| Memory only (in-page JS variable) | Lost on reload, so the theft window is narrowed. | XSS can still grab it while the page is loaded; bad UX (lost session on refresh). |
+| `localStorage` | Survives reload; trivial API. | Trivially stolen by XSS. |
+| `sessionStorage` | Lifetime narrower (per-tab). | Still trivially stolen by XSS. |
+| `IndexedDB` | Async, holds more data. | Still trivially stolen by XSS. |
+
+For most browser applications, the architecture with the smallest surface and the most disciplined boundaries is what's often called a **Backend-for-Frontend (BFF)**:
+
+```text
+1. The browser uses OIDC login through a backend the team owns.
+2. The backend validates the ID token and any tokens it received.
+3. The backend creates an HttpOnly Secure SameSite session cookie
+   and sends it to the browser.
+4. The browser holds only a local session id — no API tokens visible to JS.
+5. When the browser calls APIs, it calls *the backend*, which forwards
+   the call to the real API using the access token it holds server-side.
+6. If refresh tokens are involved, they live on the backend, never in the browser.
+```
+
+This pattern gives you a clean separation: the *browser* carries only the cookie session id (which has the Beat 33–42 properties), and the *tokens* live where they're hardest to steal — server-side, behind the BFF.
+
+Pure SPAs (no backend of their own) can use OIDC too, but they have to take a much more disciplined posture:
+
+- **Authorization Code with PKCE** as the login flow. Never implicit flow.
+- **Short-lived access tokens** so leakage windows stay small.
+- **Refresh-token rotation** if refresh tokens are issued at all to a public client.
+- **Strict redirect URI allowlisting** at the authorization server.
+- **A strong Content Security Policy** to make XSS hard in the first place.
+- **Dependency hygiene** — `npm install` is a supply-chain choice; a compromised dependency is a credential theft.
+- **Realistic XSS risk management** as ongoing engineering, not a one-time pass.
+- **Clear logout semantics** that actively revoke server-side state, not just clear client storage.
+
+The rule that ties this beat to everything else in the JWT arc:
+
+> Don't choose token storage by convenience. Choose by theft model, replay model, revocation model, and UX tradeoff.
+
+`localStorage` is convenient. So is "just use the same cookie for everything." Both feel pragmatic. Both lose to a single CSP gap, a single XSS payload, or a single supply-chain compromise — and the loss is not "one user has a bad day" but "every token on every active browser, for the duration of XSS or until rotation."
+
+That closes Arc 7. JWTs are a powerful primitive — portable, locally verifiable, standardized — and they cost real discipline to use correctly: tight validation pipelines, trust direction that flows from configuration not from tokens, careful JWKS rotation, strict token-type separation, honest acknowledgment that "stateless" is a lie at scale, and *especially* careful handling of where browser-held tokens live.
+
+The arc that follows — **federation** — answers the question OIDC really exists to answer: how can an application trust a login that some *other* identity system performed?
