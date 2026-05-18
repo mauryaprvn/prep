@@ -173,3 +173,96 @@ Authentication answers: With whom did we derive it?
 That second question is exactly where certificates, public-key identity binding, and the rest of the trust-binding apparatus enter. Key agreement gives you a shared symmetric secret with *somebody*. The authentication step pins down *who that somebody is*.
 
 This is the seed of the TLS handshake. We'll come back to it when we walk through what TLS is actually doing — because the popular shorthand "TLS encrypts data with the server's public key" is wrong, and key agreement is a big part of why.
+
+## The Signing Input Is A Security Boundary
+
+We've now said three times that a signature protects "the exact bytes that were signed." That phrase deserves its own beat, because it's the silent assumption behind every signature-based protocol — TLS, JWTs, SAML, signed webhooks, request signing — and the most common place those protocols fail.
+
+A signature does not protect "the request" or "the message" or "the document." It protects, exactly, the **signing input**: a precisely defined sequence of bytes that the signer ran through the signing algorithm. Anything *not* part of the signing input is mutable. An attacker can change those bytes and the signature still verifies — because the signature was never claiming anything about them in the first place.
+
+Take request signing as a concrete example. The signing input for a signed HTTP request typically needs:
+
+```text
+method
+scheme
+host
+path
+query
+selected headers
+body hash
+timestamp
+nonce
+key id
+audience
+```
+
+Now think about what happens if any of those are missing.
+
+| If this is not in the signing input… | …an attacker can do this |
+| --- | --- |
+| `path` | Replay a `GET /balance` signature against `POST /transfer` |
+| `body hash` | Keep your signature, swap the body to something else |
+| `host` or `audience` | Forward the request to a different service that trusts the same signer |
+| `method` | Replay a read signature as a write |
+| `timestamp` or `nonce` | Capture a valid request and replay it later |
+| selected security headers | Strip or change auth-adjacent headers without invalidating the signature |
+
+Every "the signature still validated, but the wrong thing happened" incident is some version of this table.
+
+The same idea reappears in higher layers under different names. A JWT's `aud` claim binds the token to its intended audience — and is only effective because `aud` is *inside* the signed payload. A SAML assertion's `Recipient` and `AudienceRestriction` elements do the same job for XML. A TLS handshake mixes a transcript hash into the final key derivation so that an attacker who tampers with handshake messages breaks the resulting keys.
+
+The staff-level habit is to ask, of any signature in any design:
+
+> What exactly is bound into the signing input, and what is left mutable?
+
+If the answer to "what's mutable" includes anything that affects authorization or routing, the signature is doing less work than it appears to.
+
+## A Vocabulary Check Before We Climb
+
+We're about to leave pure crypto and start stacking trust binding on top of it. Before we do, it's worth pinning down six words that get used loosely in everyday speech and very precisely in security writing. Almost every confused security review you'll ever see is two people using one of these words to mean two different things.
+
+| Property | What it means | Common primitive |
+| --- | --- | --- |
+| **Confidentiality** | Unauthorized parties cannot *read* the data. | Encryption (symmetric, public-key, or AEAD) |
+| **Integrity** | Unauthorized *changes* to the data are detectable. | MACs, signatures, AEAD |
+| **Authentication** | A party proves control of a credential or key. | Passwords, sessions, signatures, certificates |
+| **Authorization** | A *verified* principal is allowed to perform a particular action. | Policy, ACLs, roles, scopes |
+| **Freshness** | The message is recent and is not a replay of an older one. | Nonces, timestamps, sequence numbers |
+| **Non-repudiation** | A signature can be attributed to a key holder under a specified legal or process model. | Digital signature plus key custody |
+
+A few traps these definitions head off:
+
+- "Encrypted" and "signed" are not synonyms. Encryption gives confidentiality. Signatures give integrity and (asymmetric) authentication. AEAD modes give both at once but you should still be precise about which property you're relying on at any given step.
+- "Authenticated" and "authorized" are not synonyms either. Authentication is "I know who you are." Authorization is "given that, I am letting you do this." Many sloppy designs let one masquerade as the other.
+- "Freshness" is often the missing word in replay incidents. The signature was valid. The data was unchanged. It was just *old*, and nobody checked.
+- "Non-repudiation" is partly a cryptographic property and partly an *operational* one — it depends on how the private key was managed, who could have touched it, and whether the audit trail can be defended. A signature alone does not give you non-repudiation; a signature plus credible key custody might.
+
+When you find yourself in a security review and the conversation feels muddy, the recovery move is almost always:
+
+> Which of these properties are we relying on at this exact step, and which primitive is providing it?
+
+That sentence cuts through a lot of fog.
+
+## A Brief Map Of The Road Ahead
+
+We've finished the crypto-primitives arc. Before we climb into trust binding and application identity, here's the shape of the remaining journey, so you can see where each later beat is going to land.
+
+| Arc | The reader question it answers | What it teaches |
+| --- | --- | --- |
+| Crypto primitives *(just covered)* | How can parties protect or prove bytes on a hostile network? | Hashes, MACs, signatures, key agreement, signing input, and why a public key is not identity by itself. |
+| TLS and certificates | How does a browser know it is actually talking to the intended server? | Certificate chains, trust stores, name matching, forward secrecy, TLS termination, mTLS. |
+| Application credentials | Once transport is safe, how does the *application* know who made the request? | API keys, bearer vs proof-of-possession, request signing, secret hygiene. |
+| Sessions | How does a web app remember a human login safely? | Opaque session ids, cookies, CSRF, XSS, expiry, revocation, the session store. |
+| JWTs | If sessions work locally, why do signed tokens exist? | Portable signed claims, local verification, JWKS, token types, the revocation tradeoff. |
+| Federation (OAuth / OIDC / SAML) | If local sessions work, why do SAML and OIDC exist? | Trusting a login performed by another IdP, then turning that result into local application state. |
+| End-to-end and operations | How do all of these pieces actually fit together in production, and how do they fail? | Worked flows, credential-shape selection, failure modes, observability, the staff review checklist. |
+
+In one line, the trajectory is:
+
+```text
+protect bytes -> bind keys to names -> validate credentials -> remember login -> distribute claims -> federate login -> operate it safely
+```
+
+Each arc answers the question the previous arc leaves dangling. The frame from Beat 1 — crypto proof, trust binding, policy decision — applies inside *every* arc. The mechanics change. The three questions don't.
+
+With that map in hand, we can start the next arc, which picks up where the crypto-primitives arc just left us: we have signatures and key agreement, but a public key alone is not an identity. So how does a browser ever know that the public key it just received actually belongs to the bank?
