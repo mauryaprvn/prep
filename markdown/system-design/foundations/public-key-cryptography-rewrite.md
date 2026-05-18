@@ -3094,3 +3094,230 @@ This is the federation analogue of the Beat 11 rule that "name matching is the p
 That closes Arc 8. Federation is, at heart, the same trust shape as everything else in this document: a narrow cryptographic proof (the signature on an assertion or ID token), wrapped in a trust binding (configured issuer-to-tenant relationships, audience and recipient checks), tied to a policy decision (the application creates and authorizes a local session). The protocols differ — SAML in XML for legacy enterprise, OIDC in JSON for modern web — but the architecture is one architecture.
 
 What remains is Arc 9: putting all of these pieces together in concrete end-to-end flows, choosing the right credential shape for a given problem, planning explicit failure modes, treating observability as part of the security boundary, and naming the final invariants that should hold across every IAM design.
+
+## End-To-End — Browser Web App With Federated Login
+
+The first of four concrete flows. Each one is a synthesis of beats we've already covered — the value is in seeing them compose end-to-end with explicit layer separation.
+
+A typical secure web app, fully wired up:
+
+```text
+ 1. Browser opens an HTTPS connection to app.example.com.
+    (Arc 2: TLS handshake, certificate validation, ephemeral key agreement,
+     authenticated symmetric encryption.)
+ 2. The app redirects the browser to its OIDC provider, using Authorization
+    Code with PKCE — sending state, nonce, code_challenge, etc.
+    (Beat 61.)
+ 3. The IdP authenticates the user under its own policy (password, MFA,
+    passkey, etc.).
+ 4. The browser comes back to the app's callback with ?code=...&state=...
+ 5. The backend validates state (matches a pending login attempt),
+    then redeems the code at the IdP's token endpoint with the
+    code_verifier. (PKCE check happens at the IdP.)
+ 6. The backend validates the ID token: signature against the IdP's
+    trusted JWKS, iss/aud/exp/nbf/nonce/azp/auth_time/acr.
+    (Beats 49, 50, 63.)
+ 7. The backend maps (iss, sub) to a local user record.
+    (Beat 63.)
+ 8. The backend creates a server-side session and sets a cookie:
+    Set-Cookie: __Host-sid=...; HttpOnly; Secure; SameSite=Lax
+    (Beats 34, 35.)
+ 9. Every subsequent request looks up the session by hashed sid,
+    checks idle/absolute expiry, applies CSRF defenses, and
+    constructs the authenticated context. (Beats 34, 36, 39.)
+10. Logout revokes the local session and optionally initiates
+    IdP-side logout. (Beat 72.)
+```
+
+What each layer is doing — and what it is *not* doing:
+
+| Layer | Doing | NOT doing |
+| --- | --- | --- |
+| TLS | Protecting transport; authenticating the server. | Authenticating the user. |
+| OIDC | Authenticating the user through the IdP. | Creating the local session. |
+| ID token | Carrying the signed login result. | Acting as an API credential. |
+| Local session | Powering the web app across requests. | Federating; the federation handoff is done. |
+| Authorization | Enforcing policy on each request. | Trusting "the user is logged in" as license for any action. |
+
+The whole point of laying these out separately is that each layer can fail independently, has its own controls, and gets its own audit story.
+
+## End-To-End — Machine API Key
+
+A typical partner API integration:
+
+```text
+ 1. The partner's backend opens an HTTPS connection to api.example.com.
+    (Arc 2: TLS, with the same handshake and protection as above.)
+ 2. The partner's backend sends the API key in the Authorization header:
+    Authorization: Bearer ak_live_7M4P2Q9K.cLH6xPp7dFrS0xqQ3...
+    (Beat 24: handle + secret format.)
+ 3. The gateway captures the request, with logging configured to redact
+    Authorization and other credential families.
+    (Beat 29: observability is part of the auth boundary.)
+ 4. The auth service runs the verification pipeline:
+    extract -> parse prefix -> lookup by prefix -> status checks ->
+    keyed-hash secret -> constant-time compare -> load principal/tenant.
+    (Beats 25, 26.)
+ 5. The auth service applies key-level policy:
+    scopes, source-network allowlist, mTLS binding (if any),
+    tenant binding, environment binding.
+    (Beat 27.)
+ 6. Per-key rate limits and per-route limits apply.
+    (Beats 27, 28.)
+ 7. Authorization checks the requested action against scopes plus local
+    policy (resource ownership, tenant boundary, data residency, etc.).
+    (Beat 67.)
+ 8. The audit log records principal_id, tenant_id, key_id (never the
+    raw key), action, decision, and reason.
+    (Beats 29, 67.)
+ 9. The system updates last_used metadata (timestamp, region, ip_hash)
+    asynchronously or with sampling.
+    (Beats 24, 28.)
+10. Rotation and revocation are self-serve for the customer through
+    the dashboard, with overlap support, immediate disable, and
+    notifications before expiry.
+    (Beat 28.)
+```
+
+Layer separation worth restating:
+
+| Layer | Doing | NOT doing |
+| --- | --- | --- |
+| TLS | Carrying the key safely in transit. | Authenticating the key (the bytes still need the app to validate them). |
+| API key validation | Authenticating a *program* — a service account or partner integration. | Authenticating a *user* or a session. |
+| Per-key policy | Bounding blast radius if the key leaks. | Replacing tenant-level or user-level authorization. |
+| Rotation tooling | Letting customers safely stop trusting one key without breaking everything. | Stopping leaks from happening — that needs hygiene at every layer. |
+
+This is the simplest credential model in the document. It is also the one most commonly misused (browsers, mobile, broad-scope keys). Most of Arc 4's discipline exists to keep "simple" from becoming "sloppy."
+
+## End-To-End — Signed Service Request
+
+A high-trust service-to-service request, where bearer replay is not acceptable:
+
+```text
+ 1. The client service connects over HTTPS (often mTLS) to the API.
+    (Arc 2; Beat 17.)
+ 2. The client holds a private key (asymmetric) or HMAC secret (symmetric).
+    The key is *not* sent with the request; the request is *signed*
+    with it. (Beats 31, 32.)
+ 3. The client builds a canonical_request that includes:
+    method, scheme, host, path, canonical query, selected headers,
+    body hash, timestamp, nonce, key_id, audience.
+    (Beats 6, 31.)
+ 4. The client computes the signature and sends:
+    Authorization: SIGv1 key_id=... signature=...
+    X-Timestamp: ...
+    X-Nonce: ...
+    (Beat 31.)
+ 5. The server identifies the key by key_id and looks up the
+    corresponding HMAC secret (symmetric) or registered public key
+    (asymmetric).
+ 6. The server rebuilds canonical_request from the actual incoming
+    request and verifies the signature. (Beats 31, 32.)
+ 7. The server enforces a bounded timestamp skew window.
+    Rejects stale or future-dated requests.
+ 8. The server tracks recent nonces (when exactly-once semantics matter)
+    and rejects replays within the freshness window.
+ 9. The server maps the key to a service principal and runs
+    authorization policy on (principal, action, resource, audience).
+    (Beats 22, 67.)
+10. Audit logs include principal, key_id, audience, signature result,
+    and policy decision — never the request body in full if it
+    contains sensitive material, and never the signing material.
+    (Beats 29, 81 — coming.)
+```
+
+Layer separation:
+
+| Layer | Doing | NOT doing |
+| --- | --- | --- |
+| TLS / mTLS | Confidentiality + transport integrity + (with mTLS) connection identity. | Per-request integrity or replay protection by itself. |
+| Signed canonical_request | Per-request integrity tied to exact bytes. | Identity of the requester (that comes from the key registration). |
+| Timestamp + nonce | Freshness; replay prevention. | Authorization. |
+| Audience binding | Preventing cross-service replay. | The actual policy decision. |
+| Authorization step | Deciding whether the service may take the action. | Anything else; everything else is plumbing. |
+
+This is the most disciplined of the four shapes. It is also the most likely to fail to broken clients if canonicalization is sloppy — which is why AWS SigV4, GitHub webhook signatures, Stripe webhook signatures, and similar production designs treat canonicalization as a *spec*, not a folklore.
+
+## End-To-End — JWT Access Token API
+
+An API that accepts OAuth-issued JWT access tokens:
+
+```text
+ 1. The client obtains an access token from the authorization server.
+    (Arc 8; Beats 52, 53.)
+ 2. The client opens an HTTPS connection to the resource server.
+ 3. The client sends:
+    Authorization: Bearer eyJhbGciOi...JWT...
+ 4. The resource server extracts the token.
+ 5. The resource server selects the verification key from a
+    *configured* trusted issuer's JWKS cache.
+    (Beats 49, 50.)
+ 6. The resource server verifies the signature using only the
+    algorithm(s) it has explicitly configured to accept.
+    (Beat 48: algorithm gate.)
+ 7. The resource server checks the claims:
+    iss matches a configured trusted issuer,
+    aud names this API,
+    exp/nbf are within bounded skew,
+    token type / profile is the expected access-token shape,
+    scope grants the requested operation.
+    (Beat 48.)
+ 8. The resource server applies local authorization policy:
+    tenant boundary, resource ownership, user/client status,
+    risk signals, step-up requirements.
+    (Beat 67.)
+ 9. The resource server optionally consults revocation state:
+    short token lifetime + refresh-token rotation,
+    introspection cache,
+    user_version / session_version claim check,
+    revocation list lookup.
+    (Beat 54.)
+10. Business logic runs; audit logs record subject, client_id,
+    issuer, token id (jti) where safe to include, and the
+    policy decision.
+    (Beat 81 — coming.)
+```
+
+Layer separation, by now familiar:
+
+| Layer | Doing | NOT doing |
+| --- | --- | --- |
+| TLS | Transport. | Authenticating the token. |
+| JWT signature | Integrity + proof that some holder of the signing key minted the bytes. | Telling the verifier *whether* to trust the signing key. |
+| Issuer configuration | Telling the verifier which issuer's JWKS to consult. | Per-token freshness or revocation. |
+| Audience + scope | Token-level authorization context. | The full authorization decision. |
+| Local policy | The full authorization decision. | Crypto-grade integrity. |
+| Revocation patterns | Putting some state back into "stateless" verification. | Free; they have a cost the design must accept. |
+
+This is the most common shape for modern API stacks — and the easiest to get superficially right and substantively wrong. The "algorithm gate, key gate, issuer gate, audience gate, time gate, purpose gate, scope gate, then local policy" rhythm is what protects against the long tail of JWT-specific bugs documented in Arc 7.
+
+## Choosing The Credential Shape
+
+With four end-to-end flows in hand, the natural question is: *given a new system, which shape do I reach for?* The honest answer is "it depends" — but the dependencies follow a stable pattern.
+
+A starting-point table, not a law:
+
+| Scenario | Default credential shape | Why |
+| --- | --- | --- |
+| Human browser web app | Server-side session cookie, after OIDC or SAML login | Revocable, ergonomic, keeps refresh tokens out of JavaScript reach. (Arcs 6 + 8.) |
+| Public SPA calling APIs | Authorization Code with PKCE; short access tokens; careful storage | A public client cannot keep a secret; minimize what's in the browser. (Beats 55, 65.) |
+| Backend web app calling APIs on behalf of a user | Backend-held access/refresh tokens, plus a local session for the user | Keeps refresh tokens off the browser entirely. (BFF pattern, Beat 55.) |
+| Server-to-server partner integration | API key, or OAuth client credentials | Simple machine authentication; choose by ecosystem fit. (Arc 4, Beat 65.) |
+| Very-high-trust partner integration | mTLS, signed requests, or sender-constrained tokens | Reduces the value of any single leaked credential. (Beats 31, 32, 68.) |
+| Internal service mesh | mTLS workload identity, plus a per-call authorization policy | Strong transport identity, evaluated under explicit policy. (Beat 17.) |
+| Mobile app login | Authorization Code with PKCE through the *system browser* | Native apps are public clients; use the OS-trusted browser. (Beat 65.) |
+| CLI | Device Code flow, or Authorization Code with PKCE through a loopback redirect | Good UX; avoids embedding user passwords; avoids fake client secrets. (Beat 65.) |
+| Webhook receiver | Provider-signed payloads (HMAC or asymmetric) | Verifies sender and payload integrity at the receiver. (Beats 31, 32.) |
+| High-volume read-only public data | API key with rate limiting; consider unauthenticated where appropriate | Match the credential to the actual sensitivity of the data. |
+| Cross-organization federation | OIDC / SAML between IdPs and SPs | The whole reason federation protocols exist. (Arc 8.) |
+
+This table is a *starting point* for threat modeling, not a verdict. The right shape depends on:
+
+- **The value of what's being protected.** Higher value justifies more friction.
+- **The threat model.** Public internet vs internal mesh vs trusted partner all imply different controls.
+- **The realistic key-management capability of the caller.** Don't ask CLIs to do mTLS unless your customers can run it.
+- **The revocation requirements.** If "we need to kill access in 5 seconds" is a real requirement, JWT access tokens with no introspection are the wrong choice.
+- **Operational maturity.** A credential shape your team cannot rotate, monitor, and revoke is *less* secure than a simpler one your team can operate well.
+
+The recurring pattern is that **simplicity has security value**. A boring, well-operated session-cookie design with explicit lifetimes and clean revocation will outperform an exotic JWT architecture nobody on the team fully understands. Match the shape to the system and the team — not to the most impressive-sounding option.
