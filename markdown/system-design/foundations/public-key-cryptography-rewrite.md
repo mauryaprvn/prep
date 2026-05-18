@@ -969,3 +969,204 @@ A few honest caveats:
 The broader lesson, and it's a recurring one in security engineering: **most real-world security wins come from a pile of small, disciplined controls**, no one of which would have stopped the attack on its own. Constant-time compare is one of those small controls. So is rate-limiting auth endpoints. So is redacting credentials in logs. So is short-lived rotation. None alone is sufficient. Together, they make the difference between an interesting research bug and a production incident.
 
 With the verification pipeline locked down, the next question is what the *key* — successfully verified — is actually allowed to do. That is the authorization side, and it deserves its own beat.
+
+## API Key Authorization Needs Its Own Model
+
+A common, painful failure mode: an API key is treated as a *shadow password for the whole account*. It can do anything the customer can do. It has no scope. It has no expiry. It has no source restriction. It outlives the integration that minted it by years.
+
+The Beat 22 discipline applies here in full force. Authentication just produced a fact ("this is key `ak_123` for principal `service_account:invoice-sync` in tenant `acme`"). Authorization is a *separate* decision, and the system needs an explicit policy model attached to each key — not just to each user or tenant.
+
+Useful dimensions for key-level policy:
+
+| Dimension | What it limits |
+| --- | --- |
+| **Tenant binding** | This key only works for tenant `acme`. Prevents a leaked key from being replayed against another customer's data. |
+| **Environment binding** | Live vs test, separated by both prefix and policy. |
+| **Allowed APIs / resources** | `invoices:*` yes, `users:*` no. Don't give every key the union of everything. |
+| **Allowed scopes** | Read vs write vs admin, expressed as scopes that map to policy. |
+| **Allowed source networks** | IP allowlist, ASN, or VPC. Catches keys leaving the environment they belong to. |
+| **Required mTLS client cert** | Optionally pin a key to an additional possession proof. |
+| **Rate limits per key** | Bounds abuse if a key leaks. |
+| **Quotas per key** | Bounds cost and damage. |
+| **Data residency constraints** | This key may only access tenant data in region `eu-central-1`. |
+| **Expiry** | A non-negotiable lifetime, beyond which the key dies on its own. |
+| **Break-glass restrictions** | Some keys may explicitly *not* be allowed to do destructive or cross-tenant actions, even if the underlying principal could. |
+
+Concretely, a key-policy record might look like:
+
+```text
+key_id:        ak_123
+principal:     service_account:invoice-sync
+tenant:        acme
+scopes:
+  - invoices:read
+  - invoices:write
+denied_scopes:
+  - users:delete
+  - data:export
+source_networks:
+  - 203.0.113.0/24
+required_mtls_cert_subject: "CN=invoice-sync-prod.acme.example"
+rate_limit:    1000 requests/minute
+quota:         10_000_000 requests/month
+data_region:   eu-central-1
+expires_at:    2026-09-01T00:00:00Z
+```
+
+Notice that `principal` and `key_id` are *not* the same thing. The principal is "the invoice-sync service account in tenant acme." The key is one particular set of credentials *for* that principal — and the policy on the key can be *narrower* than the policy on the principal. The principal might be allowed to read users in some workflow; *this key* explicitly is not. That gap is the whole point.
+
+The staff review question for any key design:
+
+> If this single key leaked tomorrow, what is the maximum blast radius before our detection and revocation paths can react?
+
+Good answers look like: "It can do `invoices:read` and `invoices:write` for tenant `acme`, only from the customer's known egress range, up to 1k req/min, until expiry in three months." Bad answers look like: "Well, it's a customer key, so… probably whatever they can do?"
+
+That gap between "good answer" and "bad answer" is mostly explicit per-key policy. Without it, your authorization model for machine traffic is just "exists or doesn't" — which is barely an authorization model at all.
+
+## Rotation Is A Product Feature
+
+API keys fail in ordinary, predictable ways. Not because the cryptography breaks, but because *humans handle the key*, and humans paste things into Slack, push things to Git, and email things to support.
+
+Some scenarios that happen routinely:
+
+| Scenario | Why it forces rotation |
+| --- | --- |
+| A customer pastes a key into Slack | The key is now in chat history, possibly forever. Must be replaced without a support escalation. |
+| A CI job logs environment variables | The leaked value may already be in archived build logs and downstream telemetry. |
+| A contractor leaves | Access has to be separable from one human's lifecycle. |
+| A key lands in Git history | Deleting the latest commit is not enough — the secret remains in history, forks, mirrors, and scanners. |
+| A vendor asks for headers to debug | A normal support interaction becomes credential exposure. |
+| A staging key gets used in production | The customer needs to fix the environment violation immediately, without breaking what's live. |
+| A key is six years old | If rotation is too painful to do, you end up with permanent credentials. |
+
+If rotation is rare and difficult, customers will avoid it — and you will end up with a population of immortal, over-scoped, badly-tracked keys that no one feels safe touching. The path to that bad outcome is *making rotation a special event*. The path away from it is making rotation a *normal product action*.
+
+The shape that works in production is an **overlap-then-retire** flow:
+
+```text
+1. Customer creates a replacement key in the dashboard or API.
+2. Customer deploys the replacement alongside the old key.
+3. The system surfaces `last_used_at` for both keys so the customer
+   can see when the old key has stopped being called.
+4. Customer disables the old key (still in the system, but rejected).
+5. Customer deletes the old key after a safety window.
+```
+
+For that flow to exist, the system has to support certain capabilities deliberately:
+
+| Capability | Why |
+| --- | --- |
+| Multiple active keys per integration | Without overlap, every rotation is a flag-day outage. |
+| Human-readable names per key | Operators need to know which key is "the one in CI" vs "the one in prod backups." |
+| Safe prefix display (`ak_live_7M4P2Q9K…`) | Support can identify keys without ever seeing the secret. |
+| Per-key `last_used_at` + region | Tells the operator whether the old key is still live anywhere. |
+| Creation and revocation audit events | Who did what, when. Required for incident reconstruction. |
+| Immediate disable (separate from delete) | Disable now; delete after a cool-down. Recovers from accidental disables. |
+| Expiry policy at the tenant or product level | Prevents immortal credentials by default. |
+| Per-key rate limits and quotas | Limits damage during the gap between leak and revocation. |
+| Owner and service-account metadata | Accountability outlives the human who created the key. |
+| Notifications before expiry | A surprise outage from an expiring key is a worse failure mode than the key existing. |
+
+The operational question to ask of any API-key design isn't *can we issue keys?* — every system can do that. It's:
+
+> Can a customer (or an operator) safely stop trusting one key without breaking everything that depends on the integration?
+
+If the answer is no, the system is structurally one bad pasted message away from a forced outage.
+
+## API Keys Need Secret Hygiene Beyond TLS
+
+TLS protects an API key in transit. But the moment TLS terminates — at the CDN, at the load balancer, at the API gateway — the key is in plaintext on a machine. From that point on, *every system that sees the bytes of the request is a potential credential leak path*.
+
+This is the Beat 16 lesson, restated for credentials specifically. The threat shifts from "someone on the wire" to "the entire observability and operations stack."
+
+Concretely, after TLS termination an API key may pass through, or be observable by:
+
+| Surface | Why it matters |
+| --- | --- |
+| Load balancer / reverse proxy access logs | Often capture full request headers by default before any application redaction. |
+| Application logs and error reports | An exception handler can serialize the entire request context, including `Authorization`. |
+| Distributed traces and APM breadcrumbs | Spans can carry copies of headers, especially when "request" objects are auto-instrumented. |
+| Metrics labels | A high-cardinality label that included the key would persist in time-series storage forever. |
+| Request replay tools | "Replay this production request" can mean "replay this credential." |
+| Support consoles | Human debugging tools that show raw requests widen the access boundary to support staff. |
+| Data-warehouse exports of logs | A temporary log leak becomes a durable, queryable dataset. |
+| Crash dumps and core files | Memory snapshots can contain request bytes still in flight. |
+
+So redaction is not a feature; it's a *boundary*. The system has to redact *credential families*, not just one specific header name, because attackers — and well-meaning developers — invent new ways to carry them all the time.
+
+A non-exhaustive redaction list:
+
+| Family | What to redact |
+| --- | --- |
+| HTTP credential containers | `Authorization`, `X-API-Key`, `Cookie`, `Set-Cookie`, and anything `*-Token`, `*-Secret`, `*-Key` shaped. |
+| OAuth/OIDC secrets | `client_secret`, `refresh_token`, `access_token`, `id_token`, `code`. |
+| Federation artifacts | SAML `assertion`, raw signed login response, raw JWT body. |
+| Type-prefixed secrets | `ak_live_…`, `sk_live_…`, `ghp_…`, anything matching well-known service patterns. |
+
+And a hard rule that earns its own line:
+
+> **Do not put API keys in URLs.**
+
+URLs leak in ways headers don't:
+
+| Leak path | Example |
+| --- | --- |
+| Browser history | The full URL — including query string — gets stored locally. |
+| `Referer` headers | A downstream site receiving a navigation gets the originating URL. |
+| Proxy and CDN access logs | Infrastructure overwhelmingly logs URLs by default. |
+| Web analytics | Page URLs become events in the analytics warehouse. |
+| Screenshots and screen-share | Support tickets and recordings preserve URLs verbatim. |
+| Bookmarks | Users save them, sometimes share them. |
+
+The right way to carry an API key is in a header that the operator's tooling already treats as sensitive:
+
+```http
+Authorization: Bearer ak_live_...
+```
+
+or, for systems that genuinely want to disambiguate from OAuth bearer tokens:
+
+```http
+X-API-Key: ak_live_...
+```
+
+Then *every* observability tool — gateway, proxy, app logger, tracer, metrics collector, support console, data export — needs to be configured to recognize and redact those families. Doing it once at the application is not enough. Doing it only in the load balancer is not enough. Defense in depth applies because each layer has its own logging story and its own debug-mode escape hatches.
+
+Observability is part of the auth boundary. If it isn't designed that way, an incident eventually teaches everyone that it should have been.
+
+## API Keys Are Bad Browser Secrets
+
+We close the API-key arc with a single, blunt rule, because it's the most common architectural mistake people make with this credential type.
+
+**If you ship an API key in frontend JavaScript, it is not a secret.**
+
+- It's in the page source.
+- It's in every browser's DevTools.
+- It's in the network tab on every request.
+- It's in browser extensions that can read page content.
+- It's in any XSS payload that runs on the page.
+
+If you put an API key in a mobile app binary, the same conclusion holds. Decompilers exist. Attackers with motivation extract embedded secrets routinely; this is a daily occurrence in the bug-bounty world, not an edge case.
+
+If you store an API key in `localStorage`, XSS can steal it. If you put it in a public GitHub repo, automated scanners will find it within minutes and there are entire bots whose job is to mint cryptocurrency on your AWS account before you wake up.
+
+None of this means browsers and mobile apps can't call APIs. It means **the API can't rely on an embedded long-lived secret as proof of a confidential client.** The credential model for browsers and mobile apps has to live somewhere else.
+
+The patterns that actually work:
+
+| Pattern | Where the secret lives |
+| --- | --- |
+| Browser login with **server-side sessions** | The browser holds an opaque session id in an `HttpOnly` cookie; the secret lives in the server's session store. (Arc 6.) |
+| **OIDC Authorization Code with PKCE** | The browser proves it started the flow; no long-lived secret embedded in the page. (Arc 8.) |
+| **Backend-for-frontend (BFF)** | A small server holds the confidential credentials and exposes a tightly scoped API to the browser. |
+| **Short-lived access tokens** plus refresh-token rotation | The browser only ever sees minutes-old credentials; rotation invalidates leaked ones quickly. |
+| **Platform attestation** (mobile) | The mobile platform vouches that this is a real instance of a real app, used as a signal — not a substitute for per-user authentication. |
+| **Per-user authorization** | Each request is authorized as the *user*, not as the app's shared secret. |
+
+The single mental shift this requires: in a browser or mobile context, the application identity is *not the same kind of thing* as a backend service identity. There is no place to hide a long-lived secret on a device the user (or an attacker) controls. So the credential a browser carries must either be **scoped to the user** (a session id, a per-user access token) or **scoped to a single use** (a code, a one-time token, a freshly-issued short-lived bearer).
+
+An API key in a browser can still be useful as a *public* identifier — for coarse analytics, for routing, for client-version tracking. It just isn't a secret, and the system must never reach a point where having it grants any meaningful authority.
+
+That closes Arc 4. The API-key story holds together because every piece reinforces the others: handle-and-secret format enables safe support; verifier-not-secret storage limits database-leak damage; per-key policy bounds blast radius; rotation makes leaks recoverable; secret hygiene keeps the credential out of observability; and the browser exclusion keeps the model from being used where it can't work. Pull any one of those and the others get noticeably weaker.
+
+Next arc — **request signing** — picks up the thread for the cases where a bearer secret on every request isn't a good enough answer.
