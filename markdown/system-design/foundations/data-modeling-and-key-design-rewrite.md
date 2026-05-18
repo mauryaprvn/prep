@@ -53,3 +53,165 @@ This is also why *"list the user's messages"* and *"get a message by id"* are no
 
 The reader now has the sentence shape. The next move is to see what falls out of it at scale: a translation table that turns a dozen common product requirements into their access-pattern form, and from there into the key shape the storage layer needs.
 
+## A Catalog Of Common Translations
+
+The shape *"Given X, return Y, ordered by Z..."* is general. The patterns you actually meet in real systems are not. A small catalog of common translations covers most of what a typical interview or design doc throws at you.
+
+Read the table sideways: take a requirement, find the row, read the access pattern, read the implied key shape. Watch how the key shape *changes* with the wording — that is the whole point.
+
+| Requirement (English) | Access pattern (engineer) | Implied key shape |
+|---|---|---|
+| Get a user's profile | `GET user by user_id` | PK = `user_id` |
+| List a user's posts | `GET posts WHERE author_id = ? ORDER BY created_at DESC LIMIT N` | PK = `author_id`, SK = `created_at DESC` |
+| Home feed | `GET top-N posts visible to viewer_id, ranked` | Precomputed `feed[viewer_id]` list |
+| Send a channel message | `APPEND (channel_id, ts, msg)` | PK = `channel_id`, SK = `ts` |
+| Paginate messages after cursor | `GET WHERE channel_id=? AND ts > cursor LIMIT N` | Same PK/SK; cursor = last `ts` |
+| Reserve inventory | `DECREMENT stock[sku] IF stock ≥ qty` | Atomic CAS on `sku` |
+| Get payment by idempotency key | `GET payment WHERE idem_key = ?` | Unique index on `idem_key` |
+| Fetch video metadata | `GET video by video_id` | PK = `video_id`; bytes in object store |
+| Search products by keyword | `SEARCH text + facets` | Inverted index (search engine) |
+| Count views per video | `INCR counter[video_id]` (eventual) | Sharded counter |
+
+Three things are worth noticing about that table.
+
+First, two access patterns that share an entity often do not share a key. *"Get a user's posts"* needs `(author_id, created_at)` because the answer is ordered and bounded. *"Get a post by id"* needs `post_id`. Same data, two access shapes — and at scale, often two physical layouts.
+
+Second, an access pattern can demand a different *store*, not just a different *key*. *"Search products by keyword"* cannot be served by your OLTP database no matter how cleverly you index it; the access shape itself requires an inverted index. The translation is telling you where the data has to live, not just how to label it.
+
+Third, some entries — `INCR counter`, the atomic decrement, the precomputed feed — quietly imply machinery that does not exist for free. A sharded counter is not a column; a fan-out feed is a write pipeline. The English requirement said *"count views"*; the access pattern is telling you to plan for a small distributed system.
+
+Three rules emerge that hold for every system you will ever design.
+
+**No pattern, no index.** Every index — every secondary key, every materialized view, every cache — must point at a real, listed access pattern. Indexes added "to be safe" rot. They cost writes for as long as they exist and confuse readers about what the table is actually for. If you cannot name the query an index serves, delete the index.
+
+**Quantify every pattern.** *"List a user's posts"* at 100 QPS is a B-tree index on a single replica. The same access pattern at 1 million QPS is a fan-out write pipeline, a per-viewer materialized timeline, and a cache in front. Same English, different system. Until each pattern carries a read QPS, a write QPS, a payload size, and a latency budget, you have not finished translating it.
+
+**One pattern can demand one store.** Trying to satisfy "search by keyword with facets and ranking" inside your OLTP database is a recipe for a slow primary and a corrupted source of truth. Some access shapes require their own store, with its own consistency story and its own rebuild plan. Naming the second store early is much cheaper than retrofitting it.
+
+With the sentence shape and these three rules in hand, the design loop has a starting position. The next move is to lay out the rest of the loop — what comes after access patterns, in what order, and why those arrows only flow one way.
+
+## The Loop That Runs Every Time
+
+Once access patterns are written down and quantified, the rest of the design follows a predictable order. The same order works for a URL shortener, a chat product, a payment processor, and a ticketing system. Once you have it in your hands, you stop guessing what to think about next.
+
+```
+1.  Entities             — what nouns exist? what's their lifecycle?
+2.  Access patterns      — list every read and every write, with QPS class
+3.  Invariants           — what MUST be true (uniqueness, balance ≥ 0, idempotency)
+4.  Classify R/W         — read-heavy vs write-heavy vs mixed; latency budget
+5.  Source of truth      — for each fact, which store owns it?
+6.  Primary keys         — one row addressable how?
+7.  Secondary indexes    — only for access patterns you actually have
+8.  Partition keys       — what spreads writes AND localizes reads?
+9.  Sort keys            — what natural ordering does the query need?
+10. Hot keys             — which keys will get hammered? mitigate now
+11. Denormalization      — duplicate read-path data deliberately
+12. Cache strategy       — what's cached, who invalidates, what TTL
+13. Consistency          — per access pattern, not global
+14. Retention/migration  — TTL, archival, online schema change
+```
+
+Read the list once, then notice the structure: it walks from *what the product needs* (steps 1–4), to *who owns each fact* (step 5), to *how each fact is addressed* (steps 6–9), to *what survives contact with scale* (steps 10–14). Every step depends on the answers from the steps above it. Skip step 2 and your step-6 primary key is a guess. Skip step 5 and your step-11 denormalization will quietly create two sources of truth that disagree.
+
+The order matters more than the items. The items are a checklist; the order is the actual design discipline.
+
+A small tip that pays off in interviews and design reviews: **say out loud which step you are on.** When the discussion drifts — and it will — *"I'm on step 8, picking a partition key for `messages`"* relocates everyone in a sentence. It signals you are running a process, not improvising one, which is the loudest signal you can give that you have done this before.
+
+The rest of the article walks the loop one step at a time. Steps 1 through 4 are mostly about reading the product carefully — work you have just learned to do. The interesting design starts at step 1's deeper companion: it is not enough to *list* entities. The shape of the relationships between them silently fixes the shape of the keys.
+
+## The Shape Of The Relationship Is The Shape Of The Key
+
+Entities do not live in isolation. A `user` writes `posts`. A `post` gathers `comments`. A `user` follows another `user`. The way an entity points at another entity is not decoration — it is the part of the data model that decides whether a query is fast or slow, cheap or expensive, single-partition or scatter-gather. Walk through the relationship shapes one at a time.
+
+**One-to-one.** A `user` and a `user_profile`. Most of the time, this should just be one table. Splitting it earns its keep only when the two halves have genuinely different write frequencies, different access controls, or different lifecycles — for instance, a hot login table and a cold marketing-preferences table. If none of those apply, inline.
+
+**One-to-many.** A `user` and their `posts`. Two implementations, and the choice is a *read pattern* decision:
+
+- **Reference.** Each post carries `author_id`. Queries like *"list this user's posts, newest first"* run against a `(author_id, created_at)` index. Posts can also be queried independently — by post id, by hashtag, by anything — without involving `users` at all.
+- **Embed.** The user row carries a small list — say, `user.recent_posts = [post1, post2, post3]`. Reads of the "user with their latest posts" hot path become a single key fetch. Updates get harder (every post insert touches the user row), and the list cannot grow without bound.
+
+Reference is the safe default. Embed exists for the read patterns where you cannot afford a join.
+
+**Many-to-many.** A `user` follows another `user`. You need a join entity:
+
+```
+follows(
+  follower_id,    -- PK part 1
+  followee_id,    -- PK part 2
+  created_at
+)
+```
+
+The trap here is subtle and costs people the interview: *one row, two questions*. *"Who do I follow?"* keys on `follower_id`. *"Who follows me?"* keys on `followee_id`. The same logical edge has to be addressable from both ends, which in a distributed store almost always means **two physical tables** (or one table with a secondary index that is itself a second physical layout). The relationship is symmetric in concept and asymmetric in access — and the access wins.
+
+**Hierarchical.** Threads, org charts, file trees, comment chains. Three encodings, each with its own bias:
+
+| Encoding | Read subtree | Move node | Insert leaf |
+|---|---|---|---|
+| Adjacency list (`parent_id`) | slow (N round trips) | cheap | cheap |
+| Materialized path (`/root/a/b/c`) | fast (prefix scan) | expensive | cheap |
+| Closure table (ancestor→descendant rows) | fast | expensive | expensive |
+
+Pick the one that matches the dominant read. If users mostly load *"the whole thread under this post,"* paths or closure tables earn their cost. If users mostly traverse one level at a time, adjacency list is fine.
+
+**Time-series.** Sensors, metrics, events. *Always* partition by entity plus a time bucket, sort by time within the partition. `PK = (sensor_id, hour_bucket), SK = ts`. The time bucket is not optional — without it, a busy sensor's partition grows without bound and eventually no longer fits on one node.
+
+**Immutable events versus mutable state.** This is a per-entity decision, and it is one of the most consequential in the system:
+
+- **Event log.** Append-only. `orders_events(order_id, seq, type, payload)`. Replayable, auditable, reconstructible from scratch.
+- **Mutable state.** Snapshot of the current value. `orders(order_id, status, total, ...)`. Cheap point reads.
+
+A very common production pattern is *both*: events are the source of truth, and the mutable table is a projection rebuilt from them. The event log answers *"what happened?"*; the mutable table answers *"what is true right now?"*.
+
+**Large blobs.** Videos, images, attachments. The rule is short: **the database never sees the bytes.** Metadata lives in the OLTP store; bytes live in an object store. The DB key is part of the object key:
+
+```
+videos table:    video_id → row { ..., s3_key }
+object store:    s3://bucket/videos/{video_id}/master.mp4
+```
+
+That repeated `video_id` is the bridge between the two stores, and it is the whole reason this pattern is so cheap.
+
+**Counters and aggregates.** Counters look like ordinary columns and behave like landmines. A view count on a popular video updated thousands of times a second is a single hot row — a lock contention hot spot regardless of which database you chose. Three escapes:
+
+- **Sharded counter.** `views(video_id, shard_id 0..N, count)`; sum on read. Trades a fast write path for a slightly more expensive read.
+- **Approximate counter** (HyperLogLog, Count-Min Sketch). When ±2% is fine, the structure is orders of magnitude cheaper.
+- **Stream plus tumbling window.** Write events into a stream; aggregate per-minute counts in a separate store. Lets you serve both real-time and historical views without one undermining the other.
+
+**Permissions.** Authorization data and resource data are two different models, and they want to be kept apart. Authorization is most cleanly expressed as a triple — `(subject, relation, object)`, à la Google Zanzibar — owned by an authorization service. The resource model carries its own keys and its own access patterns and references the authorization service for "can this principal act on this resource?" Joining permissions directly into the resource model looks like a shortcut and turns into a nightmare the first time permission semantics change.
+
+The relationship-shape view is what makes "design the data model" tractable: instead of staring at a blank canvas, ask of each pair of entities, *which of these shapes is this?* The answer rules out half the possible keys before you have written one down.
+
+With shapes in mind, the next decision is the one the loop puts at step 5: for each fact in the system, *which store owns it?*
+
+## Pick The Store From The Access Shape, Not The Logo
+
+Real systems are not built on one database. A typical production system has three to five stores in it: an OLTP database that owns the truth, a search index that owns full-text queries, a cache that owns hot reads, an object store that owns blobs, and an event log that propagates change between them. Each one is there because some access shape demanded it.
+
+The trick to picking storage well is to stop memorizing products and start memorizing **shapes**. Every database is good at one or two access shapes and bad at others; the marketing is mostly noise. Internalize the table:
+
+| Store | Best at | Bad at | Good source of truth? |
+|---|---|---|---|
+| **Relational (Postgres, MySQL)** | Multi-row transactions, constraints, complex joins | Full-text search, time-series at scale, blob storage | Yes |
+| **Key-value (DynamoDB, Redis-as-DB)** | Single-key point reads/writes at scale | Ad-hoc queries, joins | Yes, if patterns are simple |
+| **Wide-column (Cassandra, Bigtable, ScyllaDB)** | High-throughput append + range scan inside a partition | Random updates, cross-partition transactions | Yes, for append-heavy |
+| **Document (Mongo, Firestore)** | Schema-flexible nested per-entity docs | Cross-document transactions, joins | Sometimes |
+| **Search index (Elasticsearch, OpenSearch)** | Full-text, faceting, ranking | Source of truth, real-time consistency | **No — projection only** |
+| **Graph (Neo4j, Neptune)** | Multi-hop traversal, "shortest path" | Aggregates, billions of edges | Sometimes; often a projection |
+| **Object store (S3, GCS)** | Cheap durable storage for large blobs | Low-latency record reads, queries on content | Yes, for blobs |
+| **Cache (Redis, Memcached)** | Sub-ms lookups, ephemeral state | Durability | **Almost never** |
+| **Event log (Kafka, Kinesis)** | Ordered, durable, replayable streams | Random reads, ad-hoc queries | Yes, for events |
+
+Two columns in that table are the load-bearing ones: *bad at* and *good source of truth*. Anyone can tell you what a database is good at — its docs do that on the homepage. The interesting part is what it gives up to be good at that thing, and whether the data living inside it is allowed to be the canonical answer or only a derived view.
+
+A search index is the classic example. Elasticsearch is fantastic for *"find products matching `red running shoes` filtered by brand and price, ranked by relevance."* It is a disaster as a source of truth, because the index is built asynchronously, can be rebuilt from somewhere else, and changes its mapping over time as your queries evolve. If the only copy of your product catalog lives in Elasticsearch, the first reindex will keep you up at night. Treat it as a **projection** of the real catalog and you can rebuild it whenever you want.
+
+The cache is the same idea in another costume. Redis as a hot read cache in front of the OLTP store is sensible; Redis as the only place the data lives is one accidental `FLUSHALL` away from a postmortem. Use a cache to *accelerate* truth, not to *be* truth.
+
+Once you internalize the shape-to-store mapping, the storage decision becomes mechanical. For each access pattern: *what shape is this?* and *which store handles that shape cheapest?* If two patterns demand different shapes, they probably belong in different stores, and one of them is a projection of the other. That sentence — *"X is the source of truth; Y is a projection for pattern P"* — is the staff-level signal the rest of the design will lean on.
+
+Source of truth in hand, the next step in the loop is the part of the design where most of the load-bearing decisions get quietly made: the keys themselves. Before we can talk about partition keys, sort keys, or secondary indexes, three pieces of vocabulary need to be pinned down — because they get conflated constantly, even by experienced engineers, and the confusion costs interviews.
+
+
+
+
