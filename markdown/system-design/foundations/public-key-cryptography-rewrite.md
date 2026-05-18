@@ -779,3 +779,193 @@ Strong designs keep the two stages crisp:
 A clean separation also pays back in audit and incident response. When something goes wrong, you want logs that say "authenticated as P, authorized to do A on R because of policy X." Squished-together designs can usually only say "the request succeeded, somehow."
 
 This separation is the third leg of the frame from Beat 1 — *what the policy decides* — given its own seat at the table. With principals, credentials, validation pipelines, bearer vs proof-of-possession, and the authn/authz split in hand, we are finally equipped to look at concrete credential types. The next arc starts with the simplest and most ubiquitous one: the **API key**.
+
+## API Keys Are Bearer Secrets For Programs
+
+An **API key** is, at heart, the simplest possible credential for a non-human caller: a high-entropy random secret that the server issued to some integration, which the integration sends back on every request as proof it's the same integration.
+
+Run it through the Core IAM Sentence:
+
+- **Principal**: a non-human actor — a backend service, a CI job, a partner integration, a customer's automation, a CLI, a service account.
+- **Credential**: a long random string the server generated and the client stores.
+- **Trust anchor**: a record in the server's database that says "this key handle belongs to that principal."
+- **Authenticated context**: `principal_id`, `tenant_id`, `key_id`, `scopes`, `key_metadata`.
+- **Authorization**: a separate policy check, every time.
+- **Rotation/revocation**: explicit, self-serve, and fast.
+
+API keys are squarely in the *bearer* camp: whoever holds the secret can use it. There is no key-binding step at use time, no proof-of-possession ceremony — possession is the proof.
+
+That bearer model is what makes API keys so widely used and so dangerous in equal measure. They fit beautifully where the principal is a *program* with a stable, controlled environment:
+
+| Good fit | Why |
+| --- | --- |
+| Backend services | The key lives in a server-side secret store and never sees a human. |
+| Partner integrations | One organization integrates with another's API on behalf of itself. |
+| CLIs | A developer runs commands authenticated as themselves or a service. |
+| CI jobs | A build pipeline calls APIs to deploy, fetch, or publish. |
+| Server-side scripts | Cron jobs and operational tooling that already run in trusted environments. |
+| Customer automation | A customer's own backend scripts integrate with your platform. |
+| Service accounts | Long-running automation, not tied to one human's lifecycle. |
+
+And they're a poor fit precisely wherever the holding environment isn't trusted:
+
+| Bad fit | Why it breaks |
+| --- | --- |
+| Browser JavaScript | The key is in the page; users (and attackers) can read it. |
+| Mobile app binary | Motivated attackers extract embedded secrets routinely. |
+| Long-lived human login | Humans need session semantics — MFA, logout, idle timeout — that API keys don't carry. |
+| Delegated user consent | "User X authorizes app Y to call API Z on their behalf" needs OAuth, not a shared secret. |
+| Per-user fine-grained authorization | One key per integration is too coarse when each request needs a *user's* permissions. |
+
+An API key proves **knowledge of a shared secret**. That is *all* it proves. It does not prove which device the request came from, which process is running on that device, or which human pressed which button. Anything beyond "we have valid key material" is something the system has to layer on top — source-IP allowlists, rate limits, mTLS pinning, signed requests, per-key scopes, audit attribution. The next beats are about how to do that layering well.
+
+## API Key Format: Separate The Handle From The Secret
+
+A surprising amount of operational pain — or relief — depends on what an API key actually *looks like*. A well-designed API key has two parts: a **public handle** for lookup and identification, and a **secret body** for proof.
+
+A representative shape:
+
+```text
+ak_live_7M4P2Q9K.cLH6xPp7dFrS0xqQ3...long_random_secret...
+```
+
+There is a lot of useful structure packed into that string:
+
+| Part | Role |
+| --- | --- |
+| `ak_` | A *type prefix* that says "this is an API key." Lets secret scanners and log redactors find these strings reliably. |
+| `live_` (or `test_`) | An *environment marker* that prevents test keys from being mistaken for production keys, and vice versa. |
+| `7M4P2Q9K` | A short, *public handle* (often called a `key_id` or `kid`). Used for database lookup, support workflows, and display in dashboards. |
+| `.` | A visual separator that makes it obvious which part is identifier and which part is secret. |
+| `cLH6xPp7dFrS0xqQ3...` | The actual *secret body* — the high-entropy random material that the holder has to present. |
+
+What the handle buys you:
+
+- **Fast lookup.** The server can pull the key record by handle without scanning the whole table or trying to hash-match every key.
+- **Human-safe support.** A customer can paste their key handle into a support ticket. The support engineer can find the record without ever needing the secret.
+- **Audit logs and dashboards.** You can show `ak_live_7M4P2Q9K` in a log line or UI without leaking anything usable.
+- **Last-four / first-eight display.** Customers can recognize "their" key without exposing the secret.
+- **Environment separation.** `live_` vs `test_` keys are visually distinct, which prevents a whole class of "we paged production by accident" mistakes.
+
+The secret body is the credential. The database **does not store the raw secret.** It stores a verifier derived from it — typically a keyed hash (HMAC with a server-side pepper) or a hash with a per-key salt. A representative key record:
+
+```text
+key_id              = ak_live_7M4P2Q9K
+public_prefix       = ak_live_7M4P2Q9K
+secret_verifier     = HMAC(server_pepper, secret_body)   -- or salted hash
+principal_id        = service_account:invoice-sync
+tenant_id           = acme
+environment         = live
+display_name        = "Invoice sync, prod"
+status              = active
+created_at          = 2026-05-01T00:00:00Z
+expires_at          = 2026-08-01T00:00:00Z
+last_used_at        = 2026-05-17T13:42:00Z
+last_used_region    = us-east-1
+last_used_ip_hash   = sha256("203.0.113.42")
+created_by          = user_99
+rotated_from_key_id = ak_live_3RPT8B11
+policy_version      = v2
+```
+
+Two notes on the hashing choice. API keys are *server-generated* high-entropy secrets — typically 128+ bits of randomness. That is very different from a user-chosen password, which has low entropy and demands an intentionally slow password hash (bcrypt, argon2) to make brute-forcing infeasible. A 128-bit random secret cannot be brute-forced at all, so the goal of the hashing step shifts: you don't need slowness, you need to make sure that a *database dump* doesn't immediately yield usable credentials. A keyed hash with a server-side pepper (kept *outside* the database — in a KMS, in a config, in an HSM) is the common shape. An attacker who steals the database now also needs to steal the pepper before any key becomes usable.
+
+The invariant to defend is short and absolute:
+
+> A database leak should not immediately reveal usable API keys.
+
+If your design can't promise that, the rest of the API-key architecture doesn't matter much. With format and storage settled, the next question is what the server actually does when a key arrives on a live request.
+
+## API Key Verification Is A Pipeline, Not A Lookup
+
+It's tempting to think of API-key verification as "look the key up in the database and compare." That framing is dangerous because it collapses several distinct steps, each of which has its own failure mode. The more useful framing is a **pipeline** of small gates, every one of which the request has to pass.
+
+A complete verification pipeline:
+
+```text
+1.  Extract credential from an *allowed* location
+    (typically Authorization: Bearer ... or X-API-Key: ...).
+2.  Reject if the credential appears in a forbidden location
+    (e.g., query string, if policy forbids that — and it usually should).
+3.  Parse the credential into public_prefix + secret_body.
+    Reject malformed structure early.
+4.  Look up the key record by public_prefix or key_id.
+    Reject if no such record exists.
+5.  Reject if the record is disabled, expired, deleted,
+    environment-mismatched, or its tenant is suspended.
+6.  Compute the verifier over the presented secret_body
+    using the same construction as storage
+    (HMAC(server_pepper, secret_body), salted hash, etc.).
+7.  Compare the computed verifier to the stored verifier
+    using a constant-time comparison.
+8.  Load principal and tenant from the key record.
+9.  Load key-level policy (scopes, source networks, rate limits).
+10. Apply rate limits and abuse controls.
+11. Record safe last-used metadata (timestamp, region, ip hash —
+    not the key itself).
+12. Attach the authenticated context to the request and continue.
+```
+
+Each gate is doing real work. A few are worth calling out:
+
+- **Step 2 (forbidden locations).** If the policy forbids API keys in URLs (and it should — see the secret-hygiene beat coming up), the gate should *actively reject* them when they appear there. Accepting "any of these locations" is the kind of permissiveness that turns into incidents.
+- **Step 5 (status checks).** Disabled, expired, deleted, tenant-suspended, environment-mismatched. *All five* should be checked before any cryptographic work. They're cheap, and they prevent useless compute on bad credentials.
+- **Step 7 (constant-time compare).** The subject of the next beat. Worth a beat of its own because subtle and easy to get wrong.
+- **Step 11 (safe last-used metadata).** "Last used" data is operationally valuable — for detecting compromise, for rotation overlap windows, for showing customers where their keys are being used. But it must be stored safely: a hash of the source IP, a region tag, a timestamp — never the credential, never headers that might contain it.
+
+What the pipeline produces is narrow on purpose. Its only output is:
+
+```text
+This request presented a currently accepted API key
+mapping to principal P under tenant T,
+with key_id K, scopes S, and metadata M.
+```
+
+It does **not** produce:
+
+```text
+This request can do anything it wants.
+```
+
+The next step is authorization, which is a separate decision entirely. Authentication produces the context. Authorization decides what that context is allowed to do. The pipeline above is just the first half.
+
+## Constant-Time Comparison Is A Small But Real Control
+
+Step 7 above said "constant-time comparison." That phrase deserves a beat of its own, because it's small, easy to misunderstand, and the wrong implementation can quietly degrade an otherwise solid pipeline.
+
+A naive comparison of two byte strings looks like this:
+
+```text
+function compare(presented, expected):
+    for i in 0 .. len(expected):
+        if presented[i] != expected[i]:
+            return false
+    return true
+```
+
+It's correct. It does what it says. And it has a subtle property: it returns *faster* when the first byte is wrong than when the first ten bytes are right. The exact timing difference is tiny — nanoseconds — but over many requests, an attacker who can measure response time can learn how many leading bytes of their guess matched. With enough samples, they can extract a secret one byte at a time.
+
+This attack is called a **timing side channel**, and it's the reason cryptographic libraries provide constant-time comparison functions. A constant-time compare always touches *every byte* of both inputs, regardless of where the first mismatch occurs:
+
+```text
+function constant_time_compare(presented, expected):
+    if len(presented) != len(expected):
+        return false      // length is generally fine to leak
+    diff = 0
+    for i in 0 .. len(expected):
+        diff |= presented[i] XOR expected[i]
+    return diff == 0
+```
+
+Every iteration runs. The result depends on the accumulated XOR of all bytes, not on when an early-exit branch fires. Same time, whether 0 bytes match or all bytes match.
+
+A few honest caveats:
+
+- **Constant-time compare is not a cure for bad practice.** It doesn't matter how carefully you compare a secret if you've already logged it, accepted it over plain HTTP, stored it in plaintext, or pasted it into an exception message. The compare is one small control in a much larger discipline.
+- **Length comparison is usually safe to leak.** If your secrets are fixed-length (as well-designed API keys typically are), revealing length tells the attacker something they already know.
+- **High-entropy random secrets are less vulnerable to byte-by-byte timing extraction than low-entropy passwords**, because guessing the next byte costs more in a higher-entropy space. But "less vulnerable" is not "not vulnerable." Use the constant-time function anyway. It costs nothing.
+- **Constant-time at *application* level does not necessarily mean constant-time end-to-end.** Network jitter, kernel scheduling, and load can dominate the signal in practice. But that's defense in depth, not an excuse to skip the application-level control.
+
+The broader lesson, and it's a recurring one in security engineering: **most real-world security wins come from a pile of small, disciplined controls**, no one of which would have stopped the attack on its own. Constant-time compare is one of those small controls. So is rate-limiting auth endpoints. So is redacting credentials in logs. So is short-lived rotation. None alone is sufficient. Together, they make the difference between an interesting research bug and a production incident.
+
+With the verification pipeline locked down, the next question is what the *key* — successfully verified — is actually allowed to do. That is the authorization side, and it deserves its own beat.
