@@ -1170,3 +1170,221 @@ An API key in a browser can still be useful as a *public* identifier — for coa
 That closes Arc 4. The API-key story holds together because every piece reinforces the others: handle-and-secret format enables safe support; verifier-not-secret storage limits database-leak damage; per-key policy bounds blast radius; rotation makes leaks recoverable; secret hygiene keeps the credential out of observability; and the browser exclusion keeps the model from being used where it can't work. Pull any one of those and the others get noticeably weaker.
 
 Next arc — **request signing** — picks up the thread for the cases where a bearer secret on every request isn't a good enough answer.
+
+## HMAC Request Signing Binds A Secret To A Request
+
+A bearer API key has one structural weakness: once the secret is sent, *anything that captures the bytes can replay them*. If a request crosses an untrusted intermediary, gets logged somewhere it shouldn't, or is replayed by a tool that captured production traffic, the credential travels with it. The key didn't change; the *use* did. That's the bearer model in a sentence.
+
+Request signing closes that loophole by making the credential prove *this specific request*, not just identity. The shared secret never leaves the client — it's used to compute a per-request signature over a canonical representation of the request.
+
+The client side:
+
+```text
+canonical_request =
+    method            + "\n" +
+    path              + "\n" +
+    canonical_query   + "\n" +
+    canonical_headers + "\n" +
+    body_hash         + "\n" +
+    timestamp         + "\n" +
+    nonce
+
+signature = HMAC(secret, canonical_request)
+
+send request with:
+    Authorization: SIGv1 key_id=ak_123 signature=<hex>
+    X-Timestamp: 2026-05-18T08:00:00Z
+    X-Nonce: 5f2a...
+```
+
+The server side:
+
+```text
+lookup secret by key_id
+rebuild canonical_request from the request that just arrived
+compute expected_signature = HMAC(secret, canonical_request)
+constant-time-compare expected_signature with the presented signature
+reject if timestamp is outside the allowed skew window
+reject if nonce is in the recent-nonces store (if replay protection is required)
+load principal from key record
+authorize the action
+```
+
+This is the **signing input is a security boundary** beat (Beat 6) cashed in. Every field that's part of `canonical_request` is *bound* to the signature — change any of them and the signature fails. Every field that's *not* in `canonical_request` is mutable; an attacker can change it and the signature still validates.
+
+That fact drives a long checklist of design questions:
+
+| Question | Why it matters |
+| --- | --- |
+| Is the **method** signed? | Without it, a `GET` signature can be replayed as a `POST`. |
+| Is the **path** signed? | Without it, a `GET /balance` signature can hit `POST /transfer`. |
+| Is the **body hash** signed? | Without it, the body is mutable while the signature still verifies. |
+| Are the **right headers** signed? | Pick a list — and reject requests that present extra security-relevant headers not covered by the list. |
+| Is the **host** or **audience** signed? | Without it, a request to `api-eu.example.com` can be replayed against `api-us.example.com`. |
+| Is the **timestamp** signed and *enforced* with bounded skew? | Without it, a captured request can be replayed forever. |
+| Is the **nonce** signed and tracked? | For "exactly once" semantics, the server must remember recent nonces and reject repeats. |
+| Is the **key id** signed? | Prevents an attacker from claiming a different key id with the same signature. |
+
+Use HMAC request signing when:
+
+- **Payload tampering is a concrete threat.** Webhooks (which is exactly why GitHub, Stripe, Slack and similar sign their webhook payloads), partner integrations, financial actions.
+- **Requests cross untrusted intermediaries.** A request that traverses customer networks, third-party gateways, or anywhere bytes might be captured benefits from per-request integrity.
+- **Replay risk is meaningful.** Capture-and-replay attacks become much harder when every signature is bound to a timestamp and a one-use nonce.
+
+Avoid it when:
+
+- **Canonicalization will be a pit of bugs.** If clients are likely to disagree with the server about how to normalize headers, encode the query string, or compute the body hash, more requests will fail to broken clients than would have been compromised by accepting plain bearer keys. AWS's SigV4 is famously precise about canonicalization because the cost of ambiguity is so high.
+- **The threat model doesn't justify the complexity.** A purely internal control-plane API behind mTLS may not benefit from a second signature on top.
+
+The big remaining caveat: HMAC request signing is *symmetric*. The server has to hold the same secret as the client (or an equivalent verifier derivable from it), which means a database leak still surfaces signing material. That's the same constraint we saw with MACs in Beat 3, and it's what the next beat replaces.
+
+## Asymmetric Request Signing Changes The Blast Radius
+
+If we swap the HMAC primitive for a digital signature, the trust shape changes — and so does what a database leak costs.
+
+The client signs with a **private key**. The server verifies with the corresponding **public key** that the client previously registered.
+
+```text
+client: signature = sign(client_private_key, canonical_request)
+
+server: lookup registered public key by key_id
+        verify(client_public_key, canonical_request, signature)
+```
+
+Nothing about the canonicalization story changes — every lesson from the previous beat still applies. What changes is *who holds what*.
+
+| Property | HMAC signing | Asymmetric signing |
+| --- | --- | --- |
+| Client holds | Shared secret. | Private key. |
+| Server holds | Same shared secret (or HMAC verifier). | Only the public key. |
+| Server DB leak gives an attacker… | Signing power for that key. | Verification power only — no ability to forge requests. |
+| Key custody | Server is also a key holder, expanding the surface. | Customer holds the private key; server holds only public material. |
+| Key registration UX | "Here is your secret, save it now or never see it again." | "Generate a key pair locally; send us only the public key." |
+
+The asymmetric model is a *bigger* engineering investment for both sides, but it has properties the symmetric model can't match:
+
+- **Public keys can be published widely.** No special protection in the database, no key-encryption-key gymnastics, no fear of replication.
+- **Customer private keys can stay in customer custody.** They can sit in the customer's HSM, KMS, hardware wallet, or secure enclave; the server never sees the material.
+- **A breach of the server reveals identities, not authority.** Attackers learn *who* the customers are; they don't gain the ability to *act* as them.
+
+The cost side is real:
+
+- **Client key generation and custody.** Customers have to be able to create, store, and use private keys correctly — usually meaning libraries, not handwritten code.
+- **Public key registration UX.** Onboarding now has a "paste this public key" step. Rotation has a "register the new key, then disable the old one" step.
+- **Algorithm agility.** ECDSA, Ed25519, RSA — pick the curve and the suite, and plan for moving off them when something breaks.
+- **Canonicalization, freshness, replay — still your problem.** Asymmetric signing doesn't simplify the signing input or the timestamp/nonce story.
+
+This shape recurs throughout the rest of the stack, often called by different names:
+
+- **mTLS client certificates** are asymmetric request signing baked into the TLS handshake.
+- **Private-key JWT client authentication** (OAuth's `client_assertion`) is asymmetric signing of a small JWT.
+- **Signed webhook payloads** going *out* from a provider use the provider's private key, with the receiver verifying using the provider's public key.
+- **DPoP-bound OAuth tokens** prove possession of a key on every API call by signing a small JWT covering the request.
+- **WebAuthn / passkey assertions** are asymmetric signatures over a server-issued challenge.
+
+The recurring decision is the same: **bearer is the default because it's ergonomic; proof-of-possession — usually via asymmetric signing — is the upgrade when the cost of a leaked credential becomes too high.**
+
+That closes the request-signing arc. We've now covered every flavor of credential a *machine* typically carries: bearer API keys, HMAC-signed requests, asymmetrically-signed requests, and (back in Arc 2) mTLS. Each one trades blast radius against complexity. The next arc shifts entirely — from machines to humans. How does a web application remember that a human is logged in?
+
+## A Session Is Server-Side Memory Of A Login
+
+When a human logs in, *something happened* that the server now wants to remember across many subsequent requests. The user typed a password, completed MFA, used a passkey, came back through OIDC, clicked a magic link, or recovered an account through some explicit ceremony. Whatever the initial proof was, the system doesn't want to repeat it on every page load. It needs to *remember* the login.
+
+That memory is called a **session**, and its most important property is also its most misunderstood: a session lives *on the server*. What the browser holds is just a *handle* — an opaque token that tells the server which session record to look up.
+
+The login form is not the session. The cookie is not the session. The session is the server-side fact:
+
+```text
+the server holds session record S, where:
+    session_id_hash   = sha256(S.id)
+    user_id           = U
+    tenant_id         = T
+    auth_time         = when the user actually proved identity
+    auth_strength     = password, passkey, mfa level, etc.
+    idle_expires_at   = drop the session if quiet for this long
+    absolute_expires_at = drop the session no matter what at this time
+    revoked_at        = null or set
+```
+
+The browser holds nothing more than the random handle pointing to that record. That asymmetry — *meaning lives on the server, the handle lives on the client* — is what makes sessions safe to design and operate. The handle is high-entropy and meaningless on its own; it gives an attacker no leverage to forge a session. Compromise of the handle is bad (it grants access for as long as the session is valid) but it is *recoverable* — the server can invalidate the record and every copy of the handle becomes useless instantly.
+
+That recoverability is what distinguishes server-side sessions from self-contained tokens (which we'll get to in Arc 7) and from any credential that carries authority *in its bytes*.
+
+For the session id itself, the design rules are short and absolute:
+
+- **Random.** Generated from a cryptographic RNG, not a counter or timestamp.
+- **Opaque.** It does not encode `user_id`, role, tenant, or anything else. It's a meaningless string.
+- **High entropy.** Enough bits (128+) that brute-force enumeration of valid session ids is infeasible.
+- **Unpredictable.** No structure an attacker can guess from any other observable.
+- **Hashed in storage when feasible.** The database stores `sha256(session_id)`, not the id itself, so a database read can't directly hand back live session handles to an attacker.
+
+Now: how does that handle actually travel between the browser and the server on every request? That's a delivery problem, and the browser solves it with **cookies** — which is a credential delivery system worth a beat of its own.
+
+## Cookie-Based Sessions Are A Credential Delivery System
+
+After login, the server sets a cookie:
+
+```http
+Set-Cookie: __Host-sid=<random_session_id>; Path=/; HttpOnly; Secure; SameSite=Lax
+```
+
+The browser then attaches that cookie to subsequent requests automatically — at least to requests the browser considers "same-site" enough to send it, which is exactly the SameSite logic the cookie's flags control.
+
+On each request, the server runs a pipeline that mirrors the API-key pipeline structurally:
+
+```text
+1.  Extract the sid cookie from the request.
+2.  Hash the sid.
+3.  Look up the session record by hashed sid.
+4.  Reject if missing, expired (idle or absolute), revoked,
+    tenant-disabled, or user-disabled.
+5.  Load user and tenant context.
+6.  Check that auth strength satisfies the action's requirement
+    (e.g., recent MFA for sensitive operations).
+7.  Refresh idle expiry if the policy says to.
+8.  Attach authenticated context to the request.
+```
+
+What the cookie *proves*, narrowly, is exactly one thing:
+
+> This browser request carried a currently accepted session id.
+
+Read that carefully. It does *not* prove:
+
+- That the original human is still present at the keyboard. They may have walked away.
+- That the request reflects the user's intent. A malicious site may have caused the browser to make the request (CSRF — coming up shortly).
+- That the user's account is still in the state it was at login. They might have been disabled in the time between page loads.
+- That the user's MFA satisfies *this* action. Login MFA was for "starting the session"; some actions need fresher proof.
+
+Each of those gaps is a real failure mode, and each one drives a specific design move:
+
+- **Idle and absolute expiry** address the abandoned-browser case. (Coming up.)
+- **CSRF protections** address the malicious-site case. (Coming up.)
+- **User-version checks** address the disabled-account case. (Coming up.)
+- **Step-up authentication** addresses the stale-MFA case. (Coming up.)
+
+The cookie machinery is the *transport*. It says nothing about *trust*. That trust gets layered on top — and most of the next several beats are about that layering. The first layer is the cookie's own flags, which are small but consequential security boundaries in their own right.
+
+## Cookie Flags Are Security Boundaries, Not Decoration
+
+A `Set-Cookie` header has a small set of optional flags. Each one materially changes the security posture of the cookie. None of them is decoration.
+
+| Flag | What it means | Where it bites |
+| --- | --- | --- |
+| `HttpOnly` | JavaScript cannot read the cookie through normal browser APIs (no `document.cookie` access). | Reduces token theft via XSS — but does *not* stop XSS from making authenticated requests, since the browser still attaches the cookie automatically. |
+| `Secure` | The browser only sends the cookie over HTTPS. | A network downgrade attack can't grab the cookie over plain HTTP. Required for any serious auth cookie. |
+| `SameSite=Lax` | The browser withholds the cookie on most cross-site subrequests, but sends it on top-level navigations. | Good default for most web apps; cuts most CSRF without breaking normal user flows. |
+| `SameSite=Strict` | Stronger same-site restriction — withheld on top-level navigations too. | Better for highly sensitive cookies but can break login-after-link, deep links, and federation callbacks. |
+| `SameSite=None` | The cookie is sent on cross-site requests. | Must be paired with `Secure`. Necessary for explicit cross-site auth use cases, dangerous when chosen by accident. |
+| `Path` | Limits which URL paths the cookie is attached to. | Narrower is generally better — a cookie scoped to `/admin` is less exposed than one scoped to `/`. |
+| `Domain` | Controls which hosts/subdomains the cookie is sent to. | Broad parent-domain cookies leak across every subdomain; usually leave `Domain` unset so the cookie sticks to the issuing host. |
+
+A small but useful piece of cookie machinery worth knowing: the `__Host-` prefix on a cookie name. Browsers that support it enforce three extra constraints on cookies whose names start with `__Host-`: the cookie *must* be `Secure`, *must not* have a `Domain` attribute, and *must* have `Path=/`. In return, you get a strong guarantee that the cookie is bound to exactly *this* host and could not have been planted by some other path or subdomain. For high-value session cookies, prefer `__Host-`-prefixed names.
+
+The underlying principle:
+
+> Credential scope is exposure scope.
+
+A cookie scoped to `*.example.com` is reachable from every subdomain — including any low-trust subdomain that someone spins up for marketing or experiments. A cookie scoped narrowly to one host, one path, with `HttpOnly`, `Secure`, and `SameSite=Lax`, has a much smaller blast radius if any single piece of the system gets compromised.
+
+Cookies, with all the right flags set, give the browser a workable credential delivery mechanism. But the act of *automatically* sending cookies on the user's behalf — which is exactly what makes them ergonomic — creates a new threat the bearer model didn't have. That threat is **CSRF**, and it's the next beat.
