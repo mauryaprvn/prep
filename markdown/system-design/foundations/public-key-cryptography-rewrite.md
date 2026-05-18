@@ -614,3 +614,168 @@ The staff-level habit, when reviewing any design that leans on a private key, is
 If the answer is "we wouldn't know" or "we couldn't rotate without a quarter of work," then the cryptographic guarantees on paper are doing less work than the design assumes.
 
 That closes the transport arc. The bytes are protected, the endpoints are authenticated, the trust binding is anchored in a chain, and the keys are (we hope) actually private. Everything we've built so far gets us as far as **"the bytes arrived at the right server, intact and confidential."** It does not yet tell that server **who made the request, and what they're allowed to do.** That is the next arc.
+
+## Two Different Sentences: TLS-Auth Server vs App-Auth User
+
+It is worth saying the layer handoff in one place, slowly, because more confused security designs come from conflating these two sentences than from any cryptographic error.
+
+The transport layer, which we just finished, answers:
+
+> Am I connected to the endpoint I intended to reach, and are bytes between us protected in transit?
+
+The application layer, which we are about to start, answers:
+
+> Among all the requests this server is receiving, which **principal** made *this* one, and what is that principal allowed to do?
+
+Those are different sentences. They use different evidence, against different trust anchors, with different failure modes.
+
+The credential the application will validate — a session cookie, an API key, an OAuth access token, a SAML assertion — is *inside* the TLS-protected payload. TLS protects that credential while it crosses the network. But TLS does not validate it. The application has to.
+
+So do not confuse:
+
+```text
+TLS-authenticated server     (the transport layer said: "you reached api.example.com")
+```
+
+with:
+
+```text
+application-authenticated user/client     (the application said: "this request is principal P")
+```
+
+They are stacked, and they fail independently. A perfectly authenticated TLS connection can carry a forged session cookie. A correctly validated API key can arrive over a downgraded transport. Each layer needs its own discipline.
+
+A useful single sentence to carry into the next several beats — the **Core IAM Sentence**:
+
+> A *principal* presents a *credential*. The system *validates* that credential against a *trust anchor*, translates it into an *authenticated context*, *authorizes* the requested action, records the *decision*, and preserves a path to *rotation and revocation*.
+
+Each italicized word is a real thing with operational consequences:
+
+- **Principal**: the actor doing something. A human user, a service, a workload, a device, an API client, an automation job, a tenant, or a delegated application acting on behalf of any of those.
+- **Credential**: the thing the principal presents as evidence. A password (during the initial login), a session id, an API key, a private-key proof, a TLS client certificate, a JWT, a SAML assertion, an OAuth authorization code, a refresh token.
+- **Trust anchor**: the root fact the verifier already trusts, *before this request*. A local session record. A hashed API-key record. A configured OIDC issuer. A root CA in the trust store. An IdP signing certificate. A service-mesh CA. A policy database. The trust anchor is *configuration*, not *what arrived in the request*.
+- **Authenticated context**: the structured identity the verifier hands to the rest of the request — `user_id`, `tenant_id`, `client_id`, `auth_time`, `mfa_level`, `scopes`, `device_id`, `session_id`, `key_id`, plus any risk signals. This is what downstream code reasons about.
+- **Authorization**: a separate decision about whether *this* authenticated context is allowed to perform *this* action on *this* resource right now.
+- **Rotation and revocation**: not housekeeping. Core product requirements. Every credential type needs an answer to "how does it die safely?" and "how do we kill it instantly when we need to?"
+
+That sentence will be the skeleton every subsequent beat hangs off. When we look at API keys, sessions, JWTs, SAML, OIDC — we will, in each case, name the principal, the credential, the trust anchor, the authenticated context, the authorization step, and the rotation/revocation story. The technologies change. The skeleton doesn't.
+
+## A Credential Is Not A Principal
+
+A user is not a session cookie. A service is not an API key. A client application is not an OAuth access token.
+
+A **credential** is *evidence*. A **principal** is *who is acting*. The verifier's job is to turn the first into the second. If those words get fused, every later mistake is easier to make — "this request has a valid API key, therefore it can do anything," "the token has admin scope, therefore the user is admin in this tenant," "the cookie is present, therefore the user is logged in *as themselves*."
+
+The clean mental picture is a pipeline:
+
+```mermaid
+flowchart LR
+    Req[Incoming request] --> Cred[Credential]
+    Cred --> Validate[Validation pipeline]
+    Validate --> Context[Authenticated context]
+    Context --> Authz[Authorization decision]
+    Authz --> Handler[Business operation]
+    Authz --> Audit[Audit event]
+```
+
+Each arrow is a distinct step that can fail, be logged, and be reasoned about on its own.
+
+When a request arrives, the staff-level review questions are:
+
+- Which **credential** was presented? (And from where in the request — header? cookie? body? client certificate?)
+- Which **validation pipeline** handled it? (And what were its gates?)
+- Which **trust anchor** did the pipeline rely on?
+- Which **principal** did it map to?
+- Which **authorization policy** was evaluated against that principal?
+- Which **audit identity** was recorded for the decision?
+
+If a review can't answer those six questions clearly for a given endpoint, the design is fragile somewhere — usually because two of the steps have collapsed into a single function whose author was thinking about only one of them.
+
+This pipeline is the same regardless of credential type. The shape of an API-key validator looks like the shape of a session validator looks like the shape of a JWT validator. The boxes are the same; only the contents of "validation pipeline" and "trust anchor" change.
+
+## Bearer Credentials vs Proof-Of-Possession
+
+Credentials split along one axis that matters more than almost any other: **does the verifier check that the presenter is the rightful holder, or does the verifier just check that the credential exists?**
+
+A **bearer credential** is exactly what it sounds like:
+
+```text
+Whoever presents it, can use it.
+```
+
+Examples are everywhere: session ids, API keys, OAuth bearer access tokens, refresh tokens, password-reset tokens. Bearer credentials are simple, ergonomic, and widely deployed. They are also dangerous when leaked, because *possession is the entire game*. A bearer token in the wrong hands is, by definition, valid.
+
+A **proof-of-possession credential** requires the caller to demonstrate, at *use* time, that they control a key or secret bound to the credential. The credential itself is not enough; the holder must actively prove they are the holder.
+
+| Mechanism | What the holder proves at use time |
+| --- | --- |
+| **mTLS client certificate** | Possession of the certificate's private key, during the TLS handshake on this specific connection. |
+| **HMAC request signing** | Possession of a shared secret, by signing the canonical form of this specific request. |
+| **Private-key signed request** | Possession of a registered private key, by signing this specific request. |
+| **DPoP-bound OAuth access token** | Possession of a key bound to the token, by signing a small JWT covering this method/URL/timestamp. |
+| **WebAuthn assertion** | Possession of the authenticator's private key, by signing a challenge from the relying party. |
+
+Proof-of-possession dramatically reduces the value of a stolen credential. A leaked bearer token is immediately usable. A leaked DPoP-bound token, or a leaked mTLS cert without its private key, is much less so — the attacker also needs the key, and the key was supposed to be locked down.
+
+But proof-of-possession is not free. It adds protocol complexity. It demands correct canonicalization on the client. It pushes key management onto every caller. And it complicates legitimate intermediaries (gateways, CDNs, debugging tools) that aren't supposed to *use* the credential but do need to *pass it along*.
+
+So the design question is not "which is more secure in the abstract?" Both have legitimate uses. The question is:
+
+> Does the threat model justify possession proof on every request, given the operational cost we are taking on?
+
+A typical answer looks like:
+
+- Internal, low-blast-radius API → bearer is fine.
+- Public API with broad scope → bearer with strong rotation and rate-limiting.
+- High-value financial / admin / cross-tenant action → proof-of-possession (mTLS, DPoP, signed requests).
+- Service mesh inside a regulated environment → mTLS everywhere as a baseline.
+
+The recurring pattern: bearer is the default because it is ergonomic; proof-of-possession is the upgrade when bearer replay becomes an unacceptable blast radius.
+
+## Authentication And Authorization Must Not Bleed Together
+
+The last beat in this arc is a discipline more than a mechanism. **Authentication** produces facts. **Authorization** evaluates whether those facts permit an action. The temptation, always, is to let one masquerade as the other.
+
+Authentication's output is a structured set of facts about the current request:
+
+```text
+subject     = user_123
+tenant      = acme
+client_id   = billing-web
+auth_time   = 2026-05-18T08:00:00Z
+mfa         = phishing_resistant
+session_id  = sess_abc
+key_id      = ak_123
+```
+
+None of those facts says what the user is *allowed* to do. They just say *who they are and how they got here*.
+
+Authorization is a *separate* decision that takes those facts plus the action plus the resource plus the environment plus policy:
+
+```text
+Can user_123, in tenant acme, with mfa=phishing_resistant,
+export invoices for tenant acme right now?
+
+Can client billing-worker, with scope settlements:write,
+call POST /settlements for tenant acme?
+
+Can API key ak_123, bound to source network 203.0.113.0/24,
+read /v1/production/customers?
+```
+
+Weak designs collapse this on purpose, in the name of convenience:
+
+- "The token contains role `admin`, so allow everything." — Authorization smuggled into the credential.
+- "The API key exists in our database, so every API is allowed." — Existence treated as permission.
+- "The user is logged in, so tenant access is implied." — Login confused with membership.
+
+Each of those works fine until the day it doesn't, and on that day the blast radius is enormous because there is no explicit policy step to point at and fix.
+
+Strong designs keep the two stages crisp:
+
+1. Authenticate. Produce the structured authenticated context.
+2. Authorize. Evaluate explicit policy against (principal, action, resource, environment, risk).
+
+A clean separation also pays back in audit and incident response. When something goes wrong, you want logs that say "authenticated as P, authorized to do A on R because of policy X." Squished-together designs can usually only say "the request succeeded, somehow."
+
+This separation is the third leg of the frame from Beat 1 — *what the policy decides* — given its own seat at the table. With principals, credentials, validation pipelines, bearer vs proof-of-possession, and the authn/authz split in hand, we are finally equipped to look at concrete credential types. The next arc starts with the simplest and most ubiquitous one: the **API key**.
