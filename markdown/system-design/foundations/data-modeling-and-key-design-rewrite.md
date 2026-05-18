@@ -511,6 +511,164 @@ One subtlety worth its own paragraph: **negative caching**. When `GET /users/{id
 
 A cache changes what *fast* means. It does not change what *true* means. The next move is to be precise about that: what each access pattern needs to see, and what tools enforce it.
 
+## Consistency Is Per Access Pattern, Not Per System
+
+*"How consistent is this system?"* is the wrong question. The right question is, *"how consistent is this access pattern?"*, and the answer is almost always different from the answer for some other pattern in the same system.
+
+A useful mental spectrum:
+
+```
+  strong         linearizable          serializable txn
+   ▲             read-your-writes      session consistency
+   │             bounded staleness     monotonic reads
+   │             eventual              best-effort
+   ▼
+  weak / approximate
+```
+
+Real systems straddle this spectrum. In a payment processor, *"insert a charge with this idempotency key"* must be linearizable — two concurrent retries cannot both succeed. *"List my historical charges for analytics"* can lag by minutes; nobody cares. *"Trending merchants this week"* is statistical — ±5 % is fine. Three patterns, three consistency stories, one system.
+
+A short catalog of cases where strong consistency is *not optional*:
+
+| Use case | Why |
+|---|---|
+| Uniqueness (email, idempotency key) | Two writers must not both succeed |
+| Money / balance | Double-debit is unacceptable |
+| Inventory reservation | Seat 12A goes to exactly one buyer |
+| Permission grant / revoke at the boundary | Revoke must actually revoke |
+
+Whenever any of these shows up in a design, the consistency story is the first thing to nail down. The toolbox is well-understood; the trick is reaching for the *right* tool.
+
+**Unique constraint or unique index.** The cheapest mechanism. The database itself rejects a duplicate. Use it wherever applicable — it costs almost nothing and prevents a whole class of race conditions.
+
+**Idempotency key.** The client generates a key, the server stores it alongside the result. Retries return the cached result instead of re-processing. The mechanism is a unique constraint on `(customer_id, idem_key)`.
+
+**Optimistic locking.** The row has a `version` column. Updates are conditional: `UPDATE ... WHERE id = ? AND version = ?`. If the version moved underneath you, the write fails and the client retries.
+
+**Compare-and-swap.** An atomic primitive for single-key state. *"Set the seat to `held` only if it is currently `available`."*
+
+**Transactions.** Multi-row atomicity within one database. Use them for invariants that span rows.
+
+**Reservations with TTL.** Hold a resource for N seconds; auto-release on timeout. The pattern for seat booking, shopping carts, distributed locks.
+
+**Ledger.** Append-only entries with the balance as a derived projection. Never directly update a balance — append entries and let the balance fall out. This is what makes money systems auditable and reconcilable.
+
+**Reconciliation jobs.** Periodic scans that detect drift between projections and source of truth, and either alert or repair. The safety net for every denormalized fact in the system.
+
+The other major axis is **exact versus approximate**. Some things must be exact (money, votes once counted). Many things can be approximate without anyone noticing — view counts, trending lists, leaderboards beyond the top hundred, distinct-user counts on a dashboard. Picking *approximate* deliberately unlocks enormous scaling wins: sharded counters, HyperLogLog, Count-Min Sketch all become available. State the choice explicitly. *"View count is approximate; we never claim it is exact, and we tolerate ~1 % drift in exchange for sub-ms writes."* That sentence is the staff-level signal.
+
+The mistake people make is uniformity: *"everything is strongly consistent"* (you cannot afford it), or *"everything is eventual"* (some of those things will quietly violate invariants). Pick per access pattern, name the invariant being protected, and name the mechanism protecting it.
+
+Consistency decides what the *current* state of the system looks like. The next decision is the one that decides what the state looks like *over time* — retention, lifecycle, and what happens when the schema you designed two years ago no longer fits.
+
+## Time, Retention, And The Lifecycle Of A Schema
+
+Most schemas live for years. Time and lifecycle decisions are part of the data model, not an operational afterthought.
+
+Three timestamps that almost every row should carry, and they are not the same thing:
+
+- **`created_at`** — when the row was inserted into the database. Database wall-clock time. Useful for debugging and audit.
+- **`updated_at`** — when the row last changed. Maintained by a trigger or by the application on every write.
+- **`event_time`** — when the *real-world thing* the row represents actually happened. May lag `created_at` by minutes (mobile clients) or weeks (back-fills).
+
+For analytics and time-series, `event_time` is the only honest answer to *"when did this happen?"* — `created_at` reflects ingestion latency, not reality. Choose deliberately.
+
+Then there is **retention**. Few systems can keep all data forever, and even ones that can usually should not. Three mechanisms:
+
+- **Database-level TTL.** DynamoDB, Cassandra, Redis can expire rows automatically at a stored timestamp. The cheapest option when available.
+- **Application-level TTL.** A background sweeper job deletes rows past their expiry. Necessary when the database does not support TTL natively.
+- **Object-store lifecycle.** S3 transitions objects to cold tiers and eventually deletes them. The right mechanism for cold blobs.
+
+The harder retention question is **soft delete versus hard delete**:
+
+| | Soft delete (`deleted_at`) | Hard delete |
+|---|---|---|
+| Reversible | Yes, within retention window | No |
+| Index impact | Must filter in every query | Clean |
+| GDPR sufficient | No (data still present) | Yes (eventually required) |
+| Audit | Preserves history | Loses it |
+
+Production systems typically use *both*: soft delete for some window (a recycle bin, the chance to undo a misclick), then hard delete via a background job that also emits a `deleted` event so downstream projections — search index, cache, warehouse — can cascade the deletion.
+
+That cascade is the part people forget. **A delete in the OLTP store is not a delete in the system.** Every projection that holds a copy of the data must hear about the deletion, or you will leak deleted content from a search index or a cache months after the user thought it was gone.
+
+GDPR makes this worse, because *"right to be forgotten"* requires hard deletion across every store that touched the user's data. The hardest of those is almost always the event log — by design, immutable. Two workable strategies:
+
+- **Crypto-shredding.** PII is encrypted per-user with a key held in a separate store. To forget a user, you delete the key, rendering the PII in the event log unrecoverable. The events remain; the personal data does not.
+- **Short PII retention.** Topics that carry PII have a short, aggressive retention; long-term storage holds only de-identified data. Costs some replay capability.
+
+The other lifecycle question every long-lived schema faces is **how to change it without downtime**. The pattern is the same for every type of change worth knowing:
+
+- **Additive changes** — a new nullable column — are essentially free. Old code ignores the column; new code uses it.
+- **Renames** are not safe online. You cannot rename `email` to `email_address` atomically across a fleet of servers.
+- **Type changes** have the same problem.
+
+The pattern for the second two cases is identical and worth memorizing:
+
+1. **Add** the new column (or table) alongside the old.
+2. **Dual-write** — application writes to both for every change.
+3. **Backfill** — a background job copies historical data into the new column.
+4. **Switch reads** — application reads from the new column.
+5. **Validate** for a period; both stores still being written.
+6. **Drop** the old column.
+
+Every step is reversible. None of them require a maintenance window. The whole sequence may take days or weeks, and that is fine — the system is correct and serving traffic throughout.
+
+Time, retention, and schema evolution are the dull parts of a data model. They are also where most production accidents live. State the retention policy out loud, name the deletion path across every store, and have a migration pattern in your head before the interviewer asks.
+
+The model so far has been single-tenant. Most real systems are not. The last loop step before the worked examples is the one that turns every previous decision sideways — multi-tenancy.
+
+## Multi-Tenancy Is A Key Decision, Not A Filter
+
+Multi-tenant SaaS is the default shape of most modern applications. The data of many customers — *tenants* — coexists in the same physical system. Get the modeling wrong and you have either a noisy-neighbor outage or, worse, a tenant boundary that leaks.
+
+The single most important rule: **`tenant_id` belongs in the key, not in the `WHERE` clause.**
+
+Treating tenancy as a filter looks the same in development:
+
+```sql
+SELECT * FROM documents WHERE id = ? AND tenant_id = ?
+```
+
+But filter-based tenancy is a runtime check. If a single code path forgets the filter — a new feature, an admin tool, a debugging endpoint — the system happily returns another tenant's data. There is no structural protection.
+
+Treating tenancy as part of the key turns the same check into a structural property:
+
+```
+PRIMARY KEY (tenant_id, document_id)
+```
+
+The document literally cannot be addressed without the tenant. *"Get document `X`"* is not a valid query; *"get document `X` belonging to tenant `T`"* is. The whole class of cross-tenant bugs becomes impossible to express. Enforce this at the data-access layer once, and every feature inherits the protection.
+
+Tenancy also drives storage isolation, and the choice of isolation level is a real architectural decision:
+
+| Approach | Pro | Con | When |
+|---|---|---|---|
+| **Shared table** | Cheap, single set of migrations | Noisy neighbor, blast radius spans tenants | SaaS with many small tenants |
+| **Schema or DB per tenant** | Operational isolation, easy per-tenant ops | Many migrations to apply | Enterprise customers, mid-size tenants |
+| **Cluster or region per tenant** | Hard isolation, residency control | Expensive ops at scale | Compliance-heavy, very large tenants |
+
+Real systems usually mix: shared tables for free-tier customers, isolated databases or clusters for enterprise. The split point is a business decision dressed up as an architecture decision.
+
+The other recurring problem is the **noisy tenant**. One customer suddenly does a hundred times their normal traffic — an unannounced load test, a viral moment, a runaway script — and starves everyone else. Three mitigations stack:
+
+- **Per-tenant quotas and rate limits.** Hard limits before traffic hits the data layer.
+- **`tenant_id` as the partition key prefix.** Damage localizes to that tenant's shard instead of taking down the cluster.
+- **Dedicated capacity for the largest tenants.** Move the elephant out of the shared pasture; isolate ops for the customers who would otherwise dominate it.
+
+For systems with regional or jurisdictional requirements, **region is part of the key path**: `(region, tenant_id, ...)`. EU rows physically live on EU nodes, requests route to the right region, cross-region foreign keys become a structural code smell. Adding region after the fact is a re-shard.
+
+A few smaller security details that fall out of the same discipline:
+
+- **Use unguessable IDs.** Even with authorization, predictable IDs let an attacker map out the existence of resources by probing.
+- **Authorize every read.** Especially for cross-tenant admin tools; tenancy in the key is structural defense, not authorization.
+- **Never leak existence.** Returning *"not found"* versus *"not authorized"* with different timing signals leaks whether a resource exists.
+
+For sensitive writes — anything that moves money, changes permissions, or touches PII — an **audit log** is its own table or topic, append-only, separately retained. Who did what, when, and what the before/after state was. It is not part of the application path; it is a separate substrate the regulator (or future-you debugging an incident) can rely on.
+
+With multi-tenancy in place, every step of the loop has been walked: from access patterns to entity shapes to source of truth, primary keys, partition keys, sort keys, indexes, denormalization, caching, consistency, lifecycle, and tenancy. The next move is to see all of this in motion on real systems. Eight worked examples follow, each running the loop start to finish on a familiar product — so the pattern stops being abstract and starts being a checklist you can run from memory.
+
+
 
 
 
