@@ -360,6 +360,159 @@ The staff-level move in an interview is this: **name the hot key before the inte
 
 Partition key in hand, the row lives somewhere predictable. What we still owe a reader is *order*: within a partition, in what sequence do the rows come back?
 
+## Sort Key — Ordering Inside The Partition
+
+The sort key decides the physical order of rows within a partition. That ordering is what makes range scans, pagination, and time-window queries cheap. The partition key got the row to the right node; the sort key arranges it so the right read pattern is a single sequential scan.
+
+For most systems, the sort key is some flavor of *"recent first."* Two implementations are equivalent in effect:
+
+- Sort by `ts` ascending, query with `ORDER BY ts DESC LIMIT N`.
+- Sort by `(MAX_TS - ts)` ascending — *reverse timestamp* — so the newest row is physically first.
+
+Pick whichever the storage engine makes cheap. The behavior is the same.
+
+The single most important detail of sort keys, the one that catches almost every first-pass design, is the **tie-breaker**. Two messages can share the same timestamp. A pagination query like *"give me the next 50 older than `cursor_ts`"* must produce a stable order across calls, or it will skip rows or duplicate them when timestamps collide. The fix is to make the sort key composite:
+
+```sql
+SELECT * FROM messages
+WHERE channel_id = ?
+  AND (ts, message_id) < (cursor_ts, cursor_id)
+ORDER BY ts DESC, message_id DESC
+LIMIT 50;
+```
+
+The `(ts, message_id)` pair gives a total order. The cursor encodes both. Pagination becomes deterministic.
+
+This is also why **offset pagination is wrong at scale**. `LIMIT 50 OFFSET 10000` does not magically skip 10,000 rows — the database scans and discards them, every time. Use a cursor that encodes the last `(sort_key)` you saw and ask for "items after this." The query becomes constant-time per page regardless of how deep the user has scrolled.
+
+Sort keys can also be **compound** for richer ordering: `SK = (status, priority, due_at)` lets *"open tickets by priority, then due date"* be a single range scan. The catch is that the ordering only works when queries fix the prefix — you cannot jump straight to `due_at` without filtering `status` first. The order of columns in a compound sort key is itself a design decision.
+
+A few patterns sort keys do especially well:
+
+- **Time-range queries.** `PK = sensor_id, SK = ts` makes `WHERE sensor_id=? AND ts BETWEEN a AND b` a single sequential read. Time-series storage exists mostly to make this one query cheap.
+- **Prefix queries.** A string sort key like `/team/eng/proj/widget` supports scanning "everything under `/team/eng/`" as a range scan. Useful for tree-shaped resources and hierarchical paths.
+- **Reverse access.** Append `ZZZZ - status` to a sort key when you want a different field's values clustered without changing the partition.
+
+The sort key works in service of the partition key. The two together form the *physical layout* of a row: where it lives and where it sits on disk relative to its siblings. Together they handle the access patterns that fit one partition. The access patterns that *do not* fit one partition need their own mechanism — and that mechanism has a write cost most candidates fail to name.
+
+## Secondary Indexes Are Projections With A Write Tax
+
+An index is a **projection of the table, reorganized for a different access pattern**. That is the whole mental model. Everything else falls out of it.
+
+The five common kinds:
+
+| Index | Where it lives | Scope | Cost |
+|---|---|---|---|
+| **Local secondary (LSI)** | Same partition as base | Inside one partition | Cheap; consistent with base |
+| **Global secondary (GSI)** | Independently partitioned | Cross-partition | Eventual; extra storage |
+| **Covering** | Same as base, plus extra columns | Avoids base lookup | Faster reads; more storage |
+| **Inverted** | Term → doc list | Search | Async; not source of truth |
+| **Filtered / partial** | Only matching rows | Niche queries | Cheap if selective |
+
+Five rules govern indexes, and missing any one of them is a real production bug waiting to happen.
+
+**Every index must serve a listed access pattern.** Speculative indexes rot. They cost writes for as long as they exist. If you cannot point at the query an index serves, drop it.
+
+**An index is not a source of truth.** It is a projection of one. You can rebuild any index from the base table, and you sometimes will — when the access pattern changes, when the sharding changes, when an index gets corrupted. The base table is the truth; the index is a derived view.
+
+**Write amplification equals the number of indexes touched per write.** Five indexes on a hot table means every insert does six writes, and every update potentially does eleven (rewrite the row plus rewrite the matching index entry on each of five indexes). This is a budget. Quantify it.
+
+**Backfill is the hardest part.** Adding an index to a 10 TB table is not a `CREATE INDEX` away — it is an online migration with dual-writes, a backfill job, validation, and a switchover. Plan all of those before promising the access pattern.
+
+**Index staleness is silent.** In a distributed store, a GSI is asynchronously updated from the base table. A read against the index can return a value that is out of date by some bounded amount. If the access pattern needs strong consistency, the index is not the right mechanism — go through the base table.
+
+One special case deserves its own paragraph because it is structurally unlike the others: the **inverted index** that powers search. A normal index maps row ID → column value, sorted. An inverted index maps each *token* in the corpus to the list of documents that contain it:
+
+```
+"laptop"  → [doc_42, doc_88, doc_103]
+"red"     → [doc_42, doc_91]
+query "red laptop" → intersect → [doc_42]
+```
+
+Search engines are not B-trees with extra features. They are an entirely different data structure shaped to a different access pattern. This is why you cannot make Postgres "do search" by adding the right index — the access shape demands a different organization of the bytes. Treat the search index as a projection of the OLTP store, kept current by a stream of change events, and never let it be the only copy of anything.
+
+Indexes accelerate read patterns. They are also expensive enough that you cannot have one per pattern at scale. The next move is to face that head-on: when reads outrun what indexes alone can deliver, the answer is to *duplicate the data on purpose*.
+
+## Denormalization Is A Decision, Not Sloppiness
+
+Normalization minimizes duplication. *"Each fact lives in exactly one place."* It is the right default — for transactional integrity, for storage cost, for the sanity of anyone reading the schema.
+
+Denormalization deliberately violates that rule to make a read pattern faster. *"Each fact lives in one canonical place — and a copy lives next to the read."* It is not laziness. It is an explicit tradeoff, and the cost is real maintenance.
+
+A few common shapes of denormalization that turn up everywhere:
+
+- **Embed display fields.** A `comment` row carries `author_name` and `author_avatar_url` so rendering a comment list does not require joining `users`. Saves a join on every page load; costs a small repair job when a user renames themselves.
+- **Materialized view.** A `user_stats(user_id, post_count, follower_count)` row maintained by a stream consumer. The aggregate is precomputed; reads are constant-time.
+- **Precomputed timeline.** `home_feed(viewer_id, post_id, score)` populated by a fan-out worker on every post. The home page becomes a single key lookup.
+- **Read model (CQRS).** A separate order-summary view, shaped for the listing page, distinct from the order entity used by the write side.
+- **Reverse-direction copy.** A `follows` relationship stored as *both* `following(user_id, followee_id)` and `followers(user_id, follower_id)`. Same edge, two physical copies, because both access directions need to be cheap.
+
+The costs are not hypothetical. Three of them must be planned before the design is honest:
+
+**Staleness.** When the author renames themselves, every `comment.author_name` that was copied at write time is now wrong until something repairs it. Bound the staleness in seconds and decide whether the UI exposes it.
+
+**Repair jobs.** Every denormalized fact needs a way back to consistency. Either an event-driven projection (the canonical write emits an event, consumers update the copies) or a scheduled reconciliation (a background job re-derives the copy from the source). One of those *must* exist. A denormalization without a repair mechanism is a bug.
+
+**Single source of truth.** If `users.name` and `comments.author_name` are both written *by application code*, you have created two sources of truth that will eventually disagree. The discipline is: one place is canonical, and the copies are *only* written by code that consumes change events from the canonical place. Anything else is asking for the system to silently drift.
+
+Normalization wins when updates are frequent, reads are rare, strong consistency is required across the copies, or the storage cost dominates. Denormalization wins when reads dominate the workload, staleness is tolerable, and the join would otherwise be on the hot path.
+
+The staff-level signal is to name both the canonical source and the repair path *in the same sentence*. *"`users` is the source of truth for the name; `comments.author_name` is updated by a stream consumer of the `user_updated` event, with a daily reconciliation job."* That one sentence answers every follow-up question an interviewer is about to ask.
+
+Indexes and denormalization make reads fast at the cost of write amplification. Caching makes reads even faster, at the cost of *consistency*. The shape of that tradeoff — and the key design that lives at its center — is the next step.
+
+## Caching, And The Six Questions Every Cache Owes You
+
+A cache is a **fast, lossy projection of the source of truth, addressable by key.** Three words in that sentence matter equally.
+
+*Fast* — that is the whole reason it exists.
+*Lossy* — values can be stale, missing, evicted, or wiped without warning.
+*Addressable by key* — every cache entry has a name, and the way you name it shapes whether the cache helps you or hurts you.
+
+The key is a first-class design artifact. Convention matters more than cleverness:
+
+```
+object:<entity>:v<version>:<id>          → user:v3:123
+list:<scope>:<query-sig>                 → feed:user:123:p1
+neg:<entity>:<id>                        → neg:user:99999          (negative cache)
+tenant:<tenant_id>:<rest>                → tenant:acme:user:v3:123
+```
+
+Three pieces are always worth including:
+
+- **Entity type** — `user`, `feed`, `flag`. Lets you reason about, and clear, a whole class.
+- **Schema version** — `v3`. A deploy that changes the shape of cached values bumps the version, and the old keys age out naturally without a manual flush.
+- **Scope** — `tenant_id`, `region`, `user_id`. Prevents the worst class of cache bugs: serving one tenant's data to another tenant because the key did not distinguish them.
+
+The harder part is not the key. It is owning the consistency story. For every cache in your system, you owe an answer to six questions:
+
+1. **What is cached?** A row? A list? A computed aggregate? The shape decides everything else.
+2. **Who writes it?** Read-through (filled on miss)? Write-through (filled on the write path)? An async builder that rebuilds on a schedule?
+3. **Who invalidates it?** TTL? Explicit invalidation on a write event? Version bump on deploy?
+4. **How stale can it be?** Bound the staleness in seconds. *"Bounded by TTL of 60 s"* is an answer. *"Eventually consistent"* is not.
+5. **What happens on a miss?** Recompute from where? At what latency? Will misses survive a stampede?
+6. **What happens when the cache is down?** Graceful degradation, or cascade failure?
+
+A cache without all six answers is a cache that will hurt you in production. Each of the answers has standard playbooks behind it:
+
+- **Read-through with TTL.** Miss → load from DB → set with TTL → return. Simple. Hardest with hot keys (stampede on expiry).
+- **Cache-aside.** Application explicitly fills the cache. Same idea, app-controlled. Default for most services.
+- **Write-through.** Every write hits the cache and the DB. Strong but slow; the write path waits for both.
+- **Write-behind.** Write hits the cache, flushes to the DB asynchronously. Fast but risky — durability depends on the cache.
+- **Stale-while-revalidate.** Serve the stale value, refresh in the background. Great for hot data with loose freshness needs.
+
+The pathological failure mode of a TTL-based cache is the **stampede**: a hot key expires at midnight, and ten thousand concurrent requests all miss simultaneously, all hit the database, and all rebuild the same value. Three mitigations, used together:
+
+- **Singleflight (request coalescing).** Only one rebuild for a key is in flight at a time; the rest wait on its result.
+- **Soft TTL with background refresh.** Refresh proactively before the hard expiry, so popular keys are rebuilt while the previous version is still being served.
+- **TTL jitter.** Add a random offset to expiries. Ten thousand keys that all expire at exactly midnight is an outage; ten thousand keys that expire within a five-minute window is a non-event.
+
+One subtlety worth its own paragraph: **negative caching**. When `GET /users/{id}` for missing IDs is common — scrapers, broken clients, fuzzing — caching the *not-found* answer for a short TTL is what stops the cache from being a thin layer in front of a doomed database. Without it, every miss is a DB hit, and the database becomes the rate-limiting layer for traffic that should not have existed in the first place.
+
+A cache changes what *fast* means. It does not change what *true* means. The next move is to be precise about that: what each access pattern needs to see, and what tools enforce it.
+
+
+
 
 
 
