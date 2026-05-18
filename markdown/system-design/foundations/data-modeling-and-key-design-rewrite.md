@@ -668,6 +668,201 @@ For sensitive writes — anything that moves money, changes permissions, or touc
 
 With multi-tenancy in place, every step of the loop has been walked: from access patterns to entity shapes to source of truth, primary keys, partition keys, sort keys, indexes, denormalization, caching, consistency, lifecycle, and tenancy. The next move is to see all of this in motion on real systems. Eight worked examples follow, each running the loop start to finish on a familiar product — so the pattern stops being abstract and starts being a checklist you can run from memory.
 
+## Worked Example: URL Shortener
+
+The smallest interesting system. *"`POST /shorten(long_url) → short_code`. `GET /{short_code} → 301 long_url`."* Roughly a hundred reads for every write. The redirect's p99 has to stay under 50 ms.
+
+Three access patterns cover the product:
+
+- `GET url BY short_code` — extremely high QPS.
+- `INSERT url(short_code, long_url, owner_id)` — low QPS.
+- `LIST urls BY owner_id` — rare; admin-style.
+
+For the source of truth, either a relational database or a key-value store works. Both store a row keyed by `short_code`. At very high read volume, DynamoDB or a similar managed KV is simpler than running Postgres replicas.
+
+The schema is short:
+
+```
+urls
+  short_code   STRING  PK          -- base62-encoded snowflake
+  long_url     TEXT
+  owner_id     ULID
+  created_at   TIMESTAMP
+  expires_at   TIMESTAMP NULL
+
+owner_urls_idx (GSI)
+  PK = owner_id
+  SK = created_at DESC
+```
+
+The interesting key decision is the **`short_code`** itself. It is simultaneously the public-facing identifier and the primary key, which is unusual — most systems split these. Generating it from a hash of the URL is tempting and wrong (collisions, plus re-shortening should yield distinct codes). The right move is to generate a snowflake, base62-encode it, and use that. The code is short, distributed, and sortable; the partition key naturally hash-distributes the load.
+
+Partitioning is straightforward: hash by `short_code`. No skew, no hot partitions by design.
+
+Caching is where almost all of the performance comes from. `code:v1:{short_code} → long_url` with a long TTL, populated read-through. At a hundred-to-one read ratio, the cache handles 99 % of redirects and the database barely sees the traffic.
+
+The hot key in this system is a single viral link. One link can take 100,000 QPS, and one cache key handling that is asking for trouble. The mitigation is layered: CDN-level caching of the redirect (it is literally an HTTP 301; the edge can serve it without any backend at all), plus replication of the hot key across multiple cache nodes if needed.
+
+Consistency is generous — eventual is fine. Even a one-second-stale redirect is acceptable.
+
+The failure mode worth naming: cache down means the database sees the full read load. Plan capacity for that, or add a small in-process LRU on each redirect server so a regional cache outage degrades rather than fails.
+
+The staff-level move is to refuse a tempting shortcut. *"Auto-incremented IDs converted to base62"* is a common bad answer — it produces nice short codes but **leaks volume**. Competitors can read the total number of URLs ever created off your sequential IDs. Snowflake or a randomized scheme avoids it. Also worth raising: short codes are a billable namespace — branded codes like `acme/sale` need their own reservation table and conflict rules, which is a different design altogether.
+
+## Worked Example: Twitter-Style Follow Graph And Timeline
+
+A step up in complexity. Users follow each other asymmetrically. The home timeline shows the most recent or most-ranked tweets from followees. Some users have a hundred million followers — *the Bieber problem*.
+
+The access patterns multiply:
+
+- `GET tweet BY tweet_id`
+- `LIST tweets BY author_id ORDER BY ts DESC`
+- `LIST home_timeline(viewer_id) ORDER BY rank DESC LIMIT 50`
+- `LIST followers(user_id)`, `LIST following(user_id)`
+- `INSERT tweet`
+- `FOLLOW(a, b)`, `UNFOLLOW(a, b)`
+
+Source of truth: tweets and follow edges in durable storage. Cassandra or Bigtable for tweets (the access shape is append plus range scan inside a partition — exactly what wide-column was built for). A KV store works for follow edges.
+
+The schemas are where the design language earns its keep:
+
+```
+tweets                       (wide-column)
+  PK = author_id
+  SK = (ts DESC, tweet_id)
+  cols: text, media_ids, reply_to_id, ...
+
+follow_edges                 (two tables, on purpose)
+  following:  PK = follower_id,  SK = followee_id
+  followers:  PK = followee_id,  SK = follower_id
+
+home_timeline                (cache + durable backing)
+  PK = viewer_id
+  SK = score DESC
+  cols: tweet_id, author_id, reason
+```
+
+Tweet IDs are snowflakes — sortable and distributed. The follow edges live in **two physically separate tables** because both directions need to be cheap: *"who do I follow?"* keys on `follower_id`, *"who follows me?"* keys on `followee_id`. Same logical edge, two access shapes, two physical layouts.
+
+The home timeline is the heart of the system, and it lives mostly in a cache (a Redis sorted set of `tweet_id` keyed by score) with a durable backing store for cold users.
+
+Now the interesting part: **fan-out on write versus fan-out on read**. For a median user with a few hundred followers, *fan-out on write* is correct: every tweet writes into each follower's home timeline immediately. Reads become a single key lookup. The total write work is modest because the median follower count is small.
+
+For Bieber's hundred million followers, *fan-out on write* is fatal. Each tweet would generate a hundred million writes. The system would never catch up. For celebrities, the answer is *fan-out on read*: their tweets stay in their own author timeline, and at read time the home-timeline builder merges in recent tweets from any celebrity the viewer follows.
+
+The split is hybrid, and **the staff-level signal is naming the threshold explicitly**: *"users with more than ~10,000 followers are read-fan-out; the rest are write-fan-out, and the threshold is tunable per workload."* The hybrid is the design; the threshold is the dial.
+
+Partitioning falls out: tweets by `author_id`, timeline by `viewer_id`, edges by the leading direction key. Cassandra naturally puts each author's tweets on one partition, which is what *"list tweets by author"* needs.
+
+Consistency is mostly eventual — the home timeline tolerates lag of a few seconds. Follow and unfollow are *strong*, because an unfollow followed by a privacy-sensitive read needs to honor the revoke immediately.
+
+The failure mode: the fan-out worker queue backs up under a spike, and timelines lag. Operate against an explicit SLO — *"posts visible to followers within 60 s at the 99th percentile"* — and alert on queue lag breaking it.
+
+The staff move here, beyond naming the hybrid threshold, is the follow-graph key design. *"Listing followers of a celebrity"* is a contiguous range scan on the `followers` table partitioned by `followee_id`; without that second physical table, it would be a global query against the entire `follows` set, which never scales.
+
+## Worked Example: Slack-Style Channel Messages
+
+Channels with members. Append messages, paginate backwards, support edit and delete, plus reactions, threads, and search. The access shapes are familiar from the chat example we have been using all article.
+
+The access patterns:
+
+- `INSERT message into channel`
+- `LIST messages WHERE channel_id = ? AND ts < cursor LIMIT 50` (back-pagination)
+- `LIST messages WHERE channel_id = ? AND ts > last_seen` (delta on reconnect)
+- `LIST channels WHERE workspace_id = ? AND member_id = ?`
+- `EDIT message`, `DELETE message`
+- `SEARCH messages WHERE workspace_id = ? AND text MATCHES q`
+
+Source of truth: wide-column (Cassandra) for messages — append plus range scan inside a partition is its bread and butter. A search index (Elasticsearch) is a *projection* for search, kept current by an event stream.
+
+The schemas:
+
+```
+messages
+  PK = (workspace_id, channel_id)
+  SK = (ts DESC, message_id)
+  cols: sender_id, text, edited_at, deleted_at, thread_id, reactions{}
+
+channel_members
+  PK = (workspace_id, channel_id)
+  SK = user_id
+
+user_channels
+  PK = (workspace_id, user_id)
+  SK = channel_id                 -- reverse index, denormalized
+
+search_index (Elasticsearch)
+  doc per message: workspace_id, channel_id, text, sender_id, ts
+```
+
+Two design moves are worth noting. The partition key is **`(workspace_id, channel_id)`** — a composite. That keeps a workspace's data physically co-located (useful for residency and per-tenant operations) while spreading across channels within the workspace. Single-channel scans stay on one partition, which is exactly what pagination needs.
+
+The sort key is `(ts DESC, message_id)` — note the **`message_id` tie-breaker**. Two messages can share a timestamp in a busy channel. Without the tie-breaker, the pagination cursor cannot produce a stable order, and users would see duplicated or skipped messages when scrolling.
+
+The hot key is `#general` in a huge workspace — a channel that everyone in a 50,000-person company belongs to. Mitigations layer:
+
+- A cache of the last 100 messages per channel (`channel:last100:v1:{channel_id}`), updated on each send. Channel switch becomes instant.
+- Burst rate limiting per channel to keep the write fan-out manageable.
+- For the truly extreme case, sub-partition by time bucket: `PK = (workspace_id, channel_id, day_bucket)`.
+
+Consistency: read-your-writes for the sender (return only after the durable write succeeds), eventual within ~1 s for everyone else. Search lags by some seconds and that is fine if the UX is honest about it.
+
+The interesting failure mode is **edits and deletes versus search**. A delete of a message must remove it from the primary store, propagate via an event, and remove it from the search index. If you delete the row before the event is consumed, the search index has an orphan it cannot find. Solution: tombstone the delete (mark `deleted_at` and emit a `deleted` event), make search projection updates idempotent, and let the projection close the loop.
+
+## Worked Example: YouTube-Style Video Metadata And Blobs
+
+A different shape entirely: large blobs alongside small metadata. Users upload videos (gigabytes), the system transcodes to multiple resolutions, and viewers stream them globally. Metadata includes title, description, owner, tags, view counts, like counts.
+
+Access patterns:
+
+- `GET video metadata by video_id`
+- `LIST videos by channel_id ORDER BY published_at DESC`
+- `INCR view_count(video_id)` — *very* hot
+- `STREAM video bytes` — CDN, not database
+- `SEARCH videos by text, tags, filters`
+
+Source of truth splits across stores by access shape, exactly the pattern we have been building toward:
+
+- **Metadata** in a relational or document store.
+- **Bytes** in an object store. The database never sees a video byte.
+- **View counts** in a sharded counter, with a cold projection back into metadata.
+
+The schemas:
+
+```
+videos
+  PK = video_id (snowflake)
+  channel_id, title, desc, tags[], status,
+  master_s3_key, duration_s, created_at, published_at
+
+renditions
+  PK = (video_id, rendition)        -- 1080p, 720p, 480p, ...
+  cols: s3_key, codec, bitrate, status
+
+view_counts_sharded
+  PK = (video_id, shard_id 0..63)
+  cols: count
+
+videos_by_channel  (GSI)
+  PK = channel_id, SK = published_at DESC
+
+search_index (Elasticsearch)
+  doc per video
+```
+
+The cross-store **bridge** is the convention `s3://vids/{video_id}/{rendition}.mp4`. The database key is embedded in the object-store key path, so a metadata row tells you exactly where the bytes live. Partition the videos table by `video_id` for uniform distribution.
+
+Caching has two parts. Metadata gets a normal Redis cache. *Bytes* never go through origin to the viewer; the CDN absorbs the read load. That is the only way streaming video economics work.
+
+The hot key is a viral video — one `video_id` taking a million view-count increments per second. A naive `UPDATE videos SET views = views + 1 WHERE id = ?` is a lock contention disaster. The fix is the **sharded counter** we covered earlier: 64 logical shards spread the writes across partitions, each handling ~15 k/sec, and an aggregator computes the visible total every few seconds.
+
+Consistency: strong for owner-edits on metadata. Approximate for view count — *"1.2M views"* with a slight lag is the contract, and we say so.
+
+The failure mode worth designing for is the view-count aggregator falling behind. The user-visible count appears frozen. Alert on aggregator lag, and consider degrading the UI to coarser granularity ("1.2M") instead of exact counts so the freeze is invisible.
+
+The staff-level move is the one that protects the system from itself: **never store the binary in the database**. It bloats backups, slows everything, and forfeits the parallelism object stores give for free. The DB stores only the pointer. A related discipline: keep an immutable *master* rendition forever — re-transcoding from master is cheaper than asking creators to re-upload.
+
+
 
 
 
