@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 380" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="13">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <style>
+    .lbl { fill:#222; font-weight:600; }
+    .sub { fill:#555; font-size:11px; }
+    .box { stroke-width:1.6; rx:8; ry:8; }
+    .user { fill:#f1eaff; stroke:#6a4cb0; }
+    .sot { fill:#fde2e1; stroke:#b03a36; }
+    .bus { fill:#fff7e6; stroke:#b07a1f; }
+    .proc { fill:#e7f1ff; stroke:#3a6db0; }
+    .view { fill:#eef9e7; stroke:#3a8f3a; }
+    .arrow { stroke:#444; stroke-width:1.6; fill:none; }
+    .header { font-weight:700; fill:#222; font-size:14px; }
+  </style>
+
+  <text x="20" y="26" class="header">Event-driven materialized views (CQRS)</text>
+  <text x="20" y="44" class="sub">Projections are durable, so the read path survives cache loss; the SoT only handles writes.</text>
+
+  <!-- Writer -->
+  <rect x="30" y="160" width="110" height="50" class="box user"/>
+  <text x="85" y="180" class="lbl" text-anchor="middle">Writer</text>
+  <text x="85" y="196" class="sub" text-anchor="middle">app / API</text>
+
+  <!-- SoT -->
+  <rect x="180" y="160" width="140" height="50" class="box sot"/>
+  <text x="250" y="180" class="lbl" text-anchor="middle">Source of truth</text>
+  <text x="250" y="196" class="sub" text-anchor="middle">OLTP DB</text>
+
+  <!-- Bus -->
+  <rect x="360" y="160" width="120" height="50" class="box bus"/>
+  <text x="420" y="180" class="lbl" text-anchor="middle">Event bus</text>
+  <text x="420" y="196" class="sub" text-anchor="middle">Kafka / Kinesis</text>
+
+  <!-- Projections -->
+  <rect x="520" y="60"  width="160" height="44" class="box proc"/>
+  <text x="600" y="80" class="lbl" text-anchor="middle">projection: feed</text>
+  <text x="600" y="96" class="sub" text-anchor="middle">fanout per follower</text>
+
+  <rect x="520" y="156" width="160" height="44" class="box proc"/>
+  <text x="600" y="176" class="lbl" text-anchor="middle">projection: search</text>
+  <text x="600" y="192" class="sub" text-anchor="middle">indexer</text>
+
+  <rect x="520" y="252" width="160" height="44" class="box proc"/>
+  <text x="600" y="272" class="lbl" text-anchor="middle">projection: rollup</text>
+  <text x="600" y="288" class="sub" text-anchor="middle">hourly aggregate</text>
+
+  <!-- Views -->
+  <rect x="710" y="60"  width="120" height="44" class="box view"/>
+  <text x="770" y="82"  class="lbl" text-anchor="middle">feed store</text>
+  <text x="770" y="98"  class="sub" text-anchor="middle">durable</text>
+
+  <rect x="710" y="156" width="120" height="44" class="box view"/>
+  <text x="770" y="178" class="lbl" text-anchor="middle">ES / OpenSearch</text>
+  <text x="770" y="194" class="sub" text-anchor="middle">durable</text>
+
+  <rect x="710" y="252" width="120" height="44" class="box view"/>
+  <text x="770" y="274" class="lbl" text-anchor="middle">OLAP table</text>
+  <text x="770" y="290" class="sub" text-anchor="middle">durable</text>
+
+  <!-- Reader -->
+  <rect x="710" y="320" width="120" height="40" class="box user"/>
+  <text x="770" y="345" class="lbl" text-anchor="middle">Reader</text>
+
+  <!-- arrows -->
+  <path class="arrow" d="M140,185 L178,185" marker-end="url(#ar)"/>
+  <path class="arrow" d="M320,185 L358,185" marker-end="url(#ar)"/>
+  <text x="330" y="178" class="sub">CDC</text>
+
+  <path class="arrow" d="M480,180 C500,180 500,82  518,82"  marker-end="url(#ar)"/>
+  <path class="arrow" d="M480,185 L518,178" marker-end="url(#ar)"/>
+  <path class="arrow" d="M480,190 C500,190 500,274 518,274" marker-end="url(#ar)"/>
+
+  <path class="arrow" d="M680,82  L708,82"  marker-end="url(#ar)"/>
+  <path class="arrow" d="M680,178 L708,178" marker-end="url(#ar)"/>
+  <path class="arrow" d="M680,274 L708,274" marker-end="url(#ar)"/>
+
+  <path class="arrow" d="M770,320 L770,200" marker-end="url(#ar)"/>
+  <path class="arrow" d="M770,320 L770,104" marker-end="url(#ar)"/>
+  <path class="arrow" d="M770,320 L770,296" marker-end="url(#ar)"/>
+  <text x="780" y="318" class="sub">reads from views</text>
+</svg>

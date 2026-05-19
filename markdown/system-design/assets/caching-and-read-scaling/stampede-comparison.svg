@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="13">
+  <style>
+    .lbl { fill:#222; font-weight:600; }
+    .sub { fill:#555; font-size:11px; }
+    .axis { stroke:#333; stroke-width:1.4; fill:none; }
+    .grid { stroke:#eee; stroke-width:1; }
+    .header { font-weight:700; fill:#222; font-size:14px; }
+    .panel { fill:#fafafa; stroke:#ddd; rx:8; ry:8; }
+    .badline { stroke:#b03a36; stroke-width:2.4; fill:none; }
+    .badfill { fill:#fcd6d4; opacity:.7; }
+    .goodline { stroke:#3a8f3a; stroke-width:2.4; fill:none; }
+    .goodfill { fill:#cdeccd; opacity:.7; }
+    .expire { stroke:#444; stroke-width:1.2; stroke-dasharray:4 3; }
+  </style>
+
+  <text x="20" y="26" class="header">Cache stampede: origin QPS for one hot key on expiry</text>
+
+  <!-- BAD panel -->
+  <rect x="20" y="50" width="370" height="280" class="panel"/>
+  <text x="32" y="72" class="lbl">Without protection</text>
+  <text x="32" y="88" class="sub">50,000 readers miss simultaneously → origin crushed</text>
+
+  <line x1="60" y1="280" x2="370" y2="280" class="axis"/>
+  <line x1="60" y1="280" x2="60" y2="110" class="axis"/>
+  <line x1="60" y1="200" x2="370" y2="200" class="grid"/>
+  <line x1="60" y1="240" x2="370" y2="240" class="grid"/>
+
+  <text x="50" y="115" class="sub" text-anchor="end">50k</text>
+  <text x="50" y="204" class="sub" text-anchor="end">5k</text>
+  <text x="50" y="284" class="sub" text-anchor="end">~0</text>
+  <text x="380" y="296" class="sub" text-anchor="end">time →</text>
+
+  <!-- baseline flat at near 0 then giant spike at expiry then slow recovery -->
+  <path class="badfill" d="M60,280 L180,280 L182,110 L210,200 L270,260 L370,275 L370,280 Z"/>
+  <path class="badline" d="M60,280 L180,280 L182,110 L210,200 L270,260 L370,275"/>
+
+  <line x1="182" y1="110" x2="182" y2="280" class="expire"/>
+  <text x="186" y="106" class="sub">key expires</text>
+
+  <text x="80" y="270" class="sub">cache shielding</text>
+  <text x="220" y="190" class="sub" fill="#b03a36">spike: 50k req → DB</text>
+
+  <!-- GOOD panel -->
+  <rect x="410" y="50" width="370" height="280" class="panel"/>
+  <text x="422" y="72" class="lbl">With singleflight + soft TTL</text>
+  <text x="422" y="88" class="sub">One rebuild; others see stale until the lock releases</text>
+
+  <line x1="450" y1="280" x2="760" y2="280" class="axis"/>
+  <line x1="450" y1="280" x2="450" y2="110" class="axis"/>
+  <line x1="450" y1="200" x2="760" y2="200" class="grid"/>
+  <line x1="450" y1="240" x2="760" y2="240" class="grid"/>
+
+  <text x="440" y="115" class="sub" text-anchor="end">50k</text>
+  <text x="440" y="204" class="sub" text-anchor="end">5k</text>
+  <text x="440" y="284" class="sub" text-anchor="end">~0</text>
+  <text x="770" y="296" class="sub" text-anchor="end">time →</text>
+
+  <path class="goodfill" d="M450,280 L570,280 L572,272 L580,272 L582,280 L760,280 Z"/>
+  <path class="goodline" d="M450,280 L570,280 L572,272 L580,272 L582,280 L760,280"/>
+
+  <line x1="572" y1="110" x2="572" y2="280" class="expire"/>
+  <text x="576" y="106" class="sub">key expires</text>
+
+  <text x="600" y="265" class="sub" fill="#3a8f3a">one origin call</text>
+</svg>
