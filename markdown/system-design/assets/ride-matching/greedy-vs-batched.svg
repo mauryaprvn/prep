@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 480" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 15px; font-weight: 600; fill: #111827; }
+    .label { fill: #111827; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .node  { fill: #fef3c7; stroke: #111827; stroke-width: 1.5; }
+    .ndriv { fill: #dbeafe; stroke: #111827; stroke-width: 1.5; }
+    .edge  { stroke: #9ca3af; stroke-width: 1; }
+    .chosen { stroke: #dc2626; stroke-width: 3; }
+    .opt   { stroke: #047857; stroke-width: 3; }
+    .cost  { font-size: 12px; font-weight: 600; }
+    .good  { fill: #047857; font-weight: 700; }
+    .bad   { fill: #b91c1c; font-weight: 700; }
+  </style>
+
+  <text x="440" y="22" text-anchor="middle" class="title">Why batched matching beats greedy: a worked example</text>
+
+  <!-- Cost matrix in the middle as the source of truth -->
+  <g transform="translate(345, 50)">
+    <text x="95" y="0" text-anchor="middle" class="title" font-size="13">ETA cost matrix (min)</text>
+    <g transform="translate(0, 14)">
+      <rect x="0" y="0" width="190" height="100" fill="#f9fafb" stroke="#d1d5db"/>
+      <text x="50" y="20" class="label">     D1   D2   D3</text>
+      <text x="10" y="42" class="label">R1   1    4    9</text>
+      <text x="10" y="62" class="label">R2   2    8    ∞</text>
+      <text x="10" y="82" class="label">R3   ∞    3    7</text>
+    </g>
+    <text x="95" y="135" text-anchor="middle" class="muted">∞ = out of candidate set</text>
+  </g>
+
+  <!-- LEFT: greedy by arrival -->
+  <g transform="translate(40, 220)">
+    <text x="170" y="-20" text-anchor="middle" class="title">Greedy: assign as each request arrives</text>
+    <text x="170" y="-4" text-anchor="middle" class="muted">order: R1 → R2 → R3</text>
+
+    <!-- Requests on left -->
+    <g class="node">
+      <circle cx="30" cy="40"  r="22"/>
+      <circle cx="30" cy="110" r="22"/>
+      <circle cx="30" cy="180" r="22"/>
+    </g>
+    <text x="30" y="44" text-anchor="middle" class="label" font-weight="700">R1</text>
+    <text x="30" y="114" text-anchor="middle" class="label" font-weight="700">R2</text>
+    <text x="30" y="184" text-anchor="middle" class="label" font-weight="700">R3</text>
+
+    <!-- Drivers on right -->
+    <g class="ndriv">
+      <circle cx="310" cy="40"  r="22"/>
+      <circle cx="310" cy="110" r="22"/>
+      <circle cx="310" cy="180" r="22"/>
+    </g>
+    <text x="310" y="44" text-anchor="middle" class="label" font-weight="700">D1</text>
+    <text x="310" y="114" text-anchor="middle" class="label" font-weight="700">D2</text>
+    <text x="310" y="184" text-anchor="middle" class="label" font-weight="700">D3</text>
+
+    <!-- Greedy chosen edges:
+         R1 -> D1 (1)
+         R2 -> D2 (D1 taken, ∞ to D3, so D2=8)
+         R3 -> D3 (D2 taken, ∞ to D1, so D3=7) -->
+    <line x1="52" y1="40"  x2="288" y2="40"  class="chosen"/>
+    <text x="170" y="32" text-anchor="middle" class="cost bad">1</text>
+
+    <line x1="52" y1="110" x2="288" y2="110" class="chosen"/>
+    <text x="170" y="102" text-anchor="middle" class="cost bad">8</text>
+
+    <line x1="52" y1="180" x2="288" y2="180" class="chosen"/>
+    <text x="170" y="172" text-anchor="middle" class="cost bad">7</text>
+
+    <!-- ghosted alternatives -->
+    <line x1="52" y1="40"  x2="288" y2="110" class="edge"/>
+    <line x1="52" y1="40"  x2="288" y2="180" class="edge"/>
+    <line x1="52" y1="110" x2="288" y2="40"  class="edge"/>
+    <line x1="52" y1="180" x2="288" y2="110" class="edge"/>
+
+    <text x="170" y="230" text-anchor="middle" class="label">
+      Total ETA: <tspan class="bad">1 + 8 + 7 = 16 min</tspan>
+    </text>
+    <text x="170" y="248" text-anchor="middle" class="muted">
+      R1 grabbed its best (D1), forcing R2 onto its second-worst.
+    </text>
+  </g>
+
+  <!-- RIGHT: batched / Hungarian -->
+  <g transform="translate(490, 220)">
+    <text x="170" y="-20" text-anchor="middle" class="title">Batched: solve assignment over all three</text>
+    <text x="170" y="-4" text-anchor="middle" class="muted">Hungarian, O(n³)</text>
+
+    <g class="node">
+      <circle cx="30" cy="40"  r="22"/>
+      <circle cx="30" cy="110" r="22"/>
+      <circle cx="30" cy="180" r="22"/>
+    </g>
+    <text x="30" y="44" text-anchor="middle" class="label" font-weight="700">R1</text>
+    <text x="30" y="114" text-anchor="middle" class="label" font-weight="700">R2</text>
+    <text x="30" y="184" text-anchor="middle" class="label" font-weight="700">R3</text>
+
+    <g class="ndriv">
+      <circle cx="310" cy="40"  r="22"/>
+      <circle cx="310" cy="110" r="22"/>
+      <circle cx="310" cy="180" r="22"/>
+    </g>
+    <text x="310" y="44" text-anchor="middle" class="label" font-weight="700">D1</text>
+    <text x="310" y="114" text-anchor="middle" class="label" font-weight="700">D2</text>
+    <text x="310" y="184" text-anchor="middle" class="label" font-weight="700">D3</text>
+
+    <!-- Optimal:
+         R1 -> D2 (4)
+         R2 -> D1 (2)
+         R3 -> D3 (7)
+         Total = 13 -->
+    <line x1="52" y1="40"  x2="288" y2="110" class="opt"/>
+    <text x="180" y="68" class="cost good">4</text>
+
+    <line x1="52" y1="110" x2="288" y2="40"  class="opt"/>
+    <text x="180" y="84" class="cost good">2</text>
+
+    <line x1="52" y1="180" x2="288" y2="180" class="opt"/>
+    <text x="170" y="172" text-anchor="middle" class="cost good">7</text>
+
+    <line x1="52" y1="40"  x2="288" y2="40"  class="edge"/>
+    <line x1="52" y1="40"  x2="288" y2="180" class="edge"/>
+    <line x1="52" y1="110" x2="288" y2="110" class="edge"/>
+    <line x1="52" y1="180" x2="288" y2="110" class="edge"/>
+
+    <text x="170" y="230" text-anchor="middle" class="label">
+      Total ETA: <tspan class="good">2 + 4 + 7 = 13 min</tspan>
+    </text>
+    <text x="170" y="248" text-anchor="middle" class="muted">
+      R1 yields D1 to R2 → 19% win across the batch.
+    </text>
+  </g>
+
+  <!-- Footer summary -->
+  <rect x="40" y="445" width="800" height="32" rx="6" fill="#f9fafb" stroke="#d1d5db"/>
+  <text x="440" y="465" text-anchor="middle" class="label">
+    The trade: hold each request ~1–2 s. The rider barely notices. The fleet ETA drops 10–20%.
+  </text>
+</svg>
