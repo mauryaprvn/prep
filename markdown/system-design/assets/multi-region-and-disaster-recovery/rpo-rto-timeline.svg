@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="12">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <style>
+    .lbl { fill:#222; font-weight:600; }
+    .sub { fill:#555; font-size:11px; }
+    .tag { fill:#888; font-size:10px; font-style:italic; }
+    .axis { stroke:#444; stroke-width:1.6; fill:none; }
+    .tick { stroke:#444; stroke-width:1; fill:none; }
+    .rpo  { fill:#fde2e1; stroke:#b03a36; stroke-width:1.6; }
+    .rto  { fill:#fff0e6; stroke:#b07a1f; stroke-width:1.6; }
+    .step { fill:#dff0e0; stroke:#3a8f3a; stroke-width:1.4; rx:6; ry:6; }
+    .ok   { fill:#eaf3ff; stroke:#3a6db0; stroke-width:1.4; rx:6; ry:6; }
+    .header { font-weight:700; fill:#222; font-size:14px; }
+    .h2 { font-weight:700; fill:#222; font-size:13px; }
+    .marker { fill:#b03a36; }
+  </style>
+
+  <text x="20" y="26" class="header">RPO and RTO on one timeline — what each measures</text>
+
+  <!-- timeline -->
+  <line class="axis" x1="40" y1="160" x2="860" y2="160" marker-end="url(#ar)"/>
+  <text x="860" y="180" class="sub" text-anchor="end">time →</text>
+
+  <!-- Pre-failure normal operation -->
+  <rect class="ok" x="50" y="110" width="280" height="40"/>
+  <text x="190" y="135" class="lbl" text-anchor="middle">Normal operation — replication has some lag</text>
+
+  <!-- failure event -->
+  <line class="tick" x1="340" y1="100" x2="340" y2="220"/>
+  <polygon class="marker" points="340,98 332,84 348,84"/>
+  <text x="340" y="78" class="lbl" text-anchor="middle">Failure</text>
+
+  <!-- RPO arrow before failure -->
+  <rect class="rpo" x="260" y="170" width="80" height="22"/>
+  <text x="300" y="186" class="lbl" text-anchor="middle">RPO window</text>
+  <text x="300" y="206" class="sub" text-anchor="middle">acknowledged writes</text>
+  <text x="300" y="220" class="sub" text-anchor="middle">not yet replicated</text>
+  <text x="300" y="240" class="tag" text-anchor="middle">= replication lag at failure</text>
+
+  <!-- RTO box after failure -->
+  <rect class="rto" x="340" y="170" width="400" height="22"/>
+  <text x="540" y="186" class="lbl" text-anchor="middle">RTO window — service degraded or down</text>
+
+  <!-- failover steps under the RTO bar -->
+  <g>
+    <rect class="step" x="350" y="200" width="60" height="22"/>
+    <text x="380" y="216" class="sub" text-anchor="middle">detect</text>
+    <rect class="step" x="416" y="200" width="60" height="22"/>
+    <text x="446" y="216" class="sub" text-anchor="middle">decide</text>
+    <rect class="step" x="482" y="200" width="60" height="22"/>
+    <text x="512" y="216" class="sub" text-anchor="middle">fence</text>
+    <rect class="step" x="548" y="200" width="60" height="22"/>
+    <text x="578" y="216" class="sub" text-anchor="middle">promote</text>
+    <rect class="step" x="614" y="200" width="60" height="22"/>
+    <text x="644" y="216" class="sub" text-anchor="middle">route</text>
+    <rect class="step" x="680" y="200" width="60" height="22"/>
+    <text x="710" y="216" class="sub" text-anchor="middle">validate</text>
+  </g>
+
+  <!-- service restored marker -->
+  <line class="tick" x1="740" y1="100" x2="740" y2="220"/>
+  <polygon class="marker" points="740,98 732,84 748,84"/>
+  <text x="740" y="78" class="lbl" text-anchor="middle">Service restored</text>
+
+  <!-- post restore -->
+  <rect class="ok" x="740" y="110" width="120" height="40"/>
+  <text x="800" y="135" class="lbl" text-anchor="middle">Operating</text>
+
+  <!-- summary panels -->
+  <rect x="40" y="270" width="400" height="130" fill="#fafbfd" stroke="#cccccc" rx="8" ry="8"/>
+  <text x="60" y="294" class="h2">RPO — what you lose</text>
+  <text x="60" y="316" class="sub">Acknowledged writes between the last successful replication</text>
+  <text x="60" y="332" class="sub">and the moment of failure. In time units.</text>
+  <text x="60" y="356" class="sub">Set by replication mode:</text>
+  <text x="60" y="372" class="sub">• sync = 0 • async = current lag • backup = since last snapshot</text>
+  <text x="60" y="392" class="tag">Quote it as "RPO ≤ 30 s of acknowledged writes."</text>
+
+  <rect x="460" y="270" width="400" height="130" fill="#fafbfd" stroke="#cccccc" rx="8" ry="8"/>
+  <text x="480" y="294" class="h2">RTO — how long you are down</text>
+  <text x="480" y="316" class="sub">Detect + decide + fence + promote + route + validate.</text>
+  <text x="480" y="332" class="sub">Each step has a real number; total it.</text>
+  <text x="480" y="356" class="sub">Bounded by:</text>
+  <text x="480" y="372" class="sub">• health-check interval • DNS TTL • routing propagation • warm-up</text>
+  <text x="480" y="392" class="tag">A 5-min DNS TTL puts a floor under RTO regardless of how fast you promote.</text>
+</svg>

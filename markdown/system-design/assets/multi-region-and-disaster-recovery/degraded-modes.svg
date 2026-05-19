@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="12">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <style>
+    .lbl { fill:#222; font-weight:600; }
+    .sub { fill:#555; font-size:11px; }
+    .tag { fill:#888; font-size:10px; font-style:italic; }
+    .box { stroke-width:1.6; rx:8; ry:8; }
+    .full { fill:#dff0e0; stroke:#3a8f3a; }
+    .stale { fill:#eaf3ff; stroke:#3a6db0; }
+    .ro    { fill:#fde9c8; stroke:#b07a1f; }
+    .queue { fill:#fff0e6; stroke:#b07a1f; }
+    .closed { fill:#fde2e1; stroke:#b03a36; }
+    .panel  { fill:#fafbfd; stroke:#cccccc; }
+    .arrow { stroke:#444; stroke-width:1.6; fill:none; }
+    .header { font-weight:700; fill:#222; font-size:14px; }
+    .h2 { font-weight:700; fill:#222; font-size:13px; }
+  </style>
+
+  <text x="20" y="26" class="header">Degraded mode ladder — choose what to give up before you have to</text>
+
+  <!-- ladder -->
+  <g>
+    <rect class="box full"   x="40"  y="60" width="200" height="50"/>
+    <text x="140" y="82" class="lbl" text-anchor="middle">Full service</text>
+    <text x="140" y="100" class="sub" text-anchor="middle">all ops, fresh data</text>
+
+    <rect class="box stale"  x="40" y="120" width="200" height="50"/>
+    <text x="140" y="142" class="lbl" text-anchor="middle">Stale reads allowed</text>
+    <text x="140" y="160" class="sub" text-anchor="middle">"Updated 5 min ago" badge</text>
+
+    <rect class="box stale"  x="40" y="180" width="200" height="50"/>
+    <text x="140" y="202" class="lbl" text-anchor="middle">RYW off briefly</text>
+    <text x="140" y="220" class="sub" text-anchor="middle">your own write may lag</text>
+
+    <rect class="box ro"     x="40" y="240" width="200" height="50"/>
+    <text x="140" y="262" class="lbl" text-anchor="middle">Read-only</text>
+    <text x="140" y="280" class="sub" text-anchor="middle">no writes; reads continue</text>
+
+    <rect class="box queue"  x="40" y="300" width="200" height="50"/>
+    <text x="140" y="322" class="lbl" text-anchor="middle">Write-queue mode</text>
+    <text x="140" y="340" class="sub" text-anchor="middle">durable queue; process later</text>
+
+    <rect class="box queue"  x="40" y="360" width="200" height="50"/>
+    <text x="140" y="382" class="lbl" text-anchor="middle">Local-only</text>
+    <text x="140" y="400" class="sub" text-anchor="middle">cross-region features off</text>
+
+    <rect class="box closed" x="40" y="420" width="200" height="50"/>
+    <text x="140" y="442" class="lbl" text-anchor="middle">Disable risky ops</text>
+    <text x="140" y="460" class="sub" text-anchor="middle">signup, password reset, etc.</text>
+
+    <rect class="box closed" x="40" y="480" width="200" height="50"/>
+    <text x="140" y="502" class="lbl" text-anchor="middle">Fail closed</text>
+    <text x="140" y="520" class="sub" text-anchor="middle">money, auth, hard caps</text>
+
+    <!-- arrows down -->
+    <path class="arrow" d="M140,110 L140,120" marker-end="url(#ar)"/>
+    <path class="arrow" d="M140,170 L140,180" marker-end="url(#ar)"/>
+    <path class="arrow" d="M140,230 L140,240" marker-end="url(#ar)"/>
+    <path class="arrow" d="M140,290 L140,300" marker-end="url(#ar)"/>
+    <path class="arrow" d="M140,350 L140,360" marker-end="url(#ar)"/>
+    <path class="arrow" d="M140,410 L140,420" marker-end="url(#ar)"/>
+    <path class="arrow" d="M140,470 L140,480" marker-end="url(#ar)"/>
+  </g>
+
+  <!-- annotations / examples -->
+  <rect class="box panel" x="280" y="60" width="600" height="470"/>
+  <text x="300" y="84" class="h2">When you enter each level</text>
+
+  <text x="300" y="112" class="lbl">Full</text>
+  <text x="320" y="128" class="sub">Healthy. All replicas in spec; lag &lt; alert threshold.</text>
+
+  <text x="300" y="152" class="lbl">Stale reads allowed</text>
+  <text x="320" y="168" class="sub">Replication lag above target but within RPO. Surface staleness in UI.</text>
+  <text x="320" y="184" class="tag">e.g., feed shows "5 min ago"; dashboard banner; price table shows last-updated.</text>
+
+  <text x="300" y="208" class="lbl">RYW off briefly</text>
+  <text x="320" y="224" class="sub">User wrote in A, reads in B before lag clears. UX hint: "syncing your changes."</text>
+
+  <text x="300" y="248" class="lbl">Read-only</text>
+  <text x="320" y="264" class="sub">Primary lost or fenced; standby not yet promoted. Reads from replica.</text>
+  <text x="320" y="280" class="tag">Good for many products; bad if the write is the action (e.g., payment ack).</text>
+
+  <text x="300" y="304" class="lbl">Write-queue mode</text>
+  <text x="320" y="320" class="sub">Accept idempotent writes into a durable queue; process when primary returns.</text>
+  <text x="320" y="336" class="tag">Use for low-stakes appends (likes, comments). Never for money or uniqueness.</text>
+
+  <text x="300" y="360" class="lbl">Local-only</text>
+  <text x="320" y="376" class="sub">Inter-region link down. Each region serves its own data; cross-region features off.</text>
+  <text x="320" y="392" class="tag">Example: chat in one workspace works; cross-workspace mentions delayed.</text>
+
+  <text x="300" y="416" class="lbl">Disable risky ops</text>
+  <text x="320" y="432" class="sub">Identity / dedupe store unreachable. Pause signups, password resets, large transfers.</text>
+
+  <text x="300" y="456" class="lbl">Fail closed</text>
+  <text x="320" y="472" class="sub">Money, auth, hard caps, security-bearing decisions. Refuse the operation.</text>
+  <text x="320" y="492" class="tag">Counterpart: fail open with a safe default for low-stakes reads (rate limiter cap, feature flag default).</text>
+  <text x="320" y="510" class="tag">Decide per operation — failing open on auth is a vulnerability; failing closed on feed is an outage.</text>
+</svg>
