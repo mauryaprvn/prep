@@ -1126,3 +1126,140 @@ Five things to verify before you trust your janitor in production:
 We have, at this point, a working production-grade idempotency token system. Schema, handler, external-side-effect protocol, reconciliation, fingerprint protection, and an operational story for storage. The last question worth answering is the one the user asked back at the start: *are there other ways to do this?* Because the header-and-table pattern is one expression of a deeper principle, and several other systems express the same principle in very different shapes.
 
 ---
+
+## 10. Other ways: four shapes of the same idea
+
+The `Idempotency-Key` header sitting in front of a Postgres dedupe table is the most general solution — it works for any endpoint, any verb, any payload — and that generality is exactly why we spent nine beats on it. But it's not the only solution, and for some problems it's overkill. Four other patterns solve the same underlying problem in narrower, sometimes cleaner ways. Each is worth recognizing in the wild, because once you see them as variations on a theme, the theme itself becomes obvious.
+
+### Pattern 1: PUT with a client-chosen resource ID
+
+The cleanest alternative — and the one large APIs reach for whenever the operation is "create a resource." Instead of `POST /charges` with an `Idempotency-Key` header, the client picks the resource's identifier up front and does:
+
+```http
+PUT /charges/8f2c1d3a-4e5b-4a8f-9c0d-1e2f3a4b5c6d HTTP/1.1
+Host: api.example.com
+Content-Type: application/json
+
+{"order_id": "91827", "amount_cents": 4200, "card_ref": "card_abc"}
+```
+
+Notice what's different. There's no separate idempotency key — the resource ID *is* the idempotency key. The server's dedupe storage isn't a separate `idempotency_keys` table — it's the primary key on the `charges` table itself:
+
+```go
+res, err := tx.ExecContext(ctx, `
+    INSERT INTO charges (id, order_id, amount_cents, card_ref)
+    VALUES ($1, $2, $3, $4)
+    ON CONFLICT (id) DO NOTHING
+`, chargeID, req.OrderID, req.AmountCents, req.Card)
+
+if rows, _ := res.RowsAffected(); rows == 0 {
+    // Already exists — read it and return.
+    return replayCharge(ctx, tx, chargeID, w)
+}
+```
+
+The whole token system collapses into "the resource has a unique primary key, and we use `INSERT ... ON CONFLICT` on it." No `idempotency_keys` table, no janitor, no TTL — the dedupe lives as long as the resource does, which is forever. This is what AWS does with `ClientRequestToken` for many APIs, what S3 does with object keys, what GitHub does with branch creation. It is, structurally, the most elegant idempotency mechanism in the world.
+
+**When it's better than the header approach**: any time the operation creates a single resource and the client can reasonably name it. Cleaner contract, less infrastructure, no expiry.
+
+**When it isn't**: operations that aren't "create a resource" — actions, batch operations, anything that mutates multiple things at once. You can't PUT a "send-this-email" or "rebalance-portfolio" cleanly; those want a header on a POST. And even for resource creation, some systems can't tolerate client-chosen IDs (database performance reasons, ID-format constraints, hostility to sequential keys for predictable URLs). When PUT with client IDs fits, use it. When it doesn't fit, don't force it.
+
+### Pattern 2: Conditional writes with ETags
+
+For *updates*, not creations, the natural dedupe primitive is **optimistic concurrency control via preconditions**. The client reads the resource, gets back an `ETag` header (or a `version` field) representing the version they read, and includes it on the write:
+
+```http
+GET /accounts/alice HTTP/1.1
+→ 200 OK
+  ETag: "v7"
+  {"balance": 100}
+
+PATCH /accounts/alice HTTP/1.1
+If-Match: "v7"
+{"balance": 90}
+```
+
+The server applies the update only if the current ETag still equals `v7`. On retry, the second attempt also carries `If-Match: "v7"` — but by then the version has advanced to `v8`, so the server returns `412 Precondition Failed` and the update doesn't apply twice. The dedupe primitive isn't a separate key; it's the resource's own version.
+
+```go
+res, err := tx.ExecContext(ctx, `
+    UPDATE accounts
+       SET balance = $1, version = version + 1
+     WHERE id = $2 AND version = $3
+`, req.NewBalance, accountID, ifMatchVersion)
+
+if rows, _ := res.RowsAffected(); rows == 0 {
+    httpError(w, http.StatusPreconditionFailed, "version mismatch — re-read and retry")
+    return
+}
+```
+
+**When it's better**: stateful updates where the right semantics aren't "do this exactly once" but "apply this change *only if* the world still looks the way you thought it did." It's strictly more powerful for updates because it also catches *concurrent edits*, not just network-level retries.
+
+**When it isn't**: pure side-effect operations where there's no "version" to anchor the precondition against. A charge isn't an update to an existing resource; the precondition makes no sense.
+
+### Pattern 3: Content-addressable storage
+
+For operations where the *content itself* uniquely identifies the request, you can skip identifiers entirely and use the hash of the content as the key. Git does this — every blob, tree, and commit is named by the SHA-1 (now SHA-256) of its contents. Docker image layers do this. S3 multipart upload `ETag`s do this. Storing the same content twice is a guaranteed no-op because both writes hash to the same address:
+
+```go
+key := sha256.Sum256(content)
+addr := hex.EncodeToString(key[:])
+
+_, err := tx.ExecContext(ctx, `
+    INSERT INTO blobs (content_hash, body)
+    VALUES ($1, $2)
+    ON CONFLICT (content_hash) DO NOTHING
+`, addr, content)
+```
+
+A retry uploading the same content collides on `content_hash` and does nothing. The system is naturally idempotent without any client cooperation — the client doesn't even need to know about idempotency, doesn't need to mint a token, doesn't need to do anything special on retry. The content's identity is the dedupe mechanism.
+
+**When it's better**: storage operations, immutable artifacts, anything where "same bytes = same operation" is true. Git's entire model depends on this; it's why merging the same commit twice does nothing.
+
+**When it isn't**: anything where "same bytes ≠ same intent." Recall the tipping example from beat 3 — two $5 tips have identical payloads but are different intents. Content addressing actively *breaks* idempotency for those cases. Use it only when the content really is the identity.
+
+### Pattern 4: At-least-once delivery plus downstream dedupe
+
+For async work — message queues, event streams, background jobs — the idempotency mechanism usually lives at the *broker* layer, not in your handler. Kafka's "exactly-once semantics" is the headline example: the producer assigns each message a producer ID and sequence number, the broker dedupes by those, and downstream consumers commit their position transactionally with their work. SQS FIFO queues do something similar with `MessageDeduplicationId`. Cloud Tasks lets you set a `taskName` that acts as a dedupe key.
+
+The shape is the same as our handler: the message carries a client-chosen identifier, the broker maintains a "have I seen this?" set with some TTL, and duplicates are dropped at the broker before they reach the consumer. The differences are mostly operational — the broker holds the state, the broker enforces the TTL, the broker scales the dedupe table — but the contract is identical to what we built in beats 5–7.
+
+```go
+// Producing to a Kafka topic with idempotent producer enabled:
+producer, _ := kafka.NewProducer(&kafka.ConfigMap{
+    "bootstrap.servers": "...",
+    "enable.idempotence": true,   // <-- broker dedupes on producer-id + sequence
+})
+producer.Produce(&kafka.Message{
+    TopicPartition: kafka.TopicPartition{Topic: &topic, Partition: kafka.PartitionAny},
+    Key:            []byte(idempotencyKey), // also useful for consumer-side dedupe
+    Value:          payload,
+}, nil)
+```
+
+**When it's better**: any time the work is asynchronous and you can let the broker hold the dedupe state. You skip writing your own token table; you get retries and dedupe as a property of the platform.
+
+**When it isn't**: synchronous request/response APIs where the client wants the result back on the same call. The broker pattern shifts the work off the request path; if the client *needs* the result inline, you're back to the header-and-table approach.
+
+### The principle underneath
+
+Stand back from the four patterns and the same shape is visible in all of them. Each one does three things:
+
+1. **Pick a stable identifier** that the client controls and that uniquely identifies the intent — an Idempotency-Key header, a resource UUID, an ETag, a content hash, a message ID.
+2. **Make the storage layer enforce uniqueness on that identifier** — a `UNIQUE` constraint, a primary key, a version check, a content hash, a broker dedupe set.
+3. **On collision, replay or no-op instead of re-doing the work** — return the cached response, return the existing resource, return 412, return nothing.
+
+That's it. That's the entire field. Every idempotency mechanism in every distributed system you've ever used is one of those three steps executed against one of those primitives. The differences are about *which identifier* and *where the uniqueness lives*, not about anything deeper.
+
+The `Idempotency-Key` header is the most general expression because it makes no assumptions about the operation: it works for any verb, any resource (or none), any side effect. The other patterns are specializations that exploit a particular shape of the problem — *we're creating a resource*, *we're updating versioned state*, *the content is the identity*, *the work is async* — to skip the explicit token machinery. When the specialization fits, take it; you'll write less code and ship sooner. When it doesn't fit, the header pattern is always available as a fallback, and you now know exactly how to build it.
+
+### Bringing it all home
+
+Loop back to the 2 AM call. The customer was charged twice because at-least-once delivery met a non-idempotent operation, and there was no mechanism to recognize the second attempt as a duplicate of the first. The whole guide has been about adding that mechanism — first as a piece of paper the client carries, then as a row in a table, then as a transactional claim, then as a protocol that survives external side effects, then as an operational system that doesn't drown in its own state, and finally as one of several shapes the same idea takes across the industry.
+
+The shape that wins, every time, is the one where you pushed the dedupe responsibility *onto a stable identifier the client controls*, made the storage layer the enforcement point, and treated retries as no-ops by construction. The phone doesn't ring at 2 AM because the second charge never happened — not because you got lucky with the timing, not because the network behaved better than usual, but because the system was designed so that the second charge *couldn't* happen, no matter how many retries the client fired. That's what idempotency tokens buy you. Everything in this guide has been the work of paying for it.
+
+---
+
+*That's the guide. From the 2 AM call to the four shapes, every beat earned its place by paying off a question the previous beat raised. Keep this nearby for the next system you design that has to charge a card, send an email, kick off a job, or do anything else that the network is allowed to deliver more than once.*
