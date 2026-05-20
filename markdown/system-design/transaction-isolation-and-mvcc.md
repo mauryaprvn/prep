@@ -56,3 +56,55 @@ This guide is about understanding those contracts from first principles. By the 
 But before we touch any of that machinery, the next beat has to answer the question the timeline above forces on us: *what would a database have to do, in principle, to make Alice's incident impossible?*
 
 ---
+
+## 2. Serializability: the contract we wish we always had
+
+Forget the database for a minute. Imagine a perfect, magical accounting system. You can submit transactions to it — debits, credits, transfers, queries — and the system processes them. You don't know how. You don't care how. The only promise it makes is this:
+
+> Each transaction will run **as if it were the only transaction in the world.** No other transaction will be visible to it. Its reads will not see anyone else's in-progress writes. Its writes will not be affected by anyone else's concurrent reads. When it commits, the world updates atomically with its changes, and the next transaction starts from that new world.
+
+This promise has a formal name: **serializability**. It says that even though many transactions might run at the same time on the same data, the *final result* must be equivalent to *some* sequential execution of those transactions one after another, in some order. The database is allowed to be clever about how it schedules things internally — it can interleave operations, run things in parallel, whatever it wants — but the observable outcome must be indistinguishable from running them one at a time.
+
+Stop and notice what this promise gives you as a developer. If serializability is in force, the three-line `Debit` function from beat 1 is *correct*. No interleaving can hurt it. You can reason about it the way you reason about single-threaded code: read the balance, check it, subtract, write back. Done. The database guarantees that whatever other transactions are doing concurrently, the effect of yours will look like it ran alone.
+
+Serializability is, in a real sense, the only isolation contract a working programmer ever actually *wants*. Everything weaker than serializability requires you to think about what other transactions might be doing while yours runs — and that thinking is hard, error-prone, and almost never done correctly. The history of database bugs is largely the history of programmers writing code that would be correct under serializability and running it on a database that quietly gave them something weaker.
+
+### Re-examining Alice's incident through this lens
+
+Let's run our magical serializable database on Alice's two debits and see what *should* have happened. There are exactly two possible serial orderings:
+
+**Ordering 1: A runs first, then B.**
+
+```
+Alice starts at $100.
+Transaction A reads $100, checks 100 ≥ 30, writes $70. Commits.
+Alice is now at $70.
+Transaction B reads $70, checks 70 ≥ 30, writes $40. Commits.
+Alice is now at $40.  ← correct
+```
+
+**Ordering 2: B runs first, then A.**
+
+By symmetry, the result is also $40.
+
+Those are the only two serial orderings. Both produce the same answer: $40. And $40 is the *only* answer a serializable database is allowed to produce, because every legal observable outcome must match *some* serial ordering, and both serial orderings agree.
+
+Now look at what actually happened: Alice's balance ended at $70. There is no serial ordering of `Debit(alice, 30)` and `Debit(alice, 30)` that produces $70 as the final balance. *None.* The result we observed cannot be explained by any legal interleaving of the two transactions. Therefore, the execution we got was **not serializable**. The database we were using offered a weaker contract than the magical one, and the gap between what we wanted and what we got is exactly the gap Alice's missing $30 fell into.
+
+This is what isolation levels are, formally. Each isolation level is a precise statement of *how much weaker than serializability* the database is permitted to be. Serializable forbids every anomaly. Each weaker level permits a specific named set of anomalies in exchange for cheaper execution. When someone says "we run at Read Committed," they are saying — whether they realize it or not — *"we accept that some non-serializable outcomes will happen in production, in exchange for throughput."*
+
+### Why don't we just always run Serializable, then?
+
+This is the obvious question and it deserves a direct answer: because serializability is expensive, and for many workloads the cost would dominate everything else the database does. Concretely:
+
+- To guarantee serializability, the database must either (a) take **enough locks** to prevent any non-serializable interleaving — which means readers block writers and writers block readers, and your concurrency collapses — or (b) **track every read and write** that every transaction performs and **abort transactions** at commit time whenever it detects a conflict that would violate serializability. Option (a) is the *pessimistic* approach (2PL — two-phase locking); option (b) is the *optimistic* approach (SSI — serializable snapshot isolation, which Postgres uses for its Serializable level).
+- Both approaches cost real CPU, memory, and — in the case of (b) — wasted work when transactions get aborted and have to retry. On a busy OLTP database, the difference between Serializable and Read Committed can be a factor of two or three in throughput.
+- Most workloads, most of the time, don't actually need serializability. A query that reads a customer's last login time doesn't need to be protected against phantom rows. A pageview counter that occasionally undercounts by one is fine. Paying the full Serializable tax for every transaction would be like running every HTTP request through a global lock just in case one of them mattered.
+
+So databases offer a *menu* of isolation levels, and the developer is expected to pick the weakest level that's still correct for their workload. The trouble — and it is a real trouble — is that this menu is widely misunderstood, the default is often weaker than people think, and "correct for my workload" is a judgment call that requires understanding exactly which anomalies each level permits.
+
+That menu is the next beat. We're going to walk through the four classical anomalies — lost update, dirty read, non-repeatable read, phantom read — and then look at the ANSI SQL isolation levels as a table that says, for each level, which anomalies it forbids and which it permits. By the end of the next beat, you'll be able to look at any piece of code and ask the right question: *which anomalies could break me?* — and from that, pick the isolation level you actually need.
+
+For now, the takeaway is this: **serializability is the contract every programmer wants and almost no programmer gets by default.** The whole rest of this guide is about navigating the gap between what you want and what your database is actually giving you, without falling into it the way Alice's debit did.
+
+---
