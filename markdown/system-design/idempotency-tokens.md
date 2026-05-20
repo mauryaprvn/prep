@@ -49,3 +49,72 @@ So we can now state the contract the server has to honor, and the rest of this g
 Three things sit inside that contract, and we'll have to design for each of them in turn: a way to *recognize* a repeat (the token and where it's stored), a way to *prevent* concurrent duplicates from both committing (a lock or a uniqueness constraint), and a way to *replay the original answer* (the cached response). Miss any of the three and you have a system that looks correct in testing and quietly double-charges customers under load.
 
 ---
+
+## 3. Anatomy of the token itself
+
+Before we write a line of server code, we have to be precise about the thing the server is going to receive. The token sounds trivial — "just a unique string, right?" — but every choice about it has a consequence that surfaces later, usually in production. Let's walk through them one at a time.
+
+### Who generates it
+
+This is the question people get wrong most often, so it goes first. **The client generates the token, not the server.** Always. If the server generates it, you've solved nothing — the client still has to make a request to *get* the token, and if that request retries, you're back to the original problem one level up. The token has to exist on the client *before* the request goes out, so that the retry of that same request can carry the same token.
+
+Concretely, the moment to mint a token is the moment the user expresses intent. In a mobile app, when the user taps *Pay* — not when the request is about to be sent. The token belongs to the *intent*, not to the network attempt. Every retry of that intent reuses it. A new intent — the user taps *Pay* again after seeing an error screen — gets a fresh one.
+
+```go
+// On the client, the moment the user commits to the action:
+type ChargeIntent struct {
+    OrderID        string
+    AmountCents    int64
+    Card           CardRef
+    IdempotencyKey string // minted once, here, and reused across retries
+}
+
+func newChargeIntent(order string, amount int64, card CardRef) ChargeIntent {
+    return ChargeIntent{
+        OrderID:        order,
+        AmountCents:    amount,
+        Card:           card,
+        IdempotencyKey: uuid.NewString(), // UUIDv4, generated once per intent
+    }
+}
+```
+
+The retry loop sits *outside* this function. The intent — including the key — gets persisted to local storage before the first attempt, so that if the app crashes and restarts mid-payment, the next attempt still uses the same key. If you only hold the key in RAM, an app restart will mint a new one, and you'll double-charge anyone whose phone died at the wrong moment.
+
+### What's in it
+
+Three properties matter. The token must be **unique enough** that two different intents will never collide. It must be **opaque** — the server should treat it as a meaningless byte string, never parse it for meaning. And it must be **client-controlled** — anyone with the client SDK can pick the value, so it cannot carry trust on its own.
+
+The boring, correct answer is a random UUIDv4 or a 128-bit random string. UUIDv4 gives you 122 bits of randomness, which is enough that the global birthday-collision probability is effectively zero even at planet-scale traffic. ULIDs are also fine and have the small advantage of being lexicographically sortable by time, which can help when you want to index them in a database. Anything shorter than 64 bits of entropy is a future incident waiting to happen.
+
+There is one anti-pattern worth naming, because smart engineers reinvent it every couple of years: **using a hash of the request payload as the idempotency key.** It looks elegant. It also breaks the moment a legitimate user does the same thing twice on purpose. A customer who tips their driver $5, then a minute later tips them another $5, has produced two requests with identical payloads. If your "token" is `sha256(payload)`, the second tip silently becomes a no-op that replays the first response. The user thinks they tipped $10, the driver got $5, and you find out three weeks later from a support ticket. The token must identify the *intent*, which is something only the client knows. Payload hashes confuse "same bytes" with "same intent," and they are not the same thing.
+
+### Where it rides on the wire
+
+By convention, the token goes in a request header named `Idempotency-Key`. Stripe popularized this in 2015 and it's now the de facto standard — GitHub, Square, Adyen, PayPal, and most modern payment and provisioning APIs all use the same header name. There's an active IETF draft to standardize it, but the convention is already universal enough that following it is the right default.
+
+```http
+POST /v1/charges HTTP/1.1
+Host: api.example.com
+Idempotency-Key: 8f2c1d3a-4e5b-4a8f-9c0d-1e2f3a4b5c6d
+Authorization: Bearer ...
+Content-Type: application/json
+
+{"order_id": "91827", "amount_cents": 4200, "card_ref": "card_abc"}
+```
+
+Why the header and not a body field? Two practical reasons. First, the token applies uniformly to every endpoint that needs idempotency, so it shouldn't pollute every request schema. Second, middleware — gateways, proxies, observability — can read headers without parsing the body, which makes it easy to log, rate-limit, or sample on the key without touching application code.
+
+A few scope rules that save pain later. The key's namespace is *(authenticated principal, endpoint)*, not global. Two different customers sending the same UUID by coincidence must not collide. Replaying yesterday's `POST /charges` token against `DELETE /charges/123` must not match. The server's storage key should look like `idem:{tenant_id}:{route}:{token}`, and you should reject — not replay — a token that arrives at a different route than the one it was first seen on.
+
+### How long it lives
+
+A token isn't remembered forever. It has a lifetime, after which the server forgets it ever existed and a request bearing it will be treated as brand new. The lifetime is a tradeoff: longer means more storage and more protection against very late retries; shorter means cheaper and less risk of replaying a stale response after the underlying state has moved on.
+
+The industry settled on a range that's worth memorizing. Stripe keeps keys for **24 hours**. Square keeps them for around the same. AWS services vary — DynamoDB's `ClientRequestToken` is good for **10 minutes**, S3's multipart upload IDs live until you abort or complete. The right answer for your service depends on how long a client could reasonably keep retrying. A mobile app retrying through a bad network might keep trying for hours. A server-to-server call inside a single deployment might give up in seconds. Pick a window that comfortably covers the longest reasonable retry chain, and no longer.
+
+One subtle rule about lifetime: the *response* you cached has to remain valid for the *whole* lifetime of the token. If you cache the `200 OK` for a charge for 24 hours, but the charge gets refunded six hours later, a retry at hour seven will still get back the original "approved" response. That's usually fine — the retry is asking *"did my charge succeed?"* and the honest answer is *"yes, it did, what happened to it afterward is a different question."* But it's worth being explicit about: the token replays the *outcome of the original request*, not the *current state of the resource*.
+
+That's the whole anatomy: a random, opaque, client-minted string, tied to an intent, scoped per principal-and-route, carried in a header, and remembered by the server for a bounded window. With that in hand, we can finally turn to the server and ask the question we've been circling: *what does the handler have to do, in what order, to honor the contract?*
+
+---
