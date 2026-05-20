@@ -860,3 +860,160 @@ That mechanism exists in Postgres. It's called **Serializable Snapshot Isolation
 SSI is one of the cleverest pieces of engineering in modern relational databases, and it's the next beat. Once you see how it works — and how lightweight it actually is, compared to what you'd expect — you'll start reaching for Serializable a lot more often than you currently do.
 
 ---
+
+## 9. SSI: how Postgres gives you true Serializable
+
+Serializable Snapshot Isolation is the algorithm Postgres uses to give you genuine ANSI Serializable behavior. It was first published in a 2008 paper by Cahill, Röhm, and Fekete and shipped in Postgres 9.1 in 2011. Before that paper, the only known ways to get serializability were strict two-phase locking (which blocks reads against writes — terrible for OLTP) or optimistic concurrency control with materialized read sets (which is what you'd write yourself, badly). SSI is a third path that turns out to be cheaper than either.
+
+The whole algorithm rests on one insight from concurrency theory, which we should look at before any code.
+
+### The insight: serializability is about dependencies, not conflicts
+
+Two concurrent transactions T1 and T2 can have three kinds of dependencies on each other:
+
+- **ww (write-write):** Both transactions write the same row. The order they commit in determines who "wins." Already prevented by Postgres's row locks — the second writer either blocks or gets `40001`.
+- **wr (write-read):** T1 writes a row, T2 reads it. Snapshot Isolation already handles this — T2's snapshot determines whether it sees T1's write at all.
+- **rw (read-write, or "anti-dependency"):** T1 *reads* a row, T2 then *writes* that row. Reading "T1 → T2" here means "T1 must come before T2 in any equivalent serial ordering, because T2's write is invisible to T1's read." Under Snapshot Isolation, **nothing prevents this from happening.** T2 can write any row that T1 already read, freely.
+
+The Cahill paper's central theorem is this: **any non-serializable execution under Snapshot Isolation contains two consecutive rw-antidependencies forming a pivot.** That is, there's some transaction T2 such that T1 → T2 (T1 read something T2 then wrote) *and* T2 → T3 (T2 read something T3 then wrote). The "two consecutive rw edges" pattern is the *only* way SI can go wrong. If we can detect this pattern at commit time, we can abort one of the participants and the remaining executions are guaranteed serializable.
+
+That's it. That's the whole algorithm. The rest is mechanism: how do we track rw-antidependencies efficiently, and how do we detect the dangerous structure without blocking anyone?
+
+### SIREAD locks: tracking reads without blocking anyone
+
+To detect rw-antidependencies, the database needs to know *what each transaction read*. Postgres tracks this with something called an **SIREAD lock** — a misleading name, because it doesn't actually lock anything. It's a soft marker that records "transaction T read this row" (or "T read this index range"). No transaction blocks on an SIREAD lock. Writers don't even check for them at write time.
+
+What SIREAD locks do is this: when a transaction writes a row, the database checks whether any *other* SIREAD lock exists for that row. If T2 writes a row that T1 has an SIREAD lock on, the database draws an edge: **T1 → T2 (rw-antidependency)**. The edge is recorded; nothing else happens yet. Both transactions continue running. The cost is just a memory entry per row read per transaction.
+
+This is the move that makes SSI cheap. SIREAD locks are *advisory* — they don't block readers or writers at the moment of conflict. They just leave a trail that the database can examine later, at commit time, to ask "did a dangerous structure form?"
+
+For predicate reads (`WHERE on_call=true`), Postgres uses index-level SIREAD locks. A query that scans an index range registers an SIREAD lock on that range. If another transaction inserts a new row into the indexed range, that insert creates an rw-antidependency edge. This is how SSI catches phantoms *and* write skew under the same mechanism.
+
+### Detecting the dangerous structure at commit time
+
+Each transaction maintains two booleans in memory: `inConflict` (does some other transaction have an rw edge *to me*?) and `outConflict` (do I have an rw edge to some other transaction?). When an rw edge is drawn between T1 and T2, the database sets `T1.outConflict = true` and `T2.inConflict = true`.
+
+The abort rule is one line: **if a transaction has *both* `inConflict` and `outConflict` set, it is the pivot of a dangerous structure, and it must be aborted.** Postgres aborts it with `40001 serialization_failure`.
+
+That's the entire detection. No graph traversal at commit time, no cycle detection, no global computation. Two booleans per transaction, set as edges are drawn, checked at commit. The algorithm is faster than you'd guess for something that gives you full serializability.
+
+### Walking the doctor scenario under SSI
+
+Let's run the exact same doctor scenario from beat 8, but with both transactions at SERIALIZABLE. Watch the edges form:
+
+```
+T1 (Alice off-call)                       T2 (Bob off-call)
+─────────────────────────────────────     ─────────────────────────────────────
+BEGIN (SERIALIZABLE)
+SELECT COUNT(*) WHERE on_call=true
+  → SIREAD locks placed on the index
+    range matching on_call=true,
+    covering rows {alice, bob}
+  → COUNT returns 2
+                                          BEGIN (SERIALIZABLE)
+                                          SELECT COUNT(*) WHERE on_call=true
+                                            → SIREAD locks placed on the
+                                              same index range, also covering
+                                              {alice, bob}
+                                            → COUNT returns 2
+
+UPDATE doctors SET on_call=false
+  WHERE id='alice'
+  → write conflicts with T2's
+    SIREAD on the alice index entry
+  → DRAW EDGE: T2 → T1 (rw)
+  → T2.outConflict = true
+  → T1.inConflict = true
+COMMIT
+                                          UPDATE doctors SET on_call=false
+                                            WHERE id='bob'
+                                            → write conflicts with T1's
+                                              SIREAD on the bob index entry
+                                            → DRAW EDGE: T1 → T2 (rw)
+                                            → T1.outConflict = true (was set)
+                                            → T2.inConflict = true (now set)
+                                          COMMIT
+                                            → check: T2.inConflict AND
+                                                     T2.outConflict?
+                                              YES — dangerous structure
+                                            → ABORT T2 with 40001
+```
+
+T1 committed cleanly — at the moment T1 committed, only `T1.inConflict` was set, not both. T2, by the time it tried to commit, had both `inConflict` and `outConflict` set: T1 had an rw edge to T2 (T1 read bob, T2 wrote bob), and T2 had an rw edge to T1 (T2 read alice, T1 wrote alice). That's the pivot. T2 gets aborted with `40001`.
+
+The application retries T2. On retry, T2 takes a fresh snapshot — which now includes T1's commit — sees `COUNT(*) = 1`, fails its own invariant check, and politely refuses to take Bob off-call. The invariant holds. No deadlock occurred, no global lock was taken, and no doctor-specific code was needed — Postgres did it from the SQL alone.
+
+### What this costs
+
+Three costs are worth being honest about:
+
+1. **Memory for SIREAD locks.** Each transaction's read set is tracked in shared memory. For OLTP workloads with small read sets, this is negligible. For analytical queries that scan millions of rows, Postgres falls back to coarser-grained tracking (page-level, then table-level), which trades precision for memory. The fallback can cause more aborts than necessary on mixed workloads.
+2. **Aborts and retries.** SSI is fundamentally an optimistic protocol — it lets conflicting transactions run and aborts one at commit time. On hot-write paths with high concurrency, the abort rate can be significant. The application *must* be written to retry on `40001`, which is a discipline most application code does not have by default.
+3. **A small per-transaction overhead** for read tracking and edge bookkeeping. Postgres benchmarks generally show SSI within 5–10% of Snapshot Isolation on read-heavy workloads, growing to 20–30% on hot-write workloads. Not free, not catastrophic.
+
+### The retry loop, in Go
+
+The application contract for Serializable is "be ready to retry on `40001`." That looks like this:
+
+```go
+func withSerializableRetry(ctx context.Context, db *sql.DB, fn func(*sql.Tx) error) error {
+    const maxAttempts = 5
+    backoff := 5 * time.Millisecond
+
+    for attempt := 0; attempt < maxAttempts; attempt++ {
+        tx, err := db.BeginTx(ctx, &sql.TxOptions{
+            Isolation: sql.LevelSerializable,
+        })
+        if err != nil { return err }
+
+        if err := fn(tx); err != nil {
+            tx.Rollback()
+            if isSerializationFailure(err) {
+                time.Sleep(backoff + time.Duration(rand.Int63n(int64(backoff))))
+                backoff *= 2
+                continue
+            }
+            return err
+        }
+
+        if err := tx.Commit(); err != nil {
+            if isSerializationFailure(err) {
+                time.Sleep(backoff + time.Duration(rand.Int63n(int64(backoff))))
+                backoff *= 2
+                continue
+            }
+            return err
+        }
+        return nil
+    }
+    return errors.New("serializable transaction failed after retries")
+}
+
+func isSerializationFailure(err error) bool {
+    var pgErr *pgconn.PgError
+    if errors.As(err, &pgErr) {
+        return pgErr.Code == "40001"
+    }
+    return false
+}
+```
+
+Two things to note. The retry check has to look at the SQLSTATE code (`40001`), not the error message text. And the retry must re-execute the *entire transaction's logic*, not just re-issue the COMMIT — every statement in the failed transaction is gone after the rollback, and the retry has to redo them against the new snapshot.
+
+That second point is what makes Serializable-with-retry uncomfortable for handlers that do side effects between SQL statements. If the transaction sent an email or charged a card mid-flight and then got aborted, the retry will do those again — which is exactly the at-least-once delivery problem we covered in the idempotency tokens guide. Serializable is cleanest when the entire transaction is pure database work; anything else needs an idempotency layer around the retry.
+
+### When to actually use it
+
+The decision tree I use, distilled from this whole guide:
+
+1. **Default to Read Committed** for most code paths. It's fast, it's the database's default, and most business logic doesn't actually have invariants that require more.
+2. **Use atomic SQL** (`UPDATE ... SET x = x - $1 WHERE id = $2 AND x >= $1`) for single-row read-modify-write. Beats both pessimistic and optimistic patterns when it fits.
+3. **Use `SELECT ... FOR UPDATE`** when you need pessimistic locking on a specific code path that does multi-step work on a single row.
+4. **Use Repeatable Read** when a transaction does multiple reads of the same data and needs them to agree.
+5. **Use Serializable** when the correctness of the code depends on an invariant that spans multiple rows you read but don't all write. The doctor scenario. The booking system. The cross-account overdraft check. Any place write skew can hide. Be prepared for `40001`-driven retries.
+
+The full guide collapses into that list. The mechanism beats took us through *why* each of those choices is what it is — atomic SQL collapses the read-modify-write to one statement, FOR UPDATE serializes through row locks, Repeatable Read holds one snapshot for the whole transaction, Serializable adds SIREAD-based conflict detection on top. With the machinery in your head, the framework above is no longer a checklist to memorize; it's a consequence of how the database actually works.
+
+We have one beat left worth writing — the operational reality of MVCC. Everything we've discussed assumes the dead row versions get cleaned up. They don't clean themselves; VACUUM does it, and VACUUM has its own failure modes that have taken down some of the most prominent Postgres shops in the industry. That's where we close.
+
+---
