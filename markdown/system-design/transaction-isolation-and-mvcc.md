@@ -108,3 +108,119 @@ That menu is the next beat. We're going to walk through the four classical anoma
 For now, the takeaway is this: **serializability is the contract every programmer wants and almost no programmer gets by default.** The whole rest of this guide is about navigating the gap between what you want and what your database is actually giving you, without falling into it the way Alice's debit did.
 
 ---
+
+## 3. The four anomalies, named and demonstrated
+
+If isolation levels are defined by *which anomalies they forbid*, then we need to know the anomalies before the levels make any sense. There are four classical ones. Each is a specific way concurrent transactions can interfere with each other, each has a name that has been stable in the database literature for forty years, and each can be demonstrated in a two-column timeline that fits on a napkin.
+
+We've already seen one of them. Let's give it its proper name and then meet its three siblings.
+
+### Anomaly 1: Lost Update
+
+Two transactions read the same value, both compute a modification based on what they read, and both write back. The second write overwrites the first using a value computed from now-stale data — the effect of the first write is lost, even though it committed.
+
+```
+T1: Debit Alice $30                T2: Debit Alice $30
+─────────────────────────────────  ─────────────────────────────────
+SELECT balance → 100
+                                   SELECT balance → 100
+                                   compute 100 - 30 = 70
+                                   UPDATE balance = 70  ✓ commit
+compute 100 - 30 = 70
+UPDATE balance = 70  ✓ commit      (alice is now $70, should be $40)
+```
+
+**One-line takeaway:** *Read-modify-write on the same row by concurrent transactions causes one write to silently overwrite the other.*
+
+Lost update is the bug Alice's incident demonstrated. It's the most common production-impacting anomaly because it doesn't require any unusual timing — any two debits, any two counter increments, any two upvotes on the same record can produce it.
+
+### Anomaly 2: Dirty Read
+
+One transaction reads a value that another transaction has written but **not yet committed.** If the writer then rolls back, the reader has acted on data that, officially, never existed in the database.
+
+```
+T1: Refund $50 to Alice            T2: Email Alice her balance
+─────────────────────────────────  ─────────────────────────────────
+BEGIN
+UPDATE balance = balance + 50
+(alice's balance row now shows
+ 150 to anyone reading it)
+                                   BEGIN
+                                   SELECT balance → 150
+                                   send_email("Your balance: $150")
+                                   COMMIT
+ROLLBACK  ← refund failed
+(alice's balance is back to 100,
+ but the email said $150)
+```
+
+**One-line takeaway:** *Reading a writer's uncommitted state means you can act on data that gets rolled back behind you.*
+
+Dirty reads are the most obviously wrong anomaly — virtually every database forbids them by default, and the only ANSI level that allows them is *Read Uncommitted*, which essentially no one runs on purpose. (Postgres famously refuses to allow it at all; if you request Read Uncommitted, you get Read Committed.) Still, knowing what a dirty read *is* matters, because the other anomalies are defined in contrast to it.
+
+### Anomaly 3: Non-Repeatable Read
+
+One transaction reads a row, a second transaction updates that row and commits, and the first transaction re-reads the same row and sees a different value — **inside its own transaction.** The same SELECT on the same row, at two different moments in the same transaction, returns two different answers.
+
+```
+T1: Compute interest on Alice      T2: Alice deposits $200
+─────────────────────────────────  ─────────────────────────────────
+BEGIN
+SELECT balance → 100
+(start computing 100 * 0.05)
+                                   BEGIN
+                                   UPDATE balance = 100 + 200 = 300
+                                   COMMIT
+SELECT balance → 300
+(now confused: do I apply
+ 5% to 100 or to 300?)
+COMMIT
+```
+
+**One-line takeaway:** *A transaction cannot trust that a row it read earlier still has the same value if it reads it again later.*
+
+This breaks transactions that read the same row more than once and assume the value is stable — auditing code, multi-step calculations, anything that reads-then-checks-then-reads. The classic fix is to capture the value in a local variable on first read and never re-query — but that's a fragile discipline, and the right fix is an isolation level that forbids it.
+
+### Anomaly 4: Phantom Read
+
+One transaction runs a query matching a *predicate* — `WHERE status='pending'`, `WHERE created_at > yesterday`, anything that returns a set of rows. A second transaction **inserts a new row** matching that predicate and commits. The first transaction re-runs its query and sees a row that wasn't there before — a "phantom" that appeared mid-transaction.
+
+```
+T1: Count pending orders           T2: New customer places order
+─────────────────────────────────  ─────────────────────────────────
+BEGIN
+SELECT COUNT(*) FROM orders
+  WHERE status='pending' → 1247
+                                   BEGIN
+                                   INSERT INTO orders
+                                     (status, ...) VALUES
+                                     ('pending', ...)
+                                   COMMIT
+SELECT COUNT(*) FROM orders
+  WHERE status='pending' → 1248
+(within the same transaction,
+ two different answers to
+ the same query)
+COMMIT
+```
+
+**One-line takeaway:** *A transaction cannot trust that the set of rows matching a predicate is stable — new rows can appear underneath it.*
+
+Phantoms are subtler than non-repeatable reads. A non-repeatable read is about a row whose *value* changed; a phantom is about a row that *didn't exist before* but exists now. Defending against phantoms is strictly harder than defending against non-repeatable reads, because the database has to lock not just the rows that *were* read but the *predicate space* — "no one can insert a row matching `status='pending'` while I'm in this transaction." Most databases use *predicate locks* or *range locks* for this; some achieve it through MVCC snapshots, which we'll see later.
+
+### The vocabulary, compressed
+
+Stand the four anomalies side by side and the difference becomes a one-line definition each:
+
+| Anomaly | What you read | What another transaction did | What you saw |
+|---|---|---|---|
+| **Lost Update** | A row's value | Wrote a new value based on the same read | Your write overwritten by theirs |
+| **Dirty Read** | A row's value | Wrote it (but didn't commit) | A value that may not exist after rollback |
+| **Non-Repeatable Read** | A row's value | Updated it and committed | A different value on re-read |
+| **Phantom Read** | A set of rows by predicate | Inserted a new matching row | A new row on re-query |
+
+There are a few more anomalies that the modern literature has added to this list — *write skew*, *read skew*, *serialization anomaly* — that aren't in the original ANSI definition. They matter for Snapshot Isolation specifically, and we'll meet them when we get to MVCC. The four above are enough to make sense of the classical isolation levels, which is what the next beat tackles.
+
+The thing to carry forward is the *question*. When you look at code that touches a database, ask: *which of these four anomalies could happen here, and would the code be wrong if it did?* The answer determines the isolation level you need. Most code can tolerate phantoms. Most code cannot tolerate lost updates. Some code can tolerate non-repeatable reads but not phantoms; some the reverse. Once you can ask the question precisely, the next beat — which lays out the ANSI isolation levels as a table of "forbids" and "permits" — is just looking up the answer.
+
+---
