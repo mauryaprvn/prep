@@ -839,3 +839,146 @@ Compare what we just wrote to what we wrote in beat 6, and the shape of the prob
 That's the deepest gear in the system. Everything beyond this beat is hardening: how to handle a client misusing the key, what to evict and when, and how to operate this in production without the storage growing without bound.
 
 ---
+
+## 8. The fingerprint, and the surprisingly easy ways clients break the contract
+
+Back in beat 6 we slid an extra column onto the schema:
+
+```sql
+request_hash BYTEA NOT NULL,  -- SHA-256 of the canonical request
+```
+
+And every duplicate-handling path we've written since has checked it:
+
+```go
+if !bytes.Equal(row.Hash, hash) {
+    httpError(w, http.StatusUnprocessableEntity, "key reused with different body")
+    return
+}
+```
+
+This beat is about why that one line earns its keep. It looks defensive — paranoid, even, given that we already trust the client to mint the token in the first place. But there are three real scenarios where a client sends the same key with a *different* body, and in each one the fingerprint check is the difference between a clean error and a silent disaster.
+
+### Scenario 1: the buggy retry middleware
+
+The most common cause, and the one that hits production first. The mobile app or backend SDK has a retry layer that captures the request — method, URL, headers — and replays it on failure. But somewhere between the application code and the retry layer, the body gets re-rendered. Maybe the body is built lazily from a struct that's still being mutated. Maybe a timestamp gets refreshed on each render. Maybe a request ID gets regenerated. The retry holds on to the original headers (including `Idempotency-Key`) but sends a slightly different body.
+
+From our handler's point of view, this looks exactly like a malicious replay: same key, different payload. Without the fingerprint check, we'd happily return the cached `200 OK` from the first request, and the client thinks the *new* body succeeded. The bug becomes invisible. The customer thinks they tipped $20; the driver got the $5 from the first request whose response we replayed. Three weeks later, a support ticket.
+
+With the fingerprint check, the retry gets a clear `422 Unprocessable Entity`, the client SDK logs it, and someone fixes their middleware. The error is loud, the cause is obvious, and no money moves the wrong way.
+
+### Scenario 2: honest developer mistake
+
+Less common but more embarrassing. A developer writes code that mints one idempotency key at the top of a function and accidentally reuses it for two different operations:
+
+```go
+key := uuid.NewString()
+api.Charge(key, order1)  // succeeds
+api.Charge(key, order2)  // ← uh oh
+```
+
+The second `Charge` is a brand new business intent — different order, different amount — but it carries the same key. Without the fingerprint check, the server treats it as a retry of the first, returns the cached "approved for order1" response, and the developer's code logs that order2 was charged. Of course it wasn't. The customer's order2 is unpaid. The developer doesn't find out until they reconcile the books.
+
+The fingerprint check turns this into an immediate 422 the moment the developer runs the code in staging. The bug shows up at the right layer — at the API call, not three subsystems downstream when the books don't balance.
+
+### Scenario 3: malicious replay
+
+An attacker captures a valid `Idempotency-Key` from a real request — maybe via a stolen log file, a compromised proxy, or a sloppy debug dump. They have no way to forge authentication, but if they can somehow get a request signed (perhaps via a downstream service that signs on behalf of users), they might try the captured key against a *different* payload, hoping the server replays a previous success and lets them ride it.
+
+This is the rarest scenario in practice — the auth layer usually stops it long before idempotency comes into play — but the fingerprint check is the last line of defense, and it costs you exactly one SHA-256 comparison per duplicate to have it. Always store the hash; always check it.
+
+### The canonicalization trap
+
+Here's where the implementation gets subtle. The fingerprint protects you only if the same logical request always produces the same hash. Two requests that mean exactly the same thing in business terms must produce the same fingerprint. Otherwise legitimate retries get rejected with 422, which is the opposite of what we want.
+
+This is harder than it sounds because JSON has no canonical form by default. Consider two requests that are semantically identical:
+
+```
+Body A: {"order_id":"91827","amount_cents":4200,"card_ref":"card_abc"}
+Body B: {"amount_cents": 4200,"card_ref":"card_abc","order_id":"91827"}
+```
+
+Different field order, different whitespace, but the same intent. If we just `sha256(rawBytes)`, these hash to different values, and a retry that re-encoded the body from the same struct will get rejected. The handler has to compute the fingerprint over a *canonical* form of the request — one where field order, whitespace, number formatting, and string encoding are all normalized to a single representation.
+
+A practical canonicalizer in Go:
+
+```go
+// canonicalRequestHash computes SHA-256 over a deterministic representation
+// of the request. We decode into a generic structure, then re-encode with
+// sorted keys and no extra whitespace.
+func canonicalRequestHash(body []byte) ([]byte, error) {
+    var generic interface{}
+    if err := json.Unmarshal(body, &generic); err != nil {
+        return nil, err
+    }
+    canonical, err := marshalCanonical(generic)
+    if err != nil {
+        return nil, err
+    }
+    h := sha256.Sum256(canonical)
+    return h[:], nil
+}
+
+// marshalCanonical encodes JSON with object keys sorted lexicographically
+// and no insignificant whitespace. encoding/json sorts map keys by default,
+// but we still need to walk the tree to normalize nested structures.
+func marshalCanonical(v interface{}) ([]byte, error) {
+    var buf bytes.Buffer
+    enc := json.NewEncoder(&buf)
+    enc.SetEscapeHTML(false)
+    if err := enc.Encode(v); err != nil {
+        return nil, err
+    }
+    // Encode appends a trailing newline; strip it for hash stability.
+    out := buf.Bytes()
+    if len(out) > 0 && out[len(out)-1] == '\n' {
+        out = out[:len(out)-1]
+    }
+    return out, nil
+}
+```
+
+Two things to call out in that code. First, Go's `encoding/json` already sorts map keys when encoding a `map[string]interface{}` — that's actually a documented behavior, not an accident, and we lean on it heavily. If you're working in a language where the JSON encoder doesn't sort keys (most of them, including Java and Python by default), you need an explicit sort step or a library like `json-canonicalization` (JCS, RFC 8785).
+
+Second, we strip the trailing newline that `Encoder.Encode` appends. Forgetting this is a classic source of "why does the fingerprint sometimes drift?" bugs — a single trailing `\n` changes the hash entirely.
+
+### What to canonicalize, and what to leave alone
+
+A canonicalizer can over-reach. Some fields *shouldn't* be normalized because they're load-bearing:
+
+- **Strings**: leave as-is. Don't lower-case, don't trim whitespace. `"card_abc"` and `"card_ABC"` are different cards.
+- **Numbers**: normalize the representation (`4200` vs `4200.0` vs `4.2e3` should hash the same), but never round.
+- **Booleans and nulls**: trivial.
+- **Object keys**: sort lexicographically. This is the big one.
+- **Arrays**: preserve order. An array order is usually meaningful; don't sort.
+- **Unicode**: normalize to NFC, especially if your business identifiers can contain accented characters. Different normalization forms of the same visual string are different byte sequences and will hash differently.
+- **Optional fields**: this is the trap. If the client omits a field whose default the server treats as a specific value (`"currency": "USD"` default), the fingerprint of `{...}` differs from the fingerprint of `{..., "currency": "USD"}` even though both requests mean the same thing. Either apply defaults *before* canonicalization, or document that the client must always send the same shape.
+
+The defaults problem is the one that bites real systems. The honest rule of thumb is: the fingerprint should be computed *after* whatever input normalization the rest of the handler does — apply defaults, lowercase the things that should be lowercased, validate the schema — and *then* hash the normalized form. That way "same intent" reliably produces "same hash," regardless of which permutation of the wire format the client happened to send.
+
+### What the error looks like to the client
+
+A clean 422 with a clear body. Don't be cryptic about it — the developer reading the response needs to know exactly what happened:
+
+```http
+HTTP/1.1 422 Unprocessable Entity
+Content-Type: application/json
+
+{
+  "error": "Idempotency-Key reused with different request body",
+  "key": "8f2c1d3a-4e5b-4a8f-9c0d-1e2f3a4b5c6d",
+  "hint": "If this is a new operation, generate a fresh Idempotency-Key. If this is a retry, ensure the request body is identical to the original."
+}
+```
+
+The `hint` field is a kindness; it tells the developer at 3 AM exactly what to fix without making them go read the API docs.
+
+One more touch worth adding: never echo back the *original* body in the error. That sounds helpful — "here's what we have on file for this key" — but it leaks one client's request to another anyone who guesses a key. The error confirms the *fact* of the mismatch, not the contents of either side.
+
+### Putting it together
+
+The fingerprint check is twenty lines of code, one column on the table, and one SHA-256 per request. It costs nothing measurable. In exchange, it transforms three classes of silent correctness failures — buggy middleware, developer mistakes, and replay attacks — into loud, debuggable 422s at the API edge. It's the cheapest hardening move in the whole guide, and the one I most reliably see skipped.
+
+Two things left on the operational side: how the token storage actually behaves under sustained load, and whether the header-and-table approach is even the right shape for your problem. That's where we go next.
+
+---
