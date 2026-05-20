@@ -1017,3 +1017,125 @@ The full guide collapses into that list. The mechanism beats took us through *wh
 We have one beat left worth writing — the operational reality of MVCC. Everything we've discussed assumes the dead row versions get cleaned up. They don't clean themselves; VACUUM does it, and VACUUM has its own failure modes that have taken down some of the most prominent Postgres shops in the industry. That's where we close.
 
 ---
+
+## 10. VACUUM, dead tuples, and the long-transaction hazard
+
+Every elegant mechanism has a price. The price of MVCC is dead tuples.
+
+Recall beat 6: every UPDATE creates a new row alongside the old, and every DELETE just marks a row with its `xmax`. The old versions don't go anywhere. They sit in the table's heap, taking up disk pages, until something comes along to reclaim them. That something is **VACUUM**.
+
+VACUUM is the unsung hero of every running Postgres database. It does several distinct jobs, all critical, and when it fails to do them — or is prevented from doing them — the database degrades in ways that look like performance problems but are actually a slow leak in the storage model itself.
+
+### What VACUUM actually does
+
+Four jobs, in the same background pass:
+
+1. **Mark dead tuples as reusable.** When a tuple has an `xmax` that committed before *every* live transaction's snapshot, that tuple is provably invisible to anyone. VACUUM marks its space in the page as free, and the next INSERT or UPDATE can write a new tuple there. The disk space isn't returned to the OS — that's a different operation (`VACUUM FULL`, which rewrites the whole table and takes an exclusive lock — almost never what you want online) — but it's reclaimed *for the table's own future use*.
+2. **Update the visibility map.** Postgres maintains a per-table bitmap recording which pages contain only tuples visible to everyone. Index-only scans use this map to avoid touching the heap. VACUUM is what keeps this map current.
+3. **Freeze old xids.** Transaction IDs are 32-bit and wrap around at ~2 billion. To prevent ancient tuples from becoming "in the future" after wraparound, VACUUM periodically rewrites their xmin to a special "frozen" value that means "this tuple is older than the universe and visible to everyone." More on this below.
+4. **Update planner statistics** (`ANALYZE`). The query planner needs to know roughly how many rows are in each table, what the data distribution looks like, what the most common values are. VACUUM (when run with the `ANALYZE` flag, or via autovacuum) keeps these statistics fresh. Stale statistics cause bad query plans, which cause slow queries, which cause pages.
+
+Autovacuum — a Postgres background process — runs continuously, picking tables to vacuum based on heuristics about how many dead tuples have accumulated. By default it's tuned conservatively to avoid impacting foreground traffic, which means under heavy write load it often *falls behind* and needs operator tuning to keep up.
+
+### The dead tuple problem, made concrete
+
+To see why VACUUM matters, picture a table that receives 1000 UPDATEs per second on rows that average 200 bytes. Every UPDATE leaves a dead tuple. Over an hour, that's 3.6 million dead tuples, around 700 MB of dead space. Over a day, 86 million dead tuples, around 17 GB. If autovacuum keeps up, the dead space gets reclaimed and the table stays small. If it doesn't, the table grows monotonically, *along with all its indexes* (which have their own dead tuple problem).
+
+The symptoms you'll see when this is happening:
+
+- Sequential scans get slower because they're scanning through dead pages.
+- Index scans get slower because the indexes themselves are bloated with dead entries.
+- The table on disk is much larger than the live data would justify (`pg_total_relation_size` reports 50 GB, but `SELECT COUNT(*)` and average row size suggest maybe 8 GB of live data).
+- Query plans degrade because statistics are stale.
+- Replication lag increases because dead-tuple writes to WAL aren't free.
+
+You can see how much dead space you have with:
+
+```sql
+SELECT relname,
+       n_live_tup,
+       n_dead_tup,
+       round(100.0 * n_dead_tup / nullif(n_live_tup + n_dead_tup, 0), 1) AS dead_pct,
+       last_autovacuum
+  FROM pg_stat_user_tables
+ ORDER BY n_dead_tup DESC
+ LIMIT 20;
+```
+
+Dead percentages above 20% on a busy table are a strong signal that autovacuum is falling behind. The fix is usually tuning `autovacuum_vacuum_cost_limit` and `autovacuum_vacuum_scale_factor` to be more aggressive on hot tables, or running manual `VACUUM` during maintenance windows.
+
+### The long-running transaction hazard
+
+This is the failure mode that has taken down more Postgres shops than any other MVCC-related issue, and it's worth understanding precisely because it looks like nothing is wrong until suddenly everything is.
+
+VACUUM can only reclaim a dead tuple if it's *provably invisible to every live transaction*. Specifically, the tuple's `xmax` must be older than the **xmin horizon** — the lowest xmin among all currently-open transactions and replication slots. Any tuple newer than that horizon might still be needed by *some* in-flight transaction, so VACUUM has to leave it alone.
+
+Now imagine a single misbehaving connection: an application server that started a transaction, ran one query, then hung — maybe it's waiting on a slow API call, maybe a debugger session was left attached, maybe a connection pooler bug. The transaction sits idle, *but it's still open.* Its snapshot's xmin doesn't advance. Every other live transaction's xmin is way newer, but it doesn't matter — the horizon is held back by the one stuck transaction.
+
+For every minute that this transaction sits open, autovacuum runs against your busy tables and finds that *it cannot reclaim anything* newer than the stuck transaction's snapshot. Dead tuples pile up. Indexes bloat. The hot table that normally hovers at 2 GB grows to 50 GB. Queries get slower because every scan has to walk through pages full of dead tuples. Eventually performance degrades enough to trigger alerts. By the time someone investigates, the table is unrecognizable and you have to kill the offending session and then run `VACUUM FULL` (which takes an exclusive lock) or `pg_repack` (which doesn't, but takes hours) to actually reclaim the disk.
+
+You can detect this *before* it gets bad with:
+
+```sql
+SELECT pid,
+       state,
+       age(clock_timestamp(), xact_start) AS tx_age,
+       age(clock_timestamp(), state_change) AS idle_for,
+       query
+  FROM pg_stat_activity
+ WHERE state IN ('idle in transaction', 'active')
+   AND xact_start IS NOT NULL
+ ORDER BY xact_start ASC;
+```
+
+`idle in transaction` for more than a few minutes is a smell. For more than an hour, it's an incident in progress. The single most effective alert you can set up on a Postgres database is "any transaction has been open for more than 30 minutes" — and if your application doesn't have any legitimate long-running transactions (most don't), you can set the threshold much lower.
+
+The defensive setting on the database side is `idle_in_transaction_session_timeout` — Postgres will automatically abort any transaction that's been idle longer than the configured threshold. A reasonable default is 5 minutes. Set this, and a buggy application server can no longer hold back the xmin horizon by accident.
+
+### Transaction ID wraparound: the existential bug
+
+Transaction IDs in Postgres are 32-bit unsigned integers. The counter wraps around at roughly 2 billion. After wraparound, an xid of, say, 100 could refer to a brand-new transaction or to one from years ago — context-dependent. To prevent ambiguity, Postgres uses *modular arithmetic* on xids and considers a window of "2 billion before this xid" to be the past and "2 billion after" to be the future.
+
+This works as long as no tuple in the database has an xmin more than 2 billion transactions old. To guarantee that, Postgres has VACUUM "freeze" old tuples — it rewrites their xmin to a sentinel value that means "always visible, no comparison needed." Frozen tuples are immune to wraparound.
+
+If VACUUM falls behind for long enough that *unfrozen* tuples get within 1 million xids of the wraparound boundary, Postgres takes drastic action: it refuses any new write transactions until VACUUM catches up. The database goes read-only with the error `database is not accepting commands to avoid wraparound data loss in database "foo"`. Every write fails. Production is down until you can VACUUM the entire database. On a large database, this can take hours.
+
+This has happened to companies you've heard of. Sentry wrote a famous post-mortem about it in 2015. Mailchimp had a similar incident. Joyent. The common cause is always the same: autovacuum was tuned too conservatively, or a long-running transaction held back the xmin horizon for weeks, and freezing didn't happen on schedule.
+
+The monitoring query for this is short and worth having on a dashboard:
+
+```sql
+SELECT datname,
+       age(datfrozenxid) AS xid_age,
+       round(100.0 * age(datfrozenxid) / 2.1e9, 1) AS pct_of_wraparound
+  FROM pg_database
+ ORDER BY age(datfrozenxid) DESC;
+```
+
+`age(datfrozenxid)` tells you how many transactions have happened since the oldest unfrozen tuple in the database. Default Postgres triggers an "aggressive" wraparound-prevention VACUUM at 200 million; the database goes read-only at around 2 billion. If you see a database climbing past 1 billion, it's time to investigate why VACUUM isn't keeping up — usually a long-running transaction, sometimes an autovacuum configuration issue.
+
+### The operational checklist
+
+Five things to verify on any Postgres deployment that runs at non-trivial scale:
+
+1. **Autovacuum is enabled.** It's on by default; don't turn it off unless you're absolutely sure you have a replacement strategy. Some shops have learned this the hard way.
+2. **`idle_in_transaction_session_timeout` is set.** Five minutes is a reasonable default; tune it based on the longest legitimate transaction your application runs.
+3. **Long-transaction monitoring exists** and is alerted on. The `pg_stat_activity` query above, run every minute, with an alert at 30 minutes or whatever your application's legitimate ceiling is.
+4. **Bloat monitoring exists.** `pg_stat_user_tables.n_dead_tup` as a percentage of total tuples, alerted at 20% or 30%.
+5. **Wraparound monitoring exists.** `age(datfrozenxid)` against a 1-billion threshold. If you cross 1B, escalate; if you cross 1.5B, drop everything else.
+
+These five together will prevent essentially every operational disaster MVCC can produce. They are not Postgres-specific advice — they are the price of admission for running an MVCC database at scale.
+
+### The full picture
+
+Stand back from the whole guide. We started with Alice's missing $30 — a lost update at Read Committed — and walked through the entire system that exists to make that bug, and its siblings, preventable: the four classical anomalies, the ANSI levels and how they diverge from the spec, the pessimistic and optimistic fixes you write yourself, MVCC's xmin/xmax bookkeeping, the visibility rule that picks which row version each transaction sees, the one knob (when to snapshot) that distinguishes Read Committed from Repeatable Read, the write skew that Snapshot Isolation can't fix, SSI's SIREAD-locks-and-dangerous-structure mechanism that closes the last gap, and finally the operational machinery — VACUUM, the xmin horizon, transaction ID wraparound — that keeps the whole thing running.
+
+What every isolation level ever has in common is the same shape: **decide what concurrent transactions are allowed to observe of each other, and pay the cost of enforcing exactly that and no more.** Read Committed pays almost nothing and lets a lot through. Serializable pays a lot — read tracking, conflict detection, retry budgets, occasional 40001s — and lets nothing through. In between, the levels are different points on the same tradeoff curve, with different sweet spots for different workloads.
+
+The judgment call you make as an engineer is which workload, which code path, which invariant lives at which point on that curve. That decision used to feel arbitrary because the names — Read Committed, Repeatable Read, Snapshot Isolation, Serializable — were just labels. Now they're not. Each one is a precise statement about what the database does for you and what it leaves to you. Pick deliberately.
+
+Alice's $30 wasn't lost because the database was buggy. It was lost because the application was running at a level that permitted lost update, and nobody on the team knew it. That's the bug the entire industry has been quietly shipping for forty years. Knowing where the gaps are — and which ones you can afford to leave open and which ones will cost you real money — is what separates an application that survives concurrency from one that doesn't.
+
+---
+
+*That's the guide. From the lost $30 to VACUUM's xmin horizon, every beat earned its place by paying off a question the previous beat raised. Keep this nearby for the next time you find yourself wondering "what isolation level should this transaction be at?" — and remember that the answer always starts with "what could go wrong if a second transaction ran at the same time?"*
