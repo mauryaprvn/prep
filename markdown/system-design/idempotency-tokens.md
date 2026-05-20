@@ -321,3 +321,230 @@ Notice what we did *not* recommend: option C as a standalone choice. A dedicated
 With the storage question answered, we can finally write the full handler — the one that fixes both failures from beat 4 and honors the contract from beat 2. That's the next beat.
 
 ---
+
+## 6. The full Postgres handler, end to end
+
+We're going to write the canonical implementation now — option A from the last beat, every piece in place. To keep the focus on the idempotency layer itself, we'll model the side effect as a row insert into a `charges` table. (External effects like calling the card network add one wrinkle, which we'll handle in the next beat.) Everything in this handler runs in a single Postgres transaction.
+
+### The schema
+
+Start with the table. Look at it carefully — every column earns its place.
+
+```sql
+CREATE TABLE idempotency_keys (
+    key             TEXT        PRIMARY KEY,
+    request_hash    BYTEA       NOT NULL,         -- SHA-256 of the canonical request
+    status          TEXT        NOT NULL,         -- 'pending' | 'completed'
+    response_status INT         NULL,             -- HTTP status of the cached response
+    response_body   BYTEA       NULL,             -- cached response body
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    completed_at    TIMESTAMPTZ NULL
+);
+
+CREATE INDEX idempotency_keys_created_at_idx
+    ON idempotency_keys (created_at);  -- for the janitor that deletes expired rows
+```
+
+`key` is the primary key — the `Idempotency-Key` header value, scoped per principal and route as we discussed (`tenant:route:key` if you want one global table, or one table per service if your routing is simpler). The `PRIMARY KEY` constraint is the *only* lock we need; it's what makes the claim atomic.
+
+`request_hash` is the SHA-256 of the canonical request body. We store it so we can detect a client misusing the key — same key, *different* body — and reject the call instead of silently replaying the wrong response. The full treatment of this case is in a later beat, but the column belongs on the table from day one.
+
+`status` is the two-state machine: `pending` while the work is in flight, `completed` when the response is final. In option A, status is *always* `completed` by the time anyone outside the transaction can see the row — but we still store it, because (a) it costs nothing and (b) it's the same schema we'll need the moment we have to handle external side effects in the next beat.
+
+`response_status` and `response_body` are the cached response. They're what we replay to every retry that arrives after the first commit.
+
+`created_at` powers the TTL janitor — a background job that deletes rows older than the lifetime we picked back in beat 3 (24 hours, say). The token table grows linearly with traffic if you don't prune it.
+
+### The handler
+
+Now the code. Read it once top to bottom, then we'll walk through the parts that matter.
+
+```go
+type ChargeRequest struct {
+    OrderID     string `json:"order_id"`
+    AmountCents int64  `json:"amount_cents"`
+    Card        string `json:"card_ref"`
+}
+
+type ChargeResponse struct {
+    AuthID string `json:"auth_id"`
+    Status string `json:"status"`
+}
+
+type Server struct {
+    db *sql.DB
+}
+
+func (s *Server) Charge(w http.ResponseWriter, r *http.Request) {
+    ctx := r.Context()
+
+    key := r.Header.Get("Idempotency-Key")
+    if key == "" {
+        httpError(w, http.StatusBadRequest, "missing Idempotency-Key header")
+        return
+    }
+
+    bodyBytes, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+    if err != nil {
+        httpError(w, http.StatusBadRequest, "cannot read body")
+        return
+    }
+    reqHash := sha256.Sum256(bodyBytes)
+
+    var req ChargeRequest
+    if err := json.Unmarshal(bodyBytes, &req); err != nil {
+        httpError(w, http.StatusBadRequest, "invalid JSON")
+        return
+    }
+
+    // One transaction covers: the claim, the business write, the response cache.
+    tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+    if err != nil {
+        httpError(w, http.StatusInternalServerError, "tx begin failed")
+        return
+    }
+    defer tx.Rollback() // no-op if we Commit; safety net if we return early.
+
+    // ---- 1. Atomically claim the key. ----
+    res, err := tx.ExecContext(ctx, `
+        INSERT INTO idempotency_keys (key, request_hash, status)
+        VALUES ($1, $2, 'pending')
+        ON CONFLICT (key) DO NOTHING
+    `, key, reqHash[:])
+    if err != nil {
+        httpError(w, http.StatusInternalServerError, "claim failed")
+        return
+    }
+    rows, _ := res.RowsAffected()
+
+    if rows == 0 {
+        // ---- 2a. Duplicate. Read the existing row and replay. ----
+        var existingHash []byte
+        var status string
+        var respStatus sql.NullInt64
+        var respBody []byte
+        err := tx.QueryRowContext(ctx, `
+            SELECT request_hash, status, response_status, response_body
+              FROM idempotency_keys
+             WHERE key = $1
+        `, key).Scan(&existingHash, &status, &respStatus, &respBody)
+        if err != nil {
+            httpError(w, http.StatusInternalServerError, "lookup failed")
+            return
+        }
+
+        if !bytes.Equal(existingHash, reqHash[:]) {
+            // Same key, different payload — a client bug or an attack.
+            httpError(w, http.StatusUnprocessableEntity,
+                "Idempotency-Key reused with different request body")
+            return
+        }
+
+        // In option A, status is always 'completed' once visible — the pending
+        // row only existed inside the original (uncommitted) transaction.
+        // The 'pending' branch matters for option B and for the next beat.
+        if status != "completed" {
+            httpError(w, http.StatusConflict, "request still in flight")
+            return
+        }
+
+        tx.Rollback()
+        w.Header().Set("Idempotent-Replayed", "true")
+        w.WriteHeader(int(respStatus.Int64))
+        w.Write(respBody)
+        return
+    }
+
+    // ---- 2b. We claimed it. Do the business write. ----
+    authID := newAuthID() // for now, a local UUID — external effects come next beat
+    if _, err := tx.ExecContext(ctx, `
+        INSERT INTO charges (auth_id, order_id, amount_cents, card_ref)
+        VALUES ($1, $2, $3, $4)
+    `, authID, req.OrderID, req.AmountCents, req.Card); err != nil {
+        httpError(w, http.StatusInternalServerError, "charge write failed")
+        return
+    }
+
+    // ---- 3. Cache the response, mark completed, all in the same tx. ----
+    respBody, _ := json.Marshal(ChargeResponse{AuthID: authID, Status: "approved"})
+    if _, err := tx.ExecContext(ctx, `
+        UPDATE idempotency_keys
+           SET status = 'completed',
+               response_status = $2,
+               response_body = $3,
+               completed_at = now()
+         WHERE key = $1
+    `, key, http.StatusOK, respBody); err != nil {
+        httpError(w, http.StatusInternalServerError, "response cache failed")
+        return
+    }
+
+    // ---- 4. One commit. Everything becomes visible at the same instant. ----
+    if err := tx.Commit(); err != nil {
+        httpError(w, http.StatusInternalServerError, "commit failed")
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    w.WriteHeader(http.StatusOK)
+    w.Write(respBody)
+}
+
+func httpError(w http.ResponseWriter, code int, msg string) {
+    w.Header().Set("Content-Type", "application/json")
+    w.WriteHeader(code)
+    json.NewEncoder(w).Encode(map[string]string{"error": msg})
+}
+```
+
+That's the whole handler. About sixty meaningful lines. Let's walk the parts that earn their keep.
+
+### The claim is the lock
+
+The line `INSERT ... ON CONFLICT (key) DO NOTHING` is doing every bit of synchronization work in this handler. There's no `SELECT FOR UPDATE`, no advisory lock, no mutex, no Redlock. The Postgres primary key constraint is a globally consistent serialization point: at most one transaction can successfully insert a given `key`. Every concurrent retry — across every pod, every region, every retry attempt — funnels through that one constraint.
+
+The `rows == 0` branch is how we distinguish "I was first" from "someone else beat me." It's free; Postgres already had to do the conflict check, we're just reading the result. Compare this to the naive handler's check-then-act pattern and you can feel the difference: we never *check* whether the key exists, we just try to insert it. The answer to "does it exist?" is a side effect of trying.
+
+### Why the transaction wraps the business write
+
+This is the move that closes both gaps from beat 4. The `charges` insert happens in the *same transaction* as the token claim and the response cache. There is no commit between them. So three outcomes, and only three:
+
+1. We get to `tx.Commit()` and it succeeds. The token row, the charge row, and the cached response are all visible to other transactions *at the same instant*. A retry that arrives one microsecond later sees a `completed` token and replays the response.
+2. We get to `tx.Commit()` and it fails (network blip to the database, deadlock, anything). Postgres rolls back. *Nothing* is visible. The client sees a 500, retries, and the retry — which sees no existing token row — does the whole thing again from scratch. Correct.
+3. The process crashes mid-handler. Postgres notices the connection died, rolls back the transaction. Same as case 2. Correct.
+
+There is no fourth outcome where the charge committed but the token row didn't, or vice versa. Atomicity means that case literally cannot happen.
+
+### Why the replay branch rolls back
+
+Look at the duplicate branch: after reading the existing row, we call `tx.Rollback()` before writing the response. Why? Because we opened a transaction we no longer need — we didn't modify anything (the `INSERT ... ON CONFLICT DO NOTHING` matched a conflict and was a no-op), but holding a transaction open while we write to the HTTP socket pins a database connection from the pool for as long as the client takes to drain bytes. On a slow client that's milliseconds; on a malicious one it's forever. Rolling back releases the connection immediately and we serve the bytes with no database resources held.
+
+A reasonable variant is to do the read *outside* the transaction once we know it's a duplicate — start with a `SELECT`, only `BEGIN` if it's missing. That avoids the speculative `BEGIN` for the duplicate-heavy case (the third, fourth, fifth retry). The version above starts with `BEGIN` because it makes the happy path a single round trip, and in option A duplicates are usually the minority. Pick your poison; both are correct.
+
+### The fingerprint check earns its column
+
+```go
+if !bytes.Equal(existingHash, reqHash[:]) {
+    httpError(w, http.StatusUnprocessableEntity,
+        "Idempotency-Key reused with different request body")
+    return
+}
+```
+
+This is the line that saves you from a class of subtle bug we haven't talked about yet: a client that reuses an idempotency key across *different* requests. Maybe a retry middleware that holds the key but lets the application mutate the body. Maybe a copy-paste bug. Maybe an attacker probing your API. Without this check, the second request silently gets the first request's response — and a customer who tried to charge $10 sees a "success" message that secretly refers to the $5 charge they made earlier with the same key by mistake. The 422 response is the polite refusal: *"I remember this key, and what you sent now isn't what you sent then."*
+
+This costs you exactly one `bytes.Equal` per duplicate, and it shuts down a whole category of correctness incidents. Always store the hash; always check it.
+
+### The `Idempotent-Replayed` header
+
+A small touch worth mentioning: setting `Idempotent-Replayed: true` on replays. The client can use this to tell *"the server treated my request as a duplicate"* apart from *"my request just succeeded."* They're observationally equivalent in terms of body content, but a thoughtful client may want to log them differently, or surface a different UI ("looks like that already went through"). Stripe sends a similar `Idempotent-Replayed` header; it's a cheap kindness to your API's consumers.
+
+### What this handler still doesn't handle
+
+We have, finally, a correct implementation under the assumption that the side effect is a single Postgres write. Two-way handshake, no race, atomic commit. The contract from beat 2 is honored.
+
+But we ducked one thing, and the next beat has to pay it back. The real charge in our 2 AM story wasn't a row insert — it was a network call to the card network. That call cannot be inside a Postgres transaction. So what happens when we've successfully called the card network and *then* the database commit fails? The customer has been charged. The token row was rolled back. The next retry will charge them again. The naive trick of "wrap it all in a transaction" was a cheat — it worked because we let the side effect *be* the database write. The moment the side effect is external, the asymmetry resurfaces, and we need a new design move.
+
+That's the next beat.
+
+---
