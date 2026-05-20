@@ -221,3 +221,103 @@ So the naive handler taught us two things by failing. The token's storage has to
 Which lands us, naturally, at the next question: where do we put the token, and what's the smallest atomic operation we can express on that store?
 
 ---
+
+## 5. Where the token actually lives
+
+The naive handler failed because the store was in-process. So the store has to move out — somewhere both pods, both regions, both deployments can see it. In practice there are three places real systems put it. They all *work*, in the sense of preventing duplicates. They differ in what guarantees they offer when the world misbehaves: when a process crashes mid-handler, when the storage system and the business database disagree, when the network drops the response after the work has committed.
+
+The right way to choose between them is to ask, for each option, *what atomic operation does it give me, and what crash story does it leave open?* Here's the table.
+
+| Option | Atomic claim primitive | Same atomic unit as the business write? | Crash-after-DO story | When to pick it |
+|---|---|---|---|---|
+| **A. Same Postgres transaction as the business write** | `INSERT INTO idempotency_keys ... ON CONFLICT DO NOTHING` inside the same `BEGIN ... COMMIT` as the business `INSERT` | **Yes.** Token row and business row commit or roll back together. | Cannot happen — either both rows exist or neither does. The crash is invisible to the client; the retry re-does the work cleanly. | Default. Pick this whenever the business write is a single transactional database. Strongest semantics, simplest mental model. |
+| **B. Redis with `SET NX EX`** | `SET idem:{key} pending NX EX 86400` returns OK if claimed, nil if duplicate. | **No.** Redis and Postgres are separate systems with no shared transaction. | Possible. The card network call commits, then the process dies before writing the response back to Redis. The Redis row is still `pending`. A later retry sees `pending`, times out, and re-charges — *unless* you've also made the card network idempotent (which you should). | Pick when the business side effect is *not* a database write (e.g., calling an external API, sending an email, enqueueing a job). Or when you need millisecond-scale claim latency at very high QPS and you can tolerate the crash gap. |
+| **C. Dedicated idempotency table, separate transaction from business write** | Postgres `INSERT ... ON CONFLICT` on a token row, in its own transaction; business write happens in a second transaction. | **No.** Two transactions, two commit points. | Same as Redis — claim commits, business write fails or crashes, or vice versa. You either leak a `pending` row or commit work without recording it. | Pick when business writes span multiple stores (Postgres + S3 + Kafka) and there's no single transaction that covers them all. You're essentially building a tiny two-phase commit, by hand, with reconciliation. |
+
+A few things worth unpacking from that table, because the "Same atomic unit" column is doing more work than it looks.
+
+### Why option A is the answer when you can have it
+
+The reason option A is the default isn't that Postgres is faster than Redis — it usually isn't. It's that option A *makes the crash-after-DO problem impossible by construction*. Look at the sequence:
+
+```go
+tx, _ := db.BeginTx(ctx, nil)
+// 1. Atomically claim the token. If a row already exists with this key,
+//    INSERT returns 0 rows affected and we know it's a duplicate.
+res, _ := tx.ExecContext(ctx, `
+    INSERT INTO idempotency_keys (key, status, created_at)
+    VALUES ($1, 'pending', now())
+    ON CONFLICT (key) DO NOTHING
+`, key)
+n, _ := res.RowsAffected()
+if n == 0 {
+    // duplicate — read existing row and replay
+    tx.Rollback()
+    return replayFromStore(ctx, db, key, w)
+}
+
+// 2. Do the business write in the same transaction.
+_, err := tx.ExecContext(ctx,
+    `INSERT INTO charges (auth_id, amount) VALUES ($1, $2)`,
+    authID, amount)
+if err != nil {
+    tx.Rollback()
+    return
+}
+
+// 3. Update the token row with the response, still in the same tx.
+tx.ExecContext(ctx, `
+    UPDATE idempotency_keys
+       SET status = 'completed', response = $2
+     WHERE key = $1
+`, key, responseBytes)
+
+tx.Commit() // <-- single atomic point. Both rows visible, or neither.
+```
+
+The whole handler has exactly one moment of truth — `tx.Commit()`. Before it, nothing is visible to anyone else. After it, the token row, the business row, and the cached response are all visible together. There is no observable intermediate state. A crash anywhere before `Commit` is indistinguishable from a request that never arrived — and that's *exactly* the semantic the retry contract wants.
+
+Notice what's missing: there's no separate "lock," no `SELECT ... FOR UPDATE`, no second round-trip. The unique constraint on `idempotency_keys.key` *is* the lock, and `ON CONFLICT DO NOTHING` *is* the test. The database is doing one job — enforce a uniqueness invariant — and we're getting the atomic check-and-claim for free as a side effect of that one job.
+
+There's one wrinkle, and we'll have to handle it in a later beat: the card network call from beat 4 — `cards.Authorize` — is an *external* side effect. It cannot be inside a database transaction, because you cannot roll back a real-world money movement. We'll deal with that asymmetry head-on when we get to the pending-state beat. For now, treat option A as the right pattern when the side effect *is* the database write.
+
+### Why option B (Redis) is tempting and what it costs
+
+Redis is genuinely faster — sub-millisecond claim, no row-level lock contention, trivially horizontally scalable, and the `SET key value NX EX seconds` command does the atomic claim in a single operation. For high-QPS systems where the idempotent operation isn't itself a database write, Redis is the right call.
+
+```go
+// Claim the token in Redis. NX = only if not exists. EX = TTL in seconds.
+ok, err := rdb.SetNX(ctx, "idem:"+key, "pending", 24*time.Hour).Result()
+if err != nil { /* hard fail — don't proceed without a claim */ }
+if !ok {
+    // duplicate — fetch and replay the stored response
+    return replayFromRedis(ctx, rdb, key, w)
+}
+// ... do the work ...
+// ... then write the response back ...
+rdb.Set(ctx, "idem:"+key+":resp", responseBytes, 24*time.Hour)
+```
+
+The thing Redis cannot do — and this is the cost — is *commit Redis state and external state in the same atomic step*. If the handler crashes between claim and response-write, the Redis row stays `pending` until its TTL expires. A retry arriving during that window sees `pending` and has to make a choice: wait, fail, or assume the original is dead and re-do the work. None of those choices is free. If you wait, retries pile up against a dead handler. If you fail, the client sees an error after a successful charge. If you re-do the work, you double-charge unless the downstream side effect (the card network) is *also* idempotent on something — at which point you've pushed the problem one layer deeper, where it has to live anyway.
+
+The honest summary: Redis-based idempotency works when you can lean on a second layer of idempotency *inside the side effect itself*. The card networks already have this — every authorization carries its own client-supplied request ID and they de-duplicate on it. So Redis-based idempotency on top of an idempotent downstream is a perfectly reasonable design. Redis-based idempotency on top of a non-idempotent downstream is a trap.
+
+### Why option C exists at all
+
+When your "business write" is actually a write to Postgres *and* a publish to Kafka *and* an S3 upload, no single transaction covers all three. The token row has to live somewhere — usually in Postgres alongside the relational portion of the write — but the act of claiming the token and the act of doing the work are no longer one atomic step. You're now in a world where you might have a committed token row referencing work that only partially happened, or fully completed work with no token row to remember it by.
+
+The way real systems handle this is the *outbox pattern*: write the token row, the business row, *and* a record of the side effect (the Kafka message, the S3 upload intent) all into the same Postgres transaction, then have a separate worker drain that "outbox" table and perform the external effects with their own per-message idempotency. The token row in the API handler is then back to being option A — it's just that the work it commits is "enqueue the side effect," not "do the side effect." We won't go deep on the outbox pattern in this guide, but it's worth knowing that when option A feels impossible because your writes span systems, the answer is usually *make the writes single-system again via an outbox*, not *give up on transactional idempotency*.
+
+### So which one
+
+The decision tree is shorter than the table suggests:
+
+1. **Is the side effect a single transactional database write?** Use option A. Done.
+2. **Is the side effect an external call to an already-idempotent service** (a payment processor with its own request IDs, a cloud API with `ClientRequestToken`)? Use option B. The composition of "Redis claim" plus "downstream idempotency" gives you the same guarantees as A.
+3. **Does the side effect span multiple stores?** Use option A on an *outbox* table, and let a worker do the spans with its own idempotency.
+
+Notice what we did *not* recommend: option C as a standalone choice. A dedicated idempotency table whose transactions are decoupled from the business write is the worst of both worlds — you keep all the operational complexity of two systems while losing the atomicity that makes option A correct. If you find yourself reaching for it, you're usually one design move away from an outbox.
+
+With the storage question answered, we can finally write the full handler — the one that fixes both failures from beat 4 and honors the contract from beat 2. That's the next beat.
+
+---
