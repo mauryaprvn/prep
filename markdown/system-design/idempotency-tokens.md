@@ -982,3 +982,147 @@ The fingerprint check is twenty lines of code, one column on the table, and one 
 Two things left on the operational side: how the token storage actually behaves under sustained load, and whether the header-and-table approach is even the right shape for your problem. That's where we go next.
 
 ---
+
+## 9. The janitor: what it costs to remember, and how to forget
+
+Idempotency tokens are conceptually a *cache*, but the rules around them are weirder than a cache's. You don't get to evict whenever you want — eviction must respect the contract: *while a token is within its lifetime, the server must replay the same response.* Evict too aggressively and you turn a retry into a duplicate charge. Don't evict at all and your table grows until something snaps. Operationally, the entire system stands on the janitor doing its job correctly.
+
+Let's start with the math, because the numbers surprise people the first time.
+
+### How much will this thing actually hold
+
+The token table grows linearly with traffic, and the constant is the TTL. A back-of-envelope at modest scale:
+
+- **1,000 RPS** of POSTs that need idempotency
+- **24-hour TTL** (Stripe's default — a reasonable starting point)
+- **Row size**: ~500 bytes if you cache small JSON responses inline, ~5 KB if responses are large
+
+The steady-state row count is `RPS × TTL = 1000 × 86400 = 86,400,000 rows`. At 500 bytes each, that's roughly **43 GB** in the table. At 5 KB each, **432 GB**. And that's *just* the heap — indexes (you have at least one on `key` and one on `created_at`) typically add another 30–50% on top.
+
+The point of doing this math up front isn't to scare you out of using Postgres. Postgres handles tables this size fine. The point is that the table is *real infrastructure*. It needs its own capacity planning, its own monitoring, and most importantly its own deletion strategy. You can't just leave the janitor as an afterthought "we'll write that next sprint."
+
+### The naive janitor and why it's a foot-gun
+
+The obvious deletion query is one line and almost-always wrong at scale:
+
+```sql
+DELETE FROM idempotency_keys
+ WHERE created_at < now() - interval '24 hours';
+```
+
+Run that on an 86-million-row table during peak traffic. Three things happen, none of them good. First, the `DELETE` acquires row-level locks on every row it touches; if any of those rows happen to be hot — say, a recent retry is reading them — you get contention. Second, every deleted row generates a WAL record, and the WAL churn can saturate replication. Third, Postgres doesn't physically reclaim the space until `VACUUM` runs, so the table actually *grows* during the deletion before it shrinks. On a busy database, an unbounded `DELETE` like this has taken down production more than once.
+
+The fix is batched, throttled, bounded deletion. A janitor that does *small* deletes in a loop, sleeps a bit between batches, and only runs during a maintenance window — or just continuously at a slow rate:
+
+```go
+func (s *Server) janitor(ctx context.Context) {
+    ticker := time.NewTicker(5 * time.Second)
+    defer ticker.Stop()
+
+    for {
+        select {
+        case <-ctx.Done():
+            return
+        case <-ticker.C:
+        }
+
+        // Delete in small batches. CTE + LIMIT keeps each statement bounded.
+        res, err := s.db.ExecContext(ctx, `
+            WITH expired AS (
+                SELECT key FROM idempotency_keys
+                 WHERE created_at < now() - interval '24 hours'
+                 ORDER BY created_at
+                 LIMIT 1000
+                 FOR UPDATE SKIP LOCKED
+            )
+            DELETE FROM idempotency_keys
+             WHERE key IN (SELECT key FROM expired);
+        `)
+        if err != nil {
+            log.Printf("janitor: %v", err)
+            continue
+        }
+        n, _ := res.RowsAffected()
+        if n == 0 {
+            // Caught up. Sleep a bit longer.
+            time.Sleep(60 * time.Second)
+        }
+    }
+}
+```
+
+Four things in that query are doing real work. The **CTE with `LIMIT 1000`** caps the blast radius of any single statement — at most a thousand locks, at most a thousand WAL records. **`ORDER BY created_at`** ensures we delete the oldest rows first, which is both the right thing semantically and makes the index scan a forward range scan rather than a full table scan. **`FOR UPDATE SKIP LOCKED`** means if some other worker (or a reconciler) happens to be holding a lock on a row, we skip past it rather than blocking — useful when you eventually run two janitors. And the **outer `DELETE` against the CTE** is the actual delete, but it only touches rows we already located.
+
+You also need the index on `created_at` for this to be cheap:
+
+```sql
+CREATE INDEX idempotency_keys_created_at_idx ON idempotency_keys (created_at);
+```
+
+Without it, every janitor pass sequential-scans the whole table looking for old rows, which defeats the purpose entirely.
+
+### When deletion isn't fast enough: partition by day
+
+Past a few hundred million rows, even batched deletion starts to lag behind insertion, and the table grows monotonically. The next move is to stop *deleting* and start *dropping*.
+
+Partition the table by day. Each day's worth of tokens lives in its own child table. When a partition ages out of the TTL window, you `DROP TABLE` the whole partition — which is essentially free, regardless of how many rows it contained. Postgres 13+ makes this straightforward with declarative partitioning:
+
+```sql
+CREATE TABLE idempotency_keys (
+    key             TEXT        NOT NULL,
+    request_hash    BYTEA       NOT NULL,
+    status          TEXT        NOT NULL,
+    response_status INT         NULL,
+    response_body   BYTEA       NULL,
+    created_at      TIMESTAMPTZ NOT NULL,
+    completed_at    TIMESTAMPTZ NULL,
+    PRIMARY KEY (key, created_at)
+) PARTITION BY RANGE (created_at);
+
+CREATE TABLE idempotency_keys_20260520 PARTITION OF idempotency_keys
+    FOR VALUES FROM ('2026-05-20') TO ('2026-05-21');
+CREATE TABLE idempotency_keys_20260521 PARTITION OF idempotency_keys
+    FOR VALUES FROM ('2026-05-21') TO ('2026-05-22');
+-- ... one per day, created in advance by a cron job ...
+```
+
+Then the janitor becomes:
+
+```go
+// Each day, drop the partition that's now strictly older than the TTL.
+cutoff := time.Now().Add(-24 * time.Hour).Format("20060102")
+db.ExecContext(ctx, fmt.Sprintf(
+    `DROP TABLE IF EXISTS idempotency_keys_%s`, cutoff))
+```
+
+There are two costs to partitioning that are worth knowing about. The primary key has to include the partition column (`created_at`), which is why the schema above changed. And queries on `key` alone now have to scan every partition unless they can be partition-pruned by also referencing `created_at`. In practice this is fine — your lookups during normal operation will hit only the most recent one or two partitions, because that's where the live tokens are. But it's a real constraint to be aware of when you write the lookup queries.
+
+### Big responses are a different problem
+
+Caching the response body inline in the token row is the simplest thing that works, and for typical JSON responses (a few hundred bytes) it's the right call. It starts to break down when responses are large — file upload metadata, batch operation results, a multi-megabyte JSON document.
+
+At that point the table row size dominates everything else, and you have a few options. **Cap the inline cache** at some size (say, 16 KB) and refuse to make endpoints with larger responses idempotent — sometimes the right answer, especially for endpoints where retries are unusual. **Store the response in an object store** (S3, GCS) and put just the URL in the token row — works fine if you've already got blob infrastructure. **Compress** the response before storing — a `gzip` of typical JSON is a 5–10× win and is essentially free in CPU. None of these is wrong; the choice depends on what shape of responses your endpoints actually produce.
+
+### The eviction race nobody warns you about
+
+Here's the subtle one. Suppose a client tries a request, the network swallows the response, and the client doesn't retry for 26 hours. Maybe the user backgrounded the app and the OS only re-ran the retry loop when they re-opened it. Maybe a queue worker had a long backlog. The retry finally arrives at hour 26 — but our janitor already deleted the token row at hour 24.
+
+From the server's perspective, this looks like a brand new request. No token row found, claim succeeds, work runs again. If the work is the kind of side effect that can't safely happen twice — and that's the whole reason we're here — we just double-charged the customer 26 hours late.
+
+There is no perfect answer. The token has to expire eventually or we never reclaim storage. The client has to give up retrying eventually or we never reclaim *its* state either. The mitigation is to set the TTL with margin: pick a value that comfortably exceeds the longest reasonable retry chain your clients will ever attempt, then add some. If your mobile SDK retries for up to 12 hours, your TTL should be at least 24. If you publish an SDK whose retry budget you don't control, document the TTL so users can build inside it.
+
+The deeper insight: the idempotency token's lifetime is the *coupling* between client retry policy and server forgetting policy. They have to be designed together. A 24-hour TTL is the industry default not because there's anything magical about 24 hours, but because it's longer than essentially every client retry policy in active use.
+
+### A small operational checklist
+
+Five things to verify before you trust your janitor in production:
+
+1. The `created_at` index exists and is being used (`EXPLAIN` the janitor query).
+2. The janitor deletes in bounded batches and sleeps when caught up.
+3. Storage usage is monitored — table size, index size, and dead-tuple count.
+4. There's an alert on `idempotency_keys` row count exceeding `expected_RPS × TTL × 2`. If you cross that, either the janitor is broken or your retry storm is bigger than you thought.
+5. The TTL is documented somewhere a client developer will actually find it.
+
+We have, at this point, a working production-grade idempotency token system. Schema, handler, external-side-effect protocol, reconciliation, fingerprint protection, and an operational story for storage. The last question worth answering is the one the user asked back at the start: *are there other ways to do this?* Because the header-and-table pattern is one expression of a deeper principle, and several other systems express the same principle in very different shapes.
+
+---
