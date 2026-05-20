@@ -118,3 +118,106 @@ One subtle rule about lifetime: the *response* you cached has to remain valid fo
 That's the whole anatomy: a random, opaque, client-minted string, tied to an intent, scoped per principal-and-route, carried in a header, and remembered by the server for a bounded window. With that in hand, we can finally turn to the server and ask the question we've been circling: *what does the handler have to do, in what order, to honor the contract?*
 
 ---
+
+## 4. The naive handler, and how it breaks
+
+Let's write the most obvious thing first. Read the header, check a map, return the cached response if we've seen this token before, otherwise do the work and remember the answer. We'll even guard the map with a mutex, because we're not animals.
+
+```go
+type cachedResponse struct {
+    Status int
+    Body   []byte
+}
+
+type NaiveIdempotentCharger struct {
+    mu    sync.Mutex
+    seen  map[string]cachedResponse // key -> response
+    cards CardNetwork              // talks to Visa/Mastercard
+    db    *sql.DB
+}
+
+func (h *NaiveIdempotentCharger) Charge(w http.ResponseWriter, r *http.Request) {
+    key := r.Header.Get("Idempotency-Key")
+    if key == "" {
+        http.Error(w, "missing Idempotency-Key", http.StatusBadRequest)
+        return
+    }
+
+    // 1. Have we seen this token before?
+    h.mu.Lock()
+    if prev, ok := h.seen[key]; ok {
+        h.mu.Unlock()
+        w.WriteHeader(prev.Status)
+        w.Write(prev.Body)
+        return
+    }
+    h.mu.Unlock()
+
+    // 2. We haven't. Do the work.
+    var req ChargeRequest
+    json.NewDecoder(r.Body).Decode(&req)
+
+    authID, err := h.cards.Authorize(req.Card, req.AmountCents) // slow: 200–800ms
+    if err != nil {
+        http.Error(w, err.Error(), http.StatusBadGateway)
+        return
+    }
+    _, _ = h.db.Exec(`INSERT INTO charges (auth_id, amount) VALUES ($1, $2)`,
+        authID, req.AmountCents)
+
+    body, _ := json.Marshal(ChargeResponse{AuthID: authID, Status: "approved"})
+
+    // 3. Remember the answer for next time.
+    h.mu.Lock()
+    h.seen[key] = cachedResponse{Status: 200, Body: body}
+    h.mu.Unlock()
+
+    w.WriteHeader(200)
+    w.Write(body)
+}
+```
+
+Read it once. It feels right. There's a check, there's the work, there's a write-back. The mutex protects the map. If you stub out the card network in a unit test and fire two requests with the same key sequentially, the second one returns the cached response. The test goes green. You ship it. For a week, in low-traffic staging, nothing goes wrong.
+
+Then production happens.
+
+### The race
+
+Imagine the same scene as our 2 AM incident, but this time the customer's phone retries quickly — the original request and the retry are both in flight at the same moment. Two goroutines enter `Charge` carrying the same `Idempotency-Key`. Walk through them line by line:
+
+```
+t = 0 ms    G1: locks mu, reads seen[key] — miss, unlocks mu
+t = 1 ms    G2: locks mu, reads seen[key] — miss, unlocks mu  ← uh oh
+t = 2 ms    G1: calls cards.Authorize(...)   (will take 400 ms)
+t = 3 ms    G2: calls cards.Authorize(...)   (will take 400 ms)
+t = 402 ms  G1: card network approves auth_id=A1
+t = 403 ms  G2: card network approves auth_id=A2
+t = 404 ms  G1: INSERT INTO charges (A1, ...)
+t = 405 ms  G2: INSERT INTO charges (A2, ...)
+t = 406 ms  G1: locks mu, writes seen[key] = {A1 approved}, unlocks
+t = 407 ms  G2: locks mu, OVERWRITES seen[key] = {A2 approved}, unlocks
+t = 408 ms  G1: returns 200 with A1 to its caller
+t = 409 ms  G2: returns 200 with A2 to its caller
+```
+
+The customer was charged twice. Both responses claim success. The cache now holds A2, so the *third* retry — which is what the 2 AM incident actually was — will get back A2's auth ID, not A1's. We didn't just double-charge; we lied about which auth ID was canonical.
+
+This is the same outcome as the original bug. The idempotency layer didn't help. The mutex made us *feel* safe, but it only protected the integrity of the map — not the integrity of "at most one charge per token."
+
+### Where exactly did it fail
+
+Stare at the timeline and the failure mode is obvious. The mutex was held during the *check* and the *write*, but it was released for the entire 400 ms of `cards.Authorize`. That gap is the race window. Anything that arrives during the gap sees a miss, even though another goroutine is mid-flight on the same key.
+
+You might be tempted to fix this by holding the mutex across the whole handler — check, charge, write-back, all under one lock. Don't. That mutex is global. Holding it across a 400 ms card-network call means *every* charge in the system, even ones with different keys, serializes behind every other charge. Throughput collapses from thousands per second to two-and-a-half. You've turned a correctness bug into an availability bug.
+
+The real issue is deeper than mutex placement. There are actually two distinct failures braided together here, and we need to separate them before we can fix them.
+
+**Failure 1: the check-and-act gap.** Between "I checked and it wasn't there" and "I wrote that it's there now," other goroutines are free to do the same check and reach the same conclusion. This is the classic *time-of-check to time-of-use* (TOCTOU) race. The fix isn't a bigger mutex — it's making the *claim* of the key atomic with the *check* of the key. Database-people know this move: `INSERT ... ON CONFLICT DO NOTHING` does it in one round trip. Redis-people know it as `SET NX`. Either way, the primitive we need is "atomically reserve this key, telling me whether I was the first."
+
+**Failure 2: the in-memory map.** `h.seen` is a `map` in one Go process. The moment you run two replicas of this service behind a load balancer — which you will, on day one of production — the retry can land on a different pod that has never heard of this key. Both pods will hit the card network. Both pods will write to their own local maps. The mutex on either pod was guarding the wrong thing all along: the shared state of "have we seen this token" doesn't live in any single process's RAM. It has to live somewhere both replicas can see, with semantics strong enough to support the atomic claim from Failure 1.
+
+So the naive handler taught us two things by failing. The token's storage has to be **shared** across all servers that might handle the retry, and the act of claiming a token has to be **atomic** with checking for it — one operation, not two. A handler that satisfies both can finally honor the contract from beat 2.
+
+Which lands us, naturally, at the next question: where do we put the token, and what's the smallest atomic operation we can express on that store?
+
+---
