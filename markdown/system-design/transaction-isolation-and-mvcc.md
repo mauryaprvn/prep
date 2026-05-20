@@ -599,3 +599,139 @@ That decision procedure — the rule for "which version is visible to this trans
 After we've nailed the visibility rule, every isolation level from beat 4 will reduce to a one-line difference in how the snapshot is taken — and you'll see, mechanically, why Postgres's Read Committed and Repeatable Read are the same machinery with different snapshot-acquisition policies.
 
 ---
+
+## 7. The visibility rule: how a transaction picks which version it sees
+
+Here is the entire decision procedure Postgres runs to answer the question *"is this row version visible to me?"* It runs once per row, per read. It is the heart of MVCC.
+
+We're going to build it up in three steps: what a snapshot actually is, what the visibility rule does with that snapshot, and how the isolation levels from beat 4 are just different policies for *when* you take the snapshot.
+
+### What a snapshot is (three pieces of information)
+
+When a transaction acquires a snapshot, it captures exactly three things from the database's global transaction state:
+
+1. **`xmin_snapshot`**: the *lowest* transaction ID that is still in-flight (uncommitted) at this moment. Any transaction with a smaller xid is definitely committed or aborted.
+2. **`xmax_snapshot`**: the *next* transaction ID that will be assigned. Any transaction with this xid or higher hadn't started yet when we took the snapshot, and from our perspective doesn't exist.
+3. **`xip_list`**: the explicit list of transaction IDs that are currently in-flight (between `xmin_snapshot` and `xmax_snapshot`). These are the holes — transactions that are alive at this instant but might commit or abort later.
+
+A snapshot is, in short, a frozen view of *which transactions had finished* at the moment the snapshot was taken. That's all. No copy of the data, no locks, no allocation proportional to table size — just three small fields recording the state of the transaction system at one instant.
+
+You can see this directly in Postgres. Inside a transaction, `pg_current_snapshot()` returns the snapshot for that transaction:
+
+```sql
+postgres=# BEGIN;
+postgres=# SELECT pg_current_snapshot();
+ pg_current_snapshot
+---------------------
+ 1003:1006:1004,1005
+```
+
+Read that as: `xmin_snapshot=1003` (everything below 1003 is finished), `xmax_snapshot=1006` (nothing at 1006 or above exists yet from our perspective), `xip_list={1004, 1005}` (these two transactions are currently in-flight). Our own transaction id is somewhere in this range; if we're 1006, we just started.
+
+### The visibility rule, in pseudo-Go
+
+Given the snapshot, here's the rule the database runs for each row version it considers returning. The pseudo-code is intentionally close to what Postgres actually does in `HeapTupleSatisfiesMVCC`:
+
+```go
+// IsVisible reports whether a given row version is visible to a transaction
+// that holds the given snapshot.
+func IsVisible(row RowVersion, snap Snapshot) bool {
+
+    // ---- Step 1: was the creator (xmin) finished and committed before our snapshot? ----
+    if row.Xmin >= snap.XmaxSnapshot {
+        return false // creator is from the future; this version doesn't exist for us
+    }
+    if snap.Contains(row.Xmin) {
+        // creator was in-flight when we took our snapshot; treat as not-yet-committed
+        return false
+    }
+    if !IsCommitted(row.Xmin) {
+        return false // creator aborted; this version is garbage
+    }
+    // At this point: creator committed before our snapshot. This version is "born" for us.
+
+    // ---- Step 2: has anyone deleted/updated this version yet, from our perspective? ----
+    if row.Xmax == 0 {
+        return true // nobody has deleted it; still live
+    }
+    if row.Xmax >= snap.XmaxSnapshot {
+        return true // the deleter is from the future; for us it hasn't happened
+    }
+    if snap.Contains(row.Xmax) {
+        return true // the deleter was in-flight at snapshot time; for us, not yet done
+    }
+    if !IsCommitted(row.Xmax) {
+        return true // the deleter aborted; the row is alive after all
+    }
+
+    // The deleter committed before our snapshot. This version is dead for us.
+    return false
+}
+```
+
+That's it. Eight conditions, two phases. The two phases ask the same question — *had this transaction finished, from our perspective, when we took our snapshot?* — first for the row's creator (`xmin`), then for the row's deleter (`xmax`). A version is visible if and only if its creator finished in our past AND its deleter (if any) is in our future or aborted.
+
+The `snap.Contains(xid)` check is the in-flight list: did this xid happen to be one of the holes that was alive at snapshot time? If so, treat it as "not yet committed," even if it has committed *now* — because from our snapshot's point of view, it was still running.
+
+### A worked example: two transactions, one row, two views
+
+Let's run the rule against a concrete situation. Suppose Alice's accounts row has been touched twice. First, transaction 100 created the row; later, transaction 200 updated it. The table physically contains two row versions:
+
+```
+Version A: xmin=100, xmax=200, balance=100  ← created by 100, obsoleted by 200
+Version B: xmin=200, xmax=0,   balance=70   ← created by 200, still live
+```
+
+Now two transactions try to read Alice's balance.
+
+**Transaction T1** started at xid 150 (after 100 committed but before 200 had even started). Its snapshot is `xmin_snapshot=150, xmax_snapshot=151, xip_list=[]` — at the moment T1 started, every transaction below 150 was done, nothing was in flight, and nothing at 151 or above had started yet. T1 runs the rule on each version:
+
+- **Version A** (xmin=100, xmax=200):
+  - Creator 100: `100 < 151` ✓, not in xip_list ✓, committed ✓ → row is born for T1.
+  - Deleter 200: `200 >= 151` ✓ — the deleter is from the future, so for T1 the row is still alive.
+  - **Visible.** T1 reads `balance=100`.
+- **Version B** (xmin=200, xmax=0):
+  - Creator 200: `200 >= 151` — the creator is from the future, this version doesn't exist for T1.
+  - **Not visible.**
+
+T1 sees Alice with a $100 balance. Even though we (the operator) know transaction 200 has since committed and the "real" balance is now $70, T1 is correctly looking at the past.
+
+**Transaction T2** started at xid 250 (after both 100 and 200 committed). Its snapshot is `xmin_snapshot=250, xmax_snapshot=251, xip_list=[]`. T2 runs the rule:
+
+- **Version A** (xmin=100, xmax=200):
+  - Creator 100: committed before our snapshot ✓ → born.
+  - Deleter 200: `200 < 251` ✓, not in xip_list ✓, committed ✓ → dead.
+  - **Not visible.**
+- **Version B** (xmin=200, xmax=0):
+  - Creator 200: `200 < 251` ✓, not in xip_list ✓, committed ✓ → born.
+  - Deleter is 0 — still live.
+  - **Visible.** T2 reads `balance=70`.
+
+T2 sees Alice with a $70 balance.
+
+Two transactions, same query, two correct different answers. Both views of the database are internally consistent. Neither one ever blocked. And the database did this by storing **both physical rows** and running a fast in-memory rule per row to pick the right one. That's MVCC.
+
+### The one knob that turns Read Committed into Repeatable Read
+
+We now have everything we need to see the difference between Postgres's two main isolation levels. The mechanism — xmin, xmax, snapshots, the visibility rule — is *identical* for both levels. Only one thing differs: **when does the transaction acquire its snapshot?**
+
+- **Read Committed**: a fresh snapshot is acquired *at the start of each statement.* The transaction's first SELECT gets snapshot S1. While the transaction is processing, other transactions can commit. The transaction's second SELECT gets a *new* snapshot S2 that includes whatever committed in the interval. Same transaction, two different snapshots, two potentially different views of the world.
+- **Repeatable Read** (also known as Snapshot Isolation): a single snapshot is acquired *once, at the start of the transaction*, and every statement in the transaction uses that same snapshot. The world the transaction sees is frozen at BEGIN. Every SELECT returns answers consistent with that one moment in time.
+
+That's it. Every behavioral difference you've ever observed between these two levels in Postgres — the non-repeatable reads at Read Committed, the stable view at Repeatable Read, the phantom-immune behavior of Repeatable Read in many cases — all of it reduces to "do we re-take the snapshot per statement, or hold one snapshot for the whole transaction?" Same machinery, one knob.
+
+You can stress this in code. Open a transaction at Repeatable Read and read the same row twice with a `pg_sleep(5)` between them. While it sleeps, in another psql session, update the row and commit. The first transaction's second read will return the *old* value — because its snapshot was frozen at BEGIN and the new version's xmin is *after* its `xmax_snapshot`. Now repeat the exercise at Read Committed: the second read returns the new value, because the second SELECT got a fresh snapshot that includes the committed update.
+
+### What the visibility rule does NOT do
+
+It's worth being precise about what the rule above gives you and what it doesn't. The visibility rule prevents *dirty reads* (you can never see an uncommitted writer's data — they're either in your xip_list or haven't started yet). At Repeatable Read it prevents *non-repeatable reads* and prevents *most* phantom reads (a new row inserted after your snapshot has `xmin >= xmax_snapshot` and is invisible).
+
+What the visibility rule does *not* directly prevent is the **lost update** that started this whole guide. Two concurrent transactions at Repeatable Read can both read Alice's row at snapshot time, see balance=100, and both try to UPDATE her balance. The visibility rule applies only to *reads*; writes go through a different code path that takes a row lock. The first UPDATE acquires the row lock, modifies the row, and commits. The second UPDATE blocks waiting for the lock; when it unblocks, it sees that the row has been modified by a transaction not in its snapshot — and Postgres throws a `40001 serialization_failure` error.
+
+So Postgres's Repeatable Read does prevent lost update — but it does so by **aborting one of the two transactions**, not by serializing them. The application has to be prepared to retry on `40001`. This is the optimistic concurrency model we saw in beat 5, except that Postgres does it for you across every row, with no version column required, as a *consequence* of how MVCC interacts with row locks.
+
+And it's also the bridge to the next subtle point: Repeatable Read prevents lost update on the same row, but it does *not* prevent **write skew** — a sneakier anomaly where two transactions read overlapping rows, then write *different* rows, and the combined effect violates an invariant that each individual transaction would have respected. Write skew is the anomaly that Snapshot Isolation (which is what Postgres calls Repeatable Read) cannot eliminate by itself. To prevent write skew, you need true serializability — and that requires more than the visibility rule. That requires SSI.
+
+Which is the next beat: the anomaly snapshot isolation still permits, and how Postgres's Serializable level finally closes the gap by adding read-set tracking and conflict detection on top of the MVCC foundation we just laid.
+
+---
