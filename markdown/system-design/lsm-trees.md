@@ -352,4 +352,110 @@ Different languages, different concurrency models — same data structure, for t
 
 Our key now sits at a random height in the active memtable, durable in the WAL behind it, ready to be read. The question almost asks itself: what happens when someone tries to **read** it?
 
+…but before we get there, the room our key lives in starts filling up.
+
+---
+
+## 6. The memtable fills up: seal, flush, fresh start
+
+Our key has been in the active memtable for about twenty minutes. In that window, the database has been ingesting writes from every other client too — session refreshes, cart updates, telemetry, the whole firehose. The memtable has crept from a few hundred kilobytes to its configured size limit. In RocksDB this defaults to 64 MB; in Cassandra it's tuned by heap size; the exact number doesn't matter — what matters is what happens at the threshold.
+
+### The seal moment
+
+The instant the active memtable would exceed its size limit, the engine performs a tiny atomic dance:
+
+```
+                 BEFORE                                   AFTER
+   ┌─────────────────────────┐              ┌─────────────────────────┐
+   │  active memtable (full) │              │  active memtable (NEW,  │
+   │     ~64 MB, mutable     │   ──seal──►  │     empty, mutable)     │
+   └─────────────────────────┘              └─────────────────────────┘
+                                            ┌─────────────────────────┐
+                                            │ immutable memtable      │
+                                            │   = old active, frozen  │
+                                            └─────────────────────────┘
+```
+
+Two pointer swaps under a brief lock and we're done. The full memtable is **sealed** — it will never accept another write — and a brand-new empty memtable takes its place. The WAL also rolls to a new segment, so the new memtable has its own redo log.
+
+This is the "two memtable" trick, and it exists for one reason: **writers must never block on flush**. If we only had one memtable and it filled up, every incoming `PUT` would have to wait for the flush to finish — possibly hundreds of milliseconds while we stream 64 MB to disk. By sealing and swapping, foreground writes keep landing in the new memtable at full speed, while the sealed one becomes a background problem.
+
+### What reads see during the gap
+
+The sealed memtable still holds real, live data. Until it's flushed to disk, every read has to check **both** memtables:
+
+```
+   GET k :
+       1. check active memtable     (newest writes)
+       2. check immutable memtable  (sealed, still in RAM)
+       3. fall through to disk      (next section)
+       first hit wins
+```
+
+Two cheap in-memory lookups. The read path will grow more layers as we add disk tiers, but the rule never changes: **newest first, first hit wins**.
+
+### The flush, in three steps
+
+A background flush thread now owns the sealed memtable. Its job:
+
+```
+   1. iterate sealed memtable, level 0, left to right     (sorted, §5)
+   2. stream every (k, v) into a new SSTable file in L0   (sequential write!)
+   3. fsync the SSTable, then atomically update MANIFEST  (§11)
+   4. discard the immutable memtable AND its WAL segment  (no longer needed)
+```
+
+Step 2 is the moment our key, `user:42:session`, **first touches disk as data** — not as a redo log entry, but as a real, indexed, durable storage record. The write is one big sequential stream of maybe 64 MB, exactly the kind of I/O the cliff in §3 told us to prefer.
+
+Step 4 is the elegant part. Once the SSTable is durable, the data in the WAL is *redundant* — it exists in two durable places. So we delete the WAL segment that fed this memtable. The WAL is bounded; it never grows without limit. This is why an LSM tree can run forever on a finite disk despite logging every single write.
+
+### Timeline
+
+```
+        active memtable        immutable memtable           disk
+   ──────────────────────────────────────────────────────────────────▶  t
+   …writes accumulating…│
+                        │ SEAL  (~µs)
+                        │─────► immutable ────┐
+                        │                     │  flush starts
+   new active accepting │                     │  (background)
+   writes here ────────►│                     │■■■■■■■■■■■■
+                        │                     │      │ writing SSTable
+                        │                     │      │ to L0  (sequential)
+                        │                     │      │
+                        │                     │      ▼
+                        │                     │  SSTable durable + MANIFEST swap
+                        │                     │      │
+                        │           ◄─────────┘      │ discard immutable
+                        │           ◄────────────────┘ discard WAL segment
+```
+
+The hot path — accepting new writes — never paused. The cold path — flushing — happened in the background. Two memtables, two WAL segments, one moment of pointer-swap atomicity, and the engine has effectively *moved itself forward* without ever stopping the world.
+
+### When flushing can't keep up: back-pressure
+
+The two-memtable trick assumes the flusher eventually catches up. If writes arrive faster than the flusher can drain, sealed memtables pile up:
+
+```
+   active  →  immutable #3  →  immutable #2  →  immutable #1  →  flushing…
+                                      (memory pressure building)
+```
+
+Every LSM engine has a knob for this. RocksDB's `max_write_buffer_number` caps how many memtables can stack up; once that ceiling is hit, the database **throttles or stalls foreground writes** — adds artificial latency to incoming `PUT`s so the flusher can catch up. It's an explicit choice to slow down writes rather than run out of RAM. Watching `db.write_stall` in production is one of the first signs that compaction (next chapter) is lagging.
+
+### Where the key sits now
+
+```
+   in RAM:    active memtable      (new session writes from other users)
+              immutable memtable   (empty — just flushed)
+
+   on disk:   L0  ──► [ SST_001 ]
+                          │
+                          └── contains  "user:42:session" → "tok_9f3a…"
+                              plus every other key from the sealed memtable,
+                              all sorted.
+```
+
+Our key is now a row inside a single file in a single directory on the disk. That file is an **SSTable**, and it has a precise internal layout that decides whether the next `GET` takes microseconds or milliseconds. Let's open it.
+
 
