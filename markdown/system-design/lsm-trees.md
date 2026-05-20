@@ -258,4 +258,98 @@ We're back exactly where we were. The WAL is just the **redo log of the memtable
 
 Two copies of the same fact: one for durability, one for serving. Our key is alive, durable, and reachable in under a millisecond. Now we can ask the next question: *why is that in-memory structure a skiplist?*
 
+---
+
+## 5. The memtable: why a skiplist
+
+We dropped the word "skiplist" twice already. Time to earn it.
+
+### The three constraints the memtable must satisfy
+
+```
+   ┌────────────────────────────────────────────────────────────────┐
+   │  C1.  Stay sorted by key.                                      │
+   │         Because when the memtable flushes, it must emit a      │
+   │         sorted SSTable in one streaming pass — no re-sort.     │
+   │                                                                │
+   │  C2.  Cheap concurrent insert.                                 │
+   │         Every write in the database lands here first.          │
+   │         Lock contention here = throughput ceiling.             │
+   │                                                                │
+   │  C3.  Cheap ordered iteration.                                 │
+   │         Both flush (full scan) and range-query reads           │
+   │         (GET, scan, prefix) walk the structure in key order.   │
+   └────────────────────────────────────────────────────────────────┘
+```
+
+Three constraints, one data structure. Let's audit the usual suspects.
+
+### The audit
+
+|  Candidate              | C1 sorted | C2 concurrent insert       | C3 ordered scan | Verdict             |
+|-------------------------|:---------:|:---------------------------|:----------------|:--------------------|
+| Hash map                |     ✗     | excellent                  | impossible      | fails C1            |
+| Self-balancing BST (RB) |     ✓     | rotations need locks       | good            | C2 bottleneck       |
+| B-tree (in-RAM)         |     ✓     | split/merge under writes   | good            | overkill, hot pages |
+| Sorted array            |     ✓     | O(n) insert                | great           | fails C2            |
+| **Skiplist**            |   **✓**   | **lock-free CAS variants** | **great**       | **wins**            |
+
+The skiplist isn't the smartest structure on this list — a balanced BST has tighter constants. It wins because **it's the only one that satisfies all three constraints without introducing a contention point** under heavy concurrent writes. No tree rotations, no whole-page locks, just per-node CAS for inserts at each level.
+
+### What a skiplist actually looks like
+
+A skiplist is a stack of sorted linked lists. The bottom list (level 0) contains every key. Each higher level contains a random subset — each node is "promoted" to the next level with probability ½. The result: expected `O(log n)` search, insert, and delete, with no global rebalancing.
+
+Here's a small skiplist holding four keys, about to receive our `user:42:session`:
+
+```
+                                                            HEAD = sentinel
+                                                            ●   = node at this level
+   level 3:   HEAD ───────────────────────────────────────────────► u:42 ───────────► NIL
+   level 2:   HEAD ─────────────────► k:7 ─────────────────────────► u:42 ───────────► NIL
+   level 1:   HEAD ──► a:1 ─────────► k:7 ──────────► m:9 ─────────► u:42 ──► z:99 ──► NIL
+   level 0:   HEAD ──► a:1 ──► c:3 ─► k:7 ──► l:8 ──► m:9 ──► t:1 ─► u:42 ──► z:99 ──► NIL
+```
+
+To insert `user:42:session`, we do a single top-down search to find the predecessors at every level — `u:42` at levels 0–3 — then flip a coin to pick a random height (say height 2) and link the new node in:
+
+```
+                                  user:42:session inserted at height 2
+                                  predecessors at L0, L1: u:42
+
+   level 3:   HEAD ─────────────────────────────────────► u:42 ─────────────────────► NIL
+   level 2:   HEAD ─────────────► k:7 ─────────────────► u:42 ─────────────────────► NIL
+   level 1:   HEAD ──► a:1 ─────► k:7 ─────► m:9 ──────► u:42 ──► user:42 ─► z:99 ──► NIL
+   level 0:   HEAD ──► a:1 ► c:3 ► k:7 ► l:8 ► m:9 ► t:1 ► u:42 ──► user:42 ─► z:99 ──► NIL
+                                                                    ▲
+                                                            two CAS pointer swings,
+                                                            one per touched level
+```
+
+That's the whole game: search top-down, link bottom-up. Two pointer swings, no rebalancing, and a writer on `a:1` doesn't contend with a writer on `z:99` — they touch disjoint nodes.
+
+### Why this matters at flush time
+
+When the active memtable hits its size threshold (typically 64 MB in RocksDB) and gets sealed (§6), the flusher just walks **level 0, left to right**, and streams every key/value into an SSTable file:
+
+```
+   level 0:   HEAD ──► a:1 ──► c:3 ──► k:7 ──► l:8 ──► m:9 ──► t:1 ──► u:42 ──► user:42 ──► z:99 ──► NIL
+                                              │
+                                              │ one in-order pass, O(n)
+                                              ▼
+                                    SSTable on disk (sorted)
+```
+
+The sort is already paid for. There's no quicksort, no external merge, no temporary scratch space. The choice of skiplist quietly made the flush almost free — that's the kind of compounding design decision staff candidates are expected to notice.
+
+### Real-world implementations
+
+- **RocksDB** uses an arena-allocated, lock-free skiplist (`InlineSkipList`) — keys live in a bump-allocated buffer, so a flush can throw away the whole arena in one shot instead of `free()`-ing every node.
+- **LevelDB** uses a simpler single-writer skiplist (insertions are serialized; reads are lock-free).
+- **Cassandra**'s on-heap memtable wraps Java's `ConcurrentSkipListMap`.
+
+Different languages, different concurrency models — same data structure, for the same reasons.
+
+Our key now sits at a random height in the active memtable, durable in the WAL behind it, ready to be read. The question almost asks itself: what happens when someone tries to **read** it?
+
 
