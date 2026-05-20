@@ -106,4 +106,73 @@ A few things to notice before we move on, because they govern every design choic
 
 This map is your `you are here` for the rest of the tutorial. Every following section opens one box.
 
+---
+
+## 3. The 1000× cliff: why our key will hit a log, not a tree
+
+Our key is still at the door. Before we let it in, one question has to be answered, because the answer dictates *everything* about what waits behind that door:
+
+> If we have to write to disk eventually, what's the cheapest way to do it?
+
+The answer is the single physical fact that an LSM tree is built around.
+
+### The asymmetry
+
+Disks — both spinning and solid-state — punish you for jumping around and reward you for staying put.
+
+```
+                      one 4 KB write, measured on real hardware
+                      ─────────────────────────────────────────
+
+  HDD                    random                  sequential
+  (7200 RPM)        ~10 ms per write       part of a 200 MB/s stream
+                    ≈ 100 writes/sec       ≈ 50,000 writes/sec
+                                                         ▲
+                                         ┌───────────────┘
+                                         │   ~500× faster
+                                         ▼
+
+  SSD                    random                  sequential
+  (NVMe, mixed)     ~50–200 k IOPS         3–7 GB/s = ~1 M IOPS
+                    + write amplification  + minimal amplification
+                    from FTL/GC                        ▲
+                                         ┌─────────────┘
+                                         │   ~10–100× faster, and
+                                         │   wears the drive far less
+                                         ▼
+```
+
+The numbers shift with hardware generation, but the **shape** is invariant. Sequential writes are always dramatically cheaper, and on SSDs they also save the drive's life — random small writes force the Flash Translation Layer to read, erase, and rewrite whole erase blocks, multiplying every logical write into several physical ones.
+
+### What a B-tree does with our `PUT`
+
+A B-tree stores keys in sorted pages. To insert `user:42:session`, it must:
+
+```
+   1. Walk the tree to find the right leaf page   (random read)
+   2. Modify that page in place                   (random write)
+   3. If full, split the page into two            (more random writes)
+   4. Update the parent pointer                   (yet another random write)
+```
+
+Every write is a small, scattered, in-place poke. At 100 writes/sec on an HDD or after FTL amplification on an SSD, a write-heavy workload — telemetry, logs, time series, social feeds, anything append-shaped — runs straight into the cliff.
+
+### The design move
+
+You can't change physics, but you *can* change which side of the cliff your writes live on. The trick is amortization:
+
+```
+   N small random writes      ──▶   buffer them, sorted, in RAM
+                                            │
+                                            ▼
+                                  1 large sequential write
+                                  (when the buffer is full)
+```
+
+That's the entire LSM thesis in one box. Don't fight random I/O — refuse to do it. Accept that the cost moves elsewhere (now reads have to look in more places, and the background has to merge files), and pay it back later, in bulk, sequentially.
+
+Everything we meet from here on — the WAL, the memtable, immutable SSTables, levels, compaction — is just bookkeeping in service of that one decision.
+
+So when our key knocks at the door in the next section, the door opens onto a **log**, not a tree. Now you know why.
+
 
