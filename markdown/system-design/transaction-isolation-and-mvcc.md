@@ -735,3 +735,128 @@ And it's also the bridge to the next subtle point: Repeatable Read prevents lost
 Which is the next beat: the anomaly snapshot isolation still permits, and how Postgres's Serializable level finally closes the gap by adding read-set tracking and conflict detection on top of the MVCC foundation we just laid.
 
 ---
+
+## 8. Write skew: the anomaly Snapshot Isolation cannot fix
+
+Snapshot Isolation gives you a lot. Dirty reads — gone. Non-repeatable reads — gone. Most phantom reads — gone. Lost update on the same row — gone (Postgres aborts one transaction with `40001`). For most applications, most of the time, Postgres at Repeatable Read feels like the contract you actually wanted.
+
+And yet, there's a class of bug that slides clean through everything we built in beats 6 and 7. It's called **write skew**, and once you've seen it, you'll start spotting it everywhere — in invariants you didn't realize you depended on, in code that looked obviously correct, in production incidents that no one could explain. The canonical example is so good I'll lead with it.
+
+### The on-call doctors
+
+A hospital runs a small invariant: **at least one doctor must be marked as on-call at any time.** It's a safety property — there has to be someone available if a patient codes. The schema is simple:
+
+```sql
+CREATE TABLE doctors (
+    id        TEXT PRIMARY KEY,
+    name      TEXT NOT NULL,
+    on_call   BOOLEAN NOT NULL
+);
+
+-- right now: two doctors on call
+INSERT INTO doctors VALUES ('alice', 'Dr. Alice', true);
+INSERT INTO doctors VALUES ('bob',   'Dr. Bob',   true);
+```
+
+The application has a "take myself off-call" feature. Before letting a doctor toggle themselves off, it checks the invariant — *how many doctors are currently on-call?* If two or more, it's safe to remove one. If only one, refuse.
+
+The code looks reasonable:
+
+```go
+func GoOffCall(ctx context.Context, db *sql.DB, doctorID string) error {
+    tx, err := db.BeginTx(ctx, &sql.TxOptions{
+        Isolation: sql.LevelRepeatableRead, // a.k.a. Snapshot Isolation
+    })
+    if err != nil { return err }
+    defer tx.Rollback()
+
+    var onCallCount int
+    err = tx.QueryRowContext(ctx,
+        `SELECT COUNT(*) FROM doctors WHERE on_call = true`).Scan(&onCallCount)
+    if err != nil { return err }
+
+    if onCallCount < 2 {
+        return errors.New("cannot go off-call: would leave nobody on duty")
+    }
+
+    _, err = tx.ExecContext(ctx,
+        `UPDATE doctors SET on_call = false WHERE id = $1`, doctorID)
+    if err != nil { return err }
+
+    return tx.Commit()
+}
+```
+
+Read it. The transaction runs at Repeatable Read. The count is read inside the transaction, the check is applied, the update happens. Looks correct. Looks airtight. Ship it.
+
+Then, one slow afternoon, both Alice and Bob decide at the same time that they want to go off-call. Both tap the button in the staff app within milliseconds of each other. Their two transactions interleave like this:
+
+```
+T1 (Alice goes off-call)              T2 (Bob goes off-call)
+────────────────────────────────────  ────────────────────────────────────
+BEGIN (snapshot at xid 500)
+SELECT COUNT(*) WHERE on_call=true
+→ 2 (sees Alice + Bob)
+                                      BEGIN (snapshot at xid 501)
+                                      SELECT COUNT(*) WHERE on_call=true
+                                      → 2 (also sees Alice + Bob)
+count >= 2? yes
+UPDATE doctors SET on_call=false
+  WHERE id='alice'
+COMMIT
+(alice is now off-call)
+                                      count >= 2? yes
+                                      UPDATE doctors SET on_call=false
+                                        WHERE id='bob'
+                                      COMMIT
+                                      (bob is now off-call)
+
+-- nobody is on call --
+```
+
+Both transactions read the same snapshot showing two doctors on-call. Both passed the invariant check. Both committed their respective updates. The database is now in a state that violates the invariant the application was carefully designed to enforce.
+
+Walk back through Postgres's visibility rule and ask yourself: *where would it have detected this?* T1 updated only `alice`. T2 updated only `bob`. **Their write sets do not overlap.** Neither transaction wrote a row the other one read at the same key. Postgres's row-lock-based lost-update detection only fires when two transactions write the *same* row — that's the whole machinery. Here, two different rows were written, and the visibility rule has nothing to say. Both transactions committed cleanly, no `40001` error, no warning, no nothing.
+
+This is **write skew**: two transactions read an overlapping data set, each makes a decision based on what they read, and each writes a *different* row whose change — combined with the other transaction's change — violates an invariant that neither transaction would have violated on its own.
+
+### Why this is genuinely non-serializable
+
+Apply the test from beat 2: is the observed outcome equivalent to *some* serial ordering of T1 and T2?
+
+- **T1 first, then T2.** T1 sees 2 doctors, takes Alice off-call, commits (1 doctor on-call remaining). T2 then runs: it sees 1 doctor on-call, *fails the invariant check*, refuses to take Bob off. Final state: Alice off, Bob on. **One doctor on-call.**
+- **T2 first, then T1.** By symmetry, Bob goes off, Alice stays. **One doctor on-call.**
+
+Both serial orderings preserve the invariant. The observed outcome — zero doctors on-call — matches *neither* serial ordering. The execution was, by definition, not serializable. And yet Postgres at Repeatable Read accepted it without complaint.
+
+This is the gap. Snapshot Isolation is provably weaker than true serializability, and the gap has a name. Repeatable Read in Postgres (and SI in Oracle, and SI in CockroachDB at its weakest setting) all permit write skew because their conflict detection is *write-write only* — they catch two transactions trying to modify the *same* row, but they don't catch two transactions whose modifications, while disjoint, conspire to break an invariant.
+
+### Write skew lives everywhere once you start looking
+
+The doctor example is easy to spot because the invariant is loud. The unsettling part is how often the same pattern hides in code that looks fine:
+
+- **Booking systems:** "is this room available for these hours? if so, book it." Two reservations check availability, both see "yes," both write new reservation rows for the same room. Same data set read (the existing reservations), different rows written (the new ones). Two simultaneous reservations.
+- **Username/email uniqueness, checked in the app:** "is this username taken? if not, create the user." Two signups for `dana@example.com`: both transactions check the table, both see "not taken," both insert. (A unique constraint on the column catches this — but if you're enforcing uniqueness in application code without one, you have write skew.)
+- **Bank overdraft prevention across multiple accounts:** Alice has $500 in checking and $500 in savings; the policy is "sum of balances must stay ≥ 0." Two simultaneous withdrawals each check the sum (sees $1000), each withdraws $700 from a different account, both commit. The sum is now -$400.
+- **Inventory limits across product variants:** "are there fewer than N items of *any* color in stock? if so, refuse." Two orders each check, each sees "yes there are plenty in some colors," each deducts from a different color.
+
+The common shape is always the same: **read a set of rows, make a decision based on the aggregate, write to one or more rows in that set.** When two such transactions race, the visibility rule never fires because the write sets are disjoint. The invariant lives in the *combined* behavior, not in any single row.
+
+### What does NOT save you
+
+Several intuitive defenses don't actually work against write skew, and it's worth knowing why so you don't reach for them:
+
+- **A higher snapshot precision** doesn't help. Both transactions had perfectly consistent snapshots; the snapshot was the *cause* of the bug, not the cure — each transaction read a frozen-in-time view that no longer reflected reality when the second one committed.
+- **`SELECT ... FOR UPDATE` on the rows you read** *can* help, because it turns disjoint reads into a row-locked pessimistic protocol. T1 locks Alice and Bob (the rows it read for the count); T2 then blocks; the conflict serializes. But this requires you to *know* to add the lock — which is exactly the discipline write skew makes invisible.
+- **A unique index** catches one specific case (the username/email uniqueness one) but doesn't generalize to the doctor or the booking scenarios.
+- **Application-level retries** don't help, because both transactions commit successfully — there's nothing to retry.
+
+### What does save you (preview)
+
+The thing that saves you is the database noticing, at commit time, that the *combination* of T1's reads and writes with T2's reads and writes describes an execution that no serial ordering could have produced — and aborting one of them with a `40001` error before it can do damage. This requires the database to track *what each transaction read*, not just what it wrote, and to detect a specific dependency pattern called a "dangerous structure" at commit time.
+
+That mechanism exists in Postgres. It's called **Serializable Snapshot Isolation** (SSI), it shipped in Postgres 9.1, and it's what `SET TRANSACTION ISOLATION LEVEL SERIALIZABLE` actually gives you in modern Postgres. Run the doctor scenario at SERIALIZABLE and Postgres aborts one of the two transactions with `40001 serialization_failure` — the application retries, the retried transaction sees the updated count, the invariant holds. No deadlock, no global lock, no read-set materialization in the application code. Just an abort and a retry.
+
+SSI is one of the cleverest pieces of engineering in modern relational databases, and it's the next beat. Once you see how it works — and how lightweight it actually is, compared to what you'd expect — you'll start reaching for Serializable a lot more often than you currently do.
+
+---
