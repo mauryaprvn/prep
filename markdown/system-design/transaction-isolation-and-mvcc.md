@@ -224,3 +224,78 @@ There are a few more anomalies that the modern literature has added to this list
 The thing to carry forward is the *question*. When you look at code that touches a database, ask: *which of these four anomalies could happen here, and would the code be wrong if it did?* The answer determines the isolation level you need. Most code can tolerate phantoms. Most code cannot tolerate lost updates. Some code can tolerate non-repeatable reads but not phantoms; some the reverse. Once you can ask the question precisely, the next beat — which lays out the ANSI isolation levels as a table of "forbids" and "permits" — is just looking up the answer.
 
 ---
+
+## 4. The ANSI levels — and why the table is a lie
+
+The ANSI SQL-92 spec defined four isolation levels, named by which anomalies each is permitted to allow. You've seen this table in every database textbook ever written:
+
+| Isolation Level | Dirty Read | Non-Repeatable Read | Phantom Read |
+|---|---|---|---|
+| **Read Uncommitted** | Possible | Possible | Possible |
+| **Read Committed** | Prevented | Possible | Possible |
+| **Repeatable Read** | Prevented | Prevented | Possible |
+| **Serializable** | Prevented | Prevented | Prevented |
+
+That's the canonical answer. Walk down the rows: each level is strictly stronger than the one above it, each forbids one more anomaly, and Serializable is the top of the ladder. Read across, and you get a clean menu of tradeoffs. The spec is the spec, the table is the table, you pick a level and you're done.
+
+You will notice immediately that "Lost Update" — the anomaly that cost Alice $30 in beat 1 — is not in the table. That's not an oversight in this guide; it's not in the original ANSI spec either. The 1992 committee considered lost update either a consequence of non-repeatable reads (and therefore implicitly handled by Repeatable Read or stronger) or a write-write conflict outside the formal model. We'll come back to this gap in a moment, because it matters.
+
+### What each level actually means in plain English
+
+Read down the table once more, but this time with what each level lets you *assume* in your application code:
+
+- **Read Uncommitted**: anything goes. You might read values that get rolled back behind you. The database promises nothing about consistency between transactions. Almost no one runs this on purpose. Postgres famously *refuses* to implement it — if you ask for Read Uncommitted in Postgres, you silently get Read Committed.
+- **Read Committed**: you can only read values that some transaction has actually committed. But *between* two reads in your own transaction, the world can change underneath you. The same SELECT, twice, can give two different answers. This is the **default isolation level in Postgres, Oracle, and SQL Server.** Most code in the wild is running here, whether the developer realizes it or not.
+- **Repeatable Read**: once your transaction reads a row, that row's value is *frozen* for your transaction. You can re-read it and get the same answer. But new rows matching your *predicates* can still appear — phantoms.
+- **Serializable**: the contract from beat 2. Your transaction behaves as if it were the only one in the universe. No anomalies. The most expensive level. **Not the default anywhere.**
+
+That's the spec's story. Now let me tell you what's actually true.
+
+### The first complication: lost update isn't on the table, but it should be
+
+If you run two concurrent `Debit(alice, 30)` transactions at Read Committed — Postgres's default — what happens? Re-read the timeline from beat 1. Both transactions read $100. Both pass the balance check. Both write $70. The second `UPDATE` is not a dirty read (it's reading a committed value), not a non-repeatable read (it doesn't re-read), and not a phantom read (no predicate involved). The spec's table says Read Committed forbids dirty reads, so we're fine, right?
+
+We're not fine. Alice still loses $30. Read Committed does *not* prevent lost update under the read-modify-write pattern — because the spec's anomaly list was missing it.
+
+This is the single most important thing to internalize about the ANSI table: **the levels are defined by what they forbid from a small list of anomalies, and that list is incomplete.** A database can be ANSI-compliant at Read Committed and still allow your application to lose updates. To prevent lost update at Read Committed, you have to add your own machinery — `SELECT ... FOR UPDATE`, or a version column, or an atomic `UPDATE ... SET balance = balance - 30 WHERE id = 'alice' AND balance >= 30`. The database won't do it for you unless you specifically opt in to a higher level (and even then, see the next complication).
+
+### The second complication: vendors lie about what their levels do
+
+The ANSI spec describes isolation levels by what they forbid. It does *not* describe how they should be implemented. Different databases pick different implementations, and the resulting behavior diverges from the spec in ways that have caused production incidents for thirty years.
+
+The worst offender by reputation is **Postgres's "Repeatable Read."** What Postgres calls Repeatable Read is actually a different (and stronger) isolation level called **Snapshot Isolation**. The whole transaction sees a consistent snapshot of the database from the moment it started. This is strictly stronger than ANSI Repeatable Read on most dimensions — it actually *does* prevent phantom reads in many cases, because the snapshot is frozen at transaction start and inserts after that point are invisible. But it introduces a new anomaly the ANSI spec doesn't name, called **write skew**, where two transactions read overlapping data and make decisions that, taken together, violate a constraint that each individual decision would have respected. (We'll meet write skew properly when we get to MVCC; for now, just know that Postgres's Repeatable Read is *not* what the spec says Repeatable Read is.)
+
+**MySQL/InnoDB's "Repeatable Read"** is yet another animal: it also uses snapshots, but it adds *gap locks* and *next-key locks* to prevent phantom reads in some cases (and to enable some classic deadlock scenarios). InnoDB's Repeatable Read is the default in MySQL, and the gap-locking behavior surprises a lot of developers coming from Postgres.
+
+**Oracle's "Serializable"** is also Snapshot Isolation under the hood, not true serializability — it's vulnerable to write skew. Oracle does not implement a true Serializable level.
+
+**Postgres's "Serializable"**, since version 9.1, *is* true serializability — it uses Serializable Snapshot Isolation (SSI), which we'll see in detail later. Postgres is one of the few mainstream databases that gives you genuine ANSI Serializable behavior.
+
+What this means for you, practically: when you write "I need Repeatable Read," that statement is ambiguous until you also name the database. The actual table for real-world databases is closer to this:
+
+| Level you ask for | Postgres gives you | MySQL/InnoDB gives you | Oracle gives you |
+|---|---|---|---|
+| Read Uncommitted | Read Committed | Read Uncommitted | Read Committed |
+| Read Committed | Read Committed | Read Committed | Read Committed |
+| Repeatable Read | Snapshot Isolation | RR + gap locks | Snapshot Isolation |
+| Serializable | True Serializable (SSI) | RR + gap locks (≈ SI) | Snapshot Isolation |
+
+Notice that "Serializable" in MySQL and Oracle is *not* the same thing as "Serializable" in Postgres. Notice also that MySQL's "Serializable" is structurally weaker than Postgres's. Notice that the only database in this table that gives you the strongest level the spec describes, when you ask for it, is Postgres — and even then only since 2011.
+
+### The third complication: the default is almost always Read Committed
+
+Add this on top of vendor divergence: the *default* isolation level on virtually every mainstream OLTP database is Read Committed (MySQL is the exception with Repeatable Read by default). That means every connection your application makes, every transaction your code begins without specifying an isolation level, runs at Read Committed unless you explicitly ask for stronger.
+
+So the world we live in is: most application code is running at Read Committed, most developers don't realize that's what's happening, Read Committed permits lost update under read-modify-write, and the spec table you learned in school doesn't even *mention* lost update. The reason production has so many subtle data races is not that the database is buggy — it's that everyone is running at a level that's weaker than they think it is, against a spec that's weaker than they need it to be.
+
+### What to do with this
+
+Three practical takeaways carry forward:
+
+1. **Know your database's defaults.** Run `SHOW transaction_isolation;` in your production Postgres and find out where you're actually at. Most likely it's Read Committed.
+2. **Don't trust the ANSI table.** Use it as a starting vocabulary, but the real question is what *your specific database* gives you when you ask for a given level. The Postgres docs and the MySQL docs both have specific sections on how their levels diverge from the spec; read them.
+3. **Read Committed is fine for almost everything *except* the cases where it isn't.** The places it isn't fine are: read-modify-write patterns (lost update), multi-step calculations that read the same data twice (non-repeatable read), and queries that depend on a set of rows being stable (phantoms). For each of those, you need *either* a stronger isolation level *or* application-level mechanisms (locks, version columns, atomic SQL).
+
+The next beat picks up exactly there: the practical fix for the most common case — Alice's lost update — using the two patterns developers actually reach for in production. After that, we'll dive into MVCC itself and finally see what's happening underneath all this when Postgres serves you a "snapshot."
+
+---
