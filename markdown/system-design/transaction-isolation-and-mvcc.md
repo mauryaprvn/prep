@@ -299,3 +299,198 @@ Three practical takeaways carry forward:
 The next beat picks up exactly there: the practical fix for the most common case — Alice's lost update — using the two patterns developers actually reach for in production. After that, we'll dive into MVCC itself and finally see what's happening underneath all this when Postgres serves you a "snapshot."
 
 ---
+
+## 5. Fixing Alice with code: pessimistic vs optimistic
+
+We're going to fix the `Debit` function from beat 1 two different ways. Both fixes work. Both are widely used in production. They have very different performance profiles, very different failure modes, and very different feels in code. Knowing which one to reach for is one of the most important judgment calls a database-touching engineer makes.
+
+The two patterns are called **pessimistic** and **optimistic** concurrency control, and they correspond to two different beliefs about what's about to happen:
+
+- **Pessimistic** assumes "another transaction is probably about to touch this row, so I'll grab a lock and make them wait." Take the lock first; if there's a conflict, the second arrival waits.
+- **Optimistic** assumes "another transaction probably *isn't* about to touch this row, so I'll just try my update and check at the end whether anyone got in my way." No locks; instead, detect conflict at commit time and have the loser retry.
+
+Both prevent Alice's $30 from going missing. They get there by very different paths.
+
+### Pessimistic: SELECT ... FOR UPDATE
+
+The pessimistic fix is one line in the SQL: change the `SELECT` that reads the balance to a `SELECT ... FOR UPDATE`. That phrase tells Postgres to *take an exclusive row-level lock* on the row being read, held until the transaction commits or rolls back. Any other transaction that tries to `SELECT ... FOR UPDATE` or `UPDATE` the same row will block until the first transaction finishes.
+
+```go
+func Debit(ctx context.Context, db *sql.DB, accountID string, amount int64) error {
+    tx, err := db.BeginTx(ctx, nil)
+    if err != nil { return err }
+    defer tx.Rollback() // no-op if we Commit; safety net if we return early.
+
+    // 1. Read the balance AND lock the row. Any concurrent debit will block here.
+    var balance int64
+    err = tx.QueryRowContext(ctx,
+        `SELECT balance FROM accounts WHERE id = $1 FOR UPDATE`,
+        accountID).Scan(&balance)
+    if err != nil { return err }
+
+    if balance < amount {
+        return errors.New("insufficient funds")
+    }
+
+    // 2. Subtract the amount and write it back. We're holding the lock, so safe.
+    _, err = tx.ExecContext(ctx,
+        `UPDATE accounts SET balance = $1 WHERE id = $2`,
+        balance - amount, accountID)
+    if err != nil { return err }
+
+    return tx.Commit()
+}
+```
+
+Re-run Alice's timeline with this version of the code:
+
+```
+T1: Debit Alice $30                T2: Debit Alice $30
+─────────────────────────────────  ─────────────────────────────────
+BEGIN
+SELECT ... FOR UPDATE → 100
+(holds row lock on alice)
+                                   BEGIN
+                                   SELECT ... FOR UPDATE
+                                   ← BLOCKED waiting on T1's lock
+balance >= 30? yes
+UPDATE balance = 70
+COMMIT
+(releases row lock)
+                                   ← unblocks
+                                   → 70
+                                   balance >= 30? yes
+                                   UPDATE balance = 40
+                                   COMMIT
+(alice is now $40 — correct)
+```
+
+The second transaction was *forced to wait* until the first one committed, then read the now-current value of $70 and computed the correct subtraction. Lost update prevented.
+
+This is the simplest fix to reason about. The downside is the part you can't see: while T1 is doing its work, T2 is *blocked.* Throughput on contended rows collapses to whatever the slowest holder of the lock takes to commit. If every debit takes 50 ms, you get 20 debits per second per account, period. Worse, if `Debit` happens to do something slow inside the transaction — a network call, a complex computation, a wait for user input — that slow operation now serializes all concurrent debits on the same row.
+
+There's a second hazard: **deadlocks.** Two transactions that lock multiple rows in different orders can deadlock. Imagine a transfer: `Transfer(alice, bob, 30)` locks alice then bob; concurrently `Transfer(bob, alice, 30)` locks bob then alice. Each is holding what the other wants. Postgres will detect this within a few hundred milliseconds and abort one of the transactions with a deadlock error — your code has to handle it. The classic prevention is to always lock rows in a consistent order (e.g., by account ID, lexicographically), which works but requires every code path that locks multiple rows to remember the rule.
+
+### Optimistic: a version column and a conditional UPDATE
+
+The optimistic fix doesn't lock anything. Instead, it adds a `version` column to the `accounts` table:
+
+```sql
+ALTER TABLE accounts ADD COLUMN version BIGINT NOT NULL DEFAULT 0;
+```
+
+The handler reads the row *with* its version, computes the new value, and writes back *only if the version is still what we read*. The UPDATE includes the version in its `WHERE` clause and increments it as part of the SET:
+
+```go
+func Debit(ctx context.Context, db *sql.DB, accountID string, amount int64) error {
+    const maxAttempts = 5
+    backoff := 10 * time.Millisecond
+
+    for attempt := 0; attempt < maxAttempts; attempt++ {
+        var balance int64
+        var version int64
+        err := db.QueryRowContext(ctx,
+            `SELECT balance, version FROM accounts WHERE id = $1`,
+            accountID).Scan(&balance, &version)
+        if err != nil { return err }
+
+        if balance < amount {
+            return errors.New("insufficient funds")
+        }
+
+        // Conditional UPDATE: only write if version is still what we read.
+        res, err := db.ExecContext(ctx, `
+            UPDATE accounts
+               SET balance = $1, version = version + 1
+             WHERE id = $2 AND version = $3
+        `, balance - amount, accountID, version)
+        if err != nil { return err }
+
+        rows, _ := res.RowsAffected()
+        if rows == 1 {
+            return nil // success
+        }
+
+        // rows == 0 → someone else updated the row between our read and our write.
+        // Sleep with backoff and retry from a fresh read.
+        time.Sleep(backoff + time.Duration(rand.Int63n(int64(backoff))))
+        backoff *= 2
+    }
+    return errors.New("debit failed after retries — high contention")
+}
+```
+
+Walk through Alice's timeline with this version:
+
+```
+T1: Debit Alice $30                T2: Debit Alice $30
+─────────────────────────────────  ─────────────────────────────────
+SELECT balance, version → 100, v=7
+                                   SELECT balance, version → 100, v=7
+balance >= 30? yes
+UPDATE ... WHERE version = 7
+→ 1 row affected (v becomes 8)
+                                   balance >= 30? yes
+                                   UPDATE ... WHERE version = 7
+                                   → 0 rows affected (v is already 8)
+                                   retry: sleep, then
+                                   SELECT balance, version → 70, v=8
+                                   balance >= 30? yes
+                                   UPDATE ... WHERE version = 8
+                                   → 1 row affected (v becomes 9)
+                                   (alice is now $40 — correct)
+```
+
+T2's first UPDATE affected zero rows because the version in the database had moved on. The `rows == 0` branch is how we detect "someone else got there first" — and the retry loop reads fresh data and tries again. The customer experiences a tiny extra latency on the second attempt but the lost update is prevented.
+
+The pattern has a name in the database world: **compare-and-swap on a row.** It's the same idea as atomic CAS in concurrent programming — read a value plus its version, compute, write back conditionally — applied at the database row level.
+
+### What "atomic SQL" buys you (a third option in disguise)
+
+There's a special case worth naming. Some operations don't need a read-modify-write pattern at all because the math can be expressed directly in SQL:
+
+```go
+res, err := db.ExecContext(ctx, `
+    UPDATE accounts
+       SET balance = balance - $1
+     WHERE id = $2 AND balance >= $1
+`, amount, accountID)
+rows, _ := res.RowsAffected()
+if rows == 0 {
+    return errors.New("insufficient funds or account missing")
+}
+```
+
+This is one SQL statement. The database evaluates `balance - $1` and the `balance >= $1` predicate atomically against the current row. No interleaving is possible because there is only one operation. This is the *simplest* fix to Alice's problem, and when it applies — when your business logic can be expressed as a single conditional UPDATE — it's strictly better than both the pessimistic and optimistic patterns above.
+
+The catch is that not every operation fits this shape. A transfer that touches two rows; a debit that consults a daily-limit table; anything that needs to read more than one piece of data and then decide — these can't collapse to a single statement and you're back to picking pessimistic vs optimistic. But for plain counter increments, balance debits with simple constraints, and similar single-row operations, the atomic UPDATE is the right move and you should reach for it first.
+
+### Which to pick
+
+The two patterns are not interchangeable. They have different ideal workloads:
+
+| Dimension | Pessimistic (`FOR UPDATE`) | Optimistic (version column) |
+|---|---|---|
+| **Best when** | Contention is high; conflicts are common | Contention is low; conflicts are rare |
+| **Throughput under contention** | Drops linearly (serialized) | Drops faster than linearly (retries pile up) |
+| **Throughput with no contention** | Slight overhead (row lock acquire) | Zero overhead (just an extra column check) |
+| **Deadlock risk** | Yes — must lock multi-row updates in consistent order | No |
+| **Holds DB resources** | Yes (row lock held until commit) | No (no locks, retries are stateless) |
+| **Failure mode** | Blocking; worst case timeout | Retry exhaustion; client sees an error |
+| **Code complexity** | Low (one SQL change) | Medium (retry loop, version column, schema migration) |
+
+The rule of thumb I use: **pessimistic by default when conflicts are expected, optimistic when conflicts are rare.** For a checking account with frequent concurrent debits, pessimistic (`FOR UPDATE`) is usually right — the contention is real and the blocking serializes correctly. For an `inventory_items` table where any given item is updated maybe once an hour, optimistic is better — you avoid the lock overhead in the 99.9% of cases where there's no conflict.
+
+There's a third rule worth stating: **prefer atomic SQL over both patterns when the operation fits.** A `UPDATE balance = balance - $1 WHERE id = $2 AND balance >= $1` is simpler than `FOR UPDATE`, has no retry loop, no version column, and no deadlock risk. The cases it doesn't cover are exactly the ones where you actually need the more sophisticated patterns.
+
+### What Serializable would have done for free
+
+Notice what both fixes have in common: they're *manual.* The developer has to know that this code path is vulnerable to lost update, remember to add `FOR UPDATE` or a version column, get the retry logic right, and not forget on the next feature that touches the same table. Every place in your code base that does a read-modify-write is a separate opportunity to forget.
+
+Serializable isolation gives you all of this protection *for free*, across every row, without you having to add a single thing to the SQL. Run `Debit` at `SET TRANSACTION ISOLATION LEVEL SERIALIZABLE` and Postgres will detect the conflict between two concurrent debits at commit time and abort one of them with a `40001 serialization_failure` error. The application still has to retry on that error (just like the optimistic pattern), but you don't have to add per-table version columns or remember to `FOR UPDATE` in fifty different code paths. The whole class of "I forgot to lock this row" bugs disappears.
+
+The catch is the one we noted in beat 2: Serializable is expensive, and it's not the default. We'll see exactly how Postgres makes it work — and why it costs what it costs — when we get to MVCC and SSI.
+
+Which is finally the next beat. We have enough motivation now to look at the actual mechanism: how does Postgres implement these levels without locking the world? The answer is multi-version concurrency control, and once you see it, every level we've discussed will click into place.
+
+---
