@@ -298,35 +298,131 @@ The skiplist isn't the smartest structure on this list — a balanced BST has ti
 
 ### What a skiplist actually looks like
 
-A skiplist is a stack of sorted linked lists. The bottom list (level 0) contains every key. Each higher level contains a random subset — each node is "promoted" to the next level with probability ½. The result: expected `O(log n)` search, insert, and delete, with no global rebalancing.
+A skiplist is built up by adding "express lanes" over a plain sorted linked list. Easiest way to see it is to construct it in three moves.
 
-Here's a small skiplist holding four keys, about to receive our `user:42:session`:
-
-```
-                                                            HEAD = sentinel
-                                                            ●   = node at this level
-   level 3:   HEAD ───────────────────────────────────────────────► u:42 ───────────► NIL
-   level 2:   HEAD ─────────────────► k:7 ─────────────────────────► u:42 ───────────► NIL
-   level 1:   HEAD ──► a:1 ─────────► k:7 ──────────► m:9 ─────────► u:42 ──► z:99 ──► NIL
-   level 0:   HEAD ──► a:1 ──► c:3 ─► k:7 ──► l:8 ──► m:9 ──► t:1 ─► u:42 ──► z:99 ──► NIL
-```
-
-To insert `user:42:session`, we do a single top-down search to find the predecessors at every level — `u:42` at levels 0–3 — then flip a coin to pick a random height (say height 2) and link the new node in:
+**Move 1 — Start with a sorted linked list.** It satisfies C1 (sorted) and C3 (ordered scan) trivially:
 
 ```
-                                  user:42:session inserted at height 2
-                                  predecessors at L0, L1: u:42
-
-   level 3:   HEAD ─────────────────────────────────────► u:42 ─────────────────────► NIL
-   level 2:   HEAD ─────────────► k:7 ─────────────────► u:42 ─────────────────────► NIL
-   level 1:   HEAD ──► a:1 ─────► k:7 ─────► m:9 ──────► u:42 ──► user:42 ─► z:99 ──► NIL
-   level 0:   HEAD ──► a:1 ► c:3 ► k:7 ► l:8 ► m:9 ► t:1 ► u:42 ──► user:42 ─► z:99 ──► NIL
-                                                                    ▲
-                                                            two CAS pointer swings,
-                                                            one per touched level
+   L0:   HEAD ─► a:1 ─► c:3 ─► k:7 ─► l:8 ─► m:9 ─► t:1 ─► u:42 ─► z:99 ─► NIL
 ```
 
-That's the whole game: search top-down, link bottom-up. Two pointer swings, no rebalancing, and a writer on `a:1` doesn't contend with a writer on `z:99` — they touch disjoint nodes.
+But searching for `t:1` has to walk every node from the head — `O(n)`. For a memtable with millions of entries, that's hopeless.
+
+**Move 2 — Add one express lane on top.** A second list that links every other node. To search, ride the express until you would overshoot, then drop down to the local lane:
+
+```
+   L1:   HEAD ─────────► c:3 ─────────► l:8 ─────────► t:1 ─────────► z:99 ─► NIL
+                          │              │              │              │
+   L0:   HEAD ─► a:1 ─► c:3 ─► k:7 ─► l:8 ─► m:9 ─► t:1 ─► u:42 ─► z:99 ─► NIL
+```
+
+Search `t:1`:
+```
+   L1:   HEAD ──► c:3 ──► l:8 ──► t:1   ✓                three hops
+                                        ▲
+                                   found at L1
+```
+
+Three hops instead of six. The express skipped over half the work.
+
+**Move 3 — Keep adding lanes.** Each new lane skips twice as far as the one below. With `log₂(n)` lanes stacked up, search drops to `O(log n)`:
+
+```
+   L2:   HEAD ───────────────► l:8 ───────────────────► z:99 ─► NIL
+   L1:   HEAD ─────────► c:3 ─────► l:8 ─────► t:1 ─────────► z:99 ─► NIL
+   L0:   HEAD ─► a:1 ─► c:3 ─► k:7 ─► l:8 ─► m:9 ─► t:1 ─► u:42 ─► z:99 ─► NIL
+```
+
+That's a skiplist — *literally* a list you can skip ahead in.
+
+### The randomization trick
+
+There's a problem with strict "every other node" lanes: every insert or delete shifts which nodes belong to which lane, so we'd have to rebuild the upper levels on every write. Back to `O(n)`.
+
+The skiplist invention is to **randomize the heights** instead. When a new node is created, it flips a coin to decide its height:
+
+```
+   - With probability ½, the node lives on L1 (one lane above L0).
+   - If yes, flip again — with probability ½ it also reaches L2.
+   - Keep flipping until a coin comes up tails.
+```
+
+The expected distribution comes out exactly the same as strict every-other:
+
+```
+   on average:   1/2  of all nodes reach L1
+                 1/4  reach L2
+                 1/8  reach L3
+                 ...
+```
+
+Same shape, same `O(log n)` search — but each node decides its own height independently, so an insert never disturbs anyone else's height. **Zero rebalancing.**
+
+### A real skiplist with our keys
+
+Here's the same eight keys with heights chosen by coin flips. Notice the irregular tower heights — that's the randomization in action:
+
+```
+   L3:   HEAD ───────────────────────────────────► u:42 ──────────────► NIL
+   L2:   HEAD ───────────────► k:7 ───────────────► u:42 ──────────────► NIL
+   L1:   HEAD ─► a:1 ─────────► k:7 ─────► m:9 ───► u:42 ─► z:99 ──────► NIL
+   L0:   HEAD ─► a:1 ─► c:3 ─► k:7 ─► l:8 ─► m:9 ─► t:1 ─► u:42 ─► z:99 ─► NIL
+```
+
+Each node is a **tower** with a `next` pointer at every level it reaches. `u:42` happens to have rolled high (height 3), so it appears on all four lanes. `c:3` came up tails immediately, so it only lives on L0.
+
+### Searching for `t:1`, step by step
+
+Always start at the **top-left** (HEAD on the highest lane) and walk **right** when you can without overshooting, **down** when the next key on this lane would be too big:
+
+```
+   start ─► L3 HEAD              compare HEAD.next = u:42.   u:42 > t:1 → drop
+            │
+            ▼ drop
+            L2 HEAD              HEAD.next = k:7.   k:7 < t:1 → walk right
+                  │
+                  ▼ walk
+            L2 k:7               k:7.next = u:42.   u:42 > t:1 → drop
+            │
+            ▼ drop
+            L1 k:7               k:7.next = m:9.   m:9 < t:1 → walk right
+                  │
+                  ▼ walk
+            L1 m:9               m:9.next = u:42.   u:42 > t:1 → drop
+            │
+            ▼ drop
+            L0 m:9               m:9.next = t:1.   t:1 == target → FOUND ✓
+```
+
+Five comparisons, alternating right and down. For 1 million keys it would still only take ~20 steps instead of 500,000 — that's the `O(log n)` payoff.
+
+### Inserting `user:42:session`
+
+Insertion reuses the search. Walk top-left to bottom-right as before, but **remember the last node you were at on every level before dropping down** — those are the predecessors where we'll splice in the new node.
+
+```
+   predecessors discovered during the search:
+       L3: HEAD     (no L3 node ≤ "user:42:session" except HEAD; u:42 is next)
+       L2: u:42
+       L1: u:42
+       L0: u:42
+```
+
+Now flip coins for the new node's height. Say we get height 2 (so the new node lives on L0 and L1). Splice it into the `next` pointers of the recorded predecessors at L0 and L1:
+
+```
+   L3:   HEAD ─────────────────────────────────► u:42 ──────────────────────► NIL
+   L2:   HEAD ───────────► k:7 ─────────────────► u:42 ──────────────────────► NIL
+   L1:   HEAD ─► a:1 ─────► k:7 ─────► m:9 ─────► u:42 ─► user:42 ─► z:99 ───► NIL
+   L0:   HEAD ─► a:1 ► c:3 ► k:7 ► l:8 ► m:9 ► t:1 ► u:42 ─► user:42 ─► z:99 ─► NIL
+                                                              ▲
+                                                       two pointer swings
+                                                       (one per touched level)
+```
+
+That's the whole game: **search top-down, splice bottom-up.** No rotations, no rebalancing, and a writer touching `a:1` doesn't share memory with a writer touching `z:99` — they CAS disjoint pointer slots. That's how concurrent inserts stay cheap (constraint C2 from earlier).
+
+
 
 ### Why this matters at flush time
 
