@@ -175,4 +175,87 @@ Everything we meet from here on — the WAL, the memtable, immutable SSTables, l
 
 So when our key knocks at the door in the next section, the door opens onto a **log**, not a tree. Now you know why.
 
+---
+
+## 4. First stop: the Write-Ahead Log
+
+09:14:02.000 UTC. Our key knocks.
+
+```go
+db.Put("user:42:session", "tok_9f3a…  exp=09:44:02Z")
+```
+
+Behind that single call, the database does almost nothing — and that "almost nothing" is the whole point. Here is the full dance:
+
+```
+   1.  encode record = {seqno, op=PUT, key, value, crc32}
+   2.  wal.append(record)        ── write to OS page cache
+   3.  wal.fsync()               ── force to durable storage
+   4.  memtable.insert(k, v)     ── sorted skiplist, in RAM
+   5.  return ACK to client
+```
+
+Five lines. Two of them touch disk. Only one of them (the fsync) is slow. And that one is **sequential** — the WAL is a single file we only ever append to, so we're firmly on the cheap side of the cliff from §3.
+
+### The timeline
+
+```
+        client                  WAL file                memtable
+   ──────────────────────────────────────────────────────────────▶  t
+   PUT ─►│
+         │ append record  ────►│
+         │                     │ fsync (≈ 50–500 μs on NVMe)
+         │                     │■■■■■
+         │ ◄──── durable ──────│
+         │ insert ─────────────────────────────────────► (≈ 1 μs)
+   ◄─ACK │
+```
+
+Notice the asymmetry: the client waits almost entirely for the fsync. The skiplist insert is noise next to it. This is why every LSM-backed store you'll ever read about — RocksDB, LevelDB, Cassandra, ScyllaDB — obsesses over the fsync.
+
+### The durability contract
+
+State it the way you'd state it in a design doc, because interviewers will ask:
+
+> A write is **acknowledged** only after its record is `fsync`'d in the WAL. After acknowledgement, the database guarantees the write survives a process crash or a power loss; the *only* thing it might lose on crash is in-memory state that was already redundantly captured in the WAL.
+
+That's it. The memtable can vanish; the SSTables haven't been written yet; nothing matters except: *is the WAL record on durable storage?*
+
+### Group commit: paying the fsync once, for many writers
+
+An fsync is the slowest thing in the dance, and we're doing one per `PUT`. That cripples write throughput under concurrency — 200 μs of fsync × 5,000 clients/sec = the disk is the bottleneck before you even started.
+
+The trick is to **fsync once for a batch**:
+
+```
+   client A ─► append ─┐
+   client B ─► append  ├─►  one fsync  ─►  ACK A, ACK B, ACK C
+   client C ─► append ─┘
+```
+
+Each individual writer waits a few hundred microseconds longer, but the system as a whole completes thousands of writes per fsync instead of one. RocksDB calls this **group commit**; Postgres calls it **commit_delay**; Kafka calls it **linger**. Different names, same trick — and it's the first knob you reach for when write throughput stalls.
+
+### Crash recovery, in two sentences
+
+The process dies at 09:14:02.001 — *after* the ACK, *before* the memtable ever flushes to an SSTable. On restart:
+
+```
+   1.  open the latest WAL file(s)
+   2.  for each record in order:  memtable.insert(record.k, record.v)
+   3.  open for business
+```
+
+We're back exactly where we were. The WAL is just the **redo log of the memtable** — once a memtable has been safely flushed to an SSTable, the WAL segment that fed it can be deleted. (We'll watch that handoff in §5.)
+
+### Where the key sits now
+
+```
+   on disk:   WAL  ──► [ … , {seqno=9001, PUT, "user:42:session", "tok_9f3a…"} ]
+   in RAM:    memtable (skiplist):   …
+                                     "user:42:session" → "tok_9f3a…"
+                                     …
+```
+
+Two copies of the same fact: one for durability, one for serving. Our key is alive, durable, and reachable in under a millisecond. Now we can ask the next question: *why is that in-memory structure a skiplist?*
+
 
