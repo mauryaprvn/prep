@@ -494,3 +494,108 @@ The catch is the one we noted in beat 2: Serializable is expensive, and it's not
 Which is finally the next beat. We have enough motivation now to look at the actual mechanism: how does Postgres implement these levels without locking the world? The answer is multi-version concurrency control, and once you see it, every level we've discussed will click into place.
 
 ---
+
+## 6. MVCC, in pictures: every row is a stack of versions
+
+Here is the single idea behind MVCC. Read it once before any code:
+
+> When a transaction "updates" a row, the database **does not modify the row in place.** It marks the old row as obsolete (as of this transaction) and **inserts a brand new row** with the updated values. Both the old and the new row coexist physically in the table for some time. Other transactions, reading concurrently, can be directed to *either* version depending on when they started.
+
+That's it. That's the whole mechanism. Everything else — snapshots, visibility rules, VACUUM, the long-transaction problem, why writers don't block readers — is a consequence of this one design choice.
+
+The textbook name for this is *multi-version concurrency control*. The reason it works is that, at any given moment, the database isn't a set of single-valued rows — it's a set of rows where each one has a *history*, and concurrent transactions are reading different points in that history. The reason it's *cheap* is that creating a new version is just an insert, no different from any other insert; no locks are taken on the old version; readers and writers don't contend.
+
+Let's make this concrete by looking at the hidden bookkeeping Postgres maintains on every single row.
+
+### The hidden columns: xmin and xmax
+
+Every row in every table in Postgres has two columns you don't see in `\d`: **`xmin`** and **`xmax`**. They are system columns, always present, always populated, and Postgres uses them to decide which version of a row is visible to which transaction.
+
+- **`xmin`**: the ID of the transaction that *created* this row version.
+- **`xmax`**: the ID of the transaction that *deleted or updated* this row version. Zero (well, `0::xid`) if the row is still live.
+
+Transaction IDs (`xid`s) are 32-bit unsigned integers that Postgres hands out monotonically. Every transaction that does any write gets one. Transaction 100 is older than transaction 101, which is older than 102, and so on, forever (well, until 4 billion — wraparound is a real concern that we'll touch on later).
+
+You can see these columns directly. Open `psql` and run a query that asks for them:
+
+```sql
+postgres=# SELECT xmin, xmax, * FROM accounts WHERE id = 'alice';
+ xmin | xmax |  id   | balance | version
+------+------+-------+---------+---------
+  847 |    0 | alice |     100 |       0
+```
+
+Translate that row: the row was created by transaction 847; xmax is 0, meaning no transaction has yet deleted or updated it. As far as the world is concerned, this is the live version.
+
+Now let's update Alice's balance and see what happens to the physical storage.
+
+### Watching an UPDATE in slow motion
+
+Open a fresh transaction and update the row:
+
+```sql
+postgres=# BEGIN;
+BEGIN
+postgres=# SELECT txid_current();  -- get our transaction ID
+ txid_current
+--------------
+          848
+postgres=# UPDATE accounts SET balance = 70 WHERE id = 'alice';
+UPDATE 1
+postgres=# COMMIT;
+COMMIT
+```
+
+We were transaction 848, and we set Alice's balance to 70. Naively you'd expect the row to now read `(alice, 70)`, with the storage having been overwritten. That is not what happened. What actually happened is this:
+
+1. Postgres found the existing row with `xmin=847, xmax=0`.
+2. It set the existing row's `xmax` to 848 — marking it "obsolete as of transaction 848."
+3. It **inserted a new row** into the table with `xmin=848, xmax=0, balance=70`.
+
+So the table now contains *both* rows. The query above only showed one because Postgres's normal visibility rules hide the obsolete version, but a low-level inspection tool would reveal both. Let me show you what's there using the `pageinspect` extension (a real diagnostic tool that ships with Postgres):
+
+```sql
+postgres=# SELECT t_xmin, t_xmax, t_data
+postgres-#   FROM heap_page_items(get_raw_page('accounts', 0));
+ t_xmin | t_xmax |   t_data
+--------+--------+-------------------
+    847 |    848 | (alice, 100, 0)   ← old version, marked dead by tx 848
+    848 |      0 | (alice,  70, 1)   ← new version, live
+```
+
+Both rows physically exist in the same data page. The old version's `xmax=848` says "this version is no longer current as of transaction 848." The new version's `xmin=848, xmax=0` says "this version was created by 848 and is still live."
+
+If you re-run the normal `SELECT xmin, xmax, * FROM accounts` query now, you'll see only the new row — because Postgres's normal visibility logic hides the old one from queries that started after transaction 848 committed. But the old row is still *physically there*, taking up space, until VACUUM comes along and reclaims it.
+
+### What DELETE does (less than you'd think)
+
+DELETE is even simpler than UPDATE. Postgres doesn't actually remove the row from the data file; it just sets the row's `xmax` to the deleting transaction's id, marking it dead.
+
+```sql
+postgres=# BEGIN;
+postgres=# SELECT txid_current();  → 849
+postgres=# DELETE FROM accounts WHERE id = 'alice';
+postgres=# COMMIT;
+```
+
+After this, the row physically remains in storage with `xmin=848, xmax=849`. To any transaction that started after 849 committed, the row is invisible — the visibility rule sees the non-zero `xmax` and says "deleted, skip." To a transaction that started *before* 849 (and is still running), the row is still visible — because that transaction was alive before the delete happened.
+
+This is the reason Postgres doesn't need a separate "tombstone" mechanism that some other databases use. The row *is* its own tombstone, marked by xmax.
+
+### What INSERT does (the simplest case)
+
+INSERT just writes a new row with `xmin` set to the inserting transaction's id and `xmax` set to 0. Nothing else moves. There's no in-place modification because there's nothing to modify.
+
+The clean pattern: every row's life is `xmin=creator_xid, xmax=0` for as long as it's live, then `xmin=creator_xid, xmax=deleter_or_updater_xid` once it's been deleted or updated. Once `xmax` is set and that transaction has committed and no live transaction can still see this version, the row is **dead** and a future VACUUM will reclaim its storage.
+
+### Where this gets us
+
+Stand back from the bookkeeping and notice what just happened. We have an answer to a question that's been hanging since beat 2: *how can a database give one transaction a "snapshot" of the data without locking everything?*
+
+The answer is that it never has to lock anything. The old version of every row is **still physically present** in the table, tagged with the transaction that obsoleted it. A transaction that wants to read "the database as it was when I started" doesn't need a lock or a snapshot copy of the data — it just needs to know which versions to read and which to skip. That decision is made on the fly by looking at `xmin` and `xmax` on each row and comparing them to information the transaction captured when it started.
+
+That decision procedure — the rule for "which version is visible to this transaction?" — is the part we haven't written down yet. It's three lines of pseudo-code, but until you've seen it written out, the words "snapshot" and "visibility" are just hand-waving. The next beat is that decision procedure: the **visibility rule**, in plain English and in pseudo-Go, with worked examples showing how the same row stack appears differently to two different transactions.
+
+After we've nailed the visibility rule, every isolation level from beat 4 will reduce to a one-line difference in how the snapshot is taken — and you'll see, mechanically, why Postgres's Read Committed and Repeatable Read are the same machinery with different snapshot-acquisition policies.
+
+---
