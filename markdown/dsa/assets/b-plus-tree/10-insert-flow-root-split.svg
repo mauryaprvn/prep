@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="620" viewBox="0 0 1120 620">
+  <title>B+Tree insert flow and root split</title>
+  <desc>Insertion searches downward to a leaf, repairs overflow upward, and grows tree height only when the root splits.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .panel { fill: #f8fafc; stroke: #d6dde8; stroke-width: 1.5; }
+    .box { fill: #ffffff; stroke: #334155; stroke-width: 2; }
+    .leaf { fill: #ecfdf5; stroke: #059669; stroke-width: 2; }
+    .repair { fill: #fef3c7; stroke: #d97706; stroke-width: 2; }
+    .newroot { fill: #e0f2fe; stroke: #0284c7; stroke-width: 2; }
+    .arrow { stroke: #16a34a; stroke-width: 3; fill: none; marker-end: url(#arrow); }
+    .up { stroke: #d97706; stroke-width: 3; fill: none; marker-end: url(#orangeArrow); }
+    .title { font: 700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .label { font: 700 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .small { font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #334155; }
+    .mono { font: 700 13px SFMono-Regular, Consolas, monospace; fill: #0f172a; }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#16a34a"/>
+    </marker>
+    <marker id="orangeArrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#d97706"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1120" height="620"/>
+  <text x="36" y="46" class="title">Full insert flow: descend, insert, repair upward</text>
+  <text x="36" y="76" class="small">The recursive contract returns either no split or (separator, right child).</text>
+
+  <rect x="36" y="112" width="1048" height="430" rx="12" class="panel"/>
+
+  <rect x="86" y="170" width="190" height="70" rx="10" class="box"/>
+  <text x="181" y="198" text-anchor="middle" class="label">search down</text>
+  <text x="181" y="220" text-anchor="middle" class="mono">choose child by separators</text>
+
+  <rect x="326" y="170" width="190" height="70" rx="10" class="leaf"/>
+  <text x="421" y="198" text-anchor="middle" class="label">insert in leaf</text>
+  <text x="421" y="220" text-anchor="middle" class="mono">replace or sorted insert</text>
+
+  <rect x="566" y="170" width="190" height="70" rx="10" class="repair"/>
+  <text x="661" y="198" text-anchor="middle" class="label">if overflow</text>
+  <text x="661" y="220" text-anchor="middle" class="mono">split page</text>
+
+  <rect x="806" y="170" width="210" height="70" rx="10" class="repair"/>
+  <text x="911" y="198" text-anchor="middle" class="label">return upward</text>
+  <text x="911" y="220" text-anchor="middle" class="mono">sep + right child</text>
+
+  <path d="M276 205 H326" class="arrow"/>
+  <path d="M516 205 H566" class="arrow"/>
+  <path d="M756 205 H806" class="up"/>
+
+  <path d="M910 242 C908 316 710 330 660 246" class="up"/>
+  <text x="714" y="324" class="mono">parent inserts pair; may overflow too</text>
+
+  <rect x="372" y="386" width="376" height="76" rx="10" class="newroot"/>
+  <text x="560" y="414" text-anchor="middle" class="label">root split case</text>
+  <text x="560" y="438" text-anchor="middle" class="mono">new root = [sep], children = old root + right child</text>
+
+  <path d="M660 240 C634 304 600 344 560 386" class="up"/>
+  <text x="92" y="500" class="mono">Only a root split increases height. Other splits are local repairs.</text>
+</svg>
