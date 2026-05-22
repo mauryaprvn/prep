@@ -9,3 +9,4 @@ cheatsheets/**/*.pdf
 rate-limiter-lld-sample.pdf
 markdown/**/*-preview.html
 markdown/**/assets/*/mermaid/
+.worktrees/
