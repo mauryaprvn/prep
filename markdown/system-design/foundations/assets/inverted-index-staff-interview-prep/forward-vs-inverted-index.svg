@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="560" viewBox="0 0 1120 560" role="img" aria-labelledby="title desc">
+  <title id="title">Forward index versus inverted index</title>
+  <desc id="desc">Documents map to terms in the forward view. Terms map to documents in the inverted view.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .panel { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 14; }
+      .doc { fill: #e0f2fe; stroke: #0284c7; stroke-width: 2; rx: 10; }
+      .term { fill: #ecfdf5; stroke: #059669; stroke-width: 2; rx: 10; }
+      .label { font: 700 24px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .text { font: 500 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #1e293b; }
+      .small { font: 500 15px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .arrow { stroke: #64748b; stroke-width: 3; fill: none; marker-end: url(#arrowhead); }
+      .heavy { stroke: #334155; stroke-width: 4; fill: none; marker-end: url(#arrowhead-dark); }
+    </style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowhead-dark" markerWidth="12" markerHeight="10" refX="11" refY="5" orient="auto">
+      <path d="M0,0 L12,5 L0,10 Z" fill="#334155"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1120" height="560"/>
+  <rect class="panel" x="40" y="70" width="430" height="420"/>
+  <rect class="panel" x="650" y="70" width="430" height="420"/>
+
+  <text class="label" x="70" y="118">Forward view</text>
+  <text class="small" x="70" y="148">Source shape: document -&gt; terms</text>
+  <text class="label" x="680" y="118">Inverted view</text>
+  <text class="small" x="680" y="148">Query shape: term -&gt; documents</text>
+
+  <rect class="doc" x="80" y="190" width="120" height="54"/>
+  <text class="text" x="113" y="224">doc-17</text>
+  <rect class="term" x="295" y="162" width="105" height="42"/>
+  <text class="small" x="326" y="188">redis</text>
+  <rect class="term" x="295" y="218" width="105" height="42"/>
+  <text class="small" x="318" y="244">cluster</text>
+  <rect class="term" x="295" y="274" width="105" height="42"/>
+  <text class="small" x="326" y="300">slot</text>
+
+  <path class="arrow" d="M200 216 C235 186, 255 184, 295 183"/>
+  <path class="arrow" d="M200 216 C238 220, 255 238, 295 239"/>
+  <path class="arrow" d="M200 216 C237 268, 255 293, 295 295"/>
+
+  <rect class="doc" x="80" y="342" width="120" height="54"/>
+  <text class="text" x="113" y="376">doc-42</text>
+  <rect class="term" x="295" y="344" width="105" height="42"/>
+  <text class="small" x="326" y="370">redis</text>
+  <rect class="term" x="295" y="400" width="105" height="42"/>
+  <text class="small" x="326" y="426">cache</text>
+
+  <path class="arrow" d="M200 369 C235 356, 255 365, 295 365"/>
+  <path class="arrow" d="M200 369 C237 407, 255 420, 295 421"/>
+
+  <path class="heavy" d="M500 280 L620 280"/>
+  <text class="label" x="515" y="250">invert</text>
+  <text class="small" x="494" y="315">optimize for search</text>
+
+  <rect class="term" x="690" y="190" width="120" height="54"/>
+  <text class="text" x="725" y="224">redis</text>
+  <rect class="doc" x="895" y="162" width="110" height="42"/>
+  <text class="small" x="930" y="188">doc-17</text>
+  <rect class="doc" x="895" y="218" width="110" height="42"/>
+  <text class="small" x="930" y="244">doc-42</text>
+  <path class="arrow" d="M810 217 C845 186, 862 184, 895 183"/>
+  <path class="arrow" d="M810 217 C846 223, 862 238, 895 239"/>
+
+  <rect class="term" x="690" y="326" width="120" height="54"/>
+  <text class="text" x="718" y="360">cache</text>
+  <rect class="doc" x="895" y="332" width="110" height="42"/>
+  <text class="small" x="930" y="358">doc-42</text>
+  <path class="arrow" d="M810 353 C846 351, 862 353, 895 353"/>
+
+  <text class="small" x="690" y="445">Query avoids scanning every document.</text>
+  <text class="small" x="690" y="470">It starts from the terms in the request.</text>
+</svg>

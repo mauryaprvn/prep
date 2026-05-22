@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="560" viewBox="0 0 1120 560" role="img" aria-labelledby="title desc">
+  <title id="title">Trie versus inverted index</title>
+  <desc id="desc">A trie maps prefixes to suggestions. An inverted index maps analyzed terms to documents.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .panel { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 16; }
+      .node { fill: #eef2ff; stroke: #4f46e5; stroke-width: 2; }
+      .term { fill: #ecfdf5; stroke: #059669; stroke-width: 2; rx: 10; }
+      .doc { fill: #fff7ed; stroke: #ea580c; stroke-width: 2; rx: 10; }
+      .label { font: 700 24px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .text { font: 600 17px system-ui, -apple-system, Segoe UI, sans-serif; fill: #1e293b; }
+      .small { font: 500 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .edge { stroke: #4f46e5; stroke-width: 3; fill: none; }
+      .arrow { stroke: #475569; stroke-width: 3; fill: none; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="1120" height="560"/>
+  <rect class="panel" x="45" y="70" width="485" height="420"/>
+  <rect class="panel" x="590" y="70" width="485" height="420"/>
+
+  <text class="label" x="80" y="118">Trie / FST</text>
+  <text class="small" x="80" y="148">prefix -&gt; suggestions</text>
+
+  <circle class="node" cx="175" cy="205" r="24"/>
+  <text class="text" x="170" y="211">r</text>
+  <circle class="node" cx="250" cy="275" r="24"/>
+  <text class="text" x="245" y="281">e</text>
+  <circle class="node" cx="325" cy="345" r="24"/>
+  <text class="text" x="320" y="351">d</text>
+  <path class="edge" d="M193 221 L232 259"/>
+  <path class="edge" d="M268 291 L307 329"/>
+
+  <rect class="term" x="360" y="225" width="120" height="42"/>
+  <text class="small" x="396" y="251">redis</text>
+  <rect class="term" x="360" y="286" width="120" height="42"/>
+  <text class="small" x="388" y="312">redshift</text>
+  <rect class="term" x="360" y="347" width="120" height="42"/>
+  <text class="small" x="393" y="373">reduce</text>
+  <path class="arrow" d="M349 345 C358 260, 358 247, 360 246"/>
+  <path class="arrow" d="M349 345 C357 315, 358 307, 360 307"/>
+  <path class="arrow" d="M349 345 L360 368"/>
+
+  <text class="small" x="80" y="445">The user has typed a prefix, not a full search term.</text>
+
+  <text class="label" x="625" y="118">Inverted index</text>
+  <text class="small" x="625" y="148">term -&gt; matching documents</text>
+
+  <rect class="term" x="645" y="240" width="130" height="54"/>
+  <text class="text" x="683" y="273">redis</text>
+  <rect class="doc" x="875" y="185" width="120" height="42"/>
+  <text class="small" x="912" y="211">doc-17</text>
+  <rect class="doc" x="875" y="250" width="120" height="42"/>
+  <text class="small" x="912" y="276">doc-42</text>
+  <rect class="doc" x="875" y="315" width="120" height="42"/>
+  <text class="small" x="912" y="341">doc-88</text>
+  <path class="arrow" d="M775 267 C820 210, 835 207, 875 206"/>
+  <path class="arrow" d="M775 267 L875 271"/>
+  <path class="arrow" d="M775 267 C820 326, 835 336, 875 336"/>
+
+  <text class="small" x="625" y="445">The user or parser has selected a term to retrieve documents.</text>
+</svg>
