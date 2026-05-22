@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub   { fill: #6b7280; font-size: 12px; }
+    .axisl { font-size: 12px; font-weight: 700; fill: #374151; }
+    .tick  { font-size: 11px; fill: #6b7280; }
+    .plot  { fill: #fafafa; stroke: #d1d5db; }
+    .bub   { stroke-width: 2; }
+    .bubt  { font-size: 12px; font-weight: 700; fill: #111827; }
+    .bubs  { font-size: 10px; fill: #4b5563; }
+    .strip { fill: #fffbeb; stroke: #fcd34d; }
+    .scard { fill: #ffffff; stroke: #e5e7eb; }
+    .scardt{ font-size: 12px; font-weight: 700; fill: #111827; }
+    .scards{ font-size: 10px; fill: #6b7280; }
+  </style>
+
+  <text x="500" y="30" text-anchor="middle" class="title">The storage-family landscape</text>
+  <text x="500" y="50" text-anchor="middle" class="sub">General-purpose families sit on a read/write map. Four families are chosen by data shape, not by the map.</text>
+
+  <!-- Plot -->
+  <rect x="110" y="80" width="545" height="430" rx="6" class="plot"/>
+  <!-- Y axis -->
+  <text x="40" y="300" class="axisl" transform="rotate(-90 40 300)" text-anchor="middle">Write rate &amp; horizontal scale &#8594;</text>
+  <text x="100" y="100" class="tick" text-anchor="end">high</text>
+  <text x="100" y="500" class="tick" text-anchor="end">low</text>
+  <!-- X axis -->
+  <text x="382" y="555" class="axisl" text-anchor="middle">Query shape &#8594;</text>
+  <text x="170" y="530" class="tick" text-anchor="middle">point lookup</text>
+  <text x="382" y="530" class="tick" text-anchor="middle">range / subset</text>
+  <text x="600" y="530" class="tick" text-anchor="middle">scan + aggregate</text>
+
+  <!-- gridlines -->
+  <line x1="265" y1="80" x2="265" y2="510" stroke="#e5e7eb"/>
+  <line x1="490" y1="80" x2="490" y2="510" stroke="#e5e7eb"/>
+  <line x1="110" y1="225" x2="655" y2="225" stroke="#e5e7eb"/>
+  <line x1="110" y1="370" x2="655" y2="370" stroke="#e5e7eb"/>
+
+  <!-- bubbles -->
+  <g>
+    <ellipse cx="195" cy="165" rx="66" ry="40" class="bub" fill="#dbeafe" stroke="#1d4ed8"/>
+    <text x="195" y="160" text-anchor="middle" class="bubt">Key-Value</text>
+    <text x="195" y="178" text-anchor="middle" class="bubs">get/put by key</text>
+  </g>
+  <g>
+    <ellipse cx="430" cy="155" rx="74" ry="44" class="bub" fill="#dbeafe" stroke="#1d4ed8"/>
+    <text x="430" y="150" text-anchor="middle" class="bubt">Wide-Column</text>
+    <text x="430" y="168" text-anchor="middle" class="bubs">key + clustered range</text>
+  </g>
+  <g>
+    <ellipse cx="300" cy="285" rx="70" ry="42" class="bub" fill="#dbeafe" stroke="#1d4ed8"/>
+    <text x="300" y="280" text-anchor="middle" class="bubt">Document</text>
+    <text x="300" y="298" text-anchor="middle" class="bubs">nested record by id</text>
+  </g>
+  <g>
+    <ellipse cx="370" cy="410" rx="74" ry="44" class="bub" fill="#dbeafe" stroke="#1d4ed8"/>
+    <text x="370" y="405" text-anchor="middle" class="bubt">Relational</text>
+    <text x="370" y="423" text-anchor="middle" class="bubs">joins, ad-hoc SQL</text>
+  </g>
+  <g>
+    <ellipse cx="585" cy="430" rx="62" ry="40" class="bub" fill="#dbeafe" stroke="#1d4ed8"/>
+    <text x="585" y="425" text-anchor="middle" class="bubt">Columnar</text>
+    <text x="585" y="443" text-anchor="middle" class="bubs">OLAP scans</text>
+  </g>
+
+  <!-- specialized strip -->
+  <rect x="685" y="80" width="275" height="430" rx="8" class="strip"/>
+  <text x="822" y="104" text-anchor="middle" class="scardt">Shape-specialized</text>
+  <text x="822" y="120" text-anchor="middle" class="scards">picked by data shape, not the quadrant</text>
+
+  <g transform="translate(703,134)">
+    <rect x="0" y="0" width="238" height="84" rx="6" class="scard"/>
+    <text x="14" y="22" class="scardt">Search</text>
+    <text x="14" y="42" class="scards">full-text match, relevance ranking,</text>
+    <text x="14" y="58" class="scards">facets &#8212; inverted index</text>
+    <text x="14" y="74" class="scards">Elasticsearch &#183; OpenSearch &#183; Solr</text>
+  </g>
+  <g transform="translate(703,228)">
+    <rect x="0" y="0" width="238" height="84" rx="6" class="scard"/>
+    <text x="14" y="22" class="scardt">Graph</text>
+    <text x="14" y="42" class="scards">multi-hop traversal, variable-depth</text>
+    <text x="14" y="58" class="scards">relationships &#8212; adjacency</text>
+    <text x="14" y="74" class="scards">Neo4j &#183; JanusGraph &#183; Neptune</text>
+  </g>
+  <g transform="translate(703,322)">
+    <rect x="0" y="0" width="238" height="84" rx="6" class="scard"/>
+    <text x="14" y="22" class="scardt">Time-Series</text>
+    <text x="14" y="42" class="scards">append-only points by (series, time),</text>
+    <text x="14" y="58" class="scards">downsampling &amp; retention</text>
+    <text x="14" y="74" class="scards">Prometheus &#183; InfluxDB &#183; Timescale</text>
+  </g>
+  <g transform="translate(703,416)">
+    <rect x="0" y="0" width="238" height="84" rx="6" class="scard"/>
+    <text x="14" y="22" class="scardt">Object / Blob</text>
+    <text x="14" y="42" class="scards">large opaque values by key,</text>
+    <text x="14" y="58" class="scards">HTTP range reads</text>
+    <text x="14" y="74" class="scards">S3 &#183; GCS &#183; Azure Blob</text>
+  </g>
+
+  <text x="382" y="595" text-anchor="middle" class="sub">Cache is missing on purpose &#8212; it is a layer in front of a family, never a source of truth.</text>
+</svg>
