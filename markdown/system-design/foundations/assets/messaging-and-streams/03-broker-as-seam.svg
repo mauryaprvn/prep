@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 540" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .actor    { font-size: 13px; font-weight: 700; fill: #111827; }
+    .msg      { font-size: 12px; fill: #111827; }
+    .good     { font-size: 13px; font-weight: 700; fill: #047857; }
+    .role-c   { fill: #ffffff; stroke: #6b7280; stroke-width: 1.5; }
+    .role-s   { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+    .role-b   { fill: #fde68a; stroke: #b45309; stroke-width: 2.5; }
+    .role-w   { fill: #e9d5ff; stroke: #7c3aed; stroke-width: 2; }
+    .life     { stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 4; }
+    .arr      { stroke: #1f2937; stroke-width: 1.6; fill: none; marker-end: url(#a); }
+    .arr-ret  { stroke: #1f2937; stroke-width: 1.6; fill: none; marker-end: url(#a); stroke-dasharray: 5 3; }
+    .phasebar { fill: none; stroke: #6b7280; stroke-width: 1.5; stroke-dasharray: 5 3; }
+    .phaselbl { font-size: 12px; font-weight: 700; fill: #374151; }
+    .self     { stroke: #1f2937; stroke-width: 1.6; fill: none; marker-end: url(#a); }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
+    </marker>
+  </defs>
+
+  <text x="550" y="26" text-anchor="middle" class="title">The broker as a seam &#8212; producer and consumer no longer share a clock</text>
+  <text x="550" y="46" text-anchor="middle" class="sub">Temporal, rate, and availability decoupling. Inventory can be slow or down without dragging Checkout with it.</text>
+
+  <!-- actors -->
+  <rect x="60"   y="70" width="100" height="36" rx="6" class="role-c"/>
+  <text x="110"  y="93" text-anchor="middle" class="actor">User</text>
+  <rect x="290"  y="70" width="120" height="36" rx="6" class="role-s"/>
+  <text x="350"  y="93" text-anchor="middle" class="actor">Checkout</text>
+  <rect x="540"  y="70" width="120" height="36" rx="6" class="role-b"/>
+  <text x="600"  y="93" text-anchor="middle" class="actor">Broker</text>
+  <rect x="800"  y="70" width="120" height="36" rx="6" class="role-w"/>
+  <text x="860"  y="93" text-anchor="middle" class="actor">Inventory</text>
+
+  <!-- lifelines -->
+  <line x1="110" y1="106" x2="110" y2="510" class="life"/>
+  <line x1="350" y1="106" x2="350" y2="510" class="life"/>
+  <line x1="600" y1="106" x2="600" y2="510" class="life"/>
+  <line x1="860" y1="106" x2="860" y2="510" class="life"/>
+
+  <!-- Phase 1: synchronous, fast -->
+  <text x="220" y="135" text-anchor="middle" class="phaselbl">Phase 1 &#8226; synchronous, fast (~30 ms)</text>
+  <line x1="40" y1="146" x2="690" y2="146" class="phasebar"/>
+
+  <path class="arr" d="M110,180 L350,180"/>
+  <text x="230" y="172" text-anchor="middle" class="msg">POST /buy</text>
+
+  <path class="arr" d="M350,220 L600,220"/>
+  <text x="475" y="212" text-anchor="middle" class="msg">enqueue(decrement, sku=42)</text>
+
+  <path class="arr-ret" d="M600,255 L350,255"/>
+  <text x="475" y="248" text-anchor="middle" class="msg">ack (durable)</text>
+
+  <path class="arr-ret" d="M350,290 L110,290"/>
+  <text x="230" y="283" text-anchor="middle" class="good">200 OK &#8226; 30 ms</text>
+
+  <!-- Phase 2: async, independent loop -->
+  <text x="730" y="335" text-anchor="middle" class="phaselbl">Phase 2 &#8226; async, Inventory's own pace</text>
+  <line x1="540" y1="346" x2="1080" y2="346" class="phasebar"/>
+
+  <path class="arr" d="M860,380 L600,380"/>
+  <text x="730" y="372" text-anchor="middle" class="msg">poll</text>
+
+  <path class="arr-ret" d="M600,415 L860,415"/>
+  <text x="730" y="408" text-anchor="middle" class="msg">decrement, sku=42</text>
+
+  <path class="self" d="M870,440 C920,440 920,460 870,460"/>
+  <text x="930" y="455" class="msg">process</text>
+
+  <path class="arr" d="M860,490 L600,490"/>
+  <text x="730" y="482" text-anchor="middle" class="msg">ack (offset commit)</text>
+</svg>
