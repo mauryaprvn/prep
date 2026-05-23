@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13">
+  <rect width="760" height="320" fill="#fafafa"/>
+  <text x="380" y="24" text-anchor="middle" font-weight="700" font-size="15">Quorum intersection: any two majorities share at least one node</text>
+
+  <!-- Five replicas as circles -->
+  <g>
+    <circle cx="180" cy="160" r="34" fill="#fff" stroke="#888"/>
+    <text x="180" y="165" text-anchor="middle">R1</text>
+    <circle cx="280" cy="120" r="34" fill="#fff" stroke="#888"/>
+    <text x="280" y="125" text-anchor="middle">R2</text>
+    <circle cx="380" cy="160" r="34" fill="#fff" stroke="#888"/>
+    <text x="380" y="165" text-anchor="middle">R3</text>
+    <circle cx="480" cy="120" r="34" fill="#fff" stroke="#888"/>
+    <text x="480" y="125" text-anchor="middle">R4</text>
+    <circle cx="580" cy="160" r="34" fill="#fff" stroke="#888"/>
+    <text x="580" y="165" text-anchor="middle">R5</text>
+  </g>
+
+  <!-- Quorum A: R1 R2 R3 -->
+  <path d="M150,200 Q280,260 410,200 Q280,90 150,200 Z" fill="rgba(44,123,229,0.12)" stroke="#2c7be5" stroke-width="2"/>
+  <text x="220" y="240" fill="#2c7be5" font-weight="700">Write quorum W = {R1, R2, R3}</text>
+
+  <!-- Quorum B: R3 R4 R5 -->
+  <path d="M350,200 Q480,260 610,200 Q480,90 350,200 Z" fill="rgba(192,57,43,0.12)" stroke="#c0392b" stroke-width="2"/>
+  <text x="540" y="240" fill="#c0392b" font-weight="700">Read quorum R = {R3, R4, R5}</text>
+
+  <!-- Intersection callout -->
+  <line x1="380" y1="195" x2="380" y2="280" stroke="#2d3436" stroke-dasharray="3 3"/>
+  <rect x="290" y="280" width="180" height="30" rx="6" fill="#fff" stroke="#2d3436"/>
+  <text x="380" y="299" text-anchor="middle" font-weight="700">R3 is in both quorums</text>
+
+  <text x="380" y="60" text-anchor="middle" fill="#555">N=5,  W=3,  R=3  →  W + R = 6 &gt; N=5  →  intersection ≥ 1</text>
+</svg>

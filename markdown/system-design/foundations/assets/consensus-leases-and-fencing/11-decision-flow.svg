@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 420" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12">
+  <defs>
+    <marker id="arr8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2d3436"/>
+    </marker>
+  </defs>
+  <rect width="820" height="420" fill="#fafafa"/>
+  <text x="410" y="22" text-anchor="middle" font-weight="700" font-size="15">Decision flow: do I need consensus, a lease, or just a fence?</text>
+
+  <!-- Q1 -->
+  <rect x="280" y="50" width="260" height="50" rx="8" fill="#fff" stroke="#2c7be5"/>
+  <text x="410" y="72" text-anchor="middle" font-weight="700">Need agreement among nodes</text>
+  <text x="410" y="90" text-anchor="middle">on a value or order?</text>
+
+  <!-- Yes branch -->
+  <path d="M410,100 L410,140" stroke="#2d3436" marker-end="url(#arr8)"/>
+  <text x="420" y="120" fill="#2d3436">yes</text>
+
+  <rect x="280" y="140" width="260" height="50" rx="8" fill="#fff" stroke="#2c7be5"/>
+  <text x="410" y="162" text-anchor="middle" font-weight="700">Replicate the decision?</text>
+  <text x="410" y="180" text-anchor="middle">i.e. a log of decisions</text>
+
+  <path d="M280,165 L120,165" stroke="#2d3436" marker-end="url(#arr8)"/>
+  <text x="200" y="155" text-anchor="middle">no — one-shot</text>
+  <rect x="20" y="140" width="200" height="50" rx="8" fill="#e8f4fd" stroke="#2c7be5"/>
+  <text x="120" y="172" text-anchor="middle" font-weight="700">single-decree Paxos</text>
+
+  <path d="M540,165 L700,165" stroke="#2d3436" marker-end="url(#arr8)"/>
+  <text x="620" y="155" text-anchor="middle">yes — log</text>
+  <rect x="600" y="140" width="200" height="50" rx="8" fill="#e8f4fd" stroke="#2c7be5"/>
+  <text x="700" y="172" text-anchor="middle" font-weight="700">Raft / Multi-Paxos / ZAB</text>
+
+  <!-- Q2 -->
+  <path d="M410,190 L410,225" stroke="#2d3436" marker-end="url(#arr8)" stroke-dasharray="3 3"/>
+  <rect x="260" y="225" width="300" height="50" rx="8" fill="#fff" stroke="#e67e22"/>
+  <text x="410" y="247" text-anchor="middle" font-weight="700">Per-op consensus too slow?</text>
+  <text x="410" y="265" text-anchor="middle">grant time-bounded ownership</text>
+
+  <path d="M560,250 L700,250" stroke="#2d3436" marker-end="url(#arr8)"/>
+  <rect x="600" y="225" width="200" height="50" rx="8" fill="#fff7e6" stroke="#e67e22"/>
+  <text x="700" y="255" text-anchor="middle" font-weight="700">Lease</text>
+
+  <!-- Q3 -->
+  <path d="M700,275 L700,310" stroke="#2d3436" marker-end="url(#arr8)"/>
+  <rect x="540" y="310" width="280" height="50" rx="8" fill="#fff" stroke="#c0392b"/>
+  <text x="680" y="332" text-anchor="middle" font-weight="700">Lease holders may pause/lie?</text>
+  <text x="680" y="350" text-anchor="middle">clock skew, GC, partition</text>
+
+  <path d="M540,335 L380,335" stroke="#2d3436" marker-end="url(#arr8)"/>
+  <rect x="180" y="310" width="200" height="50" rx="8" fill="#fdecea" stroke="#c0392b"/>
+  <text x="280" y="335" text-anchor="middle" font-weight="700">Add a fencing token</text>
+  <text x="280" y="352" text-anchor="middle">enforced at storage</text>
+
+  <text x="410" y="395" text-anchor="middle" fill="#555">Consensus is the truth machine. Leases trade safety-on-paper for speed. Fencing closes the gap.</text>
+</svg>
