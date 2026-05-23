@@ -108,34 +108,7 @@ Question 3 — *who orders writes?* — partitions the entire replication
 universe into three families. Every system is one of these or a hybrid of
 them.
 
-```mermaid
-flowchart LR
-    subgraph SL["Single-leader"]
-        direction TB
-        L1((Leader)) --> F1a((Follower))
-        L1 --> F1b((Follower))
-        C1[Client] -->|writes| L1
-        C1 -.reads.-> L1
-        C1 -.reads.-> F1a
-    end
-
-    subgraph ML["Multi-leader"]
-        direction TB
-        L2a((Leader A)) <--> L2b((Leader B))
-        C2a[Client A] -->|writes| L2a
-        C2b[Client B] -->|writes| L2b
-    end
-
-    subgraph LL["Leaderless"]
-        direction TB
-        N1((Replica))
-        N2((Replica))
-        N3((Replica))
-        C3[Client] -->|writes to N| N1
-        C3 -->|writes to N| N2
-        C3 -->|writes to N| N3
-    end
-```
+![The three replication families on one picture](assets/replication-from-first-principles/01-three-families.svg)
 
 - **Single-leader** (a.k.a. primary/backup, master/slave). One node
   accepts writes. Others replicate from it. The leader is the linearization
@@ -184,19 +157,7 @@ order in which the world saw the writes.
 
 A follower's life is a loop:
 
-```mermaid
-sequenceDiagram
-    participant C as Client
-    participant L as Leader
-    participant F as Follower
-    C->>L: write x=42
-    Note over L: append to log<br/>position 4711
-    L-->>C: ACK (somewhere in this region<br/>see Beat 4)
-    L->>F: ship log [4710, 4711, ...]
-    Note over F: append to local log<br/>apply to local state
-    F-->>L: acked through 4711
-    Note over F: now serving x=42<br/>to read clients
-```
+![Single-leader log shipping sequence](assets/replication-from-first-principles/02-single-leader-log-shipping.svg)
 
 Two important things to notice.
 
@@ -249,23 +210,7 @@ This is the most leveraged decision in any replication design and it is
 the one most often handwaved. The leader has to decide *at what point in
 the write's life it returns to the client*. The choices form a spectrum:
 
-```mermaid
-sequenceDiagram
-    participant C as Client
-    participant L as Leader
-    participant F1 as Follower (same AZ)
-    participant F2 as Follower (other AZ)
-    C->>L: write
-    Note right of L: 1. ACK here?<br/>(in-memory)
-    Note right of L: 2. ACK here?<br/>(after fsync)
-    L->>F1: ship
-    F1-->>L: ack
-    Note right of L: 3. ACK here?<br/>(local sync)
-    L->>F2: ship
-    F2-->>L: ack
-    Note right of L: 4. ACK here?<br/>(remote sync)
-    L-->>C: 200 OK
-```
+![Four ACK positions across leader and two followers](assets/replication-from-first-principles/03-ack-positions.svg)
 
 Each "ACK here?" point is a different durability contract.
 
@@ -433,17 +378,7 @@ three components:
 The interesting failure modes of lag are not "lag exists" — that is
 obvious. They are these:
 
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant L as Leader
-    participant F as Follower
-    U->>L: write balance=100
-    L-->>U: 200 OK
-    U->>F: read balance
-    F-->>U: 90  (stale!)
-    Note over U,F: "I just paid in, where's my money?"<br/>Read-your-writes violation
-```
+![Read-your-writes violation: user writes on leader, immediately reads stale data from follower](assets/replication-from-first-principles/04-ryw-violation.svg)
 
 That is the **most common production bug in this whole space**: a user
 performs a write, immediately reads, and the read goes to a follower
@@ -452,29 +387,9 @@ own action did not happen.
 
 Two more sibling bugs:
 
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant Fa as Follower A (caught up)
-    participant Fb as Follower B (behind)
-    U->>Fa: read balance
-    Fa-->>U: 100
-    U->>Fb: read balance
-    Fb-->>U: 90
-    Note over U,Fb: User sees time go backwards.<br/>Monotonic read violation
-```
+![Monotonic read violation: second read returns an older value than the first](assets/replication-from-first-principles/05-monotonic-read-violation.svg)
 
-```mermaid
-sequenceDiagram
-    participant L as Leader
-    participant F1 as Follower (ordered)
-    participant F2 as Follower (out-of-order)
-    L->>L: write "Q: Anyone here?"
-    L->>L: write "A: Yes!" (reply)
-    L->>F1: ship Q then A
-    L->>F2: ship A first, then Q
-    Note over F2: Reader sees the answer<br/>before the question.<br/>Consistent-prefix violation
-```
+![Consistent-prefix violation: causally related writes arrive out of order](assets/replication-from-first-principles/06-consistent-prefix-violation.svg)
 
 The third one — consistent-prefix violations — is rare in single-leader
 systems (the log is ordered) but extremely common in sharded systems
@@ -567,16 +482,7 @@ The leader dies. From here, every move is risky.
 
 ### The detect-decide-promote-fence-route loop
 
-```mermaid
-flowchart LR
-    A[Leader stops<br/>responding] --> B[Detection<br/>10–30s heartbeat timeout]
-    B --> C[Decision<br/>who decides?]
-    C --> D[Promote<br/>new leader]
-    D --> E[Fence old leader<br/>revoke writes]
-    E --> F[Route clients<br/>to new leader]
-    F --> G[In-flight writes<br/>retried by clients]
-    G --> H[Old leader returns<br/>as follower or destroyed]
-```
+![Failover loop: detect, decide, fence, promote, route, retry, reattach](assets/replication-from-first-principles/07-failover-loop.svg)
 
 Each arrow is a place to lose data or duplicate it. The two hardest are:
 
@@ -655,24 +561,7 @@ you might not have.
 
 ### The topology decision
 
-```mermaid
-flowchart LR
-    subgraph star["Star (one hub)"]
-        H[(Hub)] <--> A1[(Leaf A)]
-        H <--> B1[(Leaf B)]
-        H <--> C1[(Leaf C)]
-    end
-    subgraph ring["Ring"]
-        A2[(A)] --> B2[(B)]
-        B2 --> C2[(C)]
-        C2 --> A2
-    end
-    subgraph mesh["All-to-all"]
-        A3[(A)] <--> B3[(B)]
-        B3 <--> C3[(C)]
-        A3 <--> C3
-    end
-```
+![Three multi-leader topologies: star, ring, all-to-all](assets/replication-from-first-principles/08-multi-leader-topologies.svg)
 
 - **Star.** Simple, has a single point of failure (the hub) and the
   highest hop count for non-hub-to-non-hub writes.
@@ -801,13 +690,7 @@ The client (or coordinator) sends the write to all N. It returns as
 soon as W of them have ACK'd. It sends reads to all N (or to R of
 them) and returns as soon as R have responded.
 
-```mermaid
-flowchart TB
-    C[Client] --> A((N1))
-    C --> B((N2))
-    C --> D((N3))
-    Note1[Write returns when W=2 of 3 ACK<br/>Read returns when R=2 of 3 respond<br/>R + W > N → overlap → freshness]
-```
+![Leaderless quorum: N=3, W=2, R=2, overlap on one node guarantees freshness](assets/replication-from-first-principles/09-leaderless-quorum.svg)
 
 ### The freshness guarantee
 
@@ -962,12 +845,7 @@ This is also what powers efficient state diffs in systems like Cassandra
 (repair), DynamoDB internal layer, distributed file systems, and even
 Git's pack format. F15 in the curriculum sits here.
 
-```mermaid
-flowchart TB
-    R[Root hash<br/>same?] -->|differ| L1[Level 1 hashes<br/>which children differ?]
-    L1 -->|two children differ| L2[Descend only<br/>those subtrees]
-    L2 -->|leaves| K[Exchange the actual<br/>differing keys]
-```
+![Merkle-tree anti-entropy: descend only differing subtrees, exchange only differing keys](assets/replication-from-first-principles/10-merkle-anti-entropy.svg)
 
 Anti-entropy is the safety net. Cassandra recommends running `nodetool
 repair` on a schedule (weekly is a common default). Skipping it means

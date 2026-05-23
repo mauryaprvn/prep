@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 380" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .actor    { font-size: 13px; font-weight: 700; fill: #111827; }
+    .msg      { font-size: 12px; fill: #111827; }
+    .bad      { font-size: 12px; font-weight: 700; fill: #b91c1c; }
+    .role-l   { fill: #fde68a; stroke: #b45309; stroke-width: 2; }
+    .role-f   { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+    .role-fb  { fill: #fee2e2; stroke: #b91c1c; stroke-width: 2; }
+    .life     { stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 4; }
+    .arr      { stroke: #1f2937; stroke-width: 1.6; fill: none; marker-end: url(#a); }
+    .arr-bad  { stroke: #b91c1c; stroke-width: 1.8; fill: none; marker-end: url(#abd); }
+    .notebox  { fill: #fef3c7; stroke: #b45309; stroke-width: 1; }
+    .bbox     { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.5; }
+  </style>
+  <defs>
+    <marker id="a"   viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
+    </marker>
+    <marker id="abd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#b91c1c"/>
+    </marker>
+  </defs>
+
+  <text x="450" y="26" text-anchor="middle" class="title">Consistent-prefix violation</text>
+  <text x="450" y="46" text-anchor="middle" class="sub">Two causally-related writes arrive at a follower in the wrong order &#8212; the reader sees the answer before the question.</text>
+
+  <rect x="80"  y="70" width="100" height="36" rx="6" class="role-l"/>
+  <text x="130" y="93" text-anchor="middle" class="actor">Leader</text>
+  <rect x="380" y="70" width="160" height="36" rx="6" class="role-f"/>
+  <text x="460" y="93" text-anchor="middle" class="actor">Follower 1 (ordered)</text>
+  <rect x="660" y="70" width="180" height="36" rx="6" class="role-fb"/>
+  <text x="750" y="93" text-anchor="middle" class="actor">Follower 2 (out of order)</text>
+
+  <line x1="130" y1="106" x2="130" y2="360" class="life"/>
+  <line x1="460" y1="106" x2="460" y2="360" class="life"/>
+  <line x1="750" y1="106" x2="750" y2="360" class="life"/>
+
+  <rect x="60" y="130" width="140" height="40" rx="4" class="notebox"/>
+  <text x="130" y="146" text-anchor="middle" class="msg">write t1:</text>
+  <text x="130" y="161" text-anchor="middle" class="msg">&#8220;Q: Anyone here?&#8221;</text>
+
+  <rect x="60" y="190" width="140" height="40" rx="4" class="notebox"/>
+  <text x="130" y="206" text-anchor="middle" class="msg">write t2:</text>
+  <text x="130" y="221" text-anchor="middle" class="msg">&#8220;A: Yes!&#8221; (reply)</text>
+
+  <path class="arr" d="M200,250 L460,250"/>
+  <text x="330" y="242" text-anchor="middle" class="msg">ship Q, then A</text>
+
+  <path class="arr-bad" d="M200,295 L750,295"/>
+  <text x="475" y="287" text-anchor="middle" class="bad">ship A first, then Q (reordered in flight)</text>
+
+  <rect x="80" y="320" width="780" height="42" rx="6" class="bbox"/>
+  <text x="470" y="346" text-anchor="middle" class="bad">A reader against Follower 2 sees &#8220;A: Yes!&#8221; before ever seeing the question it's replying to.</text>
+</svg>

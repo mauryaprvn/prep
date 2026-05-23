@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .actor    { font-size: 13px; font-weight: 700; fill: #111827; }
+    .msg      { font-size: 12px; fill: #111827; }
+    .ackmark  { font-size: 12px; font-weight: 700; fill: #b91c1c; }
+    .role-c   { fill: #ffffff; stroke: #6b7280; stroke-width: 1.5; }
+    .role-l   { fill: #fde68a; stroke: #b45309; stroke-width: 2; }
+    .role-f   { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+    .life     { stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 4; }
+    .arr      { stroke: #1f2937; stroke-width: 1.6; fill: none; marker-end: url(#a); }
+    .arr-ret  { stroke: #1f2937; stroke-width: 1.6; fill: none; marker-end: url(#a); stroke-dasharray: 5 3; }
+    .ackdot   { fill: #b91c1c; stroke: #7f1d1d; stroke-width: 1.5; }
+    .ackbox   { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1; }
+    .note     { font-size: 11px; fill: #7f1d1d; }
+  </style>
+  <defs>
+    <marker id="a"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
+    </marker>
+  </defs>
+
+  <text x="500" y="26" text-anchor="middle" class="title">Where the ACK happens &#8212; four positions, four durability contracts</text>
+  <text x="500" y="46" text-anchor="middle" class="sub">Each red dot is a possible &#8220;200 OK&#8221; point. Pick one; you've picked your data-loss boundary.</text>
+
+  <!-- actors -->
+  <rect x="60"  y="70" width="100" height="36" rx="6" class="role-c"/>
+  <text x="110" y="93" text-anchor="middle" class="actor">Client</text>
+  <rect x="320" y="70" width="100" height="36" rx="6" class="role-l"/>
+  <text x="370" y="93" text-anchor="middle" class="actor">Leader</text>
+  <rect x="580" y="70" width="140" height="36" rx="6" class="role-f"/>
+  <text x="650" y="93" text-anchor="middle" class="actor">Follower (same AZ)</text>
+  <rect x="800" y="70" width="160" height="36" rx="6" class="role-f"/>
+  <text x="880" y="93" text-anchor="middle" class="actor">Follower (other AZ)</text>
+
+  <!-- lifelines -->
+  <line x1="110" y1="106" x2="110" y2="530" class="life"/>
+  <line x1="370" y1="106" x2="370" y2="530" class="life"/>
+  <line x1="650" y1="106" x2="650" y2="530" class="life"/>
+  <line x1="880" y1="106" x2="880" y2="530" class="life"/>
+
+  <!-- write -->
+  <path class="arr" d="M110,140 L370,140"/>
+  <text x="240" y="132" text-anchor="middle" class="msg">write</text>
+
+  <!-- ACK 1: in-memory -->
+  <circle cx="370" cy="170" r="6" class="ackdot"/>
+  <rect x="385" y="158" width="170" height="28" rx="4" class="ackbox"/>
+  <text x="470" y="178" text-anchor="middle" class="ackmark">1. ACK in-memory (~0 ms)</text>
+
+  <!-- ACK 2: after fsync -->
+  <circle cx="370" cy="215" r="6" class="ackdot"/>
+  <rect x="385" y="203" width="170" height="28" rx="4" class="ackbox"/>
+  <text x="470" y="223" text-anchor="middle" class="ackmark">2. ACK after fsync (~ms)</text>
+
+  <!-- ship to F1 -->
+  <path class="arr" d="M370,260 L650,260"/>
+  <text x="510" y="252" text-anchor="middle" class="msg">ship</text>
+  <path class="arr-ret" d="M650,290 L370,290"/>
+  <text x="510" y="304" text-anchor="middle" class="msg">ack from same-AZ follower</text>
+
+  <!-- ACK 3: local sync -->
+  <circle cx="370" cy="320" r="6" class="ackdot"/>
+  <rect x="385" y="308" width="200" height="28" rx="4" class="ackbox"/>
+  <text x="485" y="328" text-anchor="middle" class="ackmark">3. ACK after local sync (~ms)</text>
+
+  <!-- ship to F2 -->
+  <path class="arr" d="M370,360 L880,360"/>
+  <text x="625" y="352" text-anchor="middle" class="msg">ship</text>
+  <path class="arr-ret" d="M880,400 L370,400"/>
+  <text x="625" y="414" text-anchor="middle" class="msg">ack from cross-AZ / region follower</text>
+
+  <!-- ACK 4: remote sync -->
+  <circle cx="370" cy="430" r="6" class="ackdot"/>
+  <rect x="385" y="418" width="220" height="28" rx="4" class="ackbox"/>
+  <text x="495" y="438" text-anchor="middle" class="ackmark">4. ACK after remote sync (10s&#8211;200 ms)</text>
+
+  <!-- final ACK to client (whichever was picked) -->
+  <path class="arr-ret" d="M370,480 L110,480"/>
+  <text x="240" y="473" text-anchor="middle" class="msg">200 OK to client</text>
+  <text x="240" y="500" text-anchor="middle" class="note">whichever point above you chose</text>
+</svg>
