@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .panel    { font-size: 14px; font-weight: 700; fill: #111827; }
+    .lbl      { font-size: 13px; font-weight: 700; fill: #111827; }
+    .desc     { font-size: 11px; fill: #374151; }
+    .crash    { font-size: 12px; font-weight: 700; fill: #b91c1c; }
+    .good     { font-size: 12px; font-weight: 700; fill: #047857; }
+    .codeblock { font-size: 12px; font-family: ui-monospace, monospace; fill: #111827; }
+    .frame    { fill: none; stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 3; }
+    .bad      { fill: #fee2e2; stroke: #b91c1c; stroke-width: 2; }
+    .ok       { fill: #dcfce7; stroke: #047857; stroke-width: 2; }
+    .code-bad { fill: #fef3c7; stroke: #b91c1c; stroke-width: 1.5; }
+    .code-ok  { fill: #f9fafb; stroke: #047857; stroke-width: 1.5; }
+    .arr      { stroke: #1f2937; stroke-width: 1.8; fill: none; marker-end: url(#a); }
+    .arr-bad  { stroke: #b91c1c; stroke-width: 2; fill: none; marker-end: url(#abd); }
+    .arr-block { stroke: #047857; stroke-width: 2.5; fill: none; marker-end: url(#ag); }
+    .block    { fill: #047857; }
+  </style>
+  <defs>
+    <marker id="a"   viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
+    </marker>
+    <marker id="abd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#b91c1c"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#047857"/>
+    </marker>
+  </defs>
+
+  <text x="600" y="26" text-anchor="middle" class="title">Multi-tenancy: tenant_id belongs in the KEY, not the WHERE clause</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">A runtime filter is a check that can be forgotten. A key is a structural property nobody can bypass.</text>
+
+  <!-- LEFT: tenancy as filter (bad) -->
+  <rect x="20" y="70" width="560" height="440" rx="10" class="frame"/>
+  <text x="300" y="92" text-anchor="middle" class="panel" fill="#b91c1c">Anti-pattern &#8226; tenant_id as a WHERE filter</text>
+
+  <rect x="40" y="115" width="520" height="50" rx="6" class="code-bad"/>
+  <text x="56" y="146" class="codeblock">PRIMARY KEY (document_id)</text>
+
+  <rect x="40" y="180" width="520" height="60" rx="6" class="code-bad"/>
+  <text x="56" y="202" class="codeblock">SELECT * FROM documents</text>
+  <text x="56" y="220" class="codeblock">WHERE document_id = ? AND tenant_id = ?</text>
+  <text x="56" y="236" class="codeblock" fill="#b91c1c">                       ^^^^^^^^^^^^^^^^^^   runtime check</text>
+
+  <text x="300" y="275" text-anchor="middle" class="desc">A new feature, an admin tool, a debugging endpoint forgets the filter &#8230;</text>
+
+  <!-- The leak scenario -->
+  <rect x="60" y="295" width="480" height="40" rx="6" class="bad"/>
+  <text x="300" y="320" text-anchor="middle" class="codeblock" fill="#7f1d1d">SELECT * FROM documents WHERE document_id = 'doc-7'</text>
+
+  <text x="300" y="358" text-anchor="middle" class="crash">&#8593;  forgot the tenant filter</text>
+
+  <!-- Cross-tenant leak -->
+  <g>
+    <rect x="60"  y="385" width="140" height="60" rx="6" class="bad"/>
+    <text x="130" y="408" text-anchor="middle" class="lbl">Tenant A</text>
+    <text x="130" y="427" text-anchor="middle" class="desc">requests doc-7</text>
+
+    <rect x="400" y="385" width="140" height="60" rx="6" class="bad"/>
+    <text x="470" y="408" text-anchor="middle" class="lbl">Tenant B's doc</text>
+    <text x="470" y="427" text-anchor="middle" class="codeblock">doc-7 belongs to B</text>
+  </g>
+
+  <path class="arr-bad" d="M200,415 L400,415"/>
+  <text x="300" y="408" text-anchor="middle" class="crash">leaked</text>
+
+  <text x="300" y="478" text-anchor="middle" class="crash">Cross-tenant data leak.</text>
+  <text x="300" y="495" text-anchor="middle" class="desc">No structural defense; the filter is one missing line of code away.</text>
+
+  <!-- RIGHT: tenancy in the key (good) -->
+  <rect x="620" y="70" width="560" height="440" rx="10" class="frame"/>
+  <text x="900" y="92" text-anchor="middle" class="panel" fill="#047857">Good pattern &#8226; tenant_id in the primary key</text>
+
+  <rect x="640" y="115" width="520" height="50" rx="6" class="code-ok"/>
+  <text x="656" y="146" class="codeblock">PRIMARY KEY (tenant_id, document_id)</text>
+
+  <rect x="640" y="180" width="520" height="60" rx="6" class="code-ok"/>
+  <text x="656" y="202" class="codeblock">SELECT * FROM documents</text>
+  <text x="656" y="220" class="codeblock">WHERE tenant_id = ? AND document_id = ?</text>
+  <text x="656" y="236" class="codeblock" fill="#047857">      ^^^^^^^^^^^^^^^   required to address the row</text>
+
+  <text x="900" y="275" text-anchor="middle" class="desc">The document literally cannot be addressed without the tenant.</text>
+
+  <rect x="660" y="295" width="480" height="40" rx="6" class="ok"/>
+  <text x="900" y="320" text-anchor="middle" class="codeblock" fill="#065f46">SELECT * FROM documents WHERE document_id = 'doc-7'</text>
+
+  <text x="900" y="358" text-anchor="middle" class="good">&#8593;  rejected &#8212; missing PK component</text>
+
+  <!-- Structural protection -->
+  <g>
+    <rect x="660"  y="385" width="140" height="60" rx="6" class="ok"/>
+    <text x="730" y="408" text-anchor="middle" class="lbl">Tenant A</text>
+    <text x="730" y="427" text-anchor="middle" class="desc">requests doc-7</text>
+
+    <rect x="1000" y="385" width="140" height="60" rx="6" class="ok"/>
+    <text x="1070" y="408" text-anchor="middle" class="lbl">Tenant B's doc</text>
+    <text x="1070" y="427" text-anchor="middle" class="codeblock">unreachable</text>
+  </g>
+
+  <path class="arr-block" d="M800,415 L990,415"/>
+  <line x1="895" y1="395" x2="895" y2="435" stroke="#047857" stroke-width="4"/>
+  <text x="895" y="445" text-anchor="middle" class="good">blocked</text>
+
+  <text x="900" y="478" text-anchor="middle" class="good">Cross-tenant bug becomes impossible to express.</text>
+  <text x="900" y="495" text-anchor="middle" class="desc">Enforce in the data-access layer once; every feature inherits the protection.</text>
+</svg>

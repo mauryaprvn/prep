@@ -9,7 +9,7 @@ Foundation notes are created one node at a time. Existing notes are linked besid
 - [F3] Storage families - depends: F1 - [Storage Families](storage-families.md), [Database Storage Engines](database-storage-engines.md), [Redis As A Distributed System HLD](redis-distributed-systems-hld.md)
 - [F4] Networking and connection patterns - [Single-Threaded Servers](single-threaded-servers-staff-interview.md), [Public-Key Cryptography, API Keys, Sessions, JWTs, And SSO](public-key-cryptography-api-keys-session-auth.md)
 - [F5] Storage internals - depends: F2, F3 - [Database Storage Engines](database-storage-engines.md)
-- [F6] Replication and partitioning - depends: F2, F3 - [Redis As A Distributed System HLD](redis-distributed-systems-hld.md), [Multi-Region Design and Disaster Recovery](multi-region-and-disaster-recovery.md)
+- [F6] Replication and partitioning - depends: F2, F3 - [Replication From First Principles](replication-from-first-principles.md), [Redis As A Distributed System HLD](redis-distributed-systems-hld.md), [Multi-Region Design and Disaster Recovery](multi-region-and-disaster-recovery.md)
 - [F7] Consistency and transactions - depends: F6 - [Multi-Region Design and Disaster Recovery](multi-region-and-disaster-recovery.md)
 - [F8] Caching and CDNs - depends: F1, F3 - [Caching and Read Scaling](caching-and-read-scaling-hld.md)
 - [F9] Messaging and streams - depends: F1

@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 540" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .panel    { font-size: 14px; font-weight: 700; fill: #111827; }
+    .label    { font-size: 12px; font-weight: 700; fill: #111827; }
+    .hashtxt  { font-size: 11px; font-family: ui-monospace, SFMono-Regular, monospace; fill: #111827; }
+    .match    { fill: #bbf7d0; stroke: #047857; stroke-width: 2; }
+    .diff     { fill: #fee2e2; stroke: #b91c1c; stroke-width: 2; }
+    .neut     { fill: #ffffff; stroke: #9ca3af; stroke-width: 1.5; }
+    .edge     { stroke: #6b7280; stroke-width: 1.2; fill: none; }
+    .arr-diff { stroke: #b91c1c; stroke-width: 2.2; fill: none; marker-end: url(#abd); }
+    .strong   { font-size: 13px; font-weight: 700; fill: #047857; }
+    .bad      { font-size: 12px; font-weight: 700; fill: #b91c1c; }
+  </style>
+  <defs>
+    <marker id="abd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#b91c1c"/>
+    </marker>
+  </defs>
+
+  <text x="550" y="26" text-anchor="middle" class="title">Anti-entropy via Merkle trees &#8212; descend only where the hashes differ</text>
+  <text x="550" y="46" text-anchor="middle" class="sub">Compare two replicas in O(log N) instead of O(N). Reconcile only the keys in the differing leaves.</text>
+
+  <!-- LEFT TREE: Replica A -->
+  <text x="270" y="78" text-anchor="middle" class="panel">Replica A</text>
+
+  <!-- root -->
+  <rect x="225" y="100" width="90" height="40" rx="6" class="diff"/>
+  <text x="270" y="118" text-anchor="middle" class="label">root</text>
+  <text x="270" y="133" text-anchor="middle" class="hashtxt">h = 7af3</text>
+
+  <!-- level 1 -->
+  <rect x="130" y="190" width="90" height="40" rx="6" class="match"/>
+  <text x="175" y="208" text-anchor="middle" class="label">L</text>
+  <text x="175" y="223" text-anchor="middle" class="hashtxt">h = abc1</text>
+
+  <rect x="320" y="190" width="90" height="40" rx="6" class="diff"/>
+  <text x="365" y="208" text-anchor="middle" class="label">R</text>
+  <text x="365" y="223" text-anchor="middle" class="hashtxt">h = 4d99</text>
+
+  <line x1="245" y1="140" x2="175" y2="190" class="edge"/>
+  <line x1="295" y1="140" x2="365" y2="190" class="edge"/>
+
+  <!-- level 2 (leaves) -->
+  <rect x="55"  y="290" width="80" height="40" rx="6" class="match"/>
+  <text x="95"  y="307" text-anchor="middle" class="label">leaf 0</text>
+  <text x="95"  y="322" text-anchor="middle" class="hashtxt">h = 11aa</text>
+
+  <rect x="155" y="290" width="80" height="40" rx="6" class="match"/>
+  <text x="195" y="307" text-anchor="middle" class="label">leaf 1</text>
+  <text x="195" y="322" text-anchor="middle" class="hashtxt">h = 22bb</text>
+
+  <rect x="280" y="290" width="80" height="40" rx="6" class="match"/>
+  <text x="320" y="307" text-anchor="middle" class="label">leaf 2</text>
+  <text x="320" y="322" text-anchor="middle" class="hashtxt">h = 33cc</text>
+
+  <rect x="380" y="290" width="80" height="40" rx="6" class="diff"/>
+  <text x="420" y="307" text-anchor="middle" class="label">leaf 3</text>
+  <text x="420" y="322" text-anchor="middle" class="hashtxt">h = 44dd</text>
+
+  <line x1="155" y1="230" x2="95"  y2="290" class="edge"/>
+  <line x1="195" y1="230" x2="195" y2="290" class="edge"/>
+  <line x1="345" y1="230" x2="320" y2="290" class="edge"/>
+  <line x1="385" y1="230" x2="420" y2="290" class="edge"/>
+
+  <!-- keys in differing leaf -->
+  <rect x="370" y="370" width="100" height="50" rx="4" class="neut"/>
+  <text x="420" y="388" text-anchor="middle" class="label">keys here:</text>
+  <text x="420" y="406" text-anchor="middle" class="hashtxt">{k7=&#8220;blue&#8221;, k9=&#8220;cat&#8221;}</text>
+  <line x1="420" y1="330" x2="420" y2="370" class="edge"/>
+
+  <!-- RIGHT TREE: Replica B -->
+  <text x="830" y="78" text-anchor="middle" class="panel">Replica B</text>
+
+  <rect x="785" y="100" width="90" height="40" rx="6" class="diff"/>
+  <text x="830" y="118" text-anchor="middle" class="label">root</text>
+  <text x="830" y="133" text-anchor="middle" class="hashtxt">h = 7af3 &#8800;</text>
+
+  <rect x="690" y="190" width="90" height="40" rx="6" class="match"/>
+  <text x="735" y="208" text-anchor="middle" class="label">L</text>
+  <text x="735" y="223" text-anchor="middle" class="hashtxt">h = abc1 =</text>
+
+  <rect x="880" y="190" width="90" height="40" rx="6" class="diff"/>
+  <text x="925" y="208" text-anchor="middle" class="label">R</text>
+  <text x="925" y="223" text-anchor="middle" class="hashtxt">h = ee01 &#8800;</text>
+
+  <line x1="805" y1="140" x2="735" y2="190" class="edge"/>
+  <line x1="855" y1="140" x2="925" y2="190" class="edge"/>
+
+  <rect x="615" y="290" width="80" height="40" rx="6" class="match"/>
+  <text x="655" y="307" text-anchor="middle" class="label">leaf 0</text>
+  <text x="655" y="322" text-anchor="middle" class="hashtxt">h = 11aa</text>
+
+  <rect x="715" y="290" width="80" height="40" rx="6" class="match"/>
+  <text x="755" y="307" text-anchor="middle" class="label">leaf 1</text>
+  <text x="755" y="322" text-anchor="middle" class="hashtxt">h = 22bb</text>
+
+  <rect x="840" y="290" width="80" height="40" rx="6" class="match"/>
+  <text x="880" y="307" text-anchor="middle" class="label">leaf 2</text>
+  <text x="880" y="322" text-anchor="middle" class="hashtxt">h = 33cc</text>
+
+  <rect x="940" y="290" width="80" height="40" rx="6" class="diff"/>
+  <text x="980" y="307" text-anchor="middle" class="label">leaf 3</text>
+  <text x="980" y="322" text-anchor="middle" class="hashtxt">h = 99ff &#8800;</text>
+
+  <line x1="715" y1="230" x2="655" y2="290" class="edge"/>
+  <line x1="755" y1="230" x2="755" y2="290" class="edge"/>
+  <line x1="905" y1="230" x2="880" y2="290" class="edge"/>
+  <line x1="945" y1="230" x2="980" y2="290" class="edge"/>
+
+  <rect x="930" y="370" width="100" height="50" rx="4" class="neut"/>
+  <text x="980" y="388" text-anchor="middle" class="label">keys here:</text>
+  <text x="980" y="406" text-anchor="middle" class="hashtxt">{k7=&#8220;blue&#8221;, k9=&#8220;dog&#8221;}</text>
+  <line x1="980" y1="330" x2="980" y2="370" class="edge"/>
+
+  <!-- Diff exchange -->
+  <path class="arr-diff" d="M480,395 L920,395"/>
+  <text x="700" y="385" text-anchor="middle" class="bad">exchange only the keys in differing leaf &#8594; reconcile k9</text>
+
+  <!-- Caption -->
+  <rect x="280" y="450" width="540" height="70" rx="8" fill="#f9fafb" stroke="#6b7280"/>
+  <text x="550" y="473" text-anchor="middle" class="panel">Walk both trees in lock-step. Skip matching subtrees.</text>
+  <text x="550" y="493" text-anchor="middle" class="strong">N keys, M differ &#8594; O(M + log N) work, not O(N).</text>
+  <text x="550" y="512" text-anchor="middle" class="sub">Used by Cassandra repair, DynamoDB internal, Git pack, distributed file systems.</text>
+</svg>

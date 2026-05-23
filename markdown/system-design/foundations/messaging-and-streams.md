@@ -35,17 +35,7 @@ Picture the smallest possible distributed system: two services, `Checkout` and `
 
 This works beautifully on a whiteboard. It works less beautifully on a Tuesday afternoon when `Inventory` is doing a long GC pause.
 
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant C as Checkout
-    participant I as Inventory (slow)
-    U->>C: POST /buy
-    C->>I: POST /decrement
-    Note over I: GC pause...<br/>800ms
-    I-->>C: 200 OK
-    C-->>U: 200 OK (1.1s)
-```
+![Sync coupling: a slow downstream call holds the upstream thread, DB txn, and load-balancer slot for the full duration](assets/messaging-and-streams/01-sync-coupling.svg)
 
 One slow call is fine. The problem is what happens *to `Checkout`* while it waits.
 
@@ -53,13 +43,7 @@ Every request to `Checkout` holds a thread, a connection, a database transaction
 
 This is the cascading failure pattern. A single slow dependency drags every upstream caller down with it.
 
-```mermaid
-flowchart LR
-    A[User traffic<br/>steady] --> B[Checkout<br/>threads pile up]
-    B --> C[Inventory<br/>slow]
-    B -. health checks fail .-> D[Load balancer<br/>marks Checkout unhealthy]
-    D --> E[Users see 503<br/>on a healthy service]
-```
+![Cascade failure: a healthy Checkout is marked unhealthy by the load balancer because its threads piled up waiting for Inventory](assets/messaging-and-streams/02-cascade-failure.svg)
 
 Notice the perverse outcome: the user sees an error from `Checkout`, even though `Checkout`'s own code, database, and machines are healthy. Synchronous calls couple **availability**, **latency**, and **throughput** between independently-owned services. If `Inventory`'s SLO is 99.9% and `Checkout`'s SLO is 99.9%, the composite is at best 99.8%. Add a third hop and you are at 99.7%. Microservice architectures with synchronous fan-out are how you build a system that is *less* reliable than its components.
 
@@ -76,22 +60,7 @@ The first is fire-and-forget. The second is a *message broker*. Both share a dee
 
 Drop a box between `Checkout` and `Inventory`. Call it a broker. `Checkout` writes a message to the broker and returns to the user immediately. `Inventory` reads the message from the broker when it is ready, at its own pace.
 
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant C as Checkout
-    participant B as Broker
-    participant I as Inventory
-    U->>C: POST /buy
-    C->>B: enqueue(decrement, sku=42)
-    B-->>C: ack (durable)
-    C-->>U: 200 OK (30ms)
-    Note over I: independent loop
-    I->>B: poll
-    B-->>I: decrement, sku=42
-    I->>I: process
-    I->>B: ack (offset commit)
-```
+![Broker as a seam: phase 1 is synchronous and fast for the user; phase 2 is independent and runs at Inventory's own pace](assets/messaging-and-streams/03-broker-as-seam.svg)
 
 Look at what this seam quietly buys you.
 
@@ -303,22 +272,7 @@ If you commit *before* processing, a crash loses the message (at-most-once). If 
 
 **Rebalancing** is what happens when group membership changes — a consumer joined, a consumer crashed, a consumer's heartbeat stopped. The group coordinator (a broker) reassigns partitions to surviving members. During the rebalance, the *entire group* pauses consumption (in classic Kafka rebalance protocol; newer "cooperative" protocols only pause the affected partitions). For a few seconds, no one is reading.
 
-```mermaid
-sequenceDiagram
-    participant C1 as consumer-1<br/>owns p0,p1,p2
-    participant C2 as consumer-2<br/>owns p3,p4
-    participant C3 as consumer-3<br/>owns p5
-    participant GC as group<br/>coordinator
-    C3-xGC: heartbeat stops (crash)
-    Note over GC: detects session timeout
-    GC->>C1: revoke p0,p1,p2 — stop consuming
-    GC->>C2: revoke p3,p4 — stop consuming
-    Note over C1,C2: pause (the "stop the world" rebalance)
-    GC->>C1: assign p0,p1,p2,p3
-    GC->>C2: assign p4,p5
-    C1->>C1: resume from committed offsets
-    C2->>C2: resume from committed offsets
-```
+![Consumer group rebalance: one consumer crashes, the coordinator revokes everyone's partitions, pauses the group, then reassigns](assets/messaging-and-streams/04-consumer-rebalance.svg)
 
 Rebalances are the most common source of production weirdness:
 
@@ -360,15 +314,7 @@ implementation:   ack before processing   ack after processing      processing +
 
 Kafka's "exactly-once semantics" (EOS) is the cleanest real example. It works because Kafka brokers offer transactions: producer writes, offset commits, and other Kafka writes can be wrapped in one atomic transaction. So a stream processor that reads from topic A and writes to topic B can do `{read offset, write to B, commit offset}` atomically. Exactly-once, *but only when the side effect lives in the same Kafka cluster*. The moment you also send an email or write to MySQL, you are back in at-least-once territory for that side effect.
 
-```mermaid
-flowchart TB
-    A[Message arrives] --> B{What ack timing?}
-    B -- before processing --> C[at-most-once<br/>crash loses message]
-    B -- after processing --> D[at-least-once<br/>crash duplicates message]
-    B -- transactionally with side effect --> E[exactly-once<br/>only within a shared txn boundary]
-
-    style E stroke-dasharray:5 5
-```
+![Delivery semantics: ack-before-work loses messages, ack-after-work duplicates them, transactional ack-with-side-effect is exactly-once only within a shared transactional boundary](assets/messaging-and-streams/05-delivery-semantics.svg)
 
 The dotted box is doing a lot of work. Exactly-once across two unrelated systems requires two-phase commit, which has its own availability and complexity costs that almost no production system pays. So in practice, the playbook is:
 
@@ -420,14 +366,7 @@ The dedup table grows forever, so you also need a retention policy on it (TTL by
 
 **3. Idempotency keys at the API edge.** When the producer is doing a side effect against an external API (a payment, an email send), the *external API* needs to be idempotent too. Standard pattern: the producer attaches an `Idempotency-Key` HTTP header (Stripe popularized this). The external service stores `{key → result}` and returns the same result on retries. This pushes the dedup all the way to the system of record for the side effect.
 
-```mermaid
-flowchart LR
-    A[Broker re-delivers<br/>same event] --> B[Consumer]
-    B --> C{event_id seen?}
-    C -- yes --> D[skip]
-    C -- no --> E[record event_id +<br/>do work atomically]
-    E --> F[Side effect:<br/>idempotent by key]
-```
+![Idempotency loop: the consumer checks a dedup store, skips on hit, and records event_id + work atomically on miss](assets/messaging-and-streams/06-idempotency-loop.svg)
 
 The single most important question to ask of a producer is **"what does the `event_id` mean?"** The answer determines what counts as a duplicate.
 
@@ -560,17 +499,7 @@ There are three retry shapes you will see:
 
 **3. Visibility timeout (SQS-style).** The broker hands the message to a consumer with a visibility timeout (say, 30s). If the consumer does not ack in 30s, the broker re-makes the message visible to *some* consumer. After N failed deliveries, SQS automatically moves the message to a configured DLQ. This is cleaner than the retry-topic dance, and it is one of the reasons SQS is so pleasant for plain task queues.
 
-```mermaid
-flowchart TB
-    subgraph SQS["SQS-style queue (visibility timeout)"]
-        M["message<br/>receiveCount=0"] -->|deliver| C1[consumer A]
-        C1 -. crash, no ack .-> M2["message back to queue<br/>receiveCount=1"]
-        M2 -->|deliver| C2[consumer B]
-        C2 -. fails .-> M3["receiveCount=2"]
-        M3 -->|deliver| C3[consumer C]
-        C3 -. fails, hits max .-> DLQ[DLQ]
-    end
-```
+![SQS-style visibility timeout: each failed delivery bumps receiveCount; past maxReceiveCount the message routes to the DLQ](assets/messaging-and-streams/07-sqs-visibility-timeout.svg)
 
 **Poison pills hide in surprising places.** The most common ones in practice:
 
@@ -813,14 +742,7 @@ You cannot atomically write to two different systems. They have no shared transa
 
 The cleanest, most common, most "boring" solution. **Write the event to the same database, in the same transaction, as the business data.** Then a separate process tails that table and publishes the events to the broker.
 
-```mermaid
-flowchart LR
-    A[Service] -- one DB transaction --> B[(DB)]
-    B -- "orders table<br/>outbox table" --> B
-    P[Outbox poller<br/>or CDC reader] -- reads new outbox rows --> B
-    P --> K[Broker / Kafka]
-    K --> C[Consumers]
-```
+![Outbox pattern: the service commits the business row and the event row in one DB transaction; a publisher reads new outbox rows and forwards them to the broker](assets/messaging-and-streams/08-outbox-pattern.svg)
 
 ```sql
 BEGIN;

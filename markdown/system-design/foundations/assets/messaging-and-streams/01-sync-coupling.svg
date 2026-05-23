@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 440" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .actor    { font-size: 13px; font-weight: 700; fill: #111827; }
+    .msg      { font-size: 12px; fill: #111827; }
+    .lat      { font-size: 13px; font-weight: 700; fill: #b91c1c; }
+    .role-c   { fill: #ffffff; stroke: #6b7280; stroke-width: 1.5; }
+    .role-s   { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+    .role-slow { fill: #fee2e2; stroke: #b91c1c; stroke-width: 2; }
+    .life     { stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 4; }
+    .arr      { stroke: #1f2937; stroke-width: 1.6; fill: none; marker-end: url(#a); }
+    .arr-ret  { stroke: #1f2937; stroke-width: 1.6; fill: none; marker-end: url(#a); stroke-dasharray: 5 3; }
+    .block    { fill: #fecaca; stroke: #b91c1c; stroke-width: 1.5; }
+    .blocktxt { font-size: 12px; font-weight: 700; fill: #7f1d1d; }
+    .blockdesc{ font-size: 11px; fill: #7f1d1d; }
+    .bbox     { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.5; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
+    </marker>
+  </defs>
+
+  <text x="550" y="26" text-anchor="middle" class="title">Sync coupling &#8212; one slow dependency drags the caller down</text>
+  <text x="550" y="46" text-anchor="middle" class="sub">A synchronous call requires the callee to be up, fast, and have capacity right now.</text>
+
+  <!-- actors -->
+  <rect x="80"  y="70" width="100" height="36" rx="6" class="role-c"/>
+  <text x="130" y="93" text-anchor="middle" class="actor">User</text>
+  <rect x="380" y="70" width="100" height="36" rx="6" class="role-s"/>
+  <text x="430" y="93" text-anchor="middle" class="actor">Checkout</text>
+  <rect x="660" y="70" width="160" height="36" rx="6" class="role-slow"/>
+  <text x="740" y="93" text-anchor="middle" class="actor">Inventory (slow)</text>
+
+  <!-- lifelines -->
+  <line x1="130" y1="106" x2="130" y2="410" class="life"/>
+  <line x1="430" y1="106" x2="430" y2="410" class="life"/>
+  <line x1="740" y1="106" x2="740" y2="410" class="life"/>
+
+  <!-- POST /buy -->
+  <path class="arr" d="M130,140 L430,140"/>
+  <text x="280" y="132" text-anchor="middle" class="msg">POST /buy</text>
+
+  <!-- POST /decrement -->
+  <path class="arr" d="M430,180 L740,180"/>
+  <text x="585" y="172" text-anchor="middle" class="msg">POST /decrement (synchronous)</text>
+
+  <!-- GC pause: thick bar on Inventory lifeline -->
+  <rect x="722" y="200" width="36" height="100" class="block"/>
+  <text x="850" y="234" class="blocktxt">GC pause &#8226; ~800 ms</text>
+  <text x="850" y="256" class="blockdesc">Checkout's thread, DB txn, and</text>
+  <text x="850" y="272" class="blockdesc">load-balancer slot are all held</text>
+  <text x="850" y="288" class="blockdesc">during this entire gap.</text>
+
+  <!-- 200 OK from Inventory -->
+  <path class="arr-ret" d="M740,320 L430,320"/>
+  <text x="585" y="313" text-anchor="middle" class="msg">200 OK</text>
+
+  <!-- 200 OK from Checkout to User -->
+  <path class="arr-ret" d="M430,360 L130,360"/>
+  <text x="280" y="353" text-anchor="middle" class="lat">200 OK &#8226; 1.1 s end-to-end</text>
+
+  <!-- punchline -->
+  <rect x="240" y="385" width="620" height="22" rx="4" class="bbox"/>
+  <text x="550" y="401" text-anchor="middle" class="lat">Checkout's availability is now Inventory's availability &#215; latency.</text>
+</svg>

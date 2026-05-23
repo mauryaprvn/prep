@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .axislbl  { font-size: 13px; font-weight: 700; fill: #374151; }
+    .axissub  { font-size: 11px; fill: #6b7280; }
+    .panel    { font-size: 13px; font-weight: 700; fill: #111827; }
+    .desc     { font-size: 11px; fill: #374151; }
+    .sot-yes  { font-size: 10px; font-weight: 700; fill: #047857; }
+    .sot-no   { font-size: 10px; font-weight: 700; fill: #b91c1c; }
+    .sot-some { font-size: 10px; font-weight: 700; fill: #b45309; }
+    .axis     { stroke: #6b7280; stroke-width: 1.5; fill: none; marker-end: url(#a); }
+    .grid     { stroke: #e5e7eb; stroke-width: 1; }
+    .frame    { fill: none; stroke: #d1d5db; stroke-width: 1; stroke-dasharray: 4 3; }
+    .sql      { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+    .kv       { fill: #fde68a; stroke: #b45309; stroke-width: 2; }
+    .wide     { fill: #dcfce7; stroke: #047857; stroke-width: 2; }
+    .doc      { fill: #f3e8ff; stroke: #7c3aed; stroke-width: 2; }
+    .search   { fill: #fed7aa; stroke: #c2410c; stroke-width: 2; }
+    .graph    { fill: #fce7f3; stroke: #be185d; stroke-width: 2; }
+    .obj      { fill: #1f2937; stroke: #111827; stroke-width: 2; }
+    .objtxt   { fill: #ffffff; font-size: 13px; font-weight: 700; }
+    .cache    { fill: #fee2e2; stroke: #b91c1c; stroke-width: 2; stroke-dasharray: 4 3; }
+    .event    { fill: #fef3c7; stroke: #b45309; stroke-width: 2.5; }
+    .legend   { fill: #ffffff; stroke: #9ca3af; stroke-width: 1; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#6b7280"/>
+    </marker>
+  </defs>
+
+  <text x="600" y="26" text-anchor="middle" class="title">Pick the store from the access shape, not the logo</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">Each family is great at one or two shapes. The marketing is mostly noise.</text>
+
+  <!-- Axes -->
+  <line x1="120" y1="540" x2="1100" y2="540" class="axis"/>
+  <line x1="120" y1="540" x2="120"  y2="100"  class="axis"/>
+
+  <text x="610" y="595" text-anchor="middle" class="axislbl">QUERY SHAPE</text>
+  <text x="180" y="615" text-anchor="middle" class="axissub">point lookup by key</text>
+  <text x="500" y="615" text-anchor="middle" class="axissub">range scan / pagination</text>
+  <text x="820" y="615" text-anchor="middle" class="axissub">full-text / facet / ranking</text>
+  <text x="1050" y="615" text-anchor="middle" class="axissub">analytical aggregate</text>
+
+  <g transform="translate(70,320) rotate(-90)">
+    <text x="0" y="0" text-anchor="middle" class="axislbl">WRITE PATTERN</text>
+  </g>
+  <text x="100" y="525" text-anchor="end" class="axissub">few</text>
+  <text x="100" y="110" text-anchor="end" class="axissub">many</text>
+
+  <!-- Light grid -->
+  <line x1="120" y1="430" x2="1100" y2="430" class="grid"/>
+  <line x1="120" y1="320" x2="1100" y2="320" class="grid"/>
+  <line x1="120" y1="210" x2="1100" y2="210" class="grid"/>
+
+  <line x1="340" y1="540" x2="340" y2="100" class="grid"/>
+  <line x1="660" y1="540" x2="660" y2="100" class="grid"/>
+  <line x1="900" y1="540" x2="900" y2="100" class="grid"/>
+
+  <!-- Families positioned by access shape -->
+  <g>
+    <rect x="160" y="290" width="160" height="70" rx="10" class="kv"/>
+    <text x="240" y="318" text-anchor="middle" class="panel">Key-value</text>
+    <text x="240" y="336" text-anchor="middle" class="desc">DynamoDB, Redis</text>
+    <text x="240" y="352" text-anchor="middle" class="sot-yes">SoT: yes (simple shapes)</text>
+  </g>
+
+  <g>
+    <rect x="380" y="200" width="180" height="70" rx="10" class="wide"/>
+    <text x="470" y="228" text-anchor="middle" class="panel">Wide-column</text>
+    <text x="470" y="246" text-anchor="middle" class="desc">Cassandra, Bigtable</text>
+    <text x="470" y="262" text-anchor="middle" class="sot-yes">SoT: yes (append-heavy)</text>
+  </g>
+
+  <g>
+    <rect x="380" y="380" width="180" height="70" rx="10" class="sql"/>
+    <text x="470" y="408" text-anchor="middle" class="panel">Relational (SQL)</text>
+    <text x="470" y="426" text-anchor="middle" class="desc">Postgres, MySQL</text>
+    <text x="470" y="442" text-anchor="middle" class="sot-yes">SoT: yes (the default)</text>
+  </g>
+
+  <g>
+    <rect x="380" y="465" width="180" height="65" rx="10" class="doc"/>
+    <text x="470" y="490" text-anchor="middle" class="panel">Document</text>
+    <text x="470" y="507" text-anchor="middle" class="desc">Mongo, Firestore</text>
+    <text x="470" y="522" text-anchor="middle" class="sot-some">SoT: sometimes</text>
+  </g>
+
+  <g>
+    <rect x="690" y="180" width="180" height="70" rx="10" class="search"/>
+    <text x="780" y="208" text-anchor="middle" class="panel">Search index</text>
+    <text x="780" y="226" text-anchor="middle" class="desc">Elasticsearch, OpenSearch</text>
+    <text x="780" y="242" text-anchor="middle" class="sot-no">SoT: NO &#8212; projection only</text>
+  </g>
+
+  <g>
+    <rect x="690" y="300" width="180" height="70" rx="10" class="graph"/>
+    <text x="780" y="328" text-anchor="middle" class="panel">Graph</text>
+    <text x="780" y="346" text-anchor="middle" class="desc">Neo4j, Neptune</text>
+    <text x="780" y="362" text-anchor="middle" class="sot-some">SoT: sometimes</text>
+  </g>
+
+  <g>
+    <rect x="920" y="180" width="170" height="70" rx="10" class="event"/>
+    <text x="1005" y="208" text-anchor="middle" class="panel">Event log</text>
+    <text x="1005" y="226" text-anchor="middle" class="desc">Kafka, Kinesis</text>
+    <text x="1005" y="242" text-anchor="middle" class="sot-yes">SoT: yes (for events)</text>
+  </g>
+
+  <g>
+    <rect x="920" y="300" width="170" height="70" rx="10" class="sql"/>
+    <text x="1005" y="328" text-anchor="middle" class="panel">Columnar / warehouse</text>
+    <text x="1005" y="346" text-anchor="middle" class="desc">Snowflake, BigQuery, ClickHouse</text>
+    <text x="1005" y="362" text-anchor="middle" class="sot-some">SoT: derived from OLTP</text>
+  </g>
+
+  <!-- Two cross-cutting layers (don't fit the axis) -->
+  <g>
+    <rect x="160" y="170" width="160" height="70" rx="10" class="cache"/>
+    <text x="240" y="195" text-anchor="middle" class="panel">Cache</text>
+    <text x="240" y="213" text-anchor="middle" class="desc">Redis, Memcached</text>
+    <text x="240" y="229" text-anchor="middle" class="sot-no">SoT: almost never</text>
+  </g>
+
+  <g>
+    <rect x="160" y="450" width="160" height="70" rx="10" class="obj"/>
+    <text x="240" y="475" text-anchor="middle" class="objtxt">Object store</text>
+    <text x="240" y="493" text-anchor="middle" class="objtxt" font-size="11">S3, GCS</text>
+    <text x="240" y="510" text-anchor="middle" class="objtxt" font-size="10">SoT: yes (for blobs)</text>
+  </g>
+
+  <!-- Legend / reading -->
+  <rect x="120" y="100" width="980" height="50" rx="6" class="legend"/>
+  <text x="610" y="120" text-anchor="middle" class="panel">How to read this map</text>
+  <text x="610" y="138" text-anchor="middle" class="desc">Map your access pattern onto the axes &#8594; the family that fits is the candidate. The &#8220;SoT&#8221; line says whether it can be the source of truth.</text>
+</svg>
