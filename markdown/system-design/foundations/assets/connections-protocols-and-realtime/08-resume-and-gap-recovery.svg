@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 580" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <marker id="aR" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#b91c1c"/>
+    </marker>
+    <marker id="aG" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#15803d"/>
+    </marker>
+    <style>
+      .title { fill: #0f172a; font-size: 20px; font-weight: 800; }
+      .subtitle { fill: #475569; font-size: 13px; }
+      .h { fill: #0f172a; font-size: 14px; font-weight: 800; }
+      .lbl { fill: #0f172a; font-size: 12px; font-weight: 700; }
+      .note { fill: #475569; font-size: 11px; }
+      .ev { fill: #fff; font-size: 11px; font-weight: 700; text-anchor: middle; }
+      .gap { fill: #fecaca; stroke: #fca5a5; }
+    </style>
+  </defs>
+  <rect width="1080" height="580" rx="16" fill="#f8fafc"/>
+  <text x="540" y="34" text-anchor="middle" class="title">Resume Tokens And Delivery Gap Recovery</text>
+  <text x="540" y="56" text-anchor="middle" class="subtitle">The client persists "last id seen". On reconnect the server replays everything after it. Snapshot fallback when the gap exceeds retention.</text>
+
+  <!-- timeline of stream -->
+  <text x="40" y="100" class="h">Channel stream (monotone IDs)</text>
+  <text x="40" y="118" class="note">Producer XADDs; server trims at MaxLen.</text>
+
+  <g>
+    <rect x="40"  y="140" width="60" height="36" rx="4" fill="#3b82f6"/><text x="70" y="163" class="ev">122</text>
+    <rect x="105" y="140" width="60" height="36" rx="4" fill="#3b82f6"/><text x="135" y="163" class="ev">123</text>
+    <rect x="170" y="140" width="60" height="36" rx="4" fill="#3b82f6"/><text x="200" y="163" class="ev">124</text>
+    <rect x="235" y="140" width="60" height="36" rx="4" fill="#3b82f6"/><text x="265" y="163" class="ev">125</text>
+    <rect x="300" y="140" width="60" height="36" rx="4" fill="#3b82f6"/><text x="330" y="163" class="ev">126</text>
+    <rect x="365" y="140" width="60" height="36" rx="4" fill="#3b82f6"/><text x="395" y="163" class="ev">127</text>
+    <rect x="430" y="140" width="60" height="36" rx="4" fill="#22c55e"/><text x="460" y="163" class="ev">128</text>
+    <rect x="495" y="140" width="60" height="36" rx="4" fill="#22c55e"/><text x="525" y="163" class="ev">129</text>
+    <rect x="560" y="140" width="60" height="36" rx="4" fill="#22c55e"/><text x="590" y="163" class="ev">130</text>
+    <rect x="625" y="140" width="60" height="36" rx="4" fill="#22c55e"/><text x="655" y="163" class="ev">131</text>
+    <rect x="690" y="140" width="60" height="36" rx="4" fill="#22c55e"/><text x="720" y="163" class="ev">132</text>
+    <rect x="755" y="140" width="60" height="36" rx="4" fill="#facc15"/><text x="785" y="163" class="ev">133</text>
+    <rect x="820" y="140" width="60" height="36" rx="4" fill="#facc15"/><text x="850" y="163" class="ev">134</text>
+    <rect x="885" y="140" width="60" height="36" rx="4" fill="#facc15"/><text x="915" y="163" class="ev">135</text>
+    <rect x="950" y="140" width="60" height="36" rx="4" fill="#facc15"/><text x="980" y="163" class="ev">136</text>
+  </g>
+  <text x="100" y="200" text-anchor="middle" class="note">delivered live</text>
+  <text x="555" y="200" text-anchor="middle" class="note">delivered while client was offline</text>
+  <text x="915" y="200" text-anchor="middle" class="note">live after reconnect</text>
+
+  <!-- client cursor before disconnect -->
+  <line x1="395" y1="210" x2="395" y2="240" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="395" y="256" text-anchor="middle" class="lbl">cursor = 127</text>
+  <text x="395" y="270" text-anchor="middle" class="note">client persisted last seen ID</text>
+
+  <!-- disconnection band -->
+  <rect x="430" y="220" width="320" height="64" rx="8" class="gap"/>
+  <text x="590" y="244" text-anchor="middle" class="lbl" fill="#7f1d1d">client offline (WS dropped)</text>
+  <text x="590" y="262" text-anchor="middle" class="note">128–132 produced; bus publish missed</text>
+  <text x="590" y="276" text-anchor="middle" class="note">durable stream retains them (MaxLen window)</text>
+
+  <!-- reconnect arrow -->
+  <line x1="750" y1="280" x2="785" y2="180" stroke="#15803d" stroke-width="2" marker-end="url(#aG)"/>
+  <text x="800" y="270" class="lbl" fill="#15803d">RECONNECT</text>
+  <text x="800" y="286" class="note">edge: XREAD chan:X from 127</text>
+  <text x="800" y="300" class="note">→ replays 128…132 → live tails 133+</text>
+
+  <!-- Gap-too-old box -->
+  <rect x="40" y="320" width="500" height="240" rx="10" fill="#fff" stroke="#e5e7eb"/>
+  <text x="60" y="346" class="h">Gap exceeds retention → snapshot fallback</text>
+  <text x="60" y="368" class="note">Client cursor = 42.  Stream trim point = 120.  XREAD returns "cursor too old".</text>
+
+  <line x1="60" y1="394" x2="500" y2="394" stroke="#cbd5e1" stroke-dasharray="4,4"/>
+
+  <text x="60" y="416" class="lbl">1. Server detects:</text>
+  <text x="200" y="416" class="note">requested ID &lt; trim point</text>
+
+  <text x="60" y="436" class="lbl">2. Respond:</text>
+  <text x="200" y="436" class="note">snapshot of current channel state + fresh cursor</text>
+
+  <text x="60" y="456" class="lbl">3. Client treats it as restart:</text>
+  <text x="240" y="456" class="note">dedupes by message ID</text>
+
+  <text x="60" y="476" class="lbl">4. Inform user:</text>
+  <text x="200" y="476" class="note">"you missed N messages — scroll for history"</text>
+
+  <text x="60" y="500" class="note">Same pattern as Kafka consumer group reset: earliest / latest / offset reset policies.</text>
+  <text x="60" y="516" class="note">Same pattern as CRDT/OT bootstrap: snapshot doc + subscribe to live ops.</text>
+  <text x="60" y="532" class="note">Same pattern as chat backfill: paginate history endpoint, subscribe to live stream.</text>
+  <text x="60" y="548" class="note">→ One mechanism, many product surfaces.</text>
+
+  <!-- Right side: invariants -->
+  <rect x="560" y="320" width="480" height="240" rx="10" fill="#fff" stroke="#e5e7eb"/>
+  <text x="580" y="346" class="h">Invariants you should be able to defend</text>
+  <text x="580" y="372" class="note">• Every event has a server-assigned monotone ID per stream/channel.</text>
+  <text x="580" y="390" class="note">• Client persists last-acked ID locally (localStorage, on-disk).</text>
+  <text x="580" y="408" class="note">• Reconnect path is identical to first-connect except for the cursor.</text>
+  <text x="580" y="426" class="note">• Bus carries IDs; stream carries payloads — keeps fanout cheap.</text>
+  <text x="580" y="444" class="note">• Retention window ≥ longest acceptable offline period (or accept snapshot fallback).</text>
+  <text x="580" y="462" class="note">• Delivery is at-least-once; clients dedupe by ID.</text>
+  <text x="580" y="480" class="note">• Snapshot has its own version id so client knows to re-anchor.</text>
+  <text x="580" y="498" class="note">• Track "cursor too old" rate as a SLI — it's a leading indicator of retention misconfig.</text>
+  <text x="580" y="524" class="lbl">Alert on:</text>
+  <text x="660" y="524" class="note">cursor-too-old rate, replay length p99, reconnect storms.</text>
+  <text x="580" y="546" class="lbl">Track:</text>
+  <text x="660" y="546" class="note">offline duration distribution, snapshot size, dedupe-hit rate.</text>
+</svg>

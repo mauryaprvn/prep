@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 620" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <marker id="arrowBlue" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#1d4ed8"/>
+    </marker>
+    <marker id="arrowRed" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#b91c1c"/>
+    </marker>
+    <style>
+      .title { fill: #0f172a; font-size: 20px; font-weight: 800; }
+      .subtitle { fill: #475569; font-size: 13px; }
+      .lane-label { fill: #0f172a; font-size: 15px; font-weight: 700; }
+      .msg { fill: #0f172a; font-size: 12px; font-weight: 600; }
+      .note { fill: #475569; font-size: 11px; }
+      .state { fill: #1e3a8a; font-size: 11px; font-weight: 700; }
+      .stateR { fill: #7f1d1d; font-size: 11px; font-weight: 700; }
+    </style>
+  </defs>
+
+  <rect width="980" height="620" rx="16" fill="#f8fafc"/>
+  <text x="490" y="34" text-anchor="middle" class="title">TCP Three-Way Handshake And Four-Way Close</text>
+  <text x="490" y="56" text-anchor="middle" class="subtitle">Both sides synchronize sequence numbers before any data moves, and each direction closes independently.</text>
+
+  <!-- lanes -->
+  <text x="170" y="92" text-anchor="middle" class="lane-label">Client</text>
+  <text x="810" y="92" text-anchor="middle" class="lane-label">Server</text>
+  <line x1="170" y1="106" x2="170" y2="580" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="810" y1="106" x2="810" y2="580" stroke="#94a3b8" stroke-width="2"/>
+
+  <!-- Handshake -->
+  <text x="170" y="132" text-anchor="middle" class="state">CLOSED → SYN_SENT</text>
+  <line x1="180" y1="150" x2="800" y2="180" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <text x="490" y="160" text-anchor="middle" class="msg">SYN  seq=ISN_c</text>
+  <text x="490" y="176" text-anchor="middle" class="note">client picks random initial sequence number</text>
+
+  <text x="810" y="200" text-anchor="middle" class="stateR">LISTEN → SYN_RCVD</text>
+  <line x1="800" y1="218" x2="180" y2="248" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <text x="490" y="228" text-anchor="middle" class="msg">SYN+ACK  seq=ISN_s, ack=ISN_c+1</text>
+  <text x="490" y="244" text-anchor="middle" class="note">server picks its own ISN, acks the client</text>
+
+  <text x="170" y="272" text-anchor="middle" class="state">ESTABLISHED</text>
+  <line x1="180" y1="286" x2="800" y2="316" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <text x="490" y="298" text-anchor="middle" class="msg">ACK  ack=ISN_s+1   (+ optional data, "Fast Open")</text>
+  <text x="810" y="336" text-anchor="middle" class="stateR">ESTABLISHED</text>
+
+  <rect x="60" y="356" width="860" height="44" rx="8" fill="#dbeafe" stroke="#93c5fd"/>
+  <text x="490" y="382" text-anchor="middle" class="msg">1 RTT of pure setup before any application byte moves.  US ↔ EU ≈ 80 ms gone.</text>
+
+  <!-- Close -->
+  <text x="170" y="424" text-anchor="middle" class="state">ESTABLISHED → FIN_WAIT_1</text>
+  <line x1="180" y1="442" x2="800" y2="462" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrowRed)"/>
+  <text x="490" y="454" text-anchor="middle" class="msg">FIN</text>
+
+  <text x="810" y="476" text-anchor="middle" class="stateR">CLOSE_WAIT</text>
+  <line x1="800" y1="490" x2="180" y2="500" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrowRed)"/>
+  <text x="490" y="488" text-anchor="middle" class="msg">ACK</text>
+
+  <line x1="800" y1="520" x2="180" y2="540" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrowRed)"/>
+  <text x="490" y="528" text-anchor="middle" class="msg">FIN  (app on server called close)</text>
+
+  <text x="170" y="556" text-anchor="middle" class="state">TIME_WAIT (2·MSL ≈ 60–120s)</text>
+  <line x1="180" y1="572" x2="800" y2="582" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrowRed)"/>
+  <text x="490" y="572" text-anchor="middle" class="msg">ACK</text>
+
+  <text x="490" y="608" text-anchor="middle" class="note">TIME_WAIT exists so late retransmits of the dead connection can't be confused with a new one on the same 4-tuple.</text>
+</svg>
