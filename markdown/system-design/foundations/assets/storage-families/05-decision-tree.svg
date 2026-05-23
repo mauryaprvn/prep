@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 780" font-family="system-ui, sans-serif" font-size="13">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub   { fill: #6b7280; font-size: 12px; }
+    .qbox  { fill: #f3f4f6; stroke: #6b7280; stroke-width: 1.5; }
+    .qt    { font-size: 12px; font-weight: 700; fill: #111827; }
+    .qs    { font-size: 10px; fill: #6b7280; }
+    .root  { fill: #1f2937; }
+    .roott { font-size: 13px; font-weight: 700; fill: #ffffff; }
+    .edge  { stroke: #6b7280; stroke-width: 1.5; fill: none; }
+    .yes   { font-size: 11px; font-weight: 700; fill: #047857; }
+    .no    { font-size: 11px; font-weight: 700; fill: #b45309; }
+    .leaf  { stroke-width: 2; }
+    .leaft { font-size: 12px; font-weight: 700; fill: #111827; }
+    .leafs { font-size: 9.5px; fill: #4b5563; }
+    .leafp { font-size: 9.5px; fill: #6b7280; }
+  </style>
+
+  <text x="600" y="30" text-anchor="middle" class="title">The storage-family decision tree</text>
+  <text x="600" y="50" text-anchor="middle" class="sub">Walk it top-down. Every branch is an access-pattern question &#8212; no product is named until a leaf.</text>
+
+  <!-- root -->
+  <rect x="240" y="66" width="260" height="40" rx="20" class="root"/>
+  <text x="370" y="91" text-anchor="middle" class="roott">Start from access patterns</text>
+
+  <!-- Q1 -->
+  <line x1="370" y1="106" x2="370" y2="128" class="edge" marker-end="url(#ar)"/>
+  <rect x="240" y="128" width="260" height="52" rx="8" class="qbox"/>
+  <text x="370" y="150" text-anchor="middle" class="qt">Analytical workload?</text>
+  <text x="370" y="168" text-anchor="middle" class="qs">scan + aggregate millions of rows, batch freshness OK</text>
+  <line x1="500" y1="154" x2="628" y2="154" class="edge" marker-end="url(#ar)"/>
+  <text x="550" y="146" class="yes">yes</text>
+  <rect x="630" y="128" width="270" height="52" rx="8" class="leaf" fill="#ede9fe" stroke="#6d28d9"/>
+  <text x="765" y="150" text-anchor="middle" class="leaft">Columnar / OLAP warehouse</text>
+  <text x="765" y="168" text-anchor="middle" class="leafp">BigQuery &#183; Snowflake &#183; ClickHouse &#183; Redshift</text>
+
+  <!-- Q2 -->
+  <line x1="370" y1="180" x2="370" y2="214" class="edge" marker-end="url(#ar)"/>
+  <text x="382" y="200" class="no">no (OLTP)</text>
+  <rect x="240" y="214" width="260" height="52" rx="8" class="qbox"/>
+  <text x="370" y="236" text-anchor="middle" class="qt">Multi-row transactions, joins, ad-hoc SQL?</text>
+  <text x="370" y="254" text-anchor="middle" class="qs">relationships matter, query shapes not fixed</text>
+  <line x1="500" y1="240" x2="628" y2="240" class="edge" marker-end="url(#ar)"/>
+  <text x="550" y="232" class="yes">yes</text>
+  <rect x="630" y="214" width="270" height="52" rx="8" class="leaf" fill="#dbeafe" stroke="#1d4ed8"/>
+  <text x="765" y="236" text-anchor="middle" class="leaft">Relational (B-Tree)</text>
+  <text x="765" y="254" text-anchor="middle" class="leafp">PostgreSQL &#183; MySQL &#183; CockroachDB (scale-out)</text>
+
+  <!-- Q3 -->
+  <line x1="370" y1="266" x2="370" y2="300" class="edge" marker-end="url(#ar)"/>
+  <text x="382" y="286" class="no">no</text>
+  <rect x="240" y="300" width="260" height="52" rx="8" class="qbox"/>
+  <text x="370" y="322" text-anchor="middle" class="qt">Always accessed by one known key?</text>
+  <text x="370" y="340" text-anchor="middle" class="qs">no secondary query shape worth optimizing</text>
+
+  <!-- Q3 yes -> Q4 -->
+  <path d="M 240 326 L 190 326 L 190 432" class="edge" marker-end="url(#ar)"/>
+  <text x="158" y="320" class="yes">yes</text>
+  <!-- Q3 no -> Q5 -->
+  <path d="M 500 332 L 771 332 L 771 432" class="edge" marker-end="url(#ar)"/>
+  <text x="630" y="324" class="no">no</text>
+
+  <!-- Q4 -->
+  <rect x="70" y="432" width="240" height="52" rx="8" class="qbox"/>
+  <text x="190" y="454" text-anchor="middle" class="qt">Value is a large opaque blob?</text>
+  <text x="190" y="472" text-anchor="middle" class="qs">files / media, &#8805; ~1 MB, HTTP range reads</text>
+
+  <!-- Q5 -->
+  <rect x="591" y="432" width="360" height="52" rx="8" class="qbox"/>
+  <text x="771" y="454" text-anchor="middle" class="qt">Dominant non-key query shape?</text>
+  <text x="771" y="472" text-anchor="middle" class="qs">match the shape, then pick the family</text>
+
+  <!-- Q4 fan -->
+  <path d="M 190 484 L 107 484 L 107 558" class="edge" marker-end="url(#ar)"/>
+  <text x="120" y="510" class="yes">yes</text>
+  <path d="M 190 484 L 273 484 L 273 558" class="edge" marker-end="url(#ar)"/>
+  <text x="248" y="510" class="no">no</text>
+
+  <!-- Q5 fan -->
+  <path d="M 771 484 L 439 484 L 439 558" class="edge" marker-end="url(#ar)"/>
+  <path d="M 771 484 L 605 484 L 605 558" class="edge" marker-end="url(#ar)"/>
+  <path d="M 771 484 L 771 558" class="edge" marker-end="url(#ar)"/>
+  <path d="M 771 484 L 937 484 L 937 558" class="edge" marker-end="url(#ar)"/>
+  <path d="M 771 484 L 1103 484 L 1103 558" class="edge" marker-end="url(#ar)"/>
+
+  <!-- leaves row -->
+  <rect x="32" y="558" width="150" height="96" rx="8" class="leaf" fill="#fce7f3" stroke="#be185d"/>
+  <text x="107" y="582" text-anchor="middle" class="leaft">Object / Blob</text>
+  <text x="107" y="601" text-anchor="middle" class="leafs">large opaque values,</text>
+  <text x="107" y="615" text-anchor="middle" class="leafs">cheap bulk capacity</text>
+  <text x="107" y="636" text-anchor="middle" class="leafp">S3 &#183; GCS &#183; Azure Blob</text>
+
+  <rect x="198" y="558" width="150" height="96" rx="8" class="leaf" fill="#dcfce7" stroke="#047857"/>
+  <text x="273" y="582" text-anchor="middle" class="leaft">Key-Value</text>
+  <text x="273" y="601" text-anchor="middle" class="leafs">get/put by key,</text>
+  <text x="273" y="615" text-anchor="middle" class="leafs">predictable latency</text>
+  <text x="273" y="636" text-anchor="middle" class="leafp">DynamoDB &#183; Redis &#183; Riak</text>
+
+  <rect x="364" y="558" width="150" height="96" rx="8" class="leaf" fill="#dbeafe" stroke="#1d4ed8"/>
+  <text x="439" y="582" text-anchor="middle" class="leaft">Document</text>
+  <text x="439" y="601" text-anchor="middle" class="leafs">nested, flexible-schema</text>
+  <text x="439" y="615" text-anchor="middle" class="leafs">record read whole by id</text>
+  <text x="439" y="636" text-anchor="middle" class="leafp">MongoDB &#183; Couchbase</text>
+
+  <rect x="530" y="558" width="150" height="96" rx="8" class="leaf" fill="#dbeafe" stroke="#1d4ed8"/>
+  <text x="605" y="582" text-anchor="middle" class="leaft">Wide-Column</text>
+  <text x="605" y="601" text-anchor="middle" class="leafs">huge scale, key +</text>
+  <text x="605" y="615" text-anchor="middle" class="leafs">clustered range, fixed Qs</text>
+  <text x="605" y="636" text-anchor="middle" class="leafp">Cassandra &#183; Bigtable</text>
+
+  <rect x="696" y="558" width="150" height="96" rx="8" class="leaf" fill="#fef3c7" stroke="#b45309"/>
+  <text x="771" y="582" text-anchor="middle" class="leaft">Search</text>
+  <text x="771" y="601" text-anchor="middle" class="leafs">full-text match,</text>
+  <text x="771" y="615" text-anchor="middle" class="leafs">relevance, facets</text>
+  <text x="771" y="636" text-anchor="middle" class="leafp">Elasticsearch &#183; Solr</text>
+
+  <rect x="862" y="558" width="150" height="96" rx="8" class="leaf" fill="#fef3c7" stroke="#b45309"/>
+  <text x="937" y="582" text-anchor="middle" class="leaft">Time-Series</text>
+  <text x="937" y="601" text-anchor="middle" class="leafs">append-only points</text>
+  <text x="937" y="615" text-anchor="middle" class="leafs">by (series, time)</text>
+  <text x="937" y="636" text-anchor="middle" class="leafp">Prometheus &#183; Timescale</text>
+
+  <rect x="1028" y="558" width="150" height="96" rx="8" class="leaf" fill="#fef3c7" stroke="#b45309"/>
+  <text x="1103" y="582" text-anchor="middle" class="leaft">Graph</text>
+  <text x="1103" y="601" text-anchor="middle" class="leafs">multi-hop, variable-</text>
+  <text x="1103" y="615" text-anchor="middle" class="leafs">depth traversal</text>
+  <text x="1103" y="636" text-anchor="middle" class="leafp">Neo4j &#183; Neptune</text>
+
+  <text x="600" y="694" text-anchor="middle" class="sub">Reads too hot for the chosen family? Add a cache layer in front &#8212; do not switch families.</text>
+  <text x="600" y="716" text-anchor="middle" class="sub">Most real systems land on several leaves at once. That is polyglot persistence, not indecision.</text>
+</svg>

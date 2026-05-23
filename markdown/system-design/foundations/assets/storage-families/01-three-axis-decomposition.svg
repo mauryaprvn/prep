@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 660" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub   { fill: #6b7280; font-size: 12px; }
+    .axis  { font-size: 13px; font-weight: 700; fill: #111827; }
+    .axnum { font-size: 11px; font-weight: 700; fill: #6b7280; }
+    .chip  { fill: #ffffff; stroke: #9ca3af; stroke-width: 1; }
+    .chipt { fill: #374151; font-size: 12px; }
+    .band1 { fill: #eff6ff; stroke: #bfdbfe; }
+    .band2 { fill: #fff7ed; stroke: #fed7aa; }
+    .band3 { fill: #f0fdf4; stroke: #bbf7d0; }
+    .ex    { fill: #f9fafb; stroke: #e5e7eb; }
+    .exname{ font-weight: 700; fill: #111827; font-size: 13px; }
+    .pick1 { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.5; }
+    .pick2 { fill: #ffedd5; stroke: #b45309; stroke-width: 1.5; }
+    .pick3 { fill: #dcfce7; stroke: #047857; stroke-width: 1.5; }
+    .pickt { font-size: 11px; font-weight: 600; fill: #111827; }
+  </style>
+
+  <text x="500" y="30" text-anchor="middle" class="title">A storage family = data model &#215; storage engine &#215; distribution</text>
+  <text x="500" y="50" text-anchor="middle" class="sub">Three orthogonal axes. Naming a product picks all three at once &#8212; and hides the reasoning the interviewer wants.</text>
+
+  <!-- Axis 1 -->
+  <rect x="40" y="74" width="920" height="86" rx="8" class="band1"/>
+  <text x="58" y="98" class="axnum">AXIS 1</text>
+  <text x="58" y="116" class="axis">Data model</text>
+  <text x="58" y="134" class="sub">how records are shaped &amp; queried</text>
+  <g transform="translate(210,90)">
+    <g><rect x="0"   y="14" width="92"  height="26" rx="13" class="chip"/><text x="46"  y="31" text-anchor="middle" class="chipt">Relational</text></g>
+    <g><rect x="100" y="14" width="86"  height="26" rx="13" class="chip"/><text x="143" y="31" text-anchor="middle" class="chipt">Key-Value</text></g>
+    <g><rect x="194" y="14" width="84"  height="26" rx="13" class="chip"/><text x="236" y="31" text-anchor="middle" class="chipt">Document</text></g>
+    <g><rect x="286" y="14" width="100" height="26" rx="13" class="chip"/><text x="336" y="31" text-anchor="middle" class="chipt">Wide-Column</text></g>
+    <g><rect x="394" y="14" width="84"  height="26" rx="13" class="chip"/><text x="436" y="31" text-anchor="middle" class="chipt">Columnar</text></g>
+    <g><rect x="486" y="14" width="62"  height="26" rx="13" class="chip"/><text x="517" y="31" text-anchor="middle" class="chipt">Graph</text></g>
+    <g><rect x="556" y="14" width="66"  height="26" rx="13" class="chip"/><text x="589" y="31" text-anchor="middle" class="chipt">Search</text></g>
+    <g><rect x="630" y="14" width="90"  height="26" rx="13" class="chip"/><text x="675" y="31" text-anchor="middle" class="chipt">Time-Series</text></g>
+  </g>
+
+  <!-- Axis 2 -->
+  <rect x="40" y="174" width="920" height="86" rx="8" class="band2"/>
+  <text x="58" y="198" class="axnum">AXIS 2</text>
+  <text x="58" y="216" class="axis">Storage engine</text>
+  <text x="58" y="234" class="sub">how bytes hit disk</text>
+  <g transform="translate(210,190)">
+    <g><rect x="0"   y="14" width="118" height="26" rx="13" class="chip"/><text x="59"  y="31" text-anchor="middle" class="chipt">B-Tree (page)</text></g>
+    <g><rect x="130" y="14" width="104" height="26" rx="13" class="chip"/><text x="182" y="31" text-anchor="middle" class="chipt">LSM (log)</text></g>
+    <g><rect x="246" y="14" width="100" height="26" rx="13" class="chip"/><text x="296" y="31" text-anchor="middle" class="chipt">In-Memory</text></g>
+    <g><rect x="358" y="14" width="118" height="26" rx="13" class="chip"/><text x="417" y="31" text-anchor="middle" class="chipt">Column-store</text></g>
+  </g>
+  <text x="700" y="221" class="sub">Cross-cutting: the same data model can ride any engine.</text>
+
+  <!-- Axis 3 -->
+  <rect x="40" y="274" width="920" height="86" rx="8" class="band3"/>
+  <text x="58" y="298" class="axnum">AXIS 3</text>
+  <text x="58" y="316" class="axis">Distribution</text>
+  <text x="58" y="334" class="sub">how it scales &amp; survives</text>
+  <g transform="translate(210,290)">
+    <g><rect x="0"   y="14" width="100" height="26" rx="13" class="chip"/><text x="50"  y="31" text-anchor="middle" class="chipt">Single-node</text></g>
+    <g><rect x="112" y="14" width="110" height="26" rx="13" class="chip"/><text x="167" y="31" text-anchor="middle" class="chipt">Single-leader</text></g>
+    <g><rect x="234" y="14" width="106" height="26" rx="13" class="chip"/><text x="287" y="31" text-anchor="middle" class="chipt">Multi-leader</text></g>
+    <g><rect x="352" y="14" width="92"  height="26" rx="13" class="chip"/><text x="398" y="31" text-anchor="middle" class="chipt">Leaderless</text></g>
+    <g><rect x="456" y="14" width="80"  height="26" rx="13" class="chip"/><text x="496" y="31" text-anchor="middle" class="chipt">Sharded</text></g>
+  </g>
+
+  <!-- Examples -->
+  <text x="40" y="404" class="axis">Three products, decomposed</text>
+  <g transform="translate(40,418)">
+    <rect x="0" y="0" width="920" height="58" rx="8" class="ex"/>
+    <text x="18" y="34" class="exname">PostgreSQL</text>
+    <rect x="170" y="16" width="120" height="26" rx="13" class="pick1"/><text x="230" y="33" text-anchor="middle" class="pickt">Relational</text>
+    <rect x="320" y="16" width="120" height="26" rx="13" class="pick2"/><text x="380" y="33" text-anchor="middle" class="pickt">B-Tree</text>
+    <rect x="470" y="16" width="140" height="26" rx="13" class="pick3"/><text x="540" y="33" text-anchor="middle" class="pickt">Single-leader</text>
+    <text x="640" y="33" class="sub">joins + ACID, scale-up first</text>
+  </g>
+  <g transform="translate(40,484)">
+    <rect x="0" y="0" width="920" height="58" rx="8" class="ex"/>
+    <text x="18" y="34" class="exname">Cassandra</text>
+    <rect x="170" y="16" width="120" height="26" rx="13" class="pick1"/><text x="230" y="33" text-anchor="middle" class="pickt">Wide-Column</text>
+    <rect x="320" y="16" width="120" height="26" rx="13" class="pick2"/><text x="380" y="33" text-anchor="middle" class="pickt">LSM</text>
+    <rect x="470" y="16" width="140" height="26" rx="13" class="pick3"/><text x="540" y="33" text-anchor="middle" class="pickt">Leaderless + Sharded</text>
+    <text x="640" y="33" class="sub">write-heavy, scale-out, AP</text>
+  </g>
+  <g transform="translate(40,550)">
+    <rect x="0" y="0" width="920" height="58" rx="8" class="ex"/>
+    <text x="18" y="34" class="exname">Snowflake</text>
+    <rect x="170" y="16" width="120" height="26" rx="13" class="pick1"/><text x="230" y="33" text-anchor="middle" class="pickt">Relational SQL</text>
+    <rect x="320" y="16" width="120" height="26" rx="13" class="pick2"/><text x="380" y="33" text-anchor="middle" class="pickt">Column-store</text>
+    <rect x="470" y="16" width="140" height="26" rx="13" class="pick3"/><text x="540" y="33" text-anchor="middle" class="pickt">Sharded (disaggregated)</text>
+    <text x="640" y="33" class="sub">analytical scans on object storage</text>
+  </g>
+
+  <text x="500" y="638" text-anchor="middle" class="sub">Same SQL surface (PostgreSQL vs Snowflake), opposite engines &#8212; the data model never told you the whole story.</text>
+</svg>

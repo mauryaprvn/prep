@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub   { fill: #6b7280; font-size: 12px; }
+    .tri   { fill: #f9fafb; stroke: #9ca3af; stroke-width: 2; }
+    .vtx   { font-size: 14px; font-weight: 700; fill: #111827; }
+    .vsub  { font-size: 11px; fill: #6b7280; }
+    .eng   { stroke-width: 2; }
+    .engt  { font-size: 13px; font-weight: 700; fill: #111827; }
+    .engs  { font-size: 10px; fill: #4b5563; }
+    .pay   { font-size: 11px; font-weight: 700; fill: #b91c1c; }
+  </style>
+
+  <text x="450" y="30" text-anchor="middle" class="title">The RUM conjecture &#8212; an engine optimizes two overheads, never all three</text>
+  <text x="450" y="50" text-anchor="middle" class="sub">Read, Update, Memory. Sit near an edge and you have paid the opposite vertex.</text>
+
+  <!-- triangle -->
+  <polygon points="450,100 160,480 740,480" class="tri"/>
+
+  <!-- vertices -->
+  <circle cx="450" cy="100" r="6" fill="#1d4ed8"/>
+  <text x="450" y="82" text-anchor="middle" class="vtx">Minimize READ overhead</text>
+  <text x="450" y="68" text-anchor="middle" class="vsub">few I/Os per lookup</text>
+
+  <circle cx="160" cy="480" r="6" fill="#b45309"/>
+  <text x="160" y="510" text-anchor="middle" class="vtx">Minimize UPDATE overhead</text>
+  <text x="160" y="526" text-anchor="middle" class="vsub">cheap, sequential writes</text>
+
+  <circle cx="740" cy="480" r="6" fill="#047857"/>
+  <text x="740" y="510" text-anchor="middle" class="vtx">Minimize MEMORY overhead</text>
+  <text x="740" y="526" text-anchor="middle" class="vsub">little space / RAM amplification</text>
+
+  <!-- B-Tree: read + memory edge (right edge) -->
+  <g transform="translate(595,290)">
+    <rect x="-78" y="-32" width="156" height="64" rx="10" class="eng" fill="#dbeafe" stroke="#1d4ed8"/>
+    <text x="0" y="-8" text-anchor="middle" class="engt">B-Tree</text>
+    <text x="0" y="9" text-anchor="middle" class="engs">fast reads, tight space</text>
+    <text x="0" y="24" text-anchor="middle" class="pay">pays: random-write cost</text>
+  </g>
+
+  <!-- LSM: update + memory edge (bottom edge) -->
+  <g transform="translate(450,480)">
+    <rect x="-80" y="-32" width="160" height="64" rx="10" class="eng" fill="#fef3c7" stroke="#b45309"/>
+    <text x="0" y="-8" text-anchor="middle" class="engt">LSM-Tree</text>
+    <text x="0" y="9" text-anchor="middle" class="engs">cheap writes, decent space</text>
+    <text x="0" y="24" text-anchor="middle" class="pay">pays: read amplification</text>
+  </g>
+
+  <!-- Hash / in-memory: read + update edge (left edge) -->
+  <g transform="translate(305,290)">
+    <rect x="-86" y="-32" width="172" height="64" rx="10" class="eng" fill="#dcfce7" stroke="#047857"/>
+    <text x="0" y="-8" text-anchor="middle" class="engt">Hash / in-memory index</text>
+    <text x="0" y="9" text-anchor="middle" class="engs">fast reads &amp; writes</text>
+    <text x="0" y="24" text-anchor="middle" class="pay">pays: RAM &#183; weak range scan</text>
+  </g>
+
+  <text x="450" y="575" text-anchor="middle" class="sub">This is the engine axis. It is orthogonal to the data model &#8212; which is why MySQL ships both an</text>
+  <text x="450" y="593" text-anchor="middle" class="sub">InnoDB (B-Tree) engine and a MyRocks (LSM) engine under identical SQL.</text>
+</svg>
