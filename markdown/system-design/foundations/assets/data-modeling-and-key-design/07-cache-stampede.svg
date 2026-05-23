@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .panel    { font-size: 14px; font-weight: 700; fill: #111827; }
+    .lbl      { font-size: 13px; font-weight: 700; fill: #111827; }
+    .desc     { font-size: 11px; fill: #374151; }
+    .crash    { font-size: 12px; font-weight: 700; fill: #b91c1c; }
+    .good     { font-size: 12px; font-weight: 700; fill: #047857; }
+    .frame    { fill: none; stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 3; }
+    .req      { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.5; }
+    .cache    { fill: #fde68a; stroke: #b45309; stroke-width: 2.5; }
+    .cache-x  { fill: #fee2e2; stroke: #b91c1c; stroke-width: 2.5; }
+    .db       { fill: #f3e8ff; stroke: #7c3aed; stroke-width: 2.5; }
+    .db-hot   { fill: #fecaca; stroke: #b91c1c; stroke-width: 3; }
+    .gate     { fill: #dcfce7; stroke: #047857; stroke-width: 2; }
+    .arr      { stroke: #1f2937; stroke-width: 1.5; fill: none; marker-end: url(#a); }
+    .arr-bad  { stroke: #b91c1c; stroke-width: 2; fill: none; marker-end: url(#abd); }
+    .arr-good { stroke: #047857; stroke-width: 2; fill: none; marker-end: url(#ag); }
+    .timetxt  { font-size: 11px; font-weight: 700; fill: #b91c1c; }
+  </style>
+  <defs>
+    <marker id="a"   viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
+    </marker>
+    <marker id="abd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#b91c1c"/>
+    </marker>
+    <marker id="ag"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#047857"/>
+    </marker>
+  </defs>
+
+  <text x="600" y="26" text-anchor="middle" class="title">Cache stampede &#8212; one expiry, ten thousand misses</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">A hot key expires at midnight. Three mitigations stack &#8212; use all of them.</text>
+
+  <!-- LEFT: the failure -->
+  <rect x="20" y="70" width="540" height="525" rx="10" class="frame"/>
+  <text x="290" y="92" text-anchor="middle" class="panel">The failure &#8212; naive TTL</text>
+
+  <!-- Hot key expires -->
+  <rect x="200" y="115" width="180" height="40" rx="6" class="cache-x"/>
+  <text x="290" y="138" text-anchor="middle" class="lbl">hot key expired</text>
+  <text x="290" y="170" text-anchor="middle" class="timetxt">t = 00:00:00.000 &#8226; TTL hit</text>
+
+  <!-- Concurrent requests piling up -->
+  <text x="290" y="200" text-anchor="middle" class="desc">10,000 concurrent requests miss simultaneously</text>
+
+  <rect x="40"  y="220" width="50" height="24" rx="3" class="req"/>
+  <text x="65"  y="237" text-anchor="middle" class="desc">req</text>
+  <rect x="100" y="220" width="50" height="24" rx="3" class="req"/>
+  <text x="125" y="237" text-anchor="middle" class="desc">req</text>
+  <rect x="160" y="220" width="50" height="24" rx="3" class="req"/>
+  <text x="185" y="237" text-anchor="middle" class="desc">req</text>
+  <rect x="220" y="220" width="50" height="24" rx="3" class="req"/>
+  <text x="245" y="237" text-anchor="middle" class="desc">req</text>
+  <rect x="280" y="220" width="50" height="24" rx="3" class="req"/>
+  <text x="305" y="237" text-anchor="middle" class="desc">req</text>
+  <rect x="340" y="220" width="50" height="24" rx="3" class="req"/>
+  <text x="365" y="237" text-anchor="middle" class="desc">req</text>
+  <rect x="400" y="220" width="50" height="24" rx="3" class="req"/>
+  <text x="425" y="237" text-anchor="middle" class="desc">req</text>
+  <rect x="460" y="220" width="80" height="24" rx="3" class="req"/>
+  <text x="500" y="237" text-anchor="middle" class="desc">&#8230; 10k of</text>
+
+  <!-- Arrows all pointing to DB -->
+  <path class="arr-bad" d="M65,247  L260,380"/>
+  <path class="arr-bad" d="M125,247 L270,380"/>
+  <path class="arr-bad" d="M185,247 L280,380"/>
+  <path class="arr-bad" d="M245,247 L290,380"/>
+  <path class="arr-bad" d="M305,247 L300,380"/>
+  <path class="arr-bad" d="M365,247 L310,380"/>
+  <path class="arr-bad" d="M425,247 L320,380"/>
+  <path class="arr-bad" d="M500,247 L330,380"/>
+
+  <!-- DB on fire -->
+  <rect x="200" y="385" width="180" height="80" rx="10" class="db-hot"/>
+  <text x="290" y="415" text-anchor="middle" class="lbl">Database</text>
+  <text x="290" y="438" text-anchor="middle" class="crash">all 10k recompute</text>
+  <text x="290" y="456" text-anchor="middle" class="crash">the same value</text>
+
+  <text x="290" y="500" text-anchor="middle" class="crash">DB CPU pegged &#8226; latency spikes &#8226; cascading failure</text>
+  <text x="290" y="525" text-anchor="middle" class="desc">The cache was supposed to protect the DB. Now it triggers an outage.</text>
+
+  <!-- RIGHT: the fix -->
+  <rect x="600" y="70" width="580" height="525" rx="10" class="frame"/>
+  <text x="890" y="92" text-anchor="middle" class="panel">The fix &#8212; three mitigations, layered</text>
+
+  <!-- Mitigation 1: Singleflight -->
+  <rect x="620" y="115" width="280" height="135" rx="8" fill="#ffffff" stroke="#047857" stroke-width="1.5"/>
+  <text x="760" y="138" text-anchor="middle" class="lbl">1. Singleflight (request coalescing)</text>
+  <text x="760" y="155" text-anchor="middle" class="desc">Only one rebuild per key is in flight.</text>
+
+  <rect x="640" y="170" width="40" height="24" rx="3" class="req"/>
+  <text x="660" y="187" text-anchor="middle" class="desc">req</text>
+  <rect x="685" y="170" width="40" height="24" rx="3" class="req"/>
+  <rect x="730" y="170" width="40" height="24" rx="3" class="req"/>
+  <rect x="775" y="170" width="40" height="24" rx="3" class="req"/>
+  <rect x="820" y="170" width="40" height="24" rx="3" class="req"/>
+
+  <rect x="685" y="210" width="150" height="28" rx="4" class="gate"/>
+  <text x="760" y="229" text-anchor="middle" class="good">gate &#8226; one fetch only</text>
+
+  <path class="arr-good" d="M660,194 L730,210"/>
+  <path class="arr-good" d="M705,194 L745,210"/>
+  <path class="arr-good" d="M750,194 L760,210"/>
+  <path class="arr-good" d="M795,194 L775,210"/>
+  <path class="arr-good" d="M840,194 L790,210"/>
+
+  <!-- Mitigation 2: Soft TTL + background refresh -->
+  <rect x="910" y="115" width="260" height="135" rx="8" fill="#ffffff" stroke="#b45309" stroke-width="1.5"/>
+  <text x="1040" y="138" text-anchor="middle" class="lbl">2. Soft TTL + bg refresh</text>
+  <text x="1040" y="155" text-anchor="middle" class="desc">Refresh proactively before hard expiry.</text>
+
+  <rect x="930" y="175" width="220" height="14" rx="3" fill="#fde68a"/>
+  <rect x="930" y="175" width="170" height="14" rx="3" fill="#dcfce7"/>
+  <text x="945" y="186" class="desc" fill="#065f46">soft TTL: still serving</text>
+  <text x="1115" y="186" text-anchor="end" class="desc" fill="#92400e">hard TTL</text>
+
+  <text x="1040" y="215" text-anchor="middle" class="desc">Background refresh runs during soft window</text>
+  <text x="1040" y="232" text-anchor="middle" class="desc">while the live cache is still answering.</text>
+
+  <!-- Mitigation 3: TTL jitter -->
+  <rect x="620" y="270" width="560" height="135" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="900" y="293" text-anchor="middle" class="lbl">3. TTL jitter</text>
+  <text x="900" y="310" text-anchor="middle" class="desc">Spread the expirations across a window so they don't all hit at once.</text>
+
+  <line x1="650" y1="345" x2="1150" y2="345" stroke="#9ca3af" stroke-width="1.5"/>
+  <text x="650" y="370" class="desc">00:00:00</text>
+  <text x="1150" y="370" text-anchor="end" class="desc">00:05:00</text>
+
+  <g fill="#1d4ed8">
+    <circle cx="670" cy="345" r="3"/>
+    <circle cx="695" cy="345" r="3"/>
+    <circle cx="735" cy="345" r="3"/>
+    <circle cx="770" cy="345" r="3"/>
+    <circle cx="810" cy="345" r="3"/>
+    <circle cx="850" cy="345" r="3"/>
+    <circle cx="880" cy="345" r="3"/>
+    <circle cx="920" cy="345" r="3"/>
+    <circle cx="955" cy="345" r="3"/>
+    <circle cx="990" cy="345" r="3"/>
+    <circle cx="1020" cy="345" r="3"/>
+    <circle cx="1055" cy="345" r="3"/>
+    <circle cx="1085" cy="345" r="3"/>
+    <circle cx="1120" cy="345" r="3"/>
+  </g>
+  <text x="900" y="390" text-anchor="middle" class="desc">Ten thousand expirations spread over five minutes = a non-event.</text>
+
+  <!-- Bonus: negative caching -->
+  <rect x="620" y="425" width="560" height="120" rx="8" fill="#ffffff" stroke="#6b7280" stroke-width="1.5"/>
+  <text x="900" y="448" text-anchor="middle" class="lbl">Bonus &#8226; negative caching</text>
+  <text x="900" y="466" text-anchor="middle" class="desc">Cache the not-found answer briefly so scrapers and broken clients</text>
+  <text x="900" y="482" text-anchor="middle" class="desc">don't make the cache a thin layer in front of a doomed database.</text>
+
+  <rect x="710" y="498" width="380" height="32" rx="4" fill="#f9fafb" stroke="#6b7280"/>
+  <text x="900" y="520" text-anchor="middle" class="desc" font-family="ui-monospace, monospace">neg:user:99999 &#8594; "not found" (TTL = 30 s)</text>
+
+  <!-- Final punchline -->
+  <text x="890" y="575" text-anchor="middle" class="good">Use all three together. Each one alone is not enough at scale.</text>
+</svg>
