@@ -310,3 +310,32 @@ Now match tactic to workload. Match wrong and you eat one of the failure modes a
 > The staff-level question is no longer *"which strategy is best?"* It is *"what is my workload's shape, and which forgetting mode can I tolerate?"*
 
 Pick the simplest tactic whose forgetting mode is acceptable. The next beat closes the doc by collapsing all five beats into a single checklist, and points at where this foundation hands off to the rest of the AI arc.
+
+## The Budget Is The Design
+
+Five beats. One frame. The whole thing collapses to a checklist you can carry into a design review.
+
+1. **Measure every slot.** Not *"the prompt is too long"* — break it into the six slots from beat 2 and put a token count on each. Most teams cannot recite their own numbers.
+2. **Fix the architect-controlled slots first.** Minify the system prompt. Lazy-load the tool surface through a cheap router. Reserve output budget per-route from real production p99s. The savings are permanent and the answer-quality regression is zero.
+3. **Match a session-slot eviction tactic to your workload shape, not to your taste.** Stateless one-shot? Truncate. Coherent task? Sliding window. Long narrative? Summarize, and eval for the summarizer's blind spots. Long-tail recall? Side store. Cross-session memory? Hierarchical, and accept the operational tax.
+4. **Treat cost and capacity as one number.** Every token in the prompt is a token unavailable to the reply, and the meter runs on both. There is no *"I'll fix the cost later, after I optimize for quality"* — the levers are the same lever, pulled in opposite directions.
+5. **Re-measure after every prompt change.** A 200-token addition to the system prompt at one million calls per day is six billion input tokens per month. Prompts drift. The audit is not a one-time event.
+
+That is the staff-level discipline. It does not require any AI-specific knowledge beyond what this list contains. It does require treating the context window with the same care you treat memory budgets in classical systems — which most teams do not, because the analog is invisible until the invoice arrives.
+
+The rest of the AI foundations arc builds on this one:
+
+| Next foundation                          | What it adds on top of this doc                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `AI-F2` — Embeddings & vector retrieval  | The side store the semantic-recall and hierarchical-memory tactics depend on.                    |
+| `AI-F3` — Tool surface                   | A deep dive on slot 2 — the slot that surprised us most. The router pattern formalized.          |
+| `AI-F4` — The agentic loop               | Where this whole pool gets re-paid *per iteration.* The math here multiplies, fast.              |
+| `AI-F5` — Evals                          | The only way to know if your summarizer or your recall quietly dropped a fact that mattered.     |
+| `AI-F7` — Prompt & response caching      | The discount on the static slots you decided to keep. Where prefix-exact and TTL gotchas live.   |
+| `AI-F9` — Cost & latency budgets         | Capacity planning over this resource — model routing, batching, per-tenant budgets.              |
+
+Every doc in that table will open by referencing this one. They will assume the reader knows what a slot is, what the two meters cost, and why *"the framework will handle it"* is not an answer.
+
+The immediate next read is `AI-F2`. It picks up the side store the eviction tactics in beat 5 quietly depended on, and gives it the same first-principles treatment we just gave the buffer.
+
+> You came into this doc assuming the LLM was the system. Leave it knowing the *buffer* is the system, and you are the OS.
