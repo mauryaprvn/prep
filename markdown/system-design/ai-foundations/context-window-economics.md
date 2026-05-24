@@ -157,3 +157,71 @@ That is the deepest break from RAM in this whole document. RAM does not care wha
 > The staff-level question is not *"can I afford this call?"* It is *"which slot do I shrink next, and what does the answer get worse at when I do?"*
 
 That question is what the next beat is built around.
+
+## Fix What You Own Before You Fight What You Don't
+
+The previous beat split the six slots into two camps without naming them. Name them now: **architect-controlled** (slots 1, 2, 6) and **session-driven** (slots 3, 4, 5).
+
+The architect-controlled slots have two properties the session-driven slots do not. First, *no answer-quality regression* when you shrink them — a leaner system prompt or a smaller tool surface only hurts if you remove something the model actually needed, and the user never notices the slot got smaller. Shrinking conversation history, by contrast, can directly make the model forget the user's name. Second, *permanent payoff* — a fix here saves tokens on every call you will ever serve from that point forward. A fix to history saves tokens only on *this* session.
+
+Architect-controlled slots are therefore where you start. *Always.* Before any eviction strategy, before any summarization, before any caching trick — fix the static slots first, because the math is one-sided.
+
+Three disciplines, in order of leverage.
+
+**1. System prompt minification.** Most production system prompts are full of bytes that earn nothing. Three patterns recur. *Restating model defaults* — "Be helpful. Be honest. Refuse harmful requests." — the model has been trained for this; you are paying to remind it of its own personality. *Stale few-shots* — five three-paragraph examples that worked great for the prototype and were never re-evaluated against the current model, which is two generations newer and no longer needs them. *Instructions that belong in tool descriptions* — telling the model *how* to call the lookup tool, in the system prompt, when the tool's own JSON schema is where the model actually looks during a tool call. A typical refactor:
+
+```text
+   before:  4,000 tokens
+   after:   1,400 tokens   (delete model-default reminders, drop stale few-shots,
+                            move tool how-tos into the tool descriptions)
+   savings: 2,600 tokens × every call, forever
+```
+
+The discipline: every line in the system prompt earns its keep by being something the model *demonstrably gets wrong without it.* If no one on the team can produce the failing example, the line goes.
+
+**2. Lazy tool surfaces.** Shipping thirty tool specs on every call when the model uses two of them is the most expensive habit in modern LLM apps. The fix is a **router**: a small upstream call — often to a cheaper model (Haiku-class) or a fine-tuned classifier — that decides which subset of tools the main call actually needs, and only ships those specs.
+
+```text
+                    ┌─ user turn ─┐
+                    │             │
+                    ▼             │
+              ┌──────────┐        │   ┌─────────────────────────┐
+              │  router  │ ───────▶  │   main LLM call          │
+              │  (cheap) │  picks    │   ships only the         │
+              └──────────┘  3 of 30  │   3 relevant tool specs  │
+                                     └─────────────────────────┘
+```
+
+A typical refactor:
+
+```text
+   before:  9,000 tokens of tool specs on every expensive call
+   after:   1,200 tokens (3 picked specs) + ~150 tokens of router prompt on a cheap call
+   savings: ~7,650 tokens per call on the expensive tier
+```
+
+The two-stage cost is almost always net-positive: the router is small, runs on a cheap tier, and prevents the expensive tier from re-reading a tool catalog it does not need. There is a *latency* cost — one extra round trip — that you accept consciously, or hide behind tool-spec caching on the main call (see `AI-F7`).
+
+**3. Defensive output budgeting.** The reserved-output slot is the one engineers either ignore or over-provision. Both fail. Ignoring means a long enough input silently truncates the reply mid-token in production. Over-provisioning — reserving 8,000 tokens "just in case" on routes that reply with 200 — costs nothing on the bill (the meter runs on actual output) but costs *headroom*: every reserved token is a token unavailable to the prompt. The correct discipline is **per-route reservation**, calibrated from real output distributions in your traces, not vibes.
+
+```text
+   bad:   reserve 8,000 on every route       → cap your prompt at 192k on a 200k model
+   good:  reserve p99(observed_output) × 1.2 → tight headroom per route
+```
+
+A "classify this ticket" route reserves 50. A "draft a customer reply" route reserves 800. A "produce a structured extraction" route reserves whatever the schema demands plus a safety margin. Three numbers, three routes — measured, not guessed.
+
+Run the three disciplines on the support-chatbot from the previous beats and the architect-controlled budget collapses:
+
+| Slot                              | Before | After | Per-call savings |
+| --------------------------------- | -----: | ----: | ---------------: |
+| 1. System prompt                  |  4,000 | 1,400 |            2,600 |
+| 2. Tool specs                     |  9,000 | 1,200 |            7,800 |
+| 6. Output reservation             |  4,000 |   800 |       (headroom) |
+| **Architect-controlled subtotal** | 17,000 | 3,400 |       **10,400** |
+
+At one million calls per day on the Sonnet tier, that is **$31,200 per day** in input cost saved — every day, indefinitely, with no change to answer quality and no risk to user experience. The numbers are five times bigger on an Opus-class tier and scale linearly with call volume. Most teams have never run this audit, which is why the savings are sitting on the floor.
+
+> Before you architect a summarization pipeline or a vector-recall layer, run the audit on slots 1, 2, and 6. The payoff is permanent, the regression risk is zero, and most teams have never done it.
+
+The next beat is where it gets harder: the session-driven slots, where every eviction tactic is *also* an answer-quality tradeoff, and the engineer's job stops being "delete the obvious waste" and starts being "decide what the model is allowed to forget."
