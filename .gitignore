@@ -4,6 +4,7 @@
 *.temp
 *.log
 .texlive-cache/
+.superpowers/
 pdf/**/*.pdf
 cheatsheets/**/*.pdf
 rate-limiter-lld-sample.pdf
