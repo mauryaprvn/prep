@@ -90,3 +90,70 @@ First: the user's actual question is *0.1%* of the buffer. Everything else is sc
 > The slots you control statically dwarf the slot the user drives. That is the working set.
 
 That is what you are the page replacement algorithm *over*. Not "the user's question." The whole stack underneath it.
+
+## Two Meters Drinking From One Pool
+
+Every LLM call is metered twice.
+
+You pay for the tokens you put *into* the window — the system prompt, the tool specs, the RAG chunks, the history, the user turn. You pay separately for the tokens the model *writes out* — its reply, the JSON it emits for a tool call, the chain of thought it produces if thinking is enabled. Two distinct lines on the invoice. The *same* fixed window.
+
+```text
+                              ┌─────────── one fixed pool ───────────┐
+        $ per million in   →  │  system │ tools │ rag │ history │ ↘  │
+                              │                                   ↘  │  ← model writes here
+        $ per million out  ←  │                                    ↘ │
+                              └──────────────────────────────────────┘
+                               ▲                                    ▲
+                       meter 1: input                       meter 2: output
+```
+
+Two things in this picture are not classical.
+
+First, the meters run at *different rates*. Output is structurally more expensive than input — across providers, across model tiers, across years, the ratio holds: roughly **four to five times more per token to write than to read.** Today's frontier pricing makes the asymmetry concrete:
+
+| Tier (today)                  | Input ($/M tok) | Output ($/M tok) | Ratio |
+| ----------------------------- | --------------: | ---------------: | ----: |
+| Frontier large (Opus-class)   |          ~15.00 |           ~75.00 |    5× |
+| Workhorse mid (Sonnet-class)  |           ~3.00 |           ~15.00 |    5× |
+| Cheap small (Haiku-class)     |           ~0.80 |            ~4.00 |    5× |
+| Self-host open-weight ~70B    |           ~0.20 |            ~0.60 |    3× |
+
+Specific numbers drift quarter to quarter; the *ratio* is durable. Plan for it.
+
+Second, both meters draw from the same physically shared buffer. Input bytes and output bytes do not have separate capacity budgets. They have the *same* budget. Whatever input does not consume, output may — and not a token more.
+
+In classical systems, **cost and capacity are different levers.** A bigger Postgres instance gives you more RAM (capacity) and a bigger bill (cost), but you can pull each independently — you can buy RAM you don't use, or use the RAM you have without buying more. In the context window, capacity *is* cost. Every token you allocate is a token you are billed for. There is no idle headroom you can leave on the table to save money for later, because there is no "later" — the buffer is allocated and billed *per call*, then destroyed.
+
+Apply both facts to the support-chatbot call from the previous beat. Input across slots 1–5 totals 31,120 tokens. Say the model writes a 2,000-token reply on the Sonnet tier:
+
+```text
+   input:   31,120 × $3.00  / 1,000,000  =  $0.0934
+   output:   2,000 × $15.00 / 1,000,000  =  $0.0300
+   ──────────────────────────────────────────────────
+   total per call                          =  $0.1234
+```
+
+The reply is *6% of the tokens* and *24% of the cost.* That is the asymmetry, on one page.
+
+Now re-read the previous beat's table *as a budget,* with each slot's share of the bill instead of its share of the window:
+
+| Slot                          | Tokens | Cost share | Notes                                  |
+| ----------------------------- | -----: | ---------: | -------------------------------------- |
+| 1. System prompt              |  4,000 |       9.7% | Architect-controlled. Same every call. |
+| 2. Tool specs                 |  9,000 |      21.9% | Architect-controlled. Same every call. |
+| 3. RAG chunks                 |  6,000 |      14.6% | Retrieval policy.                      |
+| 4. Conversation history       | 12,000 |      29.2% | Grows linearly with turns.             |
+| 5. User turn                  |    120 |       0.3% | The thing everyone tunes.              |
+| 6. Output (actual written)    |  2,000 |      24.3% | Priced 5× input rate.                  |
+
+The architect-controlled slots (1, 2) eat ~32% of every bill before the user has typed anything. The history (4) eats another ~29% and grows linearly. The reply (6) eats ~24% on a *short* reply and grows fast if the model gets chatty. The user's question (5) is a rounding error.
+
+There is a second-order consequence the previous beat foreshadowed. The reservation in slot 6 is not just bytes saved from the budget — it is *bytes that compete with the prompt for room.* Inflate the system prompt and you do not merely pay more; you push the ceiling down on how long the model is allowed to reply on this same call. Beyond a certain prompt size the model is silently *forced* to be terse, or to truncate, or to refuse complex outputs that don't fit.
+
+> Every token you spend on the prompt is a token the model cannot spend on the reply. Cost and capacity are the same lever, pulled in opposite directions.
+
+That is the deepest break from RAM in this whole document. RAM does not care what you write in it. The context window cares about the shape of *both ends at once.*
+
+> The staff-level question is not *"can I afford this call?"* It is *"which slot do I shrink next, and what does the answer get worse at when I do?"*
+
+That question is what the next beat is built around.
