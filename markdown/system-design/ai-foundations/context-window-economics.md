@@ -225,3 +225,88 @@ At one million calls per day on the Sonnet tier, that is **$31,200 per day** in 
 > Before you architect a summarization pipeline or a vector-recall layer, run the audit on slots 1, 2, and 6. The payoff is permanent, the regression risk is zero, and most teams have never done it.
 
 The next beat is where it gets harder: the session-driven slots, where every eviction tactic is *also* an answer-quality tradeoff, and the engineer's job stops being "delete the obvious waste" and starts being "decide what the model is allowed to forget."
+
+## Deciding What The Model Is Allowed To Forget
+
+Now the hard part.
+
+The static slots had one-sided math: shrink them, save money, no regression. The session-driven slots do not. Every byte you remove from the conversation history is a byte the model can no longer reference, and the failure mode is not *"the call got cheaper."* It is: *"the model confidently answered using a stale version of the user's account, because the turn where the user said 'no, the* other *account' fell out of the window three turns ago."*
+
+So this beat is not a list of tactics ranked by cheapness. It is a list ranked by *which class of information each one preserves.* Pick the one whose preservation guarantee matches your workload. Pick wrong and you will not learn until production.
+
+Five tactics, in order of increasing sophistication and operational surface.
+
+**1. Hard truncation.** When the buffer approaches its limit, drop the oldest tokens until you have room. Simple, cheap, and almost always wrong for stateful conversations. The model loses *the entire prefix* — including slot 1 if you're not careful — and has no memory that anything was lost. *Failure mode:* the user opens with *"I want to cancel my Pro subscription, my account is X"* on turn 1. By turn 30, that turn is truncated. The model says: *"Sure! What's the account number?"* — a question the user has already answered. Acceptable only for *stateless, single-turn* workloads where the next call does not depend on the previous one (one-shot translation, classification, extraction).
+
+**2. Sliding window with anchor.** Always keep slot 1. Always keep the last N turns. Drop everything in the middle. The default in most chat frameworks because it is conservative without being trivial — the system prompt is never lost, and the model has full fidelity on what *just* happened.
+
+```text
+   buffer:  [ system │ turn-N-9 │ turn-N-8 │ ... │ turn-N-1 │ turn-N ]
+                     └────────── always the most recent N ─────────┘
+   dropped: turns 1..N-10            ← invisible to the model
+```
+
+*Failure mode:* anything the user said in the middle is gone. A 50-turn support session where the critical detail was on turn 7 looks identical to one where turn 7 never happened.
+
+**3. Rolling summarization.** When the history grows past a threshold, send it to the *model itself* (often a cheaper tier) with the prompt: *"Summarize the conversation so far, preserving any facts the user stated about themselves or their intent."* Replace the dropped history with the summary on the next call. You now carry a compressed representation of the past instead of the verbatim past.
+
+```text
+   turn 30:  [ system │ ← summary of turns 1..20 → │  turns 21..30  ]
+                       │←       ~800 tokens      →│ │←  verbatim  →│
+```
+
+Works dramatically better than truncation for long stateful conversations. But it has a quiet and devastating *failure mode:* **the summarizer decides what is important.** If the model summarizing turns 1–20 does not think the user's mention of being a Type 1 diabetic on turn 4 is relevant to a refund conversation, it drops it. Three turns later when the user asks about insulin pump returns, the model has no idea. You will not catch this in evals unless your evals specifically test for *long-tail facts buried in early turns* — and most evals do not.
+
+**4. Semantic recall from a side store.** Stop carrying history in the window at all. Write each turn to a vector store as it happens. On every new call, embed the *current user turn,* retrieve the top-k most semantically similar past turns from this session (or across sessions), and inject only those into slot 3 of the next call.
+
+```text
+                   ┌──────────────────────────┐
+    each turn ───▶ │  per-session vector DB   │
+                   └────────────┬─────────────┘
+                                │  query: embed(current turn)
+                                ▼
+                        top-k relevant past turns
+                                │
+                                ▼
+                     injected into slot 3 of next call
+```
+
+Solves the "long-tail fact buried in turn 4" problem — *if* the user's new turn is semantically close to turn 4. *Failure mode:* recall quality is now your problem. If the user says *"what about the pump?"* and your embedding model does not know "pump" is semantically close to "diabetic" from turn 4, the relevant turn is not retrieved, and the model is back to amnesia. You have also pushed the problem one layer down — you now own the vector store, the embedding model drift, and stale-turn eviction *there.* (This is exactly the surface `AI-F2` is about.)
+
+**5. Hierarchical memory.** Combine 2 and 4 with explicit promotion and demotion rules. Recent turns live verbatim in the window (sliding window — the *short-term* memory). When they age out, they are summarized and either written to a per-session vector store (the *long-term* memory) or discarded by rule. On each new call, the packer composes: system prompt + summary of mid-history + last N turns verbatim + top-k recalled long-term turns relevant to the current turn.
+
+```text
+    ┌────────────────── one packed buffer ─────────────────────┐
+    │ sys │ tools │ recalled-LTM │ summary │ last-N │ user │ ✎ │
+    └──────────────────────────────────────────────────────────┘
+              ▲           ▲          ▲          ▲
+              │           │          │          │
+           static    long-term    mid-history  short-term
+                     recall       summary      verbatim window
+```
+
+This is what the "memory" features in production assistants actually do under the hood. It is also where the engineering surface explodes: you now own promotion policies, demotion policies, store eviction, embedding refresh, recall evaluation, *and* the per-call packing logic. No library gets this right for you — the rules are workload-specific.
+
+Lay the five side by side along the dimensions that matter:
+
+| Tactic                  | Tokens saved | Preserves verbatim         | Can lose                                   | Operational surface          |
+| ----------------------- | -----------: | -------------------------- | ------------------------------------------ | ---------------------------- |
+| Hard truncation         |         high | Most-recent turns          | Everything older                           | Trivial                      |
+| Sliding window + anchor |         high | System + recent N          | All middle turns                           | Trivial                      |
+| Rolling summarization   |         high | Recent N + compressed past | Whatever the summarizer omitted            | + one extra model call       |
+| Semantic recall         |    very high | Only retrieved past turns  | Anything semantically distant from "now"   | + vector store, embedder     |
+| Hierarchical memory     |    very high | Recent + summary + recall  | The interaction of all three failure modes | Significant                  |
+
+Now match tactic to workload. Match wrong and you eat one of the failure modes above; match right and per-call cost stays bounded as conversation length grows.
+
+| Workload shape                                          | Use                          | Why                                                                          |
+| ------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------- |
+| One-shot, stateless (classify, translate, extract)      | Hard truncation (or nothing) | No history to preserve.                                                      |
+| Short coherent task (5–10 turns, single intent)         | Sliding window + anchor      | Recency is enough; middle has nothing the recent turns don't cover.          |
+| Long narrative (30+ turns, single session)              | Rolling summarization        | Linear cost in turns. Accept the summarizer's blind spots and eval for them. |
+| Long-tail factual recall within a session               | Semantic recall              | "User mentioned X on turn 4" is exactly the case verbatim history fails at.  |
+| Cross-session personal memory (remember me next week)   | Hierarchical memory          | Nothing else gives both persistence and bounded per-call cost.               |
+
+> The staff-level question is no longer *"which strategy is best?"* It is *"what is my workload's shape, and which forgetting mode can I tolerate?"*
+
+Pick the simplest tactic whose forgetting mode is acceptable. The next beat closes the doc by collapsing all five beats into a single checklist, and points at where this foundation hands off to the rest of the AI arc.
