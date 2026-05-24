@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 720" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <style>
+      .title { fill: #0f172a; font-size: 20px; font-weight: 800; }
+      .subtitle { fill: #475569; font-size: 13px; }
+      .panel { fill: #0f172a; font-size: 16px; font-weight: 800; }
+      .lane { fill: #0f172a; font-size: 12px; font-weight: 700; }
+      .note { fill: #475569; font-size: 11px; }
+      .small { fill: #475569; font-size: 10px; }
+      .ok { fill: #15803d; font-size: 11px; font-weight: 700; }
+      .bad { fill: #b91c1c; font-size: 11px; font-weight: 700; }
+    </style>
+  </defs>
+  <rect width="1100" height="720" rx="16" fill="#f8fafc"/>
+  <text x="550" y="34" text-anchor="middle" class="title">Head-Of-Line Blocking Moves Down The Stack With Each HTTP Version</text>
+  <text x="550" y="56" text-anchor="middle" class="subtitle">HTTP/1.1 blocks at the HTTP layer · HTTP/2 blocks at the TCP layer · HTTP/3 isolates per stream over UDP.</text>
+
+  <!-- HTTP/1.1 -->
+  <rect x="30" y="80" width="1040" height="180" rx="12" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="50" y="108" class="panel">HTTP/1.1 — one request at a time per connection</text>
+  <text x="50" y="128" class="note">Pipelining is theoretically allowed; responses must come back in order; in practice browsers gave up and opened 6 parallel TCP connections.</text>
+
+  <text x="60" y="156" class="lane">Conn A</text>
+  <rect x="120" y="142" width="180" height="22" rx="4" fill="#fdba74"/>
+  <text x="210" y="158" text-anchor="middle" class="note">REQ1 / RESP1 (large)</text>
+  <rect x="310" y="142" width="120" height="22" rx="4" fill="#fdba74"/>
+  <text x="370" y="158" text-anchor="middle" class="note">REQ2 / RESP2</text>
+  <rect x="440" y="142" width="100" height="22" rx="4" fill="#fdba74"/>
+  <text x="490" y="158" text-anchor="middle" class="note">REQ3</text>
+  <text x="560" y="158" class="bad">→ REQ3 waits for REQ1, REQ2 to drain</text>
+
+  <text x="60" y="200" class="lane">6 conns</text>
+  <text x="120" y="200" class="note">browsers parallelize by opening 6 TCP connections per origin — costs 6 handshakes</text>
+  <text x="60" y="232" class="lane">summary</text>
+  <text x="120" y="232" class="bad">HOL blocking at the HTTP layer</text>
+  <text x="320" y="232" class="note">workaround: more connections, sprite sheets, domain sharding</text>
+
+  <!-- HTTP/2 -->
+  <rect x="30" y="280" width="1040" height="200" rx="12" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="50" y="308" class="panel">HTTP/2 — multiplexed streams on one TCP connection</text>
+  <text x="50" y="328" class="note">Frames from different streams interleave on the wire. Header compression (HPACK) + per-stream flow control.</text>
+
+  <text x="60" y="358" class="lane">Conn A</text>
+  <g>
+    <rect x="120" y="346" width="40" height="22" rx="3" fill="#3b82f6"/>
+    <rect x="160" y="346" width="40" height="22" rx="3" fill="#22c55e"/>
+    <rect x="200" y="346" width="40" height="22" rx="3" fill="#a855f7"/>
+    <rect x="240" y="346" width="40" height="22" rx="3" fill="#3b82f6"/>
+    <rect x="280" y="346" width="40" height="22" rx="3" fill="#22c55e"/>
+    <rect x="320" y="346" width="40" height="22" rx="3" fill="#a855f7"/>
+    <rect x="360" y="346" width="40" height="22" rx="3" fill="#3b82f6"/>
+    <rect x="400" y="346" width="40" height="22" rx="3" fill="#a855f7"/>
+    <rect x="440" y="346" width="40" height="22" rx="3" fill="#22c55e"/>
+  </g>
+  <text x="500" y="362" class="note">frames from streams 1 (blue), 3 (green), 5 (purple) interleaved</text>
+
+  <text x="60" y="398" class="lane">Loss</text>
+  <rect x="120" y="386" width="360" height="22" rx="3" fill="#fecaca" stroke="#fca5a5"/>
+  <text x="300" y="402" text-anchor="middle" class="bad">one TCP segment lost → ALL streams wait for retransmit + reorder</text>
+
+  <text x="60" y="438" class="lane">summary</text>
+  <text x="120" y="438" class="bad">HOL blocking pushed down to TCP layer</text>
+  <text x="380" y="438" class="ok">huge win on clean wires (datacenter, fiber, wired browsers)</text>
+  <text x="120" y="458" class="note">flow control window per stream + per connection — sender must respect receiver's WINDOW_UPDATE</text>
+
+  <!-- HTTP/3 -->
+  <rect x="30" y="500" width="1040" height="200" rx="12" fill="#ecfdf5" stroke="#6ee7b7"/>
+  <text x="50" y="528" class="panel">HTTP/3 / QUIC — streams over UDP, each with its own sequence space</text>
+  <text x="50" y="548" class="note">A drop on one QUIC stream does not stall the others. TLS 1.3 is folded into the transport. Connection ID lets you migrate IPs.</text>
+
+  <text x="60" y="578" class="lane">Conn A</text>
+  <rect x="120" y="566" width="320" height="22" rx="3" fill="#22c55e"/>
+  <text x="280" y="582" text-anchor="middle" class="ok">stream 1 progressing</text>
+  <rect x="450" y="566" width="120" height="22" rx="3" fill="#fecaca" stroke="#fca5a5"/>
+  <text x="510" y="582" text-anchor="middle" class="bad">stream 3 stalled (loss on its segment only)</text>
+  <rect x="580" y="566" width="220" height="22" rx="3" fill="#3b82f6"/>
+  <text x="690" y="582" text-anchor="middle" class="note" fill="#fff">stream 5 progressing</text>
+
+  <text x="60" y="618" class="lane">Migrate</text>
+  <text x="120" y="618" class="note">Wi-Fi → LTE: source IP changes; QUIC connection ID stays; connection survives.</text>
+  <text x="60" y="638" class="lane">Setup</text>
+  <text x="120" y="638" class="ok">1 RTT handshake (0 RTT on resumption) — TLS is folded in</text>
+
+  <text x="60" y="676" class="lane">summary</text>
+  <text x="120" y="676" class="ok">no transport-level HOL · seamless network changes · mandatory encryption</text>
+  <text x="120" y="694" class="note">trade-off: user-space implementation → more CPU than kernel TCP; deploy at the edge first</text>
+</svg>

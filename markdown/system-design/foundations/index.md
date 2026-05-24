@@ -6,10 +6,10 @@ Foundation notes are created one node at a time. Existing notes are linked besid
 
 - [F1] Data contracts - [Data Modeling and Key Design](data-modeling-and-key-design.md), [Normalization And Denormalization](normalization-and-denormalization.md), [Designing A New REST Service](api-service-design-tutorial.md)
 - [F2] Key and index design - depends: F1 - [Index Design](index-design.md), [Data Modeling and Key Design](data-modeling-and-key-design.md), [Normalization And Denormalization](normalization-and-denormalization.md)
-- [F3] Storage families - depends: F1 - [Database Storage Engines](database-storage-engines.md), [Redis As A Distributed System HLD](redis-distributed-systems-hld.md)
+- [F3] Storage families - depends: F1 - [Storage Families](storage-families.md), [Database Storage Engines](database-storage-engines.md), [Redis As A Distributed System HLD](redis-distributed-systems-hld.md)
 - [F4] Networking and connection patterns - [Single-Threaded Servers](single-threaded-servers-staff-interview.md), [Public-Key Cryptography, API Keys, Sessions, JWTs, And SSO](public-key-cryptography-api-keys-session-auth.md)
 - [F5] Storage internals - depends: F2, F3 - [Database Storage Engines](database-storage-engines.md)
-- [F6] Replication and partitioning - depends: F2, F3 - [Redis As A Distributed System HLD](redis-distributed-systems-hld.md), [Multi-Region Design and Disaster Recovery](multi-region-and-disaster-recovery.md)
+- [F6] Replication and partitioning - depends: F2, F3 - [Replication From First Principles](replication-from-first-principles.md), [Redis As A Distributed System HLD](redis-distributed-systems-hld.md), [Multi-Region Design and Disaster Recovery](multi-region-and-disaster-recovery.md)
 - [F7] Consistency and transactions - depends: F6 - [Multi-Region Design and Disaster Recovery](multi-region-and-disaster-recovery.md)
 - [F8] Caching and CDNs - depends: F1, F3 - [Caching and Read Scaling](caching-and-read-scaling-hld.md)
 - [F9] Messaging and streams - depends: F1
@@ -18,7 +18,7 @@ Foundation notes are created one node at a time. Existing notes are linked besid
 ## Specialized Foundations
 
 - [F11] Bloom / HLL / Count-Min - depends: F1
-- [F12] Inverted index and trie - depends: F1, F2
+- [F12] Inverted index and trie - depends: F1, F2 - [Inverted Index Staff Interview Prep](inverted-index-staff-interview-prep.md)
 - [F13] Geohash / quadtree / S2 / H3 - depends: F2
 - [F14] CRDT / OT - depends: F7, F9
 - [F15] Merkle tree - depends: F6

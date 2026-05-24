@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 380" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12">
+  <defs>
+    <marker id="arr5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2d3436"/>
+    </marker>
+  </defs>
+  <rect width="820" height="380" fill="#fafafa"/>
+  <text x="410" y="22" text-anchor="middle" font-weight="700" font-size="15">The GC-pause zombie: how a "live" lease holder lies to itself</text>
+
+  <!-- Time axis -->
+  <line x1="60" y1="340" x2="780" y2="340" stroke="#2d3436" stroke-width="2" marker-end="url(#arr5)"/>
+
+  <g stroke="#888">
+    <line x1="120" y1="335" x2="120" y2="345"/>
+    <line x1="260" y1="335" x2="260" y2="345"/>
+    <line x1="400" y1="335" x2="400" y2="345"/>
+    <line x1="540" y1="335" x2="540" y2="345"/>
+    <line x1="680" y1="335" x2="680" y2="345"/>
+  </g>
+  <g text-anchor="middle" fill="#555">
+    <text x="120" y="358">t=0</text>
+    <text x="260" y="358">t=5s</text>
+    <text x="400" y="358">t=10s</text>
+    <text x="540" y="358">t=15s</text>
+    <text x="680" y="358">t=20s</text>
+  </g>
+
+  <!-- Lock server lane -->
+  <text x="40" y="80" font-weight="700">Lock server</text>
+  <rect x="120" y="60" width="280" height="30" fill="#e8f4fd" stroke="#2c7be5"/>
+  <text x="260" y="80" text-anchor="middle" fill="#2c7be5">lease(N1) valid until t=10s</text>
+  <rect x="400" y="60" width="280" height="30" fill="#fdecea" stroke="#c0392b"/>
+  <text x="540" y="80" text-anchor="middle" fill="#c0392b">lease(N2) valid until t=20s</text>
+
+  <!-- Node N1 lane -->
+  <text x="40" y="160" font-weight="700">Node N1</text>
+  <rect x="120" y="135" width="160" height="30" fill="#dff7ee" stroke="#16a085"/>
+  <text x="200" y="155" text-anchor="middle" fill="#16a085">running, "I own the lease"</text>
+
+  <rect x="280" y="135" width="200" height="30" fill="#fff7e6" stroke="#e67e22"/>
+  <text x="380" y="155" text-anchor="middle" fill="#a05a00">STOP-THE-WORLD GC (15 seconds)</text>
+
+  <rect x="480" y="135" width="180" height="30" fill="#dff7ee" stroke="#16a085"/>
+  <text x="570" y="155" text-anchor="middle" fill="#16a085">wakes up, still thinks it owns lease</text>
+
+  <!-- N1 issues write after waking -->
+  <path d="M620,165 L620,235" stroke="#c0392b" stroke-width="2" marker-end="url(#arr5)"/>
+  <text x="630" y="200" fill="#c0392b" font-weight="700">writes to storage</text>
+  <text x="630" y="216" fill="#c0392b">"I still hold the lease"</text>
+
+  <!-- Storage lane -->
+  <text x="40" y="270" font-weight="700">Storage</text>
+  <rect x="120" y="245" width="540" height="30" fill="#fff" stroke="#888"/>
+  <text x="390" y="265" text-anchor="middle">accepts writes from whoever shows up</text>
+
+  <!-- Annotation -->
+  <rect x="60" y="290" width="720" height="34" rx="6" fill="#fff3cd" stroke="#e67e22"/>
+  <text x="420" y="312" text-anchor="middle" fill="#a05a00" font-weight="700">Zombie write: N1's lease has expired, N2 is the real holder, but storage cannot tell — it just sees bytes.</text>
+</svg>

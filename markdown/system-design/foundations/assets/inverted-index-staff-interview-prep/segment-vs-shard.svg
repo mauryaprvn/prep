@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="560" viewBox="0 0 1120 560" role="img" aria-labelledby="title desc">
+  <title id="title">Segment versus shard</title>
+  <desc id="desc">A shard is a distributed ownership boundary. Each shard contains many immutable segments. Replicas copy the shard for read scale and availability.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .shard { fill: #ffffff; stroke: #334155; stroke-width: 2.5; rx: 18; }
+      .replica { fill: #f1f5f9; stroke: #64748b; stroke-width: 2; rx: 18; stroke-dasharray: 7 5; }
+      .seg { fill: #ecfdf5; stroke: #059669; stroke-width: 2; rx: 10; }
+      .label { font: 700 23px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .text { font: 600 17px system-ui, -apple-system, Segoe UI, sans-serif; fill: #1e293b; }
+      .small { font: 500 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .arrow { stroke: #475569; stroke-width: 3; fill: none; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="1120" height="560"/>
+  <text class="label" x="52" y="58">Shard is distribution. Segment is local storage.</text>
+
+  <rect class="shard" x="70" y="110" width="430" height="320"/>
+  <text class="label" x="100" y="150">Shard 0 primary</text>
+  <text class="small" x="100" y="178">owns a document partition</text>
+  <rect class="seg" x="105" y="220" width="105" height="72"/>
+  <text class="text" x="139" y="263">S1</text>
+  <rect class="seg" x="235" y="220" width="105" height="72"/>
+  <text class="text" x="269" y="263">S2</text>
+  <rect class="seg" x="365" y="220" width="105" height="72"/>
+  <text class="text" x="399" y="263">S3</text>
+  <rect class="seg" x="105" y="325" width="365" height="58"/>
+  <text class="text" x="175" y="361">background merges compact segments</text>
+
+  <rect class="replica" x="620" y="110" width="430" height="320"/>
+  <text class="label" x="650" y="150">Shard 0 replica</text>
+  <text class="small" x="650" y="178">serves reads, may lag briefly</text>
+  <rect class="seg" x="655" y="220" width="105" height="72"/>
+  <text class="text" x="689" y="263">S1</text>
+  <rect class="seg" x="785" y="220" width="105" height="72"/>
+  <text class="text" x="819" y="263">S2</text>
+  <rect class="seg" x="915" y="220" width="105" height="72"/>
+  <text class="text" x="949" y="263">S3</text>
+  <rect class="seg" x="655" y="325" width="365" height="58"/>
+  <text class="text" x="730" y="361">same shard, copied for availability</text>
+
+  <path class="arrow" d="M500 270 L620 270"/>
+  <text class="small" x="534" y="245">replicate</text>
+
+  <text class="small" x="75" y="492">Do not mix the terms: a shard contains many segments; a replica contains a copy of a shard.</text>
+</svg>

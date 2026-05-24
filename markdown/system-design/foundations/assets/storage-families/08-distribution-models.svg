@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 600" font-family="system-ui, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1d4ed8"/>
+    </marker>
+  </defs>
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub   { fill: #6b7280; font-size: 12px; }
+    .panel { fill: #fafafa; stroke: #d1d5db; }
+    .pt    { font-size: 13px; font-weight: 700; fill: #111827; }
+    .leader{ fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+    .follow{ fill: #f3f4f6; stroke: #6b7280; stroke-width: 1.5; }
+    .repl  { fill: #dcfce7; stroke: #047857; stroke-width: 2; }
+    .shard { fill: #fef3c7; stroke: #b45309; stroke-width: 2; }
+    .nt    { font-size: 11px; font-weight: 700; fill: #111827; }
+    .ns    { font-size: 9px; fill: #6b7280; }
+    .e     { stroke: #6b7280; stroke-width: 1.5; fill: none; }
+    .ew    { stroke: #1d4ed8; stroke-width: 2; fill: none; }
+    .er    { stroke: #047857; stroke-width: 1.5; fill: none; stroke-dasharray: 4 3; }
+    .cap   { font-size: 10.5px; fill: #4b5563; }
+    .used  { font-size: 10px; font-weight: 700; fill: #6b7280; }
+  </style>
+
+  <text x="550" y="30" text-anchor="middle" class="title">The distribution axis &#8212; four ways a family scales and survives failure</text>
+  <text x="550" y="50" text-anchor="middle" class="sub">Independent of data model. Sharding is orthogonal &#8212; it composes with any of the first three.</text>
+
+  <!-- P1 single-leader -->
+  <rect x="40" y="70" width="510" height="230" rx="8" class="panel"/>
+  <text x="60" y="94" class="pt">1 &#183; Single-leader replication</text>
+  <rect x="245" y="112" width="100" height="40" rx="6" class="leader"/>
+  <text x="295" y="130" text-anchor="middle" class="nt">Leader</text>
+  <text x="295" y="144" text-anchor="middle" class="ns">all writes</text>
+  <rect x="120" y="206" width="100" height="40" rx="6" class="follow"/>
+  <text x="170" y="224" text-anchor="middle" class="nt">Follower</text>
+  <text x="170" y="238" text-anchor="middle" class="ns">stale reads</text>
+  <rect x="370" y="206" width="100" height="40" rx="6" class="follow"/>
+  <text x="420" y="224" text-anchor="middle" class="nt">Follower</text>
+  <text x="420" y="238" text-anchor="middle" class="ns">stale reads</text>
+  <path d="M 70 132 L 243 132" class="ew" marker-end="url(#aw)"/>
+  <text x="95" y="125" class="ns" fill="#1d4ed8">write</text>
+  <path d="M 270 152 L 185 204" class="er" marker-end="url(#a)"/>
+  <path d="M 320 152 L 405 204" class="er" marker-end="url(#a)"/>
+  <text x="265" y="278" class="cap">One writer &#8594; strong ordering. Failover promotes a follower; risk of lost tail.</text>
+  <text x="265" y="293" class="used">PostgreSQL &#183; MySQL &#183; MongoDB</text>
+
+  <!-- P2 multi-leader -->
+  <rect x="560" y="70" width="500" height="230" rx="8" class="panel"/>
+  <text x="580" y="94" class="pt">2 &#183; Multi-leader replication</text>
+  <rect x="610" y="130" width="120" height="44" rx="6" class="leader"/>
+  <text x="670" y="150" text-anchor="middle" class="nt">Leader &#8212; Region A</text>
+  <text x="670" y="164" text-anchor="middle" class="ns">accepts writes</text>
+  <rect x="880" y="130" width="120" height="44" rx="6" class="leader"/>
+  <text x="940" y="150" text-anchor="middle" class="nt">Leader &#8212; Region B</text>
+  <text x="940" y="164" text-anchor="middle" class="ns">accepts writes</text>
+  <path d="M 732 145 L 876 145" class="er" marker-end="url(#a)"/>
+  <path d="M 878 161 L 734 161" class="er" marker-end="url(#a)"/>
+  <text x="805" y="138" text-anchor="middle" class="ns" fill="#047857">async replicate</text>
+  <text x="805" y="200" text-anchor="middle" class="cap" fill="#b91c1c">&#9888; concurrent writes to the same key collide</text>
+  <text x="805" y="216" text-anchor="middle" class="cap" fill="#b91c1c">&#8594; need conflict resolution (LWW, CRDT)</text>
+  <text x="805" y="262" text-anchor="middle" class="cap">Low-latency local writes per region; weaker consistency.</text>
+  <text x="805" y="280" text-anchor="middle" class="used">Multi-region active-active &#183; CouchDB</text>
+
+  <!-- P3 leaderless -->
+  <rect x="40" y="320" width="510" height="240" rx="8" class="panel"/>
+  <text x="60" y="344" class="pt">3 &#183; Leaderless / quorum</text>
+  <rect x="70" y="412" width="90" height="40" rx="6" class="follow"/>
+  <text x="115" y="430" text-anchor="middle" class="nt">Client</text>
+  <text x="115" y="444" text-anchor="middle" class="ns">coordinator</text>
+  <rect x="320" y="364" width="110" height="38" rx="6" class="repl"/>
+  <text x="375" y="387" text-anchor="middle" class="nt">Replica 1</text>
+  <rect x="320" y="413" width="110" height="38" rx="6" class="repl"/>
+  <text x="375" y="436" text-anchor="middle" class="nt">Replica 2</text>
+  <rect x="320" y="462" width="110" height="38" rx="6" class="repl"/>
+  <text x="375" y="485" text-anchor="middle" class="nt">Replica 3</text>
+  <path d="M 162 425 L 316 383" class="e" marker-end="url(#a)"/>
+  <path d="M 162 432 L 316 432" class="e" marker-end="url(#a)"/>
+  <path d="M 162 439 L 316 481" class="e" marker-end="url(#a)"/>
+  <text x="455" y="420" class="cap">N=3 &#183; W=2 &#183; R=2</text>
+  <text x="455" y="436" class="cap">W + R &gt; N &#8594;</text>
+  <text x="455" y="452" class="cap">read set overlaps</text>
+  <text x="455" y="468" class="cap">write set</text>
+  <text x="295" y="528" text-anchor="middle" class="cap">No leader, no failover step. Tunable consistency; needs read-repair.</text>
+  <text x="295" y="546" text-anchor="middle" class="used">DynamoDB &#183; Cassandra &#183; Riak</text>
+
+  <!-- P4 sharded -->
+  <rect x="560" y="320" width="500" height="240" rx="8" class="panel"/>
+  <text x="580" y="344" class="pt">4 &#183; Sharding / partitioning</text>
+  <rect x="745" y="362" width="130" height="38" rx="6" class="follow"/>
+  <text x="810" y="385" text-anchor="middle" class="nt">Router / coordinator</text>
+  <rect x="588" y="448" width="118" height="56" rx="6" class="shard"/>
+  <text x="647" y="470" text-anchor="middle" class="nt">Shard A</text>
+  <text x="647" y="485" text-anchor="middle" class="ns">keys 0&#8211;3 &#183; +replicas</text>
+  <rect x="751" y="448" width="118" height="56" rx="6" class="shard"/>
+  <text x="810" y="470" text-anchor="middle" class="nt">Shard B</text>
+  <text x="810" y="485" text-anchor="middle" class="ns">keys 4&#8211;7 &#183; +replicas</text>
+  <rect x="914" y="448" width="118" height="56" rx="6" class="shard"/>
+  <text x="973" y="470" text-anchor="middle" class="nt">Shard C</text>
+  <text x="973" y="485" text-anchor="middle" class="ns">keys 8&#8211;b &#183; +replicas</text>
+  <path d="M 790 400 L 660 444" class="e" marker-end="url(#a)"/>
+  <path d="M 810 400 L 810 444" class="e" marker-end="url(#a)"/>
+  <path d="M 830 400 L 960 444" class="e" marker-end="url(#a)"/>
+  <text x="810" y="532" text-anchor="middle" class="cap">Splits data for capacity. Each shard still uses model 1, 2, or 3 inside.</text>
+  <text x="810" y="550" text-anchor="middle" class="used">Cross-shard joins &amp; txns are the cost</text>
+</svg>

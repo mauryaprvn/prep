@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .panel    { font-size: 14px; font-weight: 700; fill: #111827; }
+    .label    { font-size: 12px; fill: #111827; font-weight: 600; }
+    .edge-lbl { font-size: 11px; fill: #374151; }
+    .node     { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+    .leader   { fill: #fde68a; stroke: #b45309; stroke-width: 2; }
+    .client   { fill: #ffffff; stroke: #6b7280; stroke-width: 1.5; }
+    .frame    { fill: none; stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 3; }
+    .arr      { stroke: #1f2937; stroke-width: 1.6; fill: none; marker-end: url(#a); }
+    .arr-bi   { stroke: #1f2937; stroke-width: 1.6; fill: none; marker-start: url(#a); marker-end: url(#a); }
+  </style>
+  <defs>
+    <marker id="a"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
+    </marker>
+  </defs>
+
+  <text x="600" y="26" text-anchor="middle" class="title">Three replication families &#8212; who is allowed to order writes?</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">Every replicated system is one of these or a hybrid.</text>
+
+  <!-- Panel 1: Single-leader -->
+  <rect x="20" y="70" width="380" height="330" rx="8" class="frame"/>
+  <text x="210" y="92" text-anchor="middle" class="panel">Single-leader</text>
+  <text x="210" y="110" text-anchor="middle" class="sub">One node orders every write</text>
+
+  <rect x="170" y="130" width="80" height="36" rx="6" class="client"/>
+  <text x="210" y="153" text-anchor="middle" class="label">Client</text>
+
+  <rect x="170" y="210" width="80" height="40" rx="6" class="leader"/>
+  <text x="210" y="234" text-anchor="middle" class="label">Leader</text>
+
+  <rect x="60"  y="320" width="100" height="36" rx="6" class="node"/>
+  <text x="110" y="343" text-anchor="middle" class="label">Follower</text>
+  <rect x="260" y="320" width="100" height="36" rx="6" class="node"/>
+  <text x="310" y="343" text-anchor="middle" class="label">Follower</text>
+
+  <path class="arr" d="M210,166 L210,208"/>
+  <text x="220" y="190" class="edge-lbl">writes</text>
+
+  <path class="arr" d="M195,250 L130,318"/>
+  <path class="arr" d="M225,250 L295,318"/>
+  <text x="115" y="290" class="edge-lbl">ship log</text>
+  <text x="265" y="290" class="edge-lbl">ship log</text>
+
+  <!-- Panel 2: Multi-leader -->
+  <rect x="420" y="70" width="380" height="330" rx="8" class="frame"/>
+  <text x="610" y="92" text-anchor="middle" class="panel">Multi-leader</text>
+  <text x="610" y="110" text-anchor="middle" class="sub">Multiple writers; reconcile later</text>
+
+  <rect x="450" y="160" width="80" height="36" rx="6" class="client"/>
+  <text x="490" y="183" text-anchor="middle" class="label">Client A</text>
+  <rect x="690" y="160" width="80" height="36" rx="6" class="client"/>
+  <text x="730" y="183" text-anchor="middle" class="label">Client B</text>
+
+  <rect x="450" y="280" width="80" height="40" rx="6" class="leader"/>
+  <text x="490" y="304" text-anchor="middle" class="label">Leader A</text>
+  <rect x="690" y="280" width="80" height="40" rx="6" class="leader"/>
+  <text x="730" y="304" text-anchor="middle" class="label">Leader B</text>
+
+  <path class="arr" d="M490,196 L490,278"/>
+  <text x="500" y="240" class="edge-lbl">writes</text>
+  <path class="arr" d="M730,196 L730,278"/>
+  <text x="740" y="240" class="edge-lbl">writes</text>
+
+  <path class="arr-bi" d="M535,300 L685,300"/>
+  <text x="610" y="340" text-anchor="middle" class="edge-lbl">replicate &#8226; may conflict</text>
+
+  <!-- Panel 3: Leaderless -->
+  <rect x="820" y="70" width="360" height="330" rx="8" class="frame"/>
+  <text x="1000" y="92" text-anchor="middle" class="panel">Leaderless</text>
+  <text x="1000" y="110" text-anchor="middle" class="sub">Client writes to N, reads from N</text>
+
+  <rect x="960" y="135" width="80" height="36" rx="6" class="client"/>
+  <text x="1000" y="158" text-anchor="middle" class="label">Client</text>
+
+  <rect x="860"  y="280" width="80" height="36" rx="6" class="node"/>
+  <text x="900"  y="303" text-anchor="middle" class="label">Replica</text>
+  <rect x="960"  y="320" width="80" height="36" rx="6" class="node"/>
+  <text x="1000" y="343" text-anchor="middle" class="label">Replica</text>
+  <rect x="1060" y="280" width="80" height="36" rx="6" class="node"/>
+  <text x="1100" y="303" text-anchor="middle" class="label">Replica</text>
+
+  <path class="arr" d="M980,170 L905,278"/>
+  <path class="arr" d="M1000,170 L1000,318"/>
+  <path class="arr" d="M1020,170 L1095,278"/>
+  <text x="1000" y="200" text-anchor="middle" class="edge-lbl">write to N, wait for W &#8226; read from N, wait for R</text>
+</svg>

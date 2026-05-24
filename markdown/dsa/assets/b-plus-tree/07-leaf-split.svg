@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="620" viewBox="0 0 1120 620">
+  <title>B+Tree leaf split</title>
+  <desc>A full leaf receives a new key, overflows, splits into two leaves, links the new right leaf, and copies the first right key upward as the separator.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .panel { fill: #f8fafc; stroke: #d6dde8; stroke-width: 1.5; }
+    .leaf { fill: #ecfdf5; stroke: #059669; stroke-width: 2; }
+    .parent { fill: #ffffff; stroke: #334155; stroke-width: 2; }
+    .entry { fill: #dcfce7; stroke: #16a34a; stroke-width: 1.4; }
+    .new { fill: #fef3c7; stroke: #d97706; stroke-width: 2; }
+    .sep { fill: #e0f2fe; stroke: #0284c7; stroke-width: 2; }
+    .arrow { stroke: #16a34a; stroke-width: 3; fill: none; marker-end: url(#arrow); }
+    .link { stroke: #f97316; stroke-width: 3; fill: none; marker-end: url(#orangeArrow); }
+    .title { font: 700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .label { font: 700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .small { font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #334155; }
+    .mono { font: 700 14px SFMono-Regular, Consolas, monospace; fill: #0f172a; }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#16a34a"/>
+    </marker>
+    <marker id="orangeArrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#f97316"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1120" height="620"/>
+  <text x="36" y="46" class="title">Leaf split: copy the first right key upward</text>
+  <text x="36" y="76" class="small">The record stays in the leaf. The parent receives only a separator copy.</text>
+
+  <rect x="36" y="112" width="1048" height="450" rx="12" class="panel"/>
+
+  <text x="94" y="154" class="label">Overflow leaf after inserting 12</text>
+  <rect x="94" y="182" width="402" height="82" rx="10" class="leaf"/>
+  <rect x="126" y="214" width="62" height="28" rx="4" class="entry"/>
+  <rect x="206" y="214" width="62" height="28" rx="4" class="entry"/>
+  <rect x="286" y="214" width="62" height="28" rx="4" class="new"/>
+  <rect x="366" y="214" width="62" height="28" rx="4" class="entry"/>
+  <text x="157" y="233" text-anchor="middle" class="mono">3</text>
+  <text x="237" y="233" text-anchor="middle" class="mono">7</text>
+  <text x="317" y="233" text-anchor="middle" class="mono">12</text>
+  <text x="397" y="233" text-anchor="middle" class="mono">20</text>
+
+  <path d="M542 222 C600 222 646 222 696 222" class="arrow"/>
+  <text x="566" y="202" class="mono">split half and half</text>
+
+  <text x="724" y="154" class="label">Two linked leaves</text>
+  <rect x="698" y="182" width="170" height="82" rx="10" class="leaf"/>
+  <rect x="722" y="214" width="52" height="28" rx="4" class="entry"/>
+  <rect x="794" y="214" width="52" height="28" rx="4" class="entry"/>
+  <text x="748" y="233" text-anchor="middle" class="mono">3</text>
+  <text x="820" y="233" text-anchor="middle" class="mono">7</text>
+
+  <rect x="916" y="182" width="170" height="82" rx="10" class="leaf"/>
+  <rect x="940" y="214" width="52" height="28" rx="4" class="new"/>
+  <rect x="1012" y="214" width="52" height="28" rx="4" class="entry"/>
+  <text x="966" y="233" text-anchor="middle" class="mono">12</text>
+  <text x="1038" y="233" text-anchor="middle" class="mono">20</text>
+  <path d="M868 268 C884 294 910 294 928 268" class="link"/>
+
+  <rect x="468" y="392" width="184" height="72" rx="10" class="parent"/>
+  <text x="560" y="416" text-anchor="middle" class="small">parent receives</text>
+  <rect x="518" y="430" width="84" height="26" rx="4" class="sep"/>
+  <text x="560" y="449" text-anchor="middle" class="mono">sep = 12</text>
+  <path d="M966 264 C930 340 750 408 606 430" class="arrow"/>
+  <text x="700" y="386" class="mono">first key of right leaf</text>
+</svg>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .actor    { font-size: 13px; font-weight: 700; fill: #111827; }
+    .msg      { font-size: 12px; fill: #111827; }
+    .bad      { font-size: 12px; font-weight: 700; fill: #b91c1c; }
+    .role-c   { fill: #ffffff; stroke: #6b7280; stroke-width: 1.5; }
+    .role-l   { fill: #fde68a; stroke: #b45309; stroke-width: 2; }
+    .role-f   { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+    .life     { stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 4; }
+    .arr      { stroke: #1f2937; stroke-width: 1.6; fill: none; marker-end: url(#a); }
+    .arr-ret  { stroke: #1f2937; stroke-width: 1.6; fill: none; marker-end: url(#a); stroke-dasharray: 5 3; }
+    .arr-bad  { stroke: #b91c1c; stroke-width: 1.8; fill: none; marker-end: url(#abd); stroke-dasharray: 5 3; }
+    .bbox     { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.5; }
+  </style>
+  <defs>
+    <marker id="a"   viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
+    </marker>
+    <marker id="abd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#b91c1c"/>
+    </marker>
+  </defs>
+
+  <text x="400" y="26" text-anchor="middle" class="title">Read-your-writes violation</text>
+  <text x="400" y="46" text-anchor="middle" class="sub">User writes on leader, immediately reads a lagging follower &#8212; their own write is missing.</text>
+
+  <rect x="80"  y="70" width="80" height="36" rx="6" class="role-c"/>
+  <text x="120" y="93" text-anchor="middle" class="actor">User</text>
+  <rect x="360" y="70" width="80" height="36" rx="6" class="role-l"/>
+  <text x="400" y="93" text-anchor="middle" class="actor">Leader</text>
+  <rect x="640" y="70" width="80" height="36" rx="6" class="role-f"/>
+  <text x="680" y="93" text-anchor="middle" class="actor">Follower</text>
+
+  <line x1="120" y1="106" x2="120" y2="340" class="life"/>
+  <line x1="400" y1="106" x2="400" y2="340" class="life"/>
+  <line x1="680" y1="106" x2="680" y2="340" class="life"/>
+
+  <path class="arr" d="M120,140 L400,140"/>
+  <text x="260" y="132" text-anchor="middle" class="msg">write balance = 100</text>
+
+  <path class="arr-ret" d="M400,175 L120,175"/>
+  <text x="260" y="168" text-anchor="middle" class="msg">200 OK</text>
+
+  <path class="arr" d="M120,220 L680,220"/>
+  <text x="400" y="212" text-anchor="middle" class="msg">read balance (hits a different replica)</text>
+
+  <path class="arr-bad" d="M680,260 L120,260"/>
+  <text x="400" y="253" text-anchor="middle" class="bad">90 &#8212; stale; the write hasn't replicated yet</text>
+
+  <rect x="100" y="285" width="600" height="40" rx="6" class="bbox"/>
+  <text x="400" y="310" text-anchor="middle" class="bad">&#8220;I just paid in, where's my money?&#8221; &#8212; the most common production bug in this space.</text>
+</svg>

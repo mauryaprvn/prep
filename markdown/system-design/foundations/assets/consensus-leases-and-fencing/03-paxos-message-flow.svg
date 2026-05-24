@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 440" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2d3436"/>
+    </marker>
+  </defs>
+  <rect width="820" height="440" fill="#fafafa"/>
+  <text x="410" y="22" text-anchor="middle" font-weight="700" font-size="15">Single-decree Paxos: two round-trips, one decision</text>
+
+  <!-- Lanes -->
+  <g stroke="#888" stroke-width="1">
+    <line x1="120" y1="60" x2="120" y2="410"/>
+    <line x1="320" y1="60" x2="320" y2="410"/>
+    <line x1="520" y1="60" x2="520" y2="410"/>
+    <line x1="720" y1="60" x2="720" y2="410"/>
+  </g>
+  <g font-weight="700" text-anchor="middle">
+    <text x="120" y="50">Proposer P</text>
+    <text x="320" y="50">Acceptor A1</text>
+    <text x="520" y="50">Acceptor A2</text>
+    <text x="720" y="50">Acceptor A3</text>
+  </g>
+
+  <!-- Phase 1: prepare -->
+  <text x="20" y="95" font-weight="700" fill="#2c7be5">Phase 1a</text>
+  <text x="20" y="110" fill="#2c7be5">prepare(n)</text>
+  <path d="M120,100 L320,100" stroke="#2c7be5" marker-end="url(#arr)"/>
+  <path d="M120,115 L520,115" stroke="#2c7be5" marker-end="url(#arr)"/>
+  <path d="M120,130 L720,130" stroke="#2c7be5" marker-end="url(#arr)"/>
+
+  <!-- Phase 1b: promise -->
+  <text x="20" y="170" font-weight="700" fill="#16a085">Phase 1b</text>
+  <text x="20" y="185" fill="#16a085">promise(n, prev)</text>
+  <path d="M320,170 L120,170" stroke="#16a085" marker-end="url(#arr)"/>
+  <path d="M520,185 L120,185" stroke="#16a085" marker-end="url(#arr)"/>
+  <path d="M720,200 L120,200" stroke="#16a085" marker-end="url(#arr)" stroke-dasharray="4 3"/>
+  <text x="730" y="210" fill="#999">may be lost</text>
+
+  <!-- Choose value -->
+  <rect x="10" y="225" width="220" height="36" rx="6" fill="#fff7e6" stroke="#e67e22"/>
+  <text x="120" y="240" text-anchor="middle" font-weight="700" fill="#a05a00">Proposer sees majority</text>
+  <text x="120" y="255" text-anchor="middle" fill="#a05a00">picks highest prev value, else own</text>
+
+  <!-- Phase 2: accept -->
+  <text x="20" y="295" font-weight="700" fill="#c0392b">Phase 2a</text>
+  <text x="20" y="310" fill="#c0392b">accept(n, v)</text>
+  <path d="M120,295 L320,295" stroke="#c0392b" marker-end="url(#arr)"/>
+  <path d="M120,310 L520,310" stroke="#c0392b" marker-end="url(#arr)"/>
+  <path d="M120,325 L720,325" stroke="#c0392b" marker-end="url(#arr)"/>
+
+  <!-- Phase 2b: accepted -->
+  <text x="20" y="365" font-weight="700" fill="#16a085">Phase 2b</text>
+  <text x="20" y="380" fill="#16a085">accepted(n, v)</text>
+  <path d="M320,365 L120,365" stroke="#16a085" marker-end="url(#arr)"/>
+  <path d="M520,380 L120,380" stroke="#16a085" marker-end="url(#arr)"/>
+
+  <text x="120" y="425" text-anchor="middle" font-weight="700">DECIDED v</text>
+</svg>

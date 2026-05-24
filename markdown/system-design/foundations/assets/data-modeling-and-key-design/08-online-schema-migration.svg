@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .panel    { font-size: 14px; font-weight: 700; fill: #111827; }
+    .step     { font-size: 13px; font-weight: 700; fill: #111827; }
+    .stepnum  { font-size: 14px; font-weight: 700; fill: #ffffff; }
+    .desc     { font-size: 11px; fill: #374151; }
+    .strong   { font-size: 13px; font-weight: 700; fill: #047857; }
+    .reverse  { font-size: 11px; font-weight: 700; fill: #b45309; }
+    .stepcircle-blue { fill: #1d4ed8; stroke: #1e3a8a; stroke-width: 2; }
+    .stepcircle-orange { fill: #b45309; stroke: #92400e; stroke-width: 2; }
+    .stepcircle-green { fill: #047857; stroke: #065f46; stroke-width: 2; }
+    .box      { fill: #ffffff; stroke: #1f2937; stroke-width: 1.5; }
+    .arr      { stroke: #1f2937; stroke-width: 2; fill: none; marker-end: url(#a); }
+    .arr-back { stroke: #b45309; stroke-width: 1.5; fill: none; marker-end: url(#aw); stroke-dasharray: 4 3; }
+    .codeblock { font-size: 11px; font-family: ui-monospace, monospace; fill: #111827; }
+    .tagold   { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.2; }
+    .tagnew   { fill: #dcfce7; stroke: #047857; stroke-width: 1.2; }
+    .tagdual  { fill: #fef3c7; stroke: #b45309; stroke-width: 1.2; }
+    .servingtxt { font-size: 11px; font-weight: 700; fill: #047857; }
+  </style>
+  <defs>
+    <marker id="a"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
+    </marker>
+    <marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#b45309"/>
+    </marker>
+  </defs>
+
+  <text x="600" y="26" text-anchor="middle" class="title">Online schema migration &#8212; rename a column without downtime</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">Every step is reversible. The system serves traffic correctly throughout.</text>
+
+  <!-- 6 steps in a row -->
+  <g>
+    <!-- Step 1: Add -->
+    <circle cx="100" cy="120" r="28" class="stepcircle-blue"/>
+    <text x="100" y="126" text-anchor="middle" class="stepnum">1</text>
+    <text x="100" y="170" text-anchor="middle" class="step">Add</text>
+    <text x="100" y="186" text-anchor="middle" class="desc">new column or table</text>
+    <text x="100" y="202" text-anchor="middle" class="desc">alongside the old</text>
+    <rect x="20" y="220" width="160" height="80" rx="6" class="box"/>
+    <rect x="32" y="232" width="60" height="20" rx="3" class="tagold"/>
+    <text x="62" y="247" text-anchor="middle" class="codeblock">email</text>
+    <rect x="100" y="232" width="70" height="20" rx="3" class="tagnew"/>
+    <text x="135" y="247" text-anchor="middle" class="codeblock">email_addr</text>
+    <text x="100" y="275" text-anchor="middle" class="desc">writes: old only</text>
+    <text x="100" y="290" text-anchor="middle" class="desc">reads: old only</text>
+  </g>
+
+  <path class="arr" d="M180,260 L210,260"/>
+
+  <g>
+    <circle cx="290" cy="120" r="28" class="stepcircle-blue"/>
+    <text x="290" y="126" text-anchor="middle" class="stepnum">2</text>
+    <text x="290" y="170" text-anchor="middle" class="step">Dual-write</text>
+    <text x="290" y="186" text-anchor="middle" class="desc">app writes to BOTH</text>
+    <text x="290" y="202" text-anchor="middle" class="desc">columns from now on</text>
+    <rect x="210" y="220" width="160" height="80" rx="6" class="box"/>
+    <rect x="222" y="232" width="60" height="20" rx="3" class="tagdual"/>
+    <text x="252" y="247" text-anchor="middle" class="codeblock">email</text>
+    <rect x="290" y="232" width="70" height="20" rx="3" class="tagdual"/>
+    <text x="325" y="247" text-anchor="middle" class="codeblock">email_addr</text>
+    <text x="290" y="275" text-anchor="middle" class="desc">writes: both</text>
+    <text x="290" y="290" text-anchor="middle" class="desc">reads: old still</text>
+  </g>
+
+  <path class="arr" d="M370,260 L400,260"/>
+
+  <g>
+    <circle cx="480" cy="120" r="28" class="stepcircle-blue"/>
+    <text x="480" y="126" text-anchor="middle" class="stepnum">3</text>
+    <text x="480" y="170" text-anchor="middle" class="step">Backfill</text>
+    <text x="480" y="186" text-anchor="middle" class="desc">background job copies</text>
+    <text x="480" y="202" text-anchor="middle" class="desc">historical data over</text>
+    <rect x="400" y="220" width="160" height="80" rx="6" class="box"/>
+    <rect x="412" y="232" width="60" height="20" rx="3" class="tagdual"/>
+    <text x="442" y="247" text-anchor="middle" class="codeblock">email</text>
+    <rect x="480" y="232" width="70" height="20" rx="3" class="tagnew"/>
+    <text x="515" y="247" text-anchor="middle" class="codeblock">email_addr</text>
+    <text x="480" y="275" text-anchor="middle" class="desc">old &#8594; new copy</text>
+    <text x="480" y="290" text-anchor="middle" class="desc">running async</text>
+  </g>
+
+  <path class="arr" d="M560,260 L590,260"/>
+
+  <g>
+    <circle cx="670" cy="120" r="28" class="stepcircle-orange"/>
+    <text x="670" y="126" text-anchor="middle" class="stepnum">4</text>
+    <text x="670" y="170" text-anchor="middle" class="step">Switch reads</text>
+    <text x="670" y="186" text-anchor="middle" class="desc">app reads from NEW;</text>
+    <text x="670" y="202" text-anchor="middle" class="desc">still writes both</text>
+    <rect x="590" y="220" width="160" height="80" rx="6" class="box"/>
+    <rect x="602" y="232" width="60" height="20" rx="3" class="tagdual"/>
+    <text x="632" y="247" text-anchor="middle" class="codeblock">email</text>
+    <rect x="670" y="232" width="70" height="20" rx="3" class="tagnew"/>
+    <text x="705" y="247" text-anchor="middle" class="codeblock">email_addr</text>
+    <text x="670" y="275" text-anchor="middle" class="desc">writes: both (safety)</text>
+    <text x="670" y="290" text-anchor="middle" class="desc">reads: NEW only</text>
+  </g>
+
+  <path class="arr" d="M750,260 L780,260"/>
+
+  <g>
+    <circle cx="860" cy="120" r="28" class="stepcircle-orange"/>
+    <text x="860" y="126" text-anchor="middle" class="stepnum">5</text>
+    <text x="860" y="170" text-anchor="middle" class="step">Validate</text>
+    <text x="860" y="186" text-anchor="middle" class="desc">soak time; reconcile;</text>
+    <text x="860" y="202" text-anchor="middle" class="desc">both stores correct</text>
+    <rect x="780" y="220" width="160" height="80" rx="6" class="box"/>
+    <rect x="792" y="232" width="60" height="20" rx="3" class="tagdual"/>
+    <text x="822" y="247" text-anchor="middle" class="codeblock">email</text>
+    <rect x="860" y="232" width="70" height="20" rx="3" class="tagnew"/>
+    <text x="895" y="247" text-anchor="middle" class="codeblock">email_addr</text>
+    <text x="860" y="275" text-anchor="middle" class="desc">diff job: 0 mismatches</text>
+    <text x="860" y="290" text-anchor="middle" class="desc">over N days</text>
+  </g>
+
+  <path class="arr" d="M940,260 L970,260"/>
+
+  <g>
+    <circle cx="1050" cy="120" r="28" class="stepcircle-green"/>
+    <text x="1050" y="126" text-anchor="middle" class="stepnum">6</text>
+    <text x="1050" y="170" text-anchor="middle" class="step">Drop</text>
+    <text x="1050" y="186" text-anchor="middle" class="desc">remove the old column;</text>
+    <text x="1050" y="202" text-anchor="middle" class="desc">stop writing to it</text>
+    <rect x="970" y="220" width="160" height="80" rx="6" class="box"/>
+    <rect x="1015" y="232" width="70" height="20" rx="3" class="tagnew"/>
+    <text x="1050" y="247" text-anchor="middle" class="codeblock">email_addr</text>
+    <text x="1050" y="275" text-anchor="middle" class="desc">writes: NEW only</text>
+    <text x="1050" y="290" text-anchor="middle" class="desc">reads: NEW only</text>
+  </g>
+
+  <!-- Reversibility bracket -->
+  <path class="arr-back" d="M1050,330 C800,360 400,360 100,330"/>
+  <text x="600" y="380" text-anchor="middle" class="reverse">Every step is reversible. Pause, roll back, or extend the soak as long as needed.</text>
+
+  <!-- Bottom banner -->
+  <rect x="120" y="405" width="960" height="50" rx="6" fill="#dcfce7" stroke="#047857"/>
+  <text x="600" y="425" text-anchor="middle" class="strong">Throughout all six steps, the application is serving traffic correctly.</text>
+  <text x="600" y="442" text-anchor="middle" class="desc">No maintenance window. No coordinated deploy. The whole sequence can take days or weeks &#8212; and that's fine.</text>
+</svg>

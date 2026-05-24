@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .panel    { font-size: 14px; font-weight: 700; fill: #111827; }
+    .label    { font-size: 12px; font-weight: 600; fill: #111827; }
+    .desc     { font-size: 11px; fill: #374151; }
+    .leader   { fill: #fde68a; stroke: #b45309; stroke-width: 2; }
+    .hub      { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+    .frame    { fill: none; stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 3; }
+    .edge     { stroke: #1f2937; stroke-width: 1.8; fill: none; marker-start: url(#a); marker-end: url(#a); }
+    .edge-dir { stroke: #1f2937; stroke-width: 1.8; fill: none; marker-end: url(#a); }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
+    </marker>
+  </defs>
+
+  <text x="600" y="26" text-anchor="middle" class="title">Multi-leader topologies &#8212; three ways to wire N writers together</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">For 2&#8211;3 regions, all-to-all is usually right. For more, ask if multi-leader is still the right family.</text>
+
+  <!-- STAR -->
+  <rect x="20" y="70" width="380" height="360" rx="8" class="frame"/>
+  <text x="210" y="94" text-anchor="middle" class="panel">Star (one hub)</text>
+
+  <circle cx="210" cy="220" r="36" class="hub"/>
+  <text x="210" y="225" text-anchor="middle" class="label">Hub</text>
+
+  <circle cx="100" cy="160" r="32" class="leader"/>
+  <text x="100" y="165" text-anchor="middle" class="label">A</text>
+  <circle cx="100" cy="320" r="32" class="leader"/>
+  <text x="100" y="325" text-anchor="middle" class="label">B</text>
+  <circle cx="320" cy="220" r="32" class="leader"/>
+  <text x="320" y="225" text-anchor="middle" class="label">C</text>
+
+  <path class="edge" d="M132,160 L174,200"/>
+  <path class="edge" d="M132,320 L174,240"/>
+  <path class="edge" d="M246,220 L288,220"/>
+
+  <text x="210" y="390" text-anchor="middle" class="desc">Simple. Hub is a SPOF.</text>
+  <text x="210" y="408" text-anchor="middle" class="desc">2-hop max but every leaf-to-leaf hop goes through hub.</text>
+
+  <!-- RING -->
+  <rect x="420" y="70" width="380" height="360" rx="8" class="frame"/>
+  <text x="610" y="94" text-anchor="middle" class="panel">Ring</text>
+
+  <circle cx="510" cy="170" r="32" class="leader"/>
+  <text x="510" y="175" text-anchor="middle" class="label">A</text>
+  <circle cx="710" cy="170" r="32" class="leader"/>
+  <text x="710" y="175" text-anchor="middle" class="label">B</text>
+  <circle cx="610" cy="320" r="32" class="leader"/>
+  <text x="610" y="325" text-anchor="middle" class="label">C</text>
+
+  <path class="edge-dir" d="M542,170 L678,170"/>
+  <path class="edge-dir" d="M694,196 L632,290"/>
+  <path class="edge-dir" d="M588,290 L526,196"/>
+
+  <text x="610" y="390" text-anchor="middle" class="desc">Chain length grows linearly.</text>
+  <text x="610" y="408" text-anchor="middle" class="desc">One node down breaks the ring.</text>
+
+  <!-- ALL-TO-ALL -->
+  <rect x="820" y="70" width="360" height="360" rx="8" class="frame"/>
+  <text x="1000" y="94" text-anchor="middle" class="panel">All-to-all (mesh)</text>
+
+  <circle cx="900"  cy="170" r="32" class="leader"/>
+  <text x="900"  y="175" text-anchor="middle" class="label">A</text>
+  <circle cx="1100" cy="170" r="32" class="leader"/>
+  <text x="1100" y="175" text-anchor="middle" class="label">B</text>
+  <circle cx="1000" cy="320" r="32" class="leader"/>
+  <text x="1000" y="325" text-anchor="middle" class="label">C</text>
+
+  <path class="edge" d="M932,170 L1068,170"/>
+  <path class="edge" d="M1084,196 L1022,290"/>
+  <path class="edge" d="M978,290 L916,196"/>
+
+  <text x="1000" y="390" text-anchor="middle" class="desc">Most resilient.</text>
+  <text x="1000" y="408" text-anchor="middle" class="desc">n&#178; connections; conflict propagation easiest to reason about.</text>
+</svg>

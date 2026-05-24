@@ -13,10 +13,11 @@ Roughly 200 microseconds later, a row comes back. In that 200 µs the database s
 The asking half is the **query engine**: it reads the bytes off the socket, parses them into a tree, resolves `users` to a real table, picks an access path (probably an index scan on the primary key), and finally calls something that looks like this:
 
 ```
-tuple = access_method.fetch_by_tid(users_pkey, key=42)
+tid = access_method.index_lookup(users_pkey, key=42)
+tuple = heap.fetch_by_tid(users, tid)
 ```
 
-That single call crosses into the other half — the **storage engine** — and everything after it is a story about disks, pages, caches, and logs. The query engine asks *what rows do I want?* The storage engine answers *here are those bytes, fast and durable.*
+That handoff crosses into the other half — the **storage engine** — and everything after it is a story about disks, pages, caches, and logs. The query engine asks *what rows do I want?* The storage engine answers *here are those bytes, fast and durable.*
 
 The seam between them is small and stable. Four calls do most of the work:
 
@@ -118,7 +119,7 @@ The insert algorithm becomes a tight loop:
 7. (later) flush the dirty page to disk
 ```
 
-Step 6 is a promise we'll cash in two beats. For now: the table can store rows. But to *find* a row by primary key without scanning every page, we need an index.
+Step 6 is a promise we'll cash in when we reach the WAL. For now: the table can store rows. But to *find* a row by primary key without scanning every page, we need an index.
 
 ---
 
@@ -161,50 +162,92 @@ The arc fits in one sentence: *the first half teaches the data structures, the m
 
 ---
 
-## 6. The Index Problem — What "Find Row 42" Really Costs
+## 6. The Index Problem: What "Find Row 42" Really Costs
 
-The job is small to describe and large to implement: given a key, return a TID in `O(log n)` time, on disk. *On disk* is the constraint that breaks every textbook answer.
+The job is small to describe and large to implement: given an index key such as `id = 42`, return the row address. In PostgreSQL that row address is a TID like `(page_no, slot_no)`.
 
-Walk the naive options:
+The first instinct is a binary search tree. A BST node holds one key and two child pointers:
 
-| Structure | Lookup | Range scan | Insert | The catch |
-|---|---|---|---|---|
-| Unsorted array | O(n) | O(n) | O(1) | Lookups linear |
-| Sorted array | O(log n) | O(log n + k) | O(n) | Insert rewrites the array |
-| Hash table | O(1) | **none** | O(1) | No `ORDER BY`, no `>=`, no prefix |
-| In-memory BST | O(log n) | O(log n + k) | O(log n) | `log₂(10⁹) ≈ 30` page reads — every step a cache miss |
-| **B+Tree** | **O(log_B n)** | **O(log_B n + k)** | **O(log_B n)** | Wins, and we'll see why |
+```text
+        50
+       /  \
+     <50  >50
+```
 
-The trap is the BST row. In RAM, `log₂(10⁹) ≈ 30` hops is fine — 30 nanoseconds. On disk, each hop is a different page, so 30 random reads = 30 × 100 µs = **3 milliseconds per lookup.** Times millions of queries per second, and the index has destroyed the database.
+That is why the height is `log₂(n)`. Every node visit cuts the remaining search space into 2 parts. For 1 billion keys, `log₂(1B) ≈ 30`, so an in-memory BST needs about 30 pointer hops.
 
-The fix is the central insight of every disk-based index: **on disk, the cost is the number of pages touched, not the number of comparisons.** Pack hundreds of keys into one page, and you descend past hundreds of keys per disk read. That is the B-Tree's whole idea.
+The hidden assumption is that a node visit is cheap. On disk, it is not. If every BST node lives on some separate disk page, those 30 pointer hops become about 30 random page reads. At ~100 µs each, a single lookup has already spent about 3 ms before returning one row.
+
+A B+Tree changes the branching factor. One B+Tree node is normally one database page, and that page can hold hundreds of separator keys plus hundreds of child page numbers. If an internal page has fanout `F = 500`, one page read chooses among 500 child ranges, not 2. The height becomes roughly `log_F(number_of_leaf_pages)`.
+
+That is the missing link between the two logs:
+
+| Structure | What one node can choose between | Height intuition |
+|---|---:|---|
+| BST | 2 children | `log₂(n)` |
+| B+Tree | `F` children per page | `log_F(leaf_pages)` |
+
+So the B+Tree does not beat the BST by doing fewer CPU comparisons. It wins because it packs the decision tree into page-sized chunks. The unit that matters is no longer "one key comparison." The unit is "one page read."
 
 ---
 
-## 7. The B-Tree's Bet — Fanout Collapses Tree Height
+## 7. The B+Tree's Shape: One Node Is One Page
 
-Suppose every internal node holds 200 entries (a realistic fanout for 8 KB pages and 8-byte keys). The height of a tree with `N` leaves becomes `log₂₀₀(N)`. Run the numbers:
+A B+Tree node is a page inside the index file. In PostgreSQL that page is usually 8 KB. In InnoDB it is usually 16 KB. Same physical idea: the database reads and writes the whole page as a unit.
 
-| Rows | BST height (log₂) | B-Tree height (log₂₀₀) |
+There are two kinds of pages:
+
+| Page type | What it holds | What it means |
 |---|---|---|
-| 1,000 | 10 | 2 |
-| 1,000,000 | 20 | 3 |
-| 1,000,000,000 | 30 | 4 |
-| 1,000,000,000,000 | 40 | 5 |
+| Internal page | Separator keys plus child page numbers | "For this key range, go to that child page." |
+| Leaf page | Sorted index entries | "This indexed key maps to this row address." |
 
-A billion-row B-Tree is four pages deep. The top two levels are tiny — root is one page, second level ~200 pages, totaling under 2 MB — so they almost always live in the buffer pool. **You do one or two real disk reads to find any row.**
+An internal page does not hold rows. It is a router:
 
-That single fact is why B-Trees rule transactional databases. Hash tables match the constant-time lookup but lose range scans. Sorted arrays match range scans but lose inserts. The B-Tree is the structure where every operation stays cheap *because the tree is short.*
+```text
+internal page p1
 
-Now we look at how the tree actually finds, inserts, and survives splits.
+keys:      [20, 60]
+children:  p4  p5  p6
+
+meaning:
+  key < 20        -> read child page p4
+  20 <= key < 60  -> read child page p5
+  key >= 60       -> read child page p6
+```
+
+A leaf page holds the actual index entries. In a PostgreSQL heap table, the leaf entry for `42` does not contain the row itself. It contains a pointer to the row:
+
+```text
+leaf page p812
+
+38 -> TID(1841, 9)
+42 -> TID(1842, 17)
+47 -> TID(1844, 2)
+```
+
+Here `42` is the indexed value, such as `users.id = 42`. `TID(1842, 17)` means "go to heap page 1842, slot 17, and read the tuple there." In a clustered engine such as InnoDB, the primary-key leaf contains the row data itself, but the routing idea is the same.
+
+The fanout comes from page size. If an 8 KB internal page can fit about 500 compact `(separator_key, child_page_id)` entries, then each internal page can point to about 500 child pages. With about 500 entries per leaf page too, the shape looks like this:
+
+| Rows | Approx leaf pages | Page reads from root to leaf |
+|---:|---:|---:|
+| 1,000 | 2 | 2 |
+| 1,000,000 | 2,000 | 3 |
+| 1,000,000,000 | 2,000,000 | 4 |
+| 1,000,000,000,000 | 2,000,000,000 | 5 |
+
+The exact fanout depends on key width, page size, compression, and per-entry overhead. The durable idea is simpler: a B+Tree is shallow because every internal page chooses among hundreds of child pages.
+
+Now the search path can be read literally as page reads.
 
 ---
 
-## 8. Search — Three Reads, Done
+## 8. Search: Three Index Pages, Then A Heap Fetch
 
 A B+Tree differs from a plain B-Tree in two ways that matter:
 
-- **All values live in the leaves.** Internal nodes are pure routers — separator keys and child pointers, nothing else.
+- **All row pointers live in the leaves.** Internal pages are pure routers.
 - **Leaves are linked horizontally.** A range scan is "find the start leaf, then walk the sibling chain."
 
 Here's the picture for fanout 4 (in practice, 100–500):
@@ -217,116 +260,188 @@ Search code is six lines:
 search(tree, key):
     node = tree.root
     while node is internal:
-        i = binary_search(node.keys, key)   # find first separator > target
-        node = node.children[i]
-    return binary_search(node.keys, key)    # leaf: exact match
+        i = binary_search(node.separator_keys, key)
+        node = read_page(node.children[i])
+    return binary_search(node.entries, key)  # leaf: key -> row pointer
 ```
 
-Each step is one page read. With height 4 and the top two levels cached, the cost is **one or two real I/Os.** A hot key — one the buffer pool has touched recently — costs *zero* disk reads; the whole traversal stays in memory.
+For `id = 42`, the walk is:
+
+```text
+1. read root page
+   root keys [20, 60]
+   42 is between 20 and 60, so choose child page p5
+
+2. read branch page p5
+   branch keys [35, 50]
+   42 is between 35 and 50, so choose its matching leaf page
+
+3. read leaf page
+   entries [38 -> TID(...), 42 -> TID(1842,17), 47 -> TID(...)]
+   return TID(1842,17)
+
+4. read heap page 1842
+   locate slot 17
+   return the row bytes
+```
+
+That is why "three reads" in the diagram means three index pages, not three rows. The leaf does not magically return the table row in PostgreSQL. It returns a TID, and the heap fetch is the next page read unless the query can be satisfied from the index alone.
+
+With a billion-row table, the top index levels are tiny compared with the leaf level. The root is one page. The next level may be only hundreds of pages. Those pages usually stay hot in the buffer pool, so the real disk work is often the leaf page and then the heap page. For a hot key, even those are cached and the traversal stays in memory.
 
 Inserts are harder, because a leaf can run out of room.
 
 ---
 
-## 9. The Split — How A B+Tree Grows Without Falling Over
+## 9. The Split: The Storage-Engine View
 
-Most inserts are easy: find the right leaf, write the entry, done. The interesting case is the full leaf.
+When a B+Tree leaf has room, insertion is boring: search to the leaf page, add the new `(key, row_pointer)` entry in sorted order, mark the page dirty.
 
-![B+Tree split on insert](./assets/database-storage-engines/06-btree-split.svg)
+When the leaf is full, the engine must split physical pages:
 
+```text
+1. allocate a new leaf page
+2. move about half the sorted entries into it
+3. repair the linked list between leaf pages
+4. copy a separator key into the parent page
+5. repeat upward if the parent page also overflows
+6. create a new root only if the old root splits
 ```
-1. allocate a new leaf page R
-2. move the upper half of L's entries into R
-3. wire siblings:  L.next = R,  R.next = L.old_next
-4. promote R's smallest key K up to the parent as a separator
-5. if the parent is now full, split it too — recurse upward
-6. if the root splits, create a new root with two children
-   — and only here does the tree gain a level
-```
 
-Two invariants protect the tree's shape:
+The important storage-engine point is not the exact toy example. It is what a split proves:
 
-- **Every leaf sits at the same depth.** The tree only grows at the root.
-- **Every node except the root is at least half full.** This bounds the height to `log_(B/2) N` and prevents pathological under-fill.
+| Split consequence | Why it matters |
+|---|---|
+| Leaf pages stay sorted | Point lookups and range scans still work. |
+| Leaf pages stay at the same depth | Search cost remains bounded by tree height. |
+| A separator is copied into the parent | Internal pages remain routers, not row holders. |
+| Multiple pages become dirty | A single logical insert can dirty a leaf, a new leaf, and one or more ancestors. |
 
-Delete is the mirror operation: if a node falls below half-full, either borrow from a sibling or merge with one (and demote the parent's separator). Real engines often skip the merge — they let leaves get sparse and rely on a background reorg (`VACUUM FULL`, `OPTIMIZE TABLE`) rather than rebalancing on every delete. The cost of rebalancing on the hot path exceeds the cost of a slightly wider tree.
+For the full algorithmic treatment, including matching diagrams, separator propagation, root split, and Go code, use the DSA note: [B+Trees for DSA interviews](../../dsa/b-plus-tree.md).
 
-The tree handles random inserts gracefully. But the *I/O pattern* of random inserts is another story — and it nearly killed B-Trees in the disk era.
+This section only needs the storage conclusion: B+Trees stay shallow because splits preserve balance, but inserts can dirty scattered pages. The structure is elegant; the write I/O pattern is not.
 
 ---
 
-## 10. The Write Wall — Why Random B-Tree Inserts Hurt
+## 10. The Write Wall: Why Random B+Tree Inserts Hurt
 
-Imagine a `users(email)` index. Emails are essentially random strings. Every insert lands on a different leaf. With 100 million rows the leaf level alone is hundreds of GB — far larger than any reasonable buffer pool:
+Imagine a `users(email)` index. Emails are essentially random strings. Every insert lands on a different leaf. With 100 million rows, the leaf level can be many GB or tens of GB, often larger than the buffer-pool slice that stays hot for this one index:
 
 ```
-INSERT (alice@…)  → leaf page 84,239   ← random read, then random write
-INSERT (zoe@…)    → leaf page 1,002    ← random read, then random write
-INSERT (bob@…)    → leaf page 73,651   ← random read, then random write
-…
+INSERT (alice@...)  -> leaf page 84,239
+INSERT (zoe@...)    -> leaf page 1,002
+INSERT (bob@...)    -> leaf page 73,651
+...
 ```
 
-At 10,000 inserts/sec, that's 10,000 random page reads/sec *plus* 10,000 random page writes/sec — past the IOPS budget of any single SSD. The B-Tree's elegance for reads becomes a liability for writes.
+Each insert has to modify the target leaf page. If that page is not already in memory, the engine first pays a random read to bring it into the buffer pool. Then it changes the page in memory and marks it dirty. Later, that dirty page must reach disk.
 
-There are three rescues, and together they are the second great trick in disk-based databases — *separate the durable write from the data write.*
+The naive engine would synchronously write each dirty leaf page before acknowledging the client:
+
+```text
+1. find target leaf
+2. read leaf page if cold
+3. modify leaf page
+4. fsync that random leaf page
+5. acknowledge client
+```
+
+That design collapses. At 10,000 inserts/sec, a random `email` index can ask for thousands of cold leaf reads per second and thousands of scattered dirty pages to write back. The exact number depends on cache hit rate and batching, but the shape is the problem: key order chooses pages, and random keys scatter writes across the leaf level.
+
+The fix is to separate two questions that feel like one question:
+
+| Question | Fast answer |
+|---|---|
+| How can the database promise the commit survives a crash? | Append a small record to the WAL and fsync the WAL. |
+| How can the database avoid reading the same hot pages repeatedly? | Keep pages in the buffer pool. |
+| How can dirty data pages reach disk without blocking every commit? | Flush them later with background writers and checkpoints. |
+
+The next two beats close those answers.
 
 ---
 
-## 11. The WAL — Durability Without The I/O Cost
+## 11. The WAL: Durability Without Synchronous Random Page Writes
 
-The fix is to stop writing the modified data page synchronously. Instead, write a tiny **log record** describing the change to an append-only file, fsync *that*, and acknowledge the client. The actual data page gets flushed later, in batches, off the critical path.
+The Write-Ahead Log is the durability trick. Instead of fsyncing the modified heap page and index leaf page synchronously, the database appends small log records that describe the changes, fsyncs the log, and acknowledges the client. The dirty data pages can be flushed later.
 
-```
+```text
   client INSERT
-       │
-       ▼
+       |
+       v
   [buffer pool]  modify the leaf page in memory; mark it dirty
-       │
-       ▼
-  [WAL]          append "INSERT leaf p=842 slot=17 bytes=..." to the log
-       │         fsync()                              ← the ONLY sync I/O
-       ▼
+       |
+       v
+  [WAL]          append "insert key=42 into index page 842"
+       |         append "insert tuple into heap page 1842 slot 17"
+       |         fsync WAL up to commit LSN
+       v
   acknowledge to client
-       │
-       ────  later, in the background  ────
-       │
-       ▼
-  [data files]   flush dirty leaf p=842 back to the heap/index
+       |
+       | later, in the background
+       v
+  [data files]   flush dirty heap/index pages to disk
 ```
 
 Why this works:
 
-- **Sequential writes are 100× faster than random writes.** The WAL is one file, written end to end. The dirty data pages can wait.
-- **Durability is preserved.** Once the WAL fsync returns, the change survives a crash — on recovery, the engine replays WAL records into the data files.
-- **Group commit amortizes fsync.** Many concurrent transactions share one fsync, so throughput scales with batch size while latency stays roughly flat.
+| Property | Meaning |
+|---|---|
+| WAL is append-only | The synchronous write is sequential, not scattered across random heap and index pages. |
+| WAL is written first | A dirty page is not allowed to reach disk before the WAL records needed to redo it are durable. |
+| Pages carry LSNs | A page knows the latest log sequence number applied to it, so recovery can replay only missing changes. |
+| Group commit batches fsync | Many transactions can share one WAL fsync. |
 
-The WAL is the spine of every relational engine and every LSM. It is the single most important data structure in this article — every other choice bends around it.
+After a crash, an acknowledged transaction may have its WAL record on disk while its data page never made it out of memory. That is fine. Recovery replays the WAL record into the page. The forbidden state is the opposite: a data page reaches disk with a change whose WAL record was never made durable. That would leave recovery with no trustworthy explanation of the page.
 
-But the WAL only solves the *write* side. For reads, the engine needs to keep hot pages out of the disk read path entirely. That's the buffer pool.
+The WAL closes the durability part of the write wall. It does not remove dirty pages, and it does not make cold leaf reads free. It only changes what must be synchronous before the client hears "committed."
+
+The remaining question is where all those read and dirty pages live while the database is running. That is the buffer pool.
 
 ---
 
-## 12. The Buffer Pool — Caching The Tree's Top
+## 12. The Buffer Pool: Where Hot And Dirty Pages Live
 
 The buffer pool is the database's own in-process cache of pages, sized in gigabytes and tuned with one knob (`shared_buffers` in PG, `innodb_buffer_pool_size` in MySQL). It sits between the access method and the OS:
 
-```
+```text
 page = buffer_pool.get(page_no)
 if page is None:
     evict a clean page (or write back a dirty one)
-    page = pread(fd, 8192, page_no × 8192)
+    page = pread(fd, 8192, page_no * 8192)
     buffer_pool.put(page_no, page)
 pin(page)        # prevent eviction while in use
 latch(page)      # short-term mutex for read/write
 ```
 
-Two protocols layer on top: **pinning** prevents eviction while a query holds the page; **latching** synchronizes concurrent access (latches are not transactional locks — they're held for nanoseconds, not seconds).
+The buffer pool stores the same physical objects the B+Tree uses: root pages, branch pages, leaf pages, and heap pages. A lookup for `id = 42` is really a sequence of `buffer_pool.get(page_no)` calls. If the page is present, the access is memory-speed. If absent, the engine reads the whole page from disk and caches it.
 
-Replacement is some flavor of clock-LRU. The hot top of the B+Tree stays resident forever, which is why traversals do most of their work in memory — root and level-2 are always cached, level-3 usually is, only the leaf might miss.
+Two protocols layer on top:
 
-The mirror of the read cache is the **dirty-page write-back path:** pages modified in the buffer pool but not yet on disk. They're flushed when (a) the buffer pool needs to evict one, (b) the background writer rotates through, or (c) a **checkpoint** forces all dirty pages older than a given LSN so the WAL can be truncated.
+| Protocol | Job |
+|---|---|
+| Pin | Prevent eviction while a query is using the page. |
+| Latch | Protect the in-memory page structure during a short read or modification. |
 
-Buffer pool amortizes reads. WAL amortizes writes. fsync is the only thing on the client's critical path. That's the entire B-Tree write story — without these three, B-Trees would be unusable on disk.
+Latches are not transaction locks. A row lock may live until commit. A page latch is held only long enough to safely inspect or change the bytes of one page.
+
+The read-side win is locality. The root page is almost always cached. The next level is small enough to stay hot in most OLTP workloads. Many lookups therefore skip the top disk reads and only risk missing on a leaf page or heap page.
+
+The write-side win is delayed write-back. When an insert changes a leaf page, the buffer pool marks that page dirty. The client can commit once the WAL is durable. The dirty page is flushed later when:
+
+1. the buffer pool needs the frame for another page,
+2. a background writer decides to clean pages gradually, or
+3. a checkpoint pushes dirty pages older than a target LSN to disk.
+
+Now the B+Tree story closes:
+
+```text
+fanout       -> few page reads
+buffer pool  -> hot upper pages stay in memory
+WAL          -> commit waits for sequential log fsync, not random page fsync
+checkpoint   -> dirty pages reach disk later
+```
+
+This is why B+Trees work for OLTP. They make reads shallow, and the WAL plus buffer pool keep random writes off the synchronous commit path. The cost is still real, just delayed: dirty pages must eventually flush, checkpoints can create write bursts, and random-key indexes can churn the cache.
 
 But what if we never wrote a random page at all?
 

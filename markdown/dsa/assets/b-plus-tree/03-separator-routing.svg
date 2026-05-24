@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="560" viewBox="0 0 1120 560">
+  <title>Separator keys divide child ranges</title>
+  <desc>Separator keys in an internal page are boundaries. A search key selects the first separator greater than it, which identifies the child range.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .panel { fill: #f8fafc; stroke: #d6dde8; stroke-width: 1.5; }
+    .page { fill: #ffffff; stroke: #334155; stroke-width: 2; }
+    .sep { fill: #e0f2fe; stroke: #0284c7; stroke-width: 1.5; }
+    .range { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 1.2; }
+    .active { fill: #dcfce7; stroke: #16a34a; stroke-width: 2; }
+    .arrow { stroke: #16a34a; stroke-width: 3; fill: none; marker-end: url(#arrow); }
+    .title { font: 700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .label { font: 700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .small { font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #334155; }
+    .mono { font: 700 14px SFMono-Regular, Consolas, monospace; fill: #0f172a; }
+    .muted { font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #64748b; }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#16a34a"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1120" height="560"/>
+  <text x="36" y="46" class="title">Separator keys are road signs, not records</text>
+  <text x="36" y="76" class="small">Convention used here: separator K means the child to its right starts at K.</text>
+
+  <rect x="36" y="112" width="1048" height="372" rx="12" class="panel"/>
+
+  <rect x="310" y="154" width="500" height="88" rx="10" class="page"/>
+  <text x="560" y="179" text-anchor="middle" class="label">internal page</text>
+  <rect x="374" y="198" width="86" height="30" rx="5" class="sep"/>
+  <rect x="516" y="198" width="86" height="30" rx="5" class="sep"/>
+  <rect x="658" y="198" width="86" height="30" rx="5" class="sep"/>
+  <text x="417" y="218" text-anchor="middle" class="mono">10</text>
+  <text x="559" y="218" text-anchor="middle" class="mono">20</text>
+  <text x="701" y="218" text-anchor="middle" class="mono">30</text>
+
+  <rect x="92" y="334" width="206" height="64" rx="8" class="range"/>
+  <rect x="332" y="334" width="206" height="64" rx="8" class="range"/>
+  <rect x="572" y="334" width="206" height="64" rx="8" class="active"/>
+  <rect x="812" y="334" width="206" height="64" rx="8" class="range"/>
+  <text x="195" y="360" text-anchor="middle" class="mono">C0</text>
+  <text x="435" y="360" text-anchor="middle" class="mono">C1</text>
+  <text x="675" y="360" text-anchor="middle" class="mono">C2</text>
+  <text x="915" y="360" text-anchor="middle" class="mono">C3</text>
+  <text x="195" y="384" text-anchor="middle" class="muted">keys &lt; 10</text>
+  <text x="435" y="384" text-anchor="middle" class="muted">10 &lt;= keys &lt; 20</text>
+  <text x="675" y="384" text-anchor="middle" class="muted">20 &lt;= keys &lt; 30</text>
+  <text x="915" y="384" text-anchor="middle" class="muted">30 &lt;= keys</text>
+
+  <path d="M701 230 C730 270 716 300 690 334" class="arrow"/>
+  <text x="618" y="292" class="label" fill="#15803d">search key = 21</text>
+  <text x="618" y="318" class="small">first separator greater than 21 is 30, so choose C2</text>
+
+  <text x="92" y="450" class="mono">childIndex = count of separators &lt;= key</text>
+</svg>
