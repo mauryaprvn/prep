@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 360" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12">
+  <defs>
+    <marker id="arr6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2d3436"/>
+    </marker>
+  </defs>
+  <rect width="820" height="360" fill="#fafafa"/>
+  <text x="410" y="22" text-anchor="middle" font-weight="700" font-size="15">Fencing tokens: storage rejects any token older than the highest seen</text>
+
+  <!-- Lock server -->
+  <rect x="320" y="50" width="180" height="50" rx="8" fill="#e8f4fd" stroke="#2c7be5"/>
+  <text x="410" y="72" text-anchor="middle" font-weight="700">Lock service</text>
+  <text x="410" y="89" text-anchor="middle" fill="#555">issues monotonic tokens</text>
+
+  <!-- N1 -->
+  <rect x="60" y="160" width="180" height="50" rx="8" fill="#dff7ee" stroke="#16a085"/>
+  <text x="150" y="180" text-anchor="middle" font-weight="700">N1 (old leaseholder)</text>
+  <text x="150" y="198" text-anchor="middle" fill="#555">acquired token = 33</text>
+
+  <!-- N2 -->
+  <rect x="580" y="160" width="180" height="50" rx="8" fill="#fdecea" stroke="#c0392b"/>
+  <text x="670" y="180" text-anchor="middle" font-weight="700">N2 (new leaseholder)</text>
+  <text x="670" y="198" text-anchor="middle" fill="#555">acquired token = 34</text>
+
+  <!-- Arrows to storage -->
+  <path d="M150,210 L350,255" stroke="#16a085" stroke-width="1.5" marker-end="url(#arr6)"/>
+  <text x="170" y="240" fill="#16a085">write(token=33, payload)</text>
+  <path d="M670,210 L470,255" stroke="#c0392b" stroke-width="1.5" marker-end="url(#arr6)"/>
+  <text x="500" y="240" fill="#c0392b">write(token=34, payload)</text>
+
+  <!-- Storage -->
+  <rect x="280" y="260" width="260" height="60" rx="8" fill="#fff7e6" stroke="#e67e22"/>
+  <text x="410" y="282" text-anchor="middle" font-weight="700">Storage layer</text>
+  <text x="410" y="300" text-anchor="middle" fill="#a05a00">highestToken = 34</text>
+  <text x="410" y="316" text-anchor="middle" fill="#c0392b">REJECT any token &lt; 34</text>
+
+  <!-- Token issuance arrows from lock to nodes -->
+  <path d="M320,90 L240,160" stroke="#888" stroke-dasharray="3 3" fill="none" marker-end="url(#arr6)"/>
+  <text x="220" y="130" fill="#888">grant lease + token 33</text>
+  <path d="M500,90 L580,160" stroke="#888" stroke-dasharray="3 3" fill="none" marker-end="url(#arr6)"/>
+  <text x="540" y="130" fill="#888">grant lease + token 34</text>
+
+  <text x="410" y="345" text-anchor="middle" fill="#555">The invariant lives in storage, not in the client. The client cannot lie its way past it.</text>
+</svg>

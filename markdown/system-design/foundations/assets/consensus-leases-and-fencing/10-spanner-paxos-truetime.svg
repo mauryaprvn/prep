@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 380" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12">
+  <defs>
+    <marker id="arr7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2d3436"/>
+    </marker>
+  </defs>
+  <rect width="820" height="380" fill="#fafafa"/>
+  <text x="410" y="22" text-anchor="middle" font-weight="700" font-size="15">Spanner: Paxos group + leader lease + TrueTime</text>
+
+  <!-- Paxos group -->
+  <rect x="60" y="60" width="700" height="160" rx="10" fill="#fff" stroke="#888"/>
+  <text x="80" y="82" font-weight="700">Paxos group for shard S</text>
+
+  <!-- Three replicas -->
+  <rect x="100" y="110" width="160" height="90" rx="8" fill="#fdecea" stroke="#c0392b"/>
+  <text x="180" y="132" text-anchor="middle" font-weight="700">Replica R1 (Leader)</text>
+  <text x="180" y="152" text-anchor="middle" fill="#555">holds Paxos leader lease</text>
+  <text x="180" y="170" text-anchor="middle" fill="#555">term/epoch = 17</text>
+  <text x="180" y="188" text-anchor="middle" fill="#555">expires at TT.now+10s</text>
+
+  <rect x="320" y="110" width="160" height="90" rx="8" fill="#e8f4fd" stroke="#2c7be5"/>
+  <text x="400" y="132" text-anchor="middle" font-weight="700">Replica R2</text>
+  <text x="400" y="152" text-anchor="middle" fill="#555">votes, replays log</text>
+
+  <rect x="540" y="110" width="160" height="90" rx="8" fill="#e8f4fd" stroke="#2c7be5"/>
+  <text x="620" y="132" text-anchor="middle" font-weight="700">Replica R3</text>
+  <text x="620" y="152" text-anchor="middle" fill="#555">votes, replays log</text>
+
+  <!-- Paxos arrows -->
+  <path d="M260,150 L320,150" stroke="#888" marker-end="url(#arr7)"/>
+  <path d="M480,150 L540,150" stroke="#888" marker-end="url(#arr7)"/>
+
+  <!-- TrueTime API -->
+  <rect x="60" y="250" width="320" height="100" rx="10" fill="#fff7e6" stroke="#e67e22"/>
+  <text x="220" y="272" text-anchor="middle" font-weight="700">TrueTime API</text>
+  <text x="220" y="292" text-anchor="middle" fill="#a05a00">TT.now() → [earliest, latest]</text>
+  <text x="220" y="310" text-anchor="middle" fill="#a05a00">bounded uncertainty ε (typ. 1–7 ms)</text>
+  <text x="220" y="328" text-anchor="middle" fill="#a05a00">backed by GPS + atomic clocks</text>
+
+  <!-- Lease rule -->
+  <rect x="420" y="250" width="340" height="100" rx="10" fill="#dff7ee" stroke="#16a085"/>
+  <text x="590" y="272" text-anchor="middle" font-weight="700">Lease + commit-wait rule</text>
+  <text x="590" y="292" text-anchor="middle" fill="#0e7c66">Leader serves reads at TS only if</text>
+  <text x="590" y="310" text-anchor="middle" fill="#0e7c66">TS &lt; lease expiry AND TT.after(TS)</text>
+  <text x="590" y="328" text-anchor="middle" fill="#0e7c66">guarantees external consistency</text>
+
+  <!-- Connecting -->
+  <path d="M180,200 L180,250" stroke="#888" stroke-dasharray="3 3"/>
+  <path d="M590,200 L590,250" stroke="#888" stroke-dasharray="3 3"/>
+</svg>

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+  </defs>
+  <rect width="760" height="360" fill="#fafafa"/>
+  <text x="380" y="24" text-anchor="middle" font-weight="700" font-size="15">Split-brain: two leaders, both alive, both accepting writes</text>
+
+  <!-- Partition divider -->
+  <line x1="380" y1="50" x2="380" y2="330" stroke="#c0392b" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="380" y="48" text-anchor="middle" fill="#c0392b" font-weight="700">network partition</text>
+
+  <!-- Left side: old leader L1 -->
+  <rect x="60" y="80" width="240" height="60" rx="8" fill="#e8f4fd" stroke="#2c7be5"/>
+  <text x="180" y="105" text-anchor="middle" font-weight="700">Leader L1 (term 4)</text>
+  <text x="180" y="125" text-anchor="middle" fill="#555">"I am still leader. ACK writes."</text>
+
+  <!-- Right side: new leader L2 -->
+  <rect x="460" y="80" width="240" height="60" rx="8" fill="#fdecea" stroke="#c0392b"/>
+  <text x="580" y="105" text-anchor="middle" font-weight="700">Leader L2 (term 5)</text>
+  <text x="580" y="125" text-anchor="middle" fill="#555">"L1 timed out. I am elected."</text>
+
+  <!-- Clients -->
+  <rect x="60" y="200" width="120" height="40" rx="6" fill="#fff" stroke="#888"/>
+  <text x="120" y="225" text-anchor="middle">Client A</text>
+  <rect x="200" y="200" width="120" height="40" rx="6" fill="#fff" stroke="#888"/>
+  <text x="260" y="225" text-anchor="middle">Client B</text>
+
+  <rect x="440" y="200" width="120" height="40" rx="6" fill="#fff" stroke="#888"/>
+  <text x="500" y="225" text-anchor="middle">Client C</text>
+  <rect x="580" y="200" width="120" height="40" rx="6" fill="#fff" stroke="#888"/>
+  <text x="640" y="225" text-anchor="middle">Client D</text>
+
+  <!-- Writes -->
+  <path d="M120,200 L150,150" stroke="#2c7be5" stroke-width="1.5" marker-end="url(#arrow)" fill="none"/>
+  <path d="M260,200 L210,150" stroke="#2c7be5" stroke-width="1.5" marker-end="url(#arrow)" fill="none"/>
+  <path d="M500,200 L555,150" stroke="#c0392b" stroke-width="1.5" marker-end="url(#arrow)" fill="none"/>
+  <path d="M640,200 L605,150" stroke="#c0392b" stroke-width="1.5" marker-end="url(#arrow)" fill="none"/>
+
+  <text x="100" y="170" fill="#2c7be5">SET x=1</text>
+  <text x="270" y="170" fill="#2c7be5">SET x=2</text>
+  <text x="490" y="170" fill="#c0392b">SET x=99</text>
+  <text x="630" y="170" fill="#c0392b">DEL x</text>
+
+  <!-- Divergence callout -->
+  <rect x="180" y="280" width="400" height="48" rx="8" fill="#fff7e6" stroke="#e67e22"/>
+  <text x="380" y="300" text-anchor="middle" font-weight="700" fill="#a05a00">After the partition heals, which value of x is "correct"?</text>
+  <text x="380" y="318" text-anchor="middle" fill="#a05a00">Both leaders ACKed. Both clients were told "200 OK." Someone has to lose a write.</text>
+</svg>
