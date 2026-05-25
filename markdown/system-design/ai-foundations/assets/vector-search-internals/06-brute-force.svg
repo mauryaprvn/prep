@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="300" viewBox="0 0 780 300" role="img" aria-labelledby="title desc">
+  <title id="title">Brute-force nearest-neighbour search visits every stored vector</title>
+  <desc id="desc">Query compared against every vector in storage; cost grows linearly with corpus size.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .vec{fill:#dbeafe;stroke:#2563eb;rx:4}
+    .q{fill:#fee2e2;stroke:#dc2626;rx:6}
+    .arr{stroke:#94a3b8;stroke-width:1;fill:none;marker-end:url(#g)}
+  </style>
+  <marker id="g" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#94a3b8"/></marker>
+  </defs>
+  <text x="20" y="28" class="t">Flat / brute-force: compute distance against every stored vector. Honest, slow.</text>
+
+  <!-- query -->
+  <rect x="40" y="120" width="100" height="48" class="q"/>
+  <text x="60" y="150" class="h" fill="#dc2626">query q</text>
+
+  <!-- corpus column -->
+  <text x="240" y="76" class="h">corpus of N stored vectors</text>
+  <g transform="translate(240 88)">
+    <rect x="0" y="0"  width="100" height="22" class="vec"/><text x="8" y="16" class="s">v₁</text>
+    <rect x="0" y="26" width="100" height="22" class="vec"/><text x="8" y="42" class="s">v₂</text>
+    <rect x="0" y="52" width="100" height="22" class="vec"/><text x="8" y="68" class="s">v₃</text>
+    <rect x="0" y="78" width="100" height="22" class="vec"/><text x="8" y="94" class="s">…</text>
+    <rect x="0" y="104" width="100" height="22" class="vec"/><text x="8" y="120" class="s">v_N</text>
+  </g>
+
+  <!-- arrows -->
+  <path d="M 140 144 L 240 99"  class="arr"/>
+  <path d="M 140 144 L 240 125" class="arr"/>
+  <path d="M 140 144 L 240 151" class="arr"/>
+  <path d="M 140 144 L 240 177" class="arr"/>
+  <path d="M 140 144 L 240 203" class="arr"/>
+
+  <!-- result column -->
+  <text x="500" y="76" class="h">distance values (one per vector)</text>
+  <g transform="translate(500 88)">
+    <text x="0" y="16"  class="m">d(q, v₁) = 0.34</text>
+    <text x="0" y="38"  class="m">d(q, v₂) = 0.91</text>
+    <text x="0" y="60"  class="m">d(q, v₃) = 0.18  ← closest so far</text>
+    <text x="0" y="82"  class="m">      …</text>
+    <text x="0" y="104" class="m">d(q, v_N) = 0.77</text>
+    <text x="0" y="136" class="h">then: sort all N, return top-k</text>
+  </g>
+
+  <text x="20" y="258" class="s">Cost per query: <tspan class="m">O(N · d)</tspan>. For 1M vectors at 1,536 floats each, ~1.5 billion multiplies. About 50 ms in tight C with SIMD.</text>
+  <text x="20" y="278" class="s">Fine under a million. Painful at 100M. Bankrupt at a billion. Every cleverer index is a way to skip rows.</text>
+</svg>

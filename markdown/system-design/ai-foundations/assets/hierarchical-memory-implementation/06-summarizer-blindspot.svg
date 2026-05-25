@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="360" viewBox="0 0 820 360" role="img" aria-labelledby="title desc">
+  <title id="title">The summarizer blind spot: a Type-1 diabetic mention gets dropped</title>
+  <desc id="desc">Turn 4 mentions diabetes; the summarizer judges it off-topic for a refund conversation and drops it; turn 27 needs it and the model has amnesia.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:12px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .turn{fill:#dbeafe;stroke:#2563eb;rx:6}
+    .crit{fill:#fee2e2;stroke:#dc2626;stroke-width:2;rx:6}
+    .sum{fill:#fef3c7;stroke:#d97706;rx:6}
+    .miss{fill:#fafafa;stroke:#dc2626;stroke-dasharray:3 3;rx:6}
+    .arr{stroke:#475569;stroke-width:1.5;fill:none;marker-end:url(#a)}
+  </style>
+  <marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#475569"/></marker>
+  </defs>
+  <text x="20" y="28" class="t">A failure mode the summarizer-only approach quietly bakes in</text>
+
+  <!-- turns -->
+  <g transform="translate(20 60)">
+    <rect x="0" y="0" width="170" height="60" class="turn"/>
+    <text x="10" y="20" class="h">turn 4 (user)</text>
+    <text x="10" y="40" class="m">"btw I'm a Type 1</text>
+    <text x="10" y="56" class="m">diabetic"</text>
+
+    <rect x="0" y="76" width="170" height="60" class="turn"/>
+    <text x="10" y="96" class="h">turn 5 (assistant)</text>
+    <text x="10" y="116" class="m">"got it. about your</text>
+    <text x="10" y="132" class="m">refund question…"</text>
+
+    <text x="60" y="156" class="s">(turns 6–22 about refund)</text>
+  </g>
+
+  <!-- summarizer -->
+  <g transform="translate(240 60)">
+    <rect x="0" y="0" width="180" height="140" fill="#0f172a" rx="8"/>
+    <text x="14" y="24" fill="#ffffff" font-family="system-ui" font-size="14" font-weight="700">summarizer</text>
+    <text x="14" y="46" fill="#cbd5e1" font-family="ui-monospace,Menlo,monospace" font-size="12">prompt: "summarize</text>
+    <text x="14" y="62" fill="#cbd5e1" font-family="ui-monospace,Menlo,monospace" font-size="12">turns 1–22, focus on</text>
+    <text x="14" y="78" fill="#cbd5e1" font-family="ui-monospace,Menlo,monospace" font-size="12">the user's intent"</text>
+    <text x="14" y="106" fill="#fca5a5" font-family="ui-monospace,Menlo,monospace" font-size="12">decides: refund chat,</text>
+    <text x="14" y="122" fill="#fca5a5" font-family="ui-monospace,Menlo,monospace" font-size="12">diabetes is off-topic</text>
+  </g>
+  <path class="arr" d="M 190 90 L 240 110"/>
+
+  <g transform="translate(450 60)">
+    <rect x="0" y="0" width="200" height="100" class="sum"/>
+    <text x="10" y="22" class="h">MTM summary blob</text>
+    <text x="10" y="42" class="m">"User asked about a Pro</text>
+    <text x="10" y="58" class="m">refund. Was offered a</text>
+    <text x="10" y="74" class="m">prorated credit, declined."</text>
+    <text x="10" y="94" class="s" fill="#dc2626">diabetes mention: dropped</text>
+  </g>
+
+  <!-- later turn -->
+  <g transform="translate(20 220)">
+    <rect x="0" y="0" width="290" height="76" class="crit"/>
+    <text x="10" y="22" class="h" fill="#dc2626">turn 27 (user)</text>
+    <text x="10" y="44" class="m">"do you carry insulin pumps,</text>
+    <text x="10" y="60" class="m">and are they covered?"</text>
+  </g>
+
+  <g transform="translate(340 220)">
+    <rect x="0" y="0" width="290" height="76" class="miss"/>
+    <text x="10" y="22" class="h" fill="#dc2626">model sees the summary…</text>
+    <text x="10" y="44" class="m">…asks: "are you diabetic?</text>
+    <text x="10" y="60" class="m">I'd need to know first."</text>
+  </g>
+
+  <text x="20" y="320" class="s">Mitigation: prompt the summarizer to preserve <tspan font-weight="700">user-stated facts about identity, health, location, plan, account</tspan>.</text>
+  <text x="20" y="336" class="s">Better: also extract facts to LTM (next beat) so the diabetes mention survives even if the summary loses it.</text>
+</svg>

@@ -285,7 +285,7 @@ Solves the "long-tail fact buried in turn 4" problem — *if* the user's new tur
                      recall       summary      verbatim window
 ```
 
-This is what the "memory" features in production assistants actually do under the hood. It is also where the engineering surface explodes: you now own promotion policies, demotion policies, store eviction, embedding refresh, recall evaluation, *and* the per-call packing logic. No library gets this right for you — the rules are workload-specific.
+This is what the "memory" features in production assistants actually do under the hood. It is also where the engineering surface explodes: you now own promotion policies, demotion policies, store eviction, embedding refresh, recall evaluation, *and* the per-call packing logic. No library gets this right for you — the rules are workload-specific. (For the concrete implementation — STM as a Redis list, MTM as a per-session summary blob, LTM as a vector store with importance/TTL/dedup eviction, plus the packer function and the known failure modes — see `hierarchical-memory-implementation.md`.)
 
 Lay the five side by side along the dimensions that matter:
 
@@ -328,6 +328,8 @@ The rest of the AI foundations arc builds on this one:
 | Next foundation                          | What it adds on top of this doc                                                                  |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `AI-F2` — Embeddings & vector retrieval  | The side store the semantic-recall and hierarchical-memory tactics depend on.                    |
+| Companion: hierarchical memory, implemented | The concrete data structures, packer, and eviction policies for tactic 5.                      |
+| Companion: vector search internals          | The mechanism layer under AI-F2 — metrics, indexes, threshold/rerank.                          |
 | `AI-F3` — Tool surface                   | A deep dive on slot 2 — the slot that surprised us most. The router pattern formalized.          |
 | `AI-F4` — The agentic loop               | Where this whole pool gets re-paid *per iteration.* The math here multiplies, fast.              |
 | `AI-F5` — Evals                          | The only way to know if your summarizer or your recall quietly dropped a fact that mattered.     |

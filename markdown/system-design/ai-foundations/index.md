@@ -51,6 +51,11 @@ Like `foundations/index.md`: do not pre-create all notes. Create each when it be
 - [AI-F8] Observability for LLM apps — depends: AI-F1, AI-F4 — tracing prompts, measuring drift, replaying failures
 - [AI-F9] Cost & latency budgets — depends: AI-F1, AI-F4 — per-token pricing, model routing, batching
 
+### Companion deep-dives (mechanism layer for the foundations above)
+
+- `vector-search-internals.md` — opens up the metrics (cosine, L2, dot), the index structures (Flat, IVF, HNSW, IVF-PQ), and the retrieval levers (threshold θ, cross-encoder re-rank, k). Companion to AI-F2.
+- `hierarchical-memory-implementation.md` — concrete storage, lifecycle, packer, and eviction policies for the hierarchical-memory tactic from AI-F1.
+
 ## Patterns (once enough foundations are stable to combine)
 
 - RAG — AI-F2 + AI-F1

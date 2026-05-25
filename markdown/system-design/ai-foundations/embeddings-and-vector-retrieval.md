@@ -37,7 +37,7 @@ vec := embed("increase pod memory limit")
 
 The function was trained — and this is the only ML claim in the doc — so that two pieces of text the model judges *related* end up at nearby points in this 1,536-dimensional space, and unrelated text ends up far apart. You do not need to know how. You need to know that `embed` is a deterministic, opaque map from string to point.
 
-A **vector index** stores millions of these points and answers exactly one question: *given a query vector, return the k nearest stored vectors by cosine similarity (or L2 distance).* That is the entire interface. There is no `WHERE`. There is no filter. There is no `LIMIT 0`. The index always returns exactly k results, ranked by closeness.
+A **vector index** stores millions of these points and answers exactly one question: *given a query vector, return the k nearest stored vectors by cosine similarity (or L2 distance).* That is the entire interface. (If "cosine" and "L2" feel hand-wavy, `vector-search-internals.md` walks the metrics from scratch with worked numbers and SVG diagrams.) There is no `WHERE`. There is no filter. There is no `LIMIT 0`. The index always returns exactly k results, ranked by closeness.
 
 Lay it side-by-side with the inverted index you already own:
 
@@ -136,7 +136,7 @@ They trade against each other and they answer different user complaints:
 
 The 3 AM failure from beat 1 was a *precision* problem. The corpus did contain the right answer, but it was further from the query vector than three confident-looking distractors. The retriever returned `[CPU-doc, leak-doc, quota-doc]`, in that order, with no signal that any of them were bad.
 
-The first reflex from classical engineers is *"lower k."* It does not help. Top-1 still returns *something*; it just returns one wrong thing instead of three. The actual fix is a **distance threshold**: return the top-k *whose similarity exceeds θ.*
+The first reflex from classical engineers is *"lower k."* It does not help. Top-1 still returns *something*; it just returns one wrong thing instead of three. The actual fix is a **distance threshold**: return the top-k *whose similarity exceeds θ.* (For the mechanism — what each of "add a threshold," "re-rank with a cross-encoder," and "lower k" actually moves, and how to tune θ on a labeled set — see Part 3 of `vector-search-internals.md`.)
 
 ```
 query vector
@@ -227,7 +227,7 @@ We now have a retrieval contract — hybrid, fused, thresholded, capable of sayi
 
 Below about one million vectors a flat (brute-force) index is the right answer, and the literature on cleverer structures is a distraction. Above that, the choice of index structure starts costing real money and real latency, and the wrong pick is expensive to undo.
 
-Four structures cover roughly 95% of production deployments:
+Four structures cover roughly 95% of production deployments (Part 2 of `vector-search-internals.md` opens each one up — Voronoi cells for IVF, the layered graph walk for HNSW, the codebook trick for PQ — with diagrams and pseudocode):
 
 | Structure | How it works | Recall | Query (1M vec, 1536d) | Memory | Build cost | Update cost | When to use |
 | --- | --- | --- | --- | --- | --- | --- | --- |

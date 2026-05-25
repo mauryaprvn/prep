@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="420" viewBox="0 0 780 420" role="img" aria-labelledby="title desc">
+  <title id="title">IVF partitions the embedding space into cells; queries visit a few</title>
+  <desc id="desc">Voronoi-like cells with centroids; query lands in one cell and only the nearest nprobe cells are scanned.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .cell{fill:none;stroke:#94a3b8;stroke-width:1}
+    .visited{fill:#dbeafe;stroke:#2563eb;stroke-width:1.5}
+    .skipped{fill:#f1f5f9}
+    .centroid{fill:#7c3aed}
+    .pt{fill:#475569}
+    .qpt{fill:#dc2626}
+  </style></defs>
+  <text x="20" y="28" class="t">IVF: cluster vectors into cells. Query visits only the few cells closest to it.</text>
+
+  <!-- Voronoi-ish layout using polygons -->
+  <g transform="translate(40 50)">
+    <!-- cells (skipped first) -->
+    <polygon class="skipped cell" points="0,0 180,0 200,80 130,180 0,200"/>
+    <polygon class="skipped cell" points="180,0 380,0 380,80 200,80"/>
+    <polygon class="skipped cell" points="380,0 540,0 540,160 380,160 380,80"/>
+    <polygon class="skipped cell" points="0,200 130,180 230,260 200,320 0,320"/>
+    <polygon class="skipped cell" points="380,160 540,160 540,320 360,320"/>
+    <!-- visited cells (the query's cell + neighbours) -->
+    <polygon class="visited" points="200,80 380,80 380,160 360,320 230,260 130,180"/>
+
+    <!-- centroids and points: skipped cells get a few faint dots -->
+    <circle cx="80" cy="60" r="5" class="centroid"/><text x="60" y="50" class="s">c₁</text>
+    <circle cx="40" cy="40" r="3" class="pt"/><circle cx="120" cy="100" r="3" class="pt"/><circle cx="60" cy="140" r="3" class="pt"/>
+
+    <circle cx="280" cy="40" r="5" class="centroid"/><text x="288" y="34" class="s">c₂</text>
+    <circle cx="240" cy="20" r="3" class="pt"/><circle cx="320" cy="60" r="3" class="pt"/><circle cx="200" cy="60" r="3" class="pt"/>
+
+    <circle cx="460" cy="60" r="5" class="centroid"/><text x="468" y="54" class="s">c₃</text>
+    <circle cx="420" cy="40" r="3" class="pt"/><circle cx="500" cy="100" r="3" class="pt"/><circle cx="450" cy="130" r="3" class="pt"/>
+
+    <circle cx="80" cy="270" r="5" class="centroid"/><text x="60" y="298" class="s">c₆</text>
+    <circle cx="50" cy="240" r="3" class="pt"/><circle cx="120" cy="290" r="3" class="pt"/>
+
+    <circle cx="460" cy="240" r="5" class="centroid"/><text x="468" y="234" class="s">c₅</text>
+    <circle cx="420" cy="220" r="3" class="pt"/><circle cx="500" cy="280" r="3" class="pt"/>
+
+    <!-- the visited cell: centroid + cluster of points -->
+    <circle cx="280" cy="170" r="6" class="centroid"/><text x="290" y="166" class="s">c₄ (query's cell)</text>
+    <circle cx="250" cy="150" r="3" class="pt"/>
+    <circle cx="300" cy="200" r="3" class="pt"/>
+    <circle cx="260" cy="220" r="3" class="pt"/>
+    <circle cx="330" cy="170" r="3" class="pt"/>
+    <circle cx="240" cy="190" r="3" class="pt"/>
+
+    <!-- query -->
+    <circle cx="290" cy="180" r="6" class="qpt"/>
+    <text x="298" y="180" class="h" fill="#dc2626">q</text>
+  </g>
+
+  <!-- legend / pseudocode -->
+  <g transform="translate(40 400)">
+    <text x="0" y="0" class="s">Build (offline): run k-means on the corpus → N centroids. Each vector is filed under its nearest centroid.</text>
+  </g>
+
+  <!-- side annotation -->
+  <g transform="translate(600 60)">
+    <text x="0" y="0" class="h">Query path</text>
+    <text x="0" y="22" class="m">1. d(q, c₁…c₆)</text>
+    <text x="0" y="40" class="m">2. pick nprobe</text>
+    <text x="0" y="58" class="m">   nearest cells</text>
+    <text x="0" y="76" class="m">3. brute-force</text>
+    <text x="0" y="94" class="m">   only their</text>
+    <text x="0" y="112" class="m">   vectors</text>
+
+    <text x="0" y="146" class="h">Knob: nprobe</text>
+    <text x="0" y="166" class="s">small → fast,</text>
+    <text x="0" y="182" class="s">may miss</text>
+    <text x="0" y="200" class="s">large → slow,</text>
+    <text x="0" y="216" class="s">higher recall</text>
+  </g>
+</svg>

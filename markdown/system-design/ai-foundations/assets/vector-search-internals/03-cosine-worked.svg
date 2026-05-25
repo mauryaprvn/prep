@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="440" viewBox="0 0 760 440" role="img" aria-labelledby="title desc">
+  <title id="title">Cosine similarity computed by hand on 3D vectors</title>
+  <desc id="desc">Step by step computation of cosine for a query and two documents.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .ok{fill:#16a34a;font:700 14px ui-monospace,Menlo,monospace}
+    .bad{fill:#dc2626;font:700 14px ui-monospace,Menlo,monospace}
+    .box{fill:#f8fafc;stroke:#cbd5e1;rx:8}
+  </style></defs>
+  <text x="20" y="28" class="t">Cosine, by hand: query vs two short documents in 3 dimensions</text>
+
+  <!-- vectors panel: one row per vector, no horizontal stacking -->
+  <rect x="20" y="50" width="720" height="120" class="box"/>
+  <text x="36" y="74" class="h">3-dimensional "embedding" of three strings (toy numbers)</text>
+  <text x="36" y="98"  class="m">q   = [0.8, 0.6, 0.0]      "red shoes"</text>
+  <text x="36" y="120" class="m">d1  = [0.7, 0.5, 0.1]      "crimson sneakers"   ← should win</text>
+  <text x="36" y="142" class="m">d2  = [0.0, 0.1, 0.9]      "ceramic mug"         (coffee-shaped)</text>
+  <text x="36" y="160" class="s">cosine reports d1 close to q, d2 far. We'll show why below.</text>
+
+  <!-- formula -->
+  <rect x="20" y="186" width="720" height="50" class="box"/>
+  <text x="36" y="210" class="h">cosine(a, b) = (a · b) / (‖a‖ · ‖b‖)</text>
+  <text x="36" y="228" class="s">a · b = sum of pairwise products. ‖a‖ = √(sum of squares). Output range: [-1, +1].</text>
+
+  <!-- d1 -->
+  <rect x="20" y="250" width="350" height="170" class="box"/>
+  <text x="36" y="272" class="h">cosine(q, d1)</text>
+  <text x="36" y="294" class="m">q · d1 = 0.8·0.7 + 0.6·0.5 + 0.0·0.1</text>
+  <text x="36" y="312" class="m">       = 0.56 + 0.30 + 0.00 = 0.86</text>
+  <text x="36" y="334" class="m">‖q‖  = √(0.64 + 0.36 + 0)   = 1.000</text>
+  <text x="36" y="352" class="m">‖d1‖ = √(0.49 + 0.25 + 0.01) = 0.866</text>
+  <text x="36" y="384" class="m">cos = 0.86 / (1.000 · 0.866) =</text>
+  <text x="290" y="384" class="ok">0.993</text>
+  <text x="36" y="406" class="s">arrows nearly aligned → very close</text>
+
+  <!-- d2 -->
+  <rect x="390" y="250" width="350" height="170" class="box"/>
+  <text x="406" y="272" class="h">cosine(q, d2)</text>
+  <text x="406" y="294" class="m">q · d2 = 0.8·0.0 + 0.6·0.1 + 0.0·0.9</text>
+  <text x="406" y="312" class="m">       = 0.00 + 0.06 + 0.00 = 0.06</text>
+  <text x="406" y="334" class="m">‖q‖  = 1.000</text>
+  <text x="406" y="352" class="m">‖d2‖ = √(0 + 0.01 + 0.81)    = 0.906</text>
+  <text x="406" y="384" class="m">cos = 0.06 / (1.000 · 0.906) =</text>
+  <text x="660" y="384" class="bad">0.066</text>
+  <text x="406" y="406" class="s">arrows nearly perpendicular → far apart</text>
+</svg>

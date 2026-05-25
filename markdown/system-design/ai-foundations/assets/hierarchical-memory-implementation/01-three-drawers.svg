@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="380" viewBox="0 0 820 380" role="img" aria-labelledby="title desc">
+  <title id="title">The three memory tiers: STM, MTM, LTM</title>
+  <desc id="desc">Short-term memory holds verbatim recent turns, mid-term holds a summary blob, long-term holds embedded facts in a vector store.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:12px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .stm{fill:#dbeafe;stroke:#2563eb;stroke-width:1.5;rx:8}
+    .mtm{fill:#fef3c7;stroke:#d97706;stroke-width:1.5;rx:8}
+    .ltm{fill:#ede9fe;stroke:#7c3aed;stroke-width:1.5;rx:8}
+    .lat{font:600 12px system-ui,sans-serif;fill:#475569}
+  </style></defs>
+  <text x="20" y="28" class="t">Three drawers of memory, each with a different storage shape and access pattern</text>
+
+  <!-- STM -->
+  <g transform="translate(20 60)">
+    <rect x="0" y="0" width="260" height="280" class="stm"/>
+    <text x="14" y="24" class="h">STM — Short-term (verbatim)</text>
+    <text x="14" y="42" class="s">last N turns, exactly as said</text>
+
+    <text x="14" y="74" class="lat">storage</text>
+    <text x="14" y="92" class="m">Redis list, ring buffer,</text>
+    <text x="14" y="108" class="m">or in-process slice</text>
+    <text x="14" y="124" class="m">key: session_id</text>
+
+    <text x="14" y="156" class="lat">contents</text>
+    <text x="14" y="174" class="m">[{role, text, tokens,</text>
+    <text x="14" y="190" class="m">  ts, tool_calls}, …]</text>
+
+    <text x="14" y="222" class="lat">access</text>
+    <text x="14" y="240" class="m">O(1) read, append-only</text>
+    <text x="14" y="256" class="m">scanned every call</text>
+
+    <text x="14" y="276" class="s" font-style="italic">"what was just said"</text>
+  </g>
+
+  <!-- MTM -->
+  <g transform="translate(290 60)">
+    <rect x="0" y="0" width="260" height="280" class="mtm"/>
+    <text x="14" y="24" class="h">MTM — Mid-term (summary)</text>
+    <text x="14" y="42" class="s">compressed older history</text>
+
+    <text x="14" y="74" class="lat">storage</text>
+    <text x="14" y="92" class="m">one string per session,</text>
+    <text x="14" y="108" class="m">Postgres row or KV blob</text>
+    <text x="14" y="124" class="m">key: session_id</text>
+
+    <text x="14" y="156" class="lat">contents</text>
+    <text x="14" y="174" class="m">"User is a Type-1 diabetic</text>
+    <text x="14" y="190" class="m">in CA. Has Pro plan. Asked</text>
+    <text x="14" y="206" class="m">about refund on May 12…"</text>
+
+    <text x="14" y="232" class="lat">access</text>
+    <text x="14" y="250" class="m">rewritten when STM</text>
+    <text x="14" y="266" class="m">overflows</text>
+    <text x="14" y="280" class="s" font-style="italic">"plot of this session"</text>
+  </g>
+
+  <!-- LTM -->
+  <g transform="translate(560 60)">
+    <rect x="0" y="0" width="240" height="280" class="ltm"/>
+    <text x="14" y="24" class="h">LTM — Long-term (vector)</text>
+    <text x="14" y="42" class="s">searchable across sessions</text>
+
+    <text x="14" y="74" class="lat">storage</text>
+    <text x="14" y="92" class="m">Qdrant / pgvector,</text>
+    <text x="14" y="108" class="m">cosine HNSW or IVF</text>
+    <text x="14" y="124" class="m">key: (tenant, fact_id)</text>
+
+    <text x="14" y="156" class="lat">contents</text>
+    <text x="14" y="174" class="m">{embedding, text,</text>
+    <text x="14" y="190" class="m">  importance, last_used,</text>
+    <text x="14" y="206" class="m">  source_turn, tenant}</text>
+
+    <text x="14" y="232" class="lat">access</text>
+    <text x="14" y="250" class="m">top-k by cosine on</text>
+    <text x="14" y="266" class="m">embed(current user turn)</text>
+  </g>
+</svg>

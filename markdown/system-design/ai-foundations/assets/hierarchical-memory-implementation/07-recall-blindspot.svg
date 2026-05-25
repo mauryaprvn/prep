@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="380" viewBox="0 0 860 380" role="img" aria-labelledby="title desc">
+  <title id="title">The recall blind spot: pump does not embed close to diabetic</title>
+  <desc id="desc">Even with the fact safely in LTM, the current turn embedding may not be close enough to retrieve it; query expansion fixes this.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .axis{stroke:#cbd5e1;stroke-width:1}
+    .dot{fill:#7c3aed}
+    .qdot{fill:#dc2626}
+    .miss{stroke:#dc2626;stroke-dasharray:4 3;stroke-width:1.5;fill:none}
+    .hit{stroke:#16a34a;stroke-width:2;fill:none}
+    .box{fill:#f8fafc;stroke:#cbd5e1;rx:8}
+  </style></defs>
+  <text x="20" y="28" class="t">"pump" lands far from "diabetic." Naive recall misses. Query expansion saves it.</text>
+
+  <!-- left panel: naive recall -->
+  <g transform="translate(20 60)">
+    <rect x="0" y="0" width="400" height="300" class="box"/>
+    <text x="14" y="22" class="h">Naive: embed the raw user turn → top-k</text>
+
+    <!-- plot region -->
+    <line x1="40" y1="270" x2="370" y2="270" class="axis"/>
+    <line x1="40" y1="60"  x2="40"  y2="270" class="axis"/>
+
+    <!-- query top-right -->
+    <circle cx="320" cy="100" r="7" class="qdot"/>
+    <text x="216" y="92" class="m" fill="#dc2626">q = "insulin pump?"</text>
+
+    <!-- diabetic fact: far bottom-left -->
+    <circle cx="90" cy="240" r="6" class="dot"/>
+    <text x="50" y="262" class="m">"user is diabetic"</text>
+    <path class="miss" d="M 320 100 L 90 240"/>
+    <text x="180" y="200" class="s" fill="#dc2626">cos = 0.31 → below θ, dropped</text>
+
+    <!-- buy pump: close to query, low quality -->
+    <circle cx="300" cy="130" r="6" class="dot"/>
+    <text x="216" y="148" class="m">"buy pump"</text>
+    <path class="hit" d="M 320 100 L 300 130"/>
+    <text x="200" y="78" class="s">retrieved but useless</text>
+  </g>
+
+  <!-- right panel: expanded query -->
+  <g transform="translate(440 60)">
+    <rect x="0" y="0" width="400" height="300" class="box"/>
+    <text x="14" y="22" class="h">Better: expand the query with STM/MTM context</text>
+
+    <line x1="40" y1="270" x2="370" y2="270" class="axis"/>
+    <line x1="40" y1="60"  x2="40"  y2="270" class="axis"/>
+
+    <!-- expanded query in the middle -->
+    <circle cx="200" cy="170" r="8" class="qdot"/>
+    <text x="80" y="120" class="m" fill="#dc2626">q' = "diabetic user asks</text>
+    <text x="80" y="136" class="m" fill="#dc2626">  about insulin pump"</text>
+
+    <!-- diabetic fact -->
+    <circle cx="90" cy="240" r="6" class="dot"/>
+    <text x="50" y="262" class="m">"user is diabetic"</text>
+    <path class="hit" d="M 200 170 L 90 240"/>
+    <text x="50" y="178" class="s" fill="#16a34a">cos = 0.81 → top-1</text>
+
+    <!-- pump fact -->
+    <circle cx="310" cy="100" r="6" class="dot"/>
+    <text x="270" y="92" class="m">"buy pump"</text>
+    <path class="hit" d="M 200 170 L 310 100"/>
+  </g>
+</svg>

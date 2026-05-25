@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="280" viewBox="0 0 720 280" role="img" aria-labelledby="title desc">
+  <title id="title">Three product descriptions as points in a 2D space</title>
+  <desc id="desc">A query about red shoes lands near two shoe products and far from a coffee mug.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .lbl{font:600 12px system-ui,sans-serif;fill:#0f172a}
+    .axis{stroke:#cbd5e1;stroke-width:1}
+    .gridline{stroke:#e2e8f0;stroke-width:1;stroke-dasharray:2 3}
+    .dot{fill:#2563eb}
+    .qdot{fill:#dc2626}
+    .far{fill:#475569}
+  </style></defs>
+  <text x="20" y="28" class="t">"Close in meaning" becomes "close in space"</text>
+
+  <!-- axes -->
+  <line x1="80" y1="240" x2="560" y2="240" class="axis"/>
+  <line x1="80" y1="60" x2="80" y2="240" class="axis"/>
+  <text x="560" y="258" class="s">dimension 1 (e.g. footwear-ness)</text>
+  <text x="20" y="60" class="s">dim 2 (color-ness)</text>
+
+  <!-- grid -->
+  <line x1="200" y1="60" x2="200" y2="240" class="gridline"/>
+  <line x1="320" y1="60" x2="320" y2="240" class="gridline"/>
+  <line x1="440" y1="60" x2="440" y2="240" class="gridline"/>
+  <line x1="80" y1="120" x2="560" y2="120" class="gridline"/>
+  <line x1="80" y1="180" x2="560" y2="180" class="gridline"/>
+
+  <!-- points -->
+  <circle cx="380" cy="100" r="6" class="dot"/>
+  <text x="392" y="96" class="lbl">"Red leather sneaker"</text>
+  <text x="392" y="112" class="s">(footwear-ness 0.82, color 0.74)</text>
+
+  <circle cx="420" cy="135" r="6" class="dot"/>
+  <text x="432" y="139" class="lbl">"Crimson running shoe"</text>
+  <text x="432" y="155" class="s">(0.88, 0.58)</text>
+
+  <circle cx="140" cy="210" r="6" class="far"/>
+  <text x="152" y="214" class="lbl">"Ceramic coffee mug"</text>
+  <text x="152" y="230" class="s">(0.05, 0.10)</text>
+
+  <!-- query -->
+  <circle cx="400" cy="118" r="7" class="qdot"/>
+  <text x="412" y="78" class="lbl" fill="#dc2626">query: "shoes in red"</text>
+  <line x1="400" y1="118" x2="380" y2="100" stroke="#dc2626" stroke-width="1.5"/>
+  <line x1="400" y1="118" x2="420" y2="135" stroke="#dc2626" stroke-width="1.5"/>
+  <line x1="400" y1="118" x2="140" y2="210" stroke="#dc2626" stroke-width="1" stroke-dasharray="3 3"/>
+
+  <text x="20" y="278" class="s">Two short red lines = "close." One long dashed line = "far." The whole field of vector search is just: define "close," and find the nearest few fast.</text>
+</svg>

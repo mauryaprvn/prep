@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420" role="img" aria-labelledby="title desc">
+  <title id="title">Normalizing every vector to unit length makes L2 and cosine equivalent</title>
+  <desc id="desc">Vectors of any length projected onto a sphere of radius 1; the L2 chord between two normalized tips equals √(2 - 2 cos).</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 14px system-ui,sans-serif;fill:#0f172a}
+    .m{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .lbl{font:600 12px system-ui,sans-serif;fill:#475569}
+    .red{font:600 12px system-ui,sans-serif;fill:#dc2626}
+    .axis{stroke:#cbd5e1;stroke-width:1}
+    .circ{fill:none;stroke:#475569;stroke-width:1.2;stroke-dasharray:3 3}
+    .raw{stroke:#94a3b8;stroke-width:1.5;fill:none;marker-end:url(#gray)}
+    .norm{stroke:#2563eb;stroke-width:2.8;fill:none;marker-end:url(#blue)}
+    .chord{stroke:#dc2626;stroke-width:2;stroke-dasharray:5 3;fill:none}
+    .dot{fill:#2563eb}
+  </style>
+  <marker id="gray" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#94a3b8"/></marker>
+  <marker id="blue" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#2563eb"/></marker>
+  </defs>
+  <text x="20" y="28" class="t">Trick: scale every vector to length 1. Now cosine ranking ≡ L2 ranking on the unit sphere.</text>
+
+  <!-- left: geometry. Origin at (90, 340). Sphere radius 140. -->
+  <g>
+    <line x1="20"  y1="340" x2="500" y2="340" class="axis"/>
+    <line x1="90"  y1="60"  x2="90"  y2="380" class="axis"/>
+    <circle cx="90" cy="340" r="140" class="circ"/>
+    <text x="244" y="216" class="lbl">unit sphere (radius 1)</text>
+
+    <!-- v1: steep, long (length 2.1). Tip outside sphere. -->
+    <!-- direction: (1, -2.3), length factor 2.1 -->
+    <line x1="90" y1="340" x2="216" y2="50" class="raw"/>
+    <text x="226" y="48" class="lbl">raw v1  (length ≈ 2.1)</text>
+    <!-- normalized v1 on sphere at scaled direction -->
+    <!-- direction (1, -2.3)/length 2.51 * 140 = (55.8, -128.3) -->
+    <line x1="90" y1="340" x2="146" y2="212" class="norm"/>
+    <circle cx="146" cy="212" r="5" class="dot"/>
+    <text x="100" y="208" class="lbl">v1/‖v1‖</text>
+
+    <!-- v2: shallow, short (length 0.7). Tip inside sphere. -->
+    <!-- direction (3, -1) length factor 0.7. tip from origin: (180,-60)*0.21=(37.8,-12.6)+ origin: (127.8, 327.4) -->
+    <line x1="90" y1="340" x2="158" y2="318" class="raw"/>
+    <text x="166" y="324" class="lbl">raw v2  (length ≈ 0.7)</text>
+    <!-- normalized v2 on sphere -->
+    <!-- direction (3, -1)/sqrt(10) * 140 = (132.8, -44.3) -->
+    <line x1="90" y1="340" x2="222" y2="296" class="norm"/>
+    <circle cx="222" cy="296" r="5" class="dot"/>
+    <text x="230" y="290" class="lbl">v2/‖v2‖</text>
+
+    <!-- chord between normalized tips -->
+    <path d="M 146,212 L 222,296" class="chord"/>
+    <text x="156" y="252" class="red">chord = L2 distance</text>
+    <text x="156" y="268" class="red">on the sphere</text>
+  </g>
+
+  <!-- right: text panel -->
+  <g transform="translate(540 90)">
+    <text x="0" y="0" class="h">Why this is worth doing</text>
+    <text x="0" y="24" class="s">1. Almost every text embedder ships unit-length</text>
+    <text x="0" y="40" class="s">   vectors out of the box.</text>
+    <text x="0" y="64" class="s">2. With unit vectors, cosine ≡ dot product —</text>
+    <text x="0" y="80" class="s">   one less multiplication per comparison.</text>
+    <text x="0" y="104" class="s">3. With unit vectors, L2 ranking matches cosine</text>
+    <text x="0" y="120" class="s">   ranking exactly. The index can pick either.</text>
+
+    <text x="0" y="164" class="h">The identity</text>
+    <text x="0" y="188" class="m">‖a − b‖² = 2 − 2·cos(a, b)</text>
+    <text x="0" y="212" class="s">when ‖a‖ = ‖b‖ = 1. Same ranking, two metrics.</text>
+  </g>
+</svg>
