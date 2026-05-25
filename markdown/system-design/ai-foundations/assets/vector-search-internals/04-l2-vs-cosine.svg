@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="320" viewBox="0 0 720 320" role="img" aria-labelledby="title desc">
+  <title id="title">L2 distance versus cosine on the same two vectors</title>
+  <desc id="desc">L2 measures the straight-line gap between tips. Cosine measures the angle from the origin.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .axis{stroke:#cbd5e1;stroke-width:1}
+    .v1{stroke:#2563eb;stroke-width:2.5;fill:none;marker-end:url(#bArr)}
+    .v2{stroke:#7c3aed;stroke-width:2.5;fill:none;marker-end:url(#vArr)}
+    .gap{stroke:#dc2626;stroke-width:2;stroke-dasharray:5 4;fill:none}
+    .arc{fill:none;stroke:#16a34a;stroke-width:1.5}
+  </style>
+  <marker id="bArr" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#2563eb"/></marker>
+  <marker id="vArr" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#7c3aed"/></marker>
+  </defs>
+  <text x="20" y="28" class="t">Two metrics. Same two arrows. Different questions.</text>
+
+  <!-- L2 panel -->
+  <g transform="translate(60 60)">
+    <text x="0" y="0" class="h">L2 (Euclidean): straight-line gap between the tips</text>
+    <line x1="0" y1="200" x2="240" y2="200" class="axis"/>
+    <line x1="0" y1="20" x2="0" y2="200" class="axis"/>
+    <line x1="0" y1="200" x2="180" y2="60" class="v1"/>
+    <line x1="0" y1="200" x2="90" y2="130" class="v2"/>
+    <path d="M 180,60 L 90,130" class="gap"/>
+    <text x="110" y="86" class="s" fill="#dc2626">L2 = √((180-90)² + (60-130)²) / scale</text>
+    <text x="0" y="240" class="m">d(a, b) = √( Σ (aᵢ − bᵢ)² )</text>
+    <text x="0" y="260" class="s">0 = identical. Bigger number = farther apart.</text>
+    <text x="0" y="278" class="s">Same length arrows in different directions ⇒ large L2.</text>
+  </g>
+
+  <!-- Cosine panel -->
+  <g transform="translate(420 60)">
+    <text x="0" y="0" class="h">Cosine: angle between the arrows, regardless of length</text>
+    <line x1="0" y1="200" x2="240" y2="200" class="axis"/>
+    <line x1="0" y1="20" x2="0" y2="200" class="axis"/>
+    <line x1="0" y1="200" x2="180" y2="60" class="v1"/>
+    <line x1="0" y1="200" x2="90" y2="130" class="v2"/>
+    <path d="M 30,182 A 35 35 0 0 0 24 168" class="arc"/>
+    <text x="38" y="186" class="s" fill="#16a34a">θ</text>
+    <text x="0" y="240" class="m">cos(a, b) = (a · b) / (‖a‖·‖b‖)</text>
+    <text x="0" y="260" class="s">+1 = same direction. 0 = orthogonal. −1 = opposite.</text>
+    <text x="0" y="278" class="s">Doubling either arrow's length leaves cos unchanged.</text>
+  </g>
+</svg>

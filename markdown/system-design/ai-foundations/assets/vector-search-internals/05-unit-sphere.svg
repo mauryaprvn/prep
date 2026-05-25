@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="320" viewBox="0 0 720 320" role="img" aria-labelledby="title desc">
+  <title id="title">Normalizing every vector to unit length makes L2 and cosine equivalent</title>
+  <desc id="desc">All vectors projected onto a sphere of radius 1; distance on the sphere maps directly to cosine.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .axis{stroke:#cbd5e1;stroke-width:1}
+    .circ{fill:none;stroke:#475569;stroke-width:1.2;stroke-dasharray:3 3}
+    .raw{stroke:#94a3b8;stroke-width:1.5;fill:none;marker-end:url(#gray)}
+    .norm{stroke:#2563eb;stroke-width:2.5;fill:none;marker-end:url(#blue)}
+    .chord{stroke:#dc2626;stroke-width:2;stroke-dasharray:4 3;fill:none}
+    .dot{fill:#2563eb}
+  </style>
+  <marker id="gray" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#94a3b8"/></marker>
+  <marker id="blue" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#2563eb"/></marker>
+  </defs>
+  <text x="20" y="28" class="t">Trick: scale every vector to length 1 first. Now L2 = √(2 − 2·cos)</text>
+
+  <!-- diagram -->
+  <g transform="translate(140 60)">
+    <line x1="-30" y1="180" x2="280" y2="180" class="axis"/>
+    <line x1="0" y1="20" x2="0" y2="220" class="axis"/>
+    <circle cx="0" cy="180" r="120" class="circ"/>
+    <text x="124" y="60" class="s">unit sphere (radius 1)</text>
+
+    <!-- raw long arrow -->
+    <line x1="0" y1="180" x2="220" y2="40" class="raw"/>
+    <text x="225" y="44" class="s">raw v1 (length 2.3)</text>
+    <!-- normalized arrow on circle -->
+    <line x1="0" y1="180" x2="102" y2="115" class="norm"/>
+    <circle cx="102" cy="115" r="4" class="dot"/>
+
+    <!-- raw short arrow -->
+    <line x1="0" y1="180" x2="50" y2="100" class="raw"/>
+    <text x="55" y="92" class="s">raw v2 (length 0.7)</text>
+    <!-- normalized arrow on circle -->
+    <line x1="0" y1="180" x2="65" y2="78" class="norm"/>
+    <circle cx="65" cy="78" r="4" class="dot"/>
+
+    <!-- chord between normalized tips -->
+    <path d="M 102,115 L 65,78" class="chord"/>
+    <text x="105" y="100" class="s" fill="#dc2626">chord = L2 distance</text>
+    <text x="105" y="116" class="s" fill="#dc2626">on the sphere</text>
+  </g>
+
+  <!-- right text -->
+  <g transform="translate(450 80)">
+    <text x="0" y="0" class="h">Why this is worth doing</text>
+    <text x="0" y="22" class="s">1. Almost every text embedder ships unit-length vectors.</text>
+    <text x="0" y="40" class="s">2. With unit vectors, cosine = dot product. Cheaper to compute.</text>
+    <text x="0" y="58" class="s">3. With unit vectors, L2 ranking matches cosine ranking exactly.</text>
+    <text x="0" y="76" class="s">4. Vector indexes can pick whichever metric is faster on the</text>
+    <text x="0" y="92" class="s">   hardware and still return the same top-k.</text>
+
+    <text x="0" y="128" class="h">The identity</text>
+    <text x="0" y="150" class="m">‖a − b‖² = 2 − 2·cos(a, b)</text>
+    <text x="0" y="170" class="s">when ‖a‖ = ‖b‖ = 1.  L2 and cosine are the same ranking.</text>
+  </g>
+</svg>

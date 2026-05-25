@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="440" viewBox="0 0 780 440" role="img" aria-labelledby="title desc">
+  <title id="title">Product quantization compresses each vector to a handful of codebook IDs</title>
+  <desc id="desc">A 1536-dim vector is split into M subvectors. Each subvector is replaced by the ID of its nearest centroid in a per-slice codebook.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .raw{fill:#dbeafe;stroke:#2563eb;rx:4}
+    .sub{fill:#ede9fe;stroke:#7c3aed;rx:4}
+    .cb{fill:#fef3c7;stroke:#d97706;rx:4}
+    .code{fill:#dcfce7;stroke:#16a34a;rx:4}
+    .arr{stroke:#475569;stroke-width:1.2;fill:none;marker-end:url(#a)}
+  </style>
+  <marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#475569"/></marker>
+  </defs>
+  <text x="20" y="28" class="t">Product quantization: 6 KB per vector → 16 bytes, ranking almost preserved</text>
+
+  <!-- Step 1: original vector -->
+  <text x="20" y="64" class="h">Step 1. A raw 1,536-dim vector (6,144 bytes as float32)</text>
+  <rect x="20" y="74" width="740" height="30" class="raw"/>
+  <text x="30" y="94" class="m">[ 0.012, −0.084, 0.331, … (1,536 numbers) … , −0.027 ]</text>
+
+  <!-- Step 2: split -->
+  <text x="20" y="140" class="h">Step 2. Slice into M subvectors (here M=8, each 192-dim)</text>
+  <g transform="translate(20 150)">
+    <rect x="0" y="0" width="90" height="30" class="sub"/><text x="14" y="20" class="s">sub 1</text>
+    <rect x="92" y="0" width="90" height="30" class="sub"/><text x="106" y="20" class="s">sub 2</text>
+    <rect x="184" y="0" width="90" height="30" class="sub"/><text x="198" y="20" class="s">sub 3</text>
+    <rect x="276" y="0" width="90" height="30" class="sub"/><text x="290" y="20" class="s">sub 4</text>
+    <rect x="368" y="0" width="90" height="30" class="sub"/><text x="382" y="20" class="s">sub 5</text>
+    <rect x="460" y="0" width="90" height="30" class="sub"/><text x="474" y="20" class="s">sub 6</text>
+    <rect x="552" y="0" width="90" height="30" class="sub"/><text x="566" y="20" class="s">sub 7</text>
+    <rect x="644" y="0" width="90" height="30" class="sub"/><text x="658" y="20" class="s">sub 8</text>
+  </g>
+
+  <!-- Step 3: codebooks -->
+  <text x="20" y="218" class="h">Step 3. For each slice, pick the nearest of 256 pre-trained centroids (one codebook per slice)</text>
+  <g transform="translate(20 228)">
+    <rect x="0" y="0" width="90" height="60" class="cb"/>
+    <text x="10" y="18" class="s">codebook 1</text>
+    <text x="10" y="34" class="m">c⁽¹⁾_0…c⁽¹⁾_255</text>
+    <text x="10" y="52" class="s">256 vectors × 192 dim</text>
+
+    <rect x="92" y="0" width="90" height="60" class="cb"/>
+    <text x="102" y="18" class="s">codebook 2</text>
+    <text x="102" y="34" class="m">c⁽²⁾_0…c⁽²⁾_255</text>
+
+    <rect x="184" y="0" width="90" height="60" class="cb"/>
+    <text x="194" y="18" class="s">codebook 3</text>
+
+    <rect x="276" y="0" width="90" height="60" class="cb"/>
+    <text x="286" y="18" class="s">codebook 4</text>
+
+    <rect x="368" y="0" width="90" height="60" class="cb"/>
+    <text x="378" y="18" class="s">codebook 5</text>
+
+    <rect x="460" y="0" width="90" height="60" class="cb"/>
+    <text x="470" y="18" class="s">codebook 6</text>
+
+    <rect x="552" y="0" width="90" height="60" class="cb"/>
+    <text x="562" y="18" class="s">codebook 7</text>
+
+    <rect x="644" y="0" width="90" height="60" class="cb"/>
+    <text x="654" y="18" class="s">codebook 8</text>
+  </g>
+
+  <!-- Step 4: encoded -->
+  <text x="20" y="320" class="h">Step 4. Store only the 8 chosen centroid IDs. 1 byte each. Total: 8 bytes.</text>
+  <g transform="translate(20 330)">
+    <rect x="0" y="0" width="90" height="34" class="code"/><text x="32" y="22" class="m">id=42</text>
+    <rect x="92" y="0" width="90" height="34" class="code"/><text x="124" y="22" class="m">id=07</text>
+    <rect x="184" y="0" width="90" height="34" class="code"/><text x="216" y="22" class="m">id=199</text>
+    <rect x="276" y="0" width="90" height="34" class="code"/><text x="308" y="22" class="m">id=11</text>
+    <rect x="368" y="0" width="90" height="34" class="code"/><text x="400" y="22" class="m">id=84</text>
+    <rect x="460" y="0" width="90" height="34" class="code"/><text x="492" y="22" class="m">id=03</text>
+    <rect x="552" y="0" width="90" height="34" class="code"/><text x="584" y="22" class="m">id=131</text>
+    <rect x="644" y="0" width="90" height="34" class="code"/><text x="676" y="22" class="m">id=58</text>
+  </g>
+
+  <text x="20" y="400" class="s">At query time: pre-compute query-to-centroid distances per slice (tiny table). Then a vector's distance is</text>
+  <text x="20" y="416" class="s">8 table lookups + 8 adds. No raw vectors touched. Memory drops ~400×; recall drops a few points.</text>
+</svg>

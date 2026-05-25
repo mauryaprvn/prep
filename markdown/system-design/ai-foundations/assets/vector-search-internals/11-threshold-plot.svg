@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="380" viewBox="0 0 720 380" role="img" aria-labelledby="title desc">
+  <title id="title">Picking θ from a labeled set: precision and recall curves cross at the elbow</title>
+  <desc id="desc">Precision rises with theta while recall falls; pick theta near the elbow that meets your precision bar.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .axis{stroke:#475569;stroke-width:1.2}
+    .grid{stroke:#e2e8f0;stroke-width:1}
+    .precision{fill:none;stroke:#2563eb;stroke-width:2.5}
+    .recall{fill:none;stroke:#7c3aed;stroke-width:2.5}
+    .pick{stroke:#dc2626;stroke-width:1.5;stroke-dasharray:5 3}
+    .lbl{font:600 12px system-ui,sans-serif}
+  </style></defs>
+  <text x="20" y="28" class="t">θ tuning: sweep θ over a labeled set, plot both curves, pick the elbow</text>
+
+  <!-- axes -->
+  <g transform="translate(80 60)">
+    <line x1="0" y1="260" x2="540" y2="260" class="axis"/>
+    <line x1="0" y1="0" x2="0" y2="260" class="axis"/>
+    <text x="540" y="280" class="s">θ (similarity threshold)</text>
+    <text x="-60" y="14" class="s">score</text>
+
+    <!-- y ticks -->
+    <line x1="0" y1="208" x2="540" y2="208" class="grid"/>
+    <line x1="0" y1="156" x2="540" y2="156" class="grid"/>
+    <line x1="0" y1="104" x2="540" y2="104" class="grid"/>
+    <line x1="0" y1="52" x2="540" y2="52" class="grid"/>
+    <text x="-30" y="262" class="s">0.0</text>
+    <text x="-30" y="210" class="s">0.25</text>
+    <text x="-30" y="158" class="s">0.5</text>
+    <text x="-30" y="106" class="s">0.75</text>
+    <text x="-30" y="54" class="s">1.0</text>
+
+    <!-- x ticks -->
+    <line x1="90" y1="256" x2="90" y2="264" class="axis"/>
+    <line x1="180" y1="256" x2="180" y2="264" class="axis"/>
+    <line x1="270" y1="256" x2="270" y2="264" class="axis"/>
+    <line x1="360" y1="256" x2="360" y2="264" class="axis"/>
+    <line x1="450" y1="256" x2="450" y2="264" class="axis"/>
+    <text x="80" y="278" class="s">0.5</text>
+    <text x="170" y="278" class="s">0.6</text>
+    <text x="260" y="278" class="s">0.7</text>
+    <text x="350" y="278" class="s">0.8</text>
+    <text x="440" y="278" class="s">0.9</text>
+
+    <!-- precision curve: rises with theta -->
+    <path class="precision" d="M 0,176 C 100,170 180,150 260,118 C 320,92 380,72 450,60 L 540,52"/>
+    <!-- recall curve: falls with theta -->
+    <path class="recall" d="M 0,60 C 90,62 180,68 260,84 C 320,108 380,156 450,210 L 540,250"/>
+
+    <!-- chosen theta -->
+    <line x1="320" y1="0" x2="320" y2="260" class="pick"/>
+    <circle cx="320" cy="92" r="5" fill="#dc2626"/>
+    <circle cx="320" cy="108" r="5" fill="#dc2626"/>
+    <text x="328" y="40" class="lbl" fill="#dc2626">θ ≈ 0.78</text>
+    <text x="328" y="56" class="s" fill="#dc2626">precision ≈ 0.88</text>
+    <text x="328" y="72" class="s" fill="#dc2626">recall ≈ 0.82</text>
+
+    <!-- legend -->
+    <rect x="380" y="120" width="14" height="3" fill="#2563eb"/>
+    <text x="402" y="124" class="s">precision@k after threshold</text>
+    <rect x="380" y="140" width="14" height="3" fill="#7c3aed"/>
+    <text x="402" y="144" class="s">recall@k after threshold</text>
+  </g>
+
+  <text x="20" y="354" class="s">Build the labeled set once (a few hundred real (query, expected-doc) pairs). Re-sweep when corpus drifts, embedding model</text>
+  <text x="20" y="370" class="s">changes, or query distribution shifts. The plot is the artifact; the chosen θ is just a number you read off it.</text>
+</svg>

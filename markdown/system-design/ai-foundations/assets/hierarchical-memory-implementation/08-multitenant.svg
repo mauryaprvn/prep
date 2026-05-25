@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="320" viewBox="0 0 820 320" role="img" aria-labelledby="title desc">
+  <title id="title">Multi-tenant LTM with namespace isolation</title>
+  <desc id="desc">Vector store partitioned by tenant; every recall query is filtered before the ANN search.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:12px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .alice{fill:#dbeafe;stroke:#2563eb;rx:6}
+    .bob{fill:#dcfce7;stroke:#16a34a;rx:6}
+    .carol{fill:#fef3c7;stroke:#d97706;rx:6}
+    .arr{stroke:#475569;stroke-width:1.5;fill:none;marker-end:url(#a)}
+    .leak{stroke:#dc2626;stroke-width:1.5;stroke-dasharray:5 3;fill:none;marker-end:url(#r)}
+    .gate{fill:#0f172a}
+  </style>
+  <marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#475569"/></marker>
+  <marker id="r" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#dc2626"/></marker>
+  </defs>
+  <text x="20" y="28" class="t">Cross-tenant leak is a P0. Make the filter happen in the index, not above it.</text>
+
+  <!-- request -->
+  <rect x="20" y="80" width="170" height="60" fill="#f8fafc" stroke="#cbd5e1" rx="8"/>
+  <text x="32" y="100" class="h">recall request</text>
+  <text x="32" y="120" class="m">tenant_id=alice</text>
+  <text x="32" y="136" class="m">embed(user_turn)</text>
+
+  <path class="arr" d="M 190 110 L 280 110"/>
+
+  <!-- filter gate -->
+  <rect x="280" y="80" width="170" height="60" class="gate" rx="8"/>
+  <text x="294" y="100" fill="#ffffff" font-family="system-ui" font-size="13" font-weight="700">filtered ANN search</text>
+  <text x="294" y="120" fill="#cbd5e1" font-family="ui-monospace,Menlo,monospace" font-size="12">where tenant=alice</text>
+  <text x="294" y="136" fill="#cbd5e1" font-family="ui-monospace,Menlo,monospace" font-size="12">+ cosine(top-k)</text>
+
+  <path class="arr" d="M 450 110 L 540 110"/>
+  <path class="leak" d="M 450 130 L 540 220"/>
+  <text x="460" y="200" class="s" fill="#dc2626">unfiltered = data leak</text>
+
+  <!-- vector store with 3 namespaces -->
+  <g transform="translate(540 60)">
+    <text x="0" y="14" class="h">vector store</text>
+    <rect x="0" y="22" width="220" height="44" class="alice"/>
+    <text x="10" y="40" class="h">namespace: alice</text>
+    <text x="10" y="58" class="s">{embed, text, importance, ts, …}</text>
+
+    <rect x="0" y="74" width="220" height="44" class="bob"/>
+    <text x="10" y="92" class="h">namespace: bob</text>
+    <text x="10" y="110" class="s">{embed, text, importance, ts, …}</text>
+
+    <rect x="0" y="126" width="220" height="44" class="carol"/>
+    <text x="10" y="144" class="h">namespace: carol</text>
+    <text x="10" y="162" class="s">{embed, text, importance, ts, …}</text>
+  </g>
+
+  <!-- rules -->
+  <g transform="translate(20 220)">
+    <text x="0" y="0" class="h">Hard rules to enforce in code, not in code review</text>
+    <text x="0" y="22" class="m">1. tenant_id is required on every upsert and every query. Schema NOT NULL.</text>
+    <text x="0" y="40" class="m">2. The index supports filtered ANN (Qdrant payload filters, pgvector WHERE).</text>
+    <text x="0" y="58" class="m">3. Drop the recall call entirely if tenant_id is missing — do not "default" it.</text>
+    <text x="0" y="76" class="m">4. Periodic eval: query alice's session with bob's embedding; assert zero hits leak.</text>
+  </g>
+</svg>

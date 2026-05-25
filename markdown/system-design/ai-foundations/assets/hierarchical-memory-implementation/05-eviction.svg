@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="340" viewBox="0 0 820 340" role="img" aria-labelledby="title desc">
+  <title id="title">Three eviction policies for LTM: TTL, importance, semantic dedup</title>
+  <desc id="desc">Three columns showing what each policy throws away and why.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:12px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .box{fill:#f8fafc;stroke:#cbd5e1;rx:8}
+    .keep{fill:#dcfce7;stroke:#16a34a;rx:4}
+    .drop{fill:#fee2e2;stroke:#dc2626;rx:4}
+    .merge{fill:#fef3c7;stroke:#d97706;rx:4}
+  </style></defs>
+  <text x="20" y="28" class="t">LTM eviction: three policies, applied together, bound the index forever</text>
+
+  <!-- TTL -->
+  <g transform="translate(20 50)">
+    <rect x="0" y="0" width="250" height="270" class="box"/>
+    <text x="14" y="22" class="h">1. TTL — age out the stale</text>
+    <text x="14" y="40" class="s">drop if last_used &gt; 90 days ago</text>
+
+    <rect x="14" y="58" width="222" height="22" class="keep"/>
+    <text x="22" y="74" class="m">fact: "user is diabetic"</text>
+    <text x="22" y="74" class="m"></text>
+    <rect x="14" y="84" width="222" height="22" class="keep"/>
+    <text x="22" y="100" class="m">last_used: 4 days ago  ✓</text>
+
+    <rect x="14" y="120" width="222" height="22" class="drop"/>
+    <text x="22" y="136" class="m">fact: "user ordered pizza"</text>
+    <rect x="14" y="146" width="222" height="22" class="drop"/>
+    <text x="22" y="162" class="m">last_used: 211 days ago ✗</text>
+
+    <text x="14" y="200" class="s">Why: prevents the index from</text>
+    <text x="14" y="216" class="s">growing unboundedly across</text>
+    <text x="14" y="232" class="s">sessions. Frequently-recalled</text>
+    <text x="14" y="248" class="s">facts get last_used refreshed,</text>
+    <text x="14" y="264" class="s">so they never expire.</text>
+  </g>
+
+  <!-- importance -->
+  <g transform="translate(285 50)">
+    <rect x="0" y="0" width="250" height="270" class="box"/>
+    <text x="14" y="22" class="h">2. Importance — keep what matters</text>
+    <text x="14" y="40" class="s">drop if importance &lt; threshold</text>
+
+    <rect x="14" y="58" width="222" height="22" class="keep"/>
+    <text x="22" y="74" class="m">"allergic to penicillin"</text>
+    <rect x="14" y="84" width="222" height="22" class="keep"/>
+    <text x="22" y="100" class="m">importance: 0.94 ✓</text>
+
+    <rect x="14" y="120" width="222" height="22" class="drop"/>
+    <text x="22" y="136" class="m">"likes the color blue"</text>
+    <rect x="14" y="146" width="222" height="22" class="drop"/>
+    <text x="22" y="162" class="m">importance: 0.18 ✗</text>
+
+    <text x="14" y="200" class="s">Scored on write: small model</text>
+    <text x="14" y="216" class="s">rates each extracted fact 0–1.</text>
+    <text x="14" y="232" class="s">Bumped on every recall hit.</text>
+    <text x="14" y="248" class="s">Decay slowly over time so the</text>
+    <text x="14" y="264" class="s">unused-but-flagged still fade.</text>
+  </g>
+
+  <!-- semantic dedup -->
+  <g transform="translate(550 50)">
+    <rect x="0" y="0" width="250" height="270" class="box"/>
+    <text x="14" y="22" class="h">3. Semantic dedup — merge duplicates</text>
+    <text x="14" y="40" class="s">on write: cosine(new, nearest) ≥ 0.92?</text>
+
+    <rect x="14" y="58" width="222" height="22" class="merge"/>
+    <text x="22" y="74" class="m">existing: "user is in CA"</text>
+    <rect x="14" y="84" width="222" height="22" class="merge"/>
+    <text x="22" y="100" class="m">new: "the user lives in CA"</text>
+    <rect x="14" y="110" width="222" height="22" class="merge"/>
+    <text x="22" y="126" class="m">cos = 0.94 → merge ↓</text>
+    <rect x="14" y="138" width="222" height="22" class="keep"/>
+    <text x="22" y="154" class="m">{text: kept, count++, last++}</text>
+
+    <text x="14" y="190" class="s">Without dedup, the same fact</text>
+    <text x="14" y="206" class="s">gets embedded 50× over a long</text>
+    <text x="14" y="222" class="s">user lifetime and crowds recall.</text>
+    <text x="14" y="248" class="s">Below 0.92 → insert as new fact.</text>
+  </g>
+</svg>

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="320" viewBox="0 0 780 320" role="img" aria-labelledby="title desc">
+  <title id="title">The three retriever levers: lower k, distance threshold, cross-encoder re-rank</title>
+  <desc id="desc">Side-by-side panels showing what each lever does to a list of returned results.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:12px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .box{fill:#f8fafc;stroke:#cbd5e1;rx:8}
+    .good{fill:#dcfce7;stroke:#16a34a;rx:4}
+    .bad{fill:#fee2e2;stroke:#dc2626;rx:4}
+    .meh{fill:#fef3c7;stroke:#d97706;rx:4}
+    .cut{stroke:#dc2626;stroke-width:2;stroke-dasharray:5 3;fill:none}
+  </style></defs>
+  <text x="20" y="28" class="t">Three knobs people reach for. They do not do the same job.</text>
+
+  <!-- panel 1: lower k -->
+  <g transform="translate(20 50)">
+    <rect x="0" y="0" width="240" height="250" class="box"/>
+    <text x="14" y="22" class="h">Lever 1 — lower k</text>
+    <text x="14" y="40" class="s">"Ask for fewer results."</text>
+    <rect x="14" y="50" width="212" height="22" class="bad"/><text x="22" y="66" class="m">v_05  d=0.72  ← wrong</text>
+    <rect x="14" y="76" width="212" height="22" class="bad"/><text x="22" y="92" class="m">v_88  d=0.68  ← wrong</text>
+    <rect x="14" y="102" width="212" height="22" class="bad"/><text x="22" y="118" class="m">v_31  d=0.61  ← wrong</text>
+    <text x="14" y="148" class="s">Drop to k=1 and you still</text>
+    <text x="14" y="164" class="s">return v_05. Same wrong</text>
+    <text x="14" y="180" class="s">answer, less of it.</text>
+    <text x="14" y="214" class="h" fill="#dc2626">Does NOT fix precision.</text>
+    <text x="14" y="232" class="s">Only saves prompt tokens.</text>
+  </g>
+
+  <!-- panel 2: threshold -->
+  <g transform="translate(275 50)">
+    <rect x="0" y="0" width="240" height="250" class="box"/>
+    <text x="14" y="22" class="h">Lever 2 — distance threshold</text>
+    <text x="14" y="40" class="s">"Reject anything weaker than θ."</text>
+    <rect x="14" y="50" width="212" height="22" class="bad"/><text x="22" y="66" class="m">v_05  d=0.72</text>
+    <rect x="14" y="76" width="212" height="22" class="bad"/><text x="22" y="92" class="m">v_88  d=0.68</text>
+    <rect x="14" y="102" width="212" height="22" class="bad"/><text x="22" y="118" class="m">v_31  d=0.61</text>
+    <line x1="14" y1="135" x2="226" y2="135" class="cut"/>
+    <text x="14" y="150" class="s" fill="#dc2626">θ = 0.78  →  list is empty</text>
+    <text x="14" y="186" class="h" fill="#16a34a">return NOT_FOUND</text>
+    <text x="14" y="204" class="s">The retrieval layer says</text>
+    <text x="14" y="220" class="s">the "no" the index refused</text>
+    <text x="14" y="236" class="s">to give. Model declines.</text>
+  </g>
+
+  <!-- panel 3: cross-encoder re-rank -->
+  <g transform="translate(530 50)">
+    <rect x="0" y="0" width="240" height="250" class="box"/>
+    <text x="14" y="22" class="h">Lever 3 — re-rank with</text>
+    <text x="14" y="38" class="h">cross-encoder</text>
+    <text x="14" y="54" class="s">"Take top 50, score each (q,doc)</text>
+    <text x="14" y="68" class="s">jointly with a smarter model."</text>
+    <rect x="14" y="78" width="212" height="22" class="bad"/><text x="22" y="94" class="m">v_05  bi=0.72  ce=0.21</text>
+    <rect x="14" y="104" width="212" height="22" class="meh"/><text x="22" y="120" class="m">v_88  bi=0.68  ce=0.34</text>
+    <rect x="14" y="130" width="212" height="22" class="good"/><text x="22" y="146" class="m">v_42  bi=0.59  ce=0.92  ←</text>
+    <text x="14" y="178" class="s">v_42 was buried at rank 17.</text>
+    <text x="14" y="194" class="s">Cross-encoder lifts it to #1.</text>
+    <text x="14" y="226" class="h" fill="#16a34a">Fixes precision when the</text>
+    <text x="14" y="242" class="h" fill="#16a34a">right answer is in top-50.</text>
+  </g>
+</svg>

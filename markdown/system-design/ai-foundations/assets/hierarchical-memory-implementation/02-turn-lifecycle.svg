@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="500" viewBox="0 0 820 500" role="img" aria-labelledby="title desc">
+  <title id="title">Lifecycle of a single conversation turn</title>
+  <desc id="desc">Sequence diagram showing how a turn arrives, lives in STM, ages out, gets summarized into MTM, and has facts promoted to LTM.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:12px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .lane{stroke:#cbd5e1;stroke-width:1.5;stroke-dasharray:4 4}
+    .arr{stroke:#475569;stroke-width:1.5;fill:none;marker-end:url(#a)}
+    .arrA{stroke:#2563eb;stroke-width:1.5;fill:none;marker-end:url(#b)}
+    .arrB{stroke:#d97706;stroke-width:1.5;fill:none;marker-end:url(#o)}
+    .arrC{stroke:#7c3aed;stroke-width:1.5;fill:none;marker-end:url(#v)}
+    .box{rx:6}
+    .stm{fill:#dbeafe;stroke:#2563eb}
+    .mtm{fill:#fef3c7;stroke:#d97706}
+    .ltm{fill:#ede9fe;stroke:#7c3aed}
+    .user{fill:#f1f5f9;stroke:#475569}
+  </style>
+  <marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#475569"/></marker>
+  <marker id="b" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#2563eb"/></marker>
+  <marker id="o" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#d97706"/></marker>
+  <marker id="v" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#7c3aed"/></marker>
+  </defs>
+  <text x="20" y="28" class="t">Lifecycle of a turn: arrive → STM → age out → summarize → LTM-promote</text>
+
+  <!-- swimlane headers -->
+  <text x="100" y="64" class="h" text-anchor="middle">user / model</text>
+  <text x="280" y="64" class="h" text-anchor="middle">STM (verbatim)</text>
+  <text x="460" y="64" class="h" text-anchor="middle">MTM (summary)</text>
+  <text x="640" y="64" class="h" text-anchor="middle">LTM (vector store)</text>
+
+  <!-- lanes -->
+  <line x1="100" y1="80" x2="100" y2="480" class="lane"/>
+  <line x1="280" y1="80" x2="280" y2="480" class="lane"/>
+  <line x1="460" y1="80" x2="460" y2="480" class="lane"/>
+  <line x1="640" y1="80" x2="640" y2="480" class="lane"/>
+
+  <!-- step 1: user turn arrives -->
+  <rect x="40" y="100" width="120" height="32" class="box user"/>
+  <text x="48" y="121" class="m">turn N arrives</text>
+  <path class="arrA" d="M 160 116 L 270 116"/>
+  <text x="170" y="108" class="s">append</text>
+
+  <!-- STM appended -->
+  <rect x="232" y="132" width="96" height="22" class="box stm"/>
+  <text x="244" y="148" class="m">turn N stored</text>
+
+  <!-- step 2: pack + call -->
+  <rect x="232" y="170" width="96" height="32" class="box stm"/>
+  <text x="244" y="190" class="m">pack &amp; call</text>
+  <path class="arr" d="M 232 186 L 160 186"/>
+  <text x="166" y="178" class="s">model reply</text>
+
+  <!-- model reply added too -->
+  <rect x="40" y="218" width="120" height="32" class="box user"/>
+  <text x="48" y="239" class="m">model turn N+1</text>
+  <path class="arrA" d="M 160 234 L 270 234"/>
+
+  <!-- step 3: STM overflow check -->
+  <rect x="232" y="260" width="96" height="34" class="box stm"/>
+  <text x="244" y="278" class="m">overflow?</text>
+  <text x="244" y="292" class="m">tokens &gt; cap</text>
+
+  <!-- yes: summarize and drop -->
+  <path class="arrB" d="M 332 280 L 450 280"/>
+  <text x="338" y="272" class="s">summarize oldest M turns</text>
+
+  <rect x="412" y="296" width="96" height="32" class="box mtm"/>
+  <text x="424" y="316" class="m">summary updated</text>
+
+  <!-- LTM promote -->
+  <path class="arrC" d="M 332 286 L 632 380"/>
+  <text x="380" y="376" class="s" fill="#7c3aed">extract facts → embed → upsert</text>
+
+  <rect x="592" y="392" width="120" height="36" class="box ltm"/>
+  <text x="600" y="412" class="m">fact rows added</text>
+
+  <!-- step 4: next call retrieves from LTM -->
+  <rect x="232" y="438" width="96" height="32" class="box stm"/>
+  <text x="244" y="458" class="m">turn N+2 pack</text>
+  <path class="arr" d="M 328 454 L 580 454"/>
+  <text x="338" y="446" class="s">query LTM with embed(turn N+2.user)</text>
+  <path class="arr" d="M 700 454 L 740 454 L 740 470 L 280 470 L 280 470"/>
+  <text x="380" y="488" class="s">top-k relevant facts injected back into the pack</text>
+</svg>

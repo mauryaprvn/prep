@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="260" viewBox="0 0 720 260" role="img" aria-labelledby="title desc">
+  <title id="title">Brute-force nearest-neighbour search visits every stored vector</title>
+  <desc id="desc">Query compared against every vector in storage; cost grows linearly with corpus size.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .vec{fill:#dbeafe;stroke:#2563eb;rx:4}
+    .q{fill:#fee2e2;stroke:#dc2626;rx:6}
+    .arr{stroke:#94a3b8;stroke-width:1;fill:none;marker-end:url(#g)}
+  </style>
+  <marker id="g" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#94a3b8"/></marker>
+  </defs>
+  <text x="20" y="28" class="t">Flat / brute-force: compute distance against every stored vector. Honest, slow.</text>
+
+  <!-- query -->
+  <rect x="40" y="100" width="90" height="48" class="q"/>
+  <text x="62" y="130" class="h" fill="#dc2626">query q</text>
+
+  <!-- corpus column -->
+  <g transform="translate(260 60)">
+    <text x="0" y="0" class="h">corpus of N stored vectors</text>
+    <g>
+      <rect x="0" y="14" width="80" height="22" class="vec"/><text x="6" y="30" class="s">v₁</text>
+      <rect x="0" y="40" width="80" height="22" class="vec"/><text x="6" y="56" class="s">v₂</text>
+      <rect x="0" y="66" width="80" height="22" class="vec"/><text x="6" y="82" class="s">v₃</text>
+      <rect x="0" y="92" width="80" height="22" class="vec"/><text x="6" y="108" class="s">…</text>
+      <rect x="0" y="118" width="80" height="22" class="vec"/><text x="6" y="134" class="s">v_N</text>
+    </g>
+  </g>
+
+  <!-- arrows -->
+  <path d="M 130 124 L 260 84" class="arr"/>
+  <path d="M 130 124 L 260 110" class="arr"/>
+  <path d="M 130 124 L 260 136" class="arr"/>
+  <path d="M 130 124 L 260 162" class="arr"/>
+  <path d="M 130 124 L 260 188" class="arr"/>
+
+  <!-- result column -->
+  <g transform="translate(440 60)">
+    <text x="0" y="0" class="h">N distance values</text>
+    <text x="0" y="22" class="m">d(q, v₁) = 0.34</text>
+    <text x="0" y="40" class="m">d(q, v₂) = 0.91</text>
+    <text x="0" y="58" class="m">d(q, v₃) = 0.18  ←</text>
+    <text x="0" y="76" class="m">      …</text>
+    <text x="0" y="94" class="m">d(q, v_N) = 0.77</text>
+    <text x="0" y="124" class="h">sort, return top-k</text>
+  </g>
+
+  <text x="20" y="234" class="s">Cost per query: <tspan class="m">O(N · d)</tspan>. For 1M vectors at 1,536 floats each, about 1.5 billion multiplications. ~50 ms in tight C, much</text>
+  <text x="20" y="250" class="s">slower in interpreted code. Fine under a million. Painful at 100M. Bankrupt at a billion. Every cleverer index is a way to skip rows.</text>
+</svg>

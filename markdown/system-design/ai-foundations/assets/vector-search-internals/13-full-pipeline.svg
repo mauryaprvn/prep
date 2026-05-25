@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="460" viewBox="0 0 820 460" role="img" aria-labelledby="title desc">
+  <title id="title">End-to-end production retrieval pipeline</title>
+  <desc id="desc">Query flows through hybrid retrievers, fusion, threshold, cross-encoder, and a guarded handoff to the model.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .stage{fill:#dbeafe;stroke:#2563eb;stroke-width:1.5;rx:8}
+    .gate{fill:#fef3c7;stroke:#d97706;stroke-width:1.5;rx:8}
+    .ok{fill:#dcfce7;stroke:#16a34a;stroke-width:1.5;rx:8}
+    .fail{fill:#fee2e2;stroke:#dc2626;stroke-width:1.5;rx:8}
+    .arr{stroke:#475569;stroke-width:1.5;fill:none;marker-end:url(#a)}
+    .arr2{stroke:#dc2626;stroke-width:1.5;fill:none;marker-end:url(#r);stroke-dasharray:4 3}
+  </style>
+  <marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#475569"/></marker>
+  <marker id="r" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#dc2626"/></marker>
+  </defs>
+  <text x="20" y="28" class="t">The whole pipeline, one picture</text>
+
+  <!-- query -->
+  <rect x="340" y="50" width="160" height="36" class="stage"/>
+  <text x="360" y="73" class="m">user query string</text>
+
+  <!-- split to BM25 + embed -->
+  <path class="arr" d="M 420 86 L 240 130"/>
+  <path class="arr" d="M 420 86 L 600 130"/>
+
+  <rect x="140" y="130" width="200" height="56" class="stage"/>
+  <text x="158" y="152" class="h">BM25 / inverted index</text>
+  <text x="158" y="170" class="s">literal token match, top-k_a</text>
+
+  <rect x="500" y="130" width="200" height="56" class="stage"/>
+  <text x="518" y="152" class="h">embed + ANN index</text>
+  <text x="518" y="170" class="s">cosine top-k_b (HNSW / IVF-PQ)</text>
+
+  <!-- fusion -->
+  <path class="arr" d="M 240 186 L 380 230"/>
+  <path class="arr" d="M 600 186 L 460 230"/>
+
+  <rect x="340" y="230" width="160" height="46" class="stage"/>
+  <text x="364" y="252" class="h">RRF fusion</text>
+  <text x="364" y="268" class="s">rank-based, no scaling</text>
+
+  <!-- threshold -->
+  <path class="arr" d="M 420 276 L 420 304"/>
+  <rect x="320" y="304" width="200" height="46" class="gate"/>
+  <text x="346" y="324" class="h">threshold θ on top score</text>
+  <text x="346" y="342" class="s">empty? → NOT_FOUND →</text>
+
+  <!-- fail path -->
+  <path class="arr2" d="M 520 327 L 700 327"/>
+  <rect x="700" y="305" width="100" height="44" class="fail"/>
+  <text x="708" y="324" class="h" fill="#dc2626">NOT_FOUND</text>
+  <text x="708" y="340" class="s">model declines</text>
+
+  <!-- cross-encoder -->
+  <path class="arr" d="M 420 350 L 420 380"/>
+  <rect x="320" y="380" width="200" height="46" class="stage"/>
+  <text x="340" y="400" class="h">cross-encoder re-rank</text>
+  <text x="340" y="418" class="s">score (q,doc) jointly, top-N</text>
+
+  <!-- final -->
+  <path class="arr" d="M 420 426 L 420 446"/>
+  <text x="320" y="456" class="h" fill="#16a34a">→ top-N chunks handed to the model with citations</text>
+</svg>

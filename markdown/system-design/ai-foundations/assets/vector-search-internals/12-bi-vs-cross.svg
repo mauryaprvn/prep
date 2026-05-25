@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="380" viewBox="0 0 780 380" role="img" aria-labelledby="title desc">
+  <title id="title">Bi-encoder versus cross-encoder architectures</title>
+  <desc id="desc">Bi-encoder embeds query and doc separately, compares vectors. Cross-encoder reads them together.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .s{font:12px system-ui,sans-serif;fill:#475569}
+    .h{font:600 13px system-ui,sans-serif;fill:#0f172a}
+    .m{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .box{fill:#dbeafe;stroke:#2563eb;rx:6}
+    .joint{fill:#fef3c7;stroke:#d97706;rx:6}
+    .out{fill:#dcfce7;stroke:#16a34a;rx:6}
+    .arr{stroke:#475569;stroke-width:1.5;fill:none;marker-end:url(#a)}
+    .panel{fill:#f8fafc;stroke:#cbd5e1;rx:8}
+  </style>
+  <marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#475569"/></marker>
+  </defs>
+  <text x="20" y="28" class="t">Why a second pass beats the first: cross-encoders read the pair together</text>
+
+  <!-- Bi-encoder -->
+  <g transform="translate(20 50)">
+    <rect x="0" y="0" width="370" height="300" class="panel"/>
+    <text x="14" y="22" class="h">Bi-encoder (the index you already have)</text>
+
+    <rect x="20" y="40" width="120" height="32" class="box"/>
+    <text x="44" y="60" class="m">query text</text>
+    <rect x="220" y="40" width="120" height="32" class="box"/>
+    <text x="252" y="60" class="m">doc text</text>
+
+    <path class="arr" d="M 80 72 L 80 100"/>
+    <path class="arr" d="M 280 72 L 280 100"/>
+
+    <rect x="20" y="100" width="120" height="40" class="box"/>
+    <text x="40" y="116" class="s">model encode</text>
+    <text x="40" y="132" class="m">→ vec(q)</text>
+    <rect x="220" y="100" width="120" height="40" class="box"/>
+    <text x="240" y="116" class="s">model encode</text>
+    <text x="240" y="132" class="m">→ vec(d)</text>
+
+    <path class="arr" d="M 80 140 L 130 200"/>
+    <path class="arr" d="M 280 140 L 230 200"/>
+
+    <rect x="120" y="200" width="120" height="36" class="out"/>
+    <text x="140" y="222" class="m">cosine(q, d)</text>
+
+    <text x="14" y="262" class="s">Doc vectors are pre-computed and indexed.</text>
+    <text x="14" y="278" class="s">Query: one model call + a fast distance.</text>
+    <text x="14" y="294" class="h" fill="#16a34a">Cost per (q,d): ~0.05 ms.  Scales to billions.</text>
+  </g>
+
+  <!-- Cross-encoder -->
+  <g transform="translate(410 50)">
+    <rect x="0" y="0" width="350" height="300" class="panel"/>
+    <text x="14" y="22" class="h">Cross-encoder (the reranker)</text>
+
+    <rect x="50" y="40" width="250" height="32" class="joint"/>
+    <text x="60" y="60" class="m">[CLS] query text [SEP] doc text</text>
+
+    <path class="arr" d="M 175 72 L 175 100"/>
+
+    <rect x="60" y="100" width="230" height="60" class="joint"/>
+    <text x="78" y="120" class="s">one model reads both sides,</text>
+    <text x="78" y="138" class="s">attention crosses query ↔ doc</text>
+    <text x="78" y="154" class="m">→ relevance(q, d)</text>
+
+    <path class="arr" d="M 175 160 L 175 200"/>
+    <rect x="115" y="200" width="120" height="36" class="out"/>
+    <text x="140" y="222" class="m">score(q, d)</text>
+
+    <text x="14" y="262" class="s">Cannot precompute. Must run per (q, doc) pair.</text>
+    <text x="14" y="278" class="s">Why it wins: it sees both texts at once and can</text>
+    <text x="14" y="294" class="h" fill="#d97706">spot literal overlap, negation, polysemy.</text>
+  </g>
+
+  <text x="20" y="370" class="s">Bi-encoder over millions → narrow to 50. Cross-encoder over 50 → pick top 5. The shape of every serious retrieval pipeline.</text>
+</svg>
