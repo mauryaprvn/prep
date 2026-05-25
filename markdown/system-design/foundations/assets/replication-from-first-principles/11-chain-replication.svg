@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .panel    { font-size: 14px; font-weight: 700; fill: #111827; }
+    .label    { font-size: 12px; fill: #111827; font-weight: 600; }
+    .role     { font-size: 11px; fill: #6b7280; }
+    .edge-lbl { font-size: 11px; fill: #374151; }
+    .mono     { font-family: ui-monospace, monospace; font-size: 11px; fill: #111827; }
+    .head     { fill: #fde68a; stroke: #b45309; stroke-width: 2; }
+    .mid      { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+    .tail     { fill: #d1fae5; stroke: #047857; stroke-width: 2; }
+    .client   { fill: #ffffff; stroke: #6b7280; stroke-width: 1.5; }
+    .frame    { fill: none; stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 3; }
+    .write    { stroke: #b45309; stroke-width: 2; fill: none; marker-end: url(#aw); }
+    .read     { stroke: #047857; stroke-width: 2; fill: none; marker-end: url(#ar); }
+    .ack      { stroke: #1f2937; stroke-width: 1.4; fill: none; marker-end: url(#ak); stroke-dasharray: 4 3; }
+  </style>
+  <defs>
+    <marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#b45309"/>
+    </marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#047857"/>
+    </marker>
+    <marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
+    </marker>
+  </defs>
+
+  <text x="600" y="26" text-anchor="middle" class="title">Chain replication &#8212; writes at the head, reads at the tail</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">Linearizable reads without a quorum round-trip; pays end-to-end chain latency on writes.</text>
+
+  <!-- Client -->
+  <rect x="40" y="180" width="100" height="40" rx="6" class="client"/>
+  <text x="90" y="205" text-anchor="middle" class="label">Client</text>
+
+  <!-- Chain -->
+  <rect x="240" y="160" width="120" height="80" rx="8" class="head"/>
+  <text x="300" y="184" text-anchor="middle" class="label">Head</text>
+  <text x="300" y="206" text-anchor="middle" class="role">accepts writes</text>
+  <text x="300" y="222" text-anchor="middle" class="mono">state: v3</text>
+
+  <rect x="440" y="160" width="120" height="80" rx="8" class="mid"/>
+  <text x="500" y="184" text-anchor="middle" class="label">Middle</text>
+  <text x="500" y="206" text-anchor="middle" class="role">forwards</text>
+  <text x="500" y="222" text-anchor="middle" class="mono">state: v3</text>
+
+  <rect x="640" y="160" width="120" height="80" rx="8" class="mid"/>
+  <text x="700" y="184" text-anchor="middle" class="label">Middle</text>
+  <text x="700" y="206" text-anchor="middle" class="role">forwards</text>
+  <text x="700" y="222" text-anchor="middle" class="mono">state: v3</text>
+
+  <rect x="840" y="160" width="120" height="80" rx="8" class="tail"/>
+  <text x="900" y="184" text-anchor="middle" class="label">Tail</text>
+  <text x="900" y="206" text-anchor="middle" class="role">serves reads + acks</text>
+  <text x="900" y="222" text-anchor="middle" class="mono">state: v3</text>
+
+  <!-- Chain arrows: write flow -->
+  <path class="write" d="M140,195 L 230,195"/>
+  <text x="180" y="185" text-anchor="middle" class="edge-lbl">write(k,v)</text>
+
+  <path class="write" d="M360,200 L 430,200"/>
+  <path class="write" d="M560,200 L 630,200"/>
+  <path class="write" d="M760,200 L 830,200"/>
+
+  <!-- Tail ack -->
+  <path class="ack" d="M960,210 C 1040,300 200,330 90,232"/>
+  <text x="600" y="320" text-anchor="middle" class="edge-lbl">ack from tail (write durable on every replica in chain)</text>
+
+  <!-- Read arrow -->
+  <path class="read" d="M90,170 C 200,80 700,80 870,160"/>
+  <text x="500" y="92" text-anchor="middle" class="edge-lbl">read(k)</text>
+
+  <path class="read" d="M870,170 C 700,110 200,110 130,165" stroke-dasharray="4 3"/>
+  <text x="500" y="135" text-anchor="middle" class="edge-lbl">return latest committed value (linearizable)</text>
+
+  <!-- Notes -->
+  <rect x="40" y="290" width="520" height="100" rx="8" class="frame"/>
+  <text x="300" y="312" text-anchor="middle" class="panel">Why it works</text>
+  <text x="300" y="334" text-anchor="middle" class="sub">Writes apply head&#8594;tail. The tail's state is the committed prefix.</text>
+  <text x="300" y="352" text-anchor="middle" class="sub">A read at the tail sees only committed writes &#8212; no uncommitted state.</text>
+  <text x="300" y="370" text-anchor="middle" class="sub">No quorum round-trip per read; single-node read latency, linearizable.</text>
+
+  <rect x="600" y="290" width="560" height="100" rx="8" class="frame"/>
+  <text x="880" y="312" text-anchor="middle" class="panel">The cost &#38; CRAQ extension</text>
+  <text x="880" y="334" text-anchor="middle" class="sub">Write latency = sum of all hop latencies. Best for short, local chains.</text>
+  <text x="880" y="352" text-anchor="middle" class="sub">CRAQ: any replica can serve reads. Clean versions return immediately;</text>
+  <text x="880" y="370" text-anchor="middle" class="sub">dirty versions ask the tail "what's committed?" &#8212; 1 extra RTT only when needed.</text>
+</svg>
