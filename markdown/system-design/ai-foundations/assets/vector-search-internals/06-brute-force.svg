@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="260" viewBox="0 0 720 260" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="300" viewBox="0 0 780 300" role="img" aria-labelledby="title desc">
   <title id="title">Brute-force nearest-neighbour search visits every stored vector</title>
   <desc id="desc">Query compared against every vector in storage; cost grows linearly with corpus size.</desc>
   <defs><style>
@@ -15,39 +15,37 @@
   <text x="20" y="28" class="t">Flat / brute-force: compute distance against every stored vector. Honest, slow.</text>
 
   <!-- query -->
-  <rect x="40" y="100" width="90" height="48" class="q"/>
-  <text x="62" y="130" class="h" fill="#dc2626">query q</text>
+  <rect x="40" y="120" width="100" height="48" class="q"/>
+  <text x="60" y="150" class="h" fill="#dc2626">query q</text>
 
   <!-- corpus column -->
-  <g transform="translate(260 60)">
-    <text x="0" y="0" class="h">corpus of N stored vectors</text>
-    <g>
-      <rect x="0" y="14" width="80" height="22" class="vec"/><text x="6" y="30" class="s">v₁</text>
-      <rect x="0" y="40" width="80" height="22" class="vec"/><text x="6" y="56" class="s">v₂</text>
-      <rect x="0" y="66" width="80" height="22" class="vec"/><text x="6" y="82" class="s">v₃</text>
-      <rect x="0" y="92" width="80" height="22" class="vec"/><text x="6" y="108" class="s">…</text>
-      <rect x="0" y="118" width="80" height="22" class="vec"/><text x="6" y="134" class="s">v_N</text>
-    </g>
+  <text x="240" y="76" class="h">corpus of N stored vectors</text>
+  <g transform="translate(240 88)">
+    <rect x="0" y="0"  width="100" height="22" class="vec"/><text x="8" y="16" class="s">v₁</text>
+    <rect x="0" y="26" width="100" height="22" class="vec"/><text x="8" y="42" class="s">v₂</text>
+    <rect x="0" y="52" width="100" height="22" class="vec"/><text x="8" y="68" class="s">v₃</text>
+    <rect x="0" y="78" width="100" height="22" class="vec"/><text x="8" y="94" class="s">…</text>
+    <rect x="0" y="104" width="100" height="22" class="vec"/><text x="8" y="120" class="s">v_N</text>
   </g>
 
   <!-- arrows -->
-  <path d="M 130 124 L 260 84" class="arr"/>
-  <path d="M 130 124 L 260 110" class="arr"/>
-  <path d="M 130 124 L 260 136" class="arr"/>
-  <path d="M 130 124 L 260 162" class="arr"/>
-  <path d="M 130 124 L 260 188" class="arr"/>
+  <path d="M 140 144 L 240 99"  class="arr"/>
+  <path d="M 140 144 L 240 125" class="arr"/>
+  <path d="M 140 144 L 240 151" class="arr"/>
+  <path d="M 140 144 L 240 177" class="arr"/>
+  <path d="M 140 144 L 240 203" class="arr"/>
 
   <!-- result column -->
-  <g transform="translate(440 60)">
-    <text x="0" y="0" class="h">N distance values</text>
-    <text x="0" y="22" class="m">d(q, v₁) = 0.34</text>
-    <text x="0" y="40" class="m">d(q, v₂) = 0.91</text>
-    <text x="0" y="58" class="m">d(q, v₃) = 0.18  ←</text>
-    <text x="0" y="76" class="m">      …</text>
-    <text x="0" y="94" class="m">d(q, v_N) = 0.77</text>
-    <text x="0" y="124" class="h">sort, return top-k</text>
+  <text x="500" y="76" class="h">distance values (one per vector)</text>
+  <g transform="translate(500 88)">
+    <text x="0" y="16"  class="m">d(q, v₁) = 0.34</text>
+    <text x="0" y="38"  class="m">d(q, v₂) = 0.91</text>
+    <text x="0" y="60"  class="m">d(q, v₃) = 0.18  ← closest so far</text>
+    <text x="0" y="82"  class="m">      …</text>
+    <text x="0" y="104" class="m">d(q, v_N) = 0.77</text>
+    <text x="0" y="136" class="h">then: sort all N, return top-k</text>
   </g>
 
-  <text x="20" y="234" class="s">Cost per query: <tspan class="m">O(N · d)</tspan>. For 1M vectors at 1,536 floats each, about 1.5 billion multiplications. ~50 ms in tight C, much</text>
-  <text x="20" y="250" class="s">slower in interpreted code. Fine under a million. Painful at 100M. Bankrupt at a billion. Every cleverer index is a way to skip rows.</text>
+  <text x="20" y="258" class="s">Cost per query: <tspan class="m">O(N · d)</tspan>. For 1M vectors at 1,536 floats each, ~1.5 billion multiplies. About 50 ms in tight C with SIMD.</text>
+  <text x="20" y="278" class="s">Fine under a million. Painful at 100M. Bankrupt at a billion. Every cleverer index is a way to skip rows.</text>
 </svg>
