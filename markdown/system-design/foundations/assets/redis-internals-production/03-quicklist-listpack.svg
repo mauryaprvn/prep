@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="430" viewBox="0 0 980 430" role="img" aria-labelledby="title desc">
+  <title id="title">Redis list encoding with quicklist and listpack</title>
+  <desc id="desc">Redis lists are represented as a linked sequence of compact listpacks, balancing pointer overhead and locality.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#375a7f"/>
+    </marker>
+    <style>
+      .bg { fill: #fbfcfe; }
+      .node { fill: #ffffff; stroke: #365f91; stroke-width: 1.6; rx: 8; }
+      .pack { fill: #eef8f1; stroke: #3d7a48; stroke-width: 1.2; rx: 6; }
+      .cell { fill: #ffffff; stroke: #9cb7d8; stroke-width: 1; rx: 4; }
+      .text { font-family: Inter, Arial, sans-serif; font-size: 15px; fill: #172033; }
+      .small { font-family: Inter, Arial, sans-serif; font-size: 12px; fill: #42526e; }
+      .label { font-family: Inter, Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #22324d; }
+      .arrow { stroke: #375a7f; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .warn { fill: #fff7e6; stroke: #b46a00; stroke-width: 1.4; rx: 8; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="980" height="430"/>
+  <text class="label" x="44" y="42">Lists optimize edge operations, not arbitrary middle scans</text>
+
+  <text class="small" x="76" y="94">head</text>
+  <rect class="node" x="78" y="110" width="236" height="118"/>
+  <text class="text" x="154" y="138">quicklist node</text>
+  <rect class="pack" x="100" y="154" width="192" height="48"/>
+  <rect class="cell" x="112" y="164" width="38" height="28"/>
+  <rect class="cell" x="154" y="164" width="38" height="28"/>
+  <rect class="cell" x="196" y="164" width="38" height="28"/>
+  <rect class="cell" x="238" y="164" width="38" height="28"/>
+  <text class="small" x="126" y="182">a</text>
+  <text class="small" x="168" y="182">b</text>
+  <text class="small" x="210" y="182">c</text>
+  <text class="small" x="252" y="182">d</text>
+
+  <rect class="node" x="374" y="110" width="236" height="118"/>
+  <text class="text" x="450" y="138">quicklist node</text>
+  <rect class="pack" x="396" y="154" width="192" height="48"/>
+  <rect class="cell" x="408" y="164" width="38" height="28"/>
+  <rect class="cell" x="450" y="164" width="38" height="28"/>
+  <rect class="cell" x="492" y="164" width="38" height="28"/>
+  <rect class="cell" x="534" y="164" width="38" height="28"/>
+  <text class="small" x="422" y="182">e</text>
+  <text class="small" x="464" y="182">f</text>
+  <text class="small" x="506" y="182">g</text>
+  <text class="small" x="548" y="182">h</text>
+
+  <rect class="node" x="670" y="110" width="236" height="118"/>
+  <text class="text" x="746" y="138">quicklist node</text>
+  <rect class="pack" x="692" y="154" width="192" height="48"/>
+  <rect class="cell" x="704" y="164" width="38" height="28"/>
+  <rect class="cell" x="746" y="164" width="38" height="28"/>
+  <rect class="cell" x="788" y="164" width="38" height="28"/>
+  <rect class="cell" x="830" y="164" width="38" height="28"/>
+  <text class="small" x="718" y="182">i</text>
+  <text class="small" x="760" y="182">j</text>
+  <text class="small" x="802" y="182">k</text>
+  <text class="small" x="844" y="182">l</text>
+  <text class="small" x="850" y="94">tail</text>
+
+  <path class="arrow" d="M314 169 H374"/>
+  <path class="arrow" d="M610 169 H670"/>
+
+  <rect class="warn" x="98" y="284" width="240" height="74"/>
+  <text class="text" x="128" y="314">LPUSH / RPOP</text>
+  <text class="small" x="120" y="338">fast at the edges</text>
+
+  <rect class="warn" x="370" y="284" width="240" height="74"/>
+  <text class="text" x="412" y="314">LRANGE huge span</text>
+  <text class="small" x="392" y="338">serializes many elements</text>
+
+  <rect class="warn" x="642" y="284" width="240" height="74"/>
+  <text class="text" x="680" y="314">Production choice</text>
+  <text class="small" x="664" y="338">prefer Streams for durable groups</text>
+</svg>

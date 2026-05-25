@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" role="img" aria-labelledby="title desc">
+  <title id="title">Scaling realtime edges with affinity and drain</title>
+  <desc id="desc">A load balancer routes clients to edge nodes, edges subscribe to a bus, and deploys use readiness plus drain to avoid reconnect storms.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; }
+      .lb { fill: #dbeafe; stroke: #2563eb; stroke-width: 2; }
+      .edge { fill: #dcfce7; stroke: #16a34a; stroke-width: 2; }
+      .bus { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
+      .bad { fill: #fee2e2; stroke: #dc2626; stroke-width: 2; }
+      .h { font: 700 24px Inter, ui-sans-serif, system-ui, sans-serif; fill: #111827; }
+      .t { font: 600 17px Inter, ui-sans-serif, system-ui, sans-serif; fill: #334155; }
+      .small { font: 500 14px Inter, ui-sans-serif, system-ui, sans-serif; fill: #475569; }
+      .mono { font: 600 14px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #334155; }
+      .line { stroke: #475569; stroke-width: 3; fill: none; }
+      .dash { stroke-dasharray: 8 7; }
+      .red { stroke: #dc2626; }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#475569"/>
+    </marker>
+    <marker id="redArrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1200" height="740"/>
+  <text class="h" x="60" y="58">Scaling is mostly routing, affinity, and graceful drain</text>
+
+  <rect class="lb" x="95" y="145" width="230" height="95" rx="8"/>
+  <text class="t" x="155" y="182">load balancer</text>
+  <text class="small" x="135" y="212">L4 or L7, long idle timeout</text>
+
+  <rect class="edge" x="520" y="105" width="210" height="90" rx="8"/>
+  <text class="t" x="580" y="143">edge A</text>
+  <text class="small" x="555" y="170">healthy, accepts new</text>
+
+  <rect class="edge" x="520" y="255" width="210" height="90" rx="8"/>
+  <text class="t" x="580" y="293">edge B</text>
+  <text class="small" x="555" y="320">healthy, accepts new</text>
+
+  <rect class="bad" x="520" y="405" width="210" height="105" rx="8"/>
+  <text class="t" x="580" y="443">edge C</text>
+  <text class="small" x="552" y="470">readyz=false</text>
+  <text class="small" x="552" y="495">draining sockets</text>
+
+  <rect class="bus" x="875" y="205" width="220" height="120" rx="8"/>
+  <text class="t" x="935" y="244">fanout bus</text>
+  <text class="mono" x="910" y="275">channel -&gt; edge</text>
+  <text class="mono" x="910" y="300">user -&gt; edge</text>
+
+  <path class="line" d="M325 190 C390 150, 455 150, 520 150" marker-end="url(#arrow)"/>
+  <path class="line" d="M325 200 C390 270, 455 300, 520 300" marker-end="url(#arrow)"/>
+  <path class="line dash red" d="M325 215 C390 395, 455 455, 520 455" marker-end="url(#redArrow)"/>
+  <text class="small" x="340" y="125">new connections avoid draining nodes</text>
+
+  <path class="line" d="M730 150 C805 170, 835 205, 875 240" marker-end="url(#arrow)"/>
+  <path class="line" d="M730 300 L875 275" marker-end="url(#arrow)"/>
+  <path class="line dash red" d="M730 455 C820 410, 850 335, 875 300" marker-end="url(#redArrow)"/>
+
+  <rect class="box" x="115" y="585" width="970" height="90" rx="8"/>
+  <text class="small" x="145" y="620">Drain sequence: mark not ready, wait for LB propagation, send app-level go-away or close with retry hint, stop new subscriptions, flush bounded queues, then close.</text>
+  <text class="small" x="145" y="650">A deploy that drops 100K sockets at once is a self-made outage. Jittered reconnect is part of the server design.</text>
+</svg>

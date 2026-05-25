@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="520" viewBox="0 0 980 520" role="img" aria-labelledby="title desc">
+  <title id="title">Redis sorted set internal model</title>
+  <desc id="desc">A large Redis sorted set uses both a dictionary for member lookup and a skiplist for ordered traversal by score.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#375a7f"/>
+    </marker>
+    <style>
+      .bg { fill: #fbfcfe; }
+      .box { fill: #ffffff; stroke: #365f91; stroke-width: 1.6; rx: 8; }
+      .skip { fill: #fff7e6; stroke: #b46a00; stroke-width: 1.4; rx: 8; }
+      .dict { fill: #eef8f1; stroke: #3d7a48; stroke-width: 1.4; rx: 8; }
+      .text { font-family: Inter, Arial, sans-serif; font-size: 15px; fill: #172033; }
+      .small { font-family: Inter, Arial, sans-serif; font-size: 12px; fill: #42526e; }
+      .label { font-family: Inter, Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #22324d; }
+      .arrow { stroke: #375a7f; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .line { stroke: #7a869a; stroke-width: 1.4; fill: none; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="980" height="520"/>
+  <text class="label" x="44" y="40">A production leaderboard needs lookup by member and traversal by score</text>
+
+  <rect class="box" x="54" y="98" width="178" height="104"/>
+  <text class="text" x="96" y="130">ZADD</text>
+  <text class="small" x="82" y="158">member = alice</text>
+  <text class="small" x="82" y="180">score = 9130</text>
+
+  <rect class="dict" x="320" y="74" width="248" height="158"/>
+  <text class="text" x="390" y="106">dictionary</text>
+  <text class="small" x="350" y="138">alice -> 9130</text>
+  <text class="small" x="350" y="164">bob -> 8840</text>
+  <text class="small" x="350" y="190">cora -> 9215</text>
+  <text class="small" x="350" y="214">fast ZSCORE / update</text>
+
+  <rect class="skip" x="320" y="288" width="580" height="154"/>
+  <text class="text" x="548" y="318">skiplist ordered by score</text>
+
+  <rect class="box" x="358" y="376" width="78" height="34"/>
+  <text class="small" x="376" y="398">8840</text>
+  <rect class="box" x="486" y="376" width="78" height="34"/>
+  <text class="small" x="504" y="398">9130</text>
+  <rect class="box" x="614" y="376" width="78" height="34"/>
+  <text class="small" x="632" y="398">9215</text>
+  <rect class="box" x="742" y="376" width="78" height="34"/>
+  <text class="small" x="760" y="398">9510</text>
+  <path class="arrow" d="M436 393 H486"/>
+  <path class="arrow" d="M564 393 H614"/>
+  <path class="arrow" d="M692 393 H742"/>
+
+  <path class="line" d="M380 350 H796"/>
+  <path class="line" d="M380 350 V376"/>
+  <path class="line" d="M636 350 V376"/>
+  <path class="line" d="M796 350 V376"/>
+  <path class="line" d="M380 338 H636"/>
+  <path class="line" d="M380 338 V350"/>
+  <path class="line" d="M636 338 V350"/>
+
+  <path class="arrow" d="M232 136 H320"/>
+  <path class="arrow" d="M444 232 V288"/>
+  <path class="arrow" d="M526 232 C526 262 526 260 526 376"/>
+
+  <text class="small" x="346" y="464">small zsets may use a compact listpack; large zsets promote to dict + skiplist</text>
+</svg>

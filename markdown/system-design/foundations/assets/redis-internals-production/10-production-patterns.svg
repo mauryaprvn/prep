@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="540" viewBox="0 0 980 540" role="img" aria-labelledby="title desc">
+  <title id="title">Production Redis usage patterns</title>
+  <desc id="desc">Redis production usage depends on whether it is a cache, derived view, small state store, coordination helper, or stream.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#375a7f"/>
+    </marker>
+    <style>
+      .bg { fill: #fbfcfe; }
+      .box { fill: #ffffff; stroke: #365f91; stroke-width: 1.6; rx: 8; }
+      .redis { fill: #fff7e6; stroke: #b46a00; stroke-width: 1.6; rx: 10; }
+      .safe { fill: #eef8f1; stroke: #3d7a48; stroke-width: 1.4; rx: 8; }
+      .risk { fill: #fff0f0; stroke: #b83a3a; stroke-width: 1.4; rx: 8; }
+      .text { font-family: Inter, Arial, sans-serif; font-size: 15px; fill: #172033; }
+      .small { font-family: Inter, Arial, sans-serif; font-size: 12px; fill: #42526e; }
+      .label { font-family: Inter, Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #22324d; }
+      .arrow { stroke: #375a7f; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="980" height="540"/>
+  <text class="label" x="44" y="40">Production Redis designs start by naming the contract Redis is allowed to own</text>
+
+  <rect class="box" x="72" y="90" width="180" height="92"/>
+  <text class="text" x="112" y="122">source of truth</text>
+  <text class="small" x="104" y="150">DB, log, object store</text>
+
+  <rect class="redis" x="394" y="194" width="190" height="116"/>
+  <text class="text" x="454" y="230">Redis</text>
+  <text class="small" x="426" y="258">fast state by key</text>
+  <text class="small" x="426" y="282">bounded by memory</text>
+
+  <rect class="box" x="724" y="90" width="180" height="92"/>
+  <text class="text" x="778" y="122">apps</text>
+  <text class="small" x="752" y="150">timeouts and fallback</text>
+
+  <rect class="safe" x="72" y="360" width="178" height="92"/>
+  <text class="text" x="116" y="392">cache</text>
+  <text class="small" x="98" y="420">TTL + invalidation</text>
+
+  <rect class="safe" x="292" y="360" width="178" height="92"/>
+  <text class="text" x="332" y="392">derived view</text>
+  <text class="small" x="316" y="420">leaderboard, counter</text>
+
+  <rect class="safe" x="512" y="360" width="178" height="92"/>
+  <text class="text" x="552" y="392">small state</text>
+  <text class="small" x="538" y="420">session, feature flag</text>
+
+  <rect class="risk" x="732" y="360" width="178" height="92"/>
+  <text class="text" x="770" y="392">coordination</text>
+  <text class="small" x="754" y="420">needs fencing / expiry</text>
+
+  <path class="arrow" d="M252 136 C350 136 356 216 394 230"/>
+  <path class="arrow" d="M584 232 C642 194 672 138 724 136"/>
+  <path class="arrow" d="M724 152 C652 210 644 252 584 252"/>
+  <path class="arrow" d="M489 310 C404 344 244 344 162 360"/>
+  <path class="arrow" d="M489 310 C446 344 416 344 382 360"/>
+  <path class="arrow" d="M489 310 C548 344 574 344 602 360"/>
+  <path class="arrow" d="M584 286 C680 330 742 344 822 360"/>
+</svg>

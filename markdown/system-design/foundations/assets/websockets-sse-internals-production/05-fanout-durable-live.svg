@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">Durable log and live fanout split</title>
+  <desc id="desc">A production realtime system writes events to a durable log and uses a live bus only to wake edges with event IDs.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; }
+      .write { fill: #dbeafe; stroke: #2563eb; stroke-width: 2; }
+      .log { fill: #ede9fe; stroke: #7c3aed; stroke-width: 2; }
+      .bus { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
+      .edge { fill: #dcfce7; stroke: #16a34a; stroke-width: 2; }
+      .client { fill: #ecfeff; stroke: #0891b2; stroke-width: 2; }
+      .h { font: 700 24px Inter, ui-sans-serif, system-ui, sans-serif; fill: #111827; }
+      .t { font: 600 17px Inter, ui-sans-serif, system-ui, sans-serif; fill: #334155; }
+      .small { font: 500 14px Inter, ui-sans-serif, system-ui, sans-serif; fill: #475569; }
+      .mono { font: 600 14px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #334155; }
+      .line { stroke: #475569; stroke-width: 3; fill: none; }
+      .dashed { stroke-dasharray: 8 7; }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1200" height="760"/>
+  <text class="h" x="60" y="58">Separate the durable event log from the live wake-up bus</text>
+
+  <rect class="write" x="70" y="145" width="220" height="90" rx="8"/>
+  <text class="t" x="118" y="182">write service</text>
+  <text class="small" x="100" y="210">validates command</text>
+
+  <rect class="log" x="410" y="110" width="250" height="160" rx="8"/>
+  <text class="t" x="462" y="145">durable log</text>
+  <text class="mono" x="445" y="178">room-9: 101</text>
+  <text class="mono" x="445" y="205">room-9: 102</text>
+  <text class="mono" x="445" y="232">room-9: 103</text>
+
+  <rect class="bus" x="410" y="360" width="250" height="115" rx="8"/>
+  <text class="t" x="468" y="397">live bus</text>
+  <text class="mono" x="445" y="430">publish(room-9, 103)</text>
+  <text class="small" x="445" y="456">ID only, not payload</text>
+
+  <rect class="edge" x="790" y="120" width="270" height="135" rx="8"/>
+  <text class="t" x="868" y="156">edge node</text>
+  <text class="small" x="820" y="188">subscribed to local channels</text>
+  <text class="small" x="820" y="216">fetches missing payloads by ID</text>
+
+  <rect class="client" x="795" y="410" width="120" height="70" rx="8"/>
+  <text class="t" x="828" y="452">c-1</text>
+  <rect class="client" x="940" y="410" width="120" height="70" rx="8"/>
+  <text class="t" x="973" y="452">c-2</text>
+
+  <path class="line" d="M290 175 L410 175" marker-end="url(#arrow)"/>
+  <text class="small" x="315" y="158">1. append</text>
+
+  <path class="line" d="M290 220 C360 310, 360 410, 410 420" marker-end="url(#arrow)"/>
+  <text class="small" x="300" y="345">2. publish ID</text>
+
+  <path class="line" d="M660 420 C735 420, 735 210, 790 190" marker-end="url(#arrow)"/>
+  <text class="small" x="680" y="400">3. wake edge</text>
+
+  <path class="line dashed" d="M790 175 C720 155, 720 155, 660 175" marker-end="url(#arrow)"/>
+  <text class="small" x="682" y="142">4. fetch if needed</text>
+
+  <path class="line" d="M875 255 L855 410" marker-end="url(#arrow)"/>
+  <path class="line" d="M975 255 L1000 410" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="95" y="565" width="1010" height="95" rx="8"/>
+  <text class="small" x="130" y="600">Why this split matters: the live bus can drop a notification during failover, but clients can still recover because the durable log owns resume.</text>
+  <text class="small" x="130" y="630">If the bus carries full payloads and also pretends to be storage, your failure model is usually lying to you.</text>
+</svg>
