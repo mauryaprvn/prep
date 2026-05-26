@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+  <title id="title">Heap primary key index versus clustered primary key B+ tree</title>
+  <desc id="desc">In a heap engine the primary key index is separate and points to heap TIDs. In a clustered engine the primary key B+ tree leaf pages are the table rows.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
+    .title { font-size: 28px; font-weight: 800; }
+    .sub { font-size: 18px; fill: #475569; }
+    .head { font-size: 20px; font-weight: 800; }
+    .label { font-size: 17px; font-weight: 800; }
+    .small { font-size: 16px; fill: #475569; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; }
+    .heap { fill: #eff6ff; stroke: #2563eb; stroke-width: 2; }
+    .cluster { fill: #ecfdf5; stroke: #059669; stroke-width: 2; }
+    .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; }
+    .leaf { fill: #fef3c7; stroke: #d97706; stroke-width: 2; }
+    .note { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
+    .arrow { stroke: #334155; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+  </style>
+
+  <rect width="1200" height="720" fill="#ffffff"/>
+  <text x="600" y="44" text-anchor="middle" class="title">Same primary key rule. Different physical leaf.</text>
+  <text x="600" y="76" text-anchor="middle" class="sub">The difference is not whether a B+ tree exists. It is what the leaf stores.</text>
+
+  <rect x="60" y="126" width="500" height="440" rx="12" class="heap"/>
+  <text x="310" y="164" text-anchor="middle" class="head">Heap engine</text>
+  <text x="310" y="194" text-anchor="middle" class="small">PostgreSQL style: index points to heap row</text>
+
+  <rect x="110" y="250" width="190" height="90" rx="10" class="box"/>
+  <text x="205" y="280" text-anchor="middle" class="label">PK B+ tree</text>
+  <text x="205" y="310" text-anchor="middle" class="mono">id -&gt; TID</text>
+
+  <rect x="340" y="250" width="170" height="90" rx="10" class="leaf"/>
+  <text x="425" y="280" text-anchor="middle" class="label">heap page</text>
+  <text x="425" y="310" text-anchor="middle" class="mono">full row</text>
+
+  <path class="arrow" d="M300 295 L340 295"/>
+
+  <rect x="110" y="398" width="400" height="84" rx="10" class="box"/>
+  <text x="310" y="430" text-anchor="middle" class="label">Secondary index leaf</text>
+  <text x="310" y="460" text-anchor="middle" class="mono">customer_id -&gt; TID(page, slot)</text>
+
+  <rect x="640" y="126" width="500" height="440" rx="12" class="cluster"/>
+  <text x="890" y="164" text-anchor="middle" class="head">Clustered engine</text>
+  <text x="890" y="194" text-anchor="middle" class="small">InnoDB style: primary key B+ tree is the table</text>
+
+  <rect x="730" y="242" width="320" height="126" rx="10" class="leaf"/>
+  <text x="890" y="274" text-anchor="middle" class="label">PK B+ tree leaf page</text>
+  <text x="890" y="306" text-anchor="middle" class="mono">id=88  | full row columns</text>
+  <text x="890" y="336" text-anchor="middle" class="mono">id=401 | full row columns</text>
+
+  <rect x="730" y="416" width="320" height="84" rx="10" class="box"/>
+  <text x="890" y="448" text-anchor="middle" class="label">Secondary index leaf</text>
+  <text x="890" y="478" text-anchor="middle" class="mono">customer_id -&gt; primary key</text>
+
+  <path class="arrow" d="M890 416 L890 368"/>
+
+  <rect x="160" y="610" width="880" height="56" rx="10" class="note"/>
+  <text x="600" y="634" text-anchor="middle" class="label">Visual test</text>
+  <text x="600" y="656" text-anchor="middle" class="small">Heap: B+ tree points to table. Clustered: the primary-key B+ tree is the table.</text>
+</svg>

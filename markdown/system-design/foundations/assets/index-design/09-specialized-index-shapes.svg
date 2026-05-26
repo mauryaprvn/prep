@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">Specialized index shapes for membership, correlation, and weak filters</title>
+  <desc id="desc">GIN maps each element to rows, BRIN summarizes block ranges, and bitmap indexes combine low-cardinality predicates with bit operations.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
+    .title { font-size: 25px; font-weight: 800; }
+    .subtitle { font-size: 16px; fill: #475569; }
+    .head { font-size: 18px; font-weight: 800; }
+    .label { font-size: 15px; font-weight: 800; }
+    .small { font-size: 14px; fill: #475569; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+    .gin { fill: #ecfdf5; stroke: #059669; stroke-width: 2; }
+    .brin { fill: #eff6ff; stroke: #2563eb; stroke-width: 2; }
+    .bitmap { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
+    .box { fill: #ffffff; stroke: #cbd5e1; }
+    .hot { fill: #fef3c7; stroke: #d97706; }
+    .hit { fill: #dcfce7; stroke: #16a34a; }
+  </style>
+
+  <rect width="1200" height="760" fill="#ffffff"/>
+  <text x="600" y="42" text-anchor="middle" class="title">When an ordered index is the wrong shape</text>
+  <text x="600" y="70" text-anchor="middle" class="subtitle">Some queries are membership, block pruning, or set intersection problems.</text>
+
+  <rect x="48" y="118" width="336" height="520" rx="14" class="gin"/>
+  <text x="216" y="152" text-anchor="middle" class="head">GIN: element -> rows</text>
+  <text x="216" y="182" text-anchor="middle" class="mono">WHERE tags @&gt; ['urgent']</text>
+  <rect x="78" y="230" width="276" height="52" rx="8" class="box"/>
+  <text x="216" y="254" text-anchor="middle" class="mono">doc 7 tags=[urgent,db]</text>
+  <text x="216" y="274" text-anchor="middle" class="small">one row creates many index entries</text>
+  <rect x="78" y="322" width="276" height="42" rx="8" class="hot"/>
+  <text x="216" y="349" text-anchor="middle" class="mono">urgent -> [7, 12, 91]</text>
+  <rect x="78" y="374" width="276" height="42" rx="8" class="box"/>
+  <text x="216" y="401" text-anchor="middle" class="mono">db -> [7, 44]</text>
+  <rect x="78" y="470" width="276" height="86" rx="8" class="box"/>
+  <text x="216" y="500" text-anchor="middle" class="label">Best fit</text>
+  <text x="216" y="526" text-anchor="middle" class="small">arrays, JSONB keys</text>
+  <text x="216" y="548" text-anchor="middle" class="small">full-text terms</text>
+
+  <rect x="432" y="118" width="336" height="520" rx="14" class="brin"/>
+  <text x="600" y="152" text-anchor="middle" class="head">BRIN: block range summary</text>
+  <text x="600" y="182" text-anchor="middle" class="mono">WHERE created_at BETWEEN ...</text>
+  <rect x="462" y="230" width="276" height="48" rx="8" class="box"/>
+  <text x="600" y="260" text-anchor="middle" class="mono">blocks 0-127: Jan 01 - Jan 02</text>
+  <rect x="462" y="292" width="276" height="48" rx="8" class="hot"/>
+  <text x="600" y="322" text-anchor="middle" class="mono">blocks 128-255: Jan 03 - Jan 04</text>
+  <rect x="462" y="354" width="276" height="48" rx="8" class="box"/>
+  <text x="600" y="384" text-anchor="middle" class="mono">blocks 256-383: Jan 05 - Jan 06</text>
+  <rect x="462" y="470" width="276" height="86" rx="8" class="box"/>
+  <text x="600" y="500" text-anchor="middle" class="label">Best fit</text>
+  <text x="600" y="526" text-anchor="middle" class="small">append-only logs</text>
+  <text x="600" y="548" text-anchor="middle" class="small">physical order matches time</text>
+
+  <rect x="816" y="118" width="336" height="520" rx="14" class="bitmap"/>
+  <text x="984" y="152" text-anchor="middle" class="head">Bitmap: combine weak filters</text>
+  <text x="984" y="182" text-anchor="middle" class="mono">country='US' AND status='paid'</text>
+  <rect x="846" y="230" width="276" height="42" rx="8" class="box"/>
+  <text x="984" y="257" text-anchor="middle" class="mono">country=US: 11010110</text>
+  <rect x="846" y="292" width="276" height="42" rx="8" class="box"/>
+  <text x="984" y="319" text-anchor="middle" class="mono">status=paid: 01110100</text>
+  <rect x="846" y="354" width="276" height="42" rx="8" class="hit"/>
+  <text x="984" y="381" text-anchor="middle" class="mono">AND result: 01010100</text>
+  <rect x="846" y="470" width="276" height="86" rx="8" class="box"/>
+  <text x="984" y="500" text-anchor="middle" class="label">Best fit</text>
+  <text x="984" y="526" text-anchor="middle" class="small">read-mostly analytics</text>
+  <text x="984" y="548" text-anchor="middle" class="small">avoid hot OLTP writes</text>
+
+  <text x="600" y="704" text-anchor="middle" class="subtitle">GIN explodes one row into many keys. BRIN summarizes many rows into one range. Bitmap turns filters into set math.</text>
+</svg>

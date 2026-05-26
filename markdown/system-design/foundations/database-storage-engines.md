@@ -114,6 +114,66 @@ Three properties matter:
 
 > Why not a simple "row 1, row 2, row 3, …" layout? Because variable-length rows would force every insert to either find a perfectly sized hole or grow the file. Slotted pages give you O(1) lookup by TID and O(1) deletion (mark slot as dead) at the cost of one level of indirection.
 
+Make that concrete. Suppose an index leaf contains:
+
+```text
+order_id = 101 -> TID(page 87, slot 1)
+```
+
+Page 87's slot array says:
+
+```text
+slot 1 -> byte offset 7420, length 96
+```
+
+The index does **not** know about byte offset `7420`. It knows only `(87, 1)`. If the page
+is compacted and the tuple bytes move from offset `7420` to `7350`, slot 1 simply changes
+its stored offset:
+
+```text
+slot 1 -> byte offset 7350, length 96
+```
+
+The index entry remains valid because `(page 87, slot 1)` still locates the row. That is
+the point of the slot array.
+
+![Tuple ID stability and update cases inside a slotted page](./assets/database-storage-engines/03b-tid-slot-update-cases.svg)
+
+The slot array is not a tiny row catalog. It does not know `customer_id = 7` or
+`status = 'paid'`. It stores offsets and lengths. To read a value, the engine follows the
+locator to a page and slot, follows the slot to tuple bytes, then decodes those bytes using
+the table schema.
+
+![A TID reaches a slot, the slot reaches tuple bytes, and the schema decoder extracts column values](./assets/database-storage-engines/03c-tid-slot-tuple-decode.svg)
+
+That distinction matters when a new index is built later. The build is a table scan over
+heap pages: for each live slot, the engine already knows the `TID(page, slot)`, reads the
+tuple bytes behind that slot, decodes the indexed column, then emits an index entry such
+as `customer_id = 7 -> TID(page 87, slot 1)`.
+
+Now the part that is easy to get wrong: this does **not** mean indexes survive every
+update untouched. The slot array hides byte-offset movement inside a page. It does not
+hide a changed indexed value, a changed value copied into a covering index, or a new row
+version that cannot stay in the same-page HOT chain.
+
+So read the cases this way:
+
+| Event | Does the slot number change? | Do indexes need a new locator? |
+|---|---:|---:|
+| Page compaction moves tuple bytes within the same page | No. The same slot now points at a new byte offset. | No. `(page, slot)` is stable. |
+| Updating a non-indexed column and the new version fits on the same page (PostgreSQL HOT update) | The new version gets another slot on the same page, but existing index entries can still point at the old root slot and follow the HOT chain. | No new index entry. |
+| Updating an indexed column | The indexed value changed. | Yes. The index must represent the new value. |
+| Updating an `INCLUDE` payload column | The searchable key may not change, but the copied payload value in the index leaf changed. | Yes for that covering index; it is no longer a heap-only update. |
+| New version does not fit on the same page | The new row version lands on another page or slot. | Often yes; HOT cannot preserve a same-page chain. |
+| `VACUUM` removes dead tuple bytes and compacts the page | Live tuple bytes may move, slot offsets change. | No for surviving TIDs; the slot numbers stay stable. |
+| Table rewrite, some schema rewrites, `VACUUM FULL`, or `CLUSTER` | Yes. Rows are physically rewritten into new pages and slots. | Yes. Indexes are rebuilt or updated with new locators. |
+
+The rule is: **indexes store logical tuple locators, not byte offsets.** Byte movement
+inside a page is hidden by the slot array. But a new row version, an indexed value change,
+a copied index payload change, or a table rewrite can still require index maintenance.
+
+So far we have one page. A table is millions of them — and they aren't sorted. How do we find anything?
+
 ---
 
 ## 4. Heap Files — How A Table Actually Lives On Disk
@@ -152,7 +212,9 @@ Heap insert algorithm:
 7. eventually flush dirty page to disk
 ```
 
-That's it for the table itself. To find a tuple by primary key without a full scan, we need an **index**.
+That's it for the table itself. A heap can store rows, even without a declared primary
+key. But to *find* rows by a searched value without scanning every page, we need an
+**index**.
 
 ---
 

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+  <title id="title">Planner statistics decide index scan, bitmap heap scan, or sequential scan</title>
+  <desc id="desc">The planner uses table statistics to estimate matching rows, then chooses index scan for few rows, bitmap heap scan for medium rows, or sequential scan for many rows.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
+    .title { font-size: 28px; font-weight: 800; }
+    .sub { font-size: 18px; fill: #475569; }
+    .head { font-size: 20px; font-weight: 800; }
+    .label { font-size: 17px; font-weight: 800; }
+    .small { font-size: 16px; fill: #475569; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; }
+    .stats { fill: #eff6ff; stroke: #2563eb; stroke-width: 2; }
+    .plan { fill: #f8fafc; stroke: #64748b; stroke-width: 2; }
+    .idx { fill: #ecfdf5; stroke: #059669; stroke-width: 2; }
+    .bitmap { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
+    .seq { fill: #fef2f2; stroke: #dc2626; stroke-width: 2; }
+    .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; }
+    .arrow { stroke: #334155; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+  </style>
+
+  <rect width="1200" height="720" fill="#ffffff"/>
+  <text x="600" y="44" text-anchor="middle" class="title">The planner chooses from estimated row count</text>
+  <text x="600" y="76" text-anchor="middle" class="sub">It does not count live rows first. It trusts statistics.</text>
+
+  <rect x="60" y="146" width="280" height="360" rx="12" class="stats"/>
+  <text x="200" y="184" text-anchor="middle" class="head">Statistics</text>
+  <rect x="96" y="230" width="208" height="52" rx="8" class="box"/>
+  <text x="200" y="262" text-anchor="middle" class="mono">MCV list</text>
+  <rect x="96" y="300" width="208" height="52" rx="8" class="box"/>
+  <text x="200" y="332" text-anchor="middle" class="mono">histogram</text>
+  <rect x="96" y="370" width="208" height="52" rx="8" class="box"/>
+  <text x="200" y="402" text-anchor="middle" class="mono">n_distinct</text>
+  <text x="200" y="468" text-anchor="middle" class="small">Refreshed by ANALYZE</text>
+
+  <rect x="460" y="176" width="280" height="300" rx="12" class="plan"/>
+  <text x="600" y="214" text-anchor="middle" class="head">Estimate</text>
+  <text x="600" y="260" text-anchor="middle" class="label">matching rows</text>
+  <text x="600" y="304" text-anchor="middle" class="mono">few</text>
+  <text x="600" y="348" text-anchor="middle" class="mono">medium</text>
+  <text x="600" y="392" text-anchor="middle" class="mono">many</text>
+  <text x="600" y="438" text-anchor="middle" class="small">cost model compares paths</text>
+
+  <rect x="850" y="116" width="280" height="112" rx="12" class="idx"/>
+  <text x="990" y="152" text-anchor="middle" class="head">Index Scan</text>
+  <text x="990" y="186" text-anchor="middle" class="small">few random heap fetches</text>
+
+  <rect x="850" y="304" width="280" height="112" rx="12" class="bitmap"/>
+  <text x="990" y="340" text-anchor="middle" class="head">Bitmap Heap Scan</text>
+  <text x="990" y="374" text-anchor="middle" class="small">collect TIDs, group pages</text>
+
+  <rect x="850" y="492" width="280" height="112" rx="12" class="seq"/>
+  <text x="990" y="528" text-anchor="middle" class="head">Seq Scan</text>
+  <text x="990" y="562" text-anchor="middle" class="small">stream the table once</text>
+
+  <path class="arrow" d="M340 326 L460 326"/>
+  <path class="arrow" d="M740 304 C790 250, 804 176, 850 172"/>
+  <path class="arrow" d="M740 348 C784 348, 806 360, 850 360"/>
+  <path class="arrow" d="M740 392 C790 446, 804 544, 850 548"/>
+
+  <text x="600" y="660" text-anchor="middle" class="small">If estimated rows and actual rows diverge badly, suspect stale statistics before inventing a new index.</text>
+</svg>

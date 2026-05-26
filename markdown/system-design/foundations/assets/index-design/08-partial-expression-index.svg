@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+  <title id="title">Partial and expression indexes as ordered-index variants</title>
+  <desc id="desc">Partial indexes shrink which rows enter the ordered index. Expression indexes change the key stored in the ordered index.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
+    .title { font-size: 25px; font-weight: 800; }
+    .subtitle { font-size: 16px; fill: #475569; }
+    .head { font-size: 18px; font-weight: 800; }
+    .label { font-size: 15px; font-weight: 800; }
+    .small { font-size: 14px; fill: #475569; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+    .panel { fill: #f8fafc; stroke: #94a3b8; stroke-width: 2; }
+    .partial { fill: #ecfdf5; stroke: #059669; stroke-width: 2; }
+    .expr { fill: #eff6ff; stroke: #2563eb; stroke-width: 2; }
+    .skip { fill: #fee2e2; stroke: #dc2626; stroke-width: 1.5; }
+    .row { fill: #ffffff; stroke: #cbd5e1; }
+    .entry { fill: #ffffff; stroke: #a7f3d0; }
+    .line { stroke: #334155; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+  </style>
+
+  <rect width="1200" height="720" fill="#ffffff"/>
+  <text x="600" y="42" text-anchor="middle" class="title">Two ordered-index variants: fewer rows or computed keys</text>
+  <text x="600" y="70" text-anchor="middle" class="subtitle">Partial changes membership. Expression changes the value being sorted.</text>
+
+  <rect x="58" y="118" width="500" height="500" rx="14" class="partial"/>
+  <text x="308" y="152" text-anchor="middle" class="head">Partial index</text>
+  <text x="308" y="180" text-anchor="middle" class="mono">CREATE INDEX ... WHERE status='pending'</text>
+
+  <rect x="92" y="222" width="164" height="232" rx="10" class="panel"/>
+  <text x="174" y="252" text-anchor="middle" class="label">orders table</text>
+  <rect x="112" y="286" width="124" height="32" rx="6" class="row"/>
+  <text x="174" y="307" text-anchor="middle" class="mono">pending</text>
+  <rect x="112" y="328" width="124" height="32" rx="6" class="skip"/>
+  <text x="174" y="349" text-anchor="middle" class="mono">done</text>
+  <rect x="112" y="370" width="124" height="32" rx="6" class="skip"/>
+  <text x="174" y="391" text-anchor="middle" class="mono">done</text>
+  <rect x="112" y="412" width="124" height="32" rx="6" class="row"/>
+  <text x="174" y="433" text-anchor="middle" class="mono">pending</text>
+
+  <path class="line" d="M256 302 L330 302"/>
+  <path class="line" d="M256 428 L330 428"/>
+
+  <rect x="330" y="246" width="180" height="174" rx="10" class="entry"/>
+  <text x="420" y="276" text-anchor="middle" class="label">small index</text>
+  <text x="420" y="310" text-anchor="middle" class="mono">run_at=09:00</text>
+  <text x="420" y="338" text-anchor="middle" class="mono">run_at=09:05</text>
+  <text x="420" y="386" text-anchor="middle" class="small">done rows never enter</text>
+
+  <text x="308" y="540" text-anchor="middle" class="label">Best fit</text>
+  <text x="308" y="566" text-anchor="middle" class="small">rare, fixed subset: pending jobs, active users, not-deleted rows</text>
+
+  <rect x="642" y="118" width="500" height="500" rx="14" class="expr"/>
+  <text x="892" y="152" text-anchor="middle" class="head">Expression index</text>
+  <text x="892" y="180" text-anchor="middle" class="mono">CREATE INDEX ... ON users (lower(email))</text>
+
+  <rect x="676" y="222" width="164" height="232" rx="10" class="panel"/>
+  <text x="758" y="252" text-anchor="middle" class="label">users table</text>
+  <rect x="696" y="286" width="124" height="36" rx="6" class="row"/>
+  <text x="758" y="309" text-anchor="middle" class="mono">A@X.com</text>
+  <rect x="696" y="338" width="124" height="36" rx="6" class="row"/>
+  <text x="758" y="361" text-anchor="middle" class="mono">bob@x.com</text>
+
+  <path class="line" d="M840 304 L914 304"/>
+  <path class="line" d="M840 356 L914 356"/>
+
+  <rect x="914" y="246" width="180" height="174" rx="10" class="entry"/>
+  <text x="1004" y="276" text-anchor="middle" class="label">index key</text>
+  <text x="1004" y="310" text-anchor="middle" class="mono">a@x.com</text>
+  <text x="1004" y="338" text-anchor="middle" class="mono">bob@x.com</text>
+  <text x="1004" y="386" text-anchor="middle" class="small">computed key</text>
+
+  <text x="892" y="540" text-anchor="middle" class="label">Best fit</text>
+  <text x="892" y="566" text-anchor="middle" class="small">same transform in every query</text>
+  <text x="892" y="590" text-anchor="middle" class="small">lower(email), day bucket, normalized key</text>
+</svg>

@@ -24,7 +24,7 @@ weak answers come from. Pull them apart before you touch a schema.
 │   in which order — and how do I KNOW the planner will use it?"     │
 ├────────────────────────────────────────────────────────────────────┤
 │  LAYER 3 — Storage internals                                       │
-│  "How does a B+-tree split a page? How does an LSM merge files?"   │
+│  "How does a B+ tree split a page? How does an LSM merge files?"   │
 │  → database-storage-engines.md (§6–§17) · ../lsm-trees.md          │
 └────────────────────────────────────────────────────────────────────┘
 ```
@@ -34,17 +34,26 @@ access pattern as a sentence: *given X, return Y, ordered by Z, latency L, QPS c
 No pattern, no index. That work is done in the key-design note and this note assumes it.
 
 **Layer 3 is a data-structure question.** *Why* an index makes a lookup `O(log n)` instead
-of `O(n)`, why range scans are cheap, why random inserts hurt — that is B+-tree fanout,
+of `O(n)`, why range scans are cheap, why random inserts hurt — that is B+ tree fanout,
 page splits, LSM compaction, bloom filters. Those mechanics are the "sub-algorithms"
 under an index, and they already have deep notes:
 
 | Sub-algorithm | Note |
 |---|---|
-| B+-tree: search, page split, fanout, height | `database-storage-engines.md` §6–§9 |
+| B+ tree: search, page split, fanout, height | `database-storage-engines.md` §6–§9 |
 | Heap file & slotted page | `database-storage-engines.md` §3–§4 |
 | Clustered vs non-clustered on disk | `database-storage-engines.md` §25, §27 |
 | Index-only scan internals | `database-storage-engines.md` §19 |
 | LSM / SSTable / bloom filter / compaction | `../lsm-trees.md`, `database-storage-engines.md` §13–§17 |
+
+**Terminology: B-tree vs B+ tree.** Database documentation often calls the default
+ordered index a **B-tree** or `btree` access method. Physically, row-store database
+indexes are usually **B+ tree** variants: internal pages route by separator keys, leaf
+pages hold entries, and leaf pages are linked for range scans. This note uses **B+ tree**
+when discussing physical pages, leaves, clustered storage, or row locators. It uses
+**B-tree** only when naming the SQL index type as engines and docs usually do. Read the
+section 8 B-tree row as "the default ordered B+ tree family," not as the textbook B-tree
+that stores records in internal nodes too.
 
 **Layer 2 — this note — is the engineering-judgment question in the middle.** It is the
 layer interviews actually probe at staff level, because Layer 1 is "did you listen" and
@@ -69,7 +78,7 @@ flip on a column. It is a second table.
 
 ---
 
-## 2. A Worked Trade — One Index, Counted Both Ways
+## 2. A Worked Trade — One Secondary Index, Counted Both Ways
 
 Abstract cost models don't stick. Count a real one. Here is the table for the rest of
 this note:
@@ -84,15 +93,131 @@ orders                                    ~50,000,000 rows
   ...
 ```
 
+Before counting the trade, pin down the object. The table stores full rows. In this
+worked example, **the index we are adding is a secondary index**: a second, smaller
+structure sorted by one non-primary access key and carrying enough information to find
+the real row.
+
+![An index is a sorted projection of the table, not the table itself](assets/index-design/table-vs-index-projection.svg)
+
+This is also the cleanest way to separate **primary key** from **index**. The primary key
+is a logical rule before it is a physical structure: every row must have one identity
+value, that value must be unique and non-null, and other tables can safely reference it.
+
+Most row-store databases enforce that rule by creating or using a unique ordered access
+path. In a heap engine such as PostgreSQL, `PRIMARY KEY (order_id)` normally creates a
+separate unique `btree` index whose leaf entries point to heap rows. In a clustered
+engine such as InnoDB, the primary-key B+ tree is not merely a side projection. It is the
+table's physical order, and full rows live in its leaf pages. So yes, the database usually
+builds an index-like structure for the primary key, but no, it is not always a separate
+projection beside the table.
+
+### Can a table have no primary key?
+
+Yes. SQL does not require every table to declare a primary key:
+
+```sql
+CREATE TABLE click_events (
+  user_id BIGINT,
+  event_type TEXT,
+  created_at TIMESTAMP
+);
+```
+
+That table has no application-visible row identity. A heap engine can still store it as
+ordinary heap pages. Each physical tuple has a locator like `TID(page, slot)`, but that
+locator answers "where are the bytes?" not "what is this row?" It is not a stable schema
+contract for foreign keys, APIs, dedupe, or upserts.
+
+In PostgreSQL, this can be literal: a user table can be just a heap file with no B+ tree
+over its rows.
+
+```sql
+CREATE TABLE users (
+  id BIGINT,
+  name TEXT
+);
+```
+
+That creates heap pages, slots, and tuple bytes. It does **not** create `users_pkey`, and
+it does **not** create a `btree` on `id`. A query like:
+
+```sql
+SELECT * FROM users WHERE id = 42;
+```
+
+must scan the heap until you add an index:
+
+```sql
+CREATE INDEX idx_users_id ON users (id);
+```
+
+or declare the key:
+
+```sql
+CREATE TABLE users (
+  id BIGINT PRIMARY KEY,
+  name TEXT
+);
+```
+
+The `PRIMARY KEY` version still has a heap table, but now PostgreSQL also creates a unique
+`btree` access path:
+
+```text
+id -> TID(page, slot)
+```
+
+PostgreSQL also maintains internal helper files such as the free-space map and visibility
+map, but those are not B+ tree indexes over your rows. They do not make `WHERE id = 42`
+fast. They help the heap manage free space and visibility.
+
+A clustered engine has a different problem: the table itself needs an order. InnoDB uses
+the declared primary key when one exists. If not, it can choose a suitable `UNIQUE NOT
+NULL` index. If neither exists, it creates a hidden internal row id so the clustered B+
+tree has something to sort by. That hidden row id is storage machinery, not a declared
+primary key.
+
+So the precise rule is: **if you declare a primary key, most databases create or use an
+ordered access path to enforce it.** If you do not declare one, the engine can still store
+rows, but your schema has no explicit row-identity rule. That can be fine for staging,
+append-only events, or temporary analysis tables. For OLTP tables, it is usually a design
+smell.
+
+A secondary index is always about a **different lookup path** from the row's identity. If
+the table's identity is `order_id`, but your query is `WHERE customer_id = 42`, a
+secondary index on `customer_id` creates another ordered projection:
+
+```text
+customer_id -> row locator
+```
+
+What the locator contains depends on the engine. In a heap engine it points directly to a
+heap tuple, like `TID(page, slot)`. In a clustered engine it usually points to the primary
+key, because the primary-key B+ tree is the table:
+
+```text
+Heap engine secondary index:       customer_id -> TID(page, slot)
+Clustered engine secondary index:  customer_id -> primary_key -> clustered row
+```
+
+So the split is: **primary key** defines row identity; **secondary indexes** add extra
+lookup paths. Clustered engines add one more twist: the primary-key access path also
+becomes the table's physical order, which §6 visualizes.
+
 One access pattern: **"list a customer's orders."** A typical customer has ~120 orders.
+This is **not** a primary-key lookup. The table's primary key is `order_id`, so the
+primary-key access path helps queries like `WHERE order_id = ?`. It does not help
+`WHERE customer_id = ?`, because many orders can share the same customer.
 
 ```sql
 SELECT * FROM orders WHERE customer_id = 42;
 ```
 
-### The benefit side — what the index buys
+### The benefit side — what the secondary index buys
 
-With no index on `customer_id`, the only access path is a full scan:
+With no secondary index on `customer_id`, the only useful access path for this query is a
+full scan:
 
 ```
 EXPLAIN ANALYZE  SELECT * FROM orders WHERE customer_id = 42;
@@ -107,7 +232,7 @@ The engine reads all ~15 GB — ~1.9 M pages of 8 KB — and throws away 49,999,
 keep 120. Even with the whole table cached in RAM it is still CPU-bound on 50 M
 comparisons. This query cannot be served at interactive latency. Full stop.
 
-Now add the index and re-run the identical query:
+Now add the secondary index and re-run the identical query:
 
 ```sql
 CREATE INDEX idx_orders_customer ON orders (customer_id);
@@ -121,37 +246,43 @@ Index Scan using idx_orders_customer on orders
   rows=120        actual time ≈ 0.4 ms
 ```
 
-The B-tree on `customer_id` is ~4 levels deep; its top two levels are always cached, so
-the descent to the leaf costs ~1–2 real page reads. The leaf hands back 120 TIDs, then
-120 heap fetches gather the rows. **~800 ms → ~0.4 ms — roughly 2000×.** That is the
-benefit, and it is enormous *for this one query shape*.
+The ordered B+ tree on `customer_id` is ~4 levels deep; its top two levels are usually
+cached, so the descent to the leaf costs ~1–2 real page reads. The leaf hands back 120
+row locators, then the engine gathers the rows. On a heap engine those locators are TIDs;
+on a clustered engine they are usually primary-key values that lead back to the clustered
+row. **~800 ms → ~0.4 ms — roughly 2000×.** That is the benefit, and it is enormous *for
+this one query shape*.
 
-### The cost side — the bill the index quietly runs up
+### The cost side — the bill the secondary index quietly runs up
 
-Nothing on. The index is a real object with a real, permanent bill:
+This secondary index is a real object with a real, permanent bill:
 
 | Cost | Paid when | Magnitude here |
 |---|---|---|
-| **Disk** | always, while the index exists | 50 M entries × ~18 B + B-tree overhead ≈ **~1.5 GB** (~10% of the heap) |
-| **Write amplification** | every `INSERT` / `DELETE`; every `UPDATE` of `customer_id` | **+1 B-tree write** per row op (find leaf, maybe split, emit WAL) |
+| **Disk** | always, while the index exists | 50 M entries × ~18 B + B+ tree overhead ≈ **~1.5 GB** (~10% of the heap) |
+| **Write amplification** | every `INSERT` / `DELETE`; every `UPDATE` of `customer_id` | **+1 B+ tree write** per row op (find leaf, maybe split, emit WAL) |
 | **Buffer-pool pressure** | continuously | index pages compete with heap pages for RAM |
 | **Build time** | once, at `CREATE INDEX` | minutes on 50 M rows; on a 10 TB table, hours (see §9) |
 | **Planner time** | every query compiled | tiny per index, but real once a table has 15 of them |
 
-The write line is the one staff candidates name out loud. Before the index, one
-`INSERT INTO orders` was one physical write (the heap tuple + its WAL). After the index,
-it is **two**: the heap *and* the index leaf. This is the "second table" reframe made
-literal — the index is a second sorted copy of `customer_id`, and the database keeps it
-in lockstep on every write, forever, whether or not anyone runs the read.
+The write line is the one staff candidates name out loud. Because `orders` already has a
+primary key, an insert already maintains the base row plus the primary-key access path.
+Adding `idx_orders_customer` adds one more maintained B+ tree. It is a second sorted copy
+of `customer_id`, and the database keeps it in lockstep on every relevant write, forever,
+whether or not anyone runs the read.
 
 The rule generalizes cleanly:
 
 ```
-physical writes per row mutation  =  1 (heap)  +  (number of indexes the mutation touches)
+row mutation work  =  base row write  +  primary-key access path  +  secondary indexes touched
 ```
 
-Five indexes on `orders` and every order insert is six writes. That is your
-write-amplification budget, and it is the single number that kills naive over-indexing.
+So the question is not "does the table have an index already?" It does, because of the
+primary key. The question is: **is this additional secondary index worth one more write
+path, more disk, and more cache pressure?** Five secondary indexes on `orders` means every
+order insert maintains the base row, the primary-key path, and five extra projections.
+That is your write-amplification budget, and it is the single number that kills naive
+over-indexing.
 
 ### The real lesson — the trade is a ratio, not a verdict
 
@@ -162,10 +293,10 @@ table.
   call it **1000:1 reads to writes**. Spending one extra write to save a 2000× read is
   not a trade-off; it is free money. **Index it.**
 - An append-only `audit_log`, written on every privileged action and read only during
-  incident forensics — call it **1:10000**. Here each index is almost pure tax: it
-  doubles a hot write path to accelerate a query that runs twice a quarter. **Don't index
-  it speculatively** — scan it, or build the read path only when forensics actually needs
-  it.
+  incident forensics — call it **1:10000**. Here each extra secondary index is almost pure
+  tax: it adds another maintained write path to accelerate a query that runs twice a
+  quarter. **Don't index it speculatively** — scan it, or build the read path only when
+  forensics actually needs it.
 
 That is the whole discipline of Layer 2 in one sentence: *an index is a standing write
 tax you pay so that one named read shape stays cheap — justified only when reads of that
@@ -196,9 +327,15 @@ A predicate is **selective** when that fraction is small (returns few rows) and
 **non-selective** when it is large. The planner compares two access paths:
 
 ```
-Index path  ≈  descend B-tree (~2 cached reads)  +  matchedRows × one random heap fetch
+Index path  ≈  descend B+ tree (~2 cached reads)  +  matchedRows × one random heap fetch
 Seq scan    ≈  tablePages × one sequential read   (then filter every row in CPU)
 ```
+
+The random part is the heap fetch, not the B+ tree walk. The B+ tree leaf entries for
+`customer_id = 42` sit next to each other, but the rows they point at can live on pages
+scattered across the heap.
+
+![A secondary index scan finds TIDs quickly, then may jump across random heap pages](assets/index-design/secondary-index-random-heap-fetch.svg)
 
 A random page fetch is far more expensive than a sequential one — Postgres prices them
 `random_page_cost 4.0` vs `seq_page_cost 1.0` by default. So the index path wins *only
@@ -244,17 +381,50 @@ WHERE status = 'paid'        → 27.5M rows  → Seq Scan
 WHERE status = 'cancelled'   → 250k rows   → Index Scan
 ```
 
-Same index, opposite verdicts — chosen per value, because the planner reads the column's
-**most-common-values list and histogram**, not just its distinct count. (That a rare
-value *is* worth indexing while common values are not is exactly the motivation for a
-*partial* index, which arrives in §7.)
+Same index, opposite verdicts. The planner is not judging the index in isolation. It is
+asking one narrow question: *for this predicate value, how many rows do I think I will
+touch?*
 
 ### Statistics — the planner estimates, and estimates go stale
 
-The planner never counts live. It trusts statistics — `n_distinct`, the MCV list, a
-histogram — gathered by `ANALYZE` (autovacuum runs it for you). After a bulk load or a
-large backfill, those stats are stale, the estimate is wrong, and the planner picks the
-wrong path: a Seq Scan where the index would have won, or vice versa.
+This section is a direct continuation of the previous one. The previous section said the
+planner chooses differently for `status = 'paid'` and `status = 'cancelled'`. The natural
+question is: **how did the planner know those values match different numbers of rows?**
+
+It did not count live rows at query time. Counting would already be a scan. Instead, the
+planner reads table statistics gathered earlier by `ANALYZE` (autovacuum runs it for you):
+
+```
+n_distinct     roughly how many different values exist
+MCV list       the most common values and their frequencies
+histogram      value distribution for ranges like created_at > ?
+```
+
+If `ANALYZE` and `EXPLAIN ANALYZE` sound unfamiliar, that is because they are not normal
+application SQL like `SELECT`, `INSERT`, or `CREATE INDEX`. They are **database diagnostic
+and maintenance commands**, especially common in PostgreSQL:
+
+| Command | What it does | Does it run the query? |
+|---|---|---|
+| `EXPLAIN SELECT ...` | Shows the plan the database *expects* to use: index scan, seq scan, estimated rows, estimated cost | No |
+| `EXPLAIN ANALYZE SELECT ...` | Runs the query and shows both the estimate and what actually happened: actual rows, actual time, loops | Yes |
+| `ANALYZE table_name;` | Refreshes the table statistics the planner uses for future estimates | No, it samples the table |
+
+Different engines spell this differently. PostgreSQL says `ANALYZE orders;`; MySQL uses
+`ANALYZE TABLE orders;`; SQL Server has statistics updates and graphical execution
+plans. The concept is the same: **the optimizer needs a current map of the data
+distribution, and `EXPLAIN` lets you inspect what it decided.**
+
+So for `status = 'paid'`, the planner may read "paid is about 55% of the table" and pick
+a sequential scan. For `status = 'cancelled'`, it may read "cancelled is about 0.5%" and
+consider the index.
+
+![The planner estimates matching rows from statistics, then chooses index scan, bitmap heap scan, or sequential scan](assets/index-design/planner-statistics-bitmap-scan.svg)
+
+The catch is that statistics can be stale. After a bulk load, backfill, or unusual traffic
+spike, the real distribution may no longer match the last `ANALYZE`. Then the estimate is
+wrong, and the planner picks the wrong path: a sequential scan where the index would have
+won, or an index scan that explodes into far more heap fetches than expected.
 
 ```
 EXPLAIN ANALYZE  SELECT ...;
@@ -267,12 +437,31 @@ suddenly slow" incidents are stale statistics wearing a missing-index costume.
 
 ### The middle ground — bitmap scans soften the cliff
 
-The crossover is not a hard wall. For *medium* selectivity the planner uses a **Bitmap
-Heap Scan**: walk the index, collect every matching TID, sort them by physical page, then
-read the heap in page order — turning a pile of random fetches into a near-sequential
-sweep. Seeing `Bitmap Heap Scan` in a plan means "the index helped, but the planner
-expected too many matches for a plain Index Scan." It extends the index's useful range
-well past the naive 5% line.
+This is also a continuation of the same cost model. So far the note has described two
+extremes:
+
+```
+few matching rows   → Index Scan
+many matching rows  → Seq Scan
+```
+
+But the crossover is not a hard wall. There is a middle case where the index is useful,
+but fetching rows one by one would create too many random jumps. For that case the
+planner can use a **Bitmap Heap Scan**.
+
+A bitmap heap scan has two phases. First, walk the index and collect every matching TID.
+Second, group those TIDs by heap page and read the heap pages in physical page order.
+That turns "jump to page 1842, then page 14, then page 3301" into "read page 14, then
+page 1842, then page 3301." It is still not as cheap as a tiny index scan, but it avoids
+the worst version of random row-by-row fetching.
+
+So read the three plans as a spectrum:
+
+| Plan | What it means |
+|---|---|
+| `Index Scan` | Few matches. Random heap fetches are fine because there are not many. |
+| `Bitmap Heap Scan` | Medium matches. Use the index, but batch heap reads by page. |
+| `Seq Scan` | Many matches. Streaming the table once is cheaper than using the index. |
 
 ### What this means for design
 
@@ -291,10 +480,10 @@ queries. That ordering has a rule. It is the next beat.
 
 ---
 
-## 4. Composite Indexes — One B-Tree, Sorted Like a Phone Book
+## 4. Composite Indexes — One Ordered B+ Tree, Sorted Like a Phone Book
 
 A composite (multi-column) index on `(a, b, c)` is not three indexes, and it is not "an
-index that knows about three columns." It is **one B-tree whose key is the tuple
+index that knows about three columns." It is **one ordered B+ tree whose key is the tuple
 `(a, b, c)`, sorted lexicographically** — compare `a` first; break ties with `b`; break
 remaining ties with `c`. One sort order, fixed at `CREATE` time.
 
@@ -325,6 +514,14 @@ order:
 (43,  shipped,   2026-02-28)  →  TID
 (44,  ...                  )
 ```
+
+The B+ tree representation is just that sorted list broken into page-sized nodes. For a
+composite index, the key in both internal routing pages and leaf entries is the tuple
+`(customer_id, status, created_at)`, compared left to right. A real engine may compress or
+abbreviate separator keys inside internal pages, but logically it is still routing by the
+composite tuple, not by `customer_id` alone.
+
+![A composite B+ tree index routes by tuple separators and stores tuple-to-row-locator leaf entries](assets/index-design/composite-key-bplus-tree-routing.svg)
 
 Sorted by `customer_id`, then `status` within a customer, then `created_at` within a
 status. To *seek*, the engine jumps to a point in this ordering and reads a contiguous
@@ -481,6 +678,20 @@ layer down, by whether the table is a **heap** or a **clustered index**. Two dat
 two answers, and the difference quietly reaches all the way back up to your primary-key
 choice.
 
+First, remove one false contrast: **both layouts can have an ordered B+ tree on the
+primary key.** The difference is not "heap has no PK index." A PostgreSQL `PRIMARY KEY`
+normally creates a unique `btree` index too, using the engine's ordered index structure.
+
+The difference is what the primary-key B+ tree leaf contains:
+
+```text
+Heap engine:       primary_key -> TID(page, slot)   then fetch full row from heap
+Clustered engine:  primary_key -> full row          the leaf page already is the row
+```
+
+So the visual distinction is not the existence of a B+ tree. It is whether the B+ tree is
+a side structure pointing into the table, or whether the B+ tree is the table.
+
 ### The heap — the table is an unordered pile (PostgreSQL, Oracle)
 
 Rows land wherever there is free space; the table has no order. Every index — primary or
@@ -494,13 +705,16 @@ HEAP TABLE
   heap:  [page 0] [page 1] … [page 1842 → the row] …      rows in no order
 ```
 
-Every index lookup is the same shape: `descend index B-tree + one direct heap fetch`. The
-PK index and a secondary index are structurally identical — both are side structures,
-both store TIDs. PostgreSQL has no "clustered" concept; all its indexes are secondary.
+Every index lookup is the same shape: `descend index B+ tree + one direct heap fetch`. The
+PK index and a secondary index are structurally similar: both are side structures, and
+both store TIDs in their leaf entries. The PK index differs logically because it enforces
+uniqueness, but physically it is still not the table. PostgreSQL does have a `CLUSTER`
+command, but it is a one-time rewrite, not a continuously maintained clustered-index
+table layout like InnoDB.
 
-### The clustered index — the table *is* a B-tree (InnoDB, SQL Server)
+### The clustered index — the table *is* a B+ tree (InnoDB, SQL Server)
 
-There is no separate heap. The table physically **is** a B-tree keyed on the primary key,
+There is no separate heap. The table physically **is** a B+ tree keyed on the primary key,
 and the full rows live in its leaf pages, in PK order. The PK index and the table are the
 same object. Two consequences fall straight out — and they are the whole reason this
 distinction earns a section:
@@ -511,27 +725,32 @@ fetches, no sort step.
 
 **2. A secondary index cannot point at a row — it points at the PK.** Rows have no stable
 address (a page split relocates them), so a secondary entry stores
-`secondary_key → primary_key_value`. Using a secondary index is therefore **two B-tree
+`secondary_key → primary_key_value`. Using a secondary index is therefore **two B+ tree
 descents**:
 
 ```
 SELECT * FROM orders WHERE customer_id = 42;          -- InnoDB
 
-1. descend secondary B-tree idx_customer  → PK values [88, 401, 9912, …]
-2. for each PK, descend the clustered PK B-tree → the full row
+1. descend secondary B+ tree idx_customer  → PK values [88, 401, 9912, …]
+2. for each PK, descend the clustered PK B+ tree → the full row
    (the "bookmark lookup" / "back to the clustered index")
 ```
 
 A non-covering secondary lookup costs roughly **2× a heap fetch**.
 
+That physical difference is why the same phrase, *primary key index*, can mean two
+different things depending on the engine.
+
+![On heap engines the PK index points to heap rows; on clustered engines the PK B+ tree is the table](assets/index-design/heap-vs-clustered-primary-key.svg)
+
 ### Side by side
 
 | | Heap (PostgreSQL) | Clustered (InnoDB) |
 |---|---|---|
-| Table storage | unordered pages | B-tree in PK order; rows in the leaves |
-| PK index | separate B-tree → TID | *is* the table |
+| Table storage | unordered pages | B+ tree in PK order; rows in the leaves |
+| PK index | separate B+ tree → TID | *is* the table |
 | Secondary index entry points to | TID (direct address) | PK value (indirect) |
-| Secondary lookup cost | index + 1 heap fetch | secondary B-tree + PK B-tree (2 descents) |
+| Secondary lookup cost | index + 1 heap fetch | secondary B+ tree + PK B+ tree (2 descents) |
 | `ORDER BY pk` / PK range scan | random-ish | sequential, free |
 | Row physical address | stable TID | unstable — moves on split |
 
@@ -540,7 +759,7 @@ A non-covering secondary lookup costs roughly **2× a heap fetch**.
 A clustered table makes the PK choice load-bearing in two ways a heap never does:
 
 **The PK must be sequential, or inserts fragment the whole table.** A new row must be
-placed *in PK order* inside the clustered B-tree. A sequential PK (auto-increment, ULID,
+placed *in PK order* inside the clustered B+ tree. A sequential PK (auto-increment, ULID,
 Snowflake, UUIDv7) always appends to the right-most leaf — cheap, dense, cache-friendly. A
 **random PK (UUIDv4)** drops into a random leaf every insert → constant page splits,
 half-empty pages, the buffer pool thrashing on leaves it cannot keep hot. On a clustered
@@ -588,7 +807,7 @@ column and the engine is back to fetching the full row.
 
 A covering index has two kinds of columns, and conflating them is a common mistake:
 
-- **Key columns** are part of the sorted B-tree key. They drive seeking and ordering, they
+- **Key columns** are part of the sorted B+ tree key. They drive seeking and ordering, they
   obey ESR (§5), and they sit in *every* level of the tree — internal nodes included.
 - **Payload / `INCLUDE` columns** ride along *only in the leaf pages*. They are not
   sorted, cannot be seeked or ordered on — they exist solely to be *returned*. PostgreSQL
@@ -599,6 +818,17 @@ CREATE INDEX idx_orders_cover
   ON orders (customer_id, status)      -- key columns: seek + ESR
   INCLUDE (total_cents, created_at);   -- payload: returned only, not seekable
 ```
+
+The leaf entry still has a row locator. On a heap engine it is roughly:
+
+```text
+(customer_id, status) -> INCLUDE(total_cents, created_at) -> TID(page, slot)
+```
+
+The difference is that the executor no longer needs to follow the TID just to get
+`total_cents` or `created_at`. Those values are already copied into the index leaf.
+
+![Covering index leaf entries store key columns, INCLUDE payload columns, and a locator](assets/index-design/covering-index-include-leaf.svg)
 
 Why the split matters: `INCLUDE` columns do **not** bloat the internal nodes of the tree,
 so fanout stays high and the tree stays short. Stuffing those same columns into the *key*
@@ -626,7 +856,7 @@ INDEX(customer_id, status) INCLUDE (total_cents)
 ```
 
 The win is largest on the cold path: a non-covering scan pays one random heap (or
-PK-B-tree) fetch *per row returned*; the covering scan pays none. For a query returning
+PK B+ tree) fetch *per row returned*; the covering scan pays none. For a query returning
 hundreds of rows that is hundreds of random I/Os versus zero.
 
 ### The trade — you are widening a second table
@@ -634,12 +864,21 @@ hundreds of rows that is hundreds of random I/Os versus zero.
 Covering is §2's write tax, larger. Every payload column is copied into every leaf entry:
 
 - **Disk** — the index grows by the payload width × row count.
-- **Writes** — an `UPDATE` to *any* payload column now also rewrites the index leaf, even
-  though that column never made a row *findable*. Covering a frequently-updated column
-  quietly multiplies write cost.
+- **Writes** — an `UPDATE` to *any* payload column now changes bytes copied into the
+  index leaf. Without the covering index, updating `total_cents` might be a heap-only
+  change; with `INCLUDE (total_cents)`, the index must be maintained too. The column still
+  does not make a row *findable*, but it now makes the index entry *stale* when it changes.
 - **Diminishing returns** — an index that includes half the table's columns is approaching
   a second copy of the table. At that point reach for a materialized view or a read
   replica instead.
+
+This is not about the slot offset changing inside the heap page. A tuple can move within
+the same page and keep the same `(page, slot)` locator because the slot array updates its
+internal offset. The write tax comes from copying a user column into the index leaf: if
+that copied value changes, the index's copy must change too. PostgreSQL's HOT optimization
+can avoid index maintenance only when no indexed column changes, and `INCLUDE` columns
+count as indexed for that purpose. See `database-storage-engines.md` §3 for the slot/TID
+version of this.
 
 Rule of thumb: cover a **hot, narrow, read-dominated** query — a handful of small columns,
 read far more than written. Do not reflexively `INCLUDE` everything "to be safe"; that is
@@ -647,105 +886,441 @@ the over-indexing anti-pattern of §10 in a performance costume.
 
 ### The PostgreSQL caveat — index-only is not always index-only
 
-An index does not carry row visibility — MVCC `xmin`/`xmax` live in the heap tuple
-(`database-storage-engines.md` §21). So even with a perfectly covering index, PostgreSQL
-must still confirm each row is visible to the current transaction. It does this cheaply
-through the **visibility map**: one bit per heap page meaning "every tuple here is visible
-to everyone." All-visible page → heap skipped, true index-only scan. Not all-visible (a
-recent write) → the engine falls back to a heap visibility check for that row.
+This paragraph only matters for MVCC engines such as PostgreSQL. Short version: different
+transactions can see different versions of the same logical row. The "is this row visible
+to my transaction?" metadata lives in the heap tuple header (`xmin`/`xmax` in PostgreSQL),
+not in ordinary B+ tree index entries. A covering index can carry returned column values,
+but it usually does **not** carry the full transaction-visibility state.
+
+So even with a perfectly covering index, PostgreSQL must know whether the row version is
+visible to the current transaction. It uses a shortcut called the **visibility map**: one
+bit per heap page meaning "every tuple on this page is visible to everyone." All-visible
+page → heap skipped, true index-only scan. Not all-visible because of a recent write →
+the engine falls back to a heap visibility check for that row.
 
 The consequence: an index-only scan's benefit **depends on `VACUUM`**. On a write-heavy or
 rarely-vacuumed table the visibility map goes stale, `EXPLAIN ANALYZE` shows
 `Heap Fetches:` climbing, and the optimization silently erodes. "My index-only scan got
-slow" is, nine times in ten, "autovacuum is behind." InnoDB has no equivalent caveat — the
-clustered index *is* the row, so a covering secondary index needs no visibility
-round-trip.
+slow" is, nine times in ten, "autovacuum is behind." Other engines handle MVCC visibility
+differently; do not mechanically transfer PostgreSQL's visibility-map rule to InnoDB or
+SQL Server.
 
 ### Bridge
 
 Covering, ESR, selectivity, clustered-vs-heap — all of it has assumed one index type: the
-ordered B-tree. It is the right default and it serves point lookups, ranges, sorts, and
-prefixes. But it is not the only structure, and several query shapes — exact match at
+default ordered `btree` access method, physically a B+ tree family in most row stores. It
+is the right default and it serves point lookups, ranges, sorts, and prefixes. But it is
+not the only structure, and several query shapes — exact match at
 massive scale, "does this array contain X," full-text, geometry, append-only time-series —
 are served far better by a different index type entirely. Surveying that toolbox, and
 matching each tool to a query shape, is the next beat.
 
 ---
 
-## 8. The Index-Type Matrix — B-Tree Is the Default, Not the Only Choice
+## 8. The Index-Type Matrix: B-Tree Is the Default Name, Not the Only Shape
 
-The ordered B-tree is the right default: it handles equality, ranges, sorts, and prefixes
-in one structure. Reach for something else only when the *query shape* is one a B-tree
-serves badly — or cannot serve at all. This is the lookup table for "and how would you
-index that?"
+In this matrix, **B-tree** means the database's default ordered index access method. In
+most row-store engines, the physical structure you should picture is still a **B+ tree**:
+internal pages route, leaf pages hold entries, and linked leaves make range scans cheap.
+The SQL name stayed "B-tree" because engine documentation uses it that way.
+
+That ordered index is the default because most OLTP predicates are scalar and ordered:
+`=`, `<`, `>`, `BETWEEN`, `ORDER BY`, and left-anchored prefixes. If your query is
+"find rows where this column falls in this ordered interval," start with the ordered
+B-tree/B+ tree family.
+
+The trap is treating every predicate as if it were an ordered scalar predicate. Many
+queries are not asking "where does this value sit in sorted order?" They are asking
+different questions:
+
+```text
+Does this row contain an element?
+Does this row overlap a range or shape?
+Can I ignore 99.9% of rows before indexing?
+Can I summarize a block instead of indexing every row?
+Can I combine many weak filters cheaply?
+Can I search human text or nearby locations?
+```
+
+Each question wants a different physical shape. This section is a map from query shape to
+index shape.
+
+![Index type decision tree by query shape](assets/index-design/07-index-type-decision-tree.svg)
+
+### Beat 1: B-Tree / B+ Tree, The Ordered Default
+
+The default ordered index is the right answer when the predicate has an order the tree can
+exploit.
+
+```sql
+SELECT *
+FROM orders
+WHERE customer_id = 42
+  AND created_at >= '2026-01-01'
+ORDER BY created_at
+LIMIT 50;
+```
+
+The index is unsurprising:
+
+```sql
+CREATE INDEX idx_orders_customer_created
+  ON orders (customer_id, created_at);
+```
+
+It works because all matching entries form one contiguous run: first pin
+`customer_id = 42`, then walk the `created_at` range in sorted order. That same shape also
+serves equality lookup, range scan, prefix scan, and sort avoidance. This is why the
+ordered B-tree/B+ tree family stays the default even when a hash table sounds more direct.
+
+**Hash index.** A persistent hash index is useful only for equality:
+
+```sql
+WHERE session_token = ?
+```
+
+It cannot do `ORDER BY`, range scans, prefix scans, or "next 50 after this cursor." On
+disk, an ordered B+ tree lookup is already only a few page reads and buys those ordered operations
+for free. Hashing earns its keep in memory: Redis dictionaries, language maps, hash joins,
+dedupe sets. As a table index, it is a narrow tool. In interviews, "hash for equality"
+sounds clever until the next question is "now paginate it."
+
+The first real alternatives are not different tree families. They are ordered-index variants with a
+different membership rule or a different key expression.
+
+### Beat 2: Partial Index, Index Only The Rows You Would Actually Ask For
+
+Earlier, `status = 'shipped'` was a bad lone index because it matched too many rows. But
+what if one status is rare and operationally important?
+
+```sql
+SELECT *
+FROM jobs
+WHERE status = 'pending'
+ORDER BY run_at
+LIMIT 1;
+```
+
+If `pending` is 0.1% of the table, a full index on `(status, run_at)` still carries index
+entries for the 99.9% of rows that are `done`, `failed`, or `cancelled`. A partial index
+keeps only the slice that matters:
+
+```sql
+CREATE INDEX idx_jobs_pending_run_at
+  ON jobs (run_at)
+  WHERE status = 'pending';
+```
+
+Now the index is tiny, hot in cache, and cheap to maintain for rows outside the predicate.
+Rows that are not pending do not enter the index at all.
+
+![Partial and expression indexes as ordered-index variants](assets/index-design/08-partial-expression-index.svg)
+
+The hard rule: the query predicate must imply the index predicate. The planner can use
+`idx_jobs_pending_run_at` for `WHERE status = 'pending'`, but not for a generic
+`WHERE status IN ('pending', 'failed')`. The index is a promise about a subset. The query
+must stay inside that subset.
+
+Common partial-index shapes:
+
+| Access pattern | Partial index |
+|---|---|
+| Job queue: next runnable job | `ON jobs (run_at) WHERE status='pending'` |
+| Soft delete: list live rows | `ON users (tenant_id, created_at) WHERE deleted_at IS NULL` |
+| Rare incident state | `ON orders (created_at) WHERE status='cancelled'` |
+| Sparse optional field | `ON profiles (phone) WHERE phone IS NOT NULL` |
+
+The unspoken truth: a partial index is not "a faster index." It is a refusal to index rows
+your hot query will never legally return.
+
+### Beat 3: Expression Index, Index The Value Your Query Really Uses
+
+This query looks indexed at first glance:
+
+```sql
+CREATE INDEX idx_users_email ON users (email);
+
+SELECT *
+FROM users
+WHERE lower(email) = lower('Alice@Example.com');
+```
+
+But the ordered index is sorted by raw `email`, not by `lower(email)`. The function changes the
+value before comparison, so the raw index cannot seek the same ordering. The predicate is
+not sargable against `idx_users_email`.
+
+Index the computed value:
+
+```sql
+CREATE INDEX idx_users_email_ci
+  ON users (lower(email));
+
+CREATE UNIQUE INDEX uq_users_email_ci
+  ON users (lower(email));
+```
+
+Now the index key is the normalized email. The query has to use the same expression, or
+an equivalent expression the planner can prove is the same.
+
+Expression indexes are good when a transformation is part of the access pattern:
+
+| Query | Index |
+|---|---|
+| Case-insensitive login | `ON users (lower(email))` |
+| Day bucket | `ON events (date_trunc('day', created_at))` |
+| Normalized phone | `ON contacts (normalize_phone(phone))` |
+| JSON scalar projection | `ON users ((profile->>'country'))` |
+
+The cost is write-time computation. Every insert or update touching the source columns
+must recompute the expression and maintain the index. If the expression is expensive or
+unstable, you have moved work from reads to writes.
+
+### Beat 4: GIN, When One Row Contains Many Searchable Things
+
+An ordered-index entry is usually one row, one key. That shape breaks when a single row contains a
+set of searchable elements:
+
+```sql
+documents(id, title, tags text[], metadata jsonb)
+
+SELECT *
+FROM documents
+WHERE tags @> ARRAY['urgent'];
+```
+
+Sorting the whole `tags` array is not enough. The question is not "where does this array
+sort?" The question is "which rows contain the element `urgent`?"
+
+A GIN index inverts the relationship:
+
+```text
+urgent -> [doc7, doc12, doc91]
+db     -> [doc7, doc44]
+```
+
+```sql
+CREATE INDEX idx_documents_tags
+  ON documents USING GIN (tags);
+
+CREATE INDEX idx_documents_metadata
+  ON documents USING GIN (metadata);
+```
+
+![Specialized index shapes for GIN, BRIN, and bitmap indexes](assets/index-design/09-specialized-index-shapes.svg)
+
+The win is obvious for containment. The cost is also obvious once you picture the write:
+one row can create many index entries. A document with 40 tags or a JSON blob with 80
+keys does not produce one small ordered-index entry. It produces postings for each searchable
+element. GIN is read-heavy by nature.
+
+Use GIN when the row contains many searchable members:
+
+```text
+array contains element
+jsonb has key or contains shape
+full-text term appears in document
+```
+
+Do not use GIN for simple scalar equality. If the question is `user_id = ?`, the default
+ordered B-tree/B+ tree family is still the boring correct answer.
+
+### Beat 5: GiST / SP-GiST, When The Predicate Is About Overlap Or Nearness
+
+Some values do not have one total order that answers the query. Consider room booking:
+
+```sql
+SELECT *
+FROM bookings
+WHERE room_id = 7
+  AND reserved_during && tstzrange($start, $end);
+```
+
+The operator `&&` means "overlaps." An ordered B+ tree can sort ranges by start time, but overlap is
+not just start time. A booking that starts earlier can still overlap the requested window
+if it ends later. You need an index that stores bounding information and prunes ranges
+that cannot possibly match.
+
+That is the role of GiST:
+
+```sql
+CREATE INDEX idx_bookings_time
+  ON bookings USING GiST (reserved_during);
+```
+
+GiST is a framework for balanced search trees over richer predicates: geometric boxes,
+ranges, nearest-neighbor distance, containment. SP-GiST is a related family for partitioned
+spaces such as tries, quadtrees, and radix-like layouts.
+
+PostgreSQL nuance: if you want one GiST index over both `room_id` equality and
+`reserved_during` overlap, the scalar `room_id` part needs an operator class such as the
+one provided by `btree_gist`:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+CREATE INDEX idx_bookings_room_time
+  ON bookings USING GiST (room_id, reserved_during);
+```
+
+Without that, you usually combine a normal ordered index filter on `room_id` with a GiST index on
+the range, or partition the table by room and use the range index inside each partition.
+The important design idea is not the exact syntax. It is that overlap needs a structure
+that can eliminate impossible ranges before rechecking candidates.
+
+The word to remember is **lossy**. A GiST index can say "this page might contain rows that
+overlap the query range." The executor often still rechecks the real row condition after
+fetching candidates. That is not a flaw. It is the contract: prune aggressively, then
+verify exactly.
+
+Use GiST / SP-GiST when the operator is shaped like:
+
+```text
+overlaps
+contains
+is contained by
+nearest to
+intersects
+```
+
+If the operator is ordinary equality or ordering, this is the wrong tool.
+
+### Beat 6: BRIN, When The Table Is Already Physically Sorted Enough
+
+Imagine a billion-row append-only events table:
+
+```sql
+events(event_id, created_at, tenant_id, payload)
+```
+
+Rows arrive roughly in `created_at` order. A query asks for one hour:
+
+```sql
+SELECT *
+FROM events
+WHERE created_at >= '2026-05-01 10:00'
+  AND created_at <  '2026-05-01 11:00';
+```
+
+An ordered index on `created_at` works, but it may be large because it stores one entry per row.
+A BRIN index stores one summary per block range:
+
+```text
+blocks 0-127     min=10:00 max=10:03
+blocks 128-255   min=10:03 max=10:07
+blocks 256-383   min=10:07 max=10:10
+```
+
+```sql
+CREATE INDEX idx_events_created_brin
+  ON events USING BRIN (created_at);
+```
+
+The query compares the requested time window to those min/max summaries and skips block
+ranges that cannot match. The index can be tiny because it indexes page ranges, not rows.
+
+BRIN's entire bet is **physical correlation**. If new rows mostly append in created-time
+order, BRIN is almost free. If a backfill inserts old events randomly across the heap, or
+updates destroy correlation, each block range's min/max becomes wide and the pruning
+collapses.
+
+BRIN is not a "small ordered index." It is a table-of-contents for a heap whose physical order
+already carries meaning.
+
+### Beat 7: Bitmap Indexes, When Many Weak Predicates Become Strong Together
+
+A single low-cardinality predicate is weak:
+
+```sql
+WHERE country = 'US'       -- maybe 40% of users
+WHERE status = 'paid'      -- maybe 25%
+WHERE device = 'ios'       -- maybe 35%
+```
+
+Each one alone might be too broad for a normal index scan. But together:
+
+```sql
+WHERE country = 'US'
+  AND status = 'paid'
+  AND device = 'ios'
+```
+
+the intersection might be small. Bitmap indexes represent each predicate value as a bitset
+of matching row positions:
+
+```text
+country=US    11010110
+status=paid   01110100
+device=ios    01011101
+AND result    01010100
+```
+
+That is why bitmap indexes are a warehouse tool. They turn many low-cardinality filters
+into fast bit operations. They are poor fits for hot OLTP writes because every insert,
+delete, and update has to maintain compressed bitmaps under concurrency.
+
+PostgreSQL detail: PostgreSQL does not have persistent bitmap indexes in the Oracle
+sense. It can build a bitmap during a plan, which is the `Bitmap Heap Scan` from §3:
+collect matching TIDs, group them by heap page, then read the heap in page order. That is
+not the same as a stored bitmap index, but the intuition rhymes.
+
+### Beat 8: Inverted Search And Geospatial, When The Index Becomes A Projection
+
+Two query families are large enough to leave the normal OLTP-index conversation.
+
+Search:
+
+```text
+query: "red laptop"
+```
+
+The access pattern is not scalar equality. It is tokenize, normalize, find documents for
+each term, intersect, score, rank, facet, highlight. The core structure is an inverted
+index:
+
+```text
+red    -> [doc42, doc91, doc103]
+laptop -> [doc42, doc88]
+```
+
+Geospatial:
+
+```text
+query: drivers within 2 km of this point
+```
+
+The access pattern is not "sort latitude" or "sort longitude." Neither column alone
+preserves nearness in two dimensions. The design move is to partition space into cells
+or tree regions, fetch nearby candidate regions, then run an exact distance check.
+
+![Search and geospatial indexes leave the ordinary ordered-index model](assets/index-design/10-search-spatial-indexes.svg)
+
+Treat both as projections, not as the source of truth. Your OLTP table owns the product
+record or driver location event. The search index or geo index is a derived read model
+kept current by writes, streams, or refresh jobs. That means you need a staleness budget
+and a rebuild plan. "We add Elasticsearch" is not an index design; it is a second system.
+
+### The Matrix After The Intuition
+
+Once the beats are in your head, the table is useful again:
 
 | Query shape | Index type | What it unlocks | Cost / caveat |
 |---|---|---|---|
-| `= K`, ranges, `ORDER BY`, prefix | **B-tree** | the all-rounder | none — this is the default |
-| Pure equality, no range/sort, massive point-lookup | **Hash** | O(1) lookup, smaller for huge keys | no range, no sort, no prefix |
-| Predicate matches a small fixed subset of rows | **Partial** | a tiny index that ignores rows you'd never query | index predicate must cover the query predicate |
-| Filter on a computed value (`lower(x)`, `date_trunc`) | **Expression** | makes the function-wrapped column sargable | query must use the *identical* expression |
-| Array / JSONB / full-text "contains X" | **GIN** | element → row postings; `@>`, `?`, `@@` | heavy to build and update; read-heavy fit |
-| Geometry, ranges, overlap, nearest-neighbor | **GiST** / SP-GiST | `&&`, `<->`, containment on 2D and ranges | lossy — needs a recheck step |
-| Huge append-only table, physical order ≈ column order | **BRIN** | min/max summary per block range; KBs for 10⁹ rows | collapses if that order correlation breaks |
-| Low-cardinality columns, ad-hoc `AND`/`OR` of many filters, read-mostly | **Bitmap** | combine many weak predicates with bitwise ops | poor for OLTP writes — a warehouse tool |
-| "Documents containing word(s)", relevance ranking | **Inverted index** | term → posting list; the search-engine structure | a projection, not SoT; eventual |
-| "Things near lat/lng", "within radius / box" | **Geospatial** (geohash / quadtree / S2 / H3) | linearize 2-D space so proximity → range scan | choice of grid vs tree is its own design |
+| `= K`, ranges, `ORDER BY`, prefix | **B-tree / ordered B+ tree** | one ordered structure for lookup, scan, and sort | default; still pays write tax |
+| Pure equality only | **Hash** | direct equality lookup | no range, no sort, usually not worth it on disk |
+| Small fixed subset | **Partial** | indexes only rows the query can return | query predicate must imply index predicate |
+| Function-wrapped column | **Expression** | makes computed predicate seekable | query must match the expression |
+| Array / JSONB / contains | **GIN** | element -> row postings | write-heavy; one row can create many entries |
+| Range / geometry / nearest | **GiST / SP-GiST** | overlap, containment, nearest-neighbor candidates | often lossy; recheck required |
+| Huge append-only correlated table | **BRIN** | block-range pruning with tiny index | collapses when physical correlation breaks |
+| Many low-cardinality filters | **Bitmap** | fast bitwise `AND` / `OR` | read-mostly analytics, not hot OLTP |
+| Human text search | **Inverted index** | term -> posting list + ranking | projection; eventual; needs rebuild path |
+| Nearby in 2-D space | **Geospatial** | cell/tree candidates + exact distance | grid/tree choice is a separate design |
 
-A few rows need a sentence more than the table gives them.
-
-**Hash — usually skip it on disk.** A disk B-tree already finds a key in ~2–3 cached page
-reads, which is *effectively* O(1), and it also does ranges and sorts. A persistent hash
-index wins only marginally, only for equality, and loses everything else. Hash indexing
-earns its keep **in memory** — Redis, the build side of a hash join, language dictionaries
-— not as a table index. If an interviewer asks "B-tree or hash for this column," the
-answer is almost always B-tree, and saying *why* (range support is free, the lookup is
-already near-constant) is the signal.
-
-**Partial — the redemption of §3's rare value.** `WHERE status = 'cancelled'` was
-unindexable as a full index because 'cancelled' is rare *and the other 99.5% would only
-bloat the index*. A **partial index** indexes only the rows you care about:
-
-```sql
-CREATE INDEX idx_cancelled ON orders (created_at) WHERE status = 'cancelled';
--- also classics:  WHERE deleted_at IS NULL   (index only live rows)
---                 WHERE status = 'pending'   (a job-queue index that stays tiny)
-```
-
-It is small, and rows that don't match the predicate never touch it — so it is cheap to
-*maintain* as well as to store. The constraint: the planner only uses it when the query's
-`WHERE` provably implies the index's predicate.
-
-**Expression — the redemption of the `lower(email)` sargability trap.** Index the computed
-value the query actually filters on:
-
-```sql
-CREATE INDEX idx_email_ci ON users (lower(email));        -- makes lower(email)=? sargable
-CREATE UNIQUE INDEX uq_email_ci ON users (lower(email));  -- + enforces case-insensitive uniqueness
-```
-
-The query must use the *exact* same expression for the planner to match it.
-
-**BRIN — the staff favorite for time-series.** A Block Range INdex stores only the
-min/max of each block range, so a BRIN on `created_at` of a billion-row append-only events
-table is a few kilobytes — and it prunes whole block ranges for a time-range query. The
-entire bet is **physical-order correlation**: rows must land on disk roughly in column
-order. It is near-free on an append-only log and worthless the moment updates or a
-random-order backfill decorrelate the table.
-
-**Bitmap — the redemption of §3's low-cardinality column.** A column the planner refused
-as a lone B-tree (`status`, `country`, a boolean) becomes genuinely useful as a *bitmap*
-index in an analytics store, where many such weak predicates are combined with bitwise
-`AND`/`OR`. It is an OLAP tool — bitmap maintenance locks badly under OLTP writes.
-PostgreSQL has no *stored* bitmap index; it builds them on the fly (that is the
-`Bitmap Heap Scan` of §3). Oracle and columnar warehouses keep them persisted.
-
-**Inverted index and geospatial** are large enough to be their own foundation nodes — F12
-(inverted index and trie) and F13 (geohash / quadtree / S2 / H3). Their intuition lives in
-[Data Modeling and Key Design §9](data-modeling-and-key-design.md) (inverted index) and
-[the ride-matching bucket §4](../buckets/ride-matching-hld.md) (geospatial index). Treat
-this row of the matrix as a pointer: recognize the query shape, name the structure, and
-defer the algorithm to those notes.
+The staff-level move is to say why the ordered index stops fitting before naming the replacement.
+Do not say "use GIN." Say: "The row contains many searchable elements, so I need
+element-to-row postings; in Postgres that is GIN." Do not say "use BRIN." Say: "The table
+is append-only and physically correlated with time, so block summaries prune most pages."
+The index name is the last word, not the first.
 
 ### Bridge
 
@@ -809,7 +1384,7 @@ replication lag.
 | Consistency | strong, with the row | eventual, async update |
 | It is... | a per-shard side structure | a genuinely separate table |
 
-### The two costs you must name
+# The two costs you must name
 
 **Scatter-gather tail amplification.** A scatter-gather query's latency is the latency of
 the *slowest* shard it touched. With 16 shards you sample the tail of the latency
@@ -845,7 +1420,7 @@ writes with scatter-gather reads, *or* cheap reads with a write fan-out — does
 
 A global index is a second table. Which raises a question every prior beat has dodged:
 when you decide to add an index to a table that already holds 10 TB of live data — local
-or global, B-tree or GSI — how is that index *built* at all, without taking the system
+or global, `btree` index or GSI — how is that index *built* at all, without taking the system
 down while it backfills? Index creation and maintenance at scale is the next beat.
 
 ---
@@ -861,6 +1436,38 @@ To build an index the engine must scan every row and assemble a structure consis
 the table at one point in time. A plain `CREATE INDEX` does this while holding a lock that
 **blocks writes** for the entire scan — minutes to hours on a large table. (In PostgreSQL
 it is a `SHARE` lock: reads continue, writes queue.) On a live system that is an outage.
+
+### What the build scan actually reads
+
+When you create a secondary index at time `T`, the new B+ tree starts empty. It learns the
+existing rows by scanning the base table and backfilling entries.
+
+For a heap table, the scan walks heap pages and live slots:
+
+```text
+for each heap page:
+  for each live slot:
+    locator = TID(page_no, slot_no)
+    tuple_bytes = read the tuple at that slot's byte offset
+    row = decode tuple_bytes using the table schema
+    key = row.customer_id
+    insert into index: key -> locator
+```
+
+So the secondary index does not invent row locations. The scan is already standing on
+`page_no` and `slot_no` as it reads the tuple. That is the locator it writes into the
+index leaf.
+
+For a clustered engine such as InnoDB, there is no separate heap TID to store. The scan
+walks the clustered primary-key B+ tree, extracts the secondary key, and writes:
+
+```text
+customer_id -> primary_key
+```
+
+That is why a non-covering secondary lookup on a clustered engine often costs two B+
+tree descents: first the secondary index, then the clustered primary-key tree that holds
+the full row.
 
 ### The online build
 
@@ -884,7 +1491,7 @@ concurrent build is not fire-and-forget; it needs a watch.
 
 ### Backfilling a global index or a cross-store projection
 
-`CREATE INDEX CONCURRENTLY` builds a *local* B-tree. A **global secondary index** (§9), a
+`CREATE INDEX CONCURRENTLY` builds a *local* `btree` index. A **global secondary index** (§9), a
 **search projection** (Elasticsearch), or any cross-store derived index cannot be built by
 one `CREATE` statement — it is populated by the same **dual-write + backfill** migration
 the key-design note uses for online schema change ([§13](data-modeling-and-key-design.md)):
@@ -907,7 +1514,7 @@ resumable — a backfill that cannot resume after a mid-run failure restarts fro
 
 ### Maintenance — an index bloats
 
-An index is not write-once. Deletes and non-HOT updates leave dead entries; B-tree pages
+An index is not write-once. Deletes and non-HOT updates leave dead entries; B+ tree pages
 fragment and drift below half-full (`database-storage-engines.md` §9 — real engines skip
 merge-on-delete and rely on background reorg). Over months a hot index can grow well past
 the size its live entry count justifies, and its scans slow as fanout-per-page drops.
@@ -1007,10 +1614,10 @@ back to a section above.
 | 5 | List `(order_id, total)` for `WHERE customer_id=?` | `(customer_id) INCLUDE (order_id, total)` | payload columns delete the heap fetch (§7) |
 | 6 | Job queue: `WHERE status='pending' ORDER BY run_at LIMIT 1`, pending ≈ 0.1% | `(run_at) WHERE status='pending'` | partial index — tiny, ignores the 99.9% done rows (§8) |
 | 7 | Case-insensitive login: `WHERE lower(email)=?` | `UNIQUE (lower(email))` | expression index — makes it sargable *and* enforces CI uniqueness (§8) |
-| 8 | `WHERE tags @> ARRAY['urgent']` | `GIN (tags)` | array containment — a B-tree cannot do this (§8) |
+| 8 | `WHERE tags @> ARRAY['urgent']` | `GIN (tags)` | array containment — an ordered index cannot do this (§8) |
 | 9 | 10⁹-row append-only `events`, query by time range | `BRIN (created_at)` | physical order correlates with time → kilobytes, near-free (§8) |
 | 10 | Find orders by `status`, table sharded by `hash(customer_id)`, high QPS | global index, key `(status, bucket)` | local index = 16-way scatter-gather; GSI on bare `status` = hot partition — salt it (§9) |
-| 11 | InnoDB, hot `WHERE customer_id=?` returning many columns | covering secondary index | a plain secondary lookup is two B-tree descents; covering skips the PK-B-tree hop (§6, §7) |
+| 11 | InnoDB, hot `WHERE customer_id=?` returning many columns | covering secondary index | a plain secondary lookup is two B+ tree descents; covering skips the PK B+ tree hop (§6, §7) |
 | 12 | `WHERE status='shipped'` — matches 25% of the table | **no index** | the planner will seq-scan anyway; an index here is pure write tax (§3) |
 | 13 | `ORDER BY created_at DESC LIMIT 50 OFFSET 100000` | `(created_at)` + **keyset pagination** | do not index your way out of `OFFSET`; switch to `WHERE created_at < ?` cursor ([key-design §8](data-modeling-and-key-design.md)) |
 | 14 | `WHERE created_at>? AND total>?` (two ranges) | `(created_at)` *or* `(total)` — the more selective | only one range column is efficient; the other is a residual filter (§5) |
@@ -1051,11 +1658,10 @@ Practice answering each in two or three sentences.
 ---
 
 **The one idea to leave with.** Index design is Layer 2 (§1): not "what query do I have"
-and not "how does a B+-tree split a page," but the reasoning in between. An index is a
+and not "how does a B+ tree split a page," but the reasoning in between. An index is a
 second table you maintain forever — a standing write tax — and it is worth paying only
 when a selective, correctly-ordered, planner-usable index serves a read pattern that
 dominates writes to the table. Memorize ESR and the cost model; derive the rest. The
 interviewer is not testing whether you know `CREATE INDEX` — they are testing whether you
 can look at an access pattern and a table and reason, out loud, to the one index that
 earns its keep.
-

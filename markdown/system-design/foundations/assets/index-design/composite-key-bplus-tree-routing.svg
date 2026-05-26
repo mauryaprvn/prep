@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+  <title id="title">Composite key routing in a B+ tree</title>
+  <desc id="desc">A composite index routes and stores entries by the full tuple, not just the first column.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#334155"/>
+    </marker>
+    <marker id="link" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#059669"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
+    .title { font-size: 28px; font-weight: 800; }
+    .sub { font-size: 18px; fill: #475569; }
+    .head { font-size: 20px; font-weight: 800; }
+    .label { font-size: 17px; font-weight: 800; }
+    .small { font-size: 16px; fill: #475569; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; }
+    .node { fill: #eff6ff; stroke: #2563eb; stroke-width: 2; }
+    .leaf { fill: #ecfdf5; stroke: #059669; stroke-width: 2; }
+    .hit { fill: #fef3c7; stroke: #d97706; stroke-width: 2; }
+    .slot { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; }
+    .note { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
+    .arrow { stroke: #334155; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .chain { stroke: #059669; stroke-width: 2.5; fill: none; marker-end: url(#link); }
+  </style>
+
+  <rect width="1200" height="720" fill="#ffffff"/>
+  <text x="600" y="44" text-anchor="middle" class="title">Composite index: the key is the whole tuple</text>
+  <text x="600" y="76" text-anchor="middle" class="sub">Index on (customer_id, status, created_at) is one B+ tree, not three indexes.</text>
+
+  <rect x="410" y="120" width="380" height="86" rx="12" class="node"/>
+  <text x="600" y="152" text-anchor="middle" class="head">internal routing page</text>
+  <text x="600" y="184" text-anchor="middle" class="mono">separator: (42, paid, 2026-03-02)</text>
+
+  <rect x="80" y="324" width="310" height="154" rx="12" class="leaf"/>
+  <text x="235" y="356" text-anchor="middle" class="label">leaf page</text>
+  <rect x="112" y="386" width="246" height="30" rx="6" class="slot"/>
+  <text x="235" y="407" text-anchor="middle" class="mono">(42, open, 02-11) -&gt; TID</text>
+  <rect x="112" y="424" width="246" height="30" rx="6" class="slot"/>
+  <text x="235" y="445" text-anchor="middle" class="mono">(42, paid, 01-20) -&gt; TID</text>
+
+  <rect x="445" y="324" width="310" height="154" rx="12" class="leaf"/>
+  <text x="600" y="356" text-anchor="middle" class="label">leaf page</text>
+  <rect x="477" y="386" width="246" height="30" rx="6" class="hit"/>
+  <text x="600" y="407" text-anchor="middle" class="mono">(42, paid, 03-02) -&gt; TID</text>
+  <rect x="477" y="424" width="246" height="30" rx="6" class="slot"/>
+  <text x="600" y="445" text-anchor="middle" class="mono">(42, shipped, 02-28) -&gt; TID</text>
+
+  <rect x="810" y="324" width="310" height="154" rx="12" class="leaf"/>
+  <text x="965" y="356" text-anchor="middle" class="label">leaf page</text>
+  <rect x="842" y="386" width="246" height="30" rx="6" class="slot"/>
+  <text x="965" y="407" text-anchor="middle" class="mono">(43, open, 01-09) -&gt; TID</text>
+  <rect x="842" y="424" width="246" height="30" rx="6" class="slot"/>
+  <text x="965" y="445" text-anchor="middle" class="mono">(43, shipped, 02-28) -&gt; TID</text>
+
+  <path class="arrow" d="M500 206 C390 250, 305 278, 235 324"/>
+  <path class="arrow" d="M600 206 L600 324"/>
+  <path class="arrow" d="M700 206 C810 250, 895 278, 965 324"/>
+  <path class="chain" d="M390 402 L445 402"/>
+  <path class="chain" d="M755 402 L810 402"/>
+
+  <rect x="150" y="552" width="900" height="98" rx="12" class="note"/>
+  <text x="600" y="582" text-anchor="middle" class="label">Prefix rule becomes visible</text>
+  <text x="600" y="612" text-anchor="middle" class="small">All comparisons start with customer_id, then status, then created_at.</text>
+  <text x="600" y="638" text-anchor="middle" class="small">Skip the first column, and the wanted rows scatter across the leaf chain.</text>
+</svg>

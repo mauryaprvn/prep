@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">Index type decision tree by query shape</title>
+  <desc id="desc">A decision tree that maps common query shapes to the ordered B-tree/B+ tree family, partial index, expression index, GIN, GiST, BRIN, bitmap, inverted, and geospatial indexes.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
+    .title { font-size: 25px; font-weight: 800; }
+    .subtitle { font-size: 16px; fill: #475569; }
+    .q { font-size: 17px; font-weight: 800; }
+    .a { font-size: 16px; font-weight: 800; }
+    .small { font-size: 14px; fill: #475569; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+    .start { fill: #f8fafc; stroke: #64748b; stroke-width: 2; }
+    .btree { fill: #eff6ff; stroke: #2563eb; stroke-width: 2; }
+    .variant { fill: #ecfdf5; stroke: #059669; stroke-width: 2; }
+    .special { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
+    .external { fill: #fef2f2; stroke: #dc2626; stroke-width: 2; }
+    .line { stroke: #334155; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+  </style>
+
+  <rect width="1200" height="760" fill="#ffffff"/>
+  <text x="600" y="42" text-anchor="middle" class="title">Pick the index by the shape of the question</text>
+  <text x="600" y="70" text-anchor="middle" class="subtitle">Do not start from index names. Start from what the query is trying to prove.</text>
+
+  <rect x="430" y="108" width="340" height="76" rx="12" class="start"/>
+  <text x="600" y="138" text-anchor="middle" class="q">What does the predicate need?</text>
+  <text x="600" y="164" text-anchor="middle" class="small">equality, order, membership, overlap, correlation, search, or location</text>
+
+  <path class="line" d="M500 184 C270 224, 205 254, 180 306"/>
+  <path class="line" d="M548 184 C422 232, 400 258, 382 306"/>
+  <path class="line" d="M600 184 L600 306"/>
+  <path class="line" d="M652 184 C778 232, 800 258, 818 306"/>
+  <path class="line" d="M700 184 C930 224, 995 254, 1020 306"/>
+
+  <rect x="60" y="306" width="240" height="128" rx="12" class="btree"/>
+  <text x="180" y="338" text-anchor="middle" class="a">Ordered scalar</text>
+  <text x="180" y="366" text-anchor="middle" class="mono">=, &lt;, &gt;, BETWEEN</text>
+  <text x="180" y="392" text-anchor="middle" class="mono">ORDER BY, prefix</text>
+  <text x="180" y="420" text-anchor="middle" class="a">B-tree / B+ tree</text>
+
+  <rect x="330" y="306" width="240" height="128" rx="12" class="variant"/>
+  <text x="450" y="338" text-anchor="middle" class="a">Same ordered shape</text>
+  <text x="450" y="366" text-anchor="middle" class="mono">WHERE status='pending'</text>
+  <text x="450" y="392" text-anchor="middle" class="mono">WHERE deleted_at IS NULL</text>
+  <text x="450" y="420" text-anchor="middle" class="a">Partial index</text>
+
+  <rect x="630" y="306" width="240" height="128" rx="12" class="variant"/>
+  <text x="750" y="338" text-anchor="middle" class="a">Computed predicate</text>
+  <text x="750" y="366" text-anchor="middle" class="mono">lower(email)=?</text>
+  <text x="750" y="392" text-anchor="middle" class="mono">date_trunc(...)=?</text>
+  <text x="750" y="420" text-anchor="middle" class="a">Expression index</text>
+
+  <rect x="900" y="306" width="240" height="128" rx="12" class="special"/>
+  <text x="1020" y="338" text-anchor="middle" class="a">Contains element</text>
+  <text x="1020" y="366" text-anchor="middle" class="mono">tags @&gt; 'urgent'</text>
+  <text x="1020" y="392" text-anchor="middle" class="mono">jsonb ? 'role'</text>
+  <text x="1020" y="420" text-anchor="middle" class="a">GIN / inverted</text>
+
+  <rect x="60" y="518" width="240" height="128" rx="12" class="special"/>
+  <text x="180" y="550" text-anchor="middle" class="a">Overlap / nearest</text>
+  <text x="180" y="578" text-anchor="middle" class="mono">range &amp;&amp; range</text>
+  <text x="180" y="604" text-anchor="middle" class="mono">geom &lt;-&gt; point</text>
+  <text x="180" y="632" text-anchor="middle" class="a">GiST / SP-GiST</text>
+
+  <rect x="330" y="518" width="240" height="128" rx="12" class="special"/>
+  <text x="450" y="550" text-anchor="middle" class="a">Physical correlation</text>
+  <text x="450" y="578" text-anchor="middle" class="mono">append-only events</text>
+  <text x="450" y="604" text-anchor="middle" class="mono">created_at range</text>
+  <text x="450" y="632" text-anchor="middle" class="a">BRIN</text>
+
+  <rect x="630" y="518" width="240" height="128" rx="12" class="special"/>
+  <text x="750" y="550" text-anchor="middle" class="a">Many weak filters</text>
+  <text x="750" y="578" text-anchor="middle" class="mono">country AND status</text>
+  <text x="750" y="604" text-anchor="middle" class="mono">AND device</text>
+  <text x="750" y="632" text-anchor="middle" class="a">Bitmap index</text>
+
+  <rect x="900" y="518" width="240" height="128" rx="12" class="external"/>
+  <text x="1020" y="550" text-anchor="middle" class="a">Human search / location</text>
+  <text x="1020" y="578" text-anchor="middle" class="mono">"red laptop"</text>
+  <text x="1020" y="604" text-anchor="middle" class="mono">near(lat,lng)</text>
+  <text x="1020" y="632" text-anchor="middle" class="a">Search / geo index</text>
+
+  <text x="600" y="718" text-anchor="middle" class="subtitle">The unspoken truth: every specialized index buys one access shape by giving up generality.</text>
+</svg>
