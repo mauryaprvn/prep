@@ -890,173 +890,19 @@ Most interviewers accept recursion when the depth is bounded (balanced tree, sor
 
 ---
 
-## 13. Recursion Inside A Loop — Fan-Out, Short-Circuit, And Aggregation
+## 13. Pattern I: Recursion With Multiple Choices Per Call (k-ary)
 
-This is the single biggest source of "I'm lost in the recursion" confusion in interviews. The fix is to keep two axes mentally separate:
-
-- **Vertical** (recursion): each call descends into a new frame, runs its entire subtree, then returns one value.
-- **Horizontal** (loop): siblings under the same parent frame are executed left to right.
-
-The loop is iterating over the **branching factor** at this frame. Every iteration is one child in the recursion tree.
-
-![Loop body fans out across siblings; recursion descends into each](assets/recursive-patterns/loop-as-fanout.svg)
-
-A single frame, annotated with execution order:
+Some problems branch into more than two children: digits of a phone number, characters of a word, neighbors of a graph node. The shape generalizes naturally.
 
 ```go
-func dfs(state) X {
-    if base(state) { return baseValue }
-    for _, choice := range candidates(state) {
-        apply(state, choice)
-        r := dfs(next(state, choice))   // ↓ go down, do entire subtree, come back
-        // ← control returns HERE, locals of this frame intact
-        use(r, choice)                   // → aggregate / short-circuit / track best
-        undo(state, choice)
-    }
-    return finalValue
-}
-```
-
-**What is the value returned by the recursive call?** Whatever the contract promised. The crucial mental move is: *don't try to step through the recursion in your head — trust the contract.* `dfs(child)` returns the answer for `child`'s subtree; the loop's job is only to combine those returned values.
-
-### 13.1 Four ways the loop can use what dfs returns
-
-| Pattern        | Loop body                                | Return after loop | Typical problems                                  |
-| -------------- | ---------------------------------------- | ----------------- | ------------------------------------------------- |
-| A: Aggregate   | `ans += dfs(child)`                      | `return ans`      | Count subsets, count paths, total ways            |
-| B: Short-circuit | `if dfs(child) { return true }`        | `return false`    | Path exists, word search, trie wildcard match     |
-| C: Best so far | `best = max(best, dfs(child))`           | `return best`     | Max gain, longest path, min cost                  |
-| D: Side effect | `dfs(child)` (no return value used)      | (none)            | Generate-all problems, write into shared output   |
-
-Pick the pattern from the **contract**, not from the code:
-
-- "Does there exist..." → B, short-circuit.
-- "How many ways..." → A, aggregate.
-- "What is the best/longest/min..." → C, max / min.
-- "List all..." → D, side effect into output.
-
-### 13.2 Pattern A: aggregate — values flow up and sum
-
-The diagram is the same fan-out tree, but each upward arrow carries a number that the parent adds.
-
-```go
-// countWays(i) := number of ways to reach the end starting at i.
-func countWays(i int) int {
-    if i == n { return 1 }              // base contributes 1
-    total := 0
-    for _, step := range steps {
-        if feasible(i, step) {
-            total += countWays(i + step) // child's count adds in
-        }
-    }
-    return total
-}
-```
-
-The intuition: at each leaf, the contract emits 1. At each internal frame, the loop sums the children's contributions. The root's answer is the sum over all root-to-leaf paths. This is the recursive shape of Climbing Stairs, Decode Ways, Distinct Subsequences, Knight Probability, Unique Paths III.
-
-### 13.3 Pattern B: short-circuit — return inside the loop
-
-![Return inside the loop snaps the entire ancestor chain shut](assets/recursive-patterns/short-circuit-return.svg)
-
-```go
-func pathExists(node *T, target int) bool {
-    if node == nil        { return false }
-    if node.Val == target { return true }
-    for _, c := range node.Children {
-        if pathExists(c, target) {     // ← return-in-loop
-            return true                 //    abandons the remaining siblings
-        }
-    }
-    return false                        // ← all siblings failed
-}
-```
-
-What the `return true` does, in order:
-
-1. **Cuts the loop short.** Siblings to the right of the current iteration are never visited.
-2. **Skips the trailing `return false`.** The function returns `true` instead.
-3. **Cascades upward.** The caller's loop sees `true` from its own `dfs(...)` call and short-circuits *its* loop too. The unwinding stops only when some frame chooses not to propagate.
-
-This cascade is the entire reason backtracking can find *one* answer in time much less than enumerating all answers — as soon as a leaf returns success, every ancestor's loop snaps shut.
-
-### 13.4 The most common "recursion in a loop" bug
-
-```go
-for _, c := range node.Children {
-    return search(c, target)   // BUG: always returns after the first child
-}
-```
-
-The `return` fires on the **first iteration regardless of the result**. The remaining children are unreachable code. The fix is to gate the return on success:
-
-```go
-for _, c := range node.Children {
-    if search(c, target) {   // only return when truly found
-        return true
-    }
-}
-return false
-```
-
-Rule of thumb: **if `return f(...)` is unconditional inside a loop with more than one possible iteration, it is almost certainly wrong** — unless the function semantically means "process every child and return whatever the last one returned" (rare and unusual).
-
-### 13.5 Short-circuit + state mutation — when to undo on success
-
-If the recursive call only needs to answer yes/no, mutation discipline is easy: undo after the call no matter what. But if the **caller** will later read the mutated state (e.g., a Sudoku board filled with the solution), undoing on the success branch destroys the answer.
-
-```go
-// Sudoku solver: leave the filled cell in place when a solution is found.
-for d := byte('1'); d <= '9'; d++ {
-    if !feasible(r, c, d) { continue }
-    board[r][c] = d
-    if solve(next(r, c)) { return true }   // success: do NOT undo
-    board[r][c] = '.'                       // failure: undo, try next digit
-}
-return false
-```
-
-Compare with subsets, where the result was already snapshotted by `append([]int(nil), cur...)` at the leaf, so undoing on every iteration is correct:
-
-```go
-for i := start; i < n; i++ {
-    cur = append(cur, nums[i])
-    dfs(i + 1)
-    cur = cur[:len(cur)-1]   // always undo; output already has a copy
-}
-```
-
-Two correct disciplines, both common. Choose based on whether the caller will read the live state.
-
-### 13.6 Pattern C: best-so-far — combine with max or min
-
-```go
-// longestPath(node) := length of longest path that starts at node and goes
-//                     downward into one of its children.
-func longestPath(node *T) int {
-    if node == nil { return 0 }
-    best := 0
-    for _, c := range node.Children {
-        if l := longestPath(c); l > best { best = l }
-    }
-    return 1 + best
-}
-```
-
-The loop's job is to take the max over child contributions. Same shape applies to Longest Increasing Path in a Matrix, Longest Univalue Path, House Robber III (with two return values per call).
-
-### 13.7 Pattern D: side effect only — generate-all problems
-
-When the contract is "emit every solution into a shared `out`", `dfs` returns nothing useful. The loop just walks all candidates and recurses; the unchoose between iterations restores `cur` for the next sibling.
-
-```go
-// letterCombinations(i) appends every letter string for digits[i..] into out.
-func dfs(i int) {
+// letterCombos(i) emits all letter strings for digits[i..].
+var dfs func(i int)
+dfs = func(i int) {
     if i == len(digits) {
         out = append(out, string(cur))
         return
     }
-    for _, ch := range mapping[digits[i]] {
+    for _, ch := range mapping[digits[i]] {  // 3 or 4 choices
         cur = append(cur, ch)
         dfs(i + 1)
         cur = cur[:len(cur)-1]
@@ -1064,114 +910,7 @@ func dfs(i int) {
 }
 ```
 
-Branching factor `b`, depth `d` ⇒ `b^d` leaves. Side-effect output is the only sane choice when the answer is exponentially large to enumerate. All of Section 8's backtracking lives here.
-
-### 13.8 Worked example: trie wildcard search
-
-**Problem statement.** Implement `WordDictionary` with `AddWord(word)` and `Search(word)`. `Search` supports `.` matching any single character (LeetCode 211).
-
-This is pattern B with a twist: the branching factor depends on the current input character.
-
-- Regular letter `c` → branching factor 1: follow `node.children[c]` if it exists, else fail.
-- Wildcard `.` → branching factor up to 26: **loop over every existing child**, return `true` if any subtree matches the rest of the word.
-
-```go
-func (n *Node) search(word string, i int) bool {
-    if i == len(word) { return n.isEnd }
-    ch := word[i]
-    if ch != '.' {
-        nxt := n.children[ch-'a']
-        return nxt != nil && nxt.search(word, i+1)
-    }
-    for _, c := range n.children {            // fan out on '.'
-        if c != nil && c.search(word, i+1) {  // pattern B short-circuit
-            return true
-        }
-    }
-    return false
-}
-```
-
-Three things to notice:
-
-1. The recursion tree is mostly a stick (one child per letter), with **occasional fan-outs at `.` positions**. Worst-case cost is `O(26^k · |w|)` where `k` is the number of wildcards.
-2. The loop body is exactly the pattern B template.
-3. There is no mutation, hence no undo. Read-only DFS does not need backtracking discipline.
-
-The deeper treatment of trie wildcard search, including the SVG of the search tree fanning at `.`, lives in `trie-staff-interview-prep-go.md` §05. The point here is that the *recursion-in-loop shape is identical* to the path-existence example above; the only thing that changes is what the children are (trie node pointers instead of tree node pointers).
-
-### 13.9 Worked example: regex matching — disjunction as a 2-iteration loop
-
-**Problem statement.** Implement `isMatch(s, p)` where `.` matches one char and `*` means zero-or-more of the preceding char (LeetCode 10).
-
-The `*` operator creates a choice: at the current `(i, j)`, either consume zero `x` (advance `j` by 2) or consume one `x` (advance `i` by 1, keep `j`).
-
-```go
-func isMatch(s, p string, i, j int) bool {
-    if j == len(p) { return i == len(s) }
-    firstMatch := i < len(s) && (p[j] == s[i] || p[j] == '.')
-    if j+1 < len(p) && p[j+1] == '*' {
-        return isMatch(s, p, i, j+2) ||                    // zero x
-               (firstMatch && isMatch(s, p, i+1, j))        // one x
-    }
-    return firstMatch && isMatch(s, p, i+1, j+1)
-}
-```
-
-Although there is no `for` keyword, the disjunction `A || B` is **logically a 2-iteration short-circuit loop**: try option 1, return true if it works; else try option 2. Go's `||` even short-circuits the second call. Same mental model: each `||` term is one sibling in the recursion tree.
-
-This pattern generalizes: any time you see two or more `dfs(...)` calls combined with `||`, you can squint and read it as a tiny short-circuit loop.
-
-### 13.10 Worked example: Generate IP addresses — loop over piece length
-
-When the loop iterates over a **length** instead of an index or choice, the recursion is choosing where to put the next boundary.
-
-```go
-// Insert 3 dots into s to form a valid IPv4. (LeetCode 93)
-var dfs func(i, parts int)
-dfs = func(i, parts int) {
-    if parts == 4 {
-        if i == len(s) { out = append(out, strings.Join(cur, ".")) }
-        return
-    }
-    for length := 1; length <= 3 && i+length <= len(s); length++ {
-        piece := s[i : i+length]
-        if !valid(piece) { continue }    // prune (no leading zero, ≤ 255)
-        cur = append(cur, piece)
-        dfs(i+length, parts+1)
-        cur = cur[:len(cur)-1]
-    }
-}
-```
-
-Same shape as Section 10 (partition recursion) — the loop is over the **right-end of the next piece**, the recursion advances past that piece, and pruning kills branches early. Word Break, Restore IP, Decode Ways, Palindrome Partitioning, Matrix Chain Multiplication are all this pattern with different feasibility predicates.
-
-### 13.11 Gotchas worth memorizing
-
-| Gotcha                                                       | What goes wrong                                                                            |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `return dfs(...)` unconditionally inside the loop            | Returns after the first iteration regardless of result.                                    |
-| `break` instead of `return` on success                       | Exits the inner loop but falls through to the wrong default return.                        |
-| Forgetting `undo` between iterations                         | Sibling iterations start contaminated by the previous branch's state.                      |
-| Undoing on success when the caller reads live state          | Destroys the solution just built (Sudoku, place-on-board problems).                        |
-| Storing a slice without `append([]T(nil), cur...)`           | All outputs alias the same backing array; later mutations overwrite them.                  |
-| Aggregating with `+=` when contract is "exists"              | Wastes work; should short-circuit with `||` / `return true`.                               |
-| Aggregating with `||` when contract is "count"               | Loses information; should sum with `+=`.                                                   |
-| `dfs(i)` instead of `dfs(i+step)`                            | Infinite recursion; subproblem must shrink along the dimension being looped.               |
-| Closure captures shared mutable loop variable                | In pre-Go-1.22 (and many other languages), `c` in `for _, c := range xs` is one variable reused across iterations; pass it as an argument or capture by value. |
-| Reading `r` from a previous iteration after `undo`           | The recursive result is only valid before `undo`; once state is restored, `r` may refer to the undone configuration's answer. |
-
-### 13.12 Quick mental walkthrough
-
-When you read recursion-in-a-loop code, run this checklist:
-
-1. **What does `dfs(...)` promise to return?** Write it in one English sentence.
-2. **At this frame, what is the loop iterating over?** Children, choices, lengths, neighbors?
-3. **What does the loop do with the return value?** Aggregate, short-circuit, best-so-far, or ignore?
-4. **What state is mutated, and where is it undone?** Apply before the call, undo after — except on the success branch when the caller reads state.
-5. **What does the function return after the loop exits normally?** Identity element of the aggregation (0 for sum, `false` for exists, `-Inf` for max, nothing for side-effect).
-
-If all five answers are clear, the loop is no longer mysterious — it is just the horizontal axis of the recursion tree.
+The recursion tree has branching factor `b`, depth `d`, so leaves grow as `b^d`. The combine cost is `O(d)` per leaf for string assembly. **All "generate all X" backtracking problems live here**; only `candidates(state)` changes.
 
 ---
 
@@ -1190,8 +929,6 @@ The bugs below are the ones I have seen most often in staff-level mock interview
 | Returned the answer but parent cannot combine | Wrong contract: parent needs a different (composable) value than the answer. |
 | Path-building DFS leaves stale path        | Forgot the unchoose step (`cur = cur[:len(cur)-1]`).                      |
 | Wrong shape: pre-order where post is needed | Tried to use a value before its children were computed.                  |
-| Loop returns after first iteration         | Wrote `return dfs(...)` unconditionally; needs `if dfs(...) { return ... }`. |
-| `+=` used where `||` was the contract      | Mixed up "count" with "exists"; check what `f` is supposed to return.   |
 
 The diagnostic move when stuck: **write the contract on paper, list every dependency the answer has, and confirm each dependency is either a base case or a strictly smaller call.** Most "I don't know why this is wrong" moments dissolve here.
 
@@ -1221,10 +958,6 @@ A condensed lookup of dimension → problem family. Useful right before an inter
 | Pruning policy                | Loop-bound pruning                 | Combinations (`i <= n - (k-len)+1`)             |
 |                               | Feasibility check                  | N-Queens diagonals, Sudoku conflicts            |
 |                               | Sort + same-depth-skip             | Subsets II, Permutations II, Combination Sum II |
-| Loop-with-recursion: how the return value is used | A: aggregate (`+=`)          | Climbing Stairs, Decode Ways, Distinct Subsequences |
-|                               | B: short-circuit (`return true`)   | Path exists, Word Search, Trie wildcard, Sudoku  |
-|                               | C: best-so-far (`max` / `min`)     | Longest Increasing Path, Longest Univalue Path  |
-|                               | D: side effect (no return used)    | Letter Combinations, Subsets, Permutations, IPs |
 | State cacheability            | Pure of `(i)`                      | Word Break, Climbing Stairs                     |
 |                               | Pure of `(i, j)`                   | LCS, edit distance, matrix paths                |
 |                               | Pure of `(l, r)`                   | Interval DP, palindrome counting                |
