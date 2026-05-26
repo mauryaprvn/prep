@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .label { fill: #111827; font-weight: 600; }
+    .tx-A  { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.5; }
+    .tx-B  { fill: #e9d5ff; stroke: #6d28d9; stroke-width: 1.5; }
+    .tx-W  { fill: #fde68a; stroke: #b45309; stroke-width: 1.5; }
+    .axis  { stroke: #6b7280; stroke-width: 1; }
+    .tick  { stroke: #6b7280; stroke-width: 1; }
+    .vis-line { stroke: #047857; stroke-width: 2; stroke-dasharray: 3 3; fill: none; }
+    .commit { fill: #047857; font-weight: 700; }
+    .abort  { fill: #b91c1c; font-weight: 700; }
+    .read   { fill: #1d4ed8; font-weight: 700; }
+  </style>
+
+  <text x="500" y="28" text-anchor="middle" class="title">Snapshot isolation: what each reader sees while the writer runs</text>
+  <text x="500" y="48" text-anchor="middle" class="muted">row id=42, email column · readers do not block writers, writers do not block readers</text>
+
+  <!-- Timeline axis -->
+  <line x1="100" y1="490" x2="900" y2="490" class="axis"/>
+  <text x="500" y="520" text-anchor="middle" class="muted">wall-clock time (transaction IDs / commit timestamps grow left to right)</text>
+
+  <!-- ticks -->
+  <g class="muted">
+    <line x1="160" y1="485" x2="160" y2="495" class="tick"/><text x="160" y="510" text-anchor="middle">t=100</text>
+    <line x1="320" y1="485" x2="320" y2="495" class="tick"/><text x="320" y="510" text-anchor="middle">t=120</text>
+    <line x1="480" y1="485" x2="480" y2="495" class="tick"/><text x="480" y="510" text-anchor="middle">t=130</text>
+    <line x1="640" y1="485" x2="640" y2="495" class="tick"/><text x="640" y="510" text-anchor="middle">t=140</text>
+    <line x1="800" y1="485" x2="800" y2="495" class="tick"/><text x="800" y="510" text-anchor="middle">t=160</text>
+  </g>
+
+  <!-- Writer W -->
+  <text x="60" y="115" class="label">Writer W</text>
+  <text x="60" y="132" class="muted">UPDATE email</text>
+  <rect x="160" y="90" width="320" height="36" rx="6" class="tx-W"/>
+  <text x="170" y="113" class="muted">BEGIN at t=100, writes V2 with xmin=120</text>
+  <text x="320" y="78" text-anchor="middle" class="commit">commit @ t=120</text>
+  <line x1="320" y1="80" x2="320" y2="90" class="axis"/>
+
+  <!-- Reader A (started before writer committed) -->
+  <text x="60" y="195" class="label">Reader A</text>
+  <text x="60" y="212" class="muted">SELECT email</text>
+  <rect x="200" y="170" width="600" height="36" rx="6" class="tx-A"/>
+  <text x="210" y="193" class="muted">snapshot taken at t=110 (before W commits)</text>
+  <text x="500" y="158" text-anchor="middle" class="read">SELECT at t=130 → sees V1 (old email)</text>
+  <line x1="500" y1="160" x2="500" y2="170" class="axis"/>
+  <text x="700" y="158" text-anchor="middle" class="read">SELECT at t=140 → still V1</text>
+  <line x1="700" y1="160" x2="700" y2="170" class="axis"/>
+
+  <!-- Reader B (started after writer committed) -->
+  <text x="60" y="275" class="label">Reader B</text>
+  <text x="60" y="292" class="muted">SELECT email</text>
+  <rect x="400" y="250" width="400" height="36" rx="6" class="tx-B"/>
+  <text x="410" y="273" class="muted">snapshot taken at t=125 (after W commits)</text>
+  <text x="600" y="238" text-anchor="middle" class="read">SELECT at t=135 → sees V2 (new email)</text>
+  <line x1="600" y1="240" x2="600" y2="250" class="axis"/>
+
+  <!-- Heap state band -->
+  <text x="60" y="360" class="label">Heap state</text>
+  <text x="60" y="377" class="muted">(both versions)</text>
+  <rect x="160" y="335" width="640" height="60" rx="6" fill="#f3f4f6" stroke="#6b7280" stroke-width="1"/>
+  <text x="180" y="358" class="label">V1: xmin=100, xmax=120  (dead after t=120, still readable by snapshots &lt; 120)</text>
+  <text x="180" y="380" class="label">V2: xmin=120, xmax=0    (live, visible to snapshots ≥ 120)</text>
+
+  <!-- Horizon line -->
+  <line x1="320" y1="335" x2="320" y2="395" class="vis-line"/>
+  <text x="328" y="425" class="commit">visibility boundary at t=120</text>
+
+  <text x="500" y="455" text-anchor="middle" class="muted">A and B run at the same wall-clock moment but see different rows. Neither blocks W. W did not block them.</text>
+</svg>

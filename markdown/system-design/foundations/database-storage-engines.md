@@ -716,6 +716,16 @@ Read amplification = "how many places did we check?" Bloom filters keep it close
 
 The hardest moment in storage-engine design isn't `INSERT` — it's `UPDATE` while another transaction is reading the same row. Two solutions dominate.
 
+### 14.0 Heap and MVCC are orthogonal
+
+Before the mechanics, a framing that gets conflated all the time. **Heap** describes a physical table layout: an unsorted array of pages, with separate index B+ trees pointing at tuples via `(page, slot)`. **MVCC** describes a concurrency model: keep multiple versions of each row so readers and writers do not block each other. These are independent choices.
+
+![Heap vs MVCC live on different axes](./assets/mvcc-deep-dive/01-orthogonal-axes.svg)
+
+PostgreSQL is both: heap-organized tables *and* MVCC visibility, with `xmin`/`xmax` stored inside each tuple in the heap. InnoDB is clustered (PK B+ tree as table) *and* MVCC, with old images in a separate undo log. Oracle is heap + MVCC via UNDO tablespace. RocksDB has no heap at all and gets MVCC from its built-in sequence numbers. Saying "PostgreSQL is a heap engine and an MVCC engine" is naming two facts on two axes, not one fact twice.
+
+The next two subsections cover the two dominant MVCC implementations: PG-style in-heap versioning and InnoDB-style undo logs. For the full picture (visibility predicate, LSM-MVCC, HLC-MVCC, the cost model, how indexes interact), see the [MVCC deep dive](./mvcc-deep-dive.md).
+
 ### 14.1 PostgreSQL MVCC — write a new tuple version
 
 PostgreSQL never overwrites a tuple. Each row has hidden columns:

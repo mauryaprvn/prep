@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 540" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .label { fill: #111827; font-weight: 600; }
+    .row   { fill: #f9fafb; stroke: #6b7280; stroke-width: 1; }
+    .head  { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1; }
+    .pg    { fill: #d1fae5; stroke: #047857; stroke-width: 1.2; }
+    .innodb{ fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.2; }
+    .ora   { fill: #ede9fe; stroke: #6d28d9; stroke-width: 1.2; }
+    .mssql { fill: #fef3c7; stroke: #b45309; stroke-width: 1.2; }
+    .lsm   { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.2; }
+    .crdb  { fill: #ccfbf1; stroke: #0f766e; stroke-width: 1.2; }
+  </style>
+
+  <text x="500" y="28" text-anchor="middle" class="title">How each engine realizes MVCC</text>
+  <text x="500" y="48" text-anchor="middle" class="muted">layout × version storage × cleanup × reader path</text>
+
+  <!-- Headers -->
+  <rect x="40"  y="70" width="160" height="44" rx="4" class="head"/>
+  <text x="120" y="98" text-anchor="middle" class="label">Engine</text>
+  <rect x="200" y="70" width="160" height="44" rx="4" class="head"/>
+  <text x="280" y="98" text-anchor="middle" class="label">Physical layout</text>
+  <rect x="360" y="70" width="200" height="44" rx="4" class="head"/>
+  <text x="460" y="98" text-anchor="middle" class="label">Where old versions live</text>
+  <rect x="560" y="70" width="200" height="44" rx="4" class="head"/>
+  <text x="660" y="98" text-anchor="middle" class="label">Cleanup mechanism</text>
+  <rect x="760" y="70" width="200" height="44" rx="4" class="head"/>
+  <text x="860" y="98" text-anchor="middle" class="label">Reader path</text>
+
+  <!-- PostgreSQL -->
+  <rect x="40"  y="120" width="160" height="56" rx="4" class="pg"/>
+  <text x="120" y="146" text-anchor="middle" class="label">PostgreSQL</text>
+  <text x="120" y="164" text-anchor="middle" class="muted">heap + B+ tree indexes</text>
+  <rect x="200" y="120" width="160" height="56" rx="4" class="row"/>
+  <text x="280" y="146" text-anchor="middle" class="muted">heap (slotted pages)</text>
+  <text x="280" y="164" text-anchor="middle" class="muted">xmin/xmax in header</text>
+  <rect x="360" y="120" width="200" height="56" rx="4" class="row"/>
+  <text x="460" y="146" text-anchor="middle" class="muted">in the heap itself,</text>
+  <text x="460" y="164" text-anchor="middle" class="muted">alongside live tuples</text>
+  <rect x="560" y="120" width="200" height="56" rx="4" class="row"/>
+  <text x="660" y="146" text-anchor="middle" class="muted">VACUUM (autovacuum)</text>
+  <text x="660" y="164" text-anchor="middle" class="muted">+ visibility map</text>
+  <rect x="760" y="120" width="200" height="56" rx="4" class="row"/>
+  <text x="860" y="146" text-anchor="middle" class="muted">walk t_ctid forward,</text>
+  <text x="860" y="164" text-anchor="middle" class="muted">check xmin/xmax</text>
+
+  <!-- InnoDB / MySQL -->
+  <rect x="40"  y="180" width="160" height="56" rx="4" class="innodb"/>
+  <text x="120" y="206" text-anchor="middle" class="label">InnoDB (MySQL)</text>
+  <text x="120" y="224" text-anchor="middle" class="muted">clustered (PK B+ tree)</text>
+  <rect x="200" y="180" width="160" height="56" rx="4" class="row"/>
+  <text x="280" y="206" text-anchor="middle" class="muted">in place in PK leaf</text>
+  <text x="280" y="224" text-anchor="middle" class="muted">DB_TRX_ID, DB_ROLL_PTR</text>
+  <rect x="360" y="180" width="200" height="56" rx="4" class="row"/>
+  <text x="460" y="206" text-anchor="middle" class="muted">undo segments</text>
+  <text x="460" y="224" text-anchor="middle" class="muted">(separate from data)</text>
+  <rect x="560" y="180" width="200" height="56" rx="4" class="row"/>
+  <text x="660" y="206" text-anchor="middle" class="muted">purge thread truncates</text>
+  <text x="660" y="224" text-anchor="middle" class="muted">undo when no reader needs</text>
+  <rect x="760" y="180" width="200" height="56" rx="4" class="row"/>
+  <text x="860" y="206" text-anchor="middle" class="muted">roll back through</text>
+  <text x="860" y="224" text-anchor="middle" class="muted">undo chain to old image</text>
+
+  <!-- Oracle -->
+  <rect x="40"  y="240" width="160" height="56" rx="4" class="ora"/>
+  <text x="120" y="266" text-anchor="middle" class="label">Oracle</text>
+  <text x="120" y="284" text-anchor="middle" class="muted">heap (data blocks)</text>
+  <rect x="200" y="240" width="160" height="56" rx="4" class="row"/>
+  <text x="280" y="266" text-anchor="middle" class="muted">in place in block</text>
+  <text x="280" y="284" text-anchor="middle" class="muted">ITL slot per modifying tx</text>
+  <rect x="360" y="240" width="200" height="56" rx="4" class="row"/>
+  <text x="460" y="266" text-anchor="middle" class="muted">UNDO tablespace</text>
+  <text x="460" y="284" text-anchor="middle" class="muted">("rollback segments")</text>
+  <rect x="560" y="240" width="200" height="56" rx="4" class="row"/>
+  <text x="660" y="266" text-anchor="middle" class="muted">automatic undo retention</text>
+  <text x="660" y="284" text-anchor="middle" class="muted">("ORA-01555 snapshot too old")</text>
+  <rect x="760" y="240" width="200" height="56" rx="4" class="row"/>
+  <text x="860" y="266" text-anchor="middle" class="muted">reconstruct CR block</text>
+  <text x="860" y="284" text-anchor="middle" class="muted">from undo records</text>
+
+  <!-- SQL Server -->
+  <rect x="40"  y="300" width="160" height="56" rx="4" class="mssql"/>
+  <text x="120" y="326" text-anchor="middle" class="label">SQL Server</text>
+  <text x="120" y="344" text-anchor="middle" class="muted">clustered or heap</text>
+  <rect x="200" y="300" width="160" height="56" rx="4" class="row"/>
+  <text x="280" y="326" text-anchor="middle" class="muted">in place</text>
+  <text x="280" y="344" text-anchor="middle" class="muted">14-byte version tag</text>
+  <rect x="360" y="300" width="200" height="56" rx="4" class="row"/>
+  <text x="460" y="326" text-anchor="middle" class="muted">tempdb version store</text>
+  <text x="460" y="344" text-anchor="middle" class="muted">(only when RCSI/SI on)</text>
+  <rect x="560" y="300" width="200" height="56" rx="4" class="row"/>
+  <text x="660" y="326" text-anchor="middle" class="muted">version cleanup task</text>
+  <text x="660" y="344" text-anchor="middle" class="muted">drops old versions</text>
+  <rect x="760" y="300" width="200" height="56" rx="4" class="row"/>
+  <text x="860" y="326" text-anchor="middle" class="muted">follow version pointer</text>
+  <text x="860" y="344" text-anchor="middle" class="muted">into tempdb chain</text>
+
+  <!-- RocksDB / Cassandra -->
+  <rect x="40"  y="360" width="160" height="56" rx="4" class="lsm"/>
+  <text x="120" y="386" text-anchor="middle" class="label">RocksDB / Cassandra</text>
+  <text x="120" y="404" text-anchor="middle" class="muted">LSM (SSTables)</text>
+  <rect x="200" y="360" width="160" height="56" rx="4" class="row"/>
+  <text x="280" y="386" text-anchor="middle" class="muted">no heap, no overwrite</text>
+  <text x="280" y="404" text-anchor="middle" class="muted">key + sequence number</text>
+  <rect x="360" y="360" width="200" height="56" rx="4" class="row"/>
+  <text x="460" y="386" text-anchor="middle" class="muted">scattered across SSTables</text>
+  <text x="460" y="404" text-anchor="middle" class="muted">tombstones for deletes</text>
+  <rect x="560" y="360" width="200" height="56" rx="4" class="row"/>
+  <text x="660" y="386" text-anchor="middle" class="muted">compaction drops</text>
+  <text x="660" y="404" text-anchor="middle" class="muted">superseded versions</text>
+  <rect x="760" y="360" width="200" height="56" rx="4" class="row"/>
+  <text x="860" y="386" text-anchor="middle" class="muted">merge-on-read: pick</text>
+  <text x="860" y="404" text-anchor="middle" class="muted">largest seq ≤ snapshot</text>
+
+  <!-- Cockroach / Spanner -->
+  <rect x="40"  y="420" width="160" height="56" rx="4" class="crdb"/>
+  <text x="120" y="446" text-anchor="middle" class="label">CockroachDB / Spanner</text>
+  <text x="120" y="464" text-anchor="middle" class="muted">LSM (RocksDB/Pebble)</text>
+  <rect x="200" y="420" width="160" height="56" rx="4" class="row"/>
+  <text x="280" y="446" text-anchor="middle" class="muted">KV with HLC timestamp</text>
+  <text x="280" y="464" text-anchor="middle" class="muted">write intents for in-flight</text>
+  <rect x="360" y="420" width="200" height="56" rx="4" class="row"/>
+  <text x="460" y="446" text-anchor="middle" class="muted">in the same store,</text>
+  <text x="460" y="464" text-anchor="middle" class="muted">keyed by (key, hlc)</text>
+  <rect x="560" y="420" width="200" height="56" rx="4" class="row"/>
+  <text x="660" y="446" text-anchor="middle" class="muted">GC by ttl (default 24h)</text>
+  <text x="660" y="464" text-anchor="middle" class="muted">compaction reclaims</text>
+  <rect x="760" y="420" width="200" height="56" rx="4" class="row"/>
+  <text x="860" y="446" text-anchor="middle" class="muted">scan keyspace,</text>
+  <text x="860" y="464" text-anchor="middle" class="muted">largest hlc ≤ snapshot</text>
+
+  <text x="500" y="510" text-anchor="middle" class="muted">Different physical layouts. The same visibility predicate. The cost shows up in different places (VACUUM, undo, compaction).</text>
+</svg>

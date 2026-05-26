@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .axis  { font-size: 13px; font-weight: 700; fill: #1f2937; }
+    .cell  { fill: #f9fafb; stroke: #6b7280; stroke-width: 1.2; }
+    .cellHl{ fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.5; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .label { fill: #111827; font-weight: 600; }
+    .green { fill: #047857; font-weight: 700; }
+    .red   { fill: #b91c1c; font-weight: 700; }
+    .arrow { stroke: #1f2937; stroke-width: 1.5; fill: none; marker-end: url(#a); }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f2937"/>
+    </marker>
+  </defs>
+
+  <text x="500" y="28" text-anchor="middle" class="title">Heap vs MVCC are orthogonal axes</text>
+  <text x="500" y="48" text-anchor="middle" class="muted">heap = physical table layout · MVCC = transaction visibility · pick one of each</text>
+
+  <!-- Axes labels -->
+  <text x="500" y="82" text-anchor="middle" class="axis">Physical layout (heap vs clustered)</text>
+  <text x="40"  y="300" class="axis" transform="rotate(-90 40 300)" text-anchor="middle">Concurrency model (visibility)</text>
+
+  <!-- Column headers -->
+  <text x="290" y="108" text-anchor="middle" class="label">Heap (unsorted pages, separate indexes)</text>
+  <text x="730" y="108" text-anchor="middle" class="label">Clustered (table is the PK B+ tree)</text>
+
+  <!-- Row headers -->
+  <text x="90"  y="200" text-anchor="middle" class="label" transform="rotate(-90 90 200)">In-place + undo</text>
+  <text x="90"  y="330" text-anchor="middle" class="label" transform="rotate(-90 90 330)">New version in heap</text>
+  <text x="90"  y="460" text-anchor="middle" class="label" transform="rotate(-90 90 460)">Sequence-numbered (LSM)</text>
+
+  <!-- Grid: 2 cols x 3 rows -->
+  <!-- Row 1: in-place + undo -->
+  <rect x="130" y="130" width="320" height="140" rx="6" class="cell"/>
+  <text x="290" y="155" text-anchor="middle" class="label">Heap + Undo-MVCC</text>
+  <text x="290" y="180" text-anchor="middle" class="muted">Oracle (data blocks + UNDO segments)</text>
+  <text x="290" y="200" text-anchor="middle" class="muted">SQL Server (heap option + tempdb version store)</text>
+  <text x="290" y="225" text-anchor="middle" class="muted">readers walk undo backward to old image</text>
+  <text x="290" y="248" text-anchor="middle" class="muted">writers update in place</text>
+
+  <rect x="470" y="130" width="320" height="140" rx="6" class="cellHl"/>
+  <text x="630" y="155" text-anchor="middle" class="label">Clustered + Undo-MVCC</text>
+  <text x="630" y="180" text-anchor="middle" class="muted">InnoDB / MySQL (PK B+ tree + UNDO)</text>
+  <text x="630" y="200" text-anchor="middle" class="muted">SQL Server clustered tables</text>
+  <text x="630" y="225" text-anchor="middle" class="muted">in-place update of PK leaf,</text>
+  <text x="630" y="248" text-anchor="middle" class="muted">old image written to undo log</text>
+
+  <!-- Row 2: new version in heap (PG-style) -->
+  <rect x="130" y="280" width="320" height="120" rx="6" class="cellHl"/>
+  <text x="290" y="305" text-anchor="middle" class="label">Heap + PG-MVCC</text>
+  <text x="290" y="328" text-anchor="middle" class="muted">PostgreSQL (xmin / xmax in tuple header)</text>
+  <text x="290" y="350" text-anchor="middle" class="muted">every UPDATE writes a new tuple version</text>
+  <text x="290" y="372" text-anchor="middle" class="muted">VACUUM reclaims dead versions</text>
+
+  <rect x="470" y="280" width="320" height="120" rx="6" class="cell"/>
+  <text x="630" y="305" text-anchor="middle" class="label">Clustered + PG-style (rare)</text>
+  <text x="630" y="328" text-anchor="middle" class="muted">no major engine ships this combo by default</text>
+  <text x="630" y="350" text-anchor="middle" class="muted">version-per-update over a clustered table</text>
+  <text x="630" y="372" text-anchor="middle" class="muted">would mean PK B+ tree churn on every write</text>
+
+  <!-- Row 3: LSM seq -->
+  <rect x="130" y="410" width="320" height="120" rx="6" class="cell"/>
+  <text x="290" y="435" text-anchor="middle" class="label">Heap n/a (LSM)</text>
+  <text x="290" y="458" text-anchor="middle" class="muted">LSMs have no heap; SSTables are the table</text>
+  <text x="290" y="480" text-anchor="middle" class="muted">"heap" is a row-store-only concept</text>
+
+  <rect x="470" y="410" width="320" height="120" rx="6" class="cellHl"/>
+  <text x="630" y="435" text-anchor="middle" class="label">LSM + seq-MVCC</text>
+  <text x="630" y="458" text-anchor="middle" class="muted">RocksDB, Cassandra, ScyllaDB, CockroachDB</text>
+  <text x="630" y="480" text-anchor="middle" class="muted">each write carries a sequence number</text>
+  <text x="630" y="502" text-anchor="middle" class="muted">readers pick the largest seq ≤ snapshot</text>
+
+  <text x="500" y="552" text-anchor="middle" class="muted">PostgreSQL is heap + PG-MVCC. InnoDB is clustered + Undo-MVCC. RocksDB is LSM + seq-MVCC.</text>
+</svg>

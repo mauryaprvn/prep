@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 540" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .label { fill: #111827; font-weight: 600; }
+    .idx   { fill: #e0e7ff; stroke: #4f46e5; stroke-width: 1.5; }
+    .heap-live { fill: #d1fae5; stroke: #047857; stroke-width: 1.5; }
+    .heap-dead { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.5; stroke-dasharray: 3 2; }
+    .arrow { stroke: #6b7280; stroke-width: 1.5; fill: none; marker-end: url(#a); }
+    .reject { stroke: #b91c1c; stroke-width: 2; fill: none; marker-end: url(#r); stroke-dasharray: 4 3; }
+    .accept { stroke: #047857; stroke-width: 2; fill: none; marker-end: url(#g); }
+    .green { fill: #047857; font-weight: 700; }
+    .red   { fill: #b91c1c; font-weight: 700; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#047857"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/></marker>
+  </defs>
+
+  <text x="500" y="28" text-anchor="middle" class="title">Indexes find candidates · tuple headers decide visibility</text>
+  <text x="500" y="48" text-anchor="middle" class="muted">an index entry says "row id=42 may live here"; the header says "is this version yours?"</text>
+
+  <!-- Reader snapshot panel -->
+  <rect x="40" y="80" width="200" height="80" rx="6" fill="#f3f4f6" stroke="#6b7280" stroke-width="1"/>
+  <text x="140" y="105" text-anchor="middle" class="label">Reader B</text>
+  <text x="140" y="125" text-anchor="middle" class="muted">snapshot = t=130</text>
+  <text x="140" y="143" text-anchor="middle" class="muted">SELECT email WHERE id=42</text>
+
+  <!-- Index -->
+  <rect x="40" y="220" width="200" height="160" rx="6" class="idx"/>
+  <text x="140" y="245" text-anchor="middle" class="label">Index on (id)</text>
+  <text x="140" y="270" text-anchor="middle" class="muted">leaf entry: id=42</text>
+  <text x="140" y="290" text-anchor="middle" class="muted">→ TID (12, 3)</text>
+  <text x="140" y="320" text-anchor="middle" class="muted">leaf entry: id=42</text>
+  <text x="140" y="340" text-anchor="middle" class="muted">→ TID (12, 7)</text>
+  <text x="140" y="362" text-anchor="middle" class="muted">leaf entry: id=42</text>
+
+  <text x="140" y="400" text-anchor="middle" class="muted">3 candidates, no visibility info</text>
+
+  <!-- Heap pages with versions -->
+  <rect x="380" y="80" width="540" height="380" rx="6" fill="#f9fafb" stroke="#6b7280" stroke-width="1"/>
+  <text x="650" y="100" text-anchor="middle" class="label">Heap page (12)</text>
+
+  <!-- V1 -->
+  <rect x="410" y="120" width="480" height="70" rx="6" class="heap-dead"/>
+  <text x="430" y="142" class="label">slot 3 → V1</text>
+  <text x="430" y="162" class="muted">xmin=100, xmax=120, email='a@x.com'</text>
+  <text x="430" y="180" class="red">xmax=120 ≤ 130 → committed-deleted before snapshot → SKIP</text>
+
+  <!-- V2 -->
+  <rect x="410" y="200" width="480" height="70" rx="6" class="heap-dead"/>
+  <text x="430" y="222" class="label">slot 7 → V2</text>
+  <text x="430" y="242" class="muted">xmin=120, xmax=140, email='b@x.com'</text>
+  <text x="430" y="260" class="green">xmin=120 ≤ 130 &lt; xmax=140 → VISIBLE → return this</text>
+
+  <!-- V3 -->
+  <rect x="410" y="280" width="480" height="70" rx="6" class="heap-live"/>
+  <text x="430" y="302" class="label">slot 11 → V3</text>
+  <text x="430" y="322" class="muted">xmin=140, xmax=0, email='c@x.com'</text>
+  <text x="430" y="340" class="red">xmin=140 &gt; 130 → created after snapshot → SKIP</text>
+
+  <!-- Arrows from index to heap candidates -->
+  <path d="M240,290 L410,155" class="reject"/>
+  <path d="M240,330 L410,235" class="accept"/>
+  <path d="M240,360 L410,315" class="reject"/>
+
+  <text x="650" y="400" text-anchor="middle" class="muted">Same index, same lookup. Visibility is decided per tuple, in the header, on the heap page.</text>
+  <text x="650" y="425" text-anchor="middle" class="label">Index covering helps: returned column values can live in the leaf.</text>
+  <text x="650" y="448" text-anchor="middle" class="muted">But the leaf does not carry xmin/xmax for every version — the header still has the final say.</text>
+</svg>
