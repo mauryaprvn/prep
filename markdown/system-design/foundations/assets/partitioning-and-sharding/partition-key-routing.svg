@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+  <title id="title">A partition key is routed through a hash function and a cluster map to a shard</title>
+  <desc id="desc">A client request carries a key. The routing function hashes the key to a slot, the cluster map translates the slot to a node, and the request is sent to that node. Stale cluster maps lead to misrouted writes and MOVED redirects.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
+    .title { font-size: 26px; font-weight: 800; }
+    .sub { font-size: 17px; fill: #475569; }
+    .head { font-size: 19px; font-weight: 800; }
+    .label { font-size: 16px; font-weight: 800; }
+    .small { font-size: 14px; fill: #475569; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+    .client { fill: #eff6ff; stroke: #2563eb; stroke-width: 2.5; }
+    .router { fill: #fef3c7; stroke: #d97706; stroke-width: 2.5; }
+    .map { fill: #ecfdf5; stroke: #059669; stroke-width: 2.5; }
+    .shard { fill: #ffffff; stroke: #94a3b8; stroke-width: 2; }
+    .hit { fill: #fef3c7; stroke: #d97706; stroke-width: 3; }
+    .note { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
+    .arrow { stroke: #334155; stroke-width: 2.2; fill: none; marker-end: url(#arrow); }
+    .pickarr { stroke: #d97706; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+  </style>
+
+  <rect width="1200" height="700" fill="#ffffff"/>
+  <text x="600" y="40" text-anchor="middle" class="title">Key → routing function → cluster map → shard</text>
+  <text x="600" y="68" text-anchor="middle" class="sub">Every distributed store has this shape. Only the names change.</text>
+
+  <rect x="60" y="120" width="220" height="100" rx="10" class="client"/>
+  <text x="170" y="152" text-anchor="middle" class="head">client request</text>
+  <text x="170" y="184" text-anchor="middle" class="mono">GET orders WHERE</text>
+  <text x="170" y="204" text-anchor="middle" class="mono">customer_id = 42</text>
+
+  <rect x="340" y="120" width="260" height="100" rx="10" class="router"/>
+  <text x="470" y="152" text-anchor="middle" class="head">routing function</text>
+  <text x="470" y="180" text-anchor="middle" class="mono">CRC16(42) mod 16384</text>
+  <text x="470" y="202" text-anchor="middle" class="mono">= slot 9217</text>
+
+  <rect x="660" y="120" width="260" height="100" rx="10" class="map"/>
+  <text x="790" y="152" text-anchor="middle" class="head">cluster map</text>
+  <text x="790" y="180" text-anchor="middle" class="mono">slot 9217</text>
+  <text x="790" y="202" text-anchor="middle" class="mono">owned by shard 2</text>
+
+  <rect x="980" y="120" width="160" height="100" rx="10" class="hit"/>
+  <text x="1060" y="152" text-anchor="middle" class="head">shard 2</text>
+  <text x="1060" y="184" text-anchor="middle" class="mono">primary</text>
+  <text x="1060" y="204" text-anchor="middle" class="small">node 192.0.2.7</text>
+
+  <path class="arrow" d="M280 170 L340 170"/>
+  <path class="arrow" d="M600 170 L660 170"/>
+  <path class="pickarr" d="M920 170 L980 170"/>
+
+  <rect x="60" y="280" width="1080" height="200" rx="12" class="map"/>
+  <text x="600" y="312" text-anchor="middle" class="head">The cluster map is the heart of routing</text>
+  <text x="600" y="336" text-anchor="middle" class="small">Every routing strategy is some version of this table.</text>
+
+  <g>
+    <rect x="120" y="360" width="190" height="90" rx="8" class="shard"/>
+    <text x="215" y="386" text-anchor="middle" class="label">slots 0 - 4096</text>
+    <text x="215" y="412" text-anchor="middle" class="mono">→ shard 0</text>
+    <text x="215" y="436" text-anchor="middle" class="small">node 192.0.2.1</text>
+
+    <rect x="340" y="360" width="190" height="90" rx="8" class="shard"/>
+    <text x="435" y="386" text-anchor="middle" class="label">slots 4097 - 8192</text>
+    <text x="435" y="412" text-anchor="middle" class="mono">→ shard 1</text>
+    <text x="435" y="436" text-anchor="middle" class="small">node 192.0.2.4</text>
+
+    <rect x="560" y="360" width="190" height="90" rx="8" class="hit"/>
+    <text x="655" y="386" text-anchor="middle" class="label">slots 8193 - 12288</text>
+    <text x="655" y="412" text-anchor="middle" class="mono">→ shard 2  ← 9217</text>
+    <text x="655" y="436" text-anchor="middle" class="small">node 192.0.2.7</text>
+
+    <rect x="780" y="360" width="220" height="90" rx="8" class="shard"/>
+    <text x="890" y="386" text-anchor="middle" class="label">slots 12289 - 16383</text>
+    <text x="890" y="412" text-anchor="middle" class="mono">→ shard 3</text>
+    <text x="890" y="436" text-anchor="middle" class="small">node 192.0.2.10</text>
+  </g>
+
+  <rect x="60" y="510" width="525" height="160" rx="10" class="note"/>
+  <text x="322" y="538" text-anchor="middle" class="label">Where the router lives</text>
+  <text x="322" y="562" text-anchor="middle" class="small">Client-side (Cassandra driver, cluster-aware Redis client)</text>
+  <text x="322" y="582" text-anchor="middle" class="small">Proxy (Vitess vtgate, ProxySQL, Twemproxy)</text>
+  <text x="322" y="602" text-anchor="middle" class="small">Coordinator (any node accepts and forwards)</text>
+  <text x="322" y="630" text-anchor="middle" class="small">All three deliver the same end state: key → owner shard</text>
+  <text x="322" y="652" text-anchor="middle" class="small">Tradeoff is hops, complexity, where the cluster map lives</text>
+
+  <rect x="615" y="510" width="525" height="160" rx="10" class="note"/>
+  <text x="877" y="538" text-anchor="middle" class="label">Why staleness matters</text>
+  <text x="877" y="562" text-anchor="middle" class="small">During rebalance (§8) or failover, the slot → node mapping changes</text>
+  <text x="877" y="582" text-anchor="middle" class="small">A client routing with the OLD map sends to a former owner</text>
+  <text x="877" y="602" text-anchor="middle" class="small">Old owner replies with MOVED / NOT_OWNER / redirect</text>
+  <text x="877" y="630" text-anchor="middle" class="small">Client updates its map and retries — one extra hop, no data loss</text>
+  <text x="877" y="652" text-anchor="middle" class="small">Half of all "weird routing" incidents are stale-map incidents</text>
+</svg>

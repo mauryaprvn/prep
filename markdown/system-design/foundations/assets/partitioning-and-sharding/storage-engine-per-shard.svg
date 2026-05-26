@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-labelledby="title desc">
+  <title id="title">Sharding replicates the storage-engine picture per shard; there is no cluster-wide heap or B+ tree</title>
+  <desc id="desc">Before sharding a table is one heap file and one B+ tree on a single node. After sharding the picture replicates per shard: each shard has its own heap pages, its own slot arrays, its own primary B+ tree, its own secondary B+ trees, its own WAL, and its own buffer pool. There is no cluster-wide structure connecting them; TIDs are local to a shard.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
+    .title { font-size: 26px; font-weight: 800; }
+    .sub { font-size: 17px; fill: #475569; }
+    .head { font-size: 19px; font-weight: 800; }
+    .label { font-size: 15px; font-weight: 800; }
+    .small { font-size: 13px; fill: #475569; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .single { fill: #eff6ff; stroke: #2563eb; stroke-width: 2.5; }
+    .sharded { fill: #ecfdf5; stroke: #059669; stroke-width: 2.5; }
+    .shard { fill: #ffffff; stroke: #059669; stroke-width: 2; }
+    .heap { fill: #fef3c7; stroke: #d97706; stroke-width: 1.5; }
+    .page { fill: #ffffff; stroke: #b45309; stroke-width: 1; }
+    .btree { fill: #ddd6fe; stroke: #6d28d9; stroke-width: 1.5; }
+    .arrow { stroke: #334155; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    .ptr { stroke: #6d28d9; stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+    .note { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
+    .gap { stroke: #dc2626; stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
+  </style>
+
+  <rect width="1200" height="800" fill="#ffffff"/>
+  <text x="600" y="40" text-anchor="middle" class="title">One storage engine → N storage engines</text>
+  <text x="600" y="68" text-anchor="middle" class="sub">No cluster-wide heap, no cluster-wide B+ tree, no cross-shard TID</text>
+
+  <rect x="40" y="100" width="380" height="660" rx="12" class="single"/>
+  <text x="230" y="130" text-anchor="middle" class="head">Before sharding — one node</text>
+  <text x="230" y="154" text-anchor="middle" class="small">orders: 50M rows · 15GB heap · single physical address space</text>
+
+  <rect x="70" y="190" width="320" height="220" rx="8" class="heap"/>
+  <text x="230" y="216" text-anchor="middle" class="label">heap file (one)</text>
+  <g>
+    <rect x="90" y="240" width="280" height="38" rx="4" class="page"/>
+    <text x="100" y="263" class="mono">page 0  · slots: cust=88, 401, 9912, ...</text>
+    <rect x="90" y="284" width="280" height="38" rx="4" class="page"/>
+    <text x="100" y="307" class="mono">page 1  · slots: cust=44, 1203, 8881, ...</text>
+    <rect x="90" y="328" width="280" height="38" rx="4" class="page"/>
+    <text x="100" y="351" class="mono">page 2  · slots: cust=12, 909, 7402, ...</text>
+    <rect x="90" y="372" width="280" height="20" rx="4" class="page"/>
+    <text x="230" y="386" text-anchor="middle" class="mono">... up to page 1,950,000 ...</text>
+  </g>
+
+  <rect x="70" y="430" width="155" height="100" rx="8" class="btree"/>
+  <text x="147" y="456" text-anchor="middle" class="label">PK B+ tree</text>
+  <text x="147" y="478" text-anchor="middle" class="mono">order_id → TID</text>
+  <text x="147" y="500" text-anchor="middle" class="small">~4 levels deep</text>
+  <text x="147" y="518" text-anchor="middle" class="small">50M leaf entries</text>
+
+  <rect x="235" y="430" width="155" height="100" rx="8" class="btree"/>
+  <text x="312" y="456" text-anchor="middle" class="label">idx_customer</text>
+  <text x="312" y="478" text-anchor="middle" class="mono">cust_id → TID</text>
+  <text x="312" y="500" text-anchor="middle" class="small">~4 levels deep</text>
+  <text x="312" y="518" text-anchor="middle" class="small">all 50M entries</text>
+
+  <path class="ptr" d="M147 430 L147 410 L210 390"/>
+  <path class="ptr" d="M312 430 L312 410 L250 390"/>
+
+  <rect x="70" y="550" width="320" height="190" rx="8" class="note"/>
+  <text x="230" y="578" text-anchor="middle" class="label">Single physical address space</text>
+  <text x="230" y="602" text-anchor="middle" class="small">one WAL stream</text>
+  <text x="230" y="622" text-anchor="middle" class="small">one buffer pool</text>
+  <text x="230" y="642" text-anchor="middle" class="small">one autovacuum process</text>
+  <text x="230" y="662" text-anchor="middle" class="small">one MVCC, one xmin/xmax</text>
+  <text x="230" y="690" text-anchor="middle" class="small">TID = (page, slot)</text>
+  <text x="230" y="710" text-anchor="middle" class="small">stable cluster-wide row identity</text>
+
+  <rect x="450" y="100" width="710" height="660" rx="12" class="sharded"/>
+  <text x="805" y="130" text-anchor="middle" class="head">After sharding — N storage engines</text>
+  <text x="805" y="154" text-anchor="middle" class="small">orders sharded by hash(customer_id) % 16 · each shard ~3M rows · ~1 GB heap</text>
+
+  <g>
+    <rect x="480" y="190" width="320" height="240" rx="8" class="shard"/>
+    <text x="640" y="216" text-anchor="middle" class="label">shard 0 (node 1)</text>
+
+    <rect x="500" y="232" width="280" height="86" rx="6" class="heap"/>
+    <text x="640" y="252" text-anchor="middle" class="small">heap file (shard 0)</text>
+    <rect x="510" y="262" width="260" height="20" rx="3" class="page"/>
+    <text x="520" y="277" class="mono">page 0 · cust=88, 401</text>
+    <rect x="510" y="286" width="260" height="20" rx="3" class="page"/>
+    <text x="520" y="301" class="mono">page 1 · cust=9912, ...</text>
+
+    <rect x="500" y="328" width="135" height="86" rx="6" class="btree"/>
+    <text x="567" y="350" text-anchor="middle" class="label">PK B+ tree</text>
+    <text x="567" y="370" text-anchor="middle" class="mono">~3M leaves</text>
+    <text x="567" y="388" text-anchor="middle" class="small">~3 levels deep</text>
+
+    <rect x="645" y="328" width="135" height="86" rx="6" class="btree"/>
+    <text x="712" y="350" text-anchor="middle" class="label">idx_customer</text>
+    <text x="712" y="370" text-anchor="middle" class="mono">~3M entries</text>
+    <text x="712" y="388" text-anchor="middle" class="small">covers shard 0 ONLY</text>
+  </g>
+
+  <g>
+    <rect x="820" y="190" width="320" height="240" rx="8" class="shard"/>
+    <text x="980" y="216" text-anchor="middle" class="label">shard 1 (node 2)</text>
+
+    <rect x="840" y="232" width="280" height="86" rx="6" class="heap"/>
+    <text x="980" y="252" text-anchor="middle" class="small">heap file (shard 1)</text>
+    <rect x="850" y="262" width="260" height="20" rx="3" class="page"/>
+    <text x="860" y="277" class="mono">page 0 · cust=44, 1203</text>
+    <rect x="850" y="286" width="260" height="20" rx="3" class="page"/>
+    <text x="860" y="301" class="mono">page 1 · cust=8881, ...</text>
+
+    <rect x="840" y="328" width="135" height="86" rx="6" class="btree"/>
+    <text x="907" y="350" text-anchor="middle" class="label">PK B+ tree</text>
+    <text x="907" y="370" text-anchor="middle" class="mono">~3M leaves</text>
+    <text x="907" y="388" text-anchor="middle" class="small">~3 levels deep</text>
+
+    <rect x="985" y="328" width="135" height="86" rx="6" class="btree"/>
+    <text x="1052" y="350" text-anchor="middle" class="label">idx_customer</text>
+    <text x="1052" y="370" text-anchor="middle" class="mono">~3M entries</text>
+    <text x="1052" y="388" text-anchor="middle" class="small">covers shard 1 ONLY</text>
+  </g>
+
+  <text x="640" y="466" text-anchor="middle" class="small">+ own WAL · own buffer pool · own vacuum</text>
+  <text x="980" y="466" text-anchor="middle" class="small">+ own WAL · own buffer pool · own vacuum</text>
+
+  <text x="805" y="500" text-anchor="middle" class="head">... shards 2 through 15 (same shape) ...</text>
+
+  <line class="gap" x1="480" y1="520" x2="1140" y2="520"/>
+  <text x="805" y="538" text-anchor="middle" class="small" style="fill:#dc2626;font-weight:800">NO cross-shard B+ tree · NO cluster-wide heap · NO global TID</text>
+  <line class="gap" x1="480" y1="548" x2="1140" y2="548"/>
+
+  <rect x="480" y="580" width="660" height="160" rx="10" class="note"/>
+  <text x="810" y="608" text-anchor="middle" class="label">Storage-engine consequences</text>
+  <text x="810" y="632" text-anchor="middle" class="small">TID = (page, slot) addresses one shard's row only — no cluster-wide row identity</text>
+  <text x="810" y="652" text-anchor="middle" class="small">Per-shard B+ tree is smaller (one level shorter), but write tax per shard unchanged</text>
+  <text x="810" y="672" text-anchor="middle" class="small">Cross-shard secondary index needs a SEPARATE sharded structure (a GSI is a second sharded table)</text>
+  <text x="810" y="692" text-anchor="middle" class="small">MVCC, vacuum, compaction, autovacuum lag — all per-shard problems</text>
+  <text x="810" y="714" text-anchor="middle" class="small">Cross-shard transactions need a distributed protocol (2PC) on top of per-shard storage</text>
+</svg>
