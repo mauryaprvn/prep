@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 480" font-family="system-ui, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 580" font-family="system-ui, sans-serif" font-size="13">
   <style>
     .title { font-size: 16px; font-weight: 700; fill: #111827; }
     .muted { fill: #6b7280; font-size: 12px; }
@@ -7,54 +7,68 @@
     .writer { fill: #fde68a; stroke: #b45309; stroke-width: 1.5; }
     .blocked{ fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.5; }
     .ok    { fill: #d1fae5; stroke: #047857; stroke-width: 1.5; }
-    .axis  { stroke: #6b7280; stroke-width: 1; }
-    .blockArrow { stroke: #b91c1c; stroke-width: 2; fill: none; marker-end: url(#br); stroke-dasharray: 4 3; }
-    .okArrow    { stroke: #047857; stroke-width: 2; fill: none; marker-end: url(#bg); }
-    .green { fill: #047857; font-weight: 700; }
-    .red   { fill: #b91c1c; font-weight: 700; }
+    .divider { stroke: #6b7280; stroke-width: 1; stroke-dasharray: 4 4; }
+    .green { fill: #047857; font-weight: 700; font-size: 12px; }
+    .red   { fill: #b91c1c; font-weight: 700; font-size: 12px; }
+    .section { font-size: 14px; font-weight: 700; fill: #111827; }
   </style>
-  <defs>
-    <marker id="br" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/></marker>
-    <marker id="bg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#047857"/></marker>
-  </defs>
 
-  <text x="500" y="28" text-anchor="middle" class="title">Why MVCC exists at all: the lock-based alternative</text>
-  <text x="500" y="48" text-anchor="middle" class="muted">single row, one writer, many readers · with locks (top) vs with MVCC (bottom)</text>
+  <text x="550" y="32" text-anchor="middle" class="title">Why MVCC exists at all: the lock-based alternative</text>
+  <text x="550" y="54" text-anchor="middle" class="muted">single row, one writer, many readers · with locks (top) vs with MVCC (bottom)</text>
 
-  <!-- Top: locking -->
-  <text x="40" y="90" class="label">Without MVCC (2PL on the row)</text>
+  <!-- Top half: locking world -->
+  <text x="60" y="100" class="section">Without MVCC (two-phase locking on the row)</text>
 
-  <rect x="40"  y="110" width="120" height="40" rx="6" class="writer"/>
-  <text x="100" y="135" text-anchor="middle" class="label">W: X-lock</text>
-  <rect x="160" y="110" width="200" height="40" rx="6" class="writer"/>
-  <text x="260" y="135" text-anchor="middle" class="muted">writing email...</text>
-  <rect x="360" y="110" width="60" height="40" rx="6" class="writer"/>
-  <text x="390" y="135" text-anchor="middle" class="label">commit</text>
+  <!-- Writer lane -->
+  <text x="60" y="142" class="label">Writer</text>
+  <rect x="160" y="124" width="100" height="34" rx="6" class="writer"/>
+  <text x="210" y="146" text-anchor="middle" class="muted">X-lock</text>
+  <rect x="260" y="124" width="280" height="34" rx="6" class="writer"/>
+  <text x="400" y="146" text-anchor="middle" class="muted">writing email...</text>
+  <rect x="540" y="124" width="80" height="34" rx="6" class="writer"/>
+  <text x="580" y="146" text-anchor="middle" class="muted">commit</text>
 
-  <rect x="180" y="160" width="240" height="40" rx="6" class="blocked"/>
-  <text x="300" y="185" text-anchor="middle" class="red">Reader A waits (S-lock blocked)</text>
+  <!-- Reader A lane -->
+  <text x="60" y="192" class="label">Reader A</text>
+  <rect x="220" y="174" width="380" height="34" rx="6" class="blocked"/>
+  <text x="410" y="196" text-anchor="middle" class="red">waits for X-lock to drop (S-lock blocked)</text>
+  <rect x="600" y="174" width="120" height="34" rx="6" class="ok"/>
+  <text x="660" y="196" text-anchor="middle" class="green">reads V2</text>
 
-  <rect x="240" y="210" width="180" height="40" rx="6" class="blocked"/>
-  <text x="330" y="235" text-anchor="middle" class="red">Reader B waits too</text>
+  <!-- Reader B lane -->
+  <text x="60" y="242" class="label">Reader B</text>
+  <rect x="280" y="224" width="320" height="34" rx="6" class="blocked"/>
+  <text x="440" y="246" text-anchor="middle" class="red">also waits</text>
+  <rect x="600" y="224" width="120" height="34" rx="6" class="ok"/>
+  <text x="660" y="246" text-anchor="middle" class="green">reads V2</text>
 
-  <line x1="40" y1="265" x2="700" y2="265" class="axis"/>
-  <text x="370" y="285" text-anchor="middle" class="muted">tail latency spikes when any writer holds the row. Throughput collapses under hot rows.</text>
+  <text x="550" y="290" text-anchor="middle" class="muted">Throughput on the hot row drops to the speed of the slowest writer. Tail latency spikes.</text>
 
-  <!-- Bottom: MVCC -->
-  <text x="40" y="320" class="label">With MVCC</text>
+  <!-- Divider -->
+  <line x1="60" y1="310" x2="1040" y2="310" class="divider"/>
 
-  <rect x="40"  y="340" width="120" height="40" rx="6" class="writer"/>
-  <text x="100" y="365" text-anchor="middle" class="label">W: write V2</text>
-  <rect x="160" y="340" width="200" height="40" rx="6" class="writer"/>
-  <text x="260" y="365" text-anchor="middle" class="muted">no S-lock blocked</text>
-  <rect x="360" y="340" width="60" height="40" rx="6" class="writer"/>
-  <text x="390" y="365" text-anchor="middle" class="label">commit</text>
+  <!-- Bottom half: MVCC world -->
+  <text x="60" y="346" class="section">With MVCC</text>
 
-  <rect x="180" y="390" width="240" height="40" rx="6" class="ok"/>
-  <text x="300" y="415" text-anchor="middle" class="green">Reader A reads V1 (old snapshot) immediately</text>
+  <!-- Writer lane -->
+  <text x="60" y="388" class="label">Writer</text>
+  <rect x="160" y="370" width="160" height="34" rx="6" class="writer"/>
+  <text x="240" y="392" text-anchor="middle" class="muted">writes V2 (new version)</text>
+  <rect x="320" y="370" width="220" height="34" rx="6" class="writer"/>
+  <text x="430" y="392" text-anchor="middle" class="muted">no readers blocked</text>
+  <rect x="540" y="370" width="80" height="34" rx="6" class="writer"/>
+  <text x="580" y="392" text-anchor="middle" class="muted">commit</text>
 
-  <rect x="430" y="390" width="240" height="40" rx="6" class="ok"/>
-  <text x="550" y="415" text-anchor="middle" class="green">Reader B reads V2 (newer snapshot) immediately</text>
+  <!-- Reader A lane -->
+  <text x="60" y="438" class="label">Reader A</text>
+  <rect x="220" y="420" width="280" height="34" rx="6" class="ok"/>
+  <text x="360" y="442" text-anchor="middle" class="green">reads V1 (old snapshot) immediately</text>
 
-  <text x="500" y="465" text-anchor="middle" class="muted">Cost: more storage and a background cleanup process. Benefit: readers and writers stop fighting.</text>
+  <!-- Reader B lane -->
+  <text x="60" y="488" class="label">Reader B</text>
+  <rect x="600" y="470" width="280" height="34" rx="6" class="ok"/>
+  <text x="740" y="492" text-anchor="middle" class="green">reads V2 (newer snapshot) immediately</text>
+
+  <text x="550" y="540" text-anchor="middle" class="muted">Cost: more storage and a background cleanup process.</text>
+  <text x="550" y="560" text-anchor="middle" class="muted">Benefit: readers and writers stop fighting.</text>
 </svg>
