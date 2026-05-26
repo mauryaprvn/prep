@@ -645,8 +645,6 @@ application-authenticated user/client     (the application said: "this request i
 
 They are stacked, and they fail independently. A perfectly authenticated TLS connection can carry a forged session cookie. A correctly validated API key can arrive over a downgraded transport. Each layer needs its own discipline.
 
-![Layer handoff atlas: TLS-authenticated server vs application-authenticated user/client](assets/public-key-cryptography-rewrite/tls-vs-app-auth-atlas.png)
-
 A useful single sentence to carry into the next several beats — the **Core IAM Sentence**:
 
 > A *principal* presents a *credential*. The system *validates* that credential against a *trust anchor*, translates it into an *authenticated context*, *authorizes* the requested action, records the *decision*, and preserves a path to *rotation and revocation*.

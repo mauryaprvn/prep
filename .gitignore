@@ -1,13 +1,10 @@
 .DS_Store
-.claude/worktrees/
 *.tmp
 *.temp
 *.log
 .texlive-cache/
-.superpowers/
 pdf/**/*.pdf
 cheatsheets/**/*.pdf
 rate-limiter-lld-sample.pdf
 markdown/**/*-preview.html
 markdown/**/assets/*/mermaid/
-.worktrees/
