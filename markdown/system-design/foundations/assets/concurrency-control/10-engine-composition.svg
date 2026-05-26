@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 640" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .label { fill: #111827; font-weight: 600; }
+    .engine { font-size: 15px; font-weight: 700; fill: #111827; }
+    .mvcc  { fill: #d1fae5; stroke: #047857; stroke-width: 1.5; }
+    .lock  { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.5; }
+    .latch { fill: #fde68a; stroke: #b45309; stroke-width: 1.5; }
+    .layer { font-size: 13px; font-weight: 700; fill: #111827; }
+    .panel { fill: #f9fafb; stroke: #6b7280; stroke-width: 1; }
+  </style>
+
+  <text x="650" y="30" text-anchor="middle" class="title">How real engines compose latches, locks, and MVCC</text>
+  <text x="650" y="52" text-anchor="middle" class="muted">three engines, same three layers, different choices at each layer</text>
+
+  <!-- PostgreSQL column -->
+  <rect x="40" y="80" width="395" height="520" rx="10" class="panel"/>
+  <text x="237" y="108" text-anchor="middle" class="engine">PostgreSQL</text>
+  <text x="237" y="128" text-anchor="middle" class="muted">heap-organized, in-process</text>
+
+  <rect x="70" y="160" width="335" height="120" rx="8" class="mvcc"/>
+  <text x="90" y="184" class="layer">MVCC</text>
+  <text x="90" y="208" class="muted">heap tuples with xmin/xmax</text>
+  <text x="90" y="226" class="muted">t_ctid chain for updates</text>
+  <text x="90" y="244" class="muted">visibility map (one bit per page)</text>
+  <text x="90" y="262" class="muted">VACUUM reclaims dead tuples</text>
+
+  <rect x="70" y="300" width="335" height="120" rx="8" class="lock"/>
+  <text x="90" y="324" class="layer">Locks (Strict 2PL)</text>
+  <text x="90" y="348" class="muted">row-level X locks for writes</text>
+  <text x="90" y="366" class="muted">predicate locks for SSI serializable</text>
+  <text x="90" y="384" class="muted">advisory locks for app-level coordination</text>
+  <text x="90" y="402" class="muted">deadlock: cycle detection (1 s default)</text>
+
+  <rect x="70" y="440" width="335" height="120" rx="8" class="latch"/>
+  <text x="90" y="464" class="layer">Latches</text>
+  <text x="90" y="488" class="muted">LWLock (rwlock) on buffer pages</text>
+  <text x="90" y="506" class="muted">spinlock on buffer-pool slot mappings</text>
+  <text x="90" y="524" class="muted">latch coupling on B+ tree descent</text>
+  <text x="90" y="542" class="muted">no deadlock detection (ordered acquire)</text>
+
+  <!-- InnoDB column -->
+  <rect x="455" y="80" width="395" height="520" rx="10" class="panel"/>
+  <text x="652" y="108" text-anchor="middle" class="engine">InnoDB (MySQL)</text>
+  <text x="652" y="128" text-anchor="middle" class="muted">clustered by PK, in-process</text>
+
+  <rect x="485" y="160" width="335" height="120" rx="8" class="mvcc"/>
+  <text x="505" y="184" class="layer">MVCC</text>
+  <text x="505" y="208" class="muted">in-place row + undo log</text>
+  <text x="505" y="226" class="muted">DB_TRX_ID + DB_ROLL_PTR per row</text>
+  <text x="505" y="244" class="muted">purge thread truncates undo</text>
+  <text x="505" y="262" class="muted">read view = snapshot of active txns</text>
+
+  <rect x="485" y="300" width="335" height="120" rx="8" class="lock"/>
+  <text x="505" y="324" class="layer">Locks (Strict 2PL)</text>
+  <text x="505" y="348" class="muted">row locks on PK leaf entries</text>
+  <text x="505" y="366" class="muted">next-key + gap locks for phantoms</text>
+  <text x="505" y="384" class="muted">table-level intention locks (IS, IX)</text>
+  <text x="505" y="402" class="muted">deadlock: detection + 50 s timeout</text>
+
+  <rect x="485" y="440" width="335" height="120" rx="8" class="latch"/>
+  <text x="505" y="464" class="layer">Latches</text>
+  <text x="505" y="488" class="muted">rw_lock_t on pages, segments</text>
+  <text x="505" y="506" class="muted">mutex on buffer pool, lock table</text>
+  <text x="505" y="524" class="muted">adaptive hash index protected by latch</text>
+  <text x="505" y="542" class="muted">PERFORMANCE_SCHEMA exposes wait stats</text>
+
+  <!-- Spanner / CockroachDB column -->
+  <rect x="870" y="80" width="395" height="520" rx="10" class="panel"/>
+  <text x="1067" y="108" text-anchor="middle" class="engine">Spanner / CockroachDB</text>
+  <text x="1067" y="128" text-anchor="middle" class="muted">distributed KV, RocksDB / Pebble underneath</text>
+
+  <rect x="900" y="160" width="335" height="120" rx="8" class="mvcc"/>
+  <text x="920" y="184" class="layer">MVCC</text>
+  <text x="920" y="208" class="muted">keys are (user_key, hlc_timestamp)</text>
+  <text x="920" y="226" class="muted">most recent version sorts first</text>
+  <text x="920" y="244" class="muted">GC by TTL (24 h default in CRDB)</text>
+  <text x="920" y="262" class="muted">snapshot = a single HLC timestamp</text>
+
+  <rect x="900" y="300" width="335" height="120" rx="8" class="lock"/>
+  <text x="920" y="324" class="layer">Locks (Strict 2PL)</text>
+  <text x="920" y="348" class="muted">row-level write intents in KV</text>
+  <text x="920" y="366" class="muted">wound-wait prevention (no cycles)</text>
+  <text x="920" y="384" class="muted">Spanner: read locks + TrueTime commit-wait</text>
+  <text x="920" y="402" class="muted">read-only txns at past timestamp: lock-free</text>
+
+  <rect x="900" y="440" width="335" height="120" rx="8" class="latch"/>
+  <text x="920" y="464" class="layer">Latches</text>
+  <text x="920" y="488" class="muted">in-memory tablet structures</text>
+  <text x="920" y="506" class="muted">range descriptor cache</text>
+  <text x="920" y="524" class="muted">Pebble (RocksDB fork) page latches</text>
+  <text x="920" y="542" class="muted">Paxos / Raft serializes replication writes</text>
+</svg>

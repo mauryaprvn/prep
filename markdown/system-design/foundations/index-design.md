@@ -909,11 +909,12 @@ rarely-vacuumed table the visibility map goes stale, `EXPLAIN ANALYZE` shows
 slow" is, nine times in ten, "autovacuum is behind." Other engines (InnoDB, SQL Server)
 encode visibility differently; do not mechanically transfer this rule.
 
-For the full picture of MVCC from first principles, including how InnoDB's undo-log model
-differs from PG's in-heap versioning and why LSMs get visibility almost for free, see the
-[MVCC deep dive](./mvcc-deep-dive.md). The short framing for index-design purposes:
-*indexes find candidate tuple versions; tuple headers decide whether a transaction can see
-that version.*
+For the full picture (the three layers of concurrency control, how InnoDB's undo-log model
+differs from PG's in-heap versioning, why LSMs get visibility almost for free, and how
+latches and 2PL sit underneath all of it), see the
+[concurrency control deep dive](./concurrency-control.md). The short framing for
+index-design purposes: *indexes find candidate tuple versions; tuple headers decide whether
+a transaction can see that version.*
 
 ### Bridge
 
