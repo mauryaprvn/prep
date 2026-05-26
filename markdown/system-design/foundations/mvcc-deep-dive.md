@@ -1,68 +1,154 @@
 # MVCC From First Principles: A Staff-Level Deep Dive
 
-> Two transactions touch the same row at the same wall-clock millisecond. One reads it. One writes it. What does the reader see? Does it wait for the writer? If it sees an old value, where is that old value stored? Who eventually deletes it? Why is the answer different in PostgreSQL, InnoDB, Oracle, SQL Server, and RocksDB even though the SQL looks identical?
+> Two sessions hit row `id=42` at the same wall-clock millisecond. One reads `email`. One overwrites `email`. What does the reader see? Does it wait for the writer? If it sees an old value, where is the old value stored? Who eventually deletes it? Why is the answer different in PostgreSQL, InnoDB, Oracle, SQL Server, and RocksDB even though the SQL looks identical?
 >
-> This note builds MVCC (Multi-Version Concurrency Control) from the ground up. Read sections 1–3 for the core intuition, sections 4–6 for the rule and how each engine encodes it, sections 7–9 for the interactions with indexes, storage, and cost, and section 10 as your interview drill kit.
+> This note follows one row through one update and watches each engine answer those questions differently. By the end you should be able to recite the visibility predicate from memory, name where each engine puts the old version, explain why a long-running `SELECT` slows down `INSERT`s on the same table, and keep "heap" and "MVCC" cleanly separated as the two independent questions they actually are.
 
 ---
 
-## Table of Contents
+## 1. The Moment That Made Someone Invent MVCC
 
-1. The Question: what does "read while writing" mean?
-2. The two axes you must keep separate: heap vs MVCC
-3. First principle: a transaction sees a *consistent past*
-4. The visibility rule, made concrete
-5. PG-MVCC: write a new version into the heap
-6. Undo-MVCC: overwrite in place, keep the old image elsewhere
-7. LSM-MVCC: every write carries a sequence number
-8. Indexes find candidates, tuple headers decide visibility
-9. The cost of MVCC: bloat, undo growth, write amp, GC
-10. Engine matrix and interview drills
-
----
-
-## 1. The Question: What Does "Read While Writing" Mean?
-
-Start with a concrete moment. Two clients hit the same row at the same time:
+Picture a production database five seconds before pager duty kicks in. Two sessions arrive together:
 
 ```sql
--- Session W (writer)
+-- Session W (writer): the user just changed their email
 BEGIN;
 UPDATE users SET email = 'b@x.com' WHERE id = 42;
 COMMIT;
 
--- Session A (reader), running concurrently
+-- Session A (reader): a dashboard query, fired one millisecond later
 BEGIN;
-SELECT email FROM users WHERE id = 42;   -- what value does this return?
+SELECT email FROM users WHERE id = 42;
 ```
 
-The naive answer is "depends on who got there first." That answer is wrong, or at least incomplete, on every modern OLTP database. The right answer is: the reader sees a *consistent past*, and the writer never blocks it. The mechanism that makes that possible is **Multi-Version Concurrency Control**.
-
-Before MVCC, the textbook answer was Two-Phase Locking (2PL): the writer grabs an exclusive lock on the row, the reader grabs a shared lock, shared and exclusive are incompatible, so one of them waits. Throughput on a hot row collapses to the speed of the slowest writer. Tail latency spikes whenever a write touches a popular row.
+What should the reader return? The 1990s textbook answer is Two-Phase Locking. The writer grabs an exclusive lock on the row; the reader needs a shared lock; shared and exclusive are incompatible; the reader waits. That is correct, and on a quiet system, fast enough. The problem shows up when row `id=42` is hot. If `id=42` is the singleton `accounts` row for a big tenant, every reader behind every writer stacks up:
 
 ![Why MVCC exists at all: lock-based vs MVCC behavior on a contended row](./assets/mvcc-deep-dive/07-without-mvcc.svg)
 
-MVCC's trick is to never throw away the old value when a write happens. The writer creates a *new version*; the old version lingers long enough for any concurrent reader to still see it. Readers do not block writers. Writers do not block readers. The cost is storage and a background cleanup job.
+Throughput collapses to the rate of the slowest writer on the hottest row. Tail latency spikes whenever a `SELECT` happens to land while a write is in flight. Worse, a long-running write makes every concurrent reader feel slow even though their work is genuinely cheap.
 
-That trick is what every section below unpacks.
+So the question turns sharply: can we let the reader through *without waiting*, while the writer is still in the middle of its update? Holding both "the old answer" and "the new answer" at the same time would do it. That is the whole idea of **Multi-Version Concurrency Control**.
+
+The rest of this note is about how each major engine makes that idea work, what it costs, and where it leaks.
 
 ---
 
-## 2. The Two Axes You Must Keep Separate: Heap vs MVCC
+## 2. The One-Sentence Trick, And Why The Reader Cares About Time
 
-Engineers conflate "heap" and "MVCC" all the time. They are independent. Mixing them up turns interview answers into mush.
+The trick in one sentence: **never destroy the old value when a write happens; let the old value linger until no one needs it any more**. The writer creates a new version. The reader sees whichever version belonged to its world. They stop fighting because they are no longer touching the same bytes.
 
-- **Heap** is a statement about *physical table layout*. A heap table is an unsorted array of pages of tuples. Tuples go wherever there is free space. Indexes are separate B+ trees that point at heap tuples by `(page, slot)`. PostgreSQL tables are heap-organized. SQL Server tables are heap by default unless you create a clustered index.
+That is enough to fix the contention picture above. But it raises a sharper question: when there are two versions sitting in the engine at the same time, which one is "yours"? The answer has to be principled, not arbitrary, otherwise the database stops being a database and becomes a coin flip.
 
-- **Clustered** is the alternative physical layout: the table *is* the primary-key B+ tree. There is no separate heap. Leaves contain full rows. InnoDB tables are clustered by primary key. So are SQL Server tables with a clustered index.
+The principle every MVCC engine commits to is this. When a transaction begins, it captures the state of the world at that instant. That captured state is called its **snapshot**. From then on, every read inside that transaction returns the data as it looked at the snapshot moment, no matter how many other transactions commit while it runs. Inside the transaction, time is frozen.
 
-- **MVCC** is a statement about *transaction visibility*. It says: keep multiple versions of a row around, tag each version with the transaction that produced it, and let each reader pick the version that matches its snapshot.
+The picture is easier than the words. Three transactions sharing wall-clock time, holding different snapshots, all reading the same row:
 
-These two choices are orthogonal. You pick one physical layout. You pick one concurrency model. Every combination shows up in real systems:
+![Snapshot isolation: A and B share wall-clock time but see different rows](./assets/mvcc-deep-dive/02-snapshot-timeline.svg)
+
+Walk it left to right. Writer W begins at t=100 and commits at t=120. Reader A took its snapshot at t=110, *before* W committed, so every read A does for the rest of its life returns the pre-commit value. Reader B took its snapshot at t=125, *after* W committed, so B sees the new value. A and B can be running at exactly the same wall-clock instant. They simply see different rows, and the engine is fine with that. The reader's snapshot, not the wall clock, decides.
+
+> Aside on isolation levels. Snapshot isolation, by itself, is not serializable. Two transactions with disjoint reads and writes can still produce anomalies (the famous write-skew). PostgreSQL's `SERIALIZABLE` is snapshot isolation plus SSI, which detects dangerous read-write cycles and aborts one transaction. Most production systems run at `READ COMMITTED` or `REPEATABLE READ`. Both are pure MVCC variants. The mechanism we are unpacking here is what makes those isolation levels cheap.
+
+We now have the user-facing contract. The engine's job is to honor it. To honor it, the engine has to do two things on every read: find every version that *might* be the right one for the current snapshot, and decide which one actually is. The decision rule is next.
+
+---
+
+## 3. The Visibility Rule, Stated Once
+
+Every MVCC engine, no matter how different the storage looks, evaluates the same predicate. A tuple version is the right one for snapshot `S` when:
+
+```
+Tuple version V is visible to snapshot S iff
+    V.created_by  committed before S    AND
+    (V.deleted_by  is 0
+        OR V.deleted_by  was committed AFTER S
+        OR V.deleted_by  aborted)
+```
+
+In plain English: "this version was already there when I started, and nobody has yet deleted it from my point of view." The first line keeps you from seeing the future. The second line keeps the version alive in your snapshot until something *you* would also have observed kills it.
+
+Engines use different names for `created_by` and `deleted_by`. PostgreSQL calls them `xmin` and `xmax` and stores them right inside the tuple header. InnoDB calls them `DB_TRX_ID` (on the current row) and an older `DB_TRX_ID` reachable through `DB_ROLL_PTR` in the undo log. RocksDB encodes them as the sequence number on the key entry and the sequence number on a tombstone for the same key. The vocabulary changes; the predicate does not.
+
+Drawn as a decision tree, with the per-tuple check that fires on every visit during a scan:
+
+![The visibility rule as a decision tree](./assets/mvcc-deep-dive/05-visibility-rule.svg)
+
+So far we have stated a rule. The interesting work the engine has to do is actually *answer* the two embedded sub-questions cheaply: "did transaction X commit, and if so, when?" and "which versions are safe to throw away?" PostgreSQL keeps a `pg_xact` bitmap (formerly `clog`) of commit/abort per transaction id; InnoDB maintains a read view that lists active transactions; CockroachDB stores commit timestamps in a transaction record keyed by id. Cleanup is the second half of the same problem and gets its own section later.
+
+The predicate is universal. What actually differs between engines is **where they put the old version**, which is where design choices start to bite.
+
+---
+
+## 4. Three Places To Keep The Old Value
+
+There are three answers in production. Each one is a different trade between writer cost, reader cost, and how much the engine has to clean up later. We will use the same worked example for all three: row `id=42` is updated twice, going `a@x.com` → `b@x.com` → `c@x.com`. The engine must remember enough that an old reader can still see `a@x.com` if its snapshot demands it.
+
+### 4.1 Put the old version next to the new one (PostgreSQL)
+
+PostgreSQL never overwrites a tuple. Every `UPDATE` inserts a brand-new tuple in the heap and marks the old one as deleted by the current transaction. The old tuple stays put, hidden by its own `xmax`, until `VACUUM` decides nobody needs it.
+
+A concrete walkthrough of `UPDATE users SET email='b@x.com' WHERE id=42`:
+
+1. Append a new tuple in the heap with `xmin = my_txid` and the new email.
+2. Edit the old tuple's `xmax` to `my_txid`, in place. (This is allowed because writers of the same row are mutually excluded by the row lock, and `xmax` lives in the tuple header, separate from the data.)
+3. Set the old tuple's `t_ctid` to point at the new tuple, forming an update chain readers can follow.
+4. Update indexes whose columns changed; skip the index update if the new tuple fits on the same heap page and no indexed column changed (HOT update).
+
+After two updates, the heap holds all three versions:
+
+![PG-MVCC writes a new tuple per UPDATE; Undo-MVCC overwrites and keeps an undo image](./assets/mvcc-deep-dive/03-undo-vs-newversion.svg)
+
+A reader at snapshot `S` finds an index entry that points at the heap, then walks the update chain (`t_ctid` → next version) and picks the first version whose `xmin/xmax` satisfy the predicate. Three versions on disk, exactly one returned. The dead versions stay until autovacuum reclaims them and updates the visibility map.
+
+The good thing about this design is that the writer's hot path is conceptually simple: append a tuple, flip two header fields, done. The bad thing is that dead versions accumulate inside the live data, and the only thing that fixes that is `VACUUM`. We will come back to that in §6, because it is also the reason index-only scans care about vacuum lag.
+
+### 4.2 Overwrite in place, ship the old image to a side log (InnoDB, Oracle, SQL Server)
+
+InnoDB, Oracle, and SQL Server (when RCSI or SI is on) go the other way. The current row sits in its page, fully overwritten in place. Before the overwrite happens, the engine copies the old image to a separate area: the **undo log** in InnoDB and Oracle, the **tempdb version store** in SQL Server. The current row carries a back-pointer (`DB_ROLL_PTR` in InnoDB) into that side log.
+
+Same id=42 example, redrawn on the right of the figure above. The data page holds only the current row (`email = 'c@x.com'`). The undo segment holds U2 (`email = 'b@x.com'`) and U1 (`email = 'a@x.com'`), each linked back to the previous image. A reader with a snapshot at t=130 starts at the current row, sees that its `DB_TRX_ID` is newer than the snapshot, follows the roll pointer backward, finds U2, checks again, and returns `'b@x.com'`.
+
+This design pays writers a bit more (every update writes a row plus an undo record) but keeps the live data files tight and indexes stable: secondary indexes still point at the same PK leaf they always did. There is no `t_ctid` chain littering the heap.
+
+### 4.3 Never overwrite, but tag every write with a sequence number (RocksDB, Cassandra, CockroachDB)
+
+LSM engines get MVCC almost for free. They never overwrite *anything*. Every write becomes a new entry in the memtable, then in an SSTable, stamped with a monotonically increasing **sequence number** the engine already needed for ordering. That sequence number doubles as the version tag.
+
+The same id=42 history looks like a stream of keyed entries:
+
+```
+seq 1003  PUT  key=42  value="a@x.com"
+seq 1042  PUT  key=42  value="b@x.com"
+seq 1078  PUT  key=42  value="c@x.com"
+```
+
+A reader takes a snapshot at some sequence number `S`. To read key 42, it scans the memtable plus every SSTable that might contain key 42, finds all entries for the key, and returns the one with the largest sequence number that is still `≤ S`. A tombstone with the largest qualifying seq number means "deleted from your point of view."
+
+CockroachDB and TiDB push the same idea into distributed systems. Keys in their underlying KV store are `(user_key, hlc_timestamp)`, sorted so the most recent version comes first. A transaction binds a single HLC timestamp at the start, and every point lookup walks forward until the timestamp matches.
+
+### 4.4 Three storage shapes, one rule
+
+Three completely different layouts. The visibility predicate is the same in all three. The difference shows up in which background process pays the cleanup bill: `VACUUM` for PostgreSQL, the purge thread for InnoDB, undo retention for Oracle, the version cleanup task for SQL Server, compaction for RocksDB and friends. We come back to that bill in §6.
+
+Before that, an aside that catches a lot of people in interviews: heap layout and MVCC are not the same axis.
+
+---
+
+## 5. Heap And MVCC Are Different Questions
+
+A common confusion: "PostgreSQL is a heap engine" and "PostgreSQL is an MVCC engine" are two separate facts on two separate axes. Mixing them up turns interview answers into mush. By now you have seen enough variants to see the distinction without forcing it.
+
+**Heap** is a statement about *physical table layout*. A heap table is an unsorted array of pages of tuples; new tuples land wherever there is free space; indexes live in their own B+ trees and point at heap tuples by `(page, slot)`. PostgreSQL tables are heap-organized. SQL Server tables are heap by default unless you create a clustered index.
+
+**Clustered** is the alternative physical layout: the table itself *is* the primary-key B+ tree. The leaves contain the full rows. There is no separate heap. InnoDB tables are clustered by primary key, always.
+
+**MVCC** is a statement about *transaction visibility*: keep multiple versions, tag each one with the transaction that produced it, and let each reader pick the version that matches its snapshot.
+
+These two choices are orthogonal. You make one decision about layout. You make a separate decision about concurrency. Every observed combination shows up in real systems:
 
 ![Heap and MVCC live on different axes; pick one of each](./assets/mvcc-deep-dive/01-orthogonal-axes.svg)
 
-A few examples that drive the point home:
+A small table makes it concrete:
 
 | Engine | Physical layout | Concurrency model |
 |---|---|---|
@@ -73,217 +159,93 @@ A few examples that drive the point home:
 | RocksDB / Cassandra | LSM (no heap concept) | seq-MVCC (per-key sequence numbers) |
 | CockroachDB / Spanner | LSM under the hood | HLC-MVCC (timestamp-keyed versions) |
 
-The lesson: when someone says "PostgreSQL is a heap engine and an MVCC engine," they are stating two facts on two axes, not one fact twice. Treat them that way.
+The next bridge falls out of this. If indexes live separately from row versions (heap engines) or even alongside them (clustered, LSM), how does the engine decide which version an index entry actually refers to? That is where MVCC and indexes meet, and where covering indexes get their famous PostgreSQL caveat.
 
 ---
 
-## 3. First Principle: A Transaction Sees A *Consistent Past*
+## 6. Indexes Route, Tuple Headers Judge
 
-The whole MVCC machine exists to give every transaction the illusion that it ran alone, on a database that was frozen at one moment. That moment is the transaction's **snapshot**. Once a transaction has a snapshot, every subsequent read inside that transaction returns what the database looked like at that instant, no matter how many writers commit while the transaction runs.
-
-A diagram makes this immediate:
-
-![Snapshot isolation: A and B share wall-clock time but see different rows](./assets/mvcc-deep-dive/02-snapshot-timeline.svg)
-
-Walk it left to right:
-
-1. At t=100, the writer W begins. It updates email and commits at t=120.
-2. Reader A took its snapshot at t=110, *before* W committed. Every read A does for the rest of its life returns the pre-commit value.
-3. Reader B took its snapshot at t=125, *after* W committed. B sees the new value.
-
-Both readers can be running at the same physical instant (say, both calling `SELECT` at t=130). They see different rows. That is not a bug. It is exactly the contract of snapshot isolation, and MVCC is the implementation that makes it cheap.
-
-> Aside: snapshot isolation is not serializable. Two transactions with disjoint reads and writes can still cause anomalies (the famous write-skew). PostgreSQL's `SERIALIZABLE` is snapshot isolation plus SSI (Serializable Snapshot Isolation), which detects dangerous read-write cycles and aborts one transaction. Most production systems run at `READ COMMITTED` or `REPEATABLE READ`, both of which are pure MVCC variants.
-
----
-
-## 4. The Visibility Rule, Made Concrete
-
-Every MVCC engine implements the same predicate, with slightly different vocabulary:
-
-```
-Tuple version V is visible to snapshot S iff
-    V.created_by  committed before S    AND
-    (V.deleted_by  is 0
-         OR V.deleted_by  was committed AFTER S
-         OR V.deleted_by  aborted)
-```
-
-In PostgreSQL terms, `created_by` is `xmin` and `deleted_by` is `xmax`, both stored in the tuple header. In InnoDB terms, `created_by` is `DB_TRX_ID` on the current row and an older `DB_TRX_ID` reachable through `DB_ROLL_PTR` in the undo log. In RocksDB terms, `created_by` is the sequence number on the key entry, and `deleted_by` is the sequence number on a tombstone for the same key.
-
-As a decision tree per tuple version:
-
-![The visibility rule as a decision tree](./assets/mvcc-deep-dive/05-visibility-rule.svg)
-
-The interesting work is not the predicate itself. It is two questions the engine has to answer fast:
-
-1. **Did transaction X commit, and if so, when?** Implementations: PostgreSQL keeps a `pg_xact` (formerly `clog`) bitmap of commit/abort status per transaction id; InnoDB tracks active read views; CockroachDB stores commit timestamps in a transaction record.
-2. **Which versions can I throw away?** The horizon below which no live reader can see anything older. PostgreSQL computes `RecentGlobalXmin`. InnoDB computes the "purge view." LSMs compute the smallest live snapshot sequence number.
-
-The visibility predicate is universal. The engineering effort is in answering those two questions cheaply.
-
----
-
-## 5. PG-MVCC: Write A New Version Into The Heap
-
-PostgreSQL's choice: never overwrite a tuple. Every `UPDATE` inserts a new tuple version into the heap and marks the old one as deleted by the current transaction. Each tuple carries the visibility metadata in its header.
-
-The tuple header fields that matter:
-
-| Field | Meaning |
-|---|---|
-| `xmin` | Transaction id that created this version. |
-| `xmax` | Transaction id that deleted (or updated-deleted) this version. 0 means still live. |
-| `t_ctid` | Tuple ID of the next version (forms the update chain). |
-| `infomask` | Cached commit/abort bits to avoid hitting `pg_xact` for hot tuples. |
-
-`UPDATE users SET email='b@x.com' WHERE id=42` actually does:
-
-1. Insert a new tuple in the heap with `xmin = my_txid`.
-2. Update the old tuple's `xmax = my_txid` in place. This is allowed because writers of the same row are mutually excluded by row-level locking, and `xmax` lives in the header, not the data.
-3. Set the old tuple's `t_ctid` to point at the new tuple, forming an update chain.
-4. For each index on a column that *did not* change, optionally skip the index update if the new tuple fits on the same heap page (HOT update). For each index on a column that *did* change, insert a new index entry.
-
-The reader's job: chase the update chain, check `xmin`/`xmax` against its snapshot, return the first version that passes the visibility predicate.
-
-After two updates to row id=42, the heap looks like this:
-
-![PG-MVCC writes a new tuple per UPDATE; Undo-MVCC overwrites and keeps an undo image](./assets/mvcc-deep-dive/03-undo-vs-newversion.svg)
-
-The good: writers are conceptually simple. They never destroy data, so a concurrent reader can always find an old version somewhere in the heap. The bad: dead tuples pile up. A table that gets one update per row will eventually be twice as large on disk as it needs to be. That space is reclaimed by `VACUUM`, run by the autovacuum process.
-
-> Why the "vacuum is everything" reputation. A single long-running transaction holds the visibility horizon back. While it lives, no tuple newer than its snapshot can be reclaimed, even if it is obviously dead. Dead tuples accumulate, pages bloat, index entries point at dead tuples, sequential scans pay to skip over them. The fix is operational: kill long transactions, raise `autovacuum_naptime`, partition aggressively. The root cause is design: storing dead versions inline.
-
----
-
-## 6. Undo-MVCC: Overwrite In Place, Keep The Old Image Elsewhere
-
-InnoDB, Oracle, and SQL Server (when RCSI/SI is enabled) go the other way. The table page always contains the *current* row. When a write happens, the engine first copies the old image to a separate place (the **undo log** in InnoDB and Oracle, the **tempdb version store** in SQL Server), then overwrites in place. The current row carries a back-pointer into the undo chain.
-
-Same logical row after two updates, but the storage is now split:
-
-![PG-MVCC writes a new tuple per UPDATE; Undo-MVCC overwrites and keeps an undo image](./assets/mvcc-deep-dive/03-undo-vs-newversion.svg)
-
-The current row has:
-
-- `DB_TRX_ID` (InnoDB): the transaction that wrote this row.
-- `DB_ROLL_PTR` (InnoDB): pointer into the undo log, leading to the previous image.
-
-A reader with an older snapshot walks the undo chain backward, reconstructing the row as it looked at its snapshot moment. Once no live transaction needs an undo record, the purge thread (InnoDB) or undo retention (Oracle) drops it.
-
-Trade-offs against PG-MVCC:
-
-| Aspect | PG-MVCC | Undo-MVCC |
-|---|---|---|
-| Updates | New tuple in heap; old becomes dead. | In-place; old image to undo. |
-| Index churn on update | If any indexed column changes, every index gets a new entry. HOT updates avoid this only when nothing indexed changed. | Secondary indexes also need versioning, handled via "purge" plus a delete-mark flag. Generally less churn for unchanged indexed columns. |
-| Long-running readers | Cause heap bloat (dead tuples stay). | Cause undo growth (cannot purge yet). |
-| Reader cost | Forward chase via `t_ctid`. | Backward chase via roll pointer. |
-| Cleanup | `VACUUM`. | Purge thread / undo retention. |
-| Famous failure mode | "VACUUM is behind" → bloat, slow index-only scans. | "ORA-01555 snapshot too old" → reader's required undo got purged. |
-
-Neither design is strictly better. PG keeps the writer's hot path simple at the cost of vacuum overhead. InnoDB and Oracle keep the data files compact at the cost of binding writers to the undo subsystem.
-
----
-
-## 7. LSM-MVCC: Every Write Carries A Sequence Number
-
-LSM engines (RocksDB, Cassandra, ScyllaDB) get MVCC almost for free. They never overwrite. Every write is appended to a memtable, then flushed to an SSTable. The engine already stamps each write with a monotonically increasing **sequence number** to order operations. That sequence number doubles as the version tag.
-
-A key's history looks like:
-
-```
-seq 1003  PUT  key=42  value="Alice"
-seq 1042  PUT  key=42  value="Alicia"
-seq 1078  DEL  key=42
-seq 1101  PUT  key=42  value="Alex"
-```
-
-A reader takes a snapshot at some sequence number `S`. To read key 42 at snapshot `S`, the engine scans all SSTables and the memtable, finds entries for key 42, and returns the one with the largest sequence number `≤ S`. A tombstone with the largest qualifying seq means "deleted."
-
-CockroachDB and TiDB push this further: keys in the underlying KV store are `(user_key, hlc_timestamp)`, sorted so that the most recent versions come first. A reader binds a single HLC timestamp at the start of the transaction, then every point lookup walks forward until the timestamp matches.
-
-The cleanup mechanism is compaction. When compaction merges SSTables, it drops superseded versions and tombstones that no live snapshot can see. The cost surface is identical in shape to PG's vacuum problem: a long reader holds back the GC horizon, compaction cannot reclaim, the on-disk footprint grows. The mechanics are completely different but the dynamic is the same.
-
----
-
-## 8. Indexes Find Candidates, Tuple Headers Decide Visibility
-
-This is the single most useful sentence to remember about MVCC and indexes:
+The single most useful sentence to memorize:
 
 > Indexes find candidate tuple versions. Tuple headers decide whether a transaction can see that version.
 
-Why this matters: an index entry is just a pointer. It says "if you are looking for `id=42`, look at heap location `(page, slot)`." It does not say "this version is visible to your snapshot." The visibility check happens *after* the index hands you the candidate, by reading the tuple header at the target.
+An index entry is a router, nothing more. It says "if you are looking for `id=42`, the row lives somewhere near heap location `(page, slot)`." It does not know which transaction's snapshot is asking, and it cannot tell you whether the version sitting at that location is visible to you. That decision happens *after* the index hands the executor a candidate, when the executor reads the tuple header and runs the visibility predicate.
 
-Consider a reader at snapshot t=130, executing `SELECT email WHERE id=42`, against a row that has been updated twice:
+The same id=42 worked example, now seen from the index side. Reader B at snapshot t=130, three versions on disk:
 
 ![Indexes find candidates, tuple headers decide visibility](./assets/mvcc-deep-dive/04-index-finds-headers-decide.svg)
 
-The index has three leaf entries for id=42 (one per heap version, in PG-MVCC). The reader visits each candidate in turn, reads its `xmin`/`xmax`, and only V2 satisfies the visibility predicate. V1 is too old (`xmax=120 ≤ 130`); V3 was not yet committed at the snapshot (`xmin=140 > 130`).
+The index has three leaf entries for `id=42`, one per heap version. The reader visits each candidate, reads `xmin`/`xmax`, and only V2 passes the predicate. V1 fails because `xmax=120 ≤ 130` (deleted before the snapshot). V3 fails because `xmin=140 > 130` (created after the snapshot). The index did not know any of that. The header did.
 
-A covering index can carry the *returned column values* in its leaves (PostgreSQL's `INCLUDE`, MySQL's secondary-with-payload). That is enough to answer queries without touching the heap, *if* the engine can prove visibility some other way. It is not enough on its own to make the read truly index-only, because the leaf does not carry the full per-version visibility state of every concurrent transaction.
+This is exactly where covering indexes get interesting in PostgreSQL. A covering index can carry the *returned column values* in its leaves via `INCLUDE`. That is enough to answer a query without touching the heap, *if* the engine can prove visibility some other way. The leaf entries do not, by themselves, carry per-version visibility state for every transaction.
 
-PostgreSQL closes this gap with the **visibility map**: one bit per heap page meaning "every tuple on this page is visible to every transaction in the system." If the bit is set, the heap fetch can be skipped and the index entry trusted directly. If the bit is not set (because of a recent write), the engine falls back to a heap visibility check for that row. The visibility map is maintained by `VACUUM`. Hence the famous link: in PostgreSQL, an index-only scan's effectiveness is gated by how recently vacuum ran. On a write-heavy or rarely-vacuumed table, `EXPLAIN ANALYZE` shows `Heap Fetches:` climbing and the optimization erodes.
+PostgreSQL closes the gap with the **visibility map**: one bit per heap page meaning "every tuple on this page is visible to every transaction in the system." If the bit is set, the heap fetch can be skipped and the index entry trusted directly: a true index-only scan. If the bit is not set, the engine falls back to a heap visibility check for that row. The visibility map is maintained by `VACUUM`. That is the famous link: in PostgreSQL, the *effectiveness* of an index-only scan is gated by vacuum freshness. On a write-heavy or rarely-vacuumed table, `EXPLAIN ANALYZE` shows `Heap Fetches:` climbing and the optimization quietly erodes.
 
-Other engines arrange this differently. InnoDB embeds enough version info in the clustered PK leaf that secondary-index lookups always finish through the PK (and visibility there is the back-pointer through undo). The engineering varies. The principle does not: the index is a router, the header is a judge.
+Other engines arrange this differently. InnoDB embeds version info into the clustered PK leaf, so a secondary-index lookup ultimately finishes through the PK and gets visibility there from `DB_ROLL_PTR`. The engineering varies. The principle does not: **the index is a router, the header is a judge**.
+
+That bookkeeping is not free, which is the bill we have been deferring.
 
 ---
 
-## 9. The Cost Of MVCC: Bloat, Undo Growth, Write Amp, GC
+## 7. The Bill Comes Due
 
-MVCC is not free. Every engine pays in a different currency. The skill is recognizing the symptom and naming the currency.
+MVCC is a deal: storage and a background cleanup process now, in exchange for non-blocking reads and writers forever. Every engine pays the bill in a different currency. The skill is recognizing the symptom and naming the currency that produced it.
 
-| Symptom | Engine | Underlying cost |
+| Symptom you will see in production | Engine | Underlying cost |
 |---|---|---|
-| Tables grow 2–5× their live size; `seq_scan` is slow | PostgreSQL | Heap bloat from dead tuples; autovacuum cannot keep up or a long transaction holds the horizon back. |
-| `ibdata1` / undo tablespace grows without bound | InnoDB | Long-running reader prevents undo purge. |
-| `ORA-01555 snapshot too old` | Oracle | Undo got reclaimed before a long reader was done with it. The reverse failure of the above. |
+| Tables grow 2–5× their live size; `seq_scan` is slow | PostgreSQL | Heap bloat from dead tuples; autovacuum cannot keep up, or a long transaction holds the horizon back. |
+| `ibdata1` or undo tablespace grows without bound | InnoDB | Long-running reader prevents undo purge. |
+| `ORA-01555 snapshot too old` | Oracle | Undo got reclaimed before a long reader was done with it. The mirror of the InnoDB failure above. |
 | `tempdb` runs out of space | SQL Server | Version store growth under RCSI. |
 | Compaction backlog grows, level 0 swells | RocksDB | Tombstones and superseded versions accumulate because a snapshot is held open. |
 | Reads slow, range scans stall | Cassandra | Tombstone scans (`TombstoneOverwhelmingException` at scale). |
 
-Two operational rules of thumb fall out:
+Two operational rules of thumb fall straight out of the table:
 
-1. **Long-running transactions are the universal MVCC killer.** Every engine has a horizon below which cleanup cannot proceed. A 6-hour reporting query holds that horizon for 6 hours. The fix is to kill it, or to run it on a replica with a relaxed retention policy. This is the same pathology in every engine, just with different names: vacuum lag, undo bloat, version store growth, compaction backlog.
-2. **Write amplification on UPDATE is a hidden tax.** In PG, a small update can rewrite the whole tuple. In InnoDB, it writes the new row, the undo record, and possibly index versioning. In RocksDB, it adds a new key entry plus eventual tombstone work in compaction. None of this is visible from the SQL. You will only see it in IOPS graphs and in the bytes-written column on the storage device.
+1. **Long-running transactions are the universal MVCC killer.** Every engine has a horizon below which cleanup cannot proceed, because some live reader might still need a version older than that horizon. A six-hour reporting query holds the horizon for six hours. Dead versions pile up in PostgreSQL; undo blocks pile up in InnoDB and Oracle; SSTables full of superseded keys pile up in RocksDB. The symptom is engine-specific. The cause is the same.
+2. **Write amplification on `UPDATE` is a hidden tax.** In PostgreSQL, even a one-byte update rewrites the whole tuple. In InnoDB, every update writes the new row plus an undo record, plus any index-versioning work. In RocksDB, every update is a new entry plus eventual tombstone work in compaction. None of this is visible from the SQL. You will only see it in IOPS graphs and in the "bytes written" column on the storage device.
+
+The fix to (1) is operational and the same everywhere: keep transactions short; if a query genuinely needs hours, run it on a replica with a more permissive retention policy so it does not poison cleanup on the primary. The fix to (2) is design: batch writes when you can, choose schemas that update fewer columns, and understand that "small SQL update" does not always mean "small disk write."
+
+That covers the engineering. The remaining beat is a compact map of the field, suitable for whiteboarding from memory.
 
 ---
 
-## 10. Engine Matrix And Interview Drills
+## 8. The Cheat Sheet
 
-A compact view of the field, suitable for whiteboarding from memory:
+A one-page picture you can redraw in five minutes:
 
 ![How each engine realizes MVCC: layout, version storage, cleanup, reader path](./assets/mvcc-deep-dive/06-engine-matrix.svg)
 
-### Decision framework
+### A decision framework
 
-- **Pick PG-MVCC (PostgreSQL) when** you want a heap layout, rich SQL, and you are willing to operate `VACUUM` correctly. Keep transactions short. Watch `pg_stat_progress_vacuum`.
-- **Pick Undo-MVCC (InnoDB, Oracle) when** you want compact data files and clustered indexes are a good fit (PK-heavy workloads). Watch undo size and purge lag.
-- **Pick seq-MVCC (LSM, RocksDB-family) when** writes dominate and you need horizontal scale. Accept compaction tuning as part of operating the system.
-- **Pick HLC-MVCC (CockroachDB, Spanner) when** you need distributed transactions with snapshot isolation across regions. Accept that "visibility" is now a function of clock uncertainty too.
+- **PG-MVCC (PostgreSQL)** when you want a heap layout, rich SQL, and you are willing to operate `VACUUM` correctly. Keep transactions short. Watch `pg_stat_progress_vacuum` and `pg_stat_all_tables.n_dead_tup`.
+- **Undo-MVCC (InnoDB, Oracle)** when you want compact data files and clustered indexes match the workload (PK-heavy point lookups, range scans on PK). Watch undo size and purge lag.
+- **seq-MVCC (LSM, RocksDB-family)** when writes dominate and you need horizontal scale. Accept compaction tuning as part of operating the system.
+- **HLC-MVCC (CockroachDB, Spanner)** when you need distributed transactions with snapshot isolation across regions. Accept that "visibility" is now a function of clock uncertainty too.
 
 ### Interview drills
 
 | Prompt | What they are testing | Crisp answer |
 |---|---|---|
-| "Why doesn't a reader block a writer in PostgreSQL?" | Do you understand MVCC at the row level? | The reader is reading an old version (`xmin/xmax` in the heap header); the writer is writing a *new* version. They touch different tuples. The only contention is the row lock on the write, not on the read. |
-| "What is a snapshot?" | Do you separate snapshot from transaction? | A snapshot is the set of transaction ids that are visible to a reader. In PostgreSQL, a snapshot is `(xmin, xmax, xip[])`: everything ≤ xmin is visible, everything ≥ xmax is invisible, plus an explicit list of in-flight ids that are invisible. |
-| "What is the visibility map and what does it have to do with index-only scans?" | Can you connect MVCC to indexing? | A per-page bit saying "all tuples on this page are visible to everyone." It lets index-only scans skip the heap. It is maintained by VACUUM. If vacuum is behind, index-only scans degrade into heap fetches. |
-| "InnoDB vs PostgreSQL MVCC, name two trade-offs." | Engine-level depth. | (1) PG bloats the heap, InnoDB grows undo. (2) PG can do HOT to avoid index updates; InnoDB updates in place by default, so the PK leaf does not move and secondary indexes keep their pointers. |
-| "Heap or MVCC, which one is PostgreSQL?" | Do you keep the axes separate? | Both. Heap is the physical layout (unsorted pages with `(page, slot)` TIDs). MVCC is the concurrency model (xmin/xmax per tuple). They are independent choices and PG made both. |
-| "Does Cassandra do MVCC?" | Beyond row stores. | Yes, indirectly. Every write has a timestamp; reads merge SSTables and return the freshest write per key as of the snapshot. Tombstones are the delete primitive. The visibility predicate is "largest seq ≤ snapshot." |
-| "ORA-01555: what happened?" | Oracle-flavored MVCC. | A reader held a snapshot long enough that the undo it needed to reconstruct an old version had already been overwritten. Undo retention was too low for the longest reader. |
-| "Why does a long-running SELECT slow down INSERTs on the same table?" | Vacuum/purge intuition. | It holds the visibility horizon, preventing dead-tuple reclamation (PG) or undo purge (InnoDB). Inserts are not slow because of the SELECT directly. They are slow because the cleanup that keeps storage efficient cannot run. |
+| "Why doesn't a reader block a writer in PostgreSQL?" | MVCC at the row level. | The reader sees an old tuple version (selected by `xmin/xmax`); the writer is inserting a *new* tuple version. They never touch the same bytes. The only lock is on the write side, on the row identity. |
+| "What is a snapshot?" | Separating snapshot from transaction. | The set of committed transactions visible to a reader. In PostgreSQL, a snapshot is `(xmin, xmax, xip[])`: everything `≤ xmin` is visible, everything `≥ xmax` is not, plus an explicit list of in-flight ids that are also invisible. |
+| "What is the visibility map and what does it have to do with index-only scans?" | Connecting MVCC to indexing. | A per-heap-page bit saying "all tuples on this page are visible to every transaction." It lets index-only scans skip the heap. It is maintained by `VACUUM`. If vacuum is behind, index-only scans degrade into heap fetches. |
+| "InnoDB vs PostgreSQL MVCC, name two trade-offs." | Engine-level depth. | (1) PG bloats the heap with dead versions; InnoDB grows undo segments. (2) PG can do HOT to avoid index updates when no indexed column changed; InnoDB updates in place, so PK leaves do not move and secondary indexes keep their pointers. |
+| "Heap or MVCC, which one is PostgreSQL?" | Whether you keep the axes separate. | Both. Heap is the physical layout (unsorted pages with `(page, slot)` TIDs). MVCC is the concurrency model (xmin/xmax per tuple). Independent choices; PG made both. |
+| "Does Cassandra do MVCC?" | Beyond row stores. | Yes. Every write is timestamped; reads merge SSTables and return the freshest write per key as of the snapshot. Tombstones are the delete primitive. The visibility predicate is "largest seq ≤ snapshot." |
+| "ORA-01555: what happened?" | Oracle-flavored MVCC. | A reader held a snapshot long enough that the undo it needed had already been overwritten. Undo retention was too low for the longest reader on the system. |
+| "Why does a long-running `SELECT` slow down `INSERT`s on the same table?" | Vacuum/purge intuition. | The `SELECT` pins the visibility horizon. While it lives, dead versions (PG) or undo records (InnoDB) cannot be reclaimed. `INSERT`s are not slow because of the `SELECT` directly; they are slow because the storage layer is no longer being cleaned up. |
 
 ### Glossary
 
 | Term | Meaning |
 |---|---|
 | **MVCC** | Multi-Version Concurrency Control: keep multiple versions of each row so readers and writers do not block each other. |
-| **Snapshot** | The set of committed transactions visible to a reader. Often a single timestamp or transaction id. |
-| **xmin / xmax** | In PostgreSQL, the transaction ids that created and deleted a tuple version. |
-| **t_ctid** | In PostgreSQL, the tuple-id pointer to the next version in an update chain. |
-| **DB_TRX_ID / DB_ROLL_PTR** | In InnoDB, the writing transaction id and the pointer into the undo log. |
+| **Snapshot** | The set of committed transactions visible to a reader. Often a single timestamp or transaction id, plus an in-flight list. |
+| **xmin / xmax** | PostgreSQL: the transaction ids that created and deleted a tuple version, stored in the tuple header. |
+| **t_ctid** | PostgreSQL: pointer to the next version in an update chain. |
+| **DB_TRX_ID / DB_ROLL_PTR** | InnoDB: the writing transaction id and the pointer into the undo log. |
 | **Undo log** | A separate area (InnoDB, Oracle) where old row images live until no reader needs them. |
 | **Version store** | SQL Server's tempdb area for row versions under RCSI/SI. |
 | **Visibility map** | PostgreSQL per-heap-page bit indicating "all tuples here are visible to all transactions." |
@@ -291,14 +253,14 @@ A compact view of the field, suitable for whiteboarding from memory:
 | **Purge** | InnoDB's reclamation process for undo records no longer needed. |
 | **Tombstone** | A marker meaning "this key is deleted." Used by LSMs and Cassandra. |
 | **HLC** | Hybrid Logical Clock: physical time plus a logical counter, used by CockroachDB and Spanner to order distributed transactions. |
-| **Snapshot too old** | The class of failure where the engine has already discarded the version a reader needs. ORA-01555 is the famous one. |
+| **Snapshot too old** | The class of failure where the engine has already discarded the version a reader needs. ORA-01555 is the famous case. |
 
 ### Further reading
 
 - PostgreSQL source: `src/backend/access/heap/heapam_visibility.c`, `src/backend/utils/time/snapmgr.c`.
 - InnoDB source: `storage/innobase/trx/trx0rec.cc` (undo records), `storage/innobase/read/read0read.cc` (read views).
-- "Architecture of a Database System": Hellerstein, Stonebraker, Hamilton (the storage and concurrency chapters).
+- *Architecture of a Database System*, Hellerstein, Stonebraker, Hamilton: storage and concurrency chapters.
 - RocksDB wiki: "Snapshots", "Sequence numbers", "Compaction".
-- The PG "vacuum is everything" essays by Robert Haas and Peter Geoghegan.
+- Robert Haas and Peter Geoghegan have written the canonical "vacuum is everything" essays for PostgreSQL.
 
-Cross-link: see `database-storage-engines.md` §14 for the PG-vs-InnoDB write-path mechanics, and `index-design.md` §7 for the covering-index interaction with the visibility map.
+Cross-links: `database-storage-engines.md` §14 covers the PG-vs-InnoDB write-path mechanics in disk terms. `index-design.md` §7 covers the covering-index interaction with the visibility map in query terms.
