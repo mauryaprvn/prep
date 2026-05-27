@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-labelledby="title desc">
+  <title id="title">Hub indexes and sharding layout</title>
+  <desc id="desc">Diagram of the four maps that make up the in-memory hub on one edge node, the access patterns each map serves, and how sharding by connection ID distributes load across CPU cores.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .body { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #444; }
+    .mono { font-family: ui-monospace, monospace; font-size: 11px; fill: #1a1a1a; }
+    .access { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #2a4d3a; font-style: italic; }
+    .arrow { stroke: #444; stroke-width: 1.5; fill: none; }
+  </style>
+
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+
+  <text x="40" y="36" class="heading">The hub — four maps per shard, 256 shards per edge</text>
+  <text x="40" y="56" class="small">Each map serves a specific access pattern. The reverse index (connToChannels) is write-once read-once but cannot be omitted without scanning on every disconnect.</text>
+
+  <!-- Four maps -->
+  <g transform="translate(60,100)">
+    <rect width="240" height="160" rx="8" fill="#dcefdc" stroke="#2e7d32"/>
+    <text x="120" y="26" text-anchor="middle" class="sub">connByID</text>
+    <text x="14" y="48" class="mono">map[ConnID]*Conn</text>
+    <line x1="14" y1="58" x2="226" y2="58" stroke="#999"/>
+    <text x="14" y="78" class="body">Owns the connection pointer.</text>
+    <text x="14" y="96" class="body">Lookup on every fanout step.</text>
+    <text x="14" y="118" class="access">access: O(1) by ConnID</text>
+    <text x="14" y="136" class="access">writes: accept, close</text>
+    <text x="14" y="152" class="access">reads: fanout, every message</text>
+  </g>
+
+  <g transform="translate(330,100)">
+    <rect width="240" height="160" rx="8" fill="#d8e9f6" stroke="#1f618d"/>
+    <text x="120" y="26" text-anchor="middle" class="sub">userToConns</text>
+    <text x="14" y="48" class="mono">map[UserID]set[ConnID]</text>
+    <line x1="14" y1="58" x2="226" y2="58" stroke="#999"/>
+    <text x="14" y="78" class="body">Multi-device delivery.</text>
+    <text x="14" y="96" class="body">Force-logout, direct messages.</text>
+    <text x="14" y="118" class="access">access: O(1) → small set</text>
+    <text x="14" y="136" class="access">writes: connect, disconnect</text>
+    <text x="14" y="152" class="access">reads: per-user push</text>
+  </g>
+
+  <g transform="translate(600,100)">
+    <rect width="240" height="160" rx="8" fill="#fff4d6" stroke="#b8860b"/>
+    <text x="120" y="26" text-anchor="middle" class="sub">channelToConns</text>
+    <text x="14" y="48" class="mono">map[ChannelID]set[ConnID]</text>
+    <line x1="14" y1="58" x2="226" y2="58" stroke="#999"/>
+    <text x="14" y="78" class="body">Local fanout target set.</text>
+    <text x="14" y="96" class="body">The hot read in publish path.</text>
+    <text x="14" y="118" class="access">access: O(1) → subscribers set</text>
+    <text x="14" y="136" class="access">writes: subscribe, unsubscribe</text>
+    <text x="14" y="152" class="access">reads: every publish</text>
+  </g>
+
+  <g transform="translate(870,100)">
+    <rect width="240" height="160" rx="8" fill="#f5d6d6" stroke="#922b21"/>
+    <text x="120" y="26" text-anchor="middle" class="sub">connToChannels</text>
+    <text x="14" y="48" class="mono">map[ConnID]set[ChannelID]</text>
+    <line x1="14" y1="58" x2="226" y2="58" stroke="#999"/>
+    <text x="14" y="78" class="body">Reverse index for close path.</text>
+    <text x="14" y="96" class="body">Without it: scan every channel.</text>
+    <text x="14" y="118" class="access">access: O(1) → small set</text>
+    <text x="14" y="136" class="access">writes: subscribe, disconnect</text>
+    <text x="14" y="152" class="access">reads: on close only</text>
+  </g>
+
+  <!-- Sharding -->
+  <g transform="translate(60,310)">
+    <text x="0" y="0" class="heading">Sharding: 256 shards keyed by FNV-32(ConnID) mod 256</text>
+    <text x="0" y="20" class="small">Each shard holds its own copy of the four maps and its own RWMutex. Even hash distribution → near-uniform shard load → mutex contention bounded per shard.</text>
+  </g>
+
+  <!-- Shard array visual -->
+  <g transform="translate(60,360)">
+    <!-- Draw 16 shard boxes representing the 256 -->
+    <g>
+      <!-- Top label -->
+      <text x="0" y="-6" class="small">shards[0]</text>
+      <text x="1050" y="-6" class="small">shards[255]</text>
+      <!-- 16 shard cells -->
+      <g>
+        <rect x="0"   y="0" width="60" height="44" rx="4" fill="#f0f0f0" stroke="#666"/>
+        <rect x="70"  y="0" width="60" height="44" rx="4" fill="#f0f0f0" stroke="#666"/>
+        <rect x="140" y="0" width="60" height="44" rx="4" fill="#f0f0f0" stroke="#666"/>
+        <rect x="210" y="0" width="60" height="44" rx="4" fill="#f0f0f0" stroke="#666"/>
+        <rect x="280" y="0" width="60" height="44" rx="4" fill="#f0f0f0" stroke="#666"/>
+        <rect x="350" y="0" width="60" height="44" rx="4" fill="#f0f0f0" stroke="#666"/>
+        <text x="445" y="28" text-anchor="middle" class="body">…</text>
+        <rect x="490" y="0" width="60" height="44" rx="4" fill="#f0f0f0" stroke="#666"/>
+        <rect x="560" y="0" width="60" height="44" rx="4" fill="#f0f0f0" stroke="#666"/>
+        <text x="655" y="28" text-anchor="middle" class="body">…</text>
+        <rect x="700" y="0" width="60" height="44" rx="4" fill="#f0f0f0" stroke="#666"/>
+        <rect x="770" y="0" width="60" height="44" rx="4" fill="#f0f0f0" stroke="#666"/>
+        <rect x="840" y="0" width="60" height="44" rx="4" fill="#f0f0f0" stroke="#666"/>
+        <rect x="910" y="0" width="60" height="44" rx="4" fill="#f0f0f0" stroke="#666"/>
+        <rect x="980" y="0" width="60" height="44" rx="4" fill="#f0f0f0" stroke="#666"/>
+        <rect x="1050" y="0" width="60" height="44" rx="4" fill="#f0f0f0" stroke="#666"/>
+      </g>
+      <!-- One highlighted shard -->
+      <rect x="210" y="0" width="60" height="44" rx="4" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+      <text x="240" y="28" text-anchor="middle" class="mono">3</text>
+    </g>
+
+    <!-- Connection ID arrow into shard 3 -->
+    <g transform="translate(0,80)">
+      <text x="0" y="0" class="mono">conn 0x9f4a → FNV-32 → 0x...0F03 → mod 256 → 3</text>
+      <path d="M 240 8 L 240 -38" class="arrow" marker-end="url(#arr)"/>
+    </g>
+  </g>
+
+  <!-- Why-shard box -->
+  <g transform="translate(60,500)">
+    <rect width="1080" height="120" rx="10" fill="#fafafa" stroke="#999" stroke-dasharray="4 3"/>
+    <text x="20" y="26" class="sub">Sharding tradeoffs</text>
+    <text x="20" y="48" class="body">Sharding by ConnID evenly distributes <tspan font-style="italic">connections</tspan>, not <tspan font-style="italic">channels</tspan>.</text>
+    <text x="20" y="68" class="body">A channel with 200,000 subscribers spread across 256 shards still requires 256 shard locks per publish.</text>
+    <text x="20" y="88" class="body">The fix at that scale is channel-level affinity or a fanout tree (Beat 10), not finer shard granularity.</text>
+    <text x="20" y="108" class="body">256 is a typical sweet spot. 64 is fine at small scale. Above 1024, per-shard mutex bookkeeping starts to dominate.</text>
+  </g>
+</svg>

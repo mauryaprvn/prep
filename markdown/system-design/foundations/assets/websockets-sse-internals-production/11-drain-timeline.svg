@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="780" viewBox="0 0 1200 780" role="img" aria-labelledby="title desc">
+  <title id="title">Drain timeline with jitter window</title>
+  <desc id="desc">A timeline of a clean drain showing the four server-side phases on one track, the resulting reconnect arrival distribution at remaining nodes on a second track, and a contrast panel showing what happens without client jitter.</desc>
+  <style>
+    .h1 { font-family: -apple-system, system-ui, sans-serif; font-size: 17px; font-weight: 600; fill: #1a1a1a; }
+    .h2 { font-family: -apple-system, system-ui, sans-serif; font-size: 14px; font-weight: 600; fill: #1a1a1a; }
+    .h3 { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; font-weight: 600; fill: #1a1a1a; }
+    .body { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #555; }
+    .tick { font-family: ui-monospace, monospace; font-size: 10px; fill: #666; }
+    .annotG { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #2e7d32; font-weight: 600; }
+    .annotR { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #922b21; font-weight: 600; }
+  </style>
+
+  <text x="40" y="38" class="h1">Drain timeline — clean drain vs. unjittered reconnect</text>
+  <text x="40" y="60" class="small">200,000 sockets on one node, 60-second drain, 30-second client jitter. Each panel uses the same time axis from 0 to 100 seconds.</text>
+
+  <!-- ============ PANEL 1: server actions on the draining node ============ -->
+  <g transform="translate(60,100)">
+    <text x="0" y="0" class="h2">Panel 1 — Server actions on the draining node</text>
+
+    <!-- Time axis -->
+    <g transform="translate(120,40)">
+      <line x1="0" y1="0" x2="1000" y2="0" stroke="#444" stroke-width="1.5"/>
+      <g class="tick">
+        <text x="0"   y="-8" text-anchor="middle">0s</text>
+        <text x="100" y="-8" text-anchor="middle">10s</text>
+        <text x="200" y="-8" text-anchor="middle">20s</text>
+        <text x="300" y="-8" text-anchor="middle">30s</text>
+        <text x="400" y="-8" text-anchor="middle">40s</text>
+        <text x="500" y="-8" text-anchor="middle">50s</text>
+        <text x="600" y="-8" text-anchor="middle">60s</text>
+        <text x="700" y="-8" text-anchor="middle">70s</text>
+        <text x="800" y="-8" text-anchor="middle">80s</text>
+        <text x="900" y="-8" text-anchor="middle">90s</text>
+        <text x="1000" y="-8" text-anchor="middle">100s</text>
+      </g>
+      <g stroke="#444" stroke-width="1">
+        <line x1="0"   y1="-3" x2="0"   y2="3"/>
+        <line x1="100" y1="-3" x2="100" y2="3"/>
+        <line x1="200" y1="-3" x2="200" y2="3"/>
+        <line x1="300" y1="-3" x2="300" y2="3"/>
+        <line x1="400" y1="-3" x2="400" y2="3"/>
+        <line x1="500" y1="-3" x2="500" y2="3"/>
+        <line x1="600" y1="-3" x2="600" y2="3"/>
+        <line x1="700" y1="-3" x2="700" y2="3"/>
+        <line x1="800" y1="-3" x2="800" y2="3"/>
+        <line x1="900" y1="-3" x2="900" y2="3"/>
+        <line x1="1000" y1="-3" x2="1000" y2="3"/>
+      </g>
+    </g>
+
+    <!-- Phase bars (no labels under bars — those go in legend below) -->
+    <g transform="translate(120,60)">
+      <!-- Phase A: readiness flip (t=0..10) -->
+      <rect x="0" y="0" width="100" height="30" rx="3" fill="#fff4d6" stroke="#b8860b"/>
+      <text x="50" y="20" text-anchor="middle" class="h3">A</text>
+      <!-- Phase B: drain hint (t=15, instantaneous, drawn as a tall marker) -->
+      <rect x="150" y="-10" width="6" height="50" fill="#e07b3a"/>
+      <text x="153" y="-16" text-anchor="middle" class="h3">B</text>
+      <!-- Phase C: flush window (t=15..20) -->
+      <rect x="156" y="0" width="44" height="30" rx="3" fill="#dcefdc" stroke="#2e7d32"/>
+      <text x="178" y="20" text-anchor="middle" class="h3">C</text>
+      <!-- Phase D: close window (t=20..30) -->
+      <rect x="200" y="0" width="100" height="30" rx="3" fill="#f5d6d6" stroke="#922b21"/>
+      <text x="250" y="20" text-anchor="middle" class="h3">D</text>
+    </g>
+
+    <!-- Phase legend in a dedicated panel below the bar -->
+    <g transform="translate(0,120)">
+      <rect x="0" y="0" width="1120" height="70" rx="6" fill="#fafafa" stroke="#bbb"/>
+      <g transform="translate(20,22)" class="body">
+        <text x="0" y="0"><tspan class="h3" fill="#b8860b">A · readiness flip (t=0..10s)</tspan> — /readyz=false; LB stops sending new connects; existing connections still served.</text>
+        <text x="0" y="18"><tspan class="h3" fill="#e07b3a">B · drain hint (t=15s)</tspan> — broadcast {type:"server_draining", retry_after_ms:1000, jitter_ms:30000} to all 200k sockets.</text>
+        <text x="0" y="36"><tspan class="h3" fill="#2e7d32">C · flush window (t=15..20s)</tspan> — 5s grace for outbound queues to drain. <tspan class="h3" fill="#922b21">D · close (t=20..30s)</tspan> — graceful close 1012, ~3,300 closes/s.</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ============ PANEL 2: reconnect arrivals WITH jitter ============ -->
+  <g transform="translate(60,330)">
+    <text x="0" y="0" class="h2">Panel 2 — Reconnect arrivals at the remaining 239 nodes (with 30s jitter)</text>
+    <text x="0" y="20" class="small">Each client retries at t_close + 1s + uniform(0, 30s). Arrivals spread roughly uniformly from t≈21s to t≈60s.</text>
+
+    <!-- Plot area: 1000 wide, 100 high -->
+    <g transform="translate(120,40)">
+      <!-- Y axis -->
+      <line x1="0" y1="100" x2="1000" y2="100" stroke="#444"/>
+      <line x1="0" y1="0" x2="0" y2="100" stroke="#444"/>
+      <text x="-10" y="100" text-anchor="end" class="tick">0</text>
+      <text x="-10" y="14" text-anchor="end" class="tick">peak</text>
+      <text x="-10" y="120" text-anchor="end" class="small">reconnects/s</text>
+
+      <!-- X ticks -->
+      <g class="tick">
+        <text x="0"   y="118" text-anchor="middle">0s</text>
+        <text x="100" y="118" text-anchor="middle">10s</text>
+        <text x="200" y="118" text-anchor="middle">20s</text>
+        <text x="300" y="118" text-anchor="middle">30s</text>
+        <text x="400" y="118" text-anchor="middle">40s</text>
+        <text x="500" y="118" text-anchor="middle">50s</text>
+        <text x="600" y="118" text-anchor="middle">60s</text>
+        <text x="700" y="118" text-anchor="middle">70s</text>
+        <text x="800" y="118" text-anchor="middle">80s</text>
+        <text x="900" y="118" text-anchor="middle">90s</text>
+        <text x="1000" y="118" text-anchor="middle">100s</text>
+      </g>
+
+      <!-- Uniform histogram band from x=210 to x=610 (t=21s..t=61s) -->
+      <g fill="#1f618d" fill-opacity="0.75">
+        <rect x="210" y="55" width="18" height="45"/>
+        <rect x="230" y="53" width="18" height="47"/>
+        <rect x="250" y="56" width="18" height="44"/>
+        <rect x="270" y="54" width="18" height="46"/>
+        <rect x="290" y="55" width="18" height="45"/>
+        <rect x="310" y="53" width="18" height="47"/>
+        <rect x="330" y="55" width="18" height="45"/>
+        <rect x="350" y="54" width="18" height="46"/>
+        <rect x="370" y="56" width="18" height="44"/>
+        <rect x="390" y="55" width="18" height="45"/>
+        <rect x="410" y="53" width="18" height="47"/>
+        <rect x="430" y="55" width="18" height="45"/>
+        <rect x="450" y="54" width="18" height="46"/>
+        <rect x="470" y="55" width="18" height="45"/>
+        <rect x="490" y="53" width="18" height="47"/>
+        <rect x="510" y="56" width="18" height="44"/>
+        <rect x="530" y="54" width="18" height="46"/>
+        <rect x="550" y="55" width="18" height="45"/>
+        <rect x="570" y="53" width="18" height="47"/>
+        <rect x="590" y="56" width="18" height="44"/>
+      </g>
+
+      <!-- Peak marker -->
+      <line x1="210" y1="48" x2="610" y2="48" stroke="#1f618d" stroke-dasharray="3 2"/>
+      <text x="410" y="40" text-anchor="middle" class="annotG">~3,400 reconnects/s total ÷ 239 nodes ≈ 14/s per node</text>
+    </g>
+  </g>
+
+  <!-- ============ PANEL 3: reconnect arrivals WITHOUT jitter ============ -->
+  <g transform="translate(60,520)">
+    <text x="0" y="0" class="h2">Panel 3 — Anti-pattern: clients retry on a fixed 2s timer (no jitter)</text>
+    <text x="0" y="20" class="small">All 200k clients reconnect inside a 10-second window from t≈22s. Same totals; concentrated, not spread.</text>
+
+    <g transform="translate(120,40)">
+      <line x1="0" y1="100" x2="1000" y2="100" stroke="#444"/>
+      <line x1="0" y1="0" x2="0" y2="100" stroke="#444"/>
+      <text x="-10" y="100" text-anchor="end" class="tick">0</text>
+      <text x="-10" y="14" text-anchor="end" class="tick">peak</text>
+      <text x="-10" y="120" text-anchor="end" class="small">reconnects/s</text>
+
+      <g class="tick">
+        <text x="0"   y="118" text-anchor="middle">0s</text>
+        <text x="100" y="118" text-anchor="middle">10s</text>
+        <text x="200" y="118" text-anchor="middle">20s</text>
+        <text x="300" y="118" text-anchor="middle">30s</text>
+        <text x="400" y="118" text-anchor="middle">40s</text>
+        <text x="500" y="118" text-anchor="middle">50s</text>
+        <text x="600" y="118" text-anchor="middle">60s</text>
+        <text x="700" y="118" text-anchor="middle">70s</text>
+        <text x="800" y="118" text-anchor="middle">80s</text>
+        <text x="900" y="118" text-anchor="middle">90s</text>
+        <text x="1000" y="118" text-anchor="middle">100s</text>
+      </g>
+
+      <!-- Spike: 3 tall bars from t=22 to t=32 -->
+      <g fill="#922b21" fill-opacity="0.8">
+        <rect x="220" y="10" width="35" height="90"/>
+        <rect x="258" y="3"  width="35" height="97"/>
+        <rect x="296" y="8"  width="35" height="92"/>
+      </g>
+
+      <line x1="220" y1="-5" x2="331" y2="-5" stroke="#922b21" stroke-dasharray="3 2"/>
+      <text x="275" y="-12" text-anchor="middle" class="annotR">~20,000 reconnects/s ÷ 239 nodes ≈ 84/s per node — TLS handshake CPU saturates</text>
+    </g>
+  </g>
+
+  <!-- Bottom rule -->
+  <text x="40" y="755" class="small">Math: peak_rate ≈ disconnects ÷ max(drain_window, jitter_window). Jitter is the cheapest way to lower the peak without changing the totals.</text>
+</svg>
