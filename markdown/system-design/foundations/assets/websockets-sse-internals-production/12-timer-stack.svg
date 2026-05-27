@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="540" viewBox="0 0 1200 540" role="img" aria-labelledby="title desc">
+  <title id="title">Timer stack inequality across the network path</title>
+  <desc id="desc">Stacked horizontal bars showing typical idle timeouts at each network hop — heartbeat, mobile NAT, corporate proxy, CDN, load balancer, origin — and the inequality the heartbeat must satisfy.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .body { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #444; }
+    .mono { font-family: ui-monospace, monospace; font-size: 11px; fill: #1a1a1a; }
+    .bar-label { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; font-weight: 500; }
+  </style>
+
+  <text x="40" y="36" class="heading">Idle timers along the path — your heartbeat must fit under all of them</text>
+  <text x="40" y="56" class="small">Each row is a hop in a typical mobile-internet path. The shortest idle timer wins. A 20-second heartbeat fits inside almost all of them.</text>
+
+  <!-- X-axis: 0 to 600 seconds, mapped to width 900 -->
+  <!-- 1 second = 1.5 px -->
+  <g transform="translate(220,100)">
+    <!-- Axis -->
+    <line x1="0" y1="380" x2="900" y2="380" stroke="#444"/>
+    <g font-family="ui-monospace, monospace" font-size="10" fill="#666">
+      <text x="0" y="400" text-anchor="middle">0s</text>
+      <text x="90" y="400" text-anchor="middle">60s</text>
+      <text x="180" y="400" text-anchor="middle">120s</text>
+      <text x="270" y="400" text-anchor="middle">180s</text>
+      <text x="360" y="400" text-anchor="middle">240s</text>
+      <text x="450" y="400" text-anchor="middle">300s</text>
+      <text x="540" y="400" text-anchor="middle">360s</text>
+      <text x="630" y="400" text-anchor="middle">420s</text>
+      <text x="720" y="400" text-anchor="middle">480s</text>
+      <text x="810" y="400" text-anchor="middle">540s</text>
+      <text x="900" y="400" text-anchor="middle">600s+</text>
+    </g>
+    <g stroke="#444" stroke-width="0.5">
+      <line x1="0" y1="376" x2="0" y2="384"/>
+      <line x1="90" y1="376" x2="90" y2="384"/>
+      <line x1="180" y1="376" x2="180" y2="384"/>
+      <line x1="270" y1="376" x2="270" y2="384"/>
+      <line x1="360" y1="376" x2="360" y2="384"/>
+      <line x1="450" y1="376" x2="450" y2="384"/>
+      <line x1="540" y1="376" x2="540" y2="384"/>
+      <line x1="630" y1="376" x2="630" y2="384"/>
+      <line x1="720" y1="376" x2="720" y2="384"/>
+      <line x1="810" y1="376" x2="810" y2="384"/>
+      <line x1="900" y1="376" x2="900" y2="384"/>
+    </g>
+
+    <!-- Heartbeat (20s = 30px) -->
+    <g transform="translate(0,0)">
+      <rect x="0" y="0" width="30" height="36" fill="#2e7d32"/>
+      <text x="-200" y="22" class="bar-label">App heartbeat (your choice)</text>
+      <text x="40" y="22" class="mono">20s</text>
+    </g>
+
+    <!-- Mobile carrier NAT (60s = 90px, but range; show as gradient bar) -->
+    <g transform="translate(0,50)">
+      <rect x="0" y="0" width="90" height="36" fill="#5ca84f" fill-opacity="0.7"/>
+      <rect x="90" y="0" width="360" height="36" fill="#5ca84f" fill-opacity="0.3"/>
+      <text x="-200" y="22" class="bar-label">Mobile carrier NAT</text>
+      <text x="465" y="22" class="mono">60–300s (varies wildly)</text>
+    </g>
+
+    <!-- Corporate proxy (60-600s) -->
+    <g transform="translate(0,100)">
+      <rect x="0" y="0" width="90" height="36" fill="#4a90e2" fill-opacity="0.7"/>
+      <rect x="90" y="0" width="810" height="36" fill="#4a90e2" fill-opacity="0.3"/>
+      <text x="-200" y="22" class="bar-label">Corporate proxy (if present)</text>
+      <text x="915" y="22" class="mono">60–600s</text>
+    </g>
+
+    <!-- CDN / edge proxy (60-600s) -->
+    <g transform="translate(0,150)">
+      <rect x="0" y="0" width="90" height="36" fill="#357abd" fill-opacity="0.7"/>
+      <rect x="90" y="0" width="810" height="36" fill="#357abd" fill-opacity="0.3"/>
+      <text x="-200" y="22" class="bar-label">CDN / edge proxy</text>
+      <text x="915" y="22" class="mono">60–600s</text>
+    </g>
+
+    <!-- Cloud LB (60-4000s) -->
+    <g transform="translate(0,200)">
+      <rect x="0" y="0" width="90" height="36" fill="#2a5d8f" fill-opacity="0.7"/>
+      <rect x="90" y="0" width="810" height="36" fill="#2a5d8f" fill-opacity="0.3"/>
+      <text x="-200" y="22" class="bar-label">Cloud load balancer</text>
+      <text x="915" y="22" class="mono">60s (AWS ALB) – 4000s+</text>
+    </g>
+
+    <!-- Origin server idle timeout (controlled) -->
+    <g transform="translate(0,250)">
+      <rect x="0" y="0" width="900" height="36" fill="#b8860b" fill-opacity="0.6"/>
+      <text x="-200" y="22" class="bar-label">Origin server idle timeout</text>
+      <text x="915" y="22" class="mono">application-controlled</text>
+    </g>
+
+    <!-- Heartbeat vertical line -->
+    <line x1="30" y1="-10" x2="30" y2="370" stroke="#2e7d32" stroke-width="2" stroke-dasharray="4 3"/>
+    <text x="30" y="-14" text-anchor="middle" class="small" fill="#2e7d32">heartbeat fits under all hops</text>
+
+    <!-- Floor (shortest typical NAT) line -->
+    <line x1="90" y1="-10" x2="90" y2="370" stroke="#922b21" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="92" y="-14" class="small" fill="#922b21">~60s — shortest hop in many real paths</text>
+  </g>
+
+  <!-- The inequality -->
+  <g transform="translate(80,510)">
+    <text x="0" y="0" class="sub">heartbeat_interval &lt; min(all idle timers in path)</text>
+    <text x="540" y="0" class="small">— violate this and connections silently die between events.</text>
+  </g>
+</svg>

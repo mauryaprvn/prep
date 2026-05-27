@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+  <title id="title">SSE resume with Last-Event-ID</title>
+  <desc id="desc">Timeline showing a client disconnecting, reconnecting with Last-Event-ID, and the server's three possible resume outcomes — fresh, replay, or snapshot.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .body { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #444; }
+    .mono { font-family: ui-monospace, monospace; font-size: 11px; fill: #1a1a1a; }
+    .step { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #2a4d3a; font-weight: 600; }
+    .arrow { stroke: #444; stroke-width: 1.5; fill: none; }
+    .lifeline { stroke: #999; stroke-width: 1; stroke-dasharray: 3 3; }
+  </style>
+
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+
+  <text x="40" y="36" class="heading">SSE resume — Last-Event-ID and three outcomes</text>
+  <text x="40" y="56" class="small">Time flows top-to-bottom. The cursor lives in the browser's EventSource and rides on the Last-Event-ID header automatically.</text>
+
+  <!-- Two columns: Client, Server -->
+  <text x="200" y="100" text-anchor="middle" class="sub">Client (browser)</text>
+  <text x="900" y="100" text-anchor="middle" class="sub">Server</text>
+
+  <!-- Lifelines -->
+  <line x1="200" y1="115" x2="200" y2="540" class="lifeline"/>
+  <line x1="900" y1="115" x2="900" y2="540" class="lifeline"/>
+
+  <!-- Step 1: initial GET -->
+  <g transform="translate(0,140)">
+    <path d="M 220 0 L 880 0" class="arrow" marker-end="url(#arr)"/>
+    <text x="550" y="-6" text-anchor="middle" class="step">GET /events  (no Last-Event-ID)</text>
+  </g>
+
+  <!-- Step 2: streaming events -->
+  <g transform="translate(0,170)">
+    <path d="M 880 0 L 220 0" class="arrow" marker-end="url(#arr)"/>
+    <text x="550" y="-6" text-anchor="middle" class="step">id: 101 / event: msg / data: {...}</text>
+  </g>
+  <g transform="translate(0,200)">
+    <path d="M 880 0 L 220 0" class="arrow" marker-end="url(#arr)"/>
+    <text x="550" y="-6" text-anchor="middle" class="step">id: 102 / event: msg / data: {...}</text>
+  </g>
+  <g transform="translate(0,230)">
+    <path d="M 880 0 L 220 0" class="arrow" marker-end="url(#arr)"/>
+    <text x="550" y="-6" text-anchor="middle" class="step">id: 103 / event: msg / data: {...}</text>
+  </g>
+
+  <!-- Disconnect -->
+  <g transform="translate(0,265)">
+    <line x1="200" y1="0" x2="900" y2="0" stroke="#922b21" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="550" y="-6" text-anchor="middle" class="step" fill="#922b21">network drop — client persists cursor=103 after applying</text>
+  </g>
+
+  <!-- Step 3: reconnect with header -->
+  <g transform="translate(0,310)">
+    <path d="M 220 0 L 880 0" class="arrow" marker-end="url(#arr)"/>
+    <text x="550" y="-6" text-anchor="middle" class="step">GET /events  Last-Event-ID: 103</text>
+  </g>
+
+  <!-- Server decision -->
+  <g transform="translate(550,340)">
+    <rect x="-180" y="0" width="360" height="50" rx="8" fill="#fff4d6" stroke="#b8860b"/>
+    <text x="0" y="22" text-anchor="middle" class="sub">Server resume decision</text>
+    <text x="0" y="40" text-anchor="middle" class="small">cursor recent? cursor too old? no cursor?</text>
+  </g>
+
+  <!-- Three outcomes -->
+  <g transform="translate(60,420)">
+    <!-- Outcome A: Replay -->
+    <rect x="0" y="0" width="360" height="170" rx="10" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+    <text x="180" y="24" text-anchor="middle" class="sub" fill="#2e7d32">Replay (cursor within retention)</text>
+    <text x="14" y="50" class="body">Server: ReplayAfter("user:42", 103)</text>
+    <text x="14" y="68" class="body">Stream events 104, 105, 106, 107 …</text>
+    <text x="14" y="86" class="body">Then attach to live stream.</text>
+    <line x1="14" y1="100" x2="346" y2="100" stroke="#ccc"/>
+    <text x="14" y="120" class="small">Client: dedupes any repeated ID,</text>
+    <text x="14" y="136" class="small">applies each event, persists cursor</text>
+    <text x="14" y="152" class="small">after each apply.</text>
+  </g>
+
+  <g transform="translate(430,420)">
+    <!-- Outcome B: Fresh -->
+    <rect x="0" y="0" width="320" height="170" rx="10" fill="#d8e9f6" stroke="#1f618d" stroke-width="2"/>
+    <text x="160" y="24" text-anchor="middle" class="sub" fill="#1f618d">Fresh (no cursor)</text>
+    <text x="14" y="50" class="body">No Last-Event-ID sent.</text>
+    <text x="14" y="68" class="body">Server begins live stream from</text>
+    <text x="14" y="84" class="body">current head.</text>
+    <line x1="14" y1="100" x2="306" y2="100" stroke="#ccc"/>
+    <text x="14" y="120" class="small">Client persists each id: it</text>
+    <text x="14" y="136" class="small">receives for use on next</text>
+    <text x="14" y="152" class="small">reconnect.</text>
+  </g>
+
+  <g transform="translate(760,420)">
+    <!-- Outcome C: Snapshot -->
+    <rect x="0" y="0" width="380" height="170" rx="10" fill="#f5d6d6" stroke="#922b21" stroke-width="2"/>
+    <text x="190" y="24" text-anchor="middle" class="sub" fill="#922b21">Snapshot (cursor too old)</text>
+    <text x="14" y="50" class="body">Cursor is older than retention window.</text>
+    <text x="14" y="68" class="body">Server cannot replay missed events.</text>
+    <text x="14" y="84" class="body">Server emits snapshot_required event.</text>
+    <line x1="14" y1="100" x2="366" y2="100" stroke="#ccc"/>
+    <text x="14" y="120" class="small">Client fetches HTTP snapshot of</text>
+    <text x="14" y="136" class="small">current state, resumes streaming from</text>
+    <text x="14" y="152" class="small">the snapshot's cursor onward.</text>
+  </g>
+</svg>

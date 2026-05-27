@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">Drain timeline with jitter window</title>
+  <desc id="desc">Timeline of a clean drain showing readiness flip, drain message broadcast, queue flush, close, and the jittered reconnect arrival distribution at the remaining nodes.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .body { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #444; }
+    .mono { font-family: ui-monospace, monospace; font-size: 11px; fill: #1a1a1a; }
+    .phase { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; font-weight: 600; }
+  </style>
+
+  <text x="40" y="36" class="heading">Drain timeline — readiness, drain hint, flush, close, jittered reconnect</text>
+  <text x="40" y="56" class="small">200,000 sockets on one node, 60-second drain window, 30-second client jitter. Remaining nodes absorb the wave gradually.</text>
+
+  <!-- Time axis -->
+  <g transform="translate(80,120)">
+    <line x1="0" y1="0" x2="1040" y2="0" stroke="#444" stroke-width="2"/>
+    <g font-family="ui-monospace, monospace" font-size="10" fill="#666">
+      <text x="0" y="20" text-anchor="middle">t=0</text>
+      <text x="100" y="20" text-anchor="middle">10s</text>
+      <text x="200" y="20" text-anchor="middle">20s</text>
+      <text x="300" y="20" text-anchor="middle">30s</text>
+      <text x="400" y="20" text-anchor="middle">40s</text>
+      <text x="500" y="20" text-anchor="middle">50s</text>
+      <text x="600" y="20" text-anchor="middle">60s</text>
+      <text x="700" y="20" text-anchor="middle">70s</text>
+      <text x="800" y="20" text-anchor="middle">80s</text>
+      <text x="900" y="20" text-anchor="middle">90s</text>
+      <text x="1000" y="20" text-anchor="middle">100s</text>
+    </g>
+    <g stroke="#444" stroke-width="1">
+      <line x1="0" y1="-4" x2="0" y2="4"/>
+      <line x1="100" y1="-4" x2="100" y2="4"/>
+      <line x1="200" y1="-4" x2="200" y2="4"/>
+      <line x1="300" y1="-4" x2="300" y2="4"/>
+      <line x1="400" y1="-4" x2="400" y2="4"/>
+      <line x1="500" y1="-4" x2="500" y2="4"/>
+      <line x1="600" y1="-4" x2="600" y2="4"/>
+      <line x1="700" y1="-4" x2="700" y2="4"/>
+      <line x1="800" y1="-4" x2="800" y2="4"/>
+      <line x1="900" y1="-4" x2="900" y2="4"/>
+      <line x1="1000" y1="-4" x2="1000" y2="4"/>
+    </g>
+  </g>
+
+  <!-- Phase 1: readiness flip -->
+  <g transform="translate(80,160)">
+    <rect x="0" y="0" width="100" height="34" fill="#fff4d6" stroke="#b8860b"/>
+    <text x="50" y="22" text-anchor="middle" class="phase">/readyz=false</text>
+    <text x="0" y="56" class="small">LB stops sending new connects.</text>
+    <text x="0" y="72" class="small">Existing connections unaffected.</text>
+  </g>
+
+  <!-- Phase 2: drain hint broadcast -->
+  <g transform="translate(180,160)">
+    <rect x="0" y="0" width="20" height="34" fill="#e07b3a"/>
+    <text x="10" y="22" text-anchor="middle" class="mono" fill="#fff">!</text>
+    <line x1="10" y1="34" x2="10" y2="100" stroke="#e07b3a" stroke-dasharray="3 3"/>
+    <text x="0" y="112" class="phase">Broadcast drain</text>
+    <text x="0" y="128" class="small">type: server_draining,</text>
+    <text x="0" y="142" class="small">retry_after_ms: 1000,</text>
+    <text x="0" y="156" class="small">jitter_ms: 30000</text>
+  </g>
+
+  <!-- Phase 3: flush window -->
+  <g transform="translate(200,160)">
+    <rect x="0" y="0" width="50" height="34" fill="#dcefdc" stroke="#2e7d32"/>
+    <text x="25" y="22" text-anchor="middle" class="phase">flush</text>
+    <text x="0" y="56" class="small">5s grace for</text>
+    <text x="0" y="72" class="small">outbound queues</text>
+  </g>
+
+  <!-- Phase 4: graceful close -->
+  <g transform="translate(250,160)">
+    <rect x="0" y="0" width="100" height="34" fill="#f5d6d6" stroke="#922b21"/>
+    <text x="50" y="22" text-anchor="middle" class="phase">close (1012)</text>
+    <text x="0" y="56" class="small">200k sockets closed</text>
+    <text x="0" y="72" class="small">over a 10s window</text>
+  </g>
+
+  <!-- Reconnect distribution: bell curve shape from 30s to 80s -->
+  <g transform="translate(80,230)">
+    <text x="0" y="0" class="phase">Reconnect arrivals at remaining 239 nodes</text>
+    <text x="0" y="16" class="small">Client retries at retry_after_ms + uniform(0, jitter_ms) — uniform spread from t≈31s to t≈90s.</text>
+
+    <!-- The bell shape -->
+    <g transform="translate(0,40)">
+      <!-- Baseline -->
+      <line x1="0" y1="100" x2="1040" y2="100" stroke="#999"/>
+      <!-- Reconnect histogram bars (uniform-like flat band 31-90s) -->
+      <g fill="#1f618d" fill-opacity="0.7">
+        <rect x="280" y="50" width="20" height="50"/>
+        <rect x="305" y="48" width="20" height="52"/>
+        <rect x="330" y="50" width="20" height="50"/>
+        <rect x="355" y="47" width="20" height="53"/>
+        <rect x="380" y="49" width="20" height="51"/>
+        <rect x="405" y="48" width="20" height="52"/>
+        <rect x="430" y="50" width="20" height="50"/>
+        <rect x="455" y="48" width="20" height="52"/>
+        <rect x="480" y="49" width="20" height="51"/>
+        <rect x="505" y="50" width="20" height="50"/>
+        <rect x="530" y="48" width="20" height="52"/>
+        <rect x="555" y="50" width="20" height="50"/>
+        <rect x="580" y="49" width="20" height="51"/>
+        <rect x="605" y="50" width="20" height="50"/>
+        <rect x="630" y="48" width="20" height="52"/>
+        <rect x="655" y="50" width="20" height="50"/>
+        <rect x="680" y="49" width="20" height="51"/>
+        <rect x="705" y="50" width="20" height="50"/>
+        <rect x="730" y="48" width="20" height="52"/>
+        <rect x="755" y="50" width="20" height="50"/>
+        <rect x="780" y="48" width="20" height="52"/>
+        <rect x="805" y="50" width="20" height="50"/>
+        <rect x="830" y="50" width="20" height="50"/>
+        <rect x="855" y="52" width="20" height="48"/>
+      </g>
+      <!-- Y axis label -->
+      <text x="-10" y="100" text-anchor="end" class="small">0</text>
+      <text x="-10" y="50" text-anchor="end" class="small">peak</text>
+      <text x="-10" y="116" text-anchor="end" class="small">reconnects/sec</text>
+
+      <!-- Peak rate annotation -->
+      <line x1="280" y1="40" x2="855" y2="40" stroke="#1f618d" stroke-dasharray="3 2"/>
+      <text x="567" y="32" text-anchor="middle" class="small" fill="#1f618d">≈ 3,400 reconnects/sec spread across 239 nodes ⇒ ~14/sec per node</text>
+    </g>
+  </g>
+
+  <!-- Contrast: without jitter -->
+  <g transform="translate(80,420)">
+    <text x="0" y="0" class="phase">Without jitter (anti-pattern): clients retry after a fixed 2 s</text>
+    <text x="0" y="16" class="small">Same 200k clients reconnect inside a 10-second window from t=32s — a spike, not a wave.</text>
+
+    <g transform="translate(0,30)">
+      <line x1="0" y1="60" x2="1040" y2="60" stroke="#999"/>
+      <g fill="#922b21" fill-opacity="0.75">
+        <rect x="320" y="0" width="50" height="60"/>
+        <rect x="372" y="2" width="50" height="58"/>
+        <rect x="424" y="0" width="40" height="60"/>
+      </g>
+      <line x1="320" y1="-8" x2="464" y2="-8" stroke="#922b21" stroke-dasharray="3 2"/>
+      <text x="392" y="-12" text-anchor="middle" class="small" fill="#922b21">≈ 20,000 reconnects/sec ⇒ ~84/sec per node — TLS handshake CPU saturates</text>
+    </g>
+  </g>
+</svg>

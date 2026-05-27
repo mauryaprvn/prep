@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="540" viewBox="0 0 1200 540" role="img" aria-labelledby="title desc">
+  <title id="title">Idle CPU breakdown on a 200k-connection edge</title>
+  <desc id="desc">Two horizontal stacked bars comparing CPU spend at steady idle versus during a reconnect storm, showing TLS handshake, heartbeat encrypt, kernel epoll, goroutine scheduling, garbage collection, and fanout components.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .label { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #444; }
+    .mono { font-family: ui-monospace, monospace; font-size: 12px; fill: #1a1a1a; }
+    .seg { stroke: #fff; stroke-width: 1.5; }
+  </style>
+
+  <text x="40" y="36" class="heading">Idle CPU on a 200k-connection edge — steady state vs. reconnect storm</text>
+  <text x="40" y="56" class="small">Total node CPU = 32 cores = 3200% in stacked-bar units. Bar widths show % of one core consumed; segment heights are equal.</text>
+
+  <!-- Bar 1: steady idle -->
+  <g transform="translate(80,100)">
+    <text x="0" y="-12" class="sub">Steady idle (no reconnect spike) — ~270% of one core, ~8% of node</text>
+    <!-- Total width 1000 represents 400% of one core for scale -->
+    <!-- 1% of a core = 2.5 px -->
+    <!-- TLS handshake (steady churn): 5.5% -->
+    <rect x="0" y="0" width="13.75" height="50" class="seg" fill="#e07b3a"/>
+    <!-- Heartbeat encrypt: 10% -->
+    <rect x="13.75" y="0" width="25" height="50" class="seg" fill="#f4a460"/>
+    <!-- epoll + scheduler: 110% -->
+    <rect x="38.75" y="0" width="275" height="50" class="seg" fill="#4a90e2"/>
+    <!-- Goroutine wakeups: 80% -->
+    <rect x="313.75" y="0" width="200" height="50" class="seg" fill="#5ca84f"/>
+    <!-- GC: 30% -->
+    <rect x="513.75" y="0" width="75" height="50" class="seg" fill="#b85cb0"/>
+    <!-- Fanout work: 35% -->
+    <rect x="588.75" y="0" width="87.5" height="50" class="seg" fill="#8e44ad"/>
+
+    <!-- Scale axis -->
+    <g transform="translate(0,60)">
+      <line x1="0" y1="0" x2="1000" y2="0" stroke="#999" stroke-width="0.5"/>
+      <g font-family="ui-monospace, monospace" font-size="10" fill="#666">
+        <text x="0" y="14" text-anchor="middle">0%</text>
+        <text x="250" y="14" text-anchor="middle">100%</text>
+        <text x="500" y="14" text-anchor="middle">200%</text>
+        <text x="750" y="14" text-anchor="middle">300%</text>
+        <text x="1000" y="14" text-anchor="middle">400%</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- Bar 2: reconnect storm -->
+  <g transform="translate(80,210)">
+    <text x="0" y="-12" class="sub">Reconnect storm during a poorly drained deploy — ~1200% of one core, 38% of node</text>
+    <!-- TLS handshake spike: 800% -->
+    <rect x="0" y="0" width="500" height="50" class="seg" fill="#e07b3a"/>
+    <!-- Heartbeat encrypt: 10% -->
+    <rect x="500" y="0" width="6.25" height="50" class="seg" fill="#f4a460"/>
+    <!-- epoll + scheduler: 150% -->
+    <rect x="506.25" y="0" width="93.75" height="50" class="seg" fill="#4a90e2"/>
+    <!-- Goroutine wakeups: 100% -->
+    <rect x="600" y="0" width="62.5" height="50" class="seg" fill="#5ca84f"/>
+    <!-- GC: 60% -->
+    <rect x="662.5" y="0" width="37.5" height="50" class="seg" fill="#b85cb0"/>
+    <!-- Fanout (replay reads + writes): 80% -->
+    <rect x="700" y="0" width="50" height="50" class="seg" fill="#8e44ad"/>
+
+    <g transform="translate(0,60)">
+      <line x1="0" y1="0" x2="1000" y2="0" stroke="#999" stroke-width="0.5"/>
+      <g font-family="ui-monospace, monospace" font-size="10" fill="#666">
+        <text x="0" y="14" text-anchor="middle">0%</text>
+        <text x="250" y="14" text-anchor="middle">500%</text>
+        <text x="500" y="14" text-anchor="middle">1000%</text>
+        <text x="750" y="14" text-anchor="middle">1500%</text>
+        <text x="1000" y="14" text-anchor="middle">2000%</text>
+      </g>
+    </g>
+    <text x="0" y="86" class="small">Note: this bar's scale is 5× wider than the idle bar — TLS handshake dominates a deploy.</text>
+  </g>
+
+  <!-- Legend -->
+  <g transform="translate(80,340)">
+    <text x="0" y="0" class="heading">Components</text>
+
+    <g transform="translate(0,24)">
+      <rect x="0" y="0" width="14" height="14" fill="#e07b3a"/>
+      <text x="22" y="11" class="label">TLS handshake CPU (ECDHE-X25519, ~0.5 ms each)</text>
+      <text x="430" y="11" class="small">— peaks during deploy or any reconnect wave</text>
+    </g>
+    <g transform="translate(0,46)">
+      <rect x="0" y="0" width="14" height="14" fill="#f4a460"/>
+      <text x="22" y="11" class="label">Heartbeat AEAD encrypt/decrypt</text>
+      <text x="430" y="11" class="small">— roughly constant; dominated by record framing, not crypto</text>
+    </g>
+    <g transform="translate(0,68)">
+      <rect x="0" y="0" width="14" height="14" fill="#4a90e2"/>
+      <text x="22" y="11" class="label">Kernel epoll_wait + softirq</text>
+      <text x="430" y="11" class="small">— grows with connection count; largest single idle contributor</text>
+    </g>
+    <g transform="translate(0,90)">
+      <rect x="0" y="0" width="14" height="14" fill="#5ca84f"/>
+      <text x="22" y="11" class="label">Go goroutine scheduling + timer wheel</text>
+      <text x="430" y="11" class="small">— mitigated by sharded heartbeat timers (Beat 4)</text>
+    </g>
+    <g transform="translate(0,112)">
+      <rect x="0" y="0" width="14" height="14" fill="#b85cb0"/>
+      <text x="22" y="11" class="label">Garbage collection (Go runtime)</text>
+      <text x="430" y="11" class="small">— driven by per-message allocations; pool aggressively</text>
+    </g>
+    <g transform="translate(0,134)">
+      <rect x="0" y="0" width="14" height="14" fill="#8e44ad"/>
+      <text x="22" y="11" class="label">Fanout: map lookups, queue offers, payload encode</text>
+      <text x="430" y="11" class="small">— scales with publish rate × subscribers per channel</text>
+    </g>
+  </g>
+
+  <text x="80" y="510" class="small">Takeaway: idle CPU is dominated by kernel-side I/O multiplexing, not crypto. Deploy CPU is dominated by TLS handshakes. Session resumption is the single biggest deploy lever.</text>
+</svg>
