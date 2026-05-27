@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .label { fill: #111827; font-weight: 600; }
+    .mvcc  { fill: #d1fae5; stroke: #047857; stroke-width: 1.8; }
+    .lock  { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.8; }
+    .latch { fill: #fde68a; stroke: #b45309; stroke-width: 1.8; }
+    .layer-title { font-size: 15px; font-weight: 700; fill: #111827; }
+    .question { font-size: 13px; font-style: italic; fill: #1f2937; }
+    .meta  { fill: #6b7280; font-size: 12px; }
+    .flow  { stroke: #4b5563; stroke-width: 2; fill: none; marker-end: url(#arr); }
+  </style>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/></marker>
+  </defs>
+
+  <text x="600" y="32" text-anchor="middle" class="title">Concurrency control runs at three scales</text>
+  <text x="600" y="54" text-anchor="middle" class="muted">latches protect bytes · locks protect transactions · MVCC protects snapshots</text>
+
+  <!-- A SELECT arrives -->
+  <text x="120" y="100" class="label">SELECT email FROM users WHERE id=42</text>
+  <text x="120" y="120" class="muted">touches all three layers, top to bottom</text>
+  <path d="M180,130 L180,165" class="flow"/>
+
+  <!-- Top layer: MVCC -->
+  <rect x="160" y="170" width="900" height="100" rx="10" class="mvcc"/>
+  <text x="190" y="200" class="layer-title">MVCC</text>
+  <text x="190" y="224" class="question">"Which version of this row do you see?"</text>
+  <text x="190" y="248" class="meta">visibility predicate against snapshot · xmin/xmax · undo chain · sequence number</text>
+
+  <text x="1080" y="200" class="meta" text-anchor="end">scope: transaction lifetime</text>
+  <text x="1080" y="220" class="meta" text-anchor="end">unit: tuple version</text>
+  <text x="1080" y="240" class="meta" text-anchor="end">cost: storage + cleanup (VACUUM / undo / compaction)</text>
+  <text x="1080" y="260" class="meta" text-anchor="end">held for: as long as a reader needs the version</text>
+
+  <path d="M610,270 L610,290" class="flow"/>
+
+  <!-- Middle layer: 2PL -->
+  <rect x="160" y="295" width="900" height="100" rx="10" class="lock"/>
+  <text x="190" y="325" class="layer-title">Locks (Two-Phase Locking)</text>
+  <text x="190" y="349" class="question">"Is this transaction allowed to write to this row?"</text>
+  <text x="190" y="373" class="meta">row / range / table locks · S/X/IS/IX/SIX modes · gap and next-key locks</text>
+
+  <text x="1080" y="325" class="meta" text-anchor="end">scope: transaction lifetime</text>
+  <text x="1080" y="345" class="meta" text-anchor="end">unit: row, range, table</text>
+  <text x="1080" y="365" class="meta" text-anchor="end">cost: contention; deadlock</text>
+  <text x="1080" y="385" class="meta" text-anchor="end">held for: until COMMIT (strict 2PL)</text>
+
+  <path d="M610,395 L610,415" class="flow"/>
+
+  <!-- Bottom layer: Latches -->
+  <rect x="160" y="420" width="900" height="100" rx="10" class="latch"/>
+  <text x="190" y="450" class="layer-title">Latches</text>
+  <text x="190" y="474" class="question">"Is this page in memory safe to touch right now?"</text>
+  <text x="190" y="498" class="meta">mutex over a buffer-pool page, B+ tree node, hash bucket, lock-table slot</text>
+
+  <text x="1080" y="450" class="meta" text-anchor="end">scope: one CPU operation</text>
+  <text x="1080" y="470" class="meta" text-anchor="end">unit: page, cache line</text>
+  <text x="1080" y="490" class="meta" text-anchor="end">cost: cache-line bouncing</text>
+  <text x="1080" y="510" class="meta" text-anchor="end">held for: nanoseconds to microseconds</text>
+
+  <text x="600" y="565" text-anchor="middle" class="muted">A buffer-pool eviction touches only the bottom layer. A simple SELECT walks the whole stack.</text>
+  <text x="600" y="588" text-anchor="middle" class="muted">An UPDATE adds a row lock and creates a new MVCC version on top of the same latch work.</text>
+</svg>

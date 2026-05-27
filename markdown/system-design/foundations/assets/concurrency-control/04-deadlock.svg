@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 560" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .label { fill: #111827; font-weight: 600; }
+    .panel { fill: #f9fafb; stroke: #6b7280; stroke-width: 1; }
+    .tx1   { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.5; }
+    .tx2   { fill: #fde68a; stroke: #b45309; stroke-width: 1.5; }
+    .row   { fill: #e0e7ff; stroke: #4f46e5; stroke-width: 1.5; }
+    .holds { stroke: #047857; stroke-width: 2; fill: none; marker-end: url(#g); }
+    .wants { stroke: #b91c1c; stroke-width: 2; stroke-dasharray: 5 4; fill: none; marker-end: url(#r); }
+    .victim { stroke: #b91c1c; stroke-width: 3; fill: none; stroke-dasharray: 6 4; }
+    .stageTitle { font-size: 14px; font-weight: 700; fill: #111827; }
+    .red { fill: #b91c1c; font-weight: 700; }
+    .green { fill: #047857; font-weight: 700; }
+  </style>
+  <defs>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#047857"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/></marker>
+  </defs>
+
+  <text x="650" y="30" text-anchor="middle" class="title">Deadlock: a cycle in the wait-for graph</text>
+  <text x="650" y="52" text-anchor="middle" class="muted">two transactions, two rows, locks grabbed in opposite order</text>
+
+  <!-- Scenario panel -->
+  <rect x="40" y="80" width="380" height="420" rx="8" class="panel"/>
+  <text x="230" y="106" text-anchor="middle" class="stageTitle">Scenario</text>
+
+  <rect x="70" y="130" width="140" height="44" rx="6" class="tx1"/>
+  <text x="140" y="158" text-anchor="middle" class="label">T1</text>
+
+  <rect x="250" y="130" width="140" height="44" rx="6" class="tx2"/>
+  <text x="320" y="158" text-anchor="middle" class="label">T2</text>
+
+  <rect x="70" y="240" width="140" height="44" rx="6" class="row"/>
+  <text x="140" y="268" text-anchor="middle" class="label">Row A</text>
+
+  <rect x="250" y="240" width="140" height="44" rx="6" class="row"/>
+  <text x="320" y="268" text-anchor="middle" class="label">Row B</text>
+
+  <!-- T1 holds A -->
+  <path d="M140,174 L140,240" class="holds"/>
+  <text x="100" y="215" class="green">holds X</text>
+
+  <!-- T2 holds B -->
+  <path d="M320,174 L320,240" class="holds"/>
+  <text x="360" y="215" class="green">holds X</text>
+
+  <!-- T1 wants B -->
+  <path d="M180,152 C260,200 280,200 290,250" class="wants"/>
+  <text x="240" y="200" class="red">wants X</text>
+
+  <!-- T2 wants A -->
+  <path d="M280,152 C200,205 180,205 170,250" class="wants"/>
+  <text x="220" y="234" class="red">wants X</text>
+
+  <text x="230" y="350" text-anchor="middle" class="muted">T1 holds A, waits for B</text>
+  <text x="230" y="370" text-anchor="middle" class="muted">T2 holds B, waits for A</text>
+  <text x="230" y="400" text-anchor="middle" class="red">Neither can make progress.</text>
+
+  <!-- Wait-for graph panel -->
+  <rect x="450" y="80" width="320" height="420" rx="8" class="panel"/>
+  <text x="610" y="106" text-anchor="middle" class="stageTitle">Wait-for graph</text>
+  <text x="610" y="126" text-anchor="middle" class="muted">edge T_a → T_b means "T_a waits for T_b"</text>
+
+  <circle cx="540" cy="240" r="44" class="tx1"/>
+  <text x="540" y="246" text-anchor="middle" class="label">T1</text>
+
+  <circle cx="680" cy="240" r="44" class="tx2"/>
+  <text x="680" y="246" text-anchor="middle" class="label">T2</text>
+
+  <!-- T1 → T2 -->
+  <path d="M584,225 C610,210 650,210 676,225" class="wants"/>
+  <!-- T2 → T1 -->
+  <path d="M676,255 C650,275 610,275 584,255" class="wants"/>
+
+  <text x="610" y="350" text-anchor="middle" class="red">CYCLE → deadlock</text>
+  <text x="610" y="380" text-anchor="middle" class="muted">engine must abort someone</text>
+  <text x="610" y="420" text-anchor="middle" class="muted">PostgreSQL: periodic cycle scan</text>
+  <text x="610" y="440" text-anchor="middle" class="muted">InnoDB: scan + 50 s timeout</text>
+  <text x="610" y="460" text-anchor="middle" class="muted">Spanner: wound-wait prevention</text>
+
+  <!-- Resolution panel -->
+  <rect x="800" y="80" width="460" height="420" rx="8" class="panel"/>
+  <text x="1030" y="106" text-anchor="middle" class="stageTitle">Resolution strategies</text>
+
+  <text x="820" y="146" class="label">Detection</text>
+  <text x="820" y="166" class="muted">build wait-for graph, scan for cycles every N ms</text>
+  <text x="820" y="184" class="muted">used by PostgreSQL (1 s default), InnoDB</text>
+
+  <text x="820" y="226" class="label">Timeout</text>
+  <text x="820" y="246" class="muted">if a lock wait exceeds T seconds, abort the waiter</text>
+  <text x="820" y="264" class="muted">simplest, used as backstop in InnoDB (innodb_lock_wait_timeout=50)</text>
+
+  <text x="820" y="306" class="label">Wait-die (prevention)</text>
+  <text x="820" y="326" class="muted">older T waits, younger T aborts on first conflict</text>
+  <text x="820" y="344" class="muted">no cycles can form; younger txns may retry repeatedly</text>
+
+  <text x="820" y="386" class="label">Wound-wait (prevention)</text>
+  <text x="820" y="406" class="muted">older T aborts (wounds) younger; younger waits</text>
+  <text x="820" y="424" class="muted">used by Spanner, CockroachDB</text>
+
+  <text x="820" y="466" class="label">Victim selection</text>
+  <text x="820" y="486" class="muted">prefer the transaction that has done least work (rolled-back-count, txn age)</text>
+</svg>

@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .label { fill: #111827; font-weight: 600; }
+    .heap-live { fill: #d1fae5; stroke: #047857; stroke-width: 1.5; }
+    .heap-dead { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.5; stroke-dasharray: 3 2; }
+    .heap-new  { fill: #fef3c7; stroke: #b45309; stroke-width: 2; }
+    .undo      { fill: #ede9fe; stroke: #6d28d9; stroke-width: 1.5; }
+    .container { fill: #f9fafb; stroke: #6b7280; stroke-width: 1; }
+    .chain { stroke: #b45309; stroke-width: 2; fill: none; marker-end: url(#b); }
+    .undoArrow { stroke: #6d28d9; stroke-width: 2; fill: none; marker-end: url(#c); }
+    .heading { font-size: 14px; font-weight: 700; fill: #111827; }
+  </style>
+  <defs>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b45309"/></marker>
+    <marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6d28d9"/></marker>
+  </defs>
+
+  <text x="600" y="32" text-anchor="middle" class="title">Two ways to keep old versions alive: write a new one, or undo to it</text>
+  <text x="600" y="54" text-anchor="middle" class="muted">same logical row id=42, updated twice · same visibility goal · opposite physical strategy</text>
+
+  <!-- LEFT: PostgreSQL -->
+  <text x="290" y="92" text-anchor="middle" class="heading">PostgreSQL (PG-MVCC)</text>
+  <text x="290" y="112" text-anchor="middle" class="muted">new tuple version per UPDATE, all in the heap</text>
+
+  <rect x="60" y="130" width="460" height="490" rx="8" class="container"/>
+  <text x="290" y="154" text-anchor="middle" class="label">Heap page (id=42 with all its versions)</text>
+
+  <!-- V1 -->
+  <rect x="90" y="172" width="400" height="120" rx="6" class="heap-dead"/>
+  <text x="110" y="196" class="label">V1 (dead)</text>
+  <text x="110" y="220" class="muted">xmin = 100, xmax = 120</text>
+  <text x="110" y="242" class="muted">t_ctid → V2</text>
+  <text x="110" y="264" class="muted">email = 'a@x.com'</text>
+  <text x="110" y="284" class="muted">reclaimed later by VACUUM</text>
+
+  <path d="M290,294 L290,318" class="chain"/>
+
+  <!-- V2 -->
+  <rect x="90" y="320" width="400" height="120" rx="6" class="heap-dead"/>
+  <text x="110" y="344" class="label">V2 (dead)</text>
+  <text x="110" y="368" class="muted">xmin = 120, xmax = 140</text>
+  <text x="110" y="390" class="muted">t_ctid → V3</text>
+  <text x="110" y="412" class="muted">email = 'b@x.com'</text>
+  <text x="110" y="432" class="muted">reclaimed later by VACUUM</text>
+
+  <path d="M290,442 L290,466" class="chain"/>
+
+  <!-- V3 -->
+  <rect x="90" y="468" width="400" height="120" rx="6" class="heap-new"/>
+  <text x="110" y="492" class="label">V3 (live)</text>
+  <text x="110" y="516" class="muted">xmin = 140, xmax = 0</text>
+  <text x="110" y="538" class="muted">t_ctid → self</text>
+  <text x="110" y="560" class="muted">email = 'c@x.com'</text>
+  <text x="110" y="580" class="muted">current row</text>
+
+  <text x="290" y="650" text-anchor="middle" class="muted">Cost: heap bloat until VACUUM runs.</text>
+  <text x="290" y="672" text-anchor="middle" class="muted">Indexes may point at any version; xmin/xmax decide.</text>
+
+  <!-- RIGHT: InnoDB / Oracle -->
+  <text x="910" y="92" text-anchor="middle" class="heading">InnoDB / Oracle (Undo-MVCC)</text>
+  <text x="910" y="112" text-anchor="middle" class="muted">in-place overwrite; older images live in an undo log</text>
+
+  <!-- Current row container -->
+  <rect x="680" y="130" width="460" height="140" rx="8" class="container"/>
+  <text x="910" y="154" text-anchor="middle" class="label">Data page (current row only)</text>
+
+  <rect x="710" y="172" width="400" height="80" rx="6" class="heap-new"/>
+  <text x="730" y="196" class="label">Current row (in place)</text>
+  <text x="730" y="220" class="muted">trx_id = 140, roll_ptr → U2</text>
+  <text x="730" y="242" class="muted">email = 'c@x.com'</text>
+
+  <!-- arrow from data page to undo segment -->
+  <path d="M910,270 L910,294" class="undoArrow"/>
+
+  <!-- Undo segment container -->
+  <rect x="680" y="296" width="460" height="324" rx="8" class="container"/>
+  <text x="910" y="320" text-anchor="middle" class="label">UNDO segment (separate from data)</text>
+
+  <rect x="710" y="338" width="400" height="100" rx="6" class="undo"/>
+  <text x="730" y="362" class="label">U2 (older image)</text>
+  <text x="730" y="386" class="muted">trx_id = 120, roll_ptr → U1</text>
+  <text x="730" y="408" class="muted">email = 'b@x.com'</text>
+  <text x="730" y="428" class="muted">readable by snapshots in [120, 140)</text>
+
+  <path d="M910,440 L910,464" class="undoArrow"/>
+
+  <rect x="710" y="466" width="400" height="100" rx="6" class="undo"/>
+  <text x="730" y="490" class="label">U1 (oldest image)</text>
+  <text x="730" y="514" class="muted">trx_id = 100, roll_ptr → null</text>
+  <text x="730" y="536" class="muted">email = 'a@x.com'</text>
+  <text x="730" y="556" class="muted">readable by snapshots &lt; 120</text>
+
+  <text x="910" y="650" text-anchor="middle" class="muted">Cost: undo log grows under long readers.</text>
+  <text x="910" y="672" text-anchor="middle" class="muted">Reader walks chain backward to find a visible version.</text>
+</svg>

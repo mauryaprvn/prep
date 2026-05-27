@@ -886,24 +886,35 @@ the over-indexing anti-pattern of §10 in a performance costume.
 
 ### The PostgreSQL caveat — index-only is not always index-only
 
-This paragraph only matters for MVCC engines such as PostgreSQL. Short version: different
-transactions can see different versions of the same logical row. The "is this row visible
-to my transaction?" metadata lives in the heap tuple header (`xmin`/`xmax` in PostgreSQL),
-not in ordinary B+ tree index entries. A covering index can carry returned column values,
-but it usually does **not** carry the full transaction-visibility state.
+This is a **concurrency/visibility** issue, not a table-layout issue. Heap-vs-clustered
+decides where the row physically lives. MVCC decides which *version* of that row a given
+transaction can see. They are independent choices. PostgreSQL happens to make both (heap
+layout *and* MVCC visibility), and that combination is what creates the wrinkle below.
 
-So even with a perfectly covering index, PostgreSQL must know whether the row version is
-visible to the current transaction. It uses a shortcut called the **visibility map**: one
-bit per heap page meaning "every tuple on this page is visible to everyone." All-visible
+Short version: a covering index can carry the **returned column values** in its leaf
+entries, but it does not carry the **full transaction-visibility state** for every row
+version that concurrent transactions might need. The "is this version visible to my
+transaction?" decision lives in the heap tuple header (`xmin`/`xmax` in PostgreSQL),
+not in ordinary B+ tree index entries.
+
+So even with a perfectly covering index, PostgreSQL must still confirm visibility before
+trusting the leaf's payload. It uses a shortcut called the **visibility map**: one bit per
+heap page meaning "every tuple on this page is visible to every transaction." All-visible
 page → heap skipped, true index-only scan. Not all-visible because of a recent write →
 the engine falls back to a heap visibility check for that row.
 
 The consequence: an index-only scan's benefit **depends on `VACUUM`**. On a write-heavy or
 rarely-vacuumed table the visibility map goes stale, `EXPLAIN ANALYZE` shows
 `Heap Fetches:` climbing, and the optimization silently erodes. "My index-only scan got
-slow" is, nine times in ten, "autovacuum is behind." Other engines handle MVCC visibility
-differently; do not mechanically transfer PostgreSQL's visibility-map rule to InnoDB or
-SQL Server.
+slow" is, nine times in ten, "autovacuum is behind." Other engines (InnoDB, SQL Server)
+encode visibility differently; do not mechanically transfer this rule.
+
+For the full picture (the three layers of concurrency control, how InnoDB's undo-log model
+differs from PG's in-heap versioning, why LSMs get visibility almost for free, and how
+latches and 2PL sit underneath all of it), see the
+[concurrency control deep dive](./concurrency-control.md). The short framing for
+index-design purposes: *indexes find candidate tuple versions; tuple headers decide whether
+a transaction can see that version.*
 
 ### Bridge
 

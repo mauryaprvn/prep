@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .label { fill: #111827; font-weight: 600; }
+    .idx   { fill: #e0e7ff; stroke: #4f46e5; stroke-width: 1.5; }
+    .heap-live { fill: #d1fae5; stroke: #047857; stroke-width: 1.5; }
+    .heap-dead { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.5; stroke-dasharray: 3 2; }
+    .panel { fill: #f9fafb; stroke: #6b7280; stroke-width: 1; }
+    .reject { stroke: #b91c1c; stroke-width: 2; fill: none; marker-end: url(#r); stroke-dasharray: 5 4; }
+    .accept { stroke: #047857; stroke-width: 2.5; fill: none; marker-end: url(#g); }
+    .green { fill: #047857; font-weight: 700; font-size: 12px; }
+    .red   { fill: #b91c1c; font-weight: 700; font-size: 12px; }
+  </style>
+  <defs>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#047857"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/></marker>
+  </defs>
+
+  <text x="600" y="32" text-anchor="middle" class="title">Indexes find candidates · tuple headers decide visibility</text>
+  <text x="600" y="54" text-anchor="middle" class="muted">an index entry says "row id=42 may live here"; the header says "is this version yours?"</text>
+
+  <!-- Reader snapshot panel -->
+  <rect x="40" y="90" width="240" height="100" rx="8" class="panel"/>
+  <text x="160" y="118" text-anchor="middle" class="label">Reader B</text>
+  <text x="160" y="140" text-anchor="middle" class="muted">snapshot = t=130</text>
+  <text x="160" y="162" text-anchor="middle" class="muted">SELECT email</text>
+  <text x="160" y="180" text-anchor="middle" class="muted">WHERE id = 42</text>
+
+  <!-- Index panel -->
+  <rect x="40" y="220" width="240" height="280" rx="8" class="idx"/>
+  <text x="160" y="248" text-anchor="middle" class="label">B+ tree index on (id)</text>
+
+  <text x="160" y="290" text-anchor="middle" class="muted">leaf entry: id=42</text>
+  <text x="160" y="310" text-anchor="middle" class="muted">→ TID (12, 3)</text>
+
+  <text x="160" y="350" text-anchor="middle" class="muted">leaf entry: id=42</text>
+  <text x="160" y="370" text-anchor="middle" class="muted">→ TID (12, 7)</text>
+
+  <text x="160" y="410" text-anchor="middle" class="muted">leaf entry: id=42</text>
+  <text x="160" y="430" text-anchor="middle" class="muted">→ TID (12, 11)</text>
+
+  <text x="160" y="478" text-anchor="middle" class="muted">3 candidates,</text>
+  <text x="160" y="494" text-anchor="middle" class="muted">no visibility info</text>
+
+  <!-- Heap panel -->
+  <rect x="420" y="90" width="740" height="410" rx="8" class="panel"/>
+  <text x="790" y="118" text-anchor="middle" class="label">Heap page (12)</text>
+
+  <!-- V1 -->
+  <rect x="460" y="138" width="660" height="100" rx="6" class="heap-dead"/>
+  <text x="480" y="162" class="label">slot 3 → V1</text>
+  <text x="480" y="184" class="muted">xmin=100, xmax=120, email='a@x.com'</text>
+  <text x="480" y="206" class="muted">visibility check at snapshot t=130:</text>
+  <text x="480" y="226" class="red">xmax=120 ≤ 130 → deleted before snapshot → SKIP</text>
+
+  <!-- V2 -->
+  <rect x="460" y="258" width="660" height="100" rx="6" class="heap-dead"/>
+  <text x="480" y="282" class="label">slot 7 → V2</text>
+  <text x="480" y="304" class="muted">xmin=120, xmax=140, email='b@x.com'</text>
+  <text x="480" y="326" class="muted">visibility check at snapshot t=130:</text>
+  <text x="480" y="346" class="green">xmin=120 ≤ 130 &lt; xmax=140 → VISIBLE → return</text>
+
+  <!-- V3 -->
+  <rect x="460" y="378" width="660" height="100" rx="6" class="heap-live"/>
+  <text x="480" y="402" class="label">slot 11 → V3</text>
+  <text x="480" y="424" class="muted">xmin=140, xmax=0, email='c@x.com'</text>
+  <text x="480" y="446" class="muted">visibility check at snapshot t=130:</text>
+  <text x="480" y="466" class="red">xmin=140 &gt; 130 → created after snapshot → SKIP</text>
+
+  <!-- Arrows from index leaves to candidates -->
+  <path d="M280,300 L460,188" class="reject"/>
+  <path d="M280,360 L460,308" class="accept"/>
+  <path d="M280,420 L460,428" class="reject"/>
+
+  <!-- Bottom callouts (below both panels) -->
+  <text x="600" y="540" text-anchor="middle" class="label">Same index, same lookup. Visibility is decided per tuple, in the header, on the heap page.</text>
+  <text x="600" y="572" text-anchor="middle" class="muted">A covering index can carry returned column values in its leaves,</text>
+  <text x="600" y="594" text-anchor="middle" class="muted">but it does not carry per-version xmin/xmax for every concurrent transaction.</text>
+  <text x="600" y="630" text-anchor="middle" class="muted">PostgreSQL closes this gap with a "visibility map" bit per heap page, maintained by VACUUM.</text>
+</svg>
