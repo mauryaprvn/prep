@@ -1327,101 +1327,84 @@ The index name is the last word, not the first.
 Every index type above was described as if it lived on one machine. It does not. The
 moment the table is sharded across nodes, the index must itself be partitioned — and you
 must decide whether each shard indexes only its own rows (a *local* index) or whether the
-index is partitioned independently of the data (a *global* index). That choice has sharp,
-opposite tradeoffs, and it is the next beat.
+index is partitioned independently of the data (a *global* index). That choice is the
+index-design surface of a much larger topic: **partitioning and sharding itself**, which
+has its own foundation note ([Partitioning and Sharding](partitioning-and-sharding.md)).
+The next beat is the compact bridge between this note and that one.
 
 ---
 
-## 9. Local vs Global Secondary Indexes — Indexing a Sharded Table
+## 9. Local vs Global Secondary Indexes — A Bridge to Partitioning
 
-Shard the `orders` table by `hash(customer_id)` across 16 nodes. A query that carries the
-partition key — `WHERE customer_id = 42` — hashes to one shard and is fast. A query that
-does *not* — `WHERE status = 'open'` — has a problem: the rows it wants are spread across
-all 16 shards. There are exactly two ways to index around that, and they are opposites.
+This section is deliberately short. Sharding is its own foundation node — partition keys,
+hash vs range, routers, hot partitions, the storage-engine view of a sharded heap, and
+the resharding playbook all live in
+[Partitioning and Sharding](partitioning-and-sharding.md). Read that note for first
+principles. This beat covers only the part that belongs to *index design*: when the table
+is already sharded, what shape does its secondary index take?
+
+There are exactly two answers, and they are mirror images.
 
 ### Local secondary index — co-located with the data
 
-Each shard maintains an index over **only its own rows**. The index is partitioned the
-same way the table is — by `customer_id`.
+Each shard maintains a secondary index over **only its own rows**. The index is partitioned
+by the **base table's** partition key (`customer_id`), so the index entry for a row lives
+on the same shard as the row itself.
 
-- **Query *with* the partition key** → one shard, its local index, single-partition. Fast.
-- **Query *without* the partition key** → **scatter-gather**: the coordinator asks all 16
-  shards, each scans its local index, the coordinator merges the results.
-- **Write cost** — cheap. The index entry lands on the *same node*, in the *same
-  partition*, atomically with the row.
-- **Consistency** — strong. The local index is updated in lockstep with the row.
+- **Query carrying the partition key** → one shard, its local index, single-partition. Fast.
+- **Query on a non-key attribute** → **scatter-gather** across every shard's local index;
+  the coordinator merges. Latency = slowest shard.
+- **Write cost** — cheap. Index entry lands on the same node, atomically with the row.
+- **Consistency** — strong with the row.
 
-DynamoDB's **LSI** is exactly this: it shares the base table's partition key and only adds
-an alternate sort key, so it physically lives in the same partition. Cassandra's built-in
-secondary index is local too — and its scatter-gather reputation is precisely why.
+DynamoDB's **LSI**, Cassandra's built-in secondary, Spanner's *interleaved* index, Citus's
+shard-local index — all the same shape.
 
 ### Global secondary index — partitioned by the indexed attribute
 
-The index is partitioned by the **indexed attribute itself** — a distribution independent
-of the base table. An index on `status` is sharded by `hash(status)`.
+The index is its own **sharded table**, partitioned by the indexed attribute itself
+(`hash(status)`). It is independent of the base table's distribution.
 
-- **Query on the indexed attribute** → hash it → one shard → point lookup. No
-  scatter-gather.
-- **Write cost** — a **fan-out**. Every base-table write must also write the index, which
-  lives on a *different node* (different partition key). Two partitions touched per write,
-  across the network, and **not in one transaction**.
-- **Consistency** — typically **eventual**. The index is updated asynchronously after the
-  base write; there is a window where it disagrees with the table. DynamoDB's **GSI** is
-  explicitly eventually consistent — you cannot do a strongly-consistent read on one.
+- **Query on the indexed attribute** → one GSI shard, single-partition. Fast.
+- **Write cost** — fan-out. Every base write touches the base shard *and* the GSI shard,
+  on a different node, almost certainly not in one transaction.
+- **Consistency** — typically eventual. DynamoDB GSIs are explicitly so.
 
-This is §1's "an index is a second table" stated literally: a GSI *is* a separate table —
-its own partition key, its own sort key, its own provisioned throughput, its own
-replication lag.
+This is §1's "an index is a second table" taken to its conclusion — at cluster scale a GSI
+is a genuinely separate sharded table with its own partition key, its own throughput, and
+its own hot-partition risks.
 
-### The tradeoff, side by side
+### The tradeoff and the design call
 
-| | Local secondary index (LSI) | Global secondary index (GSI) |
+| | Local secondary index | Global secondary index |
 |---|---|---|
-| Partitioned by | base table's partition key | the indexed attribute |
-| Query carrying the partition key | single shard ✓ | — |
-| Query on a non-key attribute | scatter-gather, all shards | single shard ✓ |
-| Write cost | cheap — same node, atomic | fan-out — 2 partitions, cross-node |
-| Consistency | strong, with the row | eventual, async update |
-| It is... | a per-shard side structure | a genuinely separate table |
-
-# The two costs you must name
-
-**Scatter-gather tail amplification.** A scatter-gather query's latency is the latency of
-the *slowest* shard it touched. With 16 shards you sample the tail of the latency
-distribution 16 times per query; with 100 shards, almost every query catches a slow node.
-It also multiplies cluster load — every shard works for every cross-cutting query — and one
-dead shard makes the result incomplete. Scatter-gather is fine at low QPS and few shards;
-it is deadly at high QPS and many shards.
-
-**Global-index write fan-out and hot partitions.** Every base write becomes a base write
-*plus* a cross-node index write. The GSI has its own throughput capacity and can throttle
-independently — and a GSI that runs out of write capacity can back-pressure the base
-table. Worse: the GSI's partition key is the *indexed attribute*, so all of key-design's
-partition rules apply to it. A GSI on `status` (4 values, `'open'` ~40%) is a hot-partition
-generator — the base table can be perfectly balanced while the index melts. **The indexed
-attribute of a global index must be high-cardinality and low-skew, or you have built a hot
-partition on purpose.** (See [Data Modeling and Key Design §7](data-modeling-and-key-design.md).)
-
-### Design guidance
+| Partitioned by | base table's partition key | indexed attribute |
+| Query carrying the base partition key | single shard ✓ | — |
+| Query on a non-key attribute | scatter-gather (tail amplification) | single shard ✓ |
+| Write cost | cheap — same node, atomic | fan-out — 2 nodes, cross-shard |
+| Consistency | strong with row | typically eventual |
+| Cost signature | tail latency on cross-cutting reads | write fan-out + hot-partition risk on the indexed attribute |
 
 | Situation | Choose |
 |---|---|
-| Query always carries the entity's own partition key | Local index / an extra sort key is enough |
-| Cross-cutting query on a non-key attribute, **high QPS** | Global index — and design *its* partition key as carefully as the base table's |
-| Cross-cutting query that is **rare** (admin, batch, forensics) | No global index — accept scatter-gather, or run it off an analytics replica / projection |
-| The indexed attribute is low-cardinality or skewed | Neither directly — bucket/salt it first, or it is a hot partition |
+| Query always carries the base partition key | Local — or just an extra sort key |
+| Cross-cutting query is hot path, high QPS | Global — and design *its* partition key as carefully as the base table's |
+| Cross-cutting query is rare (admin, batch, forensics) | Neither — accept scatter-gather, or run it off a derived store |
+| Indexed attribute is low-cardinality / skewed | Neither directly — bucket/salt first ([Partitioning and Sharding §6](partitioning-and-sharding.md)) |
 
-The same local-vs-global dichotomy appears under other names: Spanner's *interleaved* vs
-*global* indexes, Citus's co-located vs reference structures, Cassandra's local secondary
-index vs a hand-maintained query table. The vocabulary changes; the tradeoff — cheap
-writes with scatter-gather reads, *or* cheap reads with a write fan-out — does not.
+The vocabulary changes across engines (LSI/GSI, interleaved/global, co-located/reference,
+local-secondary/query-table); the tradeoff — cheap writes with scatter-gather reads, *or*
+cheap reads with a write fan-out — does not. The full first-principles treatment, the
+storage-engine picture per shard, hot-partition mitigations, and the GSI partition-key
+discipline are in [Partitioning and Sharding](partitioning-and-sharding.md).
 
 ### Bridge
 
-A global index is a second table. Which raises a question every prior beat has dodged:
-when you decide to add an index to a table that already holds 10 TB of live data — local
-or global, `btree` index or GSI — how is that index *built* at all, without taking the system
-down while it backfills? Index creation and maintenance at scale is the next beat.
+A global index is a second sharded table. Which raises a question every prior beat has
+dodged: when you decide to add an index to a table that already holds 10 TB of live data —
+local or global, `btree` index or GSI — how is that index *built* at all, without taking
+the system down while it backfills? Index creation and maintenance at scale is the next
+beat.
 
 ---
 
