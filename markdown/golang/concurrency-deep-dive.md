@@ -14,19 +14,7 @@ Throughout, a **🟦 Java aside** sits next to each Go idea so you can map what 
 
 ## Journey Map
 
-```mermaid
-flowchart TD
-    A[1. One barista, many orders<br/>Concurrency vs Parallelism] --> B[2. The unit of work<br/>Process vs Thread vs Goroutine]
-    B --> C[3. The state machine<br/>Goroutine lifecycle & the scheduler]
-    C --> D[4. The bug<br/>Race conditions & the -race detector]
-    D --> E[5. The lock<br/>Mutex, RWMutex, TryLock]
-    E --> F[6. The Go pivot<br/>Channels: share by communicating]
-    F --> G[7. Coordination<br/>Producer-Consumer, Semaphore, WaitGroup, Cond]
-    G --> H[8. Orchestration<br/>select, context, worker pools]
-    H --> I[9. Going lock-free<br/>CAS & atomics]
-    I --> J[10. When it all goes wrong<br/>Deadlock, Livelock, contention]
-    J --> K[11. Put it together<br/>A thread-safe LRU cache]
-```
+![Journey map of the tutorial](assets/concurrency-deep-dive/00-journey-map.svg)
 
 ---
 
@@ -58,31 +46,11 @@ Here is the same four tasks, scheduled two ways.
 
 **Concurrent (one core, interleaved):** tasks take turns. Total wall-clock time ≈ sum of the work.
 
-```mermaid
-gantt
-    title One Core — Concurrent (interleaved)
-    dateFormat X
-    axisFormat %L
-    section Core 0
-    Task A :0, 2
-    Task B :2, 4
-    Task A :4, 6
-    Task C :6, 8
-    Task B :8, 10
-```
+![One core, concurrent interleaving](assets/concurrency-deep-dive/01-gantt-concurrent.svg)
 
 **Parallel (two cores, simultaneous):** tasks overlap in real time. Wall-clock time shrinks.
 
-```mermaid
-gantt
-    title Two Cores — Parallel (simultaneous)
-    dateFormat X
-    axisFormat %L
-    section Core 0
-    Task A :0, 5
-    section Core 1
-    Task B :0, 5
-```
+![Two cores, parallel execution](assets/concurrency-deep-dive/02-gantt-parallel.svg)
 
 In Go, **you write concurrency; the runtime decides the parallelism.** The knob is `GOMAXPROCS` — the number of OS threads allowed to run Go code simultaneously. Since Go 1.5 it defaults to the number of CPU cores.
 
@@ -150,22 +118,7 @@ To understand why Go feels different, line up the three units of execution.
 
 **Goroutines** are Go's twist. A goroutine is *not* an OS thread. It's a lightweight, runtime-managed task with a tiny growable stack. The Go runtime runs an **M:N scheduler**: it multiplexes M goroutines onto N OS threads.
 
-```mermaid
-flowchart TB
-    subgraph Goroutines["Your code: thousands of goroutines (G)"]
-        G1((G)) ; G2((G)) ; G3((G)) ; G4((G)) ; G5((G)) ; G6((G))
-    end
-    subgraph Scheduler["Go runtime scheduler (G-M-P model)"]
-        P1[P: logical processor] ; P2[P: logical processor]
-    end
-    subgraph OS["OS threads (M), pinned to CPU cores"]
-        M1[M] ; M2[M]
-    end
-    G1 --> P1 ; G2 --> P1 ; G3 --> P1
-    G4 --> P2 ; G5 --> P2 ; G6 --> P2
-    P1 --> M1 ; P2 --> M2
-    M1 --> C1[Core 0] ; M2 --> C2[Core 1]
-```
+![Go M:N scheduler (G-M-P model)](assets/concurrency-deep-dive/03-scheduler-gmp.svg)
 
 Spawning one is a single keyword:
 
@@ -189,21 +142,7 @@ A goroutine, like a thread, moves through states. Let's draw that machine.
 
 Every thread you've ever debugged moved through a lifecycle. In Java the states are explicit (`Thread.State`):
 
-```mermaid
-stateDiagram-v2
-    [*] --> NEW: new Thread()
-    NEW --> RUNNABLE: start()
-    RUNNABLE --> RUNNING: scheduler picks it
-    RUNNING --> RUNNABLE: time slice ends / yield
-    RUNNING --> BLOCKED: waiting for a monitor lock
-    RUNNING --> WAITING: wait() / join() / park()
-    RUNNING --> TIMED_WAITING: sleep(t) / wait(t)
-    BLOCKED --> RUNNABLE: lock acquired
-    WAITING --> RUNNABLE: notify() / signal
-    TIMED_WAITING --> RUNNABLE: timeout or signal
-    RUNNING --> TERMINATED: run() returns
-    TERMINATED --> [*]
-```
+![Java Thread.State lifecycle](assets/concurrency-deep-dive/04-java-thread-states.svg)
 
 The transition most people fumble in interviews is **BLOCKED vs WAITING**:
 
@@ -212,16 +151,7 @@ The transition most people fumble in interviews is **BLOCKED vs WAITING**:
 
 Go doesn't expose goroutine states as an enum, but the same machine runs under the hood, with one beautiful difference. When a goroutine blocks on a channel, a mutex, a network read, or `time.Sleep`, the scheduler **parks the goroutine and hands its OS thread to another runnable goroutine.** The kernel thread never blocks; only the (free) goroutine does.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Runnable: go f()
-    Runnable --> Running: scheduler assigns a P
-    Running --> Runnable: preempted (~10ms) or runtime.Gosched()
-    Running --> Waiting: blocks on channel / mutex / I/O / sleep
-    Waiting --> Runnable: channel ready / lock free / I/O done
-    Running --> Dead: f() returns
-    Dead --> [*]
-```
+![Goroutine lifecycle](assets/concurrency-deep-dive/05-goroutine-lifecycle.svg)
 
 This is why Go can run a million goroutines: blocking is *almost free*. A goroutine waiting on a slow database doesn't tie up a precious OS thread the way a blocked Java platform thread (pre-Loom) does.
 
@@ -239,17 +169,7 @@ Here is the most expensive two-character bug in computing: `x++`.
 
 It looks atomic. It is not. It's **read `x`, add one, write `x`** — three steps. Run two goroutines doing it concurrently and they interleave:
 
-```mermaid
-sequenceDiagram
-    participant G1 as Goroutine 1
-    participant M as Memory (x=0)
-    participant G2 as Goroutine 2
-    G1->>M: read x → 0
-    G2->>M: read x → 0
-    G1->>M: write x = 0+1 = 1
-    G2->>M: write x = 0+1 = 1
-    Note over M: Two increments happened.<br/>x should be 2. It's 1. One was lost.
-```
+![Race condition: lost update](assets/concurrency-deep-dive/06-race-sequence.svg)
 
 In code:
 
@@ -370,14 +290,7 @@ func (c *Config) Set(key, val string) {
 }
 ```
 
-```mermaid
-flowchart LR
-    R1[Reader] -->|RLock ✅| D[(Shared Data)]
-    R2[Reader] -->|RLock ✅| D
-    R3[Reader] -->|RLock ✅| D
-    W1[Writer] -.->|Lock — waits for readers to drain| D
-    style W1 stroke:#c00,stroke-width:2px
-```
+![RWMutex readers and writer](assets/concurrency-deep-dive/07-rwmutex.svg)
 
 > 💡 **Tip.** `RWMutex` is only a win when reads genuinely dominate *and* the critical section is non-trivial. It has more bookkeeping than a plain `Mutex`, so for short critical sections or balanced read/write ratios, a plain `Mutex` is often *faster*. Benchmark read-heavy vs write-heavy before assuming.
 
@@ -427,20 +340,7 @@ Go offers a second model, and makes it the default:
 
 Instead of many goroutines reaching into shared state behind a lock, you give each value to *one* goroutine and pass it between goroutines through a **channel**. A channel is a typed, thread-safe pipe. Ownership of the data travels with the message, so at any instant only one goroutine "has" it — no lock needed, because there's nothing shared to race on.
 
-```mermaid
-flowchart LR
-    subgraph Shared["❌ Shared Memory (locks)"]
-        direction TB
-        GA[Goroutine A] -->|Lock| S[(State)]
-        GB[Goroutine B] -->|Lock| S
-        GC[Goroutine C] -->|Lock| S
-    end
-    subgraph Chan["✅ Share by Communicating (channels)"]
-        direction LR
-        P[Goroutine A] -->|ch<- v| CH{{channel}}
-        CH -->|<-ch| Q[Goroutine B]
-    end
-```
+![Shared memory vs channels](assets/concurrency-deep-dive/08-shared-vs-channel.svg)
 
 ```go
 ch := make(chan int)   // unbuffered channel of ints
@@ -463,11 +363,7 @@ ch <- 1; ch <- 2; ch <- 3 // none of these block
 ch <- 4                    // BLOCKS — buffer full, waits for a receive
 ```
 
-```mermaid
-flowchart LR
-    S[Sender] -->|ch<- x| B["buffer: [1][2][3]"] -->|<-ch| R[Receiver]
-    Note["Empty buffer → receiver blocks<br/>Full buffer → sender blocks"]
-```
+![Buffered channel as a queue](assets/concurrency-deep-dive/09-buffered-channel.svg)
 
 The two channel rules that prevent 90% of channel bugs:
 
@@ -535,16 +431,7 @@ func main() {
 }
 ```
 
-```mermaid
-sequenceDiagram
-    participant P as Producer
-    participant Q as chan (cap 10)
-    participant C as Consumer
-    P->>Q: jobs <- i (blocks if full)
-    C->>Q: <-jobs (blocks if empty)
-    Q-->>C: job
-    Note over P,C: Backpressure is automatic.<br/>Slow consumer → full buffer → producer slows down.
-```
+![Producer-consumer over a channel](assets/concurrency-deep-dive/10-producer-consumer-sequence.svg)
 
 That last note is the quiet superpower: **channels give you backpressure for free.** A slow consumer fills the buffer, which blocks the producer, which throttles the whole pipeline naturally. No manual flow control.
 
@@ -588,12 +475,7 @@ for _, task := range tasks {
 
 `struct{}` is the zero-byte type — the channel carries *permission*, not data, so it costs nothing per slot.
 
-```mermaid
-flowchart LR
-    T[100 tasks] --> S{{"sem: 5 permits"}}
-    S --> W1[running] ; S --> W2[running] ; S --> W3[running] ; S --> W4[running] ; S --> W5[running]
-    S -.->|blocked, waiting for a permit| WAIT[95 queued]
-```
+![Counting semaphore limits concurrency](assets/concurrency-deep-dive/11-semaphore.svg)
 
 > 🔬 **Try it.** Launch 100 goroutines through a semaphore of size 5, and have each one increment a live counter on entry and decrement on exit, printing the max seen. **The number never exceeds 5.** Seeing that ceiling hold under a flood is the moment counting semaphores click.
 
@@ -699,17 +581,7 @@ func main() {
 }
 ```
 
-```mermaid
-flowchart TD
-    Root[context.Background] --> A[WithTimeout 5s]
-    A --> B[WithCancel]
-    A --> C[WithCancel]
-    B --> D[goroutine]
-    B --> E[goroutine]
-    C --> F[goroutine]
-    Cancel["cancel() or timeout fires"] -.->|ctx.Done closes| D & E & F
-    style Cancel stroke:#c00,stroke-width:2px
-```
+![Context cancellation tree](assets/concurrency-deep-dive/12-context-tree.svg)
 
 Cancellation **propagates down the tree**: cancel a parent and every descendant's `Done()` channel closes. This is how you tear down an entire request's worth of goroutines when the client disconnects.
 
@@ -751,11 +623,7 @@ func main() {
 }
 ```
 
-```mermaid
-flowchart LR
-    JQ[jobs channel] --> W1[worker 1] & W2[worker 2] & W3[worker 3] & W4[worker 4]
-    W1 & W2 & W3 & W4 --> RQ[results channel]
-```
+![Worker pool](assets/concurrency-deep-dive/13-worker-pool.svg)
 
 > 💡 **Tip — do you even need a pool?** Because goroutines are ~2 KB, "one goroutine per job" is often fine and simpler. Reach for a *bounded* worker pool when (a) the work is unbounded and you must cap resource use (DB connections, memory, downstream rate limits), or (b) you're protecting a downstream service from a thundering herd. The pool is about *control*, not about avoiding goroutine creation cost — which is the opposite of why you pool in Java.
 
@@ -771,14 +639,7 @@ A lock makes goroutines *wait*. For the simplest shared state — a counter, a f
 
 CAS says: *"If this memory still holds the value X, set it to Y — all in one indivisible step. Tell me whether it worked."* If another goroutine changed it first, CAS fails and you retry.
 
-```mermaid
-flowchart TD
-    A[read current value: old] --> B[compute new = old + 1]
-    B --> C{CAS: is memory still == old?}
-    C -->|yes| D[swap to new — success ✅]
-    C -->|no, someone else changed it| A
-    style D stroke:#0a0,stroke-width:2px
-```
+![Compare-and-swap retry loop](assets/concurrency-deep-dive/14-cas-loop.svg)
 
 A lock-free counter, the loop that underpins every lock-free data structure:
 
@@ -847,14 +708,7 @@ muB.Lock()
 muA.Lock()   // waits for muA... ⛔ permanent stall
 ```
 
-```mermaid
-flowchart LR
-    G1[Goroutine 1] -->|holds| A[Lock A]
-    G1 -.->|wants| B[Lock B]
-    G2[Goroutine 2] -->|holds| B
-    G2 -.->|wants| A
-    style A stroke:#c00 ; style B stroke:#c00
-```
+![Deadlock wait-for cycle](assets/concurrency-deep-dive/15-deadlock-cycle.svg)
 
 A deadlock needs all **four Coffman conditions** at once — and you break a deadlock by **denying any one** of them:
 
@@ -938,20 +792,7 @@ func (s *ShardedMap) shard(key string) *struct {
 }
 ```
 
-```mermaid
-flowchart TB
-    subgraph Coarse["Coarse — 1 lock"]
-        L0[🔒 one lock] --> Mall[(whole map)]
-        Note0["all goroutines queue here"]
-    end
-    subgraph Fine["Fine-grained — 16 shards"]
-        L1[🔒] --> S1[(shard 0)]
-        L2[🔒] --> S2[(shard 1)]
-        L3[🔒] --> S3[(...)]
-        L4[🔒] --> S4[(shard 15)]
-        Note1["unrelated keys never contend"]
-    end
-```
+![Coarse vs fine-grained locking](assets/concurrency-deep-dive/16-coarse-vs-fine.svg)
 
 > 🔬 **Try it.** Benchmark both under high contention (many goroutines, random keys). The sharded version pulls ahead as cores and contention rise. But measure — if contention is low, the coarse lock can *win* on simplicity and cache locality. **Don't shard on a hunch; shard on a benchmark.**
 
