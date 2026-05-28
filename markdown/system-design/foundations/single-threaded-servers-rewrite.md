@@ -287,6 +287,15 @@ Notice: there is no `read()` call anywhere in the loop body. Ownership of the bu
 
 The structural consequence: with readiness, the loop reacts to signals and then runs syscalls. With completion, the loop pre-declares intent and processes results. The loop looks similar from outside, but the syscall boundary from Beat 3 moves — `io_uring` lets the kernel batch many operations and cross back once, rather than once per `read`/`write`.
 
+Here's the boundary-crossing cost laid out visually for the same workload:
+
+![epoll vs io_uring syscall boundary crossings](assets/single-threaded-servers-staff-interview/10-epoll-vs-iouring-syscalls.svg)
+
+The asymmetry comes from two design choices io_uring makes that epoll doesn't:
+
+1. **Batching.** One `io_uring_enter` syscall submits N operations and one harvests N completions. With epoll you have to call `read` / `write` once per operation.
+2. **Shared memory rings.** The SQ and CQ are mmap'd pages visible to both user and kernel. Pushing an SQE or popping a CQE is a plain memory write/read — no syscall required to touch them. With epoll, every interaction with the ready list goes through `epoll_wait`.
+
 Now we have every prerequisite: non-blocking sockets (Beat 6), one big question to the kernel (Beat 7), and a clear notion of what the answer means — including what the code looks like — (Beat 8). The loop writes itself.
 
 ---
@@ -464,6 +473,28 @@ Every queue has the same four questions: **who pushes**, **who pops**, **how big
 - **Worker pool completion** — workers push, loop pops. Same.
 
 When something goes wrong in production, the question is almost always "which queue is filling up, and why isn't the thing draining it draining fast enough?" Now you have the map.
+
+### The same map under io_uring
+
+io_uring rearranges this inventory. The same NIC and socket buffers exist in the kernel; the per-connection input/output buffers still exist in user-space (though they're now pre-registered with the kernel). But two structural changes follow from Beat 8:
+
+- The **epoll ready list** disappears. Its job — telling user-space which fds are ready — is taken over by the **Completion Queue** in shared memory.
+- A new **Submission Queue** appears as the user-to-kernel channel for "please do this operation."
+
+Side-by-side:
+
+![epoll vs io_uring queue inventory](assets/single-threaded-servers-staff-interview/11-epoll-vs-iouring-queues.svg)
+
+The queue count is roughly the same. What changes is *where* the queues live and who has to cross the boundary to touch them:
+
+| Concern | epoll | io_uring |
+|---|---|---|
+| "What's ready?" channel | epoll ready list (kernel only) — needs `epoll_wait` syscall to read | CQ ring (shared mmap) — plain memory read |
+| "Do this I/O" channel | direct `read`/`write` syscall per op | SQ ring (shared mmap) — plain memory write, batched submit |
+| Data path (kernel buffer → user buffer) | copied via `read`/`write` syscall | kernel writes user buffer directly (no syscall, optionally zero-copy) |
+| Boundary crossings per op | 2 (epoll_wait amortized + read/write) | ~0 (amortized across batch) |
+
+Both still need backpressure on the same queues (Beat 12 will cover this). The only "new" full-condition you have to design for is **CQ overflow** — if user-space falls so far behind that the CQ fills, additional completions are stashed in an overflow list and you've recreated the original wall in miniature.
 
 ---
 

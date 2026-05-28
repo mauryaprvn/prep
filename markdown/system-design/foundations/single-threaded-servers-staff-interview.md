@@ -236,6 +236,12 @@ There are no `read()` or `write()` calls in the loop body. Buffer ownership pass
 
 The architectural consequence for the event loop: with readiness you react to signals and run syscalls; with completions you pre-declare intent and process results. The loop structure looks similar from the outside, but the syscall boundary moves.
 
+![epoll vs io_uring syscall boundary crossings](assets/single-threaded-servers-staff-interview/10-epoll-vs-iouring-syscalls.svg)
+
+The right panel uses two design tricks: **batching** (one syscall submits N ops, one harvests N completions) and **shared memory rings** (the SQ/CQ are mmap'd pages, so user and kernel both read/write them without a syscall). For the queue inventory that this changes, see:
+
+![epoll vs io_uring queue inventory](assets/single-threaded-servers-staff-interview/11-epoll-vs-iouring-queues.svg)
+
 ## Connection Lifecycle
 
 The lifecycle is a state machine:
