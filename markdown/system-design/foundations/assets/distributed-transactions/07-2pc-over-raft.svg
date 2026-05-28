@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">A distributed transaction as 2PC across two Raft groups</title>
+  <desc id="desc">A transaction coordinator runs 2PC across two shards. Each shard is its own Raft group, and the prepared write intent and transaction record are replicated within each group's log so no single crash loses them.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #444; }
+    .role { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .node { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; font-weight: 600; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #555; }
+    .mono { font-family: ui-monospace, monospace; font-size: 11px; fill: #7a5b00; }
+    .edge { font-family: ui-monospace, monospace; font-size: 11px; fill: #1f618d; font-weight: 600; }
+    .arrow { stroke: #1f618d; stroke-width: 1.8; fill: none; }
+    .raft { stroke: #2e7d32; stroke-width: 1.4; fill: none; }
+  </style>
+  <defs>
+    <marker id="b07" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f618d"/></marker>
+    <marker id="g07" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2e7d32"/></marker>
+  </defs>
+
+  <text x="40" y="34" class="heading">How Spanner / CockroachDB commit: 2PC across shards, each shard a Raft group</text>
+  <text x="40" y="54" class="sub">2PC supplies the agreement; consensus makes every step of that agreement durable. That composition is what removes the blocking problem.</text>
+
+  <!-- coordinator -->
+  <g transform="translate(460,84)">
+    <rect width="280" height="58" rx="10" fill="#d8e9f6" stroke="#1f618d" stroke-width="2"/>
+    <text x="140" y="26" text-anchor="middle" class="role">Transaction coordinator</text>
+    <text x="140" y="46" text-anchor="middle" class="small">(often co-located with a participant leader)</text>
+  </g>
+
+  <!-- 2PC arrows -->
+  <path d="M 520 142 L 290 210" class="arrow" marker-end="url(#b07)"/>
+  <text x="300" y="172" class="edge">PREPARE / COMMIT</text>
+  <path d="M 680 142 L 910 210" class="arrow" marker-end="url(#b07)"/>
+  <text x="760" y="172" class="edge">PREPARE / COMMIT</text>
+
+  <!-- Shard A raft group -->
+  <g transform="translate(60,210)">
+    <rect width="470" height="300" rx="12" fill="#f4faf4" stroke="#2e7d32" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <text x="20" y="28" class="role">Shard A — Raft group</text>
+    <g transform="translate(150,46)">
+      <rect width="170" height="58" rx="9" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+      <text x="85" y="24" text-anchor="middle" class="node">Leader (lease)</text>
+      <text x="85" y="44" text-anchor="middle" class="small">lock table + 2PC</text>
+    </g>
+    <g transform="translate(40,140)">
+      <rect width="170" height="48" rx="9" fill="#eef6ee" stroke="#2e7d32" stroke-width="1.3"/>
+      <text x="85" y="20" text-anchor="middle" class="node">Follower</text>
+      <text x="85" y="38" text-anchor="middle" class="small">replicates log</text>
+    </g>
+    <g transform="translate(260,140)">
+      <rect width="170" height="48" rx="9" fill="#eef6ee" stroke="#2e7d32" stroke-width="1.3"/>
+      <text x="85" y="20" text-anchor="middle" class="node">Follower</text>
+      <text x="85" y="38" text-anchor="middle" class="small">replicates log</text>
+    </g>
+    <path d="M 200 104 L 130 140" class="raft" marker-end="url(#g07)"/>
+    <path d="M 270 104 L 340 140" class="raft" marker-end="url(#g07)"/>
+    <g transform="translate(40,210)">
+      <rect width="390" height="58" rx="8" fill="#fff4d6" stroke="#b8860b" stroke-width="1.5"/>
+      <text x="195" y="22" text-anchor="middle" class="mono" font-weight="700">Raft log: [ ... | PREPARED intent (debit −$60) ]</text>
+      <text x="195" y="42" text-anchor="middle" class="small" fill="#7a5b00">majority-replicated → leader crash does not lose it</text>
+    </g>
+  </g>
+
+  <!-- Shard B raft group -->
+  <g transform="translate(670,210)">
+    <rect width="470" height="300" rx="12" fill="#f4faf4" stroke="#2e7d32" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <text x="20" y="28" class="role">Shard B — Raft group</text>
+    <g transform="translate(150,46)">
+      <rect width="170" height="58" rx="9" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+      <text x="85" y="24" text-anchor="middle" class="node">Leader (lease)</text>
+      <text x="85" y="44" text-anchor="middle" class="small">lock table + 2PC</text>
+    </g>
+    <g transform="translate(40,140)">
+      <rect width="170" height="48" rx="9" fill="#eef6ee" stroke="#2e7d32" stroke-width="1.3"/>
+      <text x="85" y="20" text-anchor="middle" class="node">Follower</text>
+      <text x="85" y="38" text-anchor="middle" class="small">replicates log</text>
+    </g>
+    <g transform="translate(260,140)">
+      <rect width="170" height="48" rx="9" fill="#eef6ee" stroke="#2e7d32" stroke-width="1.3"/>
+      <text x="85" y="20" text-anchor="middle" class="node">Follower</text>
+      <text x="85" y="38" text-anchor="middle" class="small">replicates log</text>
+    </g>
+    <path d="M 200 104 L 130 140" class="raft" marker-end="url(#g07)"/>
+    <path d="M 270 104 L 340 140" class="raft" marker-end="url(#g07)"/>
+    <g transform="translate(40,210)">
+      <rect width="390" height="58" rx="8" fill="#fff4d6" stroke="#b8860b" stroke-width="1.5"/>
+      <text x="195" y="22" text-anchor="middle" class="mono" font-weight="700">Raft log: [ ... | PREPARED intent (credit +$60) ]</text>
+      <text x="195" y="42" text-anchor="middle" class="small" fill="#7a5b00">majority-replicated → leader crash does not lose it</text>
+    </g>
+  </g>
+
+  <text x="60" y="540" class="small">Coordinator crash? Its transaction record lives on a range and is Raft-replicated too — any node can read it and drive the txn to completion. You block only while a <tspan font-weight="700">majority</tspan> of some group is down.</text>
+</svg>

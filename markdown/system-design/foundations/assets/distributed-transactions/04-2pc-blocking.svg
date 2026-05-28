@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+  <title id="title">The 2PC blocking window</title>
+  <desc id="desc">After both participants vote yes and become prepared, the coordinator crashes before announcing the decision, leaving participants in-doubt and holding locks indefinitely.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #444; }
+    .role { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .msg { font-family: ui-monospace, monospace; font-size: 12px; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #555; }
+    .indoubt { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; font-weight: 600; fill: #922b21; }
+    .life { stroke: #bbb; stroke-width: 1.2; stroke-dasharray: 4 4; }
+    .arrow { stroke: #1f618d; stroke-width: 1.8; fill: none; }
+    .ackarrow { stroke: #2e7d32; stroke-width: 1.8; fill: none; }
+  </style>
+  <defs>
+    <marker id="b04" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f618d"/></marker>
+    <marker id="g04" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2e7d32"/></marker>
+  </defs>
+
+  <text x="40" y="34" class="heading">The blocking problem — 2PC's defining flaw</text>
+  <text x="40" y="54" class="sub">Everyone voted Yes and is prepared. Then the coordinator dies (or is partitioned away) before announcing the decision.</text>
+
+  <!-- lifelines -->
+  <g transform="translate(220,84)"><rect x="-90" width="180" height="44" rx="8" fill="#d8e9f6" stroke="#1f618d" stroke-width="2"/><text x="0" y="28" text-anchor="middle" class="role">Coordinator</text></g>
+  <g transform="translate(640,84)"><rect x="-90" width="180" height="44" rx="8" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/><text x="0" y="28" text-anchor="middle" class="role">Participant A</text></g>
+  <g transform="translate(960,84)"><rect x="-90" width="180" height="44" rx="8" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/><text x="0" y="28" text-anchor="middle" class="role">Participant B</text></g>
+  <line x1="220" y1="128" x2="220" y2="330" class="life"/>
+  <line x1="640" y1="128" x2="640" y2="560" class="life"/>
+  <line x1="960" y1="128" x2="960" y2="560" class="life"/>
+
+  <!-- PREPARE / VOTE -->
+  <path d="M 220 168 L 640 168" class="arrow" marker-end="url(#b04)"/>
+  <text x="300" y="160" class="msg">PREPARE</text>
+  <path d="M 220 190 L 960 190" class="arrow" marker-end="url(#b04)"/>
+  <text x="300" y="208" class="msg">PREPARE</text>
+  <path d="M 640 238 L 220 238" class="ackarrow" marker-end="url(#g04)"/>
+  <text x="300" y="230" class="msg" fill="#2e7d32">VOTE-YES (prepared, locks held)</text>
+  <path d="M 960 260 L 220 260" class="ackarrow" marker-end="url(#g04)"/>
+  <text x="300" y="278" class="msg" fill="#2e7d32">VOTE-YES (prepared, locks held)</text>
+
+  <!-- coordinator crash -->
+  <g transform="translate(220,310)">
+    <path d="M-18,-18 L18,18 M18,-18 L-18,18" stroke="#922b21" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <text x="150" y="356" class="indoubt">coordinator crashes — decision unknown to anyone</text>
+
+  <!-- blocking window -->
+  <rect x="552" y="378" width="528" height="150" rx="10" fill="#f5d6d6" stroke="#922b21" stroke-width="2" stroke-dasharray="5 3" opacity="0.85"/>
+  <text x="816" y="404" text-anchor="middle" class="indoubt" font-size="13">BLOCKING WINDOW — participants in-doubt</text>
+  <text x="572" y="430" class="small">Cannot COMMIT — coordinator might have decided ABORT (AC1).</text>
+  <text x="572" y="450" class="small">Cannot ABORT — coordinator might have COMMITTED and told a peer (AC1).</text>
+  <text x="572" y="470" class="small">So they wait. And they keep holding their locks.</text>
+  <text x="572" y="500" class="small" fill="#922b21">Cooperative termination (ask peers) helps — but if all reachable peers are</text>
+  <text x="572" y="516" class="small" fill="#922b21">also in-doubt and the coordinator is gone, everyone genuinely blocks.</text>
+
+  <!-- blast radius box -->
+  <g transform="translate(40,378)">
+    <rect width="490" height="150" rx="10" fill="#fafafa" stroke="#999" stroke-dasharray="4 3"/>
+    <text x="18" y="28" class="role" fill="#922b21">The blast radius</text>
+    <text x="18" y="54" class="small">Every transaction that needs a locked row now queues</text>
+    <text x="18" y="72" class="small">behind the in-doubt one. A coordinator outage stalls a</text>
+    <text x="18" y="90" class="small">growing fan-out of transactions, not just this one.</text>
+    <text x="18" y="116" class="msg" fill="#922b21">throughput on a hot locked row = 0</text>
+    <text x="18" y="134" class="small">for the entire outage. This is the AC5 (termination) failure.</text>
+  </g>
+</svg>

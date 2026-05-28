@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="540" viewBox="0 0 1200 540" role="img" aria-labelledby="title desc">
+  <title id="title">Single-coordinator 2PC versus a consensus-replicated commit decision</title>
+  <desc id="desc">Left: 2PC stores the decision on one coordinator with one disk, tolerating zero failures. Right: Paxos Commit replicates the decision across an odd number of acceptors, tolerating F failures.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #444; }
+    .panel { font-family: -apple-system, system-ui, sans-serif; font-size: 14px; font-weight: 600; fill: #1a1a1a; }
+    .body { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #555; }
+    .node { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; font-weight: 600; fill: #1a1a1a; }
+  </style>
+
+  <text x="40" y="34" class="heading">The fix: don't keep the decision in one place</text>
+  <text x="40" y="54" class="sub">2PC blocks because the commit decision lives on one disk. Replicate the decision and it survives the coordinator's death.</text>
+
+  <line x1="600" y1="78" x2="600" y2="500" stroke="#ccc" stroke-width="1.5"/>
+
+  <!-- LEFT: single coordinator -->
+  <text x="40" y="100" class="panel" fill="#922b21">2PC — one coordinator, one disk (F = 0)</text>
+  <g transform="translate(180,140)">
+    <rect width="240" height="90" rx="10" fill="#d8e9f6" stroke="#1f618d" stroke-width="2"/>
+    <text x="120" y="32" text-anchor="middle" class="node">Coordinator</text>
+    <text x="120" y="58" text-anchor="middle" class="small">decision log on one disk</text>
+    <rect x="80" y="66" width="80" height="16" rx="3" fill="#fff4d6" stroke="#b8860b"/>
+    <text x="120" y="78" text-anchor="middle" class="small">COMMIT</text>
+  </g>
+  <g transform="translate(300,250)">
+    <path d="M-18,-18 L18,18 M18,-18 L-18,18" stroke="#922b21" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(40,310)">
+    <rect width="520" height="170" rx="10" fill="#fafafa" stroke="#922b21" stroke-dasharray="4 3"/>
+    <text x="18" y="30" class="body" font-weight="600" fill="#922b21">Coordinator down ⇒ decision unreachable ⇒ block.</text>
+    <text x="18" y="58" class="small">A single acceptor tolerates zero failures. That is</text>
+    <text x="18" y="76" class="small">exactly why 2PC blocks when that one node dies.</text>
+    <text x="18" y="108" class="body">The whole protocol's safety and liveness rest on</text>
+    <text x="18" y="126" class="body">one process keeping one log on one disk alive.</text>
+    <text x="18" y="154" class="small">Lose the disk → coordinator amnesia (Beat 17).</text>
+  </g>
+
+  <!-- RIGHT: consensus -->
+  <text x="620" y="100" class="panel" fill="#2e7d32">Paxos Commit — decision on 2F+1 acceptors</text>
+  <g transform="translate(640,140)">
+    <rect width="150" height="70" rx="10" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+    <text x="75" y="28" text-anchor="middle" class="node">Acceptor 1</text>
+    <rect x="35" y="42" width="80" height="16" rx="3" fill="#fff4d6" stroke="#b8860b"/>
+    <text x="75" y="54" text-anchor="middle" class="small">COMMIT</text>
+  </g>
+  <g transform="translate(810,140)">
+    <rect width="150" height="70" rx="10" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+    <text x="75" y="28" text-anchor="middle" class="node">Acceptor 2</text>
+    <rect x="35" y="42" width="80" height="16" rx="3" fill="#fff4d6" stroke="#b8860b"/>
+    <text x="75" y="54" text-anchor="middle" class="small">COMMIT</text>
+  </g>
+  <g transform="translate(980,140)">
+    <rect width="150" height="70" rx="10" fill="#f5d6d6" stroke="#922b21" stroke-width="2"/>
+    <text x="75" y="28" text-anchor="middle" class="node">Acceptor 3</text>
+    <g transform="translate(75,52)"><path d="M-12,-12 L12,12 M12,-12 L-12,12" stroke="#922b21" stroke-width="3" stroke-linecap="round"/></g>
+  </g>
+  <text x="640" y="240" class="small" fill="#2e7d32">majority (2 of 3) still hold the decision → any node recomputes it → no block</text>
+
+  <g transform="translate(620,310)">
+    <rect width="540" height="170" rx="10" fill="#fafafa" stroke="#999" stroke-dasharray="4 3"/>
+    <text x="18" y="30" class="body" font-weight="700" fill="#2e7d32">2PC = Paxos Commit with F = 0.</text>
+    <text x="18" y="56" class="small">Each participant's vote is decided by a consensus instance;</text>
+    <text x="18" y="74" class="small">commit = AND of all votes. Survives F acceptor failures.</text>
+    <text x="18" y="104" class="body">Add acceptors → buy non-blocking commit. Liveness now</text>
+    <text x="18" y="122" class="body">needs only a <tspan font-weight="600">majority</tspan> up — the best bound achievable.</text>
+    <text x="18" y="152" class="small">And on the happy path it is the same message delays as 2PC.</text>
+  </g>
+</svg>

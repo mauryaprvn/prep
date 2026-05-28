@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-labelledby="title desc">
+  <title id="title">Two-Phase Commit happy path with durable log points</title>
+  <desc id="desc">A sequence diagram across a coordinator and two participants showing prepare, votes, the coordinator's commit log write as the commit point, commit messages, acks, and end.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #444; }
+    .role { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .msg { font-family: ui-monospace, monospace; font-size: 12px; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #555; }
+    .disk { font-family: ui-monospace, monospace; font-size: 10px; fill: #b8860b; }
+    .phase { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; font-weight: 600; fill: #1f618d; }
+    .life { stroke: #bbb; stroke-width: 1.2; stroke-dasharray: 4 4; }
+    .arrow { stroke: #1f618d; stroke-width: 1.8; fill: none; }
+    .ackarrow { stroke: #2e7d32; stroke-width: 1.8; fill: none; }
+  </style>
+  <defs>
+    <marker id="b03" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f618d"/></marker>
+    <marker id="g03" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2e7d32"/></marker>
+  </defs>
+
+  <text x="40" y="34" class="heading">Two-Phase Commit — happy path</text>
+  <text x="40" y="54" class="sub">★ marks forced (fsync'd) log writes. The coordinator's COMMIT write is the commit point: irrevocable, before anyone is told.</text>
+
+  <!-- lifelines -->
+  <g transform="translate(220,90)"><rect x="-90" width="180" height="44" rx="8" fill="#d8e9f6" stroke="#1f618d" stroke-width="2"/><text x="0" y="28" text-anchor="middle" class="role">Coordinator</text></g>
+  <g transform="translate(640,90)"><rect x="-90" width="180" height="44" rx="8" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/><text x="0" y="28" text-anchor="middle" class="role">Participant A</text></g>
+  <g transform="translate(960,90)"><rect x="-90" width="180" height="44" rx="8" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/><text x="0" y="28" text-anchor="middle" class="role">Participant B</text></g>
+  <line x1="220" y1="134" x2="220" y2="600" class="life"/>
+  <line x1="640" y1="134" x2="640" y2="600" class="life"/>
+  <line x1="960" y1="134" x2="960" y2="600" class="life"/>
+
+  <!-- phase 1 label -->
+  <text x="60" y="180" class="phase">Phase 1 — Voting</text>
+
+  <!-- PREPARE -->
+  <path d="M 220 200 L 640 200" class="arrow" marker-end="url(#b03)"/>
+  <text x="300" y="192" class="msg">PREPARE</text>
+  <path d="M 220 222 L 960 222" class="arrow" marker-end="url(#b03)"/>
+  <text x="300" y="240" class="msg">PREPARE</text>
+
+  <!-- prepare force-writes at participants -->
+  <text x="650" y="268" class="disk">★ force-write prepare record (redo+undo); lock rows</text>
+  <text x="970" y="290" class="disk">★ force-write prepare record; lock rows</text>
+
+  <!-- VOTE-YES -->
+  <path d="M 640 312 L 220 312" class="ackarrow" marker-end="url(#g03)"/>
+  <text x="300" y="304" class="msg" fill="#2e7d32">VOTE-YES</text>
+  <path d="M 960 334 L 220 334" class="ackarrow" marker-end="url(#g03)"/>
+  <text x="300" y="352" class="msg" fill="#2e7d32">VOTE-YES</text>
+
+  <!-- commit point -->
+  <g transform="translate(120,372)">
+    <rect width="200" height="40" rx="6" fill="#fff4d6" stroke="#b8860b" stroke-width="2"/>
+    <text x="100" y="18" text-anchor="middle" class="disk" fill="#7a5b00" font-weight="700">★ force-write COMMIT</text>
+    <text x="100" y="33" text-anchor="middle" class="small" fill="#7a5b00">the commit point</text>
+  </g>
+
+  <!-- phase 2 label -->
+  <text x="60" y="446" class="phase">Phase 2 — Decision</text>
+
+  <!-- COMMIT -->
+  <path d="M 220 466 L 640 466" class="arrow" marker-end="url(#b03)"/>
+  <text x="320" y="458" class="msg">COMMIT</text>
+  <path d="M 220 488 L 960 488" class="arrow" marker-end="url(#b03)"/>
+  <text x="320" y="506" class="msg">COMMIT</text>
+
+  <text x="650" y="534" class="disk">★ apply, release locks, log commit</text>
+  <text x="970" y="534" class="disk">★ apply, release locks, log commit</text>
+
+  <!-- ACK -->
+  <path d="M 640 556 L 220 556" class="ackarrow" marker-end="url(#g03)"/>
+  <text x="320" y="548" class="msg" fill="#2e7d32">ACK</text>
+  <path d="M 960 578 L 220 578" class="ackarrow" marker-end="url(#g03)"/>
+  <text x="320" y="596" class="msg" fill="#2e7d32">ACK</text>
+
+  <!-- END -->
+  <g transform="translate(120,604)">
+    <text x="0" y="0" class="disk" fill="#7a5b00">★ write END — forget the transaction</text>
+  </g>
+</svg>
