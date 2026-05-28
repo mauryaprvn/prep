@@ -235,16 +235,70 @@ Readiness means *try now*. Completion means *I tried for you*.
 
 Readiness is cheaper per registration but pays per operation. Completion is heavier per registration but amortizes the operation itself. Both let one thread serve many sockets without parking — that's the property we needed. Pick the one that matches your platform and workload.
 
-Now we have every prerequisite: non-blocking sockets (Beat 6), one big question to the kernel (Beat 7), and a clear notion of what the answer means (Beat 8). The loop writes itself.
+Here's what each model looks like in code.
+
+**Readiness (epoll).** Register interest, wait, then call the syscall yourself:
+
+```
+// once, at connection accept time
+epoll.add(conn_fd, READABLE)
+
+// every loop turn
+events = epoll_wait(epoll_fd, timeout)
+for event in events:
+    conn = connection_table[event.fd]
+    if event.readable:
+        while conn.read_budget_remaining:
+            bytes = read(conn.fd, conn.input_buffer)   // you call read()
+            if bytes > 0:
+                parser.consume(bytes)
+            elif bytes == EAGAIN:
+                break     // drained; wait for the next readiness signal
+            else:
+                close_connection(conn)
+                break
+```
+
+The OS notifies you. You do the I/O. `EAGAIN` is normal — it means "you drained the buffer, ask again when more arrives."
+
+**Completion (io_uring).** Submit the operation upfront. The kernel executes it. You only harvest results:
+
+```
+// once, at connection accept time — pre-arm a read
+sqe = io_uring_get_sqe(ring)
+io_uring_prep_recv(sqe, conn_fd, conn.input_buffer, buf_len, 0)
+sqe.user_data = conn_id         // tag so we know which connection this is
+io_uring_submit(ring)
+
+// every loop turn
+cqe = io_uring_wait_cqe(ring)   // block until at least one operation is done
+conn = connection_table[cqe.user_data]
+if cqe.res > 0:
+    parser.consume(cqe.res)     // kernel already filled conn.input_buffer
+    rearm_recv(conn)            // submit the next read SQE immediately
+elif cqe.res == 0:
+    close_connection(conn)      // peer closed
+else:
+    handle_error(conn, cqe.res)
+io_uring_cqe_seen(ring, cqe)    // advance the completion ring
+```
+
+Notice: there is no `read()` call anywhere in the loop body. Ownership of the buffer passed to the kernel at submission and returned to you at completion. You never check `EAGAIN` because there is no "was it actually ready?" question — the kernel only posts the CQE after the operation is done.
+
+The structural consequence: with readiness, the loop reacts to signals and then runs syscalls. With completion, the loop pre-declares intent and processes results. The loop looks similar from outside, but the syscall boundary from Beat 3 moves — `io_uring` lets the kernel batch many operations and cross back once, rather than once per `read`/`write`.
+
+Now we have every prerequisite: non-blocking sockets (Beat 6), one big question to the kernel (Beat 7), and a clear notion of what the answer means — including what the code looks like — (Beat 8). The loop writes itself.
 
 ---
 
 ## 9. The Event Loop, Finally
 
+### Readiness loop (epoll)
+
 ```
 while server_running:
     timeout = time_until_next_timer()
-    events = poller.wait(timeout)        # one syscall, returns ready fds
+    events = epoll_wait(epoll_fd, timeout)   # one syscall, returns ready fds
 
     run_due_timers()
 
@@ -265,13 +319,69 @@ while server_running:
     record_loop_lag()
 ```
 
-Read it slowly with the prior beats in mind:
+Read it with the prior beats in mind:
 
-- `poller.wait` is the one big question from Beat 7. It's the only place we ever block, and we block on *everything at once*.
+- `epoll_wait` is the one big question from Beat 7. It's the only place we ever block, and we block on *everything at once*.
 - `read_until_eagain` is Beat 6 in code: keep reading until the kernel says "no more right now."
 - `_or_budget` exists because one chatty connection could otherwise monopolize the loop — a fairness constraint we'll formalize as backpressure in Beat 12.
 - `start_handler` cannot itself block. If the handler needs a database call, it has to *schedule async work* and return. We'll see in Beat 14 what "async work" means concretely.
-- `update_interest` is housekeeping: after we read, do we want to be woken on the next byte (still interested in readable) or wait until we have something to write (writable)?
+- `update_interest` is housekeeping: after we read, do we want to be woken on the next byte (readable) or wait until we have something to write (writable)?
+
+### Completion loop (io_uring)
+
+The io_uring loop looks different in one key way: you never call `read()` or `write()` inside the loop body. Instead, you submit operations (SQEs — submission queue entries) and harvest results (CQEs — completion queue entries). The kernel performs the actual I/O between those two steps.
+
+```
+# at server startup — pre-arm the listen socket accept
+submit_accept_sqe(ring, listen_fd)
+
+while server_running:
+    run_due_timers()
+
+    # block until at least one operation completes
+    nr_ready = io_uring_wait_cqe_nr(ring, cqes, max_batch)
+
+    for cqe in cqes[:nr_ready]:
+        if cqe.user_data == ACCEPT_TOKEN:
+            conn = new_connection(cqe.res)       # cqe.res is the new conn_fd
+            connection_table[conn.fd] = conn
+            submit_recv_sqe(ring, conn)          # pre-arm the first read
+            submit_accept_sqe(ring, listen_fd)   # re-arm to accept the next
+
+        elif cqe.user_data is a RECV_TOKEN:
+            conn = connection_table[cqe.user_data.fd]
+            if cqe.res > 0:
+                parser.consume(cqe.res)          # bytes are already in conn.input_buffer
+                if conn.has_complete_request:
+                    start_handler(conn)
+                submit_recv_sqe(ring, conn)      # re-arm for the next read
+            elif cqe.res == 0:
+                close_connection(conn)           # peer closed
+            else:
+                handle_error(conn, cqe.res)
+
+        elif cqe.user_data is a SEND_TOKEN:
+            conn = connection_table[cqe.user_data.fd]
+            conn.output_buffer.advance(cqe.res)
+            if conn.output_buffer.has_more:
+                submit_send_sqe(ring, conn)      # keep draining
+
+        io_uring_cqe_seen(ring, cqe)
+
+    io_uring_submit(ring)                        # flush any newly queued SQEs
+    record_loop_lag()
+```
+
+The shape change from the epoll loop:
+
+| epoll loop | io_uring loop |
+|---|---|
+| `event.readable` → call `read()` → handle `EAGAIN` | submit `recv` SQE → harvest CQE with byte count |
+| `event.writable` → call `write()` → handle `EAGAIN` | submit `send` SQE → harvest CQE with bytes sent |
+| `update_interest` tells epoll what to watch next | re-arming means submitting the next SQE |
+| syscall per `read`/`write` call | one `io_uring_submit` drains all pending SQEs in batch |
+
+The invariants from Beat 13 still apply: the loop must return quickly, no blocking calls. What changes is *where* the syscall boundary sits. With epoll you cross it once to ask what's ready, then cross it again for every `read`/`write`. With io_uring you cross it once to submit a batch of work and once to harvest a batch of results — the kernel does the actual I/O while your loop is doing other things.
 
 The loop is short. The discipline is everything. One blocking call anywhere in the body parks the whole thread (Beat 4), which parks every connection (potentially hundreds of thousands), which is the worst kind of outage — silent, server-wide, hard to attribute.
 
