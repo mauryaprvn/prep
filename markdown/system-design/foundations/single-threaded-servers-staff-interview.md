@@ -182,6 +182,60 @@ Use this distinction if the interviewer goes deeper:
 
 Both models support event-driven servers. The interview point is not the specific API name. The point is that slow waiting is represented as an event source, not as a sleeping request thread.
 
+### Readiness pattern (epoll / kqueue)
+
+The loop asks which file descriptors are ready, then calls the syscall itself:
+
+```text
+// Setup: register interest
+epoll.add(conn_fd, READABLE)
+
+// Loop turn
+events = epoll_wait(epoll_fd, timeout)
+for event in events:
+    conn = connections[event.fd]
+    if event.readable:
+        while conn.read_budget_remaining:
+            bytes = read(conn.fd, conn.input_buffer)  // you call read()
+            if bytes > 0:
+                parser.consume(bytes)
+            elif bytes == EAGAIN:
+                break  // drained; wait for next readiness signal
+            else:
+                close_connection(conn)
+                break
+```
+
+The OS gives you a signal. You perform the I/O. If the socket was not actually ready (spurious wake), `read` returns `EAGAIN` and you loop back.
+
+### Completion pattern (io_uring)
+
+You submit operations to the kernel upfront. The kernel performs them and posts completions. The loop only harvests results:
+
+```text
+// Setup: submit a read operation into a pre-pinned buffer
+sqe = io_uring_get_sqe(ring)
+io_uring_prep_recv(sqe, conn_fd, conn.input_buffer, buf_len, 0)
+sqe.user_data = conn_id
+io_uring_submit(ring)
+
+// Loop turn: harvest completions
+cqe = io_uring_wait_cqe(ring)        // blocks until at least one is done
+conn = connections[cqe.user_data]
+if cqe.res > 0:
+    parser.consume(cqe.res)           // kernel already filled the buffer
+    submit_next_recv(conn)            // re-arm for the next read
+elif cqe.res == 0:
+    close_connection(conn)            // peer closed
+else:
+    handle_error(conn, cqe.res)
+io_uring_cqe_seen(ring, cqe)         // advance the completion ring
+```
+
+There are no `read()` or `write()` calls in the loop body. Buffer ownership passes to the kernel at submission and returns at completion. This eliminates the copy-then-signal round trip and lets the kernel batch many operations without switching to user space between them.
+
+The architectural consequence for the event loop: with readiness you react to signals and run syscalls; with completions you pre-declare intent and process results. The loop structure looks similar from the outside, but the syscall boundary moves.
+
 ## Connection Lifecycle
 
 The lifecycle is a state machine:
