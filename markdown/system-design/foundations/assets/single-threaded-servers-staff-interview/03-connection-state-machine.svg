@@ -1,78 +1,116 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 540" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="820" viewBox="0 0 1220 820" role="img" aria-labelledby="title desc">
+  <title id="title">Connection state transitions and async triggers</title>
+  <desc id="desc">Color-coded connection state diagram. The event loop applies transitions synchronously, while kernel readiness, io_uring completions, worker completions, external service completions, and timers arrive asynchronously.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+      <path d="M0,0 L8,3 L0,6 Z" fill="#415466"/>
     </marker>
-    <style>
-      .title { fill: #0f172a; font-size: 21px; font-weight: 800; }
-      .subtitle { fill: #475569; font-size: 13px; }
-      .state { fill: #0f172a; font-size: 13px; font-weight: 800; }
-      .small { fill: #64748b; font-size: 10.5px; }
-      .edge { fill: #475569; font-size: 10px; }
-    </style>
   </defs>
+  <style>
+    .bg { fill: #fbfcfe; }
+    .panel { fill: #ffffff; stroke: #c8d2dc; stroke-width: 1.4; }
+    .loop { fill: #f1fbf1; stroke: #73ad75; stroke-width: 1.4; }
+    .state { fill: #ffffff; stroke: #8ea1b2; stroke-width: 1.2; }
+    .async { fill: #edf6ff; stroke: #6c9ed0; stroke-width: 1.4; }
+    .worker { fill: #f8f0ff; stroke: #9b76c4; stroke-width: 1.4; }
+    .external { fill: #fff1f2; stroke: #e36f7b; stroke-width: 1.4; }
+    .timer { fill: #fff4df; stroke: #cf842a; stroke-width: 1.4; }
+    .close { fill: #fee2e2; stroke: #ef4444; stroke-width: 1.4; }
+    .txt { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #17212b; }
+    .title { font-size: 24px; font-weight: 800; }
+    .h { font-size: 15px; font-weight: 800; }
+    .body { font-size: 13px; }
+    .small { font-size: 11.5px; fill: #51616f; }
+    .mono { font-family: "SFMono-Regular", Consolas, monospace; font-size: 12px; }
+    .arrow { stroke: #415466; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    .green { stroke: #4b9b61; }
+    .blue { stroke: #23679e; }
+    .purple { stroke: #8d62b8; }
+    .red { stroke: #d65362; }
+    .orange { stroke: #cf842a; }
+    .dash { stroke-dasharray: 7 6; }
+  </style>
 
-  <rect width="1040" height="540" rx="16" fill="#f8fafc"/>
-  <text x="520" y="34" text-anchor="middle" class="title">A Connection Is A State Machine, Not A Dedicated Stack</text>
-  <text x="520" y="56" text-anchor="middle" class="subtitle">When a socket is not ready, its state object sits in memory and the loop serves other connections.</text>
+  <rect class="bg" width="1220" height="820"/>
+  <text class="txt title" x="42" y="46">Connection state: async triggers, synchronous transitions</text>
+  <text class="txt body" x="42" y="74">Events arrive from outside the loop, but the connection object is mutated by the event-loop thread in bounded steps.</text>
 
-  <rect x="42" y="146" width="120" height="64" rx="10" fill="#ecfeff" stroke="#06b6d4" stroke-width="1.5"/>
-  <text x="102" y="172" text-anchor="middle" class="state">Accepted</text>
-  <text x="102" y="192" text-anchor="middle" class="small">nonblocking fd</text>
+  <rect class="loop" x="52" y="116" width="804" height="520" rx="10"/>
+  <text class="txt h" x="78" y="148">Event-loop-owned connection object</text>
 
-  <rect x="222" y="82" width="144" height="64" rx="10" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.5"/>
-  <text x="294" y="108" text-anchor="middle" class="state">Reading Headers</text>
-  <text x="294" y="128" text-anchor="middle" class="small">append bytes, parse line</text>
+  <rect class="state" x="92" y="196" width="132" height="68" rx="9"/>
+  <text class="txt h" x="128" y="224">Accepted</text>
+  <text class="txt small" x="118" y="246">fd registered</text>
 
-  <rect x="222" y="232" width="144" height="64" rx="10" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.5"/>
-  <text x="294" y="258" text-anchor="middle" class="state">Reading Body</text>
-  <text x="294" y="278" text-anchor="middle" class="small">respect content length</text>
+  <rect class="state" x="294" y="150" width="150" height="68" rx="9"/>
+  <text class="txt h" x="322" y="178">Reading</text>
+  <text class="txt small" x="318" y="200">append bytes</text>
 
-  <rect x="438" y="146" width="144" height="64" rx="10" fill="#fff7ed" stroke="#fb923c" stroke-width="1.5"/>
-  <text x="510" y="172" text-anchor="middle" class="state">Route Handler</text>
-  <text x="510" y="192" text-anchor="middle" class="small">must be short CPU work</text>
+  <rect class="state" x="294" y="278" width="150" height="68" rx="9"/>
+  <text class="txt h" x="318" y="306">Parsing</text>
+  <text class="txt small" x="316" y="328">headers/body</text>
 
-  <rect x="652" y="82" width="150" height="64" rx="10" fill="#fdf4ff" stroke="#d946ef" stroke-width="1.5"/>
-  <text x="727" y="108" text-anchor="middle" class="state">Waiting Async</text>
-  <text x="727" y="128" text-anchor="middle" class="small">DB, cache, RPC, timer</text>
+  <rect class="state" x="512" y="214" width="150" height="68" rx="9"/>
+  <text class="txt h" x="540" y="242">Handler step</text>
+  <text class="txt small" x="536" y="264">bounded CPU</text>
 
-  <rect x="652" y="232" width="150" height="64" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
-  <text x="727" y="258" text-anchor="middle" class="state">Ready To Write</text>
-  <text x="727" y="278" text-anchor="middle" class="small">response buffer built</text>
+  <rect class="state" x="696" y="150" width="128" height="68" rx="9"/>
+  <text class="txt h" x="730" y="178">Waiting</text>
+  <text class="txt small" x="716" y="200">external async</text>
 
-  <rect x="874" y="146" width="126" height="64" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
-  <text x="937" y="172" text-anchor="middle" class="state">Writing</text>
-  <text x="937" y="192" text-anchor="middle" class="small">flush until EAGAIN</text>
+  <rect class="state" x="696" y="278" width="128" height="68" rx="9"/>
+  <text class="txt h" x="726" y="306">Writing</text>
+  <text class="txt small" x="718" y="328">partial writes</text>
 
-  <rect x="604" y="390" width="122" height="58" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="665" y="414" text-anchor="middle" class="state">Keep-Alive</text>
-  <text x="665" y="433" text-anchor="middle" class="small">reuse socket</text>
+  <rect class="state" x="512" y="420" width="150" height="68" rx="9"/>
+  <text class="txt h" x="548" y="448">Keep alive</text>
+  <text class="txt small" x="536" y="470">read next request</text>
 
-  <rect x="804" y="390" width="104" height="58" rx="10" fill="#fee2e2" stroke="#ef4444" stroke-width="1.5"/>
-  <text x="856" y="414" text-anchor="middle" class="state">Close</text>
-  <text x="856" y="433" text-anchor="middle" class="small">free state</text>
+  <rect class="close" x="696" y="420" width="128" height="68" rx="9"/>
+  <text class="txt h" x="738" y="448">Close</text>
+  <text class="txt small" x="722" y="470">free state</text>
 
-  <line x1="162" y1="178" x2="222" y2="124" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="180" y="139" class="edge">readable</text>
-  <line x1="294" y1="146" x2="294" y2="232" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="304" y="193" class="edge">body expected</text>
-  <line x1="366" y1="114" x2="438" y2="166" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="381" y="128" class="edge">headers complete</text>
-  <line x1="366" y1="264" x2="438" y2="190" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="376" y="243" class="edge">body complete</text>
-  <line x1="582" y1="166" x2="652" y2="124" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="592" y="132" class="edge">schedule I/O</text>
-  <line x1="727" y1="146" x2="727" y2="232" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="738" y="192" class="edge">completion</text>
-  <line x1="802" y1="264" x2="874" y2="190" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="821" y="243" class="edge">socket writable</text>
-  <path d="M937 210 C928 330, 744 350, 678 390" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="770" y="352" class="edge">response done, keep alive</text>
-  <path d="M956 210 C968 314, 910 350, 870 390" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="924" y="344" class="edge">client close / error</text>
-  <path d="M604 419 C390 430, 178 348, 244 146" fill="none" stroke="#64748b" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
-  <text x="292" y="430" class="edge">next request on same connection</text>
+  <path class="arrow green" d="M224 230 L294 184"/>
+  <text class="txt small" x="246" y="176">readable</text>
+  <path class="arrow green" d="M369 218 L369 278"/>
+  <text class="txt small" x="382" y="252">bytes copied</text>
+  <path class="arrow green" d="M444 312 L512 250"/>
+  <text class="txt small" x="452" y="288">request complete</text>
+  <path class="arrow green" d="M662 238 L696 192"/>
+  <text class="txt small" x="650" y="204">would wait</text>
+  <path class="arrow green" d="M760 218 L760 278"/>
+  <text class="txt small" x="772" y="252">completion</text>
+  <path class="arrow green" d="M696 312 L662 250"/>
+  <text class="txt small" x="642" y="330">more handler</text>
+  <path class="arrow green" d="M760 346 C748 388 686 404 640 420"/>
+  <text class="txt small" x="640" y="396">response done</text>
+  <path class="arrow green" d="M512 454 C330 450 160 380 326 218"/>
+  <text class="txt small" x="260" y="462">next request</text>
+  <path class="arrow red" d="M792 346 L760 420"/>
+  <text class="txt small" x="792" y="390">error/timeout</text>
 
-  <rect x="70" y="456" width="900" height="42" rx="8" fill="#e2e8f0" stroke="#cbd5e1"/>
-  <text x="520" y="481" text-anchor="middle" fill="#334155" font-size="12" font-weight="700">Invariant: every transition is caused by readiness, completion, timeout, or a bounded callback. No connection owns the thread while waiting.</text>
+  <rect class="async" x="906" y="126" width="244" height="86" rx="10"/>
+  <text class="txt h" x="952" y="158">Kernel event source</text>
+  <text class="txt small" x="944" y="182">epoll readiness or io_uring CQE</text>
+
+  <rect class="external" x="906" y="258" width="244" height="86" rx="10"/>
+  <text class="txt h" x="960" y="290">External completion</text>
+  <text class="txt small" x="952" y="314">DB, cache, RPC, queue result</text>
+
+  <rect class="worker" x="906" y="390" width="244" height="86" rx="10"/>
+  <text class="txt h" x="964" y="422">Worker completion</text>
+  <text class="txt small" x="958" y="446">CPU/blocking job result</text>
+
+  <rect class="timer" x="906" y="522" width="244" height="86" rx="10"/>
+  <text class="txt h" x="982" y="554">Timer expiry</text>
+  <text class="txt small" x="958" y="578">read/write/request/idle deadline</text>
+
+  <path class="arrow blue" d="M906 168 C836 172 828 176 824 184"/>
+  <path class="arrow red" d="M906 300 C840 282 826 220 824 192"/>
+  <path class="arrow purple" d="M906 432 C844 410 826 258 824 192"/>
+  <path class="arrow orange" d="M906 564 C850 540 812 488 792 470"/>
+
+  <rect class="panel" x="86" y="680" width="1048" height="52" rx="10"/>
+  <text class="txt h" x="116" y="712">Rule:</text>
+  <text class="txt small" x="166" y="712">async sources enqueue facts. The event loop later applies those facts to connection state synchronously and in budget.</text>
 </svg>

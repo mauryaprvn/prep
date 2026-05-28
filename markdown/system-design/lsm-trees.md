@@ -454,11 +454,11 @@ Our key now sits at a random height in the active memtable, durable in the WAL b
 
 ## 6. The memtable fills up: seal, flush, fresh start
 
-Our key has been in the active memtable for about twenty minutes. In that window, the database has been ingesting writes from every other client too — session refreshes, cart updates, telemetry, the whole firehose. The memtable has crept from a few hundred kilobytes to its configured size limit. In RocksDB this defaults to 64 MB; in Cassandra it's tuned by heap size; the exact number doesn't matter — what matters is what happens at the threshold.
+Our key has been in the active memtable for about twenty minutes. In that window, the database has been ingesting writes from every other client too: session refreshes, cart updates, telemetry, the whole firehose. The memtable has crept from a few hundred kilobytes to its configured size limit. In RocksDB this defaults to 64 MB; in Cassandra it's tuned by heap size; the exact number doesn't matter. What matters is what happens at the threshold.
 
 ### The seal moment
 
-The instant the active memtable would exceed its size limit, the engine performs a tiny atomic dance:
+The instant the active memtable would exceed its size limit, the engine performs a tiny metadata handoff:
 
 ```
                  BEFORE                                   AFTER
@@ -472,9 +472,46 @@ The instant the active memtable would exceed its size limit, the engine performs
                                             └─────────────────────────┘
 ```
 
-Two pointer swaps under a brief lock and we're done. The full memtable is **sealed** — it will never accept another write — and a brand-new empty memtable takes its place. The WAL also rolls to a new segment, so the new memtable has its own redo log.
+![Memtable seal pointer handoff](./assets/lsm-trees/01-memtable-seal-pointer-handoff.svg)
 
-This is the "two memtable" trick, and it exists for one reason: **writers must never block on flush**. If we only had one memtable and it filled up, every incoming `PUT` would have to wait for the flush to finish — possibly hundreds of milliseconds while we stream 64 MB to disk. By sealing and swapping, foreground writes keep landing in the new memtable at full speed, while the sealed one becomes a background problem.
+"Pointer swap" is shorthand. The engine is not copying 64 MB of memtable data. It is changing which in-memory object the database calls **active**, while keeping the old object reachable for reads and for the background flusher.
+
+Think of the metadata like this:
+
+```go
+type DB struct {
+    mu        sync.Mutex
+    active    *MemTable
+    activeWAL *WALSegment
+    immutable []*MemTable
+}
+```
+
+At the seal point, the critical section is tiny:
+
+```go
+db.mu.Lock()
+
+oldMem := db.active
+oldMem.sealed = true
+
+newWAL := openNextWALSegment()
+newMem := NewMemTable(newWAL)
+
+db.immutable = append(db.immutable, oldMem) // old data still visible to reads
+db.active = newMem                          // future writes land here
+db.activeWAL = newWAL                       // future redo records land here
+
+db.mu.Unlock()
+
+flushQueue <- oldMem
+```
+
+So, is this like `atomic.Pointer` or compare-and-swap in Go? Conceptually adjacent, but usually **not** the main technique. A CAS publishes one memory word atomically. This handoff needs several facts to become true together: the old memtable is sealed, readers can still find it, the flusher can own it, new writes use a fresh memtable, and those writes are logged to a fresh WAL segment. Real engines usually serialize writers or hold a short DB mutex for this metadata update. A toy engine could use `atomic.Pointer[*MemTable]` for the active pointer, but CAS alone would not make the whole handoff coherent.
+
+The full memtable is now **sealed**. It will never accept another write. A brand-new empty memtable takes its place, and the WAL rolls to a new segment, so the new memtable has its own redo log.
+
+This is the "two memtable" trick, and it exists for one reason: **writers must never block on flush**. If we only had one memtable and it filled up, every incoming `PUT` would have to wait for the flush to finish, possibly hundreds of milliseconds while we stream 64 MB to disk. By sealing and swapping, foreground writes keep landing in the new memtable at full speed, while the sealed one becomes a background problem.
 
 ### What reads see during the gap
 
@@ -490,20 +527,20 @@ The sealed memtable still holds real, live data. Until it's flushed to disk, eve
 
 Two cheap in-memory lookups. The read path will grow more layers as we add disk tiers, but the rule never changes: **newest first, first hit wins**.
 
-### The flush, in three steps
+### The flush, in four steps
 
 A background flush thread now owns the sealed memtable. Its job:
 
 ```
    1. iterate sealed memtable, level 0, left to right     (sorted, §5)
    2. stream every (k, v) into a new SSTable file in L0   (sequential write!)
-   3. fsync the SSTable, then atomically update MANIFEST  (§11)
+   3. fsync the SSTable, then atomically update MANIFEST  (§13)
    4. discard the immutable memtable AND its WAL segment  (no longer needed)
 ```
 
-Step 2 is the moment our key, `user:42:session`, **first touches disk as data** — not as a redo log entry, but as a real, indexed, durable storage record. The write is one big sequential stream of maybe 64 MB, exactly the kind of I/O the cliff in §3 told us to prefer.
+Step 2 is the moment our key, `user:42:session`, **first touches disk as data**: not as a redo log entry, but as a real, indexed, durable storage record. The write is one big sequential stream of maybe 64 MB, exactly the kind of I/O the cliff in §3 told us to prefer.
 
-Step 4 is the elegant part. Once the SSTable is durable, the data in the WAL is *redundant* — it exists in two durable places. So we delete the WAL segment that fed this memtable. The WAL is bounded; it never grows without limit. This is why an LSM tree can run forever on a finite disk despite logging every single write.
+Step 4 is the elegant part. Once the SSTable is durable, the data in the WAL is *redundant*, because it exists in two durable places. So we delete the WAL segment that fed this memtable. The WAL is bounded; it never grows without limit. This is why an LSM tree can run forever on a finite disk despite logging every single write.
 
 ### Timeline
 
@@ -526,7 +563,7 @@ Step 4 is the elegant part. Once the SSTable is durable, the data in the WAL is 
                         │           ◄────────────────┘ discard WAL segment
 ```
 
-The hot path — accepting new writes — never paused. The cold path — flushing — happened in the background. Two memtables, two WAL segments, one moment of pointer-swap atomicity, and the engine has effectively *moved itself forward* without ever stopping the world.
+The hot path, accepting new writes, never paused. The cold path, flushing, happened in the background. Two memtables, two WAL segments, one short metadata handoff, and the engine has effectively *moved itself forward* without ever stopping the world.
 
 ### When flushing can't keep up: back-pressure
 
@@ -537,7 +574,7 @@ The two-memtable trick assumes the flusher eventually catches up. If writes arri
                                       (memory pressure building)
 ```
 
-Every LSM engine has a knob for this. RocksDB's `max_write_buffer_number` caps how many memtables can stack up; once that ceiling is hit, the database **throttles or stalls foreground writes** — adds artificial latency to incoming `PUT`s so the flusher can catch up. It's an explicit choice to slow down writes rather than run out of RAM. Watching `db.write_stall` in production is one of the first signs that compaction (next chapter) is lagging.
+Every LSM engine has a knob for this. RocksDB's `max_write_buffer_number` caps how many memtables can stack up; once that ceiling is hit, the database **throttles or stalls foreground writes**. It adds artificial latency to incoming `PUT`s so the flusher can catch up. It's an explicit choice to slow down writes rather than run out of RAM. Watching `db.write_stall` in production is one of the first signs that compaction (next chapter) is lagging.
 
 ### Where the key sits now
 
@@ -863,117 +900,142 @@ That background job is **compaction**, and choosing how it runs is the single mo
 
 ## 11. Compaction: paying back the debt
 
-Every cheap thing we've done so far — appending to the WAL, dumping the memtable, leaving old versions of keys lying around in shadowed SSTables — has been on credit. **Compaction is where the bill comes due.**
+Every cheap thing we did earlier created debt. We appended to the WAL instead of rewriting data pages. We flushed memtables into L0 without merging. We kept old versions and tombstones because SSTables are immutable.
 
-The job, at a glance:
-
-```
-   pick a set of SSTables that have grown to a threshold
-        ↓
-   merge-sort them by key, keep only the newest version of each key,
-   drop tombstones whose target is below them
-        ↓
-   write the result as a new set of SSTables in the next level down
-        ↓
-   atomically update MANIFEST to swap old files out, new files in
-        ↓
-   delete the old files
-```
-
-It's effectively a streaming external merge-sort, running 24/7 in the background, on every server in your fleet. And there are two main schools of thought on *how* to pick what to compact.
-
-### Strategy A: Size-tiered compaction (Cassandra default)
-
-Wait until you have `T` SSTables of roughly the same size at a level. Merge all of them into one file at the next level. Repeat.
+**Compaction is the cleanup worker.** It turns many messy, overlapping, versioned files into fewer cleaner files. But the hard part is not the word "merge." The hard part is the policy question: **which files should we merge, and what invariant should the next level maintain?**
 
 ```
-   L0:  [16M] [16M] [16M] [16M]   ── 4 files of similar size accumulate
-                  │
-                  │  merge all of them
-                  ▼
-   L1:  [64M]                      ── one bigger file
-        … wait for 3 more like it …
+   CHOOSE    input SSTables that are too many, too old, or overlapping
+   MERGE     their sorted streams by key
+   KEEP      the newest visible version, plus tombstones that are still needed
+   PUBLISH   new SSTables through one MANIFEST edit
+   DELETE    old SSTables after the new version is durable
+```
+
+If you can say one sentence in an interview, say this:
+
+> Compaction is a background merge that pays down read debt, space debt, and delete debt, then uses the MANIFEST to atomically swap old files for new files.
+
+### The three debts
+
+| Debt | What caused it | What compaction fixes |
+|------|----------------|-----------------------|
+| **Read debt** | L0 files overlap, so a read may check many files. | Merge overlapping ranges so lower levels have at most one candidate file per key. |
+| **Space debt** | Old versions stay on disk after overwrites. | Drop versions that no live snapshot can still see. |
+| **Delete debt** | Tombstones hide data but do not immediately free space. | Drop shadowed data, then later drop the tombstone itself when it reaches a level where no older copy can remain. |
+
+This is why compaction is not optional. Without it, writes stay fast for a while, then reads get slower, disk usage grows, and deletes do not really reclaim space.
+
+Do not picture compaction as one generic background box. Picture two different strategies.
+
+### Strategy A: size-tiered compaction
+
+Mental picture: **runs become bigger, but overlap is tolerated.**
+
+![Size-tiered compaction](./assets/lsm-trees/02-size-tiered-compaction.svg)
+
+Size-tiered compaction waits until it has several SSTables of roughly the same size. Then it merges that whole batch into one larger SSTable in the next tier. Cassandra's traditional compaction strategy follows this shape.
+
+```
+   L0:  [16M] [16M] [16M] [16M]
+                  |
+                  |  merge the whole batch
+                  v
+   L1:  [64M]
+
    L1:  [64M] [64M] [64M] [64M]
-                  │
-                  ▼
+                  |
+                  v
    L2:  [256M]
 ```
 
-- **Pro**: each user byte is rewritten relatively few times — low **write amplification**.
-- **Con**: a key can have multiple stale copies hanging around in different files at the same level until the big merge fires. Higher **space amplification** (more disk than you "should" use), and higher **read amplification** (multiple files at a level may all claim the key).
+The key detail is that those same-sized files can overlap in key range. Four 16 MB files might all cover `a..z`, because each one came from a different flushed memtable. Size-tiered compaction accepts that mess until enough similar files accumulate.
 
-### Strategy B: Leveled compaction (LevelDB / RocksDB default)
+Why it helps writes: a user byte gets rewritten only when its run joins a bigger batch. It does not get constantly pushed through carefully maintained level tiles. That keeps write amplification lower and makes this strategy attractive for logs, metrics, time-series ingest, and write-heavy Cassandra-style workloads.
 
-Keep each level partitioned (the rule from §10). When level `L_i` exceeds its size budget, pick one file from `L_i` and merge it with all files in `L_{i+1}` whose key ranges overlap. The result replaces those `L_{i+1}` files.
+Why it hurts reads and space: old versions can sit in sibling runs for a long time. A point lookup may need to ask several files in the same tier, and the disk may hold multiple stale copies of the same logical key until a large merge finally happens.
+
+The interview sentence:
+
+> Size-tiered compaction batches similar-sized overlapping runs. It is write-friendly, but it pays with higher read amplification, higher space amplification, and burstier compaction work.
+
+### Strategy B: leveled compaction
+
+Mental picture: **lower levels are floor tiles, and a key belongs to at most one tile per level.**
+
+![Leveled compaction](./assets/lsm-trees/03-leveled-compaction.svg)
+
+Leveled compaction keeps L1 and below partitioned by non-overlapping key ranges. When a file from level `L_i` needs to move down, the compactor finds only the files in `L_{i+1}` whose ranges overlap it. It merges that local range and writes replacement tiles back into `L_{i+1}`.
 
 ```
-   L1:    [a–e] [e–k] [k–q] [q–z]      ── overflowing
-            │
-            │  pick [e–k], find overlapping files in L2
-            ▼
-   L2:    [a–c] [c–e] [e–h] [h–k] [k–m] [m–p] [p–s] [s–v] [v–z]
-                            ▲     ▲
-                            └──┬──┘  these overlap with [e–k]
-                               │
-                               ▼  merge [e–k] from L1 with [e–h] + [h–k] from L2
-                               ▼
-   L2':   [a–c] [c–e] [e–g] [g–j] [j–k] [k–m] [m–p] [p–s] [s–v] [v–z]
-                       ↑    ↑    ↑
-                       new partitioning of the merged range
+   L1 overflow:        [e-k]
+
+   L2 before:   [a-c] [c-e] [e-h] [h-k] [k-m] [m-p]
+                              ^     ^
+                              |_____|
+                         overlap with [e-k]
+
+   merge:       [e-k] + [e-h] + [h-k]
+
+   L2 after:    [a-c] [c-e] [e-g] [g-j] [j-k] [k-m] [m-p]
 ```
 
-- **Pro**: tight space amplification (one live copy per key per level, no overlap). Lower read amplification (at most one file per level holds a key).
-- **Con**: every byte gets rewritten roughly once per level it survives. With ~7 levels and a level multiplier of 10, write amplification is *~10×* — every user byte ends up causing ~10 bytes of physical write over its lifetime.
+The key detail is the invariant after compaction: within a lower level, files do not overlap. That is why a point lookup can binary-search the level's file ranges and consult at most one file in L1, one file in L2, one file in L3, and so on.
+
+Why it helps reads and space: stale versions are cleaned up more continuously, and the lower levels stay range-partitioned. The database spends background I/O to keep the read path predictable.
+
+Why it hurts writes: a long-lived byte is rewritten again and again as it moves through levels. With a level multiplier near 10, leveled compaction often turns one user byte into roughly ten physical bytes over its lifetime. That is not a bug; that is the price paid to keep reads and space tight.
+
+The interview sentence:
+
+> Leveled compaction keeps each lower level non-overlapping. It is read-friendly and space-friendly, but it pays with higher write amplification and constant background I/O.
 
 ### The RUM trade-off
 
-You can't escape this. The literature calls it the **RUM conjecture** — Read, Update, Memory — pick the two you want to optimize, and the third pays for them:
+Compaction is where the RUM trade-off becomes visible:
 
-| Axis                | What it counts                                   |
-|---------------------|--------------------------------------------------|
-| **Read amplification**  | # SSTables consulted per `GET` (or per range scan) |
-| **Write amplification** | bytes physically written / bytes user wrote       |
-| **Space amplification** | bytes on disk / bytes of live data                |
+| Axis | Question it asks |
+|------|------------------|
+| **Read amplification** | How many SSTables might a `GET` or range scan consult? |
+| **Write amplification** | How many physical bytes do we write per user byte? |
+| **Space amplification** | How many disk bytes do we keep per live byte? |
 
-And the trade-off, side-by-side:
+The two common strategies pick different pain:
 
-|                          | Size-tiered | Leveled | Note                                |
-|--------------------------|:-----------:|:-------:|-------------------------------------|
-| Write amplification      |   **low**   |  high   | Cassandra wins for ingest-heavy     |
-| Read amplification       |    high     | **low** | RocksDB wins for point reads        |
-| Space amplification      |    high     | **low** | leveled keeps a single live copy    |
-| Compaction CPU/IO burst  |    spiky    | smooth  | size-tiered has thundering herds    |
+| Strategy | Best memory hook | Wins on | Pays with |
+|----------|------------------|---------|-----------|
+| **Size-tiered** | Batch similar files into bigger files. | Write amplification | Read amplification, space amplification, bursty compactions |
+| **Leveled** | Keep lower levels as non-overlapping tiles. | Read and space amplification | Write amplification, constant background I/O |
 
-There is no "best" strategy. There's only "best **for your workload**":
-
-- **Write-heavy ingest, read-rarely (time series, logs):** size-tiered.
-- **Point-lookup or low-latency read SLAs (KV cache, OLTP-ish):** leveled.
-- **Mixed, with tail latency constraints:** hybrid — RocksDB lets you run L0→L1 as leveled and the bottom level as tiered, or vice versa. **Universal compaction** is another tiered-leaning hybrid that bounds space amplification with a configurable cap.
+There is no universally best compaction strategy. For write-heavy logs and time-series ingest, size-tiered is often the right bias. For low-latency point lookups, leveled is often the right bias. Mixed workloads usually use hybrids, for example leveled near the top and more tiered behavior near the bottom.
 
 ### What our key sees
 
-Twenty minutes after we wrote it, a leveled compaction kicks in. Several memtables have flushed since, all containing newer writes; L0 has gotten crowded. The compactor picks a slice including SST_001, finds the overlapping files in L1, and merges them all:
+Twenty minutes after we wrote `user:42:session`, L0 has become crowded. A leveled compaction picks `SST_001`, finds the overlapping files in L1, and runs the five verbs:
 
 ```
-   inputs:   L0/SST_001        ◀── contains our "user:42:session" → "tok_9f3a…"
-             L0/SST_004
-             L1/SST_017        (overlap)
-             L1/SST_018        (overlap)
+   CHOOSE:
+      L0/SST_001        contains "user:42:session" -> "tok_9f3a..."
+      L0/SST_004
+      L1/SST_017        overlaps the selected key range
+      L1/SST_018        overlaps the selected key range
 
-   merge sort by key, take newest version of each:
-             …
-             "user:42:session" → "tok_9f3a…"   ◀── still the only version, survives
-             …
+   MERGE:
+      stream all records in sorted key order
 
-   outputs:  L1/SST_201
-             L1/SST_202
-             L1/SST_203        ◀── our key now lives here, in L1
+   KEEP:
+      "user:42:session" -> "tok_9f3a..." survives
+      because no newer version or tombstone exists yet
 
-   then:     MANIFEST swaps old files out, new files in (§13)
-             delete L0/SST_001, L0/SST_004, L1/SST_017, L1/SST_018
+   PUBLISH:
+      MANIFEST adds L1/SST_201, L1/SST_202, L1/SST_203
+      MANIFEST removes L0/SST_001, L0/SST_004, L1/SST_017, L1/SST_018
+
+   DELETE:
+      old files are unlinked after the manifest edit is durable
 ```
 
-Our key has moved one tier deeper. The L0 mess is one notch tidier. The disk has done ~256 MB of sequential I/O to make it happen, on a background thread — no user-facing request was slowed down. That's the deal LSM makes with you: cheap foreground, expensive background, and you tune which background strategy fits your fire.
+Our key has moved one tier deeper. The L0 mess is cleaner. The important correction is that "background" does not mean "free": foreground requests usually do not wait for the merge itself, but compaction can still steal disk bandwidth, fill worker queues, and eventually trigger write stalls if it falls behind.
 
 ---
 
@@ -996,10 +1058,40 @@ The new value follows the same write path as the original. It lands in the activ
    L1 SST   :   "user:42:session" → "tok_9f3a…"    seqno =  9,001  (older)
 ```
 
-How does the database know which one to return on the next `GET`? Two mechanisms working together:
+How does the database know which one to return on the next `GET`? Two mechanisms work together, but they solve different problems:
 
 1. **Sequence numbers.** Every write gets a monotonically increasing 64-bit `seqno` assigned at commit time. Records are stored as `(key, seqno, value)` internally, not just `(key, value)`.
 2. **Newest-first read path.** The waterfall in §8 already searches in age order — memtable before L0, L0 before L1, and so on. The first hit wins, and within an SSTable, multiple versions of the same key are sorted by `(key ASC, seqno DESC)`, so the newest version sits first.
+
+The common trap is thinking the second point makes the first unnecessary. It does not.
+
+The read path gives a **rough place order**: check newer places before older places. The sequence number gives an **exact version order**: among records with the same user key, which write happened later?
+
+| Ordering | What it answers | Why it is not enough alone |
+|----------|-----------------|----------------------------|
+| `memtable -> L0 -> L1 -> ...` | Which storage area should the read try first? | Compaction can move versions around, and multiple versions can end up in the same SSTable. |
+| `(key ASC, seqno DESC)` | For this exact key, which record is newest? | It needs the `seqno`; sorting by `key` alone cannot order two versions of the same key. |
+
+Picture an SSTable after compaction:
+
+```
+   internal sort order:
+
+   ("user:42:session", seqno=12481) -> "tok_b8c2..."
+   ("user:42:session", seqno= 9001) -> "tok_9f3a..."
+```
+
+Both records have the same user key. If the file were sorted only by `key`, the database would know these records belong together, but not which one represents the later write. The `seqno` is what turns "same key" into "newer version first."
+
+This becomes essential in three places:
+
+| Situation | Why the `seqno` is needed |
+|-----------|---------------------------|
+| **Compaction** | It merges records from many files and levels. It needs a total version order to keep the newest live version and drop stale ones. |
+| **Snapshots** | A snapshot must return the newest version with `seqno <= snapshot_seqno`, not simply the newest version overall. |
+| **Tombstones** | A delete is just another version. A tombstone at seqno 14,902 hides values below it, but must not hide a future value above it. |
+
+So the staff-level answer is: **newest-first search reduces how much we look at; sequence numbers define correctness once versions collide.**
 
 A `GET` finds the memtable record (seqno 12,481), returns the new token, and never even looks at L1. The old version is *shadowed*: still on disk, still reachable in principle, but invisible to the present.
 
@@ -1237,12 +1329,6 @@ The honest framing: LSM trees buy you cheap, durable, append-shaped writes at sc
 That's the engine. You've watched a single key walk through every gear of it. The next time you read RocksDB tuning docs, a Cassandra incident postmortem, or a paper on a new compaction strategy, you'll have somewhere concrete to hang every word.
 
 The dashboard is dark. The session is forgotten. Somewhere down on L6, the last echo of `user:42:session` got merged out hours ago. The database keeps running.
-
-
-
-
-
-
 
 
 

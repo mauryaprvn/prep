@@ -415,7 +415,16 @@ Three properties fall out:
 
 ### 8.1 Why this is fast for writes
 
-A random-write workload on a B-Tree might cause 1 WAL write + 1 random data page read + 1 random data page write per insert. The LSM equivalent is 1 WAL write + 1 in-memory insert. Disk writes happen later, in batches, all sequential.
+A random-write workload on a B-Tree might *eventually cause* 1 WAL write, 1 random data/index page read, and 1 dirty data/index page write per insert. But your instinct is right: the dirty page write is usually **not** on the client commit path. After the WAL record is durable, the changed page can sit dirty in the buffer pool and be flushed later by the background writer or checkpoint process.
+
+The cleaner comparison is:
+
+| Engine | Foreground insert path | Background debt |
+|--------|------------------------|-----------------|
+| **B-Tree** | Find target leaf page. If it is not in memory, read a random page. Modify it in the buffer pool. Append and fsync WAL. Ack. | Later, flush dirty heap/index pages back to their original locations. These writes can be scheduled and batched, but the pages are still scattered across the tree. |
+| **LSM** | Append and fsync WAL. Insert into memtable. Ack. | Later, flush a sealed memtable as a sorted SSTable, then compact SSTables. This is large sequential file I/O, but it creates compaction write amplification. |
+
+So the real win is not "B-Trees synchronously write data pages and LSMs do not." Modern B-Trees also defer data-page writes behind the WAL. The LSM win is narrower and more precise: **it avoids the foreground random leaf-page read/write pattern by turning new writes into WAL append + memory insert, then pays the disk work later as large sorted file writes.**
 
 On HDD this is 100× faster. On NVMe still 5–10× faster *for write throughput*, plus less write amplification (= fewer flash erase cycles, longer drive life).
 

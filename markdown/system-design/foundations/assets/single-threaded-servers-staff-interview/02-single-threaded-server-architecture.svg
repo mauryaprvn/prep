@@ -1,91 +1,107 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 660" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="820" viewBox="0 0 1220 820" role="img" aria-labelledby="title desc">
+  <title id="title">Single-threaded server architecture color coded by ownership</title>
+  <desc id="desc">Architecture diagram showing kernel-owned components, user-space event loop and connection state, shared io_uring rings, worker pool, and external services.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+      <path d="M0,0 L8,3 L0,6 Z" fill="#415466"/>
     </marker>
-    <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L9,3 z" fill="#2563eb"/>
-    </marker>
-    <style>
-      .title { fill: #0f172a; font-size: 21px; font-weight: 800; }
-      .subtitle { fill: #475569; font-size: 13px; }
-      .box-title { fill: #0f172a; font-size: 13px; font-weight: 800; }
-      .label { fill: #334155; font-size: 12px; }
-      .small { fill: #64748b; font-size: 10.5px; }
-      .tiny { fill: #64748b; font-size: 9.5px; }
-    </style>
   </defs>
+  <style>
+    .bg { fill: #fbfcfe; }
+    .panel { fill: #ffffff; stroke: #c8d2dc; stroke-width: 1.4; }
+    .kernel { fill: #edf6ff; stroke: #6c9ed0; stroke-width: 1.4; }
+    .user { fill: #f1fbf1; stroke: #73ad75; stroke-width: 1.4; }
+    .shared { fill: #fff4df; stroke: #cf842a; stroke-width: 1.7; }
+    .worker { fill: #f8f0ff; stroke: #9b76c4; stroke-width: 1.4; }
+    .external { fill: #fff1f2; stroke: #e36f7b; stroke-width: 1.4; }
+    .box { fill: #ffffff; stroke: #8ea1b2; stroke-width: 1.2; }
+    .dark { fill: #1f4f7a; stroke: #123652; stroke-width: 1.2; }
+    .txt { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #17212b; }
+    .title { font-size: 24px; font-weight: 800; }
+    .h { font-size: 15px; font-weight: 800; }
+    .body { font-size: 13px; }
+    .small { font-size: 11.5px; fill: #51616f; }
+    .mono { font-family: "SFMono-Regular", Consolas, monospace; font-size: 12px; }
+    .white { fill: #ffffff; }
+    .arrow { stroke: #415466; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    .orange { stroke: #cf842a; }
+    .green { stroke: #4b9b61; }
+    .purple { stroke: #8d62b8; }
+    .red { stroke: #d65362; }
+    .blue { stroke: #23679e; }
+    .dash { stroke-dasharray: 7 6; }
+  </style>
 
-  <rect width="1100" height="660" rx="16" fill="#f8fafc"/>
-  <text x="550" y="34" text-anchor="middle" class="title">Single-Threaded Server Architecture</text>
-  <text x="550" y="56" text-anchor="middle" class="subtitle">The user-space loop is one thread; the OS, network device, remote services, and optional workers still do work concurrently.</text>
+  <rect class="bg" width="1220" height="820"/>
+  <text class="txt title" x="42" y="46">Single-threaded server architecture, color coded</text>
+  <text class="txt body" x="42" y="74">The event loop is one user-space thread. Kernel networking, shared rings, workers, and remote services are separate execution or ownership domains.</text>
 
-  <rect x="36" y="102" width="120" height="54" rx="8" fill="#ecfeff" stroke="#06b6d4"/>
-  <text x="96" y="124" text-anchor="middle" class="box-title">Clients</text>
-  <text x="96" y="143" text-anchor="middle" class="small">many TCP sockets</text>
+  <rect class="box" x="44" y="110" width="164" height="82" rx="10"/>
+  <text class="txt h" x="96" y="140">Clients</text>
+  <text class="txt small" x="76" y="164">many sockets</text>
 
-  <rect x="220" y="82" width="180" height="148" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="310" y="108" text-anchor="middle" class="box-title">Kernel Networking</text>
-  <rect x="242" y="126" width="136" height="26" rx="5" fill="#ffffff" stroke="#cbd5e1"/>
-  <text x="310" y="144" text-anchor="middle" class="small">listen backlog</text>
-  <rect x="242" y="160" width="136" height="26" rx="5" fill="#ffffff" stroke="#cbd5e1"/>
-  <text x="310" y="178" text-anchor="middle" class="small">socket read buffers</text>
-  <rect x="242" y="194" width="136" height="26" rx="5" fill="#ffffff" stroke="#cbd5e1"/>
-  <text x="310" y="212" text-anchor="middle" class="small">socket send buffers</text>
+  <rect class="kernel" x="254" y="110" width="290" height="258" rx="10"/>
+  <text class="txt h" x="280" y="142">Kernel-owned</text>
+  <rect class="box" x="296" y="180" width="206" height="42" rx="8"/>
+  <text class="txt h" x="350" y="207">accept queue</text>
+  <rect class="box" x="296" y="242" width="206" height="42" rx="8"/>
+  <text class="txt h" x="342" y="269">socket buffers</text>
+  <rect class="box" x="296" y="304" width="206" height="42" rx="8"/>
+  <text class="txt h" x="354" y="331">epoll ready list</text>
 
-  <rect x="466" y="102" width="168" height="84" rx="10" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.5"/>
-  <text x="550" y="128" text-anchor="middle" class="box-title">Event Demultiplexer</text>
-  <text x="550" y="149" text-anchor="middle" class="small">epoll, kqueue, IOCP, io_uring</text>
-  <text x="550" y="167" text-anchor="middle" class="tiny">"tell me which descriptors are ready"</text>
+  <rect class="shared" x="254" y="430" width="290" height="186" rx="10"/>
+  <text class="txt h" x="280" y="462">Shared when using io_uring</text>
+  <rect class="box" x="296" y="506" width="90" height="44" rx="8"/>
+  <text class="txt h" x="314" y="534">SQ ring</text>
+  <rect class="box" x="412" y="506" width="90" height="44" rx="8"/>
+  <text class="txt h" x="430" y="534">CQ ring</text>
+  <text class="txt small" x="292" y="584">mmap pages visible to this process</text>
+  <text class="txt small" x="304" y="602">and the kernel's ring instance</text>
 
-  <rect x="708" y="82" width="194" height="148" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
-  <text x="805" y="108" text-anchor="middle" class="box-title">Single Event Loop Thread</text>
-  <rect x="730" y="126" width="150" height="26" rx="5" fill="#dbeafe" stroke="#93c5fd"/>
-  <text x="805" y="144" text-anchor="middle" class="small">ready event queue</text>
-  <rect x="730" y="160" width="150" height="26" rx="5" fill="#dbeafe" stroke="#93c5fd"/>
-  <text x="805" y="178" text-anchor="middle" class="small">callbacks / handlers</text>
-  <rect x="730" y="194" width="150" height="26" rx="5" fill="#dbeafe" stroke="#93c5fd"/>
-  <text x="805" y="212" text-anchor="middle" class="small">timers / continuations</text>
+  <rect class="user" x="620" y="110" width="300" height="506" rx="10"/>
+  <text class="txt h" x="646" y="142">User-space event-loop owner</text>
+  <rect class="dark" x="666" y="178" width="208" height="54" rx="8"/>
+  <text class="txt h white" x="704" y="210">event-loop thread</text>
+  <rect class="box" x="666" y="264" width="208" height="42" rx="8"/>
+  <text class="txt h" x="714" y="291">connection table</text>
+  <rect class="box" x="666" y="326" width="208" height="42" rx="8"/>
+  <text class="txt h" x="716" y="353">input buffers</text>
+  <rect class="box" x="666" y="388" width="208" height="42" rx="8"/>
+  <text class="txt h" x="710" y="415">output buffers</text>
+  <rect class="box" x="666" y="450" width="208" height="42" rx="8"/>
+  <text class="txt h" x="724" y="477">timer heap</text>
+  <rect class="box" x="666" y="512" width="208" height="42" rx="8"/>
+  <text class="txt h" x="716" y="539">ready callbacks</text>
 
-  <rect x="714" y="286" width="184" height="118" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
-  <text x="806" y="312" text-anchor="middle" class="box-title">Explicit In-Memory State</text>
-  <text x="806" y="336" text-anchor="middle" class="small">fd -&gt; connection object</text>
-  <text x="806" y="356" text-anchor="middle" class="small">HTTP parser position</text>
-  <text x="806" y="376" text-anchor="middle" class="small">input/output buffers</text>
-  <text x="806" y="396" text-anchor="middle" class="small">request context</text>
+  <rect class="worker" x="982" y="110" width="198" height="196" rx="10"/>
+  <text class="txt h" x="1018" y="142">Worker side path</text>
+  <rect class="box" x="1016" y="180" width="130" height="42" rx="8"/>
+  <text class="txt h" x="1040" y="207">submit q</text>
+  <rect class="box" x="1016" y="242" width="130" height="42" rx="8"/>
+  <text class="txt h" x="1032" y="269">completion q</text>
 
-  <rect x="464" y="290" width="170" height="110" rx="10" fill="#fff7ed" stroke="#fb923c" stroke-width="1.5"/>
-  <text x="549" y="316" text-anchor="middle" class="box-title">Application Code</text>
-  <text x="549" y="340" text-anchor="middle" class="small">parse request</text>
-  <text x="549" y="360" text-anchor="middle" class="small">route</text>
-  <text x="549" y="380" text-anchor="middle" class="small">schedule async work</text>
+  <rect class="external" x="982" y="374" width="198" height="150" rx="10"/>
+  <text class="txt h" x="1028" y="406">External systems</text>
+  <text class="txt small" x="1016" y="438">DB, cache, RPC, queue</text>
+  <text class="txt small" x="1016" y="460">complete asynchronously</text>
 
-  <rect x="220" y="294" width="180" height="102" rx="10" fill="#fef2f2" stroke="#f87171" stroke-width="1.5"/>
-  <text x="310" y="320" text-anchor="middle" class="box-title">External Services</text>
-  <text x="310" y="344" text-anchor="middle" class="small">DB, cache, RPC, object store</text>
-  <text x="310" y="365" text-anchor="middle" class="tiny">they spend most of the time waiting too</text>
-  <text x="310" y="383" text-anchor="middle" class="tiny">completion wakes the event loop</text>
+  <rect class="panel" x="70" y="678" width="1080" height="52" rx="10"/>
+  <text class="txt h" x="96" y="710">Legend:</text>
+  <rect class="kernel" x="172" y="696" width="24" height="16" rx="3"/><text class="txt small" x="204" y="709">kernel</text>
+  <rect class="user" x="280" y="696" width="24" height="16" rx="3"/><text class="txt small" x="312" y="709">user-space loop state</text>
+  <rect class="shared" x="464" y="696" width="24" height="16" rx="3"/><text class="txt small" x="496" y="709">shared mapping</text>
+  <rect class="worker" x="640" y="696" width="24" height="16" rx="3"/><text class="txt small" x="672" y="709">worker pool</text>
+  <rect class="external" x="806" y="696" width="24" height="16" rx="3"/><text class="txt small" x="838" y="709">external dependency</text>
 
-  <rect x="466" y="464" width="168" height="88" rx="10" fill="#fdf4ff" stroke="#d946ef" stroke-width="1.5"/>
-  <text x="550" y="490" text-anchor="middle" class="box-title">Worker Pool</text>
-  <text x="550" y="512" text-anchor="middle" class="small">disk, DNS, crypto, gzip</text>
-  <text x="550" y="532" text-anchor="middle" class="tiny">or app-specific CPU jobs</text>
+  <path class="arrow blue" d="M208 151 L254 201"/>
+  <path class="arrow blue" d="M502 325 C560 318 590 254 666 205"/>
+  <path class="arrow green" d="M770 232 L770 264"/>
+  <path class="arrow orange" d="M544 528 C592 510 622 454 666 409"/>
+  <path class="arrow orange" d="M770 232 C660 250 550 370 456 506"/>
+  <path class="arrow purple" d="M874 533 C932 494 960 246 1016 201"/>
+  <path class="arrow purple" d="M1016 263 C950 286 922 498 874 533"/>
+  <path class="arrow red" d="M874 285 C940 296 960 438 982 438"/>
+  <path class="arrow red" d="M982 460 C944 500 916 528 874 533"/>
 
-  <rect x="714" y="468" width="184" height="84" rx="10" fill="#fefce8" stroke="#eab308" stroke-width="1.5"/>
-  <text x="806" y="494" text-anchor="middle" class="box-title">Operational Guardrails</text>
-  <text x="806" y="516" text-anchor="middle" class="small">timeouts, quotas, max buffers</text>
-  <text x="806" y="536" text-anchor="middle" class="tiny">event-loop lag is a key metric</text>
-
-  <line x1="156" y1="129" x2="220" y2="129" stroke="#334155" stroke-width="1.7" marker-end="url(#arrow)"/>
-  <line x1="400" y1="144" x2="466" y2="144" stroke="#334155" stroke-width="1.7" marker-end="url(#arrow)"/>
-  <line x1="634" y1="144" x2="708" y2="144" stroke="#2563eb" stroke-width="1.9" marker-end="url(#arrow-blue)"/>
-  <line x1="805" y1="230" x2="805" y2="286" stroke="#2563eb" stroke-width="1.7" marker-end="url(#arrow-blue)"/>
-  <line x1="714" y1="346" x2="634" y2="346" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <path d="M464 346 C426 344, 426 344, 400 344" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <path d="M400 370 C470 430, 690 430, 714 370" fill="none" stroke="#334155" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
-  <path d="M550 400 L550 464" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <path d="M634 508 C674 510, 682 510, 714 510" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
-
-  <rect x="80" y="582" width="940" height="42" rx="8" fill="#e2e8f0" stroke="#cbd5e1"/>
-  <text x="550" y="607" text-anchor="middle" class="label" font-weight="700">Staff invariant: the event-loop thread never waits on application I/O. It records intent, returns to the loop, and resumes the connection when readiness or completion arrives.</text>
+  <text class="txt mono" x="94" y="774">Invariant: the loop owns connection state transitions; other domains report readiness or completion into queues the loop drains.</text>
 </svg>

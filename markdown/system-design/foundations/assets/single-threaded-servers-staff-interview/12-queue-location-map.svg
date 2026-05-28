@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="760" viewBox="0 0 1220 760" role="img" aria-labelledby="title desc">
+  <title id="title">Queue location map for epoll and io_uring</title>
+  <desc id="desc">Map of queues used by event-loop servers. Kernel owns NIC, socket, accept, and epoll ready queues. User space owns connection buffers, timers, callbacks, and worker queues. io_uring SQ and CQ rings are shared mmap pages bound to the creating process.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#415466"/>
+    </marker>
+  </defs>
+  <style>
+    .bg { fill: #fbfcfe; }
+    .kernel { fill: #edf6ff; stroke: #6c9ed0; stroke-width: 1.4; }
+    .user { fill: #f1fbf1; stroke: #73ad75; stroke-width: 1.4; }
+    .shared { fill: #fff4df; stroke: #cf842a; stroke-width: 1.7; }
+    .worker { fill: #f8f0ff; stroke: #9b76c4; stroke-width: 1.4; }
+    .box { fill: #ffffff; stroke: #8ea1b2; stroke-width: 1.2; }
+    .hot { fill: #fff6e8; stroke: #cf842a; stroke-width: 1.3; }
+    .txt { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #17212b; }
+    .title { font-size: 24px; font-weight: 800; }
+    .h { font-size: 15px; font-weight: 800; }
+    .body { font-size: 13px; }
+    .small { font-size: 11.5px; fill: #51616f; }
+    .mono { font-family: "SFMono-Regular", Consolas, monospace; font-size: 12px; }
+    .arrow { stroke: #415466; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    .orange { stroke: #cf842a; }
+    .purple { stroke: #8d62b8; }
+    .dash { stroke-dasharray: 7 6; }
+  </style>
+
+  <rect class="bg" width="1220" height="760"/>
+  <text class="txt title" x="42" y="46">Where the queues live</text>
+  <text class="txt body" x="42" y="74">Every boundary has a queue. The interview move is to name who pushes, who pops, how large it can get, and what happens when it is full.</text>
+
+  <rect class="kernel" x="44" y="116" width="348" height="516" rx="10"/>
+  <text class="txt h" x="70" y="148">Kernel-owned queues</text>
+  <rect class="box" x="82" y="188" width="270" height="50" rx="8"/>
+  <text class="txt h" x="172" y="218">NIC RX ring</text>
+  <rect class="box" x="82" y="258" width="270" height="50" rx="8"/>
+  <text class="txt h" x="154" y="288">socket recv buffer</text>
+  <rect class="box" x="82" y="328" width="270" height="50" rx="8"/>
+  <text class="txt h" x="154" y="358">socket send buffer</text>
+  <rect class="box" x="82" y="398" width="270" height="50" rx="8"/>
+  <text class="txt h" x="172" y="428">accept queue</text>
+  <rect class="hot" x="82" y="468" width="270" height="50" rx="8"/>
+  <text class="txt h" x="168" y="498">epoll ready list</text>
+  <text class="txt small" x="102" y="560">epoll_wait drains readiness reports, then</text>
+  <text class="txt small" x="102" y="578">user space calls accept/read/write.</text>
+
+  <rect class="user" x="438" y="116" width="348" height="516" rx="10"/>
+  <text class="txt h" x="464" y="148">User-space queues and state</text>
+  <rect class="box" x="476" y="188" width="270" height="50" rx="8"/>
+  <text class="txt h" x="546" y="218">connection table</text>
+  <rect class="box" x="476" y="258" width="270" height="50" rx="8"/>
+  <text class="txt h" x="546" y="288">input buffers</text>
+  <rect class="box" x="476" y="328" width="270" height="50" rx="8"/>
+  <text class="txt h" x="542" y="358">output buffers</text>
+  <rect class="box" x="476" y="398" width="270" height="50" rx="8"/>
+  <text class="txt h" x="558" y="428">timer heap</text>
+  <rect class="box" x="476" y="468" width="270" height="50" rx="8"/>
+  <text class="txt h" x="538" y="498">ready callbacks</text>
+  <text class="txt small" x="496" y="560">The loop owns these. Bounds and deadlines</text>
+  <text class="txt small" x="496" y="578">are application design decisions.</text>
+
+  <rect class="worker" x="832" y="116" width="342" height="250" rx="10"/>
+  <text class="txt h" x="858" y="148">Worker-pool queues</text>
+  <rect class="box" x="872" y="188" width="262" height="48" rx="8"/>
+  <text class="txt h" x="944" y="218">submission queue</text>
+  <rect class="box" x="872" y="266" width="262" height="48" rx="8"/>
+  <text class="txt h" x="946" y="296">completion queue</text>
+  <path class="arrow purple" d="M746 492 C808 430 838 266 872 212"/>
+  <path class="arrow purple" d="M872 290 C820 382 788 438 746 492"/>
+  <text class="txt small" x="858" y="334">Both must be bounded. Full means reject, shed,</text>
+  <text class="txt small" x="858" y="352">or apply backpressure, not enqueue forever.</text>
+
+  <rect class="shared" x="832" y="402" width="342" height="230" rx="10"/>
+  <text class="txt h" x="858" y="434">io_uring shared mapping</text>
+  <rect class="hot" x="872" y="474" width="120" height="50" rx="8"/>
+  <text class="txt h" x="904" y="504">SQ ring</text>
+  <rect class="hot" x="1014" y="474" width="120" height="50" rx="8"/>
+  <text class="txt h" x="1046" y="504">CQ ring</text>
+  <line class="dash" x1="858" y1="552" x2="1148" y2="552" stroke="#9aa8b5" stroke-width="1.4"/>
+  <text class="txt small" x="894" y="576">same mmap pages: user process view</text>
+  <text class="txt small" x="904" y="594">and kernel view of one ring instance</text>
+  <path class="arrow orange" d="M746 212 C802 272 846 386 918 474"/>
+  <path class="arrow orange" d="M1048 524 C970 604 838 612 746 492"/>
+
+  <text class="txt mono" x="102" y="700">Production question for every queue: who pushes, who pops, what is the bound, and what happens when the bound is hit?</text>
+</svg>
