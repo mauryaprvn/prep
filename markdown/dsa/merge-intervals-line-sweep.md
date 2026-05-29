@@ -677,7 +677,89 @@ The sweep sees overlap count.
 The objective needs the best compatible profit subset.
 ```
 
-## 14. How To Choose The Pattern
+## 14. Second Dimension: Sweep X, Measure Y
+
+Sometimes the input is rectangles, not intervals. A rectangle changes the world along **two vertical edges**: its left edge turns a y-interval on, its right edge turns it off. That is the same open/close event as before, except each event now carries a whole y-interval instead of a `+1/-1` scalar.
+
+![Rectangle becomes two vertical edge events](assets/merge-intervals-line-sweep/14-rect-to-x-events.svg)
+
+So the outer loop does not change: sort the vertical edges by x and walk left to right. What changes is the state you keep at each event. Between two neighboring x-events the active set of y-intervals is constant, so within that vertical slab the covered height is constant too.
+
+The invariant:
+
+```text
+Between two neighboring x coordinates, the active set of y-intervals does not change.
+So the slab is a fixed shape, and it contributes (covered y) x (delta x) to the answer.
+```
+
+![Sweep x and measure covered y per slab](assets/merge-intervals-line-sweep/14-sweep-measure-y.svg)
+
+The key move: the y-measure is just a **1D problem run inside the slab**. Covered y-length is the §2 union merge; the tallest active edge is the §5 peak. The second dimension adds no new idea, it nests the 1D sweep you already have.
+
+Code delta from the §5 peak counter:
+
+```diff
+-active := 0                       // a scalar count
+-for _, event := range events {
+-    active += event.delta
+-    if active > best { best = active }
+-}
++active := [][2]int{}              // the set of active y-intervals
++for _, e := range xEvents {       // events sorted by x
++    if e.x > prevX {
++        area += coveredY(active) * (e.x - prevX)   // 1D measure on the y-axis
++        prevX = e.x
++    }
++    if e.open { add e.yInterval } else { remove e.yInterval }
++}
+```
+
+Just like §0, changing what you read off the active y-set spins up a different problem:
+
+![Three problems from one x-sweep](assets/merge-intervals-line-sweep/14-three-y-readings.svg)
+
+| What you read on y | Problem created |
+|---|---|
+| union length of active y-intervals | Rectangle Area II: total area of the union |
+| max top of active y-intervals | The Skyline Problem: emit a contour point when the max changes |
+| does the active set tile `[ymin,ymax]` exactly and once | Perfect Rectangle: do the pieces form an exact cover |
+
+Problem set created:
+
+- Rectangle Area II: sweep x; per slab add `coveredY × Δx`, where `coveredY` is the §2 union merge run on the active y-intervals.
+- The Skyline Problem: sweep x; keep active heights in a max-heap; whenever the heap top changes, the contour has a key point at the current x.
+- Perfect Rectangle: sweep x; in every slab the active y-intervals must tile `[ymin,ymax]` with no gap and no overlap, otherwise the cover is not exact.
+
+Problem this creates: given axis-aligned rectangles, compute the area of their union, their outer skyline, or whether they tile a region exactly.
+
+One template choice matters here: where do you store the x-events?
+
+![Priority queue batches ties, a vector must order them](assets/merge-intervals-line-sweep/14-pq-vs-vector.svg)
+
+```text
+Heap of events by x: pop every event sharing the same x in one batch, apply all of them,
+then read the measure once. Tie order between open and close is irrelevant. (Skyline.)
+
+Sorted vector read one at a time: the measure is read after each event, so the tie rule must
+live in the comparator, e.g. open before close at equal x. (Rectangle Area II.)
+```
+
+Why this is still line sweep:
+
+```text
+The sweep coordinate is still x and you still walk open/close events left to right.
+Only the per-event state grew from a counter to a 1D measure over the active y-intervals.
+```
+
+Geometry note:
+
+```text
+True computational-geometry sweeps (closest pair of points, segment intersection, convex hull
+via 587 Erect the Fence) also sweep a line, but they need orientation and distance primitives.
+They are a separate topic from this interval-and-rectangle note.
+```
+
+## 15. How To Choose The Pattern
 
 ![Merge interval pattern map](assets/merge-intervals-line-sweep/13-pattern-map.svg)
 
@@ -697,8 +779,9 @@ Use this table under pressure.
 | choose max compatible subset | last kept end | end-sorted greedy |
 | online insert/query | predecessor/successor or delta map | ordered structure / segment tree |
 | weighted compatible subset | DP over end order | binary search + DP |
+| rectangle union / skyline / exact cover | active y-intervals as a measure or max-heap | 2D sweep: sweep x, measure y |
 
-## 15. LeetCode Problem Surface From Scrape
+## 16. LeetCode Problem Surface From Scrape
 
 The scrape was noisy because `searchKeywords: "interval"` returns both true interval problems and unrelated words like "integer" and "interleaving". This is the curated interval surface after filtering by title, tags, and known interval mechanics.
 
@@ -710,13 +793,14 @@ The scrape was noisy because `searchKeywords: "interval"` returns both true inte
 | Peak overlap | 252 Meeting Rooms, 253 Meeting Rooms II, 2406 Divide Intervals Into Minimum Number of Groups, 3893 Maximum Team Size with Overlapping Intervals |
 | Difference array / prefix sweep | 370 Range Addition, 1094 Car Pooling, 1109 Corporate Flight Bookings, 2021 Brightest Position on Street |
 | Free gaps | 759 Employee Free Time, 3169 Count Days Without Meetings |
-| Query sweep with heap | 1851 Minimum Interval to Include Each Query, 218 The Skyline Problem, 850 Rectangle Area II |
+| Query sweep with heap | 1851 Minimum Interval to Include Each Query |
+| 2D sweep (sweep x, measure y) | 218 The Skyline Problem, 850 Rectangle Area II, 391 Perfect Rectangle |
 | Endpoint binary search | 2251 Number of Flowers in Full Bloom, 436 Find Right Interval |
 | Greedy selection | 435 Non-overlapping Intervals, 452 Minimum Number of Arrows to Burst Balloons, 757 Set Intersection Size At Least Two, 1353 Maximum Number of Events That Can Be Attended |
 | Online ordered intervals | 729 My Calendar I, 731 My Calendar II, 732 My Calendar III, 715 Range Module, 352 Data Stream as Disjoint Intervals, 2276 Count Integers in Intervals, 2158 Amount of New Area Painted Each Day |
 | Weighted selection | 1235 Maximum Profit in Job Scheduling, 3414 Maximum Score of Non-overlapping Intervals |
 
-## 16. Full Go Code
+## 17. Full Go Code
 
 Each snippet is standalone for its LeetCode problem. Shared helpers appear once where useful.
 
@@ -1382,6 +1466,225 @@ func jobScheduling(startTime []int, endTime []int, profit []int) int {
 }
 ```
 
+### Rectangle Area II
+
+Problem: Given axis-aligned rectangles, return the area of their union, modulo 1e9+7.
+
+```go
+func rectangleArea(rectangles [][]int) int {
+	const mod = 1_000_000_007
+
+	type xEvent struct{ x, typ, y1, y2 int } // typ 0 open, 1 close
+	events := make([]xEvent, 0, len(rectangles)*2)
+	for _, r := range rectangles {
+		events = append(events, xEvent{r[0], 0, r[1], r[3]})
+		events = append(events, xEvent{r[2], 1, r[1], r[3]})
+	}
+	sort.Slice(events, func(i, j int) bool {
+		if events[i].x != events[j].x {
+			return events[i].x < events[j].x
+		}
+		return events[i].typ < events[j].typ // open before close at the same x
+	})
+
+	active := make([][2]int, 0)
+	// coveredY is the section 2 union merge, measuring length instead of emitting blocks
+	coveredY := func() int64 {
+		if len(active) == 0 {
+			return 0
+		}
+		ys := make([][2]int, len(active))
+		copy(ys, active)
+		sort.Slice(ys, func(i, j int) bool { return ys[i][0] < ys[j][0] })
+
+		var total int64
+		curStart, curEnd := ys[0][0], ys[0][1]
+		for _, y := range ys[1:] {
+			if y[0] > curEnd {
+				total += int64(curEnd - curStart)
+				curStart, curEnd = y[0], y[1]
+			} else if y[1] > curEnd {
+				curEnd = y[1]
+			}
+		}
+		total += int64(curEnd - curStart)
+		return total
+	}
+
+	var area int64
+	prevX := events[0].x
+	for _, e := range events {
+		if e.x > prevX {
+			area = (area + coveredY()%mod*int64(e.x-prevX)) % mod
+			prevX = e.x
+		}
+		if e.typ == 0 {
+			active = append(active, [2]int{e.y1, e.y2})
+		} else {
+			for k := range active {
+				if active[k][0] == e.y1 && active[k][1] == e.y2 {
+					active = append(active[:k], active[k+1:]...)
+					break
+				}
+			}
+		}
+	}
+	return int(area % mod)
+}
+```
+
+### The Skyline Problem
+
+Problem: Given buildings `[left, right, height]`, return the outer skyline as sorted key points.
+
+```go
+type maxHeap []int
+
+func (h maxHeap) Len() int           { return len(h) }
+func (h maxHeap) Less(i, j int) bool { return h[i] > h[j] }
+func (h maxHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *maxHeap) Push(x any)        { *h = append(*h, x.(int)) }
+func (h *maxHeap) Pop() any {
+	old := *h
+	n := len(old)
+	v := old[n-1]
+	*h = old[:n-1]
+	return v
+}
+
+func getSkyline(buildings [][]int) [][]int {
+	type ev struct{ x, key int } // start: key = -height, end: key = +height
+	events := make([]ev, 0, len(buildings)*2)
+	for _, b := range buildings {
+		events = append(events, ev{b[0], -b[2]})
+		events = append(events, ev{b[1], b[2]})
+	}
+	// at equal x, ascending key means start (negative) before end, taller start first
+	sort.Slice(events, func(i, j int) bool {
+		if events[i].x != events[j].x {
+			return events[i].x < events[j].x
+		}
+		return events[i].key < events[j].key
+	})
+
+	res := make([][]int, 0)
+	h := &maxHeap{0} // ground height 0 is always present
+	heap.Init(h)
+	removed := map[int]int{} // lazy deletion counts
+	prev := 0
+
+	for _, e := range events {
+		if e.key < 0 {
+			heap.Push(h, -e.key) // start: push height
+		} else {
+			removed[e.key]++ // end: schedule a removal
+		}
+		for h.Len() > 1 {
+			top := (*h)[0]
+			if removed[top] > 0 {
+				removed[top]--
+				heap.Pop(h)
+			} else {
+				break
+			}
+		}
+		cur := (*h)[0]
+		if cur != prev { // the max height changed, so the contour has a key point here
+			res = append(res, []int{e.x, cur})
+			prev = cur
+		}
+	}
+	return res
+}
+```
+
+### Perfect Rectangle
+
+Problem: Given axis-aligned rectangles, return whether they form an exact cover of their bounding box.
+
+```go
+func isRectangleCover(rectangles [][]int) bool {
+	xmin, ymin := 1<<62, 1<<62
+	xmax, ymax := -(1 << 62), -(1 << 62)
+	for _, r := range rectangles {
+		if r[0] < xmin {
+			xmin = r[0]
+		}
+		if r[1] < ymin {
+			ymin = r[1]
+		}
+		if r[2] > xmax {
+			xmax = r[2]
+		}
+		if r[3] > ymax {
+			ymax = r[3]
+		}
+	}
+
+	type ev struct{ x, open, y1, y2 int } // open: 1 open, 0 close
+	events := make([]ev, 0, len(rectangles)*2)
+	for _, r := range rectangles {
+		events = append(events, ev{r[0], 1, r[1], r[3]})
+		events = append(events, ev{r[2], 0, r[1], r[3]})
+	}
+	sort.Slice(events, func(i, j int) bool {
+		if events[i].x != events[j].x {
+			return events[i].x < events[j].x
+		}
+		return events[i].open < events[j].open // close before open at the same x
+	})
+
+	active := make([][2]int, 0)
+	// active y-intervals must tile [ymin,ymax] with no gap and no overlap
+	tiles := func() bool {
+		if len(active) == 0 {
+			return false
+		}
+		ys := make([][2]int, len(active))
+		copy(ys, active)
+		sort.Slice(ys, func(i, j int) bool {
+			if ys[i][0] != ys[j][0] {
+				return ys[i][0] < ys[j][0]
+			}
+			return ys[i][1] < ys[j][1]
+		})
+		cur := ymin
+		for _, y := range ys {
+			if y[0] != cur { // a gap or an overlap breaks the exact cover
+				return false
+			}
+			cur = y[1]
+		}
+		return cur == ymax
+	}
+
+	i, n := 0, len(events)
+	prevX := xmin
+	for i < n {
+		x := events[i].x
+		if x > prevX && !tiles() { // verify the slab just swept across
+			return false
+		}
+		for i < n && events[i].x == x { // apply every event at this x
+			e := events[i]
+			if e.open == 0 {
+				for k := range active {
+					if active[k][0] == e.y1 && active[k][1] == e.y2 {
+						active = append(active[:k], active[k+1:]...)
+						break
+					}
+				}
+			} else {
+				active = append(active, [2]int{e.y1, e.y2})
+			}
+			i++
+		}
+		prevX = x
+	}
+	return true
+}
+```
+
 Shared helpers:
 
 ```go
@@ -1400,7 +1703,7 @@ func max(a, b int) int {
 }
 ```
 
-## 17. Recall Sheet
+## 18. Recall Sheet
 
 ```text
 Need covered union?          sweep active 0->positive, or start-sort the last merged block.
@@ -1414,4 +1717,5 @@ Point queries?               sweep queries with active heap, or binary-search st
 Choose intervals?            stop calling it sweep; use end-sorted greedy.
 Weighted choose intervals?   stop calling it greedy; use DP plus compatible-prefix search.
 Online intervals?            predecessor/successor, delta map, segment tree, or ordered set.
+Rectangles / 2D area?        sweep x as events, run a 1D y-measure per slab; PQ batches ties.
 ```

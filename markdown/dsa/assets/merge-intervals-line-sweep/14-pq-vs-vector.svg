@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="220" viewBox="0 0 720 220" role="img" aria-labelledby="title desc">
+  <title id="title">Priority queue batches ties, a sorted vector must order them</title>
+  <desc id="desc">A heap lets you pop every event sharing one x in a single batch and decide once, so tie order is irrelevant; a sorted vector is read one event at a time, so open-before-close ordering at equal x must be encoded in the comparator.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}
+    .box{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.2;rx:8}
+    .ht{font:700 13px system-ui,sans-serif;fill:#0f172a}
+    .ev{fill:#ede9fe;stroke:#7c3aed;stroke-width:1.2;rx:5}.evt{font:700 11px system-ui,sans-serif;fill:#5b21b6}
+    .ok{fill:#15803d;font:700 12px system-ui,sans-serif}.bad{fill:#b91c1c;font:700 12px system-ui,sans-serif}
+  </style></defs>
+  <text x="28" y="26" class="t">Event store choice: how ties at the same x are handled</text>
+
+  <!-- left: priority queue -->
+  <g transform="translate(28 44)">
+    <rect class="box" x="0" y="0" width="320" height="150"/>
+    <text x="16" y="26" class="ht">min-heap by x</text>
+    <g>
+      <rect class="ev" x="16" y="40" width="86" height="26"/><text x="59" y="57" class="evt" text-anchor="middle">x=5 close</text>
+      <rect class="ev" x="110" y="40" width="86" height="26"/><text x="153" y="57" class="evt" text-anchor="middle">x=5 open</text>
+      <rect class="ev" x="204" y="40" width="86" height="26"/><text x="247" y="57" class="evt" text-anchor="middle">x=5 open</text>
+    </g>
+    <text x="16" y="92" class="s">pop the whole x=5 batch, apply all,</text>
+    <text x="16" y="110" class="s">then read the measure once</text>
+    <text x="16" y="134" class="ok">tie order does not matter</text>
+  </g>
+
+  <!-- right: sorted vector -->
+  <g transform="translate(372 44)">
+    <rect class="box" x="0" y="0" width="320" height="150"/>
+    <text x="16" y="26" class="ht">sorted vector, read one by one</text>
+    <g>
+      <rect class="ev" x="16" y="40" width="86" height="26"/><text x="59" y="57" class="evt" text-anchor="middle">x=5 open</text>
+      <rect class="ev" x="110" y="40" width="86" height="26"/><text x="153" y="57" class="evt" text-anchor="middle">x=5 open</text>
+      <rect class="ev" x="204" y="40" width="86" height="26"/><text x="247" y="57" class="evt" text-anchor="middle">x=5 close</text>
+    </g>
+    <text x="16" y="92" class="s">measure is read after each event,</text>
+    <text x="16" y="110" class="s">so open must sort before close at x=5</text>
+    <text x="16" y="134" class="bad">wrong tie order = phantom gap/contour</text>
+  </g>
+</svg>
