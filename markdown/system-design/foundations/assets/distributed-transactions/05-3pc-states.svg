@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">Three-Phase Commit adds a pre-commit state, but a partition still splits the decision</title>
+  <desc id="desc">Left: 3PC inserts a pre-commit buffer state making it non-blocking under a synchronous network. Right: under a network partition two groups elect coordinators and decide differently, producing split-brain.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #444; }
+    .panel { font-family: -apple-system, system-ui, sans-serif; font-size: 14px; font-weight: 600; fill: #1a1a1a; }
+    .state { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; font-weight: 600; fill: #1a1a1a; }
+    .body { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #555; }
+    .arrow { stroke: #444; stroke-width: 1.6; fill: none; }
+  </style>
+  <defs>
+    <marker id="a05" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker>
+  </defs>
+
+  <text x="40" y="34" class="heading">Three-Phase Commit — buys non-blocking, then loses it to partitions</text>
+  <text x="40" y="54" class="sub">A pre-commit buffer lets a recovery coordinator deduce the outcome — but only if the network never partitions.</text>
+
+  <!-- LEFT panel -->
+  <text x="40" y="96" class="panel">The idea: a buffer state between "agreed" and "committed"</text>
+  <g transform="translate(60,120)">
+    <rect width="170" height="64" rx="9" fill="#fff4d6" stroke="#b8860b" stroke-width="2"/>
+    <text x="85" y="28" text-anchor="middle" class="state">1. CanCommit?</text>
+    <text x="85" y="48" text-anchor="middle" class="small">collect Yes / No</text>
+  </g>
+  <path d="M 230 152 L 290 152" class="arrow" marker-end="url(#a05)"/>
+  <g transform="translate(290,120)">
+    <rect width="170" height="64" rx="9" fill="#d8e9f6" stroke="#1f618d" stroke-width="2"/>
+    <text x="85" y="26" text-anchor="middle" class="state">2. PRE-COMMIT</text>
+    <text x="85" y="46" text-anchor="middle" class="small">everyone now KNOWS</text>
+    <text x="85" y="60" text-anchor="middle" class="small">the answer is commit</text>
+  </g>
+  <path d="M 460 152 L 520 152" class="arrow" marker-end="url(#a05)"/>
+  <g transform="translate(360,210)">
+    <rect width="170" height="56" rx="9" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+    <text x="85" y="24" text-anchor="middle" class="state">3. DO-COMMIT</text>
+    <text x="85" y="42" text-anchor="middle" class="small">apply, release locks</text>
+  </g>
+  <path d="M 445 184 L 445 210" class="arrow" marker-end="url(#a05)"/>
+
+  <g transform="translate(40,300)">
+    <rect width="500" height="210" rx="10" fill="#fafafa" stroke="#999" stroke-dasharray="4 3"/>
+    <text x="18" y="28" class="state">Recovery rule a new coordinator can run</text>
+    <text x="18" y="54" class="body">• Any participant in PRE-COMMIT ⇒ <tspan font-weight="600" fill="#2e7d32">commit</tspan></text>
+    <text x="18" y="78" class="body">• None in PRE-COMMIT ⇒ <tspan font-weight="600" fill="#922b21">abort</tspan></text>
+    <text x="18" y="104" class="small">The buffer guarantees nobody has committed yet, so the</text>
+    <text x="18" y="122" class="small">new coordinator can always pick a safe, consistent outcome.</text>
+    <line x1="18" y1="142" x2="482" y2="142" stroke="#ccc"/>
+    <text x="18" y="166" class="body" font-weight="600" fill="#2e7d32">Non-blocking — under a synchronous network,</text>
+    <text x="18" y="184" class="body" font-weight="600" fill="#2e7d32">fail-stop crashes, and NO partitions.</text>
+    <text x="18" y="202" class="small">It also adds a third round trip to every transaction.</text>
+  </g>
+
+  <!-- divider -->
+  <line x1="585" y1="80" x2="585" y2="520" stroke="#ccc" stroke-width="1.5"/>
+
+  <!-- RIGHT panel: partition -->
+  <text x="620" y="96" class="panel" fill="#922b21">...but a partition splits it into two coordinators</text>
+  <line x1="872" y1="120" x2="872" y2="430" stroke="#922b21" stroke-width="2.5" stroke-dasharray="8 5"/>
+  <text x="838" y="450" class="small" fill="#922b21">network partition</text>
+
+  <g transform="translate(620,130)">
+    <rect width="230" height="120" rx="10" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+    <text x="115" y="26" text-anchor="middle" class="state">Group 1</text>
+    <text x="115" y="50" text-anchor="middle" class="small">contains a PRE-COMMIT participant</text>
+    <text x="115" y="74" text-anchor="middle" class="small">elects a recovery coordinator</text>
+    <text x="115" y="100" text-anchor="middle" class="state" fill="#2e7d32">decides COMMIT</text>
+  </g>
+  <g transform="translate(900,130)">
+    <rect width="240" height="120" rx="10" fill="#f5d6d6" stroke="#922b21" stroke-width="2"/>
+    <text x="120" y="26" text-anchor="middle" class="state">Group 2</text>
+    <text x="120" y="50" text-anchor="middle" class="small">no participant reached PRE-COMMIT</text>
+    <text x="120" y="74" text-anchor="middle" class="small">elects its own coordinator</text>
+    <text x="120" y="100" text-anchor="middle" class="state" fill="#922b21">decides ABORT</text>
+  </g>
+
+  <g transform="translate(620,300)">
+    <rect width="520" height="130" rx="10" fill="#fafafa" stroke="#922b21" stroke-dasharray="4 3"/>
+    <text x="18" y="30" class="state" fill="#922b21">When the partition heals: committed-here / aborted-there.</text>
+    <text x="18" y="58" class="body">AC1 (agreement) is violated — a <tspan font-weight="600">safety</tspan> failure.</text>
+    <text x="18" y="82" class="body">3PC traded 2PC's <tspan font-weight="600">blocking</tspan> (recoverable liveness loss)</text>
+    <text x="18" y="104" class="body">for <tspan font-weight="600" fill="#922b21">corruption</tspan> (unrecoverable safety loss). A bad trade —</text>
+    <text x="18" y="122" class="body">which is why nobody ships it. Use consensus instead (Beat 9).</text>
+  </g>
+</svg>

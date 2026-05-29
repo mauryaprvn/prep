@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">Decision ladder for cross-node consistency</title>
+  <desc id="desc">A five-rung ladder: try to co-locate data, then idempotent retry, then 2PC over a consensus store, then a saga, then an outbox. Stop at the first rung that holds.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #444; }
+    .cond { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .tool { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #555; }
+    .yes { font-family: ui-monospace, monospace; font-size: 11px; fill: #2e7d32; font-weight: 700; }
+    .no { font-family: ui-monospace, monospace; font-size: 11px; fill: #922b21; font-weight: 700; }
+    .arrowY { stroke: #2e7d32; stroke-width: 1.8; fill: none; }
+    .arrowN { stroke: #922b21; stroke-width: 1.8; fill: none; }
+  </style>
+  <defs>
+    <marker id="y13" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2e7d32"/></marker>
+    <marker id="n13" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#922b21"/></marker>
+  </defs>
+
+  <text x="40" y="34" class="heading">How to not need a distributed transaction — stop at the first rung that holds</text>
+  <text x="40" y="54" class="sub">The interview trap is leaping to "two-phase commit" the moment data spans nodes. The staff reflex is the opposite: can I make the atomic part not span nodes?</text>
+
+  <!-- rung template: condition left, tool right -->
+  <!-- Rung 1 -->
+  <g transform="translate(60,80)">
+    <rect width="560" height="58" rx="9" fill="#eef6f6" stroke="#1f618d" stroke-width="1.5"/>
+    <text x="16" y="24" class="cond">1. Can the coupled rows be co-located on ONE shard?</text>
+    <text x="16" y="44" class="small">choose a partition / colocation key (transfer between my own accounts; order + its line items)</text>
+  </g>
+  <path d="M 620 109 L 700 109" class="arrowY" marker-end="url(#y13)"/>
+  <text x="630" y="100" class="yes">yes →</text>
+  <g transform="translate(700,80)">
+    <rect width="440" height="58" rx="9" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+    <text x="16" y="24" class="tool" fill="#2e7d32">Local transaction</text>
+    <text x="16" y="44" class="small">the cross-node problem evaporates. Highest-leverage move.</text>
+  </g>
+
+  <!-- Rung 2 -->
+  <g transform="translate(60,170)">
+    <rect width="560" height="58" rx="9" fill="#eef6f6" stroke="#1f618d" stroke-width="1.5"/>
+    <text x="16" y="24" class="cond">2. Is it really "one effect must happen exactly once"?</text>
+    <text x="16" y="44" class="small">a single charge, a single side effect, safe to retry</text>
+  </g>
+  <path d="M 620 199 L 700 199" class="arrowY" marker-end="url(#y13)"/>
+  <text x="630" y="190" class="yes">yes →</text>
+  <g transform="translate(700,170)">
+    <rect width="440" height="58" rx="9" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+    <text x="16" y="24" class="tool" fill="#2e7d32">Idempotency key + retry</text>
+    <text x="16" y="44" class="small">far cheaper than any protocol</text>
+  </g>
+
+  <!-- Rung 3 -->
+  <g transform="translate(60,260)">
+    <rect width="560" height="58" rx="9" fill="#eef6f6" stroke="#1f618d" stroke-width="1.5"/>
+    <text x="16" y="24" class="cond">3. True cross-shard atomicity + isolation? (money, inventory)</text>
+    <text x="16" y="44" class="small">a torn state is a correctness incident</text>
+  </g>
+  <path d="M 620 289 L 700 289" class="arrowY" marker-end="url(#y13)"/>
+  <text x="630" y="280" class="yes">yes →</text>
+  <g transform="translate(700,260)">
+    <rect width="440" height="58" rx="9" fill="#fff4d6" stroke="#b8860b" stroke-width="2"/>
+    <text x="16" y="24" class="tool" fill="#7a5b00">2PC over a consensus store</text>
+    <text x="16" y="44" class="small">Spanner/CockroachDB. Accept latency; keep leaders in one region.</text>
+  </g>
+
+  <!-- Rung 4 -->
+  <g transform="translate(60,350)">
+    <rect width="560" height="58" rx="9" fill="#eef6f6" stroke="#1f618d" stroke-width="1.5"/>
+    <text x="16" y="24" class="cond">4. Multi-step business process across services?</text>
+    <text x="16" y="44" class="small">tolerates brief visible intermediate states; cross-org; long-lived</text>
+  </g>
+  <path d="M 620 379 L 700 379" class="arrowY" marker-end="url(#y13)"/>
+  <text x="630" y="370" class="yes">yes →</text>
+  <g transform="translate(700,350)">
+    <rect width="440" height="58" rx="9" fill="#fff4d6" stroke="#b8860b" stroke-width="2"/>
+    <text x="16" y="24" class="tool" fill="#7a5b00">Saga + compensations</text>
+    <text x="16" y="44" class="small">semantic locks + a clear pivot. Not 2PC across the internet.</text>
+  </g>
+
+  <!-- Rung 5 -->
+  <g transform="translate(60,440)">
+    <rect width="560" height="58" rx="9" fill="#eef6f6" stroke="#1f618d" stroke-width="1.5"/>
+    <text x="16" y="24" class="cond">5. One side is just "tell others what happened"?</text>
+    <text x="16" y="44" class="small">notify shipping / analytics / email when X occurs</text>
+  </g>
+  <path d="M 620 469 L 700 469" class="arrowY" marker-end="url(#y13)"/>
+  <text x="630" y="460" class="yes">yes →</text>
+  <g transform="translate(700,440)">
+    <rect width="440" height="58" rx="9" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+    <text x="16" y="24" class="tool" fill="#2e7d32">Outbox + idempotent consumers</text>
+    <text x="16" y="44" class="small">eventual consistency, no distributed lock</text>
+  </g>
+
+  <!-- no arrows down the left -->
+  <path d="M 120 138 L 120 170" class="arrowN" marker-end="url(#n13)"/>
+  <path d="M 120 228 L 120 260" class="arrowN" marker-end="url(#n13)"/>
+  <path d="M 120 318 L 120 350" class="arrowN" marker-end="url(#n13)"/>
+  <path d="M 120 408 L 120 440" class="arrowN" marker-end="url(#n13)"/>
+  <text x="134" y="160" class="no">no ↓</text>
+  <text x="134" y="250" class="no">no ↓</text>
+  <text x="134" y="340" class="no">no ↓</text>
+  <text x="134" y="430" class="no">no ↓</text>
+
+  <text x="60" y="534" class="small">Rungs 1–2 remove the distributed transaction. Rung 3 pays full price for correctness. Rungs 4–5 trade isolation/atomicity for availability and decoupling.</text>
+</svg>

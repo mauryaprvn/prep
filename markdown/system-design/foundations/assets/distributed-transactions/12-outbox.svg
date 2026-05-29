@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">The transactional outbox pattern</title>
+  <desc id="desc">A single local transaction writes both the business row and an outbox row. A relay then reads the outbox and publishes to a broker, delivering at-least-once to idempotent consumers.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #444; }
+    .role { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .body { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #555; }
+    .mono { font-family: ui-monospace, monospace; font-size: 11px; fill: #1a1a1a; }
+    .edge { font-family: ui-monospace, monospace; font-size: 11px; fill: #1f618d; font-weight: 600; }
+    .arrow { stroke: #1f618d; stroke-width: 1.8; fill: none; }
+  </style>
+  <defs>
+    <marker id="b12" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f618d"/></marker>
+  </defs>
+
+  <text x="40" y="34" class="heading">The transactional outbox: turn a dual-write back into one local commit</text>
+  <text x="40" y="54" class="sub">The business write and the intent-to-publish share ONE local transaction, so they are atomic by the single-node guarantee you already trust.</text>
+
+  <!-- DB with single txn -->
+  <g transform="translate(40,90)">
+    <rect width="360" height="220" rx="12" fill="#eef6f6" stroke="#1f618d" stroke-width="1.5"/>
+    <text x="20" y="30" class="role">Service database</text>
+    <g transform="translate(24,46)">
+      <rect width="312" height="150" rx="9" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+      <text x="156" y="26" text-anchor="middle" class="role" fill="#2e7d32">ONE local transaction</text>
+      <text x="16" y="56" class="mono">BEGIN;</text>
+      <text x="16" y="80" class="mono">  INSERT INTO orders (...);   -- business</text>
+      <text x="16" y="104" class="mono">  INSERT INTO outbox (...);   -- "will publish"</text>
+      <text x="16" y="128" class="mono">COMMIT;   -- atomic: both or neither</text>
+    </g>
+  </g>
+
+  <!-- relay -->
+  <path d="M 400 200 L 470 200" class="arrow" marker-end="url(#b12)"/>
+  <text x="402" y="190" class="edge">poll / CDC</text>
+  <g transform="translate(470,160)">
+    <rect width="180" height="80" rx="10" fill="#fff4d6" stroke="#b8860b" stroke-width="2"/>
+    <text x="90" y="30" text-anchor="middle" class="role">Relay</text>
+    <text x="90" y="52" text-anchor="middle" class="small">reads outbox,</text>
+    <text x="90" y="68" text-anchor="middle" class="small">publishes, marks sent</text>
+  </g>
+
+  <!-- broker -->
+  <path d="M 650 200 L 720 200" class="arrow" marker-end="url(#b12)"/>
+  <g transform="translate(720,160)">
+    <rect width="180" height="80" rx="10" fill="#d8e9f6" stroke="#1f618d" stroke-width="2"/>
+    <text x="90" y="30" text-anchor="middle" class="role">Broker</text>
+    <text x="90" y="52" text-anchor="middle" class="small">Kafka / SQS / ...</text>
+    <text x="90" y="68" text-anchor="middle" class="small">durable topic</text>
+  </g>
+
+  <!-- consumer -->
+  <path d="M 900 200 L 970 200" class="arrow" marker-end="url(#b12)"/>
+  <g transform="translate(970,160)">
+    <rect width="190" height="80" rx="10" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+    <text x="95" y="30" text-anchor="middle" class="role">Consumer</text>
+    <text x="95" y="52" text-anchor="middle" class="small">idempotent:</text>
+    <text x="95" y="68" text-anchor="middle" class="small">dedup by event ID</text>
+  </g>
+
+  <!-- note -->
+  <g transform="translate(40,340)">
+    <rect width="1120" height="100" rx="10" fill="#fafafa" stroke="#999" stroke-dasharray="4 3"/>
+    <text x="20" y="30" class="body" font-weight="600">The relay can crash after publishing but before marking the row sent → it republishes. So delivery is at-least-once, not exactly-once.</text>
+    <text x="20" y="62" class="body" font-family="ui-monospace" fill="#922b21">effective-exactly-once  =  at-least-once delivery  +  idempotent consumer (dedup by event ID)</text>
+    <text x="20" y="86" class="small">There is no true exactly-once over an unreliable network. Anyone who says "exactly once" without "idempotent consumer" hasn't shipped it.</text>
+  </g>
+</svg>

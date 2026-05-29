@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">A saga: forward steps each commit locally, compensations unwind on failure</title>
+  <desc id="desc">Three forward local transactions book a flight, hotel, and car. The car step fails, triggering compensations that cancel the hotel and then the flight, unwinding the saga.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #444; }
+    .row { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .step { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #555; }
+    .arrowF { stroke: #2e7d32; stroke-width: 2; fill: none; }
+    .arrowC { stroke: #b8860b; stroke-width: 2; fill: none; }
+  </style>
+  <defs>
+    <marker id="gf10" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2e7d32"/></marker>
+    <marker id="gc10" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b8860b"/></marker>
+  </defs>
+
+  <text x="40" y="34" class="heading">Saga: local transactions + compensations, never a distributed lock</text>
+  <text x="40" y="54" class="sub">Each Tᵢ commits locally and releases its locks immediately. No prepared state, no blocking. The price: intermediate states are visible, and "undo" runs forward as a compensation.</text>
+
+  <!-- forward row -->
+  <text x="40" y="110" class="row" fill="#2e7d32">Forward path</text>
+  <g transform="translate(80,128)">
+    <rect width="220" height="64" rx="9" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+    <text x="110" y="28" text-anchor="middle" class="step">T1 — book flight</text>
+    <text x="110" y="48" text-anchor="middle" class="small">commit + release locks</text>
+  </g>
+  <path d="M 300 160 L 380 160" class="arrowF" marker-end="url(#gf10)"/>
+  <g transform="translate(380,128)">
+    <rect width="220" height="64" rx="9" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+    <text x="110" y="28" text-anchor="middle" class="step">T2 — book hotel</text>
+    <text x="110" y="48" text-anchor="middle" class="small">commit + release locks</text>
+  </g>
+  <path d="M 600 160 L 680 160" class="arrowF" marker-end="url(#gf10)"/>
+  <g transform="translate(680,128)">
+    <rect width="220" height="64" rx="9" fill="#f5d6d6" stroke="#922b21" stroke-width="2"/>
+    <text x="110" y="28" text-anchor="middle" class="step">T3 — book car</text>
+    <text x="110" y="48" text-anchor="middle" class="small" fill="#922b21">FAILS (sold out)</text>
+  </g>
+
+  <!-- failure trigger arrow down -->
+  <path d="M 790 192 L 790 270 L 600 270" class="arrowC" marker-end="url(#gc10)"/>
+  <text x="800" y="232" class="small" fill="#b8860b">failure → compensate</text>
+
+  <!-- compensation row -->
+  <text x="40" y="320" class="row" fill="#b8860b">Compensation path (backward recovery)</text>
+  <g transform="translate(380,338)">
+    <rect width="220" height="64" rx="9" fill="#fff4d6" stroke="#b8860b" stroke-width="2"/>
+    <text x="110" y="28" text-anchor="middle" class="step">C2 — cancel hotel</text>
+    <text x="110" y="48" text-anchor="middle" class="small">semantic undo, idempotent</text>
+  </g>
+  <path d="M 380 370 L 300 370" class="arrowC" marker-end="url(#gc10)"/>
+  <g transform="translate(80,338)">
+    <rect width="220" height="64" rx="9" fill="#fff4d6" stroke="#b8860b" stroke-width="2"/>
+    <text x="110" y="28" text-anchor="middle" class="step">C1 — cancel flight</text>
+    <text x="110" y="48" text-anchor="middle" class="small">semantic undo, idempotent</text>
+  </g>
+
+  <!-- note -->
+  <g transform="translate(640,330)">
+    <rect width="500" height="80" rx="10" fill="#fafafa" stroke="#999" stroke-dasharray="4 3"/>
+    <text x="18" y="28" class="small">Compensations are <tspan font-weight="600">semantic</tspan>, not rollbacks: you can't</text>
+    <text x="18" y="46" class="small">un-send a confirmation, you send a cancellation. They must be</text>
+    <text x="18" y="64" class="small">idempotent and must not fail-and-stay-failed (else the saga gets stuck).</text>
+  </g>
+</svg>

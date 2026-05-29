@@ -10,7 +10,7 @@ Foundation notes are created one node at a time. Existing notes are linked besid
 - [F4] Networking and connection patterns - [Single-Threaded Servers](single-threaded-servers-staff-interview.md), [Public-Key Cryptography, API Keys, Sessions, JWTs, And SSO](public-key-cryptography-api-keys-session-auth.md)
 - [F5] Storage internals - depends: F2, F3 - [Database Storage Engines](database-storage-engines.md)
 - [F6] Replication and partitioning - depends: F2, F3 - [Partitioning and Sharding](partitioning-and-sharding.md), [Redis As A Distributed System HLD](redis-distributed-systems-hld.md), [Multi-Region Design and Disaster Recovery](multi-region-and-disaster-recovery.md)
-- [F7] Consistency and transactions - depends: F6 - [Multi-Region Design and Disaster Recovery](multi-region-and-disaster-recovery.md)
+- [F7] Consistency and transactions - depends: F6 - [Distributed Transactions](distributed-transactions.md), [Transaction Isolation and MVCC](../transaction-isolation-and-mvcc.md), [Multi-Region Design and Disaster Recovery](multi-region-and-disaster-recovery.md)
 - [F8] Caching and CDNs - depends: F1, F3 - [Caching and Read Scaling](caching-and-read-scaling-hld.md)
 - [F9] Messaging and streams - depends: F1
 - [F10] Reliability patterns - depends: F7, F9 - [Multi-Region Design and Disaster Recovery](multi-region-and-disaster-recovery.md)

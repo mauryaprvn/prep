@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">A dual-write that half-commits and loses money</title>
+  <desc id="desc">A timeline with two shard lanes. The debit on shard A commits, then the process crashes, so the credit on shard B never runs, leaving the ledger short by sixty dollars.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #444; }
+    .lane { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .box { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
+    .body { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #555; }
+    .axis { font-family: ui-monospace, monospace; font-size: 11px; fill: #666; }
+    .arrow { stroke: #444; stroke-width: 1.5; fill: none; }
+  </style>
+  <defs>
+    <marker id="a01" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker>
+  </defs>
+
+  <text x="40" y="34" class="heading">A dual-write that half-commits: $60 leaves the universe</text>
+  <text x="40" y="54" class="sub">Two shards, two independent local commits, no atomic bracket. A crash between them yields a state no single-node transaction could produce.</text>
+
+  <!-- time axis -->
+  <line x1="60" y1="300" x2="1140" y2="300" class="arrow" marker-end="url(#a01)"/>
+  <text x="1090" y="320" class="axis">time →</text>
+
+  <!-- Lane A -->
+  <text x="60" y="120" class="lane">Shard A — Alice's balance</text>
+  <line x1="60" y1="135" x2="1140" y2="135" stroke="#ddd" stroke-width="1"/>
+  <g transform="translate(330,95)">
+    <rect width="240" height="62" rx="8" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+    <text x="120" y="26" text-anchor="middle" class="box">1. Debit Alice −$60</text>
+    <text x="120" y="46" text-anchor="middle" class="small">local txn COMMITTED &amp; visible</text>
+  </g>
+
+  <!-- Lane B -->
+  <text x="60" y="200" class="lane">Shard B — Bob's balance</text>
+  <line x1="60" y1="215" x2="1140" y2="215" stroke="#ddd" stroke-width="1"/>
+  <g transform="translate(800,178)">
+    <rect width="250" height="62" rx="8" fill="#f5d6d6" stroke="#922b21" stroke-width="2" stroke-dasharray="5 3"/>
+    <text x="125" y="26" text-anchor="middle" class="box">2. Credit Bob +$60</text>
+    <text x="125" y="46" text-anchor="middle" class="small">NEVER RUNS</text>
+  </g>
+
+  <!-- crash marker -->
+  <g transform="translate(620,150)">
+    <path d="M0,-40 L10,-8 L-4,-8 L8,28 L-12,-4 L2,-4 Z" fill="#e74c3c" stroke="#922b21" stroke-width="1.2"/>
+  </g>
+  <line x1="620" y1="135" x2="620" y2="300" stroke="#922b21" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <text x="638" y="120" class="small" fill="#922b21">process crash / shard B unreachable</text>
+
+  <!-- result -->
+  <g transform="translate(60,340)">
+    <rect width="1080" height="100" rx="10" fill="#fafafa" stroke="#999" stroke-dasharray="4 3"/>
+    <text x="20" y="28" class="lane" fill="#922b21">Result: Alice −$60, Bob +$0. $60 vanished.</text>
+    <text x="20" y="54" class="body">Neither <tspan font-family="ui-monospace">Debit</tspan> nor <tspan font-family="ui-monospace">Credit</tspan> is buggy. The bug is structural: there is no instant where <tspan font-weight="600">both</tspan> mutations are simultaneously provisional.</text>
+    <text x="20" y="76" class="body">The moment <tspan font-family="ui-monospace">Debit</tspan> returns it is committed and visible; nothing can take it back atomically with shard B's success.</text>
+  </g>
+</svg>
