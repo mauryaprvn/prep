@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="610" viewBox="0 0 1200 610" role="img" aria-labelledby="title desc">
+  <title id="title">Why it is a Raft log, not just a shipped database WAL</title>
+  <desc id="desc">Left: classic WAL shipping, where one primary commits with its own local fsync then ships the WAL to lagging replicas, with external and risky failover. Right: a Raft log, where commit is defined by a majority quorum and leader election is part of the protocol.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #444; }
+    .panel { font-family: -apple-system, system-ui, sans-serif; font-size: 14px; font-weight: 700; fill: #1a1a1a; }
+    .role { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; font-weight: 600; fill: #1a1a1a; }
+    .body { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #555; }
+    .arrow { stroke: #888; stroke-width: 1.8; fill: none; }
+  </style>
+  <defs>
+    <marker id="a08" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker>
+  </defs>
+
+  <text x="40" y="34" class="heading">Why we call it a Raft log — not just a shipped database WAL</text>
+  <text x="40" y="54" class="sub">Both ship an append-only log to replicas. The difference is two things: where "commit" is defined, and who picks the next leader.</text>
+
+  <line x1="600" y1="76" x2="600" y2="500" stroke="#ccc" stroke-width="1.5"/>
+
+  <!-- LEFT: WAL shipping -->
+  <text x="40" y="100" class="panel" fill="#922b21">Classic WAL shipping (primary → replicas)</text>
+  <g transform="translate(60,120)">
+    <rect width="190" height="76" rx="9" fill="#d8e9f6" stroke="#1f618d" stroke-width="2"/>
+    <text x="95" y="26" text-anchor="middle" class="role">Primary</text>
+    <text x="95" y="48" text-anchor="middle" class="small">local fsync = COMMIT</text>
+    <text x="95" y="64" text-anchor="middle" class="small">(acked to client now)</text>
+  </g>
+  <path d="M 250 150 L 330 130" class="arrow" marker-end="url(#a08)"/>
+  <path d="M 250 168 L 330 198" class="arrow" marker-end="url(#a08)"/>
+  <text x="250" y="200" class="small">ship WAL (async)</text>
+  <g transform="translate(330,108)">
+    <rect width="200" height="44" rx="8" fill="#eef0f2" stroke="#888"/>
+    <text x="100" y="20" text-anchor="middle" class="body">Replica 1 — lagging</text>
+    <text x="100" y="36" text-anchor="middle" class="small">replays WAL behind primary</text>
+  </g>
+  <g transform="translate(330,176)">
+    <rect width="200" height="44" rx="8" fill="#eef0f2" stroke="#888"/>
+    <text x="100" y="20" text-anchor="middle" class="body">Replica 2 — lagging</text>
+    <text x="100" y="36" text-anchor="middle" class="small">replays WAL behind primary</text>
+  </g>
+  <g transform="translate(40,250)">
+    <rect width="520" height="230" rx="10" fill="#fbe9e9" stroke="#922b21" stroke-dasharray="4 3"/>
+    <text x="18" y="30" class="role" fill="#922b21">What this does NOT give you</text>
+    <text x="18" y="58" class="body">• <tspan font-weight="600">Commit = one node's local fsync.</tspan> No quorum</text>
+    <text x="36" y="76" class="small">notion is built into the log itself.</text>
+    <text x="18" y="102" class="body">• <tspan font-weight="600">Async lag → failover can lose acked writes</tspan></text>
+    <text x="36" y="120" class="small">(a committed txn not yet shipped vanishes).</text>
+    <text x="18" y="146" class="body">• <tspan font-weight="600">Failover is external</tspan> — an orchestrator or human</text>
+    <text x="36" y="164" class="small">promotes a replica. Two primaries / split-brain</text>
+    <text x="36" y="182" class="small">are possible; you must add fencing (STONITH).</text>
+    <text x="18" y="210" class="small" fill="#922b21">The log is a byte-stream of decisions one node already made.</text>
+  </g>
+
+  <!-- RIGHT: Raft log -->
+  <text x="620" y="100" class="panel" fill="#2e7d32">Raft log (consensus)</text>
+  <g transform="translate(640,120)">
+    <rect width="190" height="76" rx="9" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+    <text x="95" y="26" text-anchor="middle" class="role">Leader</text>
+    <text x="95" y="48" text-anchor="middle" class="small">proposes entry; acks client</text>
+    <text x="95" y="64" text-anchor="middle" class="small">only after a majority has it</text>
+  </g>
+  <path d="M 830 150 L 910 130" class="arrow" marker-end="url(#a08)"/>
+  <path d="M 830 168 L 910 198" class="arrow" marker-end="url(#a08)"/>
+  <text x="828" y="206" class="small">replicate</text>
+  <g transform="translate(910,108)">
+    <rect width="200" height="44" rx="8" fill="#eef6ee" stroke="#2e7d32"/>
+    <text x="100" y="20" text-anchor="middle" class="body">Follower 1</text>
+    <text x="100" y="36" text-anchor="middle" class="small">acks → counts toward majority</text>
+  </g>
+  <g transform="translate(910,176)">
+    <rect width="200" height="44" rx="8" fill="#eef6ee" stroke="#2e7d32"/>
+    <text x="100" y="20" text-anchor="middle" class="body">Follower 2</text>
+    <text x="100" y="36" text-anchor="middle" class="small">acks → counts toward majority</text>
+  </g>
+  <g transform="translate(620,250)">
+    <rect width="540" height="230" rx="10" fill="#eef6ee" stroke="#2e7d32" stroke-dasharray="4 3"/>
+    <text x="18" y="30" class="role" fill="#2e7d32">What the quorum + election buy you</text>
+    <text x="18" y="58" class="body">• <tspan font-weight="600">Commit = a MAJORITY has the entry</tspan> — not</text>
+    <text x="36" y="76" class="small">one node's fsync. Defined by the protocol.</text>
+    <text x="18" y="102" class="body">• <tspan font-weight="600">No acked-write loss:</tspan> a new leader must win a</text>
+    <text x="36" y="120" class="small">majority vote AND hold all committed entries.</text>
+    <text x="18" y="146" class="body">• <tspan font-weight="600">Election is part of the protocol</tspan> — terms reject</text>
+    <text x="36" y="164" class="small">a stale ex-leader; two leaders can't both commit.</text>
+    <text x="18" y="210" class="small" fill="#2e7d32">The log is used to MAKE the decision, collectively — fencing is intrinsic.</text>
+  </g>
+
+  <!-- bottom note -->
+  <g transform="translate(40,510)">
+    <rect width="1120" height="84" rx="10" fill="#fafafa" stroke="#999" stroke-dasharray="4 3"/>
+    <text x="20" y="28" class="body">They are not competitors — they stack. <tspan font-weight="700">Each Raft replica still uses a local WAL underneath</tspan> for its own crash durability; the Raft log sits ABOVE it.</text>
+    <text x="20" y="52" class="body">Raft "committed (majority)" is literally <tspan font-weight="700">built on</tspan> each replica's WAL "durable (fsync)": a node counts toward the majority only after it has durably persisted the entry.</text>
+    <text x="20" y="74" class="small">One-liner: a Raft log is a WAL whose commit point is a quorum and whose leader election is part of the protocol — agreement, not just byte-shipping.</text>
+  </g>
+</svg>
