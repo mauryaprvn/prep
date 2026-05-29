@@ -1,10 +1,12 @@
 # Distributed Transactions: Atomic Commit When Machines Fail Independently
 
-## The setup you'll be asked to defend
+## Start here: ACID, and which letters break across machines
 
-A single database gives you a gift you stop noticing: `BEGIN ... COMMIT` is all-or-nothing. The write-ahead log and a single fsync make a batch of mutations atomic and durable on one machine. The moment your data lives on two machines — two shards, two services, a database plus a message broker — that gift is gone. There is no shared log, no single fsync, and no process that can see both sides at once. Each machine can crash independently, the network between them can drop or delay any message, and a "success" on one side carries no information about the other.
+A single database hands you four guarantees you stop noticing — **ACID** — and one `BEGIN … COMMIT` delivers all four on one machine, for free.
 
-This note is about the protocols that try to rebuild all-or-nothing across that gap, exactly how each one fails, and the staff-level skill that matters most in an interview: **knowing when the correct answer is to not have a distributed transaction at all.**
+![ACID: what one machine's commit gives you for free, and which letters this note fights for](./assets/distributed-transactions/00-acid-properties.svg)
+
+The moment your data spans two machines — two shards, two services, a database plus a broker — that gift is gone: there is no shared log, no single fsync, no process that can see both sides at once, and either side can crash or be partitioned independently. **Atomicity** is the first casualty (a half-done money transfer, Beat 1); **Isolation** is the second (a reader that sees a torn cross-shard state, Beat 12). This note is about rebuilding those two across the gap, exactly how each protocol fails, and the staff-level skill that matters most in an interview: **knowing when the correct answer is to not have a distributed transaction at all.**
 
 This note builds on three you should read first or alongside:
 
@@ -15,6 +17,7 @@ This note builds on three you should read first or alongside:
 ### Journey map
 
 ```text
+Primer   ACID on one node                       → all four free locally; A and I break across machines
 Beat 1   A dual-write loses money               → why local atomicity does not cross the wire
 Beat 2   Retries and queues are not atomicity    → why we need a protocol, not a workaround
 Beat 3   Atomic commit, stated precisely         → AC1–AC5, the properties to hit
@@ -236,48 +239,88 @@ The deep lesson, which connects directly to the [consensus note](consensus-lease
 
 ## Beat 9 — The real fix: replace the coordinator with consensus
 
-Reframe the blocking problem one more time. 2PC blocks because the commit decision lives in exactly one place — the coordinator's log — and when that one place is unreachable, the decision is unreachable. Everything else (locks held, participants waiting) is downstream of that single point of failure.
-
-So don't make the decision live in one place. Make it live in a **replicated, fault-tolerant log** that survives the loss of any minority of nodes. That is consensus (Paxos/Raft), and the resulting protocol is **Paxos Commit** (Gray and Lamport, *Consensus on Transaction Commit*, 2006).
+2PC blocks for one reason: the decision lives in **one place** — the coordinator's disk — so losing that place strands every prepared participant (Beat 7). 3PC failed because it let *any reachable* group decide, so a partition produced two decisions (Beat 8). The real fix puts the decision in a **majority-quorum replicated log** — consensus (Paxos/Raft). The atomic-commit protocol built on it is **Paxos Commit** (Gray & Lamport, 2006).
 
 ![Single-coordinator 2PC versus a consensus-replicated commit decision](./assets/distributed-transactions/06-replicated-commit.svg)
 
-The construction, at the level you'd describe in an interview:
+- Each participant's **vote** goes into a consensus instance over `2F+1` acceptors (surviving `F` failures); **commit = every vote decided Yes.**
+- Any node that reaches a majority can read the decision — no single coordinator's death can hide it.
+- Liveness holds while a **majority** is up; losing the leader is a normal election, not a block.
 
-- Each participant's **prepare vote** is not sent to one coordinator and stored on one disk. It is submitted into a consensus instance and agreed by a set of `2F+1` acceptors, so the vote survives the loss of up to `F` of them.
-- The global decision is a deterministic function of the agreed votes: **commit iff every participant's consensus instance decided Yes.** Because the votes are replicated, the decision can be recomputed by any node that can reach a majority of acceptors — there is no longer a single coordinator whose death hides the outcome.
-- Liveness now degrades gracefully: as long as a **majority of acceptors is reachable**, the protocol terminates. Losing the leader/coordinator triggers a normal consensus leader election, not an indefinite block.
+**Why this beats 3PC — quorum intersection.** Any two majorities of a set share a node, so **at most one majority can exist at a time.** Under a partition only the majority side can decide; the minority **blocks (safe)** instead of **diverging (corrupt)**. The new leader doesn't *deduce* the outcome from whoever it can reach (3PC's mistake) — it wins a majority election and *reads the already-committed decision.* You give up the minority's availability (that's CAP), never agreement; a stale ex-coordinator can't reach a majority and is fenced by the newer term ([fencing](consensus-leases-and-fencing.md)).
 
-The elegant punchline you should be able to deliver:
+> **2PC is exactly Paxos Commit with a single acceptor (F = 0)** — which is precisely why it blocks when that one acceptor, the coordinator, dies. Add acceptors and you buy non-blocking commit.
 
-> **2PC is exactly Paxos Commit with a single acceptor (F = 0).** A single acceptor tolerates zero failures, which is precisely why 2PC blocks when that one acceptor — the coordinator — fails. Increase the acceptor count and you buy non-blocking commit. 2PC was never a different protocol; it was consensus with the fault tolerance turned down to zero.
-
-And the cost is not as bad as "now I run Paxos on every commit" sounds. Lamport's analysis shows Paxos Commit, with the standard optimizations, commits in the **same number of message delays** as 2PC in the normal failure-free case, while tolerating `F` coordinator failures. You pay in messages and replicas, not in extra round-trip latency on the happy path. This is the theoretical backbone under what Spanner and CockroachDB actually do — Beat 10.
+With the standard optimizations this costs the **same message delays** as 2PC on the happy path — you pay in replicas, not latency. That is the backbone of what Spanner and CockroachDB do (Beat 10).
 
 ---
 
 ## Beat 10 — How Spanner and CockroachDB actually commit
 
-Production systems don't implement Paxos Commit literally. They compose two things you already know: **2PC for the cross-shard atomicity, and consensus (Raft/Paxos) for the per-shard durability of every record 2PC relies on.** The result is non-blocking in practice because every single-point-of-failure in classic 2PC has been replaced by a replicated group.
+Production systems don't implement Paxos Commit literally — they **compose** the two protocols you now know: **2PC across shards** for agreement, **Raft/Paxos within each shard** for durability. Every single point of failure in textbook 2PC becomes a replicated group.
 
-![A distributed transaction as 2PC across two Raft groups](./assets/distributed-transactions/07-2pc-over-raft.svg)
+### The only change from Beat 4: one substitution
 
-The shape, using CockroachDB / Spanner vocabulary:
+The protocol is unchanged — same coordinator, participants, two phases, single commit point. The only change is **what each actor is**: in Beat 4 it's one machine with one disk (every "force-write" = one fsync); here it's a **Raft group** (every "force-write" = **replicate to a majority**).
 
-- Data is partitioned into shards (Spanner: *splits*/directories; CockroachDB: *ranges*). **Each shard is its own consensus group** with a leader holding a lease (see [leases and fencing](consensus-leases-and-fencing.md)).
-- A read-write transaction touching shards A, B, C runs **2PC across the three leaders.** One of them (or the transaction's own record) plays coordinator.
-- The crucial difference from textbook 2PC: **every durable write in the protocol is itself replicated by that shard's consensus group before it counts.** A participant's "prepared" write (Spanner's prepared lock; CockroachDB's *write intent*) is committed to the shard's Raft log → it survives the leader crashing. The coordinator's commit decision (CockroachDB's *transaction record*) lives on a range and is likewise Raft-replicated → it survives the coordinator crashing.
+![One transaction across two axes: 2PC across shards, Raft within each shard](./assets/distributed-transactions/07-2pc-over-raft.svg)
 
-Because the prepared state and the decision are both majority-replicated, the blocking problem from Beat 7 loses its teeth: if a participant leader dies, a new leader is elected and finds the prepared intent in the Raft log; if the coordinator dies, its transaction record is still readable from the range that holds it, and any node can drive the transaction to completion. You only block while a *majority* of some group is down — the same liveness bound as consensus itself, which is the best achievable.
+- **Across shards (horizontal):** the Beat 4 2PC, unchanged — coordinator ↔ participant *leaders*.
+- **Within a shard (vertical):** Raft — each leader replicates the write to a majority of its copies instead of fsync-ing one disk.
 
-Two production-grade latency optimizations are worth naming because they show up in follow-up questions:
+That one swap turns blocking (one disk can vanish) into non-blocking (a whole majority must). The prepare is still durably logged — just replicated, not fsync'd to one disk. (CockroachDB keeps no separate prepare record: the transaction's **write intents** *are* the prepared state, Raft-replicated as written.)
 
-- **Parallel Commit (CockroachDB).** Naive 2PC-over-Raft is two sequential consensus rounds (prepare, then commit), which is slow. Parallel Commit makes the transaction record "implicitly committed" the moment all write intents are replicated, collapsing the critical path to roughly **one** consensus round; the explicit commit record is moved off the latency path and written asynchronously. A reader that finds an implicitly-committed record verifies the intents are all in place and treats it as committed.
-- **The coordinator is co-located with a participant**, so the "extra" coordinator hop is often a local call, not a network round trip.
+### Why it's a "Raft log," not just a shipped database WAL
 
-CockroachDB does this with **hybrid logical clocks (HLC)** and a configured maximum clock offset; Spanner does it with **TrueTime** and commit-wait, which is the bridge into the isolation story (Beat 12). Either way, the headline for an interview:
+A database already ships its WAL to replicas — so why "Raft log"? Because it differs in the two things atomic commit needs:
 
-> A modern distributed transaction is 2PC for the *agreement* and Raft/Paxos for the *durability of every step of that agreement*. That composition is what makes it non-blocking. The price is latency, and the price is paid in Beat 11.
+![WAL shipping versus a Raft consensus log](./assets/distributed-transactions/08-wal-vs-raft-log.svg)
+
+| | Shipped DB WAL | Raft log |
+| --- | --- | --- |
+| "Commit" = | the primary's **local fsync** | a **majority** holds the entry |
+| Failover | **external** (orchestrator/human promotes) | **part of the protocol** (majority election) |
+| Acked-write loss | possible (async replica behind) | impossible (new leader holds every committed entry) |
+| Split-brain | possible; needs bolted-on fencing | impossible in a term; fencing is intrinsic |
+
+Shipped WAL copies out decisions one node already made; a Raft log uses the log to *make* the decision collectively. They **stack**: each replica still has a local WAL underneath, and Raft "committed (majority)" is built on each replica's "durable (fsync)." (In etcd the persisted Raft-log file is literally "the WAL"; see [storage engines](database-storage-engines.md).)
+
+> A Raft log is a WAL whose **commit point is a quorum** and whose **leader election is part of the protocol** — agreement, not just shipping one node's bytes.
+
+### Walking one transfer: Alice → Bob
+
+CockroachDB vocabulary (Spanner = same shape over Paxos). Alice's row is on **Range A**, Bob's on **Range B** — each a Raft group.
+
+1. **Write Alice −$60** → Range A's leader lays a **write intent** (provisional value + pointer to the txn record), Raft-replicated to a majority. The **txn record** is created on Range A as `PENDING`, and the coordinator **heartbeats** it. The intent locks Alice.
+2. **Write Bob +$60** → Range B lays Bob's intent, Raft-replicated. Both intents are now durable in their shards = "both prepared," neither yet visible.
+3. **Commit = flip the record `PENDING → COMMITTED`** via Range A's Raft. The instant that one-key write is majority-committed, the whole two-shard transaction is committed.
+4. **Resolve intents** (async): provisional → real, locks drop; if the coordinator died, the next reader resolves them.
+
+(Beat 4 mapping: intent = PREPARE + prepare-log + VOTE-YES; record flip = the COMMIT log write / commit point; resolve = phase-2 apply + release.)
+
+### Which single point of failure this removes
+
+- **Replicating the shards** protects against a **participant** dying — but shards replicate anyway, and that was never Beat 7's problem.
+- **The coordinator** was the blocking SPOF, removed by a different move: **its decision is the replicated txn record, not a private-disk write.** A crash can't lose it (majority-replicated) or hide it (any node reads it).
+
+### Coordinator dies right after prepare: how the locks clear
+
+After prepare the record is `PENDING` and the intents lock Alice and Bob; then the coordinator dies. The diagram walks the recovery:
+
+![Coordinator dies after prepare; a conflicting txn aborts via compare-and-set and releases the locks](./assets/distributed-transactions/09-coordinator-recovery.svg)
+
+Recovery is **lazy**: the record's **heartbeat expires**, and the next transaction that touches a locked row follows its intent → record, sees `PENDING` + expired, **atomically flips the record to `ABORTED`**, then resolves the intents to release the locks. (Had the coordinator reached `COMMITTED` first, the reader rolls the intent *forward* instead — the transfer stands.)
+
+> **The linchpin:** the outcome is an **atomic compare-and-set on one replicated key.** A racing ex-coordinator (`→COMMITTED`) and recovery (`→ABORTED`) hit the *same key in one Raft group*, so Raft picks **exactly one winner** — no split, nothing to "deduce" (3PC's mistake). You stall only if a **majority of the record's range** is down.
+
+### Latency in practice
+
+- **Parallel Commit (CockroachDB):** write the record `STAGING` with its intent-key list and replicate the intents *in parallel* → **implicitly committed** once `STAGING` + all intents are present, collapsing the critical path to ~**one** consensus round.
+- **Coordinator co-located with a leader** → the coordinator hop is usually a local call.
+
+CockroachDB uses **HLC** + a max clock offset; Spanner uses **TrueTime** + commit-wait (the bridge to Beat 12).
+
+> A modern distributed transaction is **2PC for the agreement, Raft/Paxos for the durability of every step.** That composition — not a new protocol — makes it non-blocking. The price is latency (Beat 11).
 
 ---
 
@@ -285,7 +328,7 @@ CockroachDB does this with **hybrid logical clocks (HLC)** and a configured maxi
 
 Distributed commit is correct and it is expensive, and the expense has a shape you can compute. This is the beat that earns staff signal, because it converts "2PC is slow" into numbers and a capacity ceiling.
 
-![The commit cost: round trips, fsyncs, and the lock-hold throughput ceiling](./assets/distributed-transactions/08-commit-cost.svg)
+![The commit cost: round trips, fsyncs, and the lock-hold throughput ceiling](./assets/distributed-transactions/10-commit-cost.svg)
 
 **The latency floor.** A single-node commit is one forced log write — call it an fsync, ~0.1–1 ms on power-loss-protected NVMe. A 2PC commit is, at minimum:
 
@@ -335,7 +378,7 @@ The CAP framing, stated correctly so you don't get dinged: 2PC chooses **C over 
 
 Atomic commit (Beats 3–11) is about **writes** landing all-or-nothing. It says nothing about what **readers** see. On one node, MVCC gives a reader a consistent snapshot for free (see the [isolation note](../transaction-isolation-and-mvcc.md)). Across shards, snapshots don't compose for free, and the failure is its own anomaly.
 
-![A torn read across shards, fixed by a global commit timestamp](./assets/distributed-transactions/09-cross-shard-snapshot.svg)
+![A torn read across shards, fixed by a global commit timestamp](./assets/distributed-transactions/11-cross-shard-snapshot.svg)
 
 The torn read: Alice's transfer commits on shard A at A's local clock-time and on shard B at B's local clock-time. A reporting query reads shard A *after* the debit landed and shard B *before* the credit landed. It observes $60 missing — the exact inconsistent state 2PC was supposed to prevent, except 2PC only guaranteed the *writes* were atomic, not that a *reader* sees a consistent cut across shards. Each shard's MVCC snapshot is internally consistent; there is no shared notion of "the same instant" across shards to anchor them to.
 
@@ -360,7 +403,7 @@ Beats 11–12 priced strong distributed transactions: cross-service or cross-reg
 
 The escape hatch is the **Saga** (Garcia-Molina & Salem, 1987): model the business transaction as a **sequence of local transactions**, each committed independently and immediately, where every step `Tᵢ` has a **compensating transaction** `Cᵢ` that semantically undoes it.
 
-![A saga: forward steps each commit locally, compensations unwind on failure](./assets/distributed-transactions/10-saga-compensation.svg)
+![A saga: forward steps each commit locally, compensations unwind on failure](./assets/distributed-transactions/12-saga-compensation.svg)
 
 ```text
 Forward:   T1 book flight → T2 book hotel → T3 book car → done
@@ -369,10 +412,32 @@ Failure at T3:  run C2 (cancel hotel) → C1 (cancel flight)  → saga aborted
 
 The defining shift from 2PC: a saga **never holds a distributed lock.** Each `Tᵢ` commits locally and releases its locks right away. There is no prepared state, no blocking, no coordinator holding the system hostage. In exchange, you give up atomicity-as-invisibility: the intermediate states *are visible*, and "undo" is a new compensating action that runs forward, not a rollback of a log.
 
-Two design axes:
+**Backward vs forward recovery.** Backward recovery compensates the already-completed steps (cancel the hotel, then the flight). Forward recovery retries the failed step until it succeeds — used when the step *must* eventually happen (charging an account that is only temporarily down). Most sagas compensate backward up to a pivot, then push forward after it (Beat 14).
 
-- **Backward vs forward recovery.** Backward recovery compensates already-completed steps (cancel the hotel and the flight). Forward recovery retries the failed step until it succeeds (used when the step *must* eventually happen — charging an account that's temporarily down). Most sagas use backward recovery up to a point, then switch to forward.
-- **Orchestration vs choreography.** *Orchestration*: a central saga coordinator (a state machine — often a [workflow engine](../buckets/workflow-engine-as-a-service-hld.md)) tells each service what to do and invokes compensations on failure. Easier to reason about, observe, and debug; the coordinator is a dependency. *Choreography*: each service emits events that trigger the next step, no central brain. More decoupled, but the saga's logic is smeared across services and emergent — hard to see "where is this booking" at a glance. Default to orchestration for anything with more than ~3 steps or any compensation logic.
+### Orchestration vs choreography
+
+The other axis — *who decides what runs next* — is the saga design decision interviewers probe, so know both shapes cold. Take the canonical e-commerce flow: **Order → Payment → Inventory → Shipping.**
+
+![Choreography versus orchestration for a saga](./assets/distributed-transactions/13-saga-orchestration-choreography.svg)
+
+**Choreography — services react to events, no central brain.** Each service runs its local transaction and **publishes a domain event**; the next service **subscribes** to that event and reacts. Order publishes `OrderCreated` → Payment charges and publishes `PaymentCompleted` → Inventory reserves and publishes `StockReserved` → Shipping ships. On failure a service emits a `*Failed` event that earlier services subscribe to and run their compensations against. No coordinator exists; the saga is an emergent property of who-listens-to-what.
+
+- **Good:** loose coupling, no central component to build or run, natural for 2–3 steps.
+- **Bad:** the saga's logic is **smeared across every service**, so "where is this order, and why is it stuck?" has no single answer; event chains can form **cycles**; and the flow is hard to test or monitor as one unit.
+
+**Orchestration — a central orchestrator drives every step.** A **saga orchestrator** (a state machine, usually a [workflow engine](../buckets/workflow-engine-as-a-service-hld.md) — Temporal, AWS Step Functions, Camunda) sends a **command** to each participant, awaits the **reply**, advances its state, and on failure issues **compensation commands** in reverse. Participants are dumb: execute a command, report back, know nothing about each other.
+
+- **Good:** the whole flow lives in **one observable, testable place**; participants stay decoupled; complex branching and compensation are explicit.
+- **Bad:** the orchestrator is one more service to build and operate, and there is a pull toward a **fat orchestrator with anemic participants.**
+
+> An orchestrator is **not** a 2PC coordinator. It holds **no locks** and prepares nothing — it only sequences commands between independent, already-committed local transactions. Losing it *pauses* progress; it never blocks anyone's rows (contrast Beat 7).
+
+| Choose | When |
+| --- | --- |
+| **Choreography** | 2–3 steps, simple linear flow, teams that want no shared component |
+| **Orchestration** | ≥ 4 steps, branching/parallel steps, real compensation logic, or you need to *see and operate* the flow |
+
+The default beyond a handful of steps is **orchestration** — in production, "where is this order?" must have a single answer.
 
 Compensations must be designed, not assumed. A compensation is rarely a perfect inverse — you cannot un-send an email; you send an apology. You cannot un-ship a package; you start a return. **Compensations are semantic, idempotent, and must themselves never fail-and-stay-failed** (if `C2` can fail, it needs its own retry/forward-recovery, or the saga gets stuck half-undone). The retries lean directly on [idempotency tokens](../idempotency-tokens.md) and the at-least-once delivery machinery in the [messaging note](messaging-and-streams.md).
 
@@ -392,7 +457,7 @@ The three you must be able to name:
 
 The staff-level framing of saga structure comes from a transaction taxonomy (Garcia-Molina; popularized by Caitie McCaffrey and Chris Richardson). Every step is one of three kinds, split around a single **pivot**:
 
-![Saga step taxonomy: compensatable, pivot, retriable](./assets/distributed-transactions/11-saga-taxonomy.svg)
+![Saga step taxonomy: compensatable, pivot, retriable](./assets/distributed-transactions/14-saga-taxonomy.svg)
 
 - **Compensatable transactions** — steps before the pivot. Each can be undone by a compensation if a later step fails.
 - **The pivot transaction** — the point of no return. Once it commits, the saga *will* run to completion; if it aborts, the whole saga compensates. Choose it deliberately: it's the last reversible decision, or the first irreversible one (the actual money capture, the physical ship).
@@ -420,7 +485,7 @@ Beat 1's dual-write was two databases. The most common production instance is su
 
 The standard fix is the **transactional outbox**, and it's elegant because it converts a distributed-atomicity problem back into a *local* one:
 
-![The transactional outbox: one local commit, then a relay publishes](./assets/distributed-transactions/12-outbox.svg)
+![The transactional outbox: one local commit, then a relay publishes](./assets/distributed-transactions/15-outbox.svg)
 
 ```sql
 BEGIN;
@@ -450,7 +515,7 @@ This is the same contract as everywhere else in distributed systems — there is
 
 Here is the staff move the whole note has been building toward. The best distributed transaction is the one you designed out of existence. When a problem looks like it needs cross-node atomicity, walk this ladder **top to bottom** and stop at the first rung that holds.
 
-![Decision tree: from co-location to 2PC to saga](./assets/distributed-transactions/13-decision-tree.svg)
+![Decision tree: from co-location to 2PC to saga](./assets/distributed-transactions/16-decision-tree.svg)
 
 1. **Can the data be co-located on one shard?** Choose a partition key (or a *colocation* / entity-group key) that puts the rows that must change together on the **same node**, and the cross-node problem evaporates into a local transaction. A bank that shards by `customer_id` makes "transfer between two of my own accounts" local; a marketplace that colocates an order with its line items makes "place order" local. This is the single highest-leverage move and the one strong candidates reach for first. (See [partitioning and sharding](partitioning-and-sharding.md) and [data modeling and key design](data-modeling-and-key-design.md).)
 

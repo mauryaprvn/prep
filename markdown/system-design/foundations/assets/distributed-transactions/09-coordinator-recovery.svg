@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="540" viewBox="0 0 1200 540" role="img" aria-labelledby="title desc">
+  <title id="title">Coordinator dies right after prepare — how the locks clear without a single point of failure</title>
+  <desc id="desc">Five steps: intents are replicated and the record is pending while the coordinator heartbeats; the coordinator dies and the heartbeat expires; a conflicting transaction reads the record, atomically flips it to aborted, and resolves the intents to release the locks.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #444; }
+    .num { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #fff; }
+    .title { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; font-weight: 700; fill: #1a1a1a; }
+    .body { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #333; }
+    .mono { font-family: ui-monospace, monospace; font-size: 11px; fill: #1a1a1a; }
+    .arrow { stroke: #555; stroke-width: 2; fill: none; }
+  </style>
+  <defs>
+    <marker id="a09" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker>
+  </defs>
+
+  <text x="40" y="34" class="heading">Coordinator dies right after prepare — how the locks clear (no coordinator SPOF)</text>
+  <text x="40" y="54" class="sub">Recovery is driven by contention, not by the dead coordinator. Its only authoritative state was the replicated transaction record.</text>
+
+  <!-- step boxes -->
+  <!-- 1 -->
+  <g transform="translate(45,130)">
+    <rect width="200" height="150" rx="10" fill="#eef6ee" stroke="#2e7d32" stroke-width="1.8"/>
+    <circle cx="24" cy="26" r="13" fill="#2e7d32"/><text x="24" y="31" text-anchor="middle" class="num">1</text>
+    <text x="46" y="31" class="title">Prepared</text>
+    <text x="14" y="60" class="body">intents replicated on</text>
+    <text x="14" y="77" class="body">Range A &amp; Range B (locks)</text>
+    <text x="14" y="100" class="mono">record = PENDING</text>
+    <text x="14" y="122" class="body">coordinator is</text>
+    <text x="14" y="139" class="body">heartbeating it</text>
+  </g>
+  <!-- 2 -->
+  <g transform="translate(273,130)">
+    <rect width="200" height="150" rx="10" fill="#fbe9e9" stroke="#922b21" stroke-width="1.8"/>
+    <circle cx="24" cy="26" r="13" fill="#922b21"/><text x="24" y="31" text-anchor="middle" class="num">2</text>
+    <text x="46" y="31" class="title">Coordinator dies</text>
+    <g transform="translate(150,24)"><path d="M-12,-12 L12,12 M12,-12 L-12,12" stroke="#922b21" stroke-width="3.5" stroke-linecap="round"/></g>
+    <text x="14" y="62" class="body">heartbeat stops</text>
+    <text x="14" y="88" class="body">record still PENDING;</text>
+    <text x="14" y="105" class="body">Alice &amp; Bob still locked</text>
+    <text x="14" y="131" class="body">by their intents</text>
+  </g>
+  <!-- 3 -->
+  <g transform="translate(501,130)">
+    <rect width="200" height="150" rx="10" fill="#fff4d6" stroke="#b8860b" stroke-width="1.8"/>
+    <circle cx="24" cy="26" r="13" fill="#b8860b"/><text x="24" y="31" text-anchor="middle" class="num">3</text>
+    <text x="46" y="31" class="title">Heartbeat expires</text>
+    <text x="14" y="62" class="body">nobody acts yet (lazy);</text>
+    <text x="14" y="79" class="body">locks simply persist —</text>
+    <text x="14" y="96" class="body">safe: nothing committed,</text>
+    <text x="14" y="113" class="body">nothing visible</text>
+  </g>
+  <!-- 4 -->
+  <g transform="translate(729,130)">
+    <rect width="200" height="150" rx="10" fill="#d8e9f6" stroke="#1f618d" stroke-width="1.8"/>
+    <circle cx="24" cy="26" r="13" fill="#1f618d"/><text x="24" y="31" text-anchor="middle" class="num">4</text>
+    <text x="46" y="31" class="title">T2 resolves it</text>
+    <text x="14" y="60" class="body">conflicting txn T2 hits</text>
+    <text x="14" y="77" class="body">Alice's intent → follows</text>
+    <text x="14" y="94" class="body">pointer → reads record:</text>
+    <text x="14" y="116" class="mono">PENDING + expired</text>
+    <text x="14" y="138" class="mono" fill="#1f618d">→ CAS to ABORTED</text>
+  </g>
+  <!-- 5 -->
+  <g transform="translate(957,130)">
+    <rect width="200" height="150" rx="10" fill="#eef6ee" stroke="#2e7d32" stroke-width="1.8"/>
+    <circle cx="24" cy="26" r="13" fill="#2e7d32"/><text x="24" y="31" text-anchor="middle" class="num">5</text>
+    <text x="46" y="31" class="title">Locks clear</text>
+    <text x="14" y="60" class="body">resolve intents on</text>
+    <text x="14" y="77" class="body">Range A &amp; Range B:</text>
+    <text x="14" y="94" class="body">delete provisional values</text>
+    <text x="14" y="118" class="body">Alice &amp; Bob unlocked;</text>
+    <text x="14" y="135" class="body">T2 proceeds</text>
+  </g>
+
+  <!-- arrows between -->
+  <path d="M 245 205 L 273 205" class="arrow" marker-end="url(#a09)"/>
+  <path d="M 473 205 L 501 205" class="arrow" marker-end="url(#a09)"/>
+  <path d="M 701 205 L 729 205" class="arrow" marker-end="url(#a09)"/>
+  <path d="M 929 205 L 957 205" class="arrow" marker-end="url(#a09)"/>
+
+  <!-- linchpin callout -->
+  <g transform="translate(40,310)">
+    <rect width="1120" height="200" rx="10" fill="#fafafa" stroke="#999" stroke-dasharray="4 3"/>
+    <text x="20" y="30" class="title" font-size="13">The linchpin: the outcome is an atomic compare-and-set on ONE replicated key</text>
+
+    <!-- PENDING -->
+    <g transform="translate(40,90)">
+      <rect width="140" height="44" rx="8" fill="#fff4d6" stroke="#b8860b" stroke-width="2"/>
+      <text x="70" y="27" text-anchor="middle" class="mono" font-weight="700">PENDING</text>
+    </g>
+    <!-- fork up to ABORTED -->
+    <path d="M 180 104 L 330 74" class="arrow" marker-end="url(#a09)" stroke="#922b21"/>
+    <text x="186" y="80" class="body" fill="#922b21">recovery CAS</text>
+    <g transform="translate(330,54)">
+      <rect width="150" height="40" rx="8" fill="#f5d6d6" stroke="#922b21" stroke-width="2"/>
+      <text x="75" y="25" text-anchor="middle" class="mono" font-weight="700">ABORTED</text>
+    </g>
+    <!-- fork down to COMMITTED -->
+    <path d="M 180 120 L 330 150" class="arrow" marker-end="url(#a09)" stroke="#2e7d32"/>
+    <text x="186" y="146" class="body" fill="#2e7d32">coordinator CAS (if alive)</text>
+    <g transform="translate(330,130)">
+      <rect width="150" height="40" rx="8" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+      <text x="75" y="25" text-anchor="middle" class="mono" font-weight="700">COMMITTED</text>
+    </g>
+
+    <!-- right explanation -->
+    <text x="520" y="74" class="body">Both transitions are a compare-and-set on the <tspan font-weight="700">same one key</tspan> in the</text>
+    <text x="520" y="94" class="body"><tspan font-weight="700">same Raft group</tspan>, so Raft linearizes them: <tspan font-weight="700">exactly one wins</tspan>, the</text>
+    <text x="520" y="114" class="body">loser is rejected. No split-brain, no two decisions — unlike 3PC,</text>
+    <text x="520" y="134" class="body">which had to <tspan font-style="italic">deduce</tspan> the outcome from whatever participants it</text>
+    <text x="520" y="154" class="body">could merely reach.</text>
+
+    <text x="40" y="186" class="body">You only block while a <tspan font-weight="700">majority of the record's range</tspan> is down — the consensus liveness bound, never a single coordinator's disk.</text>
+  </g>
+</svg>

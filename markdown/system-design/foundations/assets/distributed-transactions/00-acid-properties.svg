@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">ACID: what one machine's commit gives you for free, and which letters this note fights for</title>
+  <desc id="desc">Four cards for Atomicity, Consistency, Isolation, and Durability. Each gives a one-line definition, how a single node provides it, and what it takes across machines, pointing to the relevant beats.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #444; }
+    .badge { font-family: -apple-system, system-ui, sans-serif; font-size: 24px; font-weight: 800; fill: #fff; }
+    .name { font-family: -apple-system, system-ui, sans-serif; font-size: 15px; font-weight: 700; fill: #1a1a1a; }
+    .def { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; }
+    .lbl { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #555; }
+    .val { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #333; }
+  </style>
+
+  <text x="40" y="34" class="heading">ACID — what one machine's BEGIN…COMMIT gives you for free</text>
+  <text x="40" y="54" class="sub">A single-node transaction hands you all four. This note is the fight to keep Atomicity and Isolation once data spans machines; C and D mostly come along.</text>
+
+  <!-- A: Atomicity (green) -->
+  <g transform="translate(40,80)">
+    <rect width="555" height="175" rx="10" fill="#f3faf3" stroke="#2e7d32" stroke-width="1.6"/>
+    <circle cx="42" cy="46" r="26" fill="#2e7d32"/><text x="42" y="55" text-anchor="middle" class="badge">A</text>
+    <text x="82" y="40" class="name">Atomicity</text>
+    <text x="82" y="62" class="def">All-or-nothing: every write in the txn commits, or none does.</text>
+    <line x1="20" y1="86" x2="535" y2="86" stroke="#dbe7db"/>
+    <text x="20" y="110" class="lbl">On one node</text><text x="120" y="110" class="val">the WAL + a single fsync make the batch atomic.</text>
+    <text x="20" y="134" class="lbl">Across machines</text><text x="135" y="134" class="val">no shared log → rebuild it with 2PC / consensus.</text>
+    <text x="20" y="158" class="val" fill="#2e7d32" font-weight="700">→ the core of this note (Beats 1–11)</text>
+  </g>
+
+  <!-- C: Consistency (blue) -->
+  <g transform="translate(615,80)">
+    <rect width="545" height="175" rx="10" fill="#eef5fb" stroke="#1f618d" stroke-width="1.6"/>
+    <circle cx="42" cy="46" r="26" fill="#1f618d"/><text x="42" y="55" text-anchor="middle" class="badge">C</text>
+    <text x="82" y="40" class="name">Consistency</text>
+    <text x="82" y="62" class="def">Every committed state satisfies the invariants</text>
+    <text x="82" y="78" class="def">(constraints, foreign keys, balance ≥ 0).</text>
+    <line x1="20" y1="92" x2="525" y2="92" stroke="#dde7f0"/>
+    <text x="20" y="114" class="lbl">On one node</text><text x="120" y="114" class="val">DB rules + application logic enforce it.</text>
+    <text x="20" y="138" class="lbl">Across machines</text><text x="135" y="138" class="val">each local txn preserves it; sagas keep it step-wise.</text>
+    <text x="20" y="162" class="val" fill="#1f618d" font-weight="700">→ comes along if A and I hold</text>
+  </g>
+
+  <!-- I: Isolation (gold) -->
+  <g transform="translate(40,270)">
+    <rect width="555" height="175" rx="10" fill="#fff9ec" stroke="#b8860b" stroke-width="1.6"/>
+    <circle cx="42" cy="46" r="26" fill="#b8860b"/><text x="42" y="55" text-anchor="middle" class="badge">I</text>
+    <text x="82" y="40" class="name">Isolation</text>
+    <text x="82" y="62" class="def">Concurrent txns don't see each other's partial work.</text>
+    <line x1="20" y1="86" x2="535" y2="86" stroke="#ecE3c8"/>
+    <text x="20" y="110" class="lbl">On one node</text><text x="120" y="110" class="val">MVCC / locks give a consistent snapshot.</text>
+    <text x="20" y="134" class="lbl">Across machines</text><text x="135" y="134" class="val">a snapshot that spans shards is work you do.</text>
+    <text x="20" y="158" class="val" fill="#b8860b" font-weight="700">→ Beat 12; and sagas have NONE → Beat 14</text>
+  </g>
+
+  <!-- D: Durability (red) -->
+  <g transform="translate(615,270)">
+    <rect width="545" height="175" rx="10" fill="#fdf0f0" stroke="#922b21" stroke-width="1.6"/>
+    <circle cx="42" cy="46" r="26" fill="#922b21"/><text x="42" y="55" text-anchor="middle" class="badge">D</text>
+    <text x="82" y="40" class="name">Durability</text>
+    <text x="82" y="62" class="def">Once committed, it survives crashes and restarts.</text>
+    <line x1="20" y1="86" x2="525" y2="86" stroke="#f0d8d8"/>
+    <text x="20" y="110" class="lbl">On one node</text><text x="120" y="110" class="val">WAL forced to disk (fsync) before ack.</text>
+    <text x="20" y="134" class="lbl">Across machines</text><text x="135" y="134" class="val">replicate the log to a majority (the Raft log).</text>
+    <text x="20" y="158" class="val" fill="#922b21" font-weight="700">→ Beats 9–10 (consensus replication)</text>
+  </g>
+</svg>
