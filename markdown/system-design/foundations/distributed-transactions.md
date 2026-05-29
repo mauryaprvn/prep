@@ -239,111 +239,88 @@ The deep lesson, which connects directly to the [consensus note](consensus-lease
 
 ## Beat 9 — The real fix: replace the coordinator with consensus
 
-Reframe the blocking problem one more time. 2PC blocks because the commit decision lives in exactly one place — the coordinator's log — and when that one place is unreachable, the decision is unreachable. Everything else (locks held, participants waiting) is downstream of that single point of failure.
-
-So don't make the decision live in one place. Make it live in a **replicated, fault-tolerant log** that survives the loss of any minority of nodes. That is consensus (Paxos/Raft), and the resulting protocol is **Paxos Commit** (Gray and Lamport, *Consensus on Transaction Commit*, 2006).
+2PC blocks for one reason: the decision lives in **one place** — the coordinator's disk — so losing that place strands every prepared participant (Beat 7). 3PC failed because it let *any reachable* group decide, so a partition produced two decisions (Beat 8). The real fix puts the decision in a **majority-quorum replicated log** — consensus (Paxos/Raft). The atomic-commit protocol built on it is **Paxos Commit** (Gray & Lamport, 2006).
 
 ![Single-coordinator 2PC versus a consensus-replicated commit decision](./assets/distributed-transactions/06-replicated-commit.svg)
 
-The construction, at the level you'd describe in an interview:
+- Each participant's **vote** goes into a consensus instance over `2F+1` acceptors (surviving `F` failures); **commit = every vote decided Yes.**
+- Any node that reaches a majority can read the decision — no single coordinator's death can hide it.
+- Liveness holds while a **majority** is up; losing the leader is a normal election, not a block.
 
-- Each participant's **prepare vote** is not sent to one coordinator and stored on one disk. It is submitted into a consensus instance and agreed by a set of `2F+1` acceptors, so the vote survives the loss of up to `F` of them.
-- The global decision is a deterministic function of the agreed votes: **commit iff every participant's consensus instance decided Yes.** Because the votes are replicated, the decision can be recomputed by any node that can reach a majority of acceptors — there is no longer a single coordinator whose death hides the outcome.
-- Liveness now degrades gracefully: as long as a **majority of acceptors is reachable**, the protocol terminates. Losing the leader/coordinator triggers a normal consensus leader election, not an indefinite block.
+**Why this beats 3PC — quorum intersection.** Any two majorities of a set share a node, so **at most one majority can exist at a time.** Under a partition only the majority side can decide; the minority **blocks (safe)** instead of **diverging (corrupt)**. The new leader doesn't *deduce* the outcome from whoever it can reach (3PC's mistake) — it wins a majority election and *reads the already-committed decision.* You give up the minority's availability (that's CAP), never agreement; a stale ex-coordinator can't reach a majority and is fenced by the newer term ([fencing](consensus-leases-and-fencing.md)).
 
-**Why this succeeds exactly where 3PC failed (Beat 8): quorum.** 3PC tried to remove the coordinator's single point of failure by letting *any reachable* group elect a stand-in coordinator and deduce the outcome from local states — with no majority requirement, which is why a partition lets two groups decide differently (split-brain). Consensus closes that hole with one property: any decision needs a **majority**, and *any two majorities of the same set share at least one node*, so **at most one majority can exist at a time.** During a partition, only the side holding a majority can decide; the minority side is *unable* to commit or change the decision, so it **blocks (safe)** instead of **diverging (corrupt)**. The new leader doesn't "deduce" the answer from whoever it can reach — it wins a majority election, then *reads the already majority-committed decision from the replicated log*. That is the difference between trading the SPOF for split-brain (3PC) and actually removing it (consensus): you give up the minority partition's availability — unavoidable, that is CAP — but never agreement. A stale old coordinator that wakes up can't reach a majority and is rejected by the newer term/epoch ([fencing](consensus-leases-and-fencing.md)).
+> **2PC is exactly Paxos Commit with a single acceptor (F = 0)** — which is precisely why it blocks when that one acceptor, the coordinator, dies. Add acceptors and you buy non-blocking commit.
 
-The elegant punchline you should be able to deliver:
-
-> **2PC is exactly Paxos Commit with a single acceptor (F = 0).** A single acceptor tolerates zero failures, which is precisely why 2PC blocks when that one acceptor — the coordinator — fails. Increase the acceptor count and you buy non-blocking commit. 2PC was never a different protocol; it was consensus with the fault tolerance turned down to zero.
-
-And the cost is not as bad as "now I run Paxos on every commit" sounds. Lamport's analysis shows Paxos Commit, with the standard optimizations, commits in the **same number of message delays** as 2PC in the normal failure-free case, while tolerating `F` coordinator failures. You pay in messages and replicas, not in extra round-trip latency on the happy path. This is the theoretical backbone under what Spanner and CockroachDB actually do — Beat 10.
+With the standard optimizations this costs the **same message delays** as 2PC on the happy path — you pay in replicas, not latency. That is the backbone of what Spanner and CockroachDB do (Beat 10).
 
 ---
 
 ## Beat 10 — How Spanner and CockroachDB actually commit
 
-Production systems don't implement Paxos Commit literally. They **compose two protocols you already know**: 2PC for agreement *across* shards, and Raft/Paxos for the durable replication of every record 2PC writes *within* a shard. The result is non-blocking in practice because every single point of failure in textbook 2PC has been replaced by a replicated group.
+Production systems don't implement Paxos Commit literally — they **compose** the two protocols you now know: **2PC across shards** for agreement, **Raft/Paxos within each shard** for durability. Every single point of failure in textbook 2PC becomes a replicated group.
 
 ### The only change from Beat 4: one substitution
 
-The 2PC protocol does not change — same coordinator, same participants, same two phases, same single commit point. The only change is **what each actor is.** In Beat 4 each participant and the coordinator is one machine with one disk, so every "force-write to my log" is a single local fsync. Here each is a **Raft group**, so every "force-write to my log" becomes "**replicate to a majority of my group**."
+The protocol is unchanged — same coordinator, participants, two phases, single commit point. The only change is **what each actor is**: in Beat 4 it's one machine with one disk (every "force-write" = one fsync); here it's a **Raft group** (every "force-write" = **replicate to a majority**).
 
 ![One transaction across two axes: 2PC across shards, Raft within each shard](./assets/distributed-transactions/07-2pc-over-raft.svg)
 
-Hold it as two axes:
+- **Across shards (horizontal):** the Beat 4 2PC, unchanged — coordinator ↔ participant *leaders*.
+- **Within a shard (vertical):** Raft — each leader replicates the write to a majority of its copies instead of fsync-ing one disk.
 
-- **Across shards (horizontal) — the Beat 4 2PC, unchanged.** The coordinator sends PREPARE/COMMIT to the participant *leaders*.
-- **Within a shard (vertical) — Raft.** Each leader, instead of fsync-ing to one disk, replicates the write to a majority of that shard's copies.
-
-"2PC sideways, Raft downward." Mind the shard/replica distinction the diagram makes explicit: a **column is one shard** (a slice of the data) stored as several **copies**; a "consensus group" is that column of copies — never a group of shards. ([Partitioning](partitioning-and-sharding.md) and [replication](replication-from-first-principles.md) are those two axes studied on their own.) That single substitution — fsync-to-one-disk → replicate-to-a-majority — is the *entire* difference, and it is what turns the blocking protocol (one disk can vanish, Beat 7) into the non-blocking one (a whole majority must vanish, Beat 9). Nothing else about the protocol moves. In particular the participant's prepare is still durably logged — "force-write the prepare record" just becomes "replicate the prepared intent to a majority," and each replica still fsyncs it locally. (CockroachDB has no separate prepare record at all: the transaction's **write intents** *are* the prepared state, replicated via Raft as they are written, so "I voted Yes" means "all my intents are durably replicated.")
+That one swap turns blocking (one disk can vanish) into non-blocking (a whole majority must). The prepare is still durably logged — just replicated, not fsync'd to one disk. (CockroachDB keeps no separate prepare record: the transaction's **write intents** *are* the prepared state, Raft-replicated as written.)
 
 ### Why it's a "Raft log," not just a shipped database WAL
 
-Fair objection: a database already has a WAL and already replicates it to replicas (streaming replication / WAL shipping) — so why call this a "Raft log"? Because a Raft log differs from shipped-WAL replication in exactly the two things atomic commit depends on.
+A database already ships its WAL to replicas — so why "Raft log"? Because it differs in the two things atomic commit needs:
 
 ![WAL shipping versus a Raft consensus log](./assets/distributed-transactions/08-wal-vs-raft-log.svg)
 
 | | Shipped DB WAL | Raft log |
 | --- | --- | --- |
-| "Commit" defined by | the primary's **local fsync** | a **majority** of the group holding the entry |
-| Failover | **external** — an orchestrator or human promotes a replica | **part of the protocol** — majority election |
-| Acked-write loss on failover | possible (an async replica was behind) | impossible (a new leader must already hold every committed entry) |
-| Split-brain | possible; needs bolted-on fencing | impossible within a term; fencing is intrinsic |
+| "Commit" = | the primary's **local fsync** | a **majority** holds the entry |
+| Failover | **external** (orchestrator/human promotes) | **part of the protocol** (majority election) |
+| Acked-write loss | possible (async replica behind) | impossible (new leader holds every committed entry) |
+| Split-brain | possible; needs bolted-on fencing | impossible in a term; fencing is intrinsic |
 
-Shipped WAL is a byte-stream of decisions *one node already made*; the replicas are copies and failover is bolted on — which is exactly where acknowledged-write loss and split-brain come from. A Raft log uses the log to **make** the decision collectively: an entry isn't committed until a majority holds it, and a new leader is chosen by majority vote under a rule that guarantees it holds every committed entry. Losing the leader is then a routine election, not a data-loss event.
+Shipped WAL copies out decisions one node already made; a Raft log uses the log to *make* the decision collectively. They **stack**: each replica still has a local WAL underneath, and Raft "committed (majority)" is built on each replica's "durable (fsync)." (In etcd the persisted Raft-log file is literally "the WAL"; see [storage engines](database-storage-engines.md).)
 
-They are not competitors — they **stack.** Each Raft replica still uses a **local WAL underneath** for its own crash durability; the Raft log sits above it. Raft's "committed (majority)" is literally *built on* each replica's WAL "durable (fsync)": a replica counts toward the majority only after it has durably persisted the entry. (In etcd, the on-disk file that persists the Raft log is *called* "the WAL"; in CockroachDB, Raft entries live in Pebble, which has its own WAL. See [storage engines](database-storage-engines.md).)
+> A Raft log is a WAL whose **commit point is a quorum** and whose **leader election is part of the protocol** — agreement, not just shipping one node's bytes.
 
-> A Raft log is a WAL whose **commit point is a quorum** and whose **leader election is part of the protocol** — agreement, not just shipping one node's bytes to followers.
+### Walking one transfer: Alice → Bob
 
-### Walking one transfer: Alice → Bob across two groups
+CockroachDB vocabulary (Spanner = same shape over Paxos). Alice's row is on **Range A**, Bob's on **Range B** — each a Raft group.
 
-Concretely, in CockroachDB vocabulary (Spanner is the same shape over Paxos). Alice's row is on **Range A** (a Raft group); Bob's is on **Range B** (another Raft group).
+1. **Write Alice −$60** → Range A's leader lays a **write intent** (provisional value + pointer to the txn record), Raft-replicated to a majority. The **txn record** is created on Range A as `PENDING`, and the coordinator **heartbeats** it. The intent locks Alice.
+2. **Write Bob +$60** → Range B lays Bob's intent, Raft-replicated. Both intents are now durable in their shards = "both prepared," neither yet visible.
+3. **Commit = flip the record `PENDING → COMMITTED`** via Range A's Raft. The instant that one-key write is majority-committed, the whole two-shard transaction is committed.
+4. **Resolve intents** (async): provisional → real, locks drop; if the coordinator died, the next reader resolves them.
 
-1. **Write Alice −$60.** The coordinator sends the write to Range A's leader, which lays a **write intent** — a provisional value tagged with the txn ID and a pointer to the transaction record — and replicates it through Range A's Raft to a majority. Because Alice is the first key written, the **transaction record is created on Range A** with status `PENDING`; the coordinator starts **heartbeating** it. The intent also locks Alice.
-2. **Write Bob +$60.** Range B's leader lays Bob's intent (pointing back to the record on Range A), replicated through Range B's Raft. Locks Bob. → Both provisional writes are now durably replicated in their own shards: this is "both prepared / both voted Yes," and neither is yet visible as committed.
-3. **Commit = one key flip.** The coordinator flips the record `PENDING → COMMITTED`, replicated through Range A's Raft to a majority. **The instant that entry is majority-committed, the entire two-shard transaction is atomically committed** — the commit point has reduced to an atomic write of *one key*.
-4. **Resolve intents (async, off the critical path).** The provisional values on both ranges become real and the locks drop; if the coordinator never gets to it, the next reader of Alice or Bob follows the intent → record → `COMMITTED` and resolves it.
+(Beat 4 mapping: intent = PREPARE + prepare-log + VOTE-YES; record flip = the COMMIT log write / commit point; resolve = phase-2 apply + release.)
 
-Mapping back to Beat 4: laying an intent = PREPARE + force-write prepare + VOTE-YES; the record flip = the coordinator's COMMIT log write (the commit point); resolving intents = phase-2 apply + release locks.
+### Which single point of failure this removes
 
-### Which single point of failure this actually removes
-
-Be precise, because two different failures get conflated:
-
-- **Replicating the shards** — a participant leader dies, a new leader finds the prepared intent in its Raft log — protects against **participant** failure. But shards are replicated with or without distributed transactions, and a participant was never what caused Beat 7's blocking.
-- **The coordinator** was the blocking SPOF, and it is removed by a *different* move: **the coordinator's decision does not live on its private disk — it *is* the transaction record, a single key in a replicated group.** A coordinator crash can neither lose the decision (it was majority-replicated before it counted) nor hide it (any node can read the record).
-
-So "every durable write is replicated" buys *both* protections, but only the second one answers the real question — *how is the coordinator no longer a single point of failure.*
+- **Replicating the shards** protects against a **participant** dying — but shards replicate anyway, and that was never Beat 7's problem.
+- **The coordinator** was the blocking SPOF, removed by a different move: **its decision is the replicated txn record, not a private-disk write.** A crash can't lose it (majority-replicated) or hide it (any node reads it).
 
 ### Coordinator dies right after prepare: how the locks clear
 
-The exact scenario that exposed the SPOF. After prepare, both intents are replicated, the record is `PENDING`, and the coordinator — having flipped nothing yet — dies.
+After prepare the record is `PENDING` and the intents lock Alice and Bob; then the coordinator dies. The diagram walks the recovery:
 
 ![Coordinator dies after prepare; a conflicting txn aborts via compare-and-set and releases the locks](./assets/distributed-transactions/09-coordinator-recovery.svg)
 
-Recovery is **lazy and driven by contention**, never by the dead coordinator:
+Recovery is **lazy**: the record's **heartbeat expires**, and the next transaction that touches a locked row follows its intent → record, sees `PENDING` + expired, **atomically flips the record to `ABORTED`**, then resolves the intents to release the locks. (Had the coordinator reached `COMMITTED` first, the reader rolls the intent *forward* instead — the transfer stands.)
 
-1. The record's **heartbeat expires** (the coordinator stopped bumping it). The intents keep Alice and Bob locked — safe, because nothing is committed or visible.
-2. The next transaction T2 that touches Alice or Bob hits an intent, follows its pointer to the record on Range A, and reads the status.
-3. `PENDING` + expired heartbeat ⇒ T2 **atomically flips the record to `ABORTED`** (a normal Raft write on Range A, served by whichever node leads it now).
-4. T2 **resolves the intents** on both ranges (deletes the provisional values), **releasing the locks.** The transfer never happened — correct, it never committed. T2 proceeds.
-
-The **symmetric branch**: if the coordinator had reached `COMMITTED` before dying, step 3 instead reads `COMMITTED`, and T2 **rolls the intent forward** into a real value — the transfer stands; the client, lacking an ack, retries and discovers it already committed (idempotent).
-
-**Why takeover is safe — the linchpin.** The outcome is an **atomic compare-and-set on one replicated key.** If a not-actually-dead coordinator races `PENDING → COMMITTED` against recovery's `PENDING → ABORTED`, both operate on the *same key in the same Raft group*; Raft linearizes them, **exactly one wins**, the loser is rejected. There is nothing to *deduce* from scattered participants (3PC's fatal move) — there is one record, and you CAS it. The deepest version: an intent becomes a *visible* committed value only **by reference to** a `COMMITTED` record, so no participant ever "commits locally" on a message a crash could lose — visibility is always derived from that one replicated record. The **only** residual stall is a *majority of the record's range* being down — the irreducible consensus bound, not a single coordinator.
+> **The linchpin:** the outcome is an **atomic compare-and-set on one replicated key.** A racing ex-coordinator (`→COMMITTED`) and recovery (`→ABORTED`) hit the *same key in one Raft group*, so Raft picks **exactly one winner** — no split, nothing to "deduce" (3PC's mistake). You stall only if a **majority of the record's range** is down.
 
 ### Latency in practice
 
-Naive 2PC-over-Raft is two sequential consensus rounds (replicate the intents, then replicate the record flip). Two optimizations matter in follow-up questions:
+- **Parallel Commit (CockroachDB):** write the record `STAGING` with its intent-key list and replicate the intents *in parallel* → **implicitly committed** once `STAGING` + all intents are present, collapsing the critical path to ~**one** consensus round.
+- **Coordinator co-located with a leader** → the coordinator hop is usually a local call.
 
-- **Parallel Commit (CockroachDB).** Write the record in a `STAGING` state listing the intent keys and replicate the intents *in parallel*; the transaction is **implicitly committed** the moment the record is `STAGING` *and* all listed intents are replicated — collapsing the critical path to roughly **one** consensus round. A recoverer that finds `STAGING` treats it as committed iff all intents are present, otherwise aborts.
-- **Coordinator co-located with a participant leader**, so the coordinator hop is often a local call rather than a network round trip.
+CockroachDB uses **HLC** + a max clock offset; Spanner uses **TrueTime** + commit-wait (the bridge to Beat 12).
 
-CockroachDB times all this with **hybrid logical clocks** plus a max-offset assumption; Spanner with **TrueTime** and commit-wait — the bridge into distributed isolation (Beat 12).
-
-> A modern distributed transaction is **2PC for the agreement, Raft/Paxos for the durability of every step of that agreement.** That composition — not a new protocol — is what makes it non-blocking. The price is latency, paid in Beat 11.
+> A modern distributed transaction is **2PC for the agreement, Raft/Paxos for the durability of every step.** That composition — not a new protocol — makes it non-blocking. The price is latency (Beat 11).
 
 ---
 
