@@ -262,6 +262,8 @@ And the cost is not as bad as "now I run Paxos on every commit" sounds. Lamport'
 
 Production systems don't implement Paxos Commit literally. They compose two things you already know: **2PC for the cross-shard atomicity, and consensus (Raft/Paxos) for the per-shard durability of every record 2PC relies on.** The result is non-blocking in practice because every single-point-of-failure in classic 2PC has been replaced by a replicated group.
 
+**The diff from Beat 4, in one substitution.** The 2PC protocol does not change — same coordinator, same participants, same two phases, same single commit point. The *only* change is what each actor *is*. In Beat 4 each participant and the coordinator is one machine with one disk, so every "force-write to my log" is a single local fsync. In Beat 10 each is a **Raft group**, so every "force-write to my log" becomes "**replicate to a majority of my group**." Hold it as two axes: **across shards you run the Beat 4 2PC** (coordinator ↔ participant *leaders*); **within each shard, Raft** replaces the single fsync with a majority-replicated write. 2PC sideways, Raft downward. That one substitution — "fsync to one disk" → "replicate to a majority" — is what turns the blocking protocol (one disk can vanish, Beat 7) into the non-blocking one (a whole majority must vanish, Beat 9); nothing else about the protocol moves.
+
 ![A distributed transaction as 2PC across two Raft groups](./assets/distributed-transactions/07-2pc-over-raft.svg)
 
 The shape, using CockroachDB / Spanner vocabulary:
