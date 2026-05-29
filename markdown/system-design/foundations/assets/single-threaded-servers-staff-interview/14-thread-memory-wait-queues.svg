@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="780" viewBox="0 0 1220 780" role="img" aria-labelledby="title desc">
+  <title id="title">Thread memory and wait queues</title>
+  <desc id="desc">Three request threads run the same code and block at read calls on different sockets. Each parked thread keeps stack and scheduling metadata while waiting in a kernel wait queue. When data arrives, the scheduler later resumes the same thread after read returns.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#415466"/>
+    </marker>
+  </defs>
+  <style>
+    .bg { fill: #fbfcfe; }
+    .panel { fill: #ffffff; stroke: #c8d2dc; stroke-width: 1.4; }
+    .user { fill: #f1fbf1; stroke: #73ad75; stroke-width: 1.4; }
+    .kernel { fill: #edf6ff; stroke: #6c9ed0; stroke-width: 1.4; }
+    .thread { fill: #fff6e8; stroke: #cf842a; stroke-width: 1.3; }
+    .wait { fill: #f8f0ff; stroke: #9b76c4; stroke-width: 1.3; }
+    .run { fill: #e8f7ec; stroke: #4b9b61; stroke-width: 1.3; }
+    .box { fill: #ffffff; stroke: #8ea1b2; stroke-width: 1.2; }
+    .dark { fill: #1f4f7a; stroke: #123652; stroke-width: 1.2; }
+    .txt { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #17212b; }
+    .title { font-size: 24px; font-weight: 800; }
+    .h { font-size: 15px; font-weight: 800; }
+    .body { font-size: 13px; }
+    .small { font-size: 11.5px; fill: #51616f; }
+    .mono { font-family: "SFMono-Regular", Consolas, monospace; font-size: 12px; }
+    .white { fill: #ffffff; }
+    .arrow { stroke: #415466; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    .orange { stroke: #cf842a; }
+    .purple { stroke: #8d62b8; }
+    .green { stroke: #4b9b61; }
+    .dash { stroke-dasharray: 7 6; }
+  </style>
+
+  <rect class="bg" width="1220" height="780"/>
+  <text class="txt title" x="42" y="46">Thread-per-connection: waiting is stored as parked execution contexts</text>
+  <text class="txt body" x="42" y="74">All three threads run the same handler code. When read has no bytes, each thread is parked on a socket wait queue and keeps memory/state until woken.</text>
+
+  <rect class="user" x="44" y="116" width="520" height="520" rx="10"/>
+  <text class="txt h" x="70" y="148">User space: same code, separate stacks</text>
+
+  <rect class="box" x="82" y="184" width="200" height="196" rx="8"/>
+  <text class="txt h" x="106" y="214">handler code segment</text>
+  <text class="txt mono" x="106" y="246">handle_conn(fd):</text>
+  <text class="txt mono" x="126" y="272">parse()</text>
+  <text class="txt mono" x="126" y="298">n = read(fd, buf)</text>
+  <text class="txt mono" x="126" y="324">process(n)</text>
+  <text class="txt mono" x="126" y="350">write(fd, out)</text>
+
+  <rect class="thread" x="330" y="160" width="188" height="92" rx="8"/>
+  <text class="txt h" x="392" y="186">thread A</text>
+  <text class="txt small" x="358" y="210">stack parked at read()</text>
+  <text class="txt small" x="358" y="228">locals + TLS + frames</text>
+  <rect class="thread" x="330" y="292" width="188" height="92" rx="8"/>
+  <text class="txt h" x="392" y="318">thread B</text>
+  <text class="txt small" x="358" y="342">stack parked at read()</text>
+  <text class="txt small" x="358" y="360">scheduler identity kept</text>
+  <rect class="thread" x="330" y="424" width="188" height="92" rx="8"/>
+  <text class="txt h" x="392" y="450">thread C</text>
+  <text class="txt small" x="358" y="474">stack parked at read()</text>
+  <text class="txt small" x="358" y="492">runtime bookkeeping kept</text>
+
+  <path class="arrow orange" d="M282 298 C306 230 312 206 330 206"/>
+  <path class="arrow orange" d="M282 298 L330 338"/>
+  <path class="arrow orange" d="M282 298 C306 410 312 470 330 470"/>
+
+  <line class="dash" x1="604" y1="116" x2="604" y2="636" stroke="#9aa8b5" stroke-width="1.4"/>
+  <text class="txt small" x="570" y="660">syscall boundary</text>
+
+  <rect class="kernel" x="644" y="116" width="532" height="520" rx="10"/>
+  <text class="txt h" x="670" y="148">Kernel space: wait queues and scheduler state</text>
+
+  <rect class="wait" x="690" y="184" width="196" height="70" rx="8"/>
+  <text class="txt h" x="732" y="212">socket 17 wait queue</text>
+  <text class="txt small" x="750" y="234">thread A linked here</text>
+  <rect class="wait" x="690" y="294" width="196" height="70" rx="8"/>
+  <text class="txt h" x="732" y="322">socket 42 wait queue</text>
+  <text class="txt small" x="750" y="344">thread B linked here</text>
+  <rect class="wait" x="690" y="404" width="196" height="70" rx="8"/>
+  <text class="txt h" x="732" y="432">socket 88 wait queue</text>
+  <text class="txt small" x="750" y="454">thread C linked here</text>
+
+  <rect class="run" x="944" y="188" width="170" height="86" rx="8"/>
+  <text class="txt h" x="1000" y="216">run queue</text>
+  <text class="txt small" x="976" y="238">runnable threads</text>
+  <text class="txt small" x="976" y="256">scheduler picks one</text>
+
+  <rect class="dark" x="944" y="346" width="170" height="70" rx="8"/>
+  <text class="txt h white" x="982" y="374">packet arrives</text>
+  <text class="txt small white" x="976" y="394">wake waiting thread</text>
+
+  <path class="arrow purple" d="M518 206 C588 206 628 218 690 218"/>
+  <path class="arrow purple" d="M518 338 C588 338 628 328 690 328"/>
+  <path class="arrow purple" d="M518 470 C588 470 628 438 690 438"/>
+  <path class="arrow green" d="M944 381 C900 360 886 276 944 238"/>
+  <path class="arrow green" d="M944 238 C820 154 644 154 518 206"/>
+
+  <rect class="box" x="104" y="548" width="986" height="48" rx="8"/>
+  <text class="txt h" x="136" y="571">Resume model</text>
+  <text class="txt small" x="276" y="571">After wakeup and scheduling, the same thread returns from the same read() call.</text>
+  <text class="txt small" x="276" y="588">Execution continues at the next user-space line in the same handler.</text>
+
+  <text class="txt mono" x="144" y="712">Cost model: parked thread = stack + kernel task metadata + wait-queue link + scheduler state + runtime metadata.</text>
+</svg>

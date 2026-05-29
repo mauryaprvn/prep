@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="540" viewBox="0 0 1200 540" role="img" aria-labelledby="title desc">
+  <title id="title">A torn read across shards, fixed by a global commit timestamp</title>
+  <desc id="desc">Left: a reader cuts between two shards' independent commit instants and sees a torn state. Right: a global commit timestamp gives every shard a shared timeline so reading as of T sees a consistent cut.</desc>
+  <style>
+    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #444; }
+    .panel { font-family: -apple-system, system-ui, sans-serif; font-size: 14px; font-weight: 600; fill: #1a1a1a; }
+    .lane { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; font-weight: 600; fill: #1a1a1a; }
+    .body { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; }
+    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #555; }
+    .axis { font-family: ui-monospace, monospace; font-size: 11px; fill: #666; }
+    .arrow { stroke: #888; stroke-width: 1.4; fill: none; }
+  </style>
+  <defs>
+    <marker id="a09" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker>
+  </defs>
+
+  <text x="40" y="34" class="heading">Per-shard snapshots don't compose: the torn cross-shard read</text>
+  <text x="40" y="54" class="sub">Each shard's MVCC snapshot is internally consistent. There is no shared "same instant" across shards to anchor a reader to — until you manufacture one.</text>
+
+  <line x1="600" y1="80" x2="600" y2="500" stroke="#ccc" stroke-width="1.5"/>
+
+  <!-- LEFT: torn read -->
+  <text x="40" y="104" class="panel" fill="#922b21">Without a shared timeline</text>
+
+  <text x="60" y="150" class="lane">Shard A (debit)</text>
+  <line x1="60" y1="165" x2="560" y2="165" class="arrow" marker-end="url(#a09)"/>
+  <circle cx="230" cy="165" r="8" fill="#2e7d32"/>
+  <text x="190" y="148" class="small" fill="#2e7d32">debit committed @ tA</text>
+
+  <text x="60" y="230" class="lane">Shard B (credit)</text>
+  <line x1="60" y1="245" x2="560" y2="245" class="arrow" marker-end="url(#a09)"/>
+  <circle cx="430" cy="245" r="8" fill="#2e7d32"/>
+  <text x="392" y="228" class="small" fill="#2e7d32">credit committed @ tB</text>
+
+  <!-- reader cut -->
+  <line x1="330" y1="140" x2="330" y2="270" stroke="#922b21" stroke-width="2.5" stroke-dasharray="6 4"/>
+  <text x="300" y="292" class="small" fill="#922b21">reader's cut (tA &lt; cut &lt; tB)</text>
+
+  <g transform="translate(40,320)">
+    <rect width="520" height="150" rx="10" fill="#fafafa" stroke="#922b21" stroke-dasharray="4 3"/>
+    <text x="18" y="30" class="body" font-weight="600" fill="#922b21">Reader sees A's debit but not B's credit.</text>
+    <text x="18" y="58" class="body">Observed state: <tspan font-family="ui-monospace">$60 missing</tspan> — exactly the torn</text>
+    <text x="18" y="80" class="body">state atomic commit was supposed to hide.</text>
+    <text x="18" y="110" class="small">2PC made the <tspan font-weight="600">writes</tspan> atomic. It did nothing to give a</text>
+    <text x="18" y="128" class="small"><tspan font-weight="600">reader</tspan> a consistent cut across shards. That needs isolation.</text>
+  </g>
+
+  <!-- RIGHT: fixed -->
+  <text x="620" y="104" class="panel" fill="#2e7d32">With a global commit timestamp T</text>
+
+  <text x="640" y="150" class="lane">Shard A</text>
+  <line x1="640" y1="165" x2="1140" y2="165" class="arrow" marker-end="url(#a09)"/>
+  <text x="640" y="230" class="lane">Shard B</text>
+  <line x1="640" y1="245" x2="1140" y2="245" class="arrow" marker-end="url(#a09)"/>
+
+  <!-- global T line -->
+  <line x1="890" y1="140" x2="890" y2="270" stroke="#2e7d32" stroke-width="2.5"/>
+  <text x="905" y="150" class="small" fill="#2e7d32">T — shared by both shards</text>
+  <circle cx="890" cy="165" r="8" fill="#2e7d32"/>
+  <circle cx="890" cy="245" r="8" fill="#2e7d32"/>
+
+  <g transform="translate(620,320)">
+    <rect width="540" height="150" rx="10" fill="#fafafa" stroke="#999" stroke-dasharray="4 3"/>
+    <text x="18" y="30" class="body" font-weight="600" fill="#2e7d32">"Read as of T" means the same cut on every shard.</text>
+    <text x="18" y="58" class="small">Both the debit and credit are stamped ≤ T, so the reader</text>
+    <text x="18" y="76" class="small">sees both or neither. Consistent cut, no torn read.</text>
+    <text x="18" y="106" class="body">T is never free — buy it with:</text>
+    <text x="18" y="128" class="small">TrueTime+commit-wait · timestamp oracle · HLC+uncertainty · pre-ordering (Calvin)</text>
+  </g>
+</svg>

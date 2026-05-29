@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="640" viewBox="0 0 1100 640" role="img" aria-labelledby="title desc">
+  <title id="title">Size-tiered compaction</title>
+  <desc id="desc">Size-tiered compaction waits for several same-sized overlapping SSTable runs, merges the whole batch into a larger run, and tolerates overlap between sibling runs. This lowers write amplification but increases read and space amplification.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#334155"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .panel { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 14; }
+      .run { fill: #fff7ed; stroke: #f97316; stroke-width: 1.5; rx: 9; }
+      .run2 { fill: #fffbeb; stroke: #f59e0b; stroke-width: 1.5; rx: 9; }
+      .out { fill: #ecfdf5; stroke: #10b981; stroke-width: 1.8; rx: 10; }
+      .note { fill: #eef2ff; stroke: #6366f1; stroke-width: 1.3; rx: 10; }
+      .warn { fill: #fef2f2; stroke: #ef4444; stroke-width: 1.3; rx: 10; }
+      .title { font: 700 23px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .head { font: 700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .label { font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1e293b; }
+      .text { font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .small { font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #64748b; }
+      .axis { stroke: #94a3b8; stroke-width: 1.5; }
+      .line { fill: none; stroke: #334155; stroke-width: 2; marker-end: url(#arrow); }
+      .query { stroke: #dc2626; stroke-width: 2; stroke-dasharray: 5 5; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1100" height="640"/>
+  <text class="title" x="550" y="38" text-anchor="middle">Size-tiered compaction: batch similar runs, tolerate overlap</text>
+  <text class="small" x="550" y="62" text-anchor="middle">The visual invariant is size, not key-range cleanliness.</text>
+
+  <rect class="panel" x="45" y="95" width="425" height="395"/>
+  <text class="head" x="72" y="128">Before: same-size runs pile up</text>
+  <text class="small" x="72" y="151">Each 16 MB run came from a different memtable flush.</text>
+
+  <line class="axis" x1="105" y1="188" x2="410" y2="188"/>
+  <text class="small" x="105" y="178" text-anchor="middle">a</text>
+  <text class="small" x="255" y="178" text-anchor="middle">k</text>
+  <text class="small" x="410" y="178" text-anchor="middle">z</text>
+
+  <rect class="run" x="105" y="205" width="305" height="42"/>
+  <text class="label" x="130" y="231">run A</text>
+  <text class="text" x="225" y="231">16 MB, range a..z</text>
+  <text class="small" x="384" y="231" text-anchor="end">newest</text>
+
+  <rect class="run" x="105" y="260" width="305" height="42"/>
+  <text class="label" x="130" y="286">run B</text>
+  <text class="text" x="225" y="286">16 MB, range a..z</text>
+
+  <rect class="run" x="105" y="315" width="305" height="42"/>
+  <text class="label" x="130" y="341">run C</text>
+  <text class="text" x="225" y="341">16 MB, range a..z</text>
+
+  <rect class="run" x="105" y="370" width="305" height="42"/>
+  <text class="label" x="130" y="396">run D</text>
+  <text class="text" x="225" y="396">16 MB, range a..z</text>
+  <text class="small" x="384" y="396" text-anchor="end">oldest</text>
+
+  <line class="query" x1="255" y1="188" x2="255" y2="420"/>
+  <text class="label" x="255" y="446" text-anchor="middle" fill="#dc2626">GET(k) may ask every sibling run</text>
+
+  <rect class="warn" x="80" y="510" width="380" height="62"/>
+  <text class="label" x="270" y="537" text-anchor="middle">Cost held in this picture</text>
+  <text class="small" x="270" y="558" text-anchor="middle">overlap remains until enough same-size runs exist</text>
+
+  <path class="line" d="M470 292 C505 292,525 292,558 292"/>
+  <text class="label" x="515" y="265" text-anchor="middle">trigger</text>
+  <text class="small" x="515" y="284" text-anchor="middle">4 similar runs</text>
+
+  <rect class="panel" x="560" y="95" width="495" height="395"/>
+  <text class="head" x="590" y="128">After: one bigger run</text>
+  <text class="small" x="590" y="151">The batch is merge-sorted, stale versions are dropped if safe, and one larger run is written.</text>
+
+  <line class="axis" x1="625" y1="205" x2="995" y2="205"/>
+  <text class="small" x="625" y="195" text-anchor="middle">a</text>
+  <text class="small" x="810" y="195" text-anchor="middle">k</text>
+  <text class="small" x="995" y="195" text-anchor="middle">z</text>
+
+  <rect class="out" x="625" y="230" width="370" height="58"/>
+  <text class="label" x="660" y="265">merged run</text>
+  <text class="text" x="785" y="265">64 MB, range a..z</text>
+
+  <text class="small" x="810" y="322" text-anchor="middle">If three more 64 MB runs appear, they batch again into 256 MB.</text>
+
+  <rect class="run2" x="625" y="355" width="110" height="42"/>
+  <text class="small" x="680" y="381" text-anchor="middle">64 MB</text>
+  <rect class="run2" x="750" y="355" width="110" height="42"/>
+  <text class="small" x="805" y="381" text-anchor="middle">64 MB</text>
+  <rect class="run2" x="875" y="355" width="110" height="42"/>
+  <text class="small" x="930" y="381" text-anchor="middle">64 MB</text>
+
+  <rect class="note" x="610" y="510" width="405" height="62"/>
+  <text class="label" x="812" y="537" text-anchor="middle">Why writes like this</text>
+  <text class="small" x="812" y="558" text-anchor="middle">bytes are rewritten only when their run joins a larger batch</text>
+</svg>
