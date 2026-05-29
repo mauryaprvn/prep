@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="250" viewBox="0 0 720 250" role="img" aria-labelledby="title desc">
+  <title id="title">Sweep x, measure covered y per slab</title>
+  <desc id="desc">Between two neighbouring x events the active set is constant, so each vertical slab has a fixed covered y-length; the union area is the sum of slab width times covered y-length.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}
+    .uni{fill:#eef2ff;stroke:#6366f1;stroke-width:1.3}
+    .axis{stroke:#64748b;stroke-width:2}.div{stroke:#94a3b8;stroke-width:1;stroke-dasharray:4,3}
+    .sweep{stroke:#7c3aed;stroke-width:2;stroke-dasharray:5,3}
+    .h{font:700 12px system-ui,sans-serif;fill:#4338ca}.w{font:700 11px system-ui,sans-serif;fill:#475569}
+  </style></defs>
+  <text x="28" y="28" class="t">State change: scalar active &#8594; covered y-length of the active set, per slab</text>
+
+  <line class="axis" x1="70" y1="200" x2="340" y2="200"/>
+  <line class="axis" x1="70" y1="200" x2="70" y2="56"/>
+  <g class="s" text-anchor="middle">
+    <text x="110" y="216">1</text><text x="190" y="216">3</text><text x="230" y="216">4</text><text x="310" y="216">6</text>
+  </g>
+
+  <!-- union region split into 3 slabs -->
+  <rect class="uni" x="110" y="122" width="80" height="52"/>
+  <rect class="uni" x="190" y="70"  width="40" height="104"/>
+  <rect class="uni" x="230" y="70"  width="80" height="78"/>
+  <!-- slab dividers -->
+  <line class="div" x1="190" y1="56" x2="190" y2="200"/>
+  <line class="div" x1="230" y1="56" x2="230" y2="200"/>
+
+  <!-- sweep line -->
+  <line class="sweep" x1="150" y1="48" x2="150" y2="206"/>
+  <text x="150" y="44" class="s" fill="#7c3aed" text-anchor="middle" font-weight="700">sweep &#8594;</text>
+
+  <!-- covered-height brackets -->
+  <text x="150" y="152" class="h" text-anchor="middle">h=2</text>
+  <text x="210" y="126" class="h" text-anchor="middle">h=4</text>
+  <text x="270" y="118" class="h" text-anchor="middle">h=3</text>
+  <!-- widths -->
+  <text x="150" y="190" class="w" text-anchor="middle">&#916;x=2</text>
+  <text x="210" y="190" class="w" text-anchor="middle">&#916;x=1</text>
+  <text x="270" y="190" class="w" text-anchor="middle">&#916;x=2</text>
+
+  <!-- right: accumulation -->
+  <g transform="translate(404 70)">
+    <text x="0" y="0" class="s" font-weight="700" fill="#0f172a">each slab: area += &#916;x &#215; coveredY(active)</text>
+    <text x="0" y="30" class="s">slab [1,3]: {R1}            &#8594; 2 &#215; 2 = 4</text>
+    <text x="0" y="52" class="s">slab [3,4]: {R1,R2} union  &#8594; 1 &#215; 4 = 4</text>
+    <text x="0" y="74" class="s">slab [4,6]: {R2}            &#8594; 2 &#215; 3 = 6</text>
+    <line x1="0" y1="88" x2="250" y2="88" stroke="#cbd5e1"/>
+    <text x="0" y="108" class="t" font-size="14">union area = 14</text>
+    <text x="0" y="132" class="s">coveredY reuses the §2 union merge</text>
+  </g>
+</svg>

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="250" viewBox="0 0 720 250" role="img" aria-labelledby="title desc">
+  <title id="title">Three problems from one x-sweep by changing the y-reading</title>
+  <desc id="desc">With the same active set of y-intervals at a slab, reading the union length gives rectangle area, reading the max top gives the skyline, and checking an exact non-overlapping tiling gives perfect rectangle.</desc>
+  <defs><style>
+    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}
+    .axis{stroke:#64748b;stroke-width:2}
+    .ba{fill:#dcfce7;stroke:#16a34a;stroke-width:1.4}.bb{fill:#dbeafe;stroke:#2563eb;stroke-width:1.4}
+    .chip{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.2;rx:8}
+    .ct{font:700 12.5px system-ui,sans-serif;fill:#0f172a}.cs{font:11.5px system-ui,sans-serif;fill:#475569}
+    .pb{font:700 11px system-ui,sans-serif;fill:#1e3a8a}
+  </style></defs>
+  <text x="28" y="28" class="t">Same x-sweep, three y-readings &#8594; three problem families</text>
+
+  <!-- active y-intervals at one slab -->
+  <line class="axis" x1="100" y1="56" x2="100" y2="210"/>
+  <text x="86" y="214" class="s" text-anchor="end">0</text>
+  <g class="s" text-anchor="end">
+    <text x="92" y="190">1</text><text x="92" y="142">3</text><text x="92" y="94">5</text>
+  </g>
+  <rect class="ba" x="118" y="138" width="24" height="48" opacity="0.8"/>
+  <text x="130" y="200" class="s" text-anchor="middle">[1,3]</text>
+  <rect class="bb" x="150" y="90" width="24" height="72" opacity="0.75"/>
+  <text x="162" y="78" class="s" text-anchor="middle">[2,5]</text>
+  <text x="138" y="48" class="s" font-weight="700">active y-set</text>
+
+  <!-- three reading chips -->
+  <g transform="translate(250 56)">
+    <rect class="chip" x="0" y="0" width="440" height="44"/>
+    <text x="14" y="20" class="ct">covered length = 4</text>
+    <text x="430" y="20" class="pb" text-anchor="end">850 Rectangle Area II</text>
+    <text x="14" y="37" class="cs">union of active y-intervals &#215; &#916;x</text>
+  </g>
+  <g transform="translate(250 110)">
+    <rect class="chip" x="0" y="0" width="440" height="44"/>
+    <text x="14" y="20" class="ct">max top = 5</text>
+    <text x="430" y="20" class="pb" text-anchor="end">218 The Skyline Problem</text>
+    <text x="14" y="37" class="cs">tallest active edge; emit when it changes</text>
+  </g>
+  <g transform="translate(250 164)">
+    <rect class="chip" x="0" y="0" width="440" height="44"/>
+    <text x="14" y="20" class="ct">exact tiling of [ymin,ymax]?</text>
+    <text x="430" y="20" class="pb" text-anchor="end">391 Perfect Rectangle</text>
+    <text x="14" y="37" class="cs">[1,3] and [2,5] overlap &#8594; not exact</text>
+  </g>
+</svg>
