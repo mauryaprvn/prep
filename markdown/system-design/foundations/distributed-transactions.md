@@ -1,10 +1,12 @@
 # Distributed Transactions: Atomic Commit When Machines Fail Independently
 
-## The setup you'll be asked to defend
+## Start here: ACID, and which letters break across machines
 
-A single database gives you a gift you stop noticing: `BEGIN ... COMMIT` is all-or-nothing. The write-ahead log and a single fsync make a batch of mutations atomic and durable on one machine. The moment your data lives on two machines — two shards, two services, a database plus a message broker — that gift is gone. There is no shared log, no single fsync, and no process that can see both sides at once. Each machine can crash independently, the network between them can drop or delay any message, and a "success" on one side carries no information about the other.
+A single database hands you four guarantees you stop noticing — **ACID** — and one `BEGIN … COMMIT` delivers all four on one machine, for free.
 
-This note is about the protocols that try to rebuild all-or-nothing across that gap, exactly how each one fails, and the staff-level skill that matters most in an interview: **knowing when the correct answer is to not have a distributed transaction at all.**
+![ACID: what one machine's commit gives you for free, and which letters this note fights for](./assets/distributed-transactions/00-acid-properties.svg)
+
+The moment your data spans two machines — two shards, two services, a database plus a broker — that gift is gone: there is no shared log, no single fsync, no process that can see both sides at once, and either side can crash or be partitioned independently. **Atomicity** is the first casualty (a half-done money transfer, Beat 1); **Isolation** is the second (a reader that sees a torn cross-shard state, Beat 12). This note is about rebuilding those two across the gap, exactly how each protocol fails, and the staff-level skill that matters most in an interview: **knowing when the correct answer is to not have a distributed transaction at all.**
 
 This note builds on three you should read first or alongside:
 
@@ -15,6 +17,7 @@ This note builds on three you should read first or alongside:
 ### Journey map
 
 ```text
+Primer   ACID on one node                       → all four free locally; A and I break across machines
 Beat 1   A dual-write loses money               → why local atomicity does not cross the wire
 Beat 2   Retries and queues are not atomicity    → why we need a protocol, not a workaround
 Beat 3   Atomic commit, stated precisely         → AC1–AC5, the properties to hit
@@ -432,10 +435,32 @@ Failure at T3:  run C2 (cancel hotel) → C1 (cancel flight)  → saga aborted
 
 The defining shift from 2PC: a saga **never holds a distributed lock.** Each `Tᵢ` commits locally and releases its locks right away. There is no prepared state, no blocking, no coordinator holding the system hostage. In exchange, you give up atomicity-as-invisibility: the intermediate states *are visible*, and "undo" is a new compensating action that runs forward, not a rollback of a log.
 
-Two design axes:
+**Backward vs forward recovery.** Backward recovery compensates the already-completed steps (cancel the hotel, then the flight). Forward recovery retries the failed step until it succeeds — used when the step *must* eventually happen (charging an account that is only temporarily down). Most sagas compensate backward up to a pivot, then push forward after it (Beat 14).
 
-- **Backward vs forward recovery.** Backward recovery compensates already-completed steps (cancel the hotel and the flight). Forward recovery retries the failed step until it succeeds (used when the step *must* eventually happen — charging an account that's temporarily down). Most sagas use backward recovery up to a point, then switch to forward.
-- **Orchestration vs choreography.** *Orchestration*: a central saga coordinator (a state machine — often a [workflow engine](../buckets/workflow-engine-as-a-service-hld.md)) tells each service what to do and invokes compensations on failure. Easier to reason about, observe, and debug; the coordinator is a dependency. *Choreography*: each service emits events that trigger the next step, no central brain. More decoupled, but the saga's logic is smeared across services and emergent — hard to see "where is this booking" at a glance. Default to orchestration for anything with more than ~3 steps or any compensation logic.
+### Orchestration vs choreography
+
+The other axis — *who decides what runs next* — is the saga design decision interviewers probe, so know both shapes cold. Take the canonical e-commerce flow: **Order → Payment → Inventory → Shipping.**
+
+![Choreography versus orchestration for a saga](./assets/distributed-transactions/13-saga-orchestration-choreography.svg)
+
+**Choreography — services react to events, no central brain.** Each service runs its local transaction and **publishes a domain event**; the next service **subscribes** to that event and reacts. Order publishes `OrderCreated` → Payment charges and publishes `PaymentCompleted` → Inventory reserves and publishes `StockReserved` → Shipping ships. On failure a service emits a `*Failed` event that earlier services subscribe to and run their compensations against. No coordinator exists; the saga is an emergent property of who-listens-to-what.
+
+- **Good:** loose coupling, no central component to build or run, natural for 2–3 steps.
+- **Bad:** the saga's logic is **smeared across every service**, so "where is this order, and why is it stuck?" has no single answer; event chains can form **cycles**; and the flow is hard to test or monitor as one unit.
+
+**Orchestration — a central orchestrator drives every step.** A **saga orchestrator** (a state machine, usually a [workflow engine](../buckets/workflow-engine-as-a-service-hld.md) — Temporal, AWS Step Functions, Camunda) sends a **command** to each participant, awaits the **reply**, advances its state, and on failure issues **compensation commands** in reverse. Participants are dumb: execute a command, report back, know nothing about each other.
+
+- **Good:** the whole flow lives in **one observable, testable place**; participants stay decoupled; complex branching and compensation are explicit.
+- **Bad:** the orchestrator is one more service to build and operate, and there is a pull toward a **fat orchestrator with anemic participants.**
+
+> An orchestrator is **not** a 2PC coordinator. It holds **no locks** and prepares nothing — it only sequences commands between independent, already-committed local transactions. Losing it *pauses* progress; it never blocks anyone's rows (contrast Beat 7).
+
+| Choose | When |
+| --- | --- |
+| **Choreography** | 2–3 steps, simple linear flow, teams that want no shared component |
+| **Orchestration** | ≥ 4 steps, branching/parallel steps, real compensation logic, or you need to *see and operate* the flow |
+
+The default beyond a handful of steps is **orchestration** — in production, "where is this order?" must have a single answer.
 
 Compensations must be designed, not assumed. A compensation is rarely a perfect inverse — you cannot un-send an email; you send an apology. You cannot un-ship a package; you start a return. **Compensations are semantic, idempotent, and must themselves never fail-and-stay-failed** (if `C2` can fail, it needs its own retry/forward-recovery, or the saga gets stuck half-undone). The retries lean directly on [idempotency tokens](../idempotency-tokens.md) and the at-least-once delivery machinery in the [messaging note](messaging-and-streams.md).
 
@@ -455,7 +480,7 @@ The three you must be able to name:
 
 The staff-level framing of saga structure comes from a transaction taxonomy (Garcia-Molina; popularized by Caitie McCaffrey and Chris Richardson). Every step is one of three kinds, split around a single **pivot**:
 
-![Saga step taxonomy: compensatable, pivot, retriable](./assets/distributed-transactions/13-saga-taxonomy.svg)
+![Saga step taxonomy: compensatable, pivot, retriable](./assets/distributed-transactions/14-saga-taxonomy.svg)
 
 - **Compensatable transactions** — steps before the pivot. Each can be undone by a compensation if a later step fails.
 - **The pivot transaction** — the point of no return. Once it commits, the saga *will* run to completion; if it aborts, the whole saga compensates. Choose it deliberately: it's the last reversible decision, or the first irreversible one (the actual money capture, the physical ship).
@@ -483,7 +508,7 @@ Beat 1's dual-write was two databases. The most common production instance is su
 
 The standard fix is the **transactional outbox**, and it's elegant because it converts a distributed-atomicity problem back into a *local* one:
 
-![The transactional outbox: one local commit, then a relay publishes](./assets/distributed-transactions/14-outbox.svg)
+![The transactional outbox: one local commit, then a relay publishes](./assets/distributed-transactions/15-outbox.svg)
 
 ```sql
 BEGIN;
@@ -513,7 +538,7 @@ This is the same contract as everywhere else in distributed systems — there is
 
 Here is the staff move the whole note has been building toward. The best distributed transaction is the one you designed out of existence. When a problem looks like it needs cross-node atomicity, walk this ladder **top to bottom** and stop at the first rung that holds.
 
-![Decision tree: from co-location to 2PC to saga](./assets/distributed-transactions/15-decision-tree.svg)
+![Decision tree: from co-location to 2PC to saga](./assets/distributed-transactions/16-decision-tree.svg)
 
 1. **Can the data be co-located on one shard?** Choose a partition key (or a *colocation* / entity-group key) that puts the rows that must change together on the **same node**, and the cross-node problem evaporates into a local transaction. A bank that shards by `customer_id` makes "transfer between two of my own accounts" local; a marketplace that colocates an order with its line items makes "place order" local. This is the single highest-leverage move and the one strong candidates reach for first. (See [partitioning and sharding](partitioning-and-sharding.md) and [data modeling and key design](data-modeling-and-key-design.md).)
 
