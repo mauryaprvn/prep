@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" width="800" height="420" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <rect width="800" height="420" fill="#fafcfe" rx="10"/>
+  <title>H3 hexagons: k-ring expansion grows the search radius in uniform rings, every neighbor equidistant</title>
+  <text x="400" y="28" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">H3: grow the search by k-rings — every neighbor is one equal step away</text>
+
+  <!-- Hex grid. Pointy-top hexes. center at (240,210). w=size*sqrt3, vertical spacing 1.5*size -->
+  <!-- size=34 -> width ~58.9, half=29.45; row step=51 -->
+  <g stroke="#94a3b8" stroke-width="1">
+    <!-- k=2 ring (outermost, light) -->
+    <g fill="#eff6ff">
+      <!-- approximate 18 outer hexes via two rings drawn as flat tiling -->
+    </g>
+  </g>
+
+  <!-- We'll draw a clean 5-row hex tiling and color by ring distance. -->
+  <!-- Helper geometry done manually. pointy-top hex path centered at (cx,cy), r=33 -->
+  <!-- columns offset; use defs symbol -->
+  <defs>
+    <polygon id="hx" points="0,-34 29.4,-17 29.4,17 0,34 -29.4,17 -29.4,-17"/>
+  </defs>
+
+  <!-- center cluster, cx=230 cy=210, col spacing 58.8, row spacing 51, odd rows shifted by 29.4 -->
+  <!-- ring2 (yellow) -->
+  <g fill="#fef9c3" stroke="#94a3b8">
+    <use href="#hx" x="112" y="108"/><use href="#hx" x="171" y="108"/><use href="#hx" x="230" y="108"/><use href="#hx" x="289" y="108"/><use href="#hx" x="348" y="108"/>
+    <use href="#hx" x="82" y="159"/><use href="#hx" x="378" y="159"/>
+    <use href="#hx" x="53" y="210"/><use href="#hx" x="407" y="210"/>
+    <use href="#hx" x="82" y="261"/><use href="#hx" x="378" y="261"/>
+    <use href="#hx" x="112" y="312"/><use href="#hx" x="171" y="312"/><use href="#hx" x="230" y="312"/><use href="#hx" x="289" y="312"/><use href="#hx" x="348" y="312"/>
+  </g>
+  <!-- ring1 (green) -->
+  <g fill="#bbf7d0" stroke="#16a34a">
+    <use href="#hx" x="171" y="159"/><use href="#hx" x="289" y="159"/>
+    <use href="#hx" x="142" y="210"/><use href="#hx" x="318" y="210"/>
+    <use href="#hx" x="171" y="261"/><use href="#hx" x="289" y="261"/>
+  </g>
+  <!-- ring0 center (red) -->
+  <g fill="#fecaca" stroke="#dc2626" stroke-width="1.5">
+    <use href="#hx" x="230" y="210"/>
+  </g>
+
+  <!-- labels -->
+  <text x="230" y="214" font-size="13" fill="#991b1b" text-anchor="middle" font-weight="700">k=0</text>
+  <text x="171" y="163" font-size="11" fill="#15803d" text-anchor="middle" font-weight="700">1</text>
+  <text x="289" y="163" font-size="11" fill="#15803d" text-anchor="middle" font-weight="700">1</text>
+  <text x="142" y="214" font-size="11" fill="#15803d" text-anchor="middle" font-weight="700">1</text>
+  <text x="318" y="214" font-size="11" fill="#15803d" text-anchor="middle" font-weight="700">1</text>
+  <text x="171" y="265" font-size="11" fill="#15803d" text-anchor="middle" font-weight="700">1</text>
+  <text x="289" y="265" font-size="11" fill="#15803d" text-anchor="middle" font-weight="700">1</text>
+
+  <!-- legend / explanation right -->
+  <g font-size="12" fill="#334155">
+    <rect x="500" y="80" width="18" height="18" fill="#fecaca" stroke="#dc2626"/>
+    <text x="526" y="94">k=0  the cell you're in (1 hex)</text>
+    <rect x="500" y="110" width="18" height="18" fill="#bbf7d0" stroke="#16a34a"/>
+    <text x="526" y="124">k=1  +6 hexes — all touching, all equidistant</text>
+    <rect x="500" y="140" width="18" height="18" fill="#fef9c3" stroke="#94a3b8"/>
+    <text x="526" y="154">k=2  +12 hexes — a clean concentric ring</text>
+
+    <text x="500" y="196" font-size="12.5" fill="#1f2937" font-weight="700">kRing(c, k) ≈ 1 + 3·k·(k+1) cells</text>
+    <text x="500" y="226">Need a wider radius? Increase <tspan font-weight="700">k</tspan>. No</text>
+    <text x="500" y="246">8-neighbor hack, no corner/edge ambiguity:</text>
+    <text x="500" y="266" fill="#15803d" font-weight="700">a hexagon has exactly 6 neighbors,</text>
+    <text x="500" y="286" fill="#15803d" font-weight="700">each at the same center-to-center distance.</text>
+
+    <text x="500" y="326" fill="#b91c1c" font-weight="700">The caveat:</text>
+    <text x="500" y="348">hexagons don't tile perfectly into a sphere —</text>
+    <text x="500" y="368">12 pentagons exist, and a child hex isn't</text>
+    <text x="500" y="388">exactly contained by its parent (≈ not =).</text>
+  </g>
+
+  <text x="230" y="392" font-size="10.5" fill="#64748b" text-anchor="middle">contrast: a square cell has 8 neighbors at 2 different distances</text>
+</svg>
