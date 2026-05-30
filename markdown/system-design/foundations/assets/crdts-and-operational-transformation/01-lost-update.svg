@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+  </defs>
+  <rect width="760" height="380" fill="#fafafa"/>
+  <text x="380" y="26" text-anchor="middle" font-weight="700" font-size="15">The lost update: two replicas diverge from "cat"</text>
+
+  <!-- shared origin -->
+  <rect x="320" y="48" width="120" height="40" rx="8" fill="#eef2f7" stroke="#888"/>
+  <text x="380" y="73" text-anchor="middle" font-weight="700">"cat"</text>
+
+  <!-- left: Alice -->
+  <line x1="370" y1="88" x2="200" y2="130" stroke="#333" marker-end="url(#arrow)"/>
+  <rect x="60" y="135" width="280" height="62" rx="8" fill="#e8f4fd" stroke="#2c7be5"/>
+  <text x="200" y="160" text-anchor="middle" font-weight="700">Alice: insert 'r' at index 2</text>
+  <text x="200" y="182" text-anchor="middle" fill="#555">local state → "cart"</text>
+
+  <!-- right: Bob -->
+  <line x1="390" y1="88" x2="560" y2="130" stroke="#333" marker-end="url(#arrow)"/>
+  <rect x="420" y="135" width="280" height="62" rx="8" fill="#fff7e6" stroke="#e0a800"/>
+  <text x="560" y="160" text-anchor="middle" font-weight="700">Bob: insert 's' at index 3</text>
+  <text x="560" y="182" text-anchor="middle" fill="#555">local state → "cats"</text>
+
+  <!-- wrong path -->
+  <rect x="60" y="232" width="280" height="64" rx="8" fill="#fdecea" stroke="#c0392b"/>
+  <text x="200" y="258" text-anchor="middle" font-weight="700" fill="#c0392b">Last-write-wins</text>
+  <text x="200" y="280" text-anchor="middle" fill="#c0392b">one edit silently vanishes ✗</text>
+  <line x1="200" y1="197" x2="200" y2="230" stroke="#c0392b" marker-end="url(#arrow)"/>
+  <line x1="560" y1="197" x2="240" y2="230" stroke="#c0392b" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+
+  <!-- right path -->
+  <rect x="420" y="232" width="280" height="64" rx="8" fill="#eafaf1" stroke="#27ae60"/>
+  <text x="560" y="258" text-anchor="middle" font-weight="700" fill="#1e8449">OT / CRDT merge</text>
+  <text x="560" y="280" text-anchor="middle" fill="#1e8449">converge to "carts" — both intents ✓</text>
+  <line x1="560" y1="197" x2="560" y2="230" stroke="#27ae60" marker-end="url(#arrow)"/>
+  <line x1="200" y1="197" x2="520" y2="230" stroke="#27ae60" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+
+  <text x="380" y="340" text-anchor="middle" fill="#555" font-style="italic">Divergence is the normal state; the job is to heal it automatically with no human picking a winner.</text>
+</svg>
