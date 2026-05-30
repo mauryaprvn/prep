@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" width="880" height="300" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <rect width="880" height="300" fill="#fafcfe" rx="10"/>
+  <title>The universal spatial pipeline: continuous coords to discrete cell to candidate set to exact filter</title>
+  <text x="440" y="28" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">The move every spatial index makes: index gives candidates, geometry gives the answer</text>
+
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L7,3 L0,6 Z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <!-- Stage 1: continuous coords -->
+  <g transform="translate(20,60)">
+    <rect x="0" y="0" width="180" height="180" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="90" y="22" font-size="12" fill="#475569" text-anchor="middle" font-weight="700">1 · continuous</text>
+    <circle cx="90" cy="100" r="62" fill="#eff6ff" stroke="#93c5fd"/>
+    <path d="M90 38 V162 M28 100 H152" stroke="#bfdbfe" stroke-width="1"/>
+    <path d="M50 70 Q90 60 130 95 Q120 140 70 138 Q40 110 50 70 Z" fill="#dbeafe" stroke="#60a5fa"/>
+    <circle cx="96" cy="104" r="6" fill="#b91c1c"/>
+    <text x="90" y="176" font-size="10.5" fill="#334155" text-anchor="middle">lat 37.7749, lng -122.4194</text>
+  </g>
+  <line x1="206" y1="150" x2="244" y2="150" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Stage 2: discrete cell -->
+  <g transform="translate(250,60)">
+    <rect x="0" y="0" width="180" height="180" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="90" y="22" font-size="12" fill="#475569" text-anchor="middle" font-weight="700">2 · discrete cell</text>
+    <g transform="translate(30,38)" stroke="#cbd5e1">
+      <rect x="0" y="0" width="40" height="40" fill="#f8fafc"/><rect x="40" y="0" width="40" height="40" fill="#f8fafc"/><rect x="80" y="0" width="40" height="40" fill="#f8fafc"/>
+      <rect x="0" y="40" width="40" height="40" fill="#f8fafc"/><rect x="40" y="40" width="40" height="40" fill="#fde68a" stroke="#f59e0b"/><rect x="80" y="40" width="40" height="40" fill="#f8fafc"/>
+      <rect x="0" y="80" width="40" height="40" fill="#f8fafc"/><rect x="40" y="80" width="40" height="40" fill="#f8fafc"/><rect x="80" y="80" width="40" height="40" fill="#f8fafc"/>
+    </g>
+    <circle cx="96" cy="98" r="5" fill="#b91c1c"/>
+    <text x="90" y="176" font-size="11" fill="#334155" text-anchor="middle" font-weight="700">cell = "9q8yyk"</text>
+  </g>
+  <line x1="436" y1="150" x2="474" y2="150" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Stage 3: candidate set -->
+  <g transform="translate(480,60)">
+    <rect x="0" y="0" width="180" height="180" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="90" y="22" font-size="12" fill="#475569" text-anchor="middle" font-weight="700">3 · candidates</text>
+    <text x="90" y="38" font-size="10" fill="#64748b" text-anchor="middle">this cell + 8 neighbors</text>
+    <g transform="translate(30,46)" stroke="#cbd5e1" fill="#eff6ff">
+      <rect x="0" y="0" width="40" height="40"/><rect x="40" y="0" width="40" height="40"/><rect x="80" y="0" width="40" height="40"/>
+      <rect x="0" y="40" width="40" height="40"/><rect x="40" y="40" width="40" height="40" fill="#dbeafe"/><rect x="80" y="40" width="40" height="40"/>
+      <rect x="0" y="80" width="40" height="40"/><rect x="40" y="80" width="40" height="40"/><rect x="80" y="80" width="40" height="40"/>
+    </g>
+    <g fill="#1d4ed8"><circle cx="55" cy="70" r="3"/><circle cx="100" cy="62" r="3"/><circle cx="140" cy="90" r="3"/><circle cx="72" cy="108" r="3"/><circle cx="118" cy="120" r="3"/><circle cx="92" cy="98" r="3"/><circle cx="60" cy="140" r="3"/><circle cx="135" cy="148" r="3"/></g>
+    <text x="90" y="176" font-size="10.5" fill="#334155" text-anchor="middle">~dozens, cheap to fetch</text>
+  </g>
+  <line x1="666" y1="150" x2="704" y2="150" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Stage 4: exact filter -->
+  <g transform="translate(710,60)">
+    <rect x="0" y="0" width="150" height="180" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="75" y="22" font-size="12" fill="#475569" text-anchor="middle" font-weight="700">4 · exact filter</text>
+    <text x="75" y="38" font-size="10" fill="#64748b" text-anchor="middle">true distance / geometry</text>
+    <circle cx="75" cy="105" r="48" fill="#ecfdf5" stroke="#10b981" stroke-dasharray="4 3"/>
+    <circle cx="75" cy="105" r="5" fill="#b91c1c"/>
+    <g fill="#047857"><circle cx="60" cy="88" r="3.5"/><circle cx="95" cy="100" r="3.5"/><circle cx="70" cy="128" r="3.5"/></g>
+    <g fill="#cbd5e1"><circle cx="30" cy="70" r="3"/><circle cx="128" cy="140" r="3"/></g>
+    <text x="75" y="176" font-size="10.5" fill="#334155" text-anchor="middle">k true neighbors</text>
+  </g>
+
+  <text x="440" y="288" font-size="11.5" fill="#b91c1c" text-anchor="middle" font-weight="700">The index never returns the answer — it shrinks the search space so exact geometry is affordable.</text>
+</svg>
