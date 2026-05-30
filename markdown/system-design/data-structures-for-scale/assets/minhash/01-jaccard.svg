@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" width="720" height="360" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <rect width="720" height="360" fill="#fafcfe" rx="10"/>
+  <text x="360" y="28" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Jaccard similarity: intersection over union of two sets</text>
+
+  <!-- Set A circle -->
+  <circle cx="270" cy="190" r="110" fill="#dbeafe" fill-opacity="0.7" stroke="#3b82f6" stroke-width="2"/>
+  <!-- Set B circle -->
+  <circle cx="450" cy="190" r="110" fill="#dcfce7" fill-opacity="0.7" stroke="#16a34a" stroke-width="2"/>
+
+  <!-- Intersection region label (drawn on top, clipping approximated visually) -->
+  <!-- Intersection fill: overlap wedge approximated with a path -->
+  <!-- The circles overlap between x≈340 and x≈380; we label with a colored rect -->
+  <rect x="330" y="155" width="60" height="70" rx="8" fill="#fde68a" fill-opacity="0.85" stroke="#d97706" stroke-width="1.5"/>
+  <text x="360" y="188" font-size="11" fill="#78350f" text-anchor="middle" font-weight="700">A ∩ B</text>
+  <text x="360" y="204" font-size="11" fill="#78350f" text-anchor="middle">= 3</text>
+  <text x="360" y="218" font-size="10" fill="#92580f" text-anchor="middle">items</text>
+
+  <!-- Set A label -->
+  <text x="215" y="175" font-size="13" fill="#1e3a8a" text-anchor="middle" font-weight="700">Set A</text>
+  <text x="215" y="195" font-size="11" fill="#1e3a8a" text-anchor="middle">{a, b, c,</text>
+  <text x="215" y="211" font-size="11" fill="#1e3a8a" text-anchor="middle">d, e, f}</text>
+
+  <!-- Set B label -->
+  <text x="505" y="175" font-size="13" fill="#14532d" text-anchor="middle" font-weight="700">Set B</text>
+  <text x="505" y="195" font-size="11" fill="#14532d" text-anchor="middle">{d, e, f,</text>
+  <text x="505" y="211" font-size="11" fill="#14532d" text-anchor="middle">g, h, i}</text>
+
+  <!-- Union label below -->
+  <rect x="200" y="316" width="320" height="30" rx="7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+  <text x="360" y="336" font-size="12" fill="#334155" text-anchor="middle">|A ∪ B| = 9 items  (|A|=6, |B|=6, shared=3)</text>
+
+  <!-- Formula box -->
+  <rect x="80" y="280" width="560" height="30" rx="7" fill="#fef9c3" stroke="#d97706" stroke-width="1.5"/>
+  <text x="360" y="300" font-size="13" fill="#78350f" text-anchor="middle" font-weight="700">J(A, B)  =  |A ∩ B| / |A ∪ B|  =  3 / 9  =  0.333</text>
+
+  <!-- Subtitle -->
+  <text x="360" y="56" font-size="11" fill="#64748b" text-anchor="middle">The measure ranges from 0 (disjoint) to 1 (identical). Documents become sets of k-shingles before comparing.</text>
+</svg>

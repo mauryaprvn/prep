@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 370" width="720" height="370" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <rect width="720" height="370" fill="#fafcfe" rx="10"/>
+  <text x="360" y="26" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Update: each hash function picks exactly one cell per row to increment</text>
+  <text x="360" y="44" font-size="11" fill="#64748b" text-anchor="middle">Add("tenant:alpha", 1) with d=3 rows, w=8 cols. One increment per row — O(d), independent of cardinality.</text>
+
+  <!-- key box -->
+  <rect x="260" y="56" width="200" height="32" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="360" y="77" font-size="12" fill="#075985" text-anchor="middle" font-weight="700" font-family="monospace">"tenant:alpha"</text>
+
+  <!-- three arrow lines from key to row cells, highlighting col 2 row0, col 5 row1, col 1 row2 -->
+  <!-- to col 2 of row 0: cell center x=300+32=332, y=126 -->
+  <line x1="300" y1="88" x2="236" y2="124" stroke="#d97706" stroke-width="2" stroke-dasharray="4,3"/>
+  <polygon points="236,130 232,120 240,120" fill="#d97706"/>
+  <text x="200" y="108" font-size="10" fill="#d97706" text-anchor="middle" font-weight="700">h₀→col 2</text>
+
+  <!-- to col 5 of row 1: cell center x=460+32=492, y=166 -->
+  <line x1="420" y1="88" x2="492" y2="156" stroke="#16a34a" stroke-width="2" stroke-dasharray="4,3"/>
+  <polygon points="492,162 488,152 496,152" fill="#16a34a"/>
+  <text x="540" y="140" font-size="10" fill="#16a34a" text-anchor="middle" font-weight="700">h₁→col 5</text>
+
+  <!-- to col 1 of row 2: cell center x=204+32=236, y=206 -->
+  <line x1="300" y1="88" x2="172" y2="196" stroke="#7c3aed" stroke-width="2" stroke-dasharray="4,3"/>
+  <polygon points="172,202 168,192 176,192" fill="#7c3aed"/>
+  <text x="120" y="148" font-size="10" fill="#7c3aed" text-anchor="middle" font-weight="700">h₂→col 1</text>
+
+  <!-- Row 0: col 2 highlighted amber -->
+  <text x="54" y="145" font-size="11" fill="#475569" text-anchor="middle" font-weight="700">row 0</text>
+  <text x="108" y="145" font-size="10" fill="#475569" text-anchor="middle" font-family="monospace">h₀(x)</text>
+  <rect x="140" y="122" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="168" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="196" y="122" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="224" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <!-- col 2 SET amber -->
+  <rect x="252" y="118" width="56" height="46" fill="#fde68a" stroke="#d97706" stroke-width="2.2"/><text x="280" y="147" font-size="13" fill="#78350f" text-anchor="middle" font-weight="700">1</text>
+  <rect x="308" y="122" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="336" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="364" y="122" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="392" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="420" y="122" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="448" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="476" y="122" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="504" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="532" y="122" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="560" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+
+  <!-- Row 1: col 5 highlighted green -->
+  <text x="54" y="185" font-size="11" fill="#475569" text-anchor="middle" font-weight="700">row 1</text>
+  <text x="108" y="185" font-size="10" fill="#475569" text-anchor="middle" font-family="monospace">h₁(x)</text>
+  <rect x="140" y="162" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="168" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="196" y="162" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="224" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="252" y="162" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="280" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="308" y="162" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="336" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="364" y="162" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="392" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <!-- col 5 SET green -->
+  <rect x="420" y="158" width="56" height="46" fill="#dcfce7" stroke="#16a34a" stroke-width="2.2"/><text x="448" y="187" font-size="13" fill="#14532d" text-anchor="middle" font-weight="700">1</text>
+  <rect x="476" y="162" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="504" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="532" y="162" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="560" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+
+  <!-- Row 2: col 1 highlighted purple -->
+  <text x="54" y="225" font-size="11" fill="#475569" text-anchor="middle" font-weight="700">row 2</text>
+  <text x="108" y="225" font-size="10" fill="#475569" text-anchor="middle" font-family="monospace">h₂(x)</text>
+  <rect x="140" y="202" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="168" y="227" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <!-- col 1 SET purple -->
+  <rect x="196" y="198" width="56" height="46" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.2"/><text x="224" y="227" font-size="13" fill="#4c1d95" text-anchor="middle" font-weight="700">1</text>
+  <rect x="252" y="202" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="280" y="227" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="308" y="202" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="336" y="227" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="364" y="202" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="392" y="227" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="420" y="202" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="448" y="227" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="476" y="202" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="504" y="227" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="532" y="202" width="56" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="560" y="227" font-size="13" fill="#475569" text-anchor="middle">0</text>
+
+  <!-- col index labels -->
+  <g font-size="9.5" fill="#94a3b8" text-anchor="middle">
+    <text x="168" y="256">0</text><text x="224" y="256">1</text><text x="280" y="256">2</text>
+    <text x="336" y="256">3</text><text x="392" y="256">4</text><text x="448" y="256">5</text>
+    <text x="504" y="256">6</text><text x="560" y="256">7</text>
+  </g>
+
+  <!-- summary box -->
+  <rect x="100" y="272" width="520" height="44" rx="8" fill="#eff6ff" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="360" y="292" font-size="11.5" fill="#075985" text-anchor="middle" font-weight="700">One increment per row, at the column picked by that row's hash. The key is never stored.</text>
+  <text x="360" y="308" font-size="11" fill="#075985" text-anchor="middle">d=3 increments total, regardless of how many distinct keys have been seen before.</text>
+
+  <text x="360" y="352" font-size="11" fill="#64748b" text-anchor="middle">Each highlighted cell will now carry at least 1, but may share that cell with other colliding keys.</text>
+</svg>

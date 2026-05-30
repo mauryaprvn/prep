@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 430" width="760" height="430" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <rect width="760" height="430" fill="#fafcfe" rx="10"/>
+  <text x="380" y="28" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Why this module exists: exact cost grows with N, a sketch stays flat</text>
+
+  <!-- axes -->
+  <line x1="95" y1="350" x2="710" y2="350" stroke="#475569" stroke-width="1.5"/>
+  <line x1="95" y1="350" x2="95" y2="70" stroke="#475569" stroke-width="1.5"/>
+  <!-- y axis arrow + label -->
+  <polygon points="95,64 91,74 99,74" fill="#475569"/>
+  <text x="40" y="210" font-size="12" fill="#475569" text-anchor="middle" font-weight="700" transform="rotate(-90 40 210)">memory / cost</text>
+  <!-- x axis arrow + label -->
+  <polygon points="716,350 706,346 706,354" fill="#475569"/>
+  <text x="400" y="392" font-size="12" fill="#475569" text-anchor="middle" font-weight="700">N — number of distinct elements  →</text>
+
+  <!-- memory budget line -->
+  <line x1="95" y1="150" x2="710" y2="150" stroke="#e11d48" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="704" y="143" font-size="11" fill="#e11d48" text-anchor="end" font-weight="700">memory budget / RAM on one box</text>
+
+  <!-- exact curve: rising steeply -->
+  <path d="M 95 340 C 260 320, 360 250, 470 150 S 640 60, 690 78" fill="none" stroke="#0284c7" stroke-width="3"/>
+  <text x="560" y="120" font-size="12" fill="#0284c7" font-weight="700">exact set / counter</text>
+  <text x="560" y="136" font-size="11" fill="#0369a1">memory ∝ N — pay per element, forever</text>
+
+  <!-- where exact crosses budget -->
+  <circle cx="470" cy="150" r="5" fill="#e11d48"/>
+  <line x1="470" y1="150" x2="470" y2="350" stroke="#e11d48" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <text x="470" y="368" font-size="10.5" fill="#e11d48" text-anchor="middle" font-weight="700">exact breaks here</text>
+
+  <!-- sketch error band -->
+  <rect x="95" y="296" width="615" height="28" fill="#fef3c7" opacity="0.7"/>
+  <!-- sketch flat line -->
+  <line x1="95" y1="310" x2="710" y2="310" stroke="#d97706" stroke-width="3"/>
+  <text x="250" y="288" font-size="12" fill="#92580f" font-weight="700">sketch — fixed size at any N</text>
+  <text x="250" y="343" font-size="10.5" fill="#b45309">bounded, tunable error band  (the only thing you "pay" more for accuracy)</text>
+
+  <!-- callout: same size -->
+  <text x="120" y="408" font-size="11" fill="#64748b">A HyperLogLog counting 1 thousand or 1 billion distinct items uses the same ~12 KB. You stopped paying per element; you pay per unit of accuracy.</text>
+</svg>

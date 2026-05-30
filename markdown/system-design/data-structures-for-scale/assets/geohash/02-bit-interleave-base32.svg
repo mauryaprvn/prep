@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 370" width="720" height="370" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <rect width="720" height="370" fill="#fafcfe" rx="10"/>
+  <text x="360" y="26" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Bit interleaving: lng bits + lat bits → 5-bit chunk → one base32 character</text>
+
+  <!-- Source streams -->
+  <text x="60" y="56" font-size="11.5" fill="#475569" font-weight="700">Input: longitude bits (even positions 0,2,4,6,8)</text>
+  <!-- lng bit boxes -->
+  <rect x="60" y="62" width="44" height="34" rx="4" fill="#dbeafe" stroke="#0284c7" stroke-width="1.8"/>
+  <text x="82" y="84" font-size="13" fill="#1e3a8a" text-anchor="middle" font-weight="700" font-family="monospace">1</text>
+  <rect x="112" y="62" width="44" height="34" rx="4" fill="#dbeafe" stroke="#0284c7" stroke-width="1.8"/>
+  <text x="134" y="84" font-size="13" fill="#1e3a8a" text-anchor="middle" font-weight="700" font-family="monospace">0</text>
+  <rect x="164" y="62" width="44" height="34" rx="4" fill="#dbeafe" stroke="#0284c7" stroke-width="1.8"/>
+  <text x="186" y="84" font-size="13" fill="#1e3a8a" text-anchor="middle" font-weight="700" font-family="monospace">1</text>
+  <text x="222" y="84" font-size="20" fill="#94a3b8" text-anchor="middle">…</text>
+
+  <text x="400" y="56" font-size="11.5" fill="#475569" font-weight="700">Input: latitude bits (odd positions 1,3,5,7,9)</text>
+  <!-- lat bit boxes -->
+  <rect x="400" y="62" width="44" height="34" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+  <text x="422" y="84" font-size="13" fill="#78350f" text-anchor="middle" font-weight="700" font-family="monospace">1</text>
+  <rect x="452" y="62" width="44" height="34" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+  <text x="474" y="84" font-size="13" fill="#78350f" text-anchor="middle" font-weight="700" font-family="monospace">1</text>
+  <rect x="504" y="62" width="44" height="34" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+  <text x="526" y="84" font-size="13" fill="#78350f" text-anchor="middle" font-weight="700" font-family="monospace">0</text>
+  <text x="562" y="84" font-size="20" fill="#94a3b8" text-anchor="middle">…</text>
+
+  <!-- Interleaved stream label -->
+  <text x="360" y="132" font-size="11.5" fill="#475569" font-weight="700" text-anchor="middle">Interleaved: lng₀ lat₀ lng₁ lat₁ lng₂ lat₂ lng₃ lat₃ lng₄ lat₄</text>
+
+  <!-- 10 interleaved bit cells -->
+  <!-- pos 0: lng=1, pos 1: lat=1, pos 2: lng=0, pos 3: lat=1, pos 4: lng=1, pos 5: lat=0, ... -->
+  <g font-size="12" text-anchor="middle" font-family="monospace">
+    <!-- bit 0 lng -->
+    <rect x="60" y="140" width="44" height="38" rx="3" fill="#dbeafe" stroke="#0284c7" stroke-width="1.8"/>
+    <text x="82" y="164" fill="#1e3a8a" font-weight="700">1</text>
+    <text x="82" y="190" font-size="9" fill="#0284c7" font-family="sans-serif">lng₀</text>
+    <!-- bit 1 lat -->
+    <rect x="108" y="140" width="44" height="38" rx="3" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+    <text x="130" y="164" fill="#78350f" font-weight="700">1</text>
+    <text x="130" y="190" font-size="9" fill="#d97706" font-family="sans-serif">lat₀</text>
+    <!-- bit 2 lng -->
+    <rect x="156" y="140" width="44" height="38" rx="3" fill="#dbeafe" stroke="#0284c7" stroke-width="1.8"/>
+    <text x="178" y="164" fill="#1e3a8a" font-weight="700">0</text>
+    <text x="178" y="190" font-size="9" fill="#0284c7" font-family="sans-serif">lng₁</text>
+    <!-- bit 3 lat -->
+    <rect x="204" y="140" width="44" height="38" rx="3" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+    <text x="226" y="164" fill="#78350f" font-weight="700">1</text>
+    <text x="226" y="190" font-size="9" fill="#d97706" font-family="sans-serif">lat₁</text>
+    <!-- bit 4 lng — completes first char -->
+    <rect x="252" y="140" width="44" height="38" rx="3" fill="#dbeafe" stroke="#0284c7" stroke-width="1.8"/>
+    <text x="274" y="164" fill="#1e3a8a" font-weight="700">1</text>
+    <text x="274" y="190" font-size="9" fill="#0284c7" font-family="sans-serif">lng₂</text>
+
+    <!-- brace / bracket for first 5 bits -->
+    <text x="168" y="213" font-size="10" fill="#475569" text-anchor="middle">← 5 bits → one character</text>
+    <line x1="60" y1="204" x2="296" y2="204" stroke="#475569" stroke-width="1.3" stroke-dasharray="3,2"/>
+    <line x1="60" y1="200" x2="60" y2="208" stroke="#475569" stroke-width="1.3"/>
+    <line x1="296" y1="200" x2="296" y2="208" stroke="#475569" stroke-width="1.3"/>
+
+    <!-- bit 5 lat -->
+    <rect x="316" y="140" width="44" height="38" rx="3" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="338" y="164" fill="#78350f" font-weight="700">0</text>
+    <text x="338" y="190" font-size="9" fill="#d97706" font-family="sans-serif">lat₂</text>
+    <!-- bit 6 lng -->
+    <rect x="364" y="140" width="44" height="38" rx="3" fill="#dbeafe" stroke="#0284c7" stroke-width="1.5"/>
+    <text x="386" y="164" fill="#1e3a8a" font-weight="700">0</text>
+    <text x="386" y="190" font-size="9" fill="#0284c7" font-family="sans-serif">lng₃</text>
+    <!-- bit 7 lat -->
+    <rect x="412" y="140" width="44" height="38" rx="3" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="434" y="164" fill="#78350f" font-weight="700">1</text>
+    <text x="434" y="190" font-size="9" fill="#d97706" font-family="sans-serif">lat₃</text>
+    <!-- bit 8 lng -->
+    <rect x="460" y="140" width="44" height="38" rx="3" fill="#dbeafe" stroke="#0284c7" stroke-width="1.5"/>
+    <text x="482" y="164" fill="#1e3a8a" font-weight="700">1</text>
+    <text x="482" y="190" font-size="9" fill="#0284c7" font-family="sans-serif">lng₄</text>
+    <!-- bit 9 lat — completes second char -->
+    <rect x="508" y="140" width="44" height="38" rx="3" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="530" y="164" fill="#78350f" font-weight="700">0</text>
+    <text x="530" y="190" font-size="9" fill="#d97706" font-family="sans-serif">lat₄</text>
+  </g>
+
+  <!-- Arrow down to 5-bit chunk values -->
+  <line x1="178" y1="226" x2="178" y2="248" stroke="#94a3b8" stroke-width="1.5"/>
+  <polygon points="178,254 174,244 182,244" fill="#94a3b8"/>
+  <line x1="434" y1="226" x2="434" y2="248" stroke="#94a3b8" stroke-width="1.5"/>
+  <polygon points="434,254 430,244 438,244" fill="#94a3b8"/>
+
+  <!-- base32 lookup boxes -->
+  <rect x="104" y="254" width="148" height="50" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8"/>
+  <text x="178" y="274" font-size="11" fill="#14532d" text-anchor="middle" font-weight="700">binary 11011 = 27</text>
+  <text x="178" y="292" font-size="13" fill="#14532d" text-anchor="middle" font-weight="700" font-family="monospace">base32["9q8…"] → '9'</text>
+
+  <rect x="360" y="254" width="148" height="50" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8"/>
+  <text x="434" y="274" font-size="11" fill="#14532d" text-anchor="middle" font-weight="700">binary 00110 = 6</text>
+  <text x="434" y="292" font-size="13" fill="#14532d" text-anchor="middle" font-weight="700" font-family="monospace">base32[6] → '8'</text>
+
+  <!-- Alphabet note -->
+  <rect x="60" y="320" width="596" height="38" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.3"/>
+  <text x="358" y="337" font-size="10.5" fill="#78350f" text-anchor="middle" font-weight="700">Alphabet: 0123456789bcdefghjkmnpqrstuvwxyz  (32 chars — no a, i, l, o to avoid visual confusion)</text>
+  <text x="358" y="352" font-size="10.5" fill="#78350f" text-anchor="middle">5 bits → index 0–31 → one character. 6 chars = 30 bits = 15 lng bits + 15 lat bits.</text>
+</svg>

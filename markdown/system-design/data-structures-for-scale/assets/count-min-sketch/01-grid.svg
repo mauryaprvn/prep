@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" width="720" height="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <rect width="720" height="400" fill="#fafcfe" rx="10"/>
+  <text x="360" y="26" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Count-Min Sketch: a d×w counter grid with d hash functions</text>
+  <text x="360" y="46" font-size="11" fill="#64748b" text-anchor="middle">Each row has its own hash function. Update: increment one cell per row. Estimate: take the minimum.</text>
+
+  <!-- Column labels w=8 shown; x0=140, cell width=64 -->
+  <g font-size="10.5" fill="#64748b" text-anchor="middle">
+    <text x="172" y="72">col 0</text>
+    <text x="236" y="72">col 1</text>
+    <text x="300" y="72">col 2</text>
+    <text x="364" y="72">col 3</text>
+    <text x="428" y="72">col 4</text>
+    <text x="492" y="72">col 5</text>
+    <text x="556" y="72">col 6</text>
+    <text x="620" y="72">col 7</text>
+  </g>
+  <!-- "w columns" brace label -->
+  <line x1="140" y1="62" x2="652" y2="62" stroke="#94a3b8" stroke-width="1"/>
+  <text x="396" y="58" font-size="10" fill="#94a3b8" text-anchor="middle">w = 8 columns (width controls ε)</text>
+
+  <!-- Row 0 -->
+  <text x="54" y="107" font-size="11" fill="#475569" text-anchor="middle" font-weight="700">row 0</text>
+  <text x="108" y="107" font-size="11" fill="#475569" text-anchor="middle" font-family="monospace">h₀(x)</text>
+  <rect x="140" y="82" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="172" y="107" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="204" y="82" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="236" y="107" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="268" y="82" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="300" y="107" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="332" y="82" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="364" y="107" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="396" y="82" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="428" y="107" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="460" y="82" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="492" y="107" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="524" y="82" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="556" y="107" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="588" y="82" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="620" y="107" font-size="13" fill="#475569" text-anchor="middle">0</text>
+
+  <!-- Row 1 -->
+  <text x="54" y="147" font-size="11" fill="#475569" text-anchor="middle" font-weight="700">row 1</text>
+  <text x="108" y="147" font-size="11" fill="#475569" text-anchor="middle" font-family="monospace">h₁(x)</text>
+  <rect x="140" y="122" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="172" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="204" y="122" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="236" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="268" y="122" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="300" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="332" y="122" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="364" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="396" y="122" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="428" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="460" y="122" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="492" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="524" y="122" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="556" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="588" y="122" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="620" y="147" font-size="13" fill="#475569" text-anchor="middle">0</text>
+
+  <!-- Row 2 -->
+  <text x="54" y="187" font-size="11" fill="#475569" text-anchor="middle" font-weight="700">row 2</text>
+  <text x="108" y="187" font-size="11" fill="#475569" text-anchor="middle" font-family="monospace">h₂(x)</text>
+  <rect x="140" y="162" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="172" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="204" y="162" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="236" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="268" y="162" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="300" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="332" y="162" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="364" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="396" y="162" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="428" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="460" y="162" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="492" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="524" y="162" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="556" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+  <rect x="588" y="162" width="64" height="38" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/><text x="620" y="187" font-size="13" fill="#475569" text-anchor="middle">0</text>
+
+  <!-- d rows brace on the left -->
+  <line x1="20" y1="82" x2="20" y2="200" stroke="#94a3b8" stroke-width="1"/>
+  <text x="14" y="146" font-size="10" fill="#94a3b8" text-anchor="middle" transform="rotate(-90 14 146)">d = 3 rows (depth controls δ)</text>
+
+  <!-- Summary box -->
+  <rect x="100" y="220" width="520" height="64" rx="8" fill="#eff6ff" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="360" y="241" font-size="12" fill="#075985" text-anchor="middle" font-weight="700">Memory = d × w × sizeof(counter) — independent of key cardinality</text>
+  <text x="360" y="260" font-size="11.5" fill="#075985" text-anchor="middle">ε=1%, δ=0.1% → w=272, d=7 → 1904 counters × 8 bytes ≈ 15 KB</text>
+  <text x="360" y="276" font-size="11.5" fill="#075985" text-anchor="middle">vs. a map[string]uint64 with billions of keys: gigabytes</text>
+
+  <!-- vs Bloom note -->
+  <rect x="100" y="300" width="520" height="50" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.3"/>
+  <text x="360" y="320" font-size="11.5" fill="#14532d" text-anchor="middle" font-weight="700">Bloom cousin: bits→counters, AND→MIN. Bloom answers membership; CMS answers frequency.</text>
+  <text x="360" y="338" font-size="11" fill="#14532d" text-anchor="middle">Bloom: k bits AND-ed (all 1 = probably present). CMS: d counters MIN-ed (smallest = best estimate).</text>
+
+  <text x="360" y="378" font-size="11" fill="#64748b" text-anchor="middle">Keys are never stored. Only the counter grid is kept. You cannot enumerate what was counted.</text>
+</svg>

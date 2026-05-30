@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 410" width="720" height="410" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <rect width="720" height="410" fill="#fafcfe" rx="10"/>
+  <text x="360" y="28" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Sizing: error falls 10× for every ~4.8 extra bits per element</text>
+
+  <!-- axes -->
+  <line x1="90" y1="70" x2="90" y2="380" stroke="#475569" stroke-width="1.5"/>
+  <line x1="90" y1="380" x2="700" y2="380" stroke="#475569" stroke-width="1.5"/>
+
+  <!-- y gridlines + labels (log scale: 1,1e-1..1e-5 at y=70,130,190,250,310,370) -->
+  <g font-size="10.5" fill="#64748b" text-anchor="end">
+    <line x1="90" y1="70" x2="700" y2="70" stroke="#e2e8f0" stroke-width="1"/><text x="84" y="74">1</text>
+    <line x1="90" y1="130" x2="700" y2="130" stroke="#e2e8f0" stroke-width="1"/><text x="84" y="134">10⁻¹</text>
+    <line x1="90" y1="190" x2="700" y2="190" stroke="#e2e8f0" stroke-width="1"/><text x="84" y="194">10⁻²</text>
+    <line x1="90" y1="250" x2="700" y2="250" stroke="#e2e8f0" stroke-width="1"/><text x="84" y="254">10⁻³</text>
+    <line x1="90" y1="310" x2="700" y2="310" stroke="#e2e8f0" stroke-width="1"/><text x="84" y="314">10⁻⁴</text>
+    <line x1="90" y1="370" x2="700" y2="370" stroke="#e2e8f0" stroke-width="1"/><text x="84" y="374">10⁻⁵</text>
+  </g>
+  <text x="30" y="225" font-size="11.5" fill="#475569" text-anchor="middle" font-weight="700" transform="rotate(-90 30 225)">false-positive rate p (log)</text>
+
+  <!-- x ticks: m/n = 0,4.8,9.6,14.4,19.2,24 → x = 90 + (m/n)*25.4 -->
+  <g font-size="10.5" fill="#64748b" text-anchor="middle">
+    <text x="90" y="396">0</text>
+    <text x="212" y="396">4.8</text>
+    <text x="334" y="396">9.6</text>
+    <text x="456" y="396">14.4</text>
+    <text x="578" y="396">19.2</text>
+    <text x="700" y="396">24</text>
+  </g>
+  <text x="395" y="408" font-size="11.5" fill="#475569" text-anchor="middle" font-weight="700">bits per element  (m / n)</text>
+
+  <!-- the curve: straight line on log axis from (90,70) to (700,370) -->
+  <line x1="90" y1="70" x2="700" y2="370" stroke="#0284c7" stroke-width="3"/>
+
+  <!-- operating points -->
+  <!-- (4.8, 0.1) x=212 y=130 -->
+  <circle cx="212" cy="130" r="6" fill="#d97706" stroke="#fff" stroke-width="1.5"/>
+  <text x="222" y="124" font-size="11" fill="#92580f" font-weight="700">10% · k=3</text>
+  <!-- (9.6, 0.01) x=334 y=190 -->
+  <circle cx="334" cy="190" r="6" fill="#d97706" stroke="#fff" stroke-width="1.5"/>
+  <text x="344" y="184" font-size="11" fill="#92580f" font-weight="700">1% · k=7</text>
+  <!-- (14.4, 0.001) x=456 y=250 -->
+  <circle cx="456" cy="250" r="6" fill="#d97706" stroke="#fff" stroke-width="1.5"/>
+  <text x="466" y="244" font-size="11" fill="#92580f" font-weight="700">0.1% · k=10</text>
+  <!-- (19.2, 0.0001) x=578 y=310 -->
+  <circle cx="578" cy="310" r="6" fill="#d97706" stroke="#fff" stroke-width="1.5"/>
+  <text x="588" y="304" font-size="11" fill="#92580f" font-weight="700">0.01% · k=13</text>
+
+  <text x="360" y="58" font-size="11" fill="#64748b" text-anchor="middle">m/n depends only on the target error, never on N — so the curve is the same for a thousand or a billion keys.</text>
+</svg>

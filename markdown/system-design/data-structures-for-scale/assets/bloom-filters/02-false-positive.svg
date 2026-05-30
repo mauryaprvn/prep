@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" width="720" height="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <rect width="720" height="400" fill="#fafcfe" rx="10"/>
+  <text x="360" y="26" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">The false positive: shared bits make an absent key look present</text>
+
+  <!-- legend -->
+  <circle cx="190" cy="52" r="6" fill="#0284c7"/><text x="202" y="56" font-size="11.5" fill="#075985" font-family="monospace">a.com → {1, 6, 13}</text>
+  <circle cx="400" cy="52" r="6" fill="#16a34a"/><text x="412" y="56" font-size="11.5" fill="#14532d" font-family="monospace">b.com → {6, 11, 14}</text>
+
+  <!-- ARRAY A: after inserting a and b -->
+  <text x="60" y="92" font-size="12" fill="#475569" font-weight="700">After inserting a.com and b.com:</text>
+  <g font-size="13" text-anchor="middle">
+    <rect x="60" y="100" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="79" y="126" fill="#94a3b8">0</text>
+    <rect x="98" y="100" width="38" height="40" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/><text x="117" y="126" fill="#78350f" font-weight="700">1</text>
+    <rect x="136" y="100" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="155" y="126" fill="#94a3b8">0</text>
+    <rect x="174" y="100" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="193" y="126" fill="#94a3b8">0</text>
+    <rect x="212" y="100" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="231" y="126" fill="#94a3b8">0</text>
+    <rect x="250" y="100" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="269" y="126" fill="#94a3b8">0</text>
+    <rect x="288" y="100" width="38" height="40" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/><text x="307" y="126" fill="#78350f" font-weight="700">1</text>
+    <rect x="326" y="100" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="345" y="126" fill="#94a3b8">0</text>
+    <rect x="364" y="100" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="383" y="126" fill="#94a3b8">0</text>
+    <rect x="402" y="100" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="421" y="126" fill="#94a3b8">0</text>
+    <rect x="440" y="100" width="38" height="40" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/><text x="459" y="126" fill="#78350f" font-weight="700">1</text>
+    <rect x="478" y="100" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="497" y="126" fill="#94a3b8">0</text>
+    <rect x="516" y="100" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="535" y="126" fill="#94a3b8">0</text>
+    <rect x="554" y="100" width="38" height="40" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/><text x="573" y="126" fill="#78350f" font-weight="700">1</text>
+    <rect x="592" y="100" width="38" height="40" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/><text x="611" y="126" fill="#78350f" font-weight="700">1</text>
+    <rect x="630" y="100" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="649" y="126" fill="#94a3b8">0</text>
+  </g>
+  <g font-size="9.5" fill="#94a3b8" text-anchor="middle">
+    <text x="79" y="154">0</text><text x="117" y="154">1</text><text x="155" y="154">2</text><text x="193" y="154">3</text>
+    <text x="231" y="154">4</text><text x="269" y="154">5</text><text x="307" y="154">6</text><text x="345" y="154">7</text>
+    <text x="383" y="154">8</text><text x="421" y="154">9</text><text x="459" y="154">10</text><text x="497" y="154">11</text>
+    <text x="535" y="154">12</text><text x="573" y="154">13</text><text x="611" y="154">14</text><text x="649" y="154">15</text>
+  </g>
+
+  <!-- query box -->
+  <rect x="270" y="186" width="180" height="34" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="360" y="208" font-size="12" fill="#991b1b" text-anchor="middle" font-weight="700" font-family="monospace">Test("https://z.com")</text>
+  <text x="360" y="240" font-size="11" fill="#991b1b" text-anchor="middle">z.com was never inserted. Its hashes land on {6, 11, 13}.</text>
+
+  <!-- ARRAY B: probe (same bits), highlight 6,11,13 -->
+  <g font-size="13" text-anchor="middle">
+    <rect x="60" y="258" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="79" y="284" fill="#94a3b8">0</text>
+    <rect x="98" y="258" width="38" height="40" fill="#fde68a" stroke="#d97706" stroke-width="1.3"/><text x="117" y="284" fill="#78350f">1</text>
+    <rect x="136" y="258" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="155" y="284" fill="#94a3b8">0</text>
+    <rect x="174" y="258" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="193" y="284" fill="#94a3b8">0</text>
+    <rect x="212" y="258" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="231" y="284" fill="#94a3b8">0</text>
+    <rect x="250" y="258" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="269" y="284" fill="#94a3b8">0</text>
+    <!-- 6 probed -->
+    <rect x="288" y="258" width="38" height="40" fill="#fde68a" stroke="#dc2626" stroke-width="3"/><text x="307" y="284" fill="#78350f" font-weight="700">1</text>
+    <rect x="326" y="258" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="345" y="284" fill="#94a3b8">0</text>
+    <rect x="364" y="258" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="383" y="284" fill="#94a3b8">0</text>
+    <rect x="402" y="258" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="421" y="284" fill="#94a3b8">0</text>
+    <!-- 11 probed -->
+    <rect x="440" y="258" width="38" height="40" fill="#fde68a" stroke="#dc2626" stroke-width="3"/><text x="459" y="284" fill="#78350f" font-weight="700">1</text>
+    <rect x="478" y="258" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="497" y="284" fill="#94a3b8">0</text>
+    <rect x="516" y="258" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="535" y="284" fill="#94a3b8">0</text>
+    <!-- 13 probed -->
+    <rect x="554" y="258" width="38" height="40" fill="#fde68a" stroke="#dc2626" stroke-width="3"/><text x="573" y="284" fill="#78350f" font-weight="700">1</text>
+    <rect x="592" y="258" width="38" height="40" fill="#fde68a" stroke="#d97706" stroke-width="1.3"/><text x="611" y="284" fill="#78350f">1</text>
+    <rect x="630" y="258" width="38" height="40" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="649" y="284" fill="#94a3b8">0</text>
+  </g>
+  <g font-size="9.5" fill="#94a3b8" text-anchor="middle">
+    <text x="307" y="312" fill="#dc2626" font-weight="700">6</text><text x="459" y="312" fill="#dc2626" font-weight="700">11</text><text x="573" y="312" fill="#dc2626" font-weight="700">13</text>
+  </g>
+
+  <rect x="150" y="330" width="420" height="50" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="360" y="351" font-size="12" fill="#991b1b" text-anchor="middle" font-weight="700">All three probed bits are 1 → "probably present"</text>
+  <text x="360" y="369" font-size="11" fill="#991b1b" text-anchor="middle">…but z.com was never added. Those bits came from a.com and b.com. FALSE POSITIVE.</text>
+</svg>
