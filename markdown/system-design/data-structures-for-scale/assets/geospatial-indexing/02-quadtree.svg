@@ -1,76 +1,78 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
-  <rect width="760" height="420" fill="#fafcfe" rx="10"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 430" width="820" height="430" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <rect width="820" height="430" fill="#fafcfe" rx="10"/>
   <title>Quadtree: subdivide a cell into four only where points are dense</title>
-  <text x="380" y="28" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Quadtree: depth follows density — empty space stays one big cell</text>
+  <text x="410" y="28" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Quadtree: depth follows density — empty space stays one big cell</text>
 
   <!-- LEFT: the spatial subdivision -->
-  <text x="200" y="56" font-size="12" fill="#475569" text-anchor="middle" font-weight="700">space partition</text>
+  <text x="190" y="56" font-size="12" fill="#475569" text-anchor="middle" font-weight="700">space partition</text>
   <g transform="translate(40,66)" stroke="#94a3b8" fill="none">
-    <rect x="0" y="0" width="320" height="320" stroke="#475569"/>
+    <rect x="0" y="0" width="300" height="300" stroke="#475569"/>
     <!-- split into 4 quadrants -->
-    <line x1="160" y1="0" x2="160" y2="320"/>
-    <line x1="0" y1="160" x2="320" y2="160"/>
-    <!-- top-left sparse: stays large (no further split) -->
-    <!-- bottom-right dense: subdivide -->
-    <line x1="160" y1="240" x2="320" y2="240"/>
-    <line x1="240" y1="160" x2="240" y2="320"/>
-    <!-- deepest split in the densest sub-quadrant (bottom-right of bottom-right) -->
-    <line x1="240" y1="280" x2="320" y2="280"/>
-    <line x1="280" y1="240" x2="280" y2="320"/>
+    <line x1="150" y1="0" x2="150" y2="300"/>
+    <line x1="0" y1="150" x2="300" y2="150"/>
+    <!-- bottom-right quadrant subdivides -->
+    <line x1="225" y1="150" x2="225" y2="300"/>
+    <line x1="150" y1="225" x2="300" y2="225"/>
+    <!-- densest sub-quadrant (bottom-right of bottom-right) subdivides again -->
+    <line x1="262" y1="225" x2="262" y2="300"/>
+    <line x1="225" y1="262" x2="300" y2="262"/>
   </g>
-  <!-- capacity note -->
-  <text x="200" y="404" font-size="11" fill="#334155" text-anchor="middle">split when a cell holds &gt; capacity (here 1) point</text>
+  <text x="190" y="404" font-size="11" fill="#334155" text-anchor="middle">split when a cell holds &gt; capacity (here 1) point</text>
+
   <!-- points -->
   <g transform="translate(40,66)" fill="#1d4ed8">
-    <circle cx="60" cy="70" r="4"/>            <!-- top-left, lone -->
+    <circle cx="95" cy="95" r="4"/>            <!-- top-left, lone -->
     <circle cx="220" cy="60" r="4"/>           <!-- top-right, lone -->
-    <circle cx="70" cy="240" r="4"/>           <!-- bottom-left, lone -->
+    <circle cx="70" cy="225" r="4"/>           <!-- bottom-left, lone -->
     <!-- dense cluster bottom-right -->
-    <circle cx="250" cy="195" r="4"/>
-    <circle cx="300" cy="200" r="4"/>
-    <circle cx="255" cy="255" r="4"/>
-    <circle cx="300" cy="300" r="4"/>
-    <circle cx="265" cy="290" r="4"/>
+    <circle cx="245" cy="185" r="4"/>
+    <circle cx="288" cy="200" r="4"/>
+    <circle cx="240" cy="248" r="4"/>
+    <circle cx="285" cy="288" r="4"/>
+    <circle cx="248" cy="280" r="4"/>
   </g>
-  <text x="95" y="135" font-size="10" fill="#94a3b8">sparse → 1 big cell</text>
-  <text x="300" y="350" font-size="10" fill="#b45309" text-anchor="end">dense → deep splits</text>
+  <!-- callouts placed in empty regions -->
+  <text x="52" y="108" font-size="10" fill="#94a3b8">sparse → 1 big cell</text>
+  <text x="200" y="328" font-size="10" fill="#b45309">dense → deep splits</text>
 
   <!-- RIGHT: the tree -->
-  <text x="590" y="56" font-size="12" fill="#475569" text-anchor="middle" font-weight="700">the tree (NW NE SW SE)</text>
+  <text x="620" y="56" font-size="12" fill="#475569" text-anchor="middle" font-weight="700">the tree (NW NE SW SE)</text>
   <g font-size="10.5" fill="#1f2937" text-anchor="middle">
     <!-- root -->
-    <rect x="555" y="70" width="70" height="24" rx="5" fill="#e0e7ff" stroke="#6366f1"/>
-    <text x="590" y="86">root</text>
+    <rect x="585" y="70" width="70" height="24" rx="5" fill="#e0e7ff" stroke="#6366f1"/>
+    <text x="620" y="86">root</text>
     <!-- level 1 four children -->
-    <line x1="590" y1="94" x2="500" y2="130" stroke="#94a3b8"/>
-    <line x1="590" y1="94" x2="560" y2="130" stroke="#94a3b8"/>
-    <line x1="590" y1="94" x2="620" y2="130" stroke="#94a3b8"/>
-    <line x1="590" y1="94" x2="680" y2="130" stroke="#94a3b8"/>
+    <line x1="620" y1="94" x2="495" y2="130" stroke="#94a3b8"/>
+    <line x1="620" y1="94" x2="560" y2="130" stroke="#94a3b8"/>
+    <line x1="620" y1="94" x2="625" y2="130" stroke="#94a3b8"/>
+    <line x1="620" y1="94" x2="690" y2="130" stroke="#94a3b8"/>
     <g fill="#ecfdf5" stroke="#10b981">
-      <rect x="475" y="130" width="46" height="22" rx="5"/>
+      <rect x="470" y="130" width="46" height="22" rx="5"/>
       <rect x="537" y="130" width="46" height="22" rx="5"/>
-      <rect x="597" y="130" width="46" height="22" rx="5"/>
+      <rect x="602" y="130" width="46" height="22" rx="5"/>
     </g>
-    <rect x="657" y="130" width="46" height="22" rx="5" fill="#fef3c7" stroke="#f59e0b"/>
-    <g fill="#065f46"><text x="498" y="145">NW•</text><text x="560" y="145">NE•</text><text x="620" y="145">SW•</text></g>
-    <text x="680" y="145" fill="#92400e">SE↓</text>
+    <rect x="667" y="130" width="46" height="22" rx="5" fill="#fef3c7" stroke="#f59e0b"/>
+    <g fill="#065f46"><text x="493" y="145">NW•</text><text x="560" y="145">NE•</text><text x="625" y="145">SW•</text></g>
+    <text x="690" y="145" fill="#92400e">SE↓</text>
     <!-- SE subdivides -->
-    <line x1="680" y1="152" x2="630" y2="186" stroke="#94a3b8"/>
-    <line x1="680" y1="152" x2="665" y2="186" stroke="#94a3b8"/>
-    <line x1="680" y1="152" x2="700" y2="186" stroke="#94a3b8"/>
-    <line x1="680" y1="152" x2="735" y2="186" stroke="#94a3b8"/>
+    <line x1="690" y1="152" x2="615" y2="188" stroke="#94a3b8"/>
+    <line x1="690" y1="152" x2="660" y2="188" stroke="#94a3b8"/>
+    <line x1="690" y1="152" x2="705" y2="188" stroke="#94a3b8"/>
+    <line x1="690" y1="152" x2="755" y2="188" stroke="#94a3b8"/>
     <g fill="#ecfdf5" stroke="#10b981">
-      <rect x="610" y="186" width="40" height="20" rx="4"/>
-      <rect x="655" y="186" width="22" height="20" rx="4"/>
-      <rect x="682" y="186" width="22" height="20" rx="4"/>
+      <rect x="595" y="188" width="40" height="20" rx="4"/>
+      <rect x="640" y="188" width="24" height="20" rx="4"/>
+      <rect x="669" y="188" width="24" height="20" rx="4"/>
     </g>
-    <rect x="715" y="186" width="40" height="20" rx="4" fill="#fef3c7" stroke="#f59e0b"/>
-    <text x="735" y="200" fill="#92400e" font-size="9">SE↓</text>
-    <line x1="735" y1="206" x2="735" y2="226" stroke="#94a3b8"/>
-    <rect x="700" y="226" width="70" height="20" rx="4" fill="#fee2e2" stroke="#ef4444"/>
-    <text x="735" y="240" fill="#991b1b" font-size="9">leaf (deepest)</text>
+    <rect x="735" y="188" width="40" height="20" rx="4" fill="#fef3c7" stroke="#f59e0b"/>
+    <text x="755" y="202" fill="#92400e" font-size="9">SE↓</text>
+    <line x1="755" y1="208" x2="755" y2="230" stroke="#94a3b8"/>
+    <rect x="708" y="230" width="94" height="22" rx="4" fill="#fee2e2" stroke="#ef4444"/>
+    <text x="755" y="245" fill="#991b1b" font-size="9.5">leaf (deepest)</text>
   </g>
-  <text x="590" y="290" font-size="10.5" fill="#334155" text-anchor="middle">leaf holds points · internal node holds 4 child pointers</text>
-  <text x="590" y="320" font-size="10.5" fill="#b91c1c" text-anchor="middle" font-weight="700">adaptive: pruning a sparse region is one node compare</text>
-  <text x="590" y="344" font-size="10.5" fill="#475569" text-anchor="middle">cost: pointer-chasing tree mutates on every insert/move</text>
+  <g text-anchor="middle">
+    <text x="620" y="300" font-size="10.5" fill="#334155">leaf holds points · internal node holds 4 child pointers</text>
+    <text x="620" y="328" font-size="10.5" fill="#b91c1c" font-weight="700">adaptive: pruning a sparse region is one node compare</text>
+    <text x="620" y="352" font-size="10.5" fill="#475569">cost: a pointer-chasing tree mutates on every insert/move</text>
+  </g>
 </svg>
