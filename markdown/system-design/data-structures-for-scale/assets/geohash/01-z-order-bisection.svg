@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" width="720" height="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <rect width="720" height="400" fill="#fafcfe" rx="10"/>
+  <title>Recursive bisection and Z-order (Morton) curve</title>
+  <text x="360" y="26" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Recursive bisection: each bit halves a range, bits interleaved lng/lat</text>
+
+  <!-- Level 0: whole world -->
+  <text x="60" y="58" font-size="11.5" fill="#475569" font-weight="700">Level 0 — whole world</text>
+  <rect x="60" y="64" width="260" height="80" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8" rx="4"/>
+  <text x="190" y="108" font-size="11" fill="#1e3a8a" text-anchor="middle">lng [-180, 180]  lat [-90, 90]</text>
+  <text x="190" y="125" font-size="10.5" fill="#3b82f6" text-anchor="middle">0 bits — 1 cell</text>
+
+  <!-- arrow down -->
+  <line x1="190" y1="144" x2="190" y2="164" stroke="#94a3b8" stroke-width="1.5"/>
+  <polygon points="190,170 186,160 194,160" fill="#94a3b8"/>
+  <text x="210" y="158" font-size="10" fill="#64748b">bit 0 → lng</text>
+
+  <!-- Level 1: split on longitude -->
+  <text x="60" y="185" font-size="11.5" fill="#475569" font-weight="700">Level 1 — first bit bisects longitude</text>
+  <rect x="60" y="191" width="120" height="60" fill="#dbeafe" stroke="#0284c7" stroke-width="1.8" rx="4"/>
+  <text x="120" y="218" font-size="10.5" fill="#075985" text-anchor="middle">bit=0</text>
+  <text x="120" y="233" font-size="10" fill="#075985" text-anchor="middle">lng [-180, 0)</text>
+  <rect x="200" y="191" width="120" height="60" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.8" rx="4"/>
+  <text x="260" y="218" font-size="10.5" fill="#075985" text-anchor="middle">bit=1</text>
+  <text x="260" y="233" font-size="10" fill="#075985" text-anchor="middle">lng [0, 180]</text>
+
+  <!-- arrow down -->
+  <line x1="260" y1="251" x2="260" y2="270" stroke="#94a3b8" stroke-width="1.5"/>
+  <polygon points="260,276 256,266 264,266" fill="#94a3b8"/>
+  <text x="282" y="265" font-size="10" fill="#64748b">bit 1 → lat</text>
+
+  <!-- Level 2: split on latitude (right half only shown) -->
+  <text x="60" y="291" font-size="11.5" fill="#475569" font-weight="700">Level 2 — second bit bisects latitude (within lng [0,180])</text>
+  <rect x="140" y="296" width="115" height="58" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" rx="4"/>
+  <text x="197" y="321" font-size="10.5" fill="#78350f" text-anchor="middle">bits 10</text>
+  <text x="197" y="337" font-size="10" fill="#78350f" text-anchor="middle">lat [-90, 0)</text>
+  <rect x="265" y="296" width="115" height="58" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" rx="4"/>
+  <text x="322" y="321" font-size="10.5" fill="#78350f" text-anchor="middle">bits 11</text>
+  <text x="322" y="337" font-size="10" fill="#78350f" text-anchor="middle">lat [0, 90]</text>
+
+  <!-- Z-order curve panel on the right -->
+  <text x="430" y="58" font-size="11.5" fill="#475569" font-weight="700">Z-order (Morton) curve — 4 cells after 2 bits</text>
+
+  <!-- 2x2 grid showing Z-order -->
+  <rect x="430" y="66" width="110" height="80" fill="#dbeafe" stroke="#0284c7" stroke-width="1.5" rx="3"/>
+  <text x="485" y="98" font-size="12" fill="#1e3a8a" text-anchor="middle" font-weight="700">00</text>
+  <text x="485" y="115" font-size="9.5" fill="#075985" text-anchor="middle">W hemisphere</text>
+  <text x="485" y="127" font-size="9.5" fill="#075985" text-anchor="middle">south</text>
+
+  <rect x="550" y="66" width="110" height="80" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5" rx="3"/>
+  <text x="605" y="98" font-size="12" fill="#1e3a8a" text-anchor="middle" font-weight="700">10</text>
+  <text x="605" y="115" font-size="9.5" fill="#075985" text-anchor="middle">E hemisphere</text>
+  <text x="605" y="127" font-size="9.5" fill="#075985" text-anchor="middle">south</text>
+
+  <rect x="430" y="156" width="110" height="80" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" rx="3"/>
+  <text x="485" y="188" font-size="12" fill="#78350f" text-anchor="middle" font-weight="700">01</text>
+  <text x="485" y="205" font-size="9.5" fill="#78350f" text-anchor="middle">W hemisphere</text>
+  <text x="485" y="217" font-size="9.5" fill="#78350f" text-anchor="middle">north</text>
+
+  <rect x="550" y="156" width="110" height="80" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" rx="3"/>
+  <text x="605" y="188" font-size="12" fill="#78350f" text-anchor="middle" font-weight="700">11</text>
+  <text x="605" y="205" font-size="9.5" fill="#78350f" text-anchor="middle">E hemisphere</text>
+  <text x="605" y="217" font-size="9.5" fill="#78350f" text-anchor="middle">north</text>
+
+  <!-- Z-curve path -->
+  <polyline points="485,106 485,150 550,150 605,106" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3"/>
+  <polyline points="485,196 485,240 550,240 605,196" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3"/>
+  <line x1="485" y1="150" x2="485" y2="156" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3"/>
+  <line x1="605" y1="106" x2="605" y2="156" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3"/>
+
+  <!-- bit pattern label -->
+  <text x="430" y="258" font-size="10.5" fill="#64748b">Bit layout: lng bit, lat bit, lng bit, lat bit …</text>
+  <text x="430" y="272" font-size="10.5" fill="#64748b">Reading top-to-bottom in a sorted store follows the Z.</text>
+
+  <!-- bottom caption -->
+  <text x="360" y="310" font-size="11" fill="#64748b" text-anchor="middle">After 5 pairs of bits (10 bits per character) → 1 base32 char. Shared prefix = shared region.</text>
+
+  <!-- precision ladder reminder at bottom -->
+  <rect x="60" y="328" width="600" height="58" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.3" rx="6"/>
+  <text x="360" y="347" font-size="11" fill="#14532d" text-anchor="middle" font-weight="700">Each character = 5 bits → halves both lat and lng range 2–3 times</text>
+  <text x="360" y="363" font-size="10.5" fill="#14532d" text-anchor="middle">1 char ≈ ±2500 km  ·  4 chars ≈ ±20 km  ·  6 chars ≈ ±610 m  ·  9 chars ≈ ±2.4 m</text>
+  <text x="360" y="378" font-size="10.5" fill="#14532d" text-anchor="middle">Longer geohash = smaller cell = more precise location.</text>
+</svg>

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" width="960" height="480" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <rect width="960" height="480" fill="#fafcfe" rx="10"/>
+  <text x="480" y="28" font-size="15" fill="#1f2937" text-anchor="middle" font-weight="700">Data Structures for Scale — three families, three kinds of cheap query</text>
+
+  <!-- The scale problem band -->
+  <rect x="30" y="52" width="900" height="46" rx="8" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+  <text x="480" y="72" font-size="12.5" fill="#9f1239" text-anchor="middle" font-weight="700">The scale problem: the exact, textbook answer no longer fits in memory · in the latency budget · on one machine</text>
+  <text x="480" y="89" font-size="11.5" fill="#9f1239" text-anchor="middle">The move every time: give up a little exactness / generality → win a lot of space / latency / coordination-freedom</text>
+
+  <!-- connectors from band to family headers -->
+  <line x1="170" y1="98" x2="170" y2="120" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="480" y1="98" x2="480" y2="120" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="790" y1="98" x2="790" y2="120" stroke="#94a3b8" stroke-width="1.5"/>
+
+  <!-- ===== Column 1: Spatial ===== -->
+  <rect x="30" y="120" width="280" height="44" rx="8" fill="#0284c7"/>
+  <text x="170" y="139" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700">Spatial indexes</text>
+  <text x="170" y="156" font-size="11" fill="#e0f2fe" text-anchor="middle" font-style="italic">"what is near here?"</text>
+
+  <!-- items col1 -->
+  <rect x="30" y="180" width="280" height="42" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="170" y="198" font-size="12" fill="#1e3a8a" text-anchor="middle" font-weight="700">Geohash</text>
+  <text x="170" y="213" font-size="10.5" fill="#3b5b8c" text-anchor="middle">lat/lng → sortable string prefix</text>
+
+  <rect x="30" y="230" width="280" height="42" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="170" y="248" font-size="12" fill="#1e3a8a" text-anchor="middle" font-weight="700">Quad Trees</text>
+  <text x="170" y="263" font-size="10.5" fill="#3b5b8c" text-anchor="middle">recursive 4-way subdivision</text>
+
+  <rect x="30" y="280" width="280" height="42" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="170" y="298" font-size="12" fill="#1e3a8a" text-anchor="middle" font-weight="700">R-Trees</text>
+  <text x="170" y="313" font-size="10.5" fill="#3b5b8c" text-anchor="middle">rectangles &amp; overlap pruning</text>
+
+  <rect x="30" y="330" width="280" height="42" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="170" y="348" font-size="12" fill="#1e3a8a" text-anchor="middle" font-weight="700">S2 &amp; H3</text>
+  <text x="170" y="363" font-size="10.5" fill="#3b5b8c" text-anchor="middle">global cells, clean neighbors</text>
+
+  <!-- ===== Column 2: Probabilistic ===== -->
+  <rect x="340" y="120" width="280" height="44" rx="8" fill="#d97706"/>
+  <text x="480" y="139" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700">Probabilistic sketches</text>
+  <text x="480" y="156" font-size="11" fill="#fef3c7" text-anchor="middle" font-style="italic">"seen it? how many? how often? how similar?"</text>
+
+  <rect x="340" y="180" width="280" height="42" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="480" y="198" font-size="12" fill="#78350f" text-anchor="middle" font-weight="700">Bloom Filter</text>
+  <text x="480" y="213" font-size="10.5" fill="#92580f" text-anchor="middle">membership · no deletes</text>
+
+  <rect x="340" y="230" width="280" height="42" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="480" y="248" font-size="12" fill="#78350f" text-anchor="middle" font-weight="700">Cuckoo Filter</text>
+  <text x="480" y="263" font-size="10.5" fill="#92580f" text-anchor="middle">membership · with deletes</text>
+
+  <rect x="340" y="280" width="280" height="42" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="480" y="298" font-size="12" fill="#78350f" text-anchor="middle" font-weight="700">HyperLogLog</text>
+  <text x="480" y="313" font-size="10.5" fill="#92580f" text-anchor="middle">distinct count in ~12 KB</text>
+
+  <rect x="340" y="330" width="280" height="42" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="480" y="348" font-size="12" fill="#78350f" text-anchor="middle" font-weight="700">Count-Min Sketch</text>
+  <text x="480" y="363" font-size="10.5" fill="#92580f" text-anchor="middle">frequency · over-counts only</text>
+
+  <rect x="340" y="380" width="280" height="42" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="480" y="398" font-size="12" fill="#78350f" text-anchor="middle" font-weight="700">MinHash</text>
+  <text x="480" y="413" font-size="10.5" fill="#92580f" text-anchor="middle">set similarity (+ LSH)</text>
+
+  <!-- ===== Column 3: Ordered & verifiable ===== -->
+  <rect x="650" y="120" width="280" height="44" rx="8" fill="#16a34a"/>
+  <text x="790" y="139" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="700">Ordered &amp; verifiable</text>
+  <text x="790" y="156" font-size="11" fill="#dcfce7" text-anchor="middle" font-style="italic">"keep order / prove integrity — at scale"</text>
+
+  <rect x="650" y="180" width="280" height="42" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="790" y="198" font-size="12" fill="#14532d" text-anchor="middle" font-weight="700">Skip Lists</text>
+  <text x="790" y="213" font-size="10.5" fill="#256b3e" text-anchor="middle">ordered · concurrency-friendly</text>
+
+  <rect x="650" y="230" width="280" height="42" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="790" y="248" font-size="12" fill="#14532d" text-anchor="middle" font-weight="700">Merkle Trees</text>
+  <text x="790" y="263" font-size="10.5" fill="#256b3e" text-anchor="middle">diff &amp; verify in O(log n)</text>
+
+  <!-- col3 footnote -->
+  <rect x="650" y="290" width="280" height="82" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text x="790" y="312" font-size="10.5" fill="#475569" text-anchor="middle" font-weight="700">These two recover what sketches</text>
+  <text x="790" y="328" font-size="10.5" fill="#475569" text-anchor="middle">give up — order and certainty —</text>
+  <text x="790" y="344" font-size="10.5" fill="#475569" text-anchor="middle">but with mechanics designed for</text>
+  <text x="790" y="360" font-size="10.5" fill="#475569" text-anchor="middle">concurrency and distribution.</text>
+
+  <!-- footer -->
+  <text x="480" y="446" font-size="11" fill="#64748b" text-anchor="middle">Pick the family by the query, then defend the trade: what error did you accept, why is it safe here, how do you tune it, how does it fail?</text>
+</svg>
