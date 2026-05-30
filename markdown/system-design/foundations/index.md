@@ -20,7 +20,7 @@ Foundation notes are created one node at a time. Existing notes are linked besid
 - [F11] Bloom / HLL / Count-Min - depends: F1
 - [F12] Inverted index and trie - depends: F1, F2
 - [F13] Geohash / quadtree / S2 / H3 - depends: F2
-- [F14] CRDT / OT - depends: F7, F9
+- [F14] CRDT / OT - depends: F7, F9 - [CRDTs and Operational Transformation](crdts-and-operational-transformation.md)
 - [F15] Merkle tree - depends: F6
 - [F16] Consensus, leases, fencing - depends: F6, F7
 

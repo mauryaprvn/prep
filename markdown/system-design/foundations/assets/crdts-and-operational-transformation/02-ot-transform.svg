@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+  </defs>
+  <rect width="760" height="360" fill="#fafafa"/>
+  <text x="380" y="26" text-anchor="middle" font-weight="700" font-size="15">OT: transform a concurrent op so it lands where the author meant</text>
+
+  <rect x="300" y="44" width="160" height="36" rx="8" fill="#eef2f7" stroke="#888"/>
+  <text x="380" y="68" text-anchor="middle" font-weight="700">shared: "abcd"</text>
+
+  <!-- Alice column -->
+  <text x="190" y="110" text-anchor="middle" font-weight="700" fill="#2c7be5">Alice replica</text>
+  <rect x="60" y="122" width="260" height="40" rx="6" fill="#e8f4fd" stroke="#2c7be5"/>
+  <text x="190" y="147" text-anchor="middle">local: insert 'X' at 2 → "abXcd"</text>
+
+  <!-- Bob column -->
+  <text x="570" y="110" text-anchor="middle" font-weight="700" fill="#e0a800">Bob replica</text>
+  <rect x="440" y="122" width="260" height="40" rx="6" fill="#fff7e6" stroke="#e0a800"/>
+  <text x="570" y="147" text-anchor="middle">local: insert 'Y' at 1 → "aYbcd"</text>
+
+  <!-- crossing ops -->
+  <line x1="320" y1="142" x2="450" y2="200" stroke="#2c7be5" marker-end="url(#arrow)"/>
+  <line x1="440" y1="142" x2="310" y2="200" stroke="#e0a800" marker-end="url(#arrow)"/>
+
+  <rect x="60" y="200" width="300" height="58" rx="6" fill="#fff" stroke="#888"/>
+  <text x="210" y="222" text-anchor="middle">Bob's insert(1,'Y') arrives at Alice</text>
+  <text x="210" y="243" text-anchor="middle" fill="#1e8449">1 &lt; 2 → unchanged: insert(1,'Y')</text>
+
+  <rect x="400" y="200" width="300" height="58" rx="6" fill="#fff" stroke="#888"/>
+  <text x="550" y="222" text-anchor="middle">Alice's insert(2,'X') arrives at Bob</text>
+  <text x="550" y="243" text-anchor="middle" fill="#c0392b">2 &gt; 1 → T shifts to insert(3,'X')</text>
+
+  <!-- converge -->
+  <rect x="260" y="290" width="240" height="44" rx="8" fill="#eafaf1" stroke="#27ae60"/>
+  <text x="380" y="318" text-anchor="middle" font-weight="700" fill="#1e8449">both converge → "aYbXcd"</text>
+  <line x1="210" y1="258" x2="330" y2="288" stroke="#27ae60" marker-end="url(#arrow)"/>
+  <line x1="550" y1="258" x2="430" y2="288" stroke="#27ae60" marker-end="url(#arrow)"/>
+</svg>
