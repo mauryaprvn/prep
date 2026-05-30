@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="340" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13">
+  <style>
+    .title{font-weight:700;font-size:15px}
+    .mut{fill:#666;font-size:11px}
+    .dev{fill:#eaf2fb;stroke:#2471a3;stroke-width:1.3}
+    .user{fill:#fef9e7;stroke:#b7950b;stroke-width:1.4}
+    .sender{fill:#e9f7ef;stroke:#1e8449;stroke-width:1.3}
+    .arrow{stroke:#555;stroke-width:1.3;marker-end:url(#a)}
+    .emit{stroke:#1e8449;stroke-width:1.5;marker-end:url(#g)}
+  </style>
+  <defs>
+    <marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#555"/></marker>
+    <marker id="g" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#1e8449"/></marker>
+  </defs>
+
+  <text x="20" y="26" class="title">Read receipt is per-USER, not per-DEVICE</text>
+  <text x="20" y="46" class="mut">Bob reads on his phone. His laptop must NOT re-emit a second read receipt to Alice.</text>
+
+  <!-- Bob devices -->
+  <text x="20" y="86" class="title">Bob</text>
+  <rect x="20" y="98" width="200" height="56" class="dev"/>
+  <text x="32" y="120">phone: opens chat, reads seq 43</text>
+  <text x="32" y="140" class="mut">device readSeq: 41 &#8594; 43</text>
+
+  <rect x="20" y="170" width="200" height="56" class="dev"/>
+  <text x="32" y="192">laptop: idle</text>
+  <text x="32" y="212" class="mut">device readSeq: 40</text>
+
+  <!-- user cursor -->
+  <rect x="290" y="120" width="200" height="84" class="user"/>
+  <text x="302" y="144">Bob.userReadSeq (max)</text>
+  <text x="302" y="168" class="mut">= max(phone, laptop)</text>
+  <text x="302" y="190">41 &#8594; 43  (advanced)</text>
+
+  <path d="M222,126 C255,128 260,135 288,140" class="arrow"/>
+  <path d="M222,198 C255,196 260,185 288,178" class="arrow"/>
+
+  <!-- emit -->
+  <rect x="540" y="128" width="200" height="68" class="sender"/>
+  <text x="552" y="152">Alice (sender)</text>
+  <text x="552" y="174" class="mut">sees "Read up to 43"</text>
+  <text x="552" y="190" class="mut">exactly once</text>
+
+  <path d="M492,162 C515,162 520,162 538,162" class="emit"/>
+  <text x="500" y="120" fill="#1e8449" class="mut">emit READ only when userReadSeq increases</text>
+
+  <text x="20" y="272" class="mut">Rule: a Read receipt fires on the transition of the USER's monotonic readSeq, deduped by (convID, userID, upToSeq).</text>
+  <text x="20" y="292" class="mut">The laptop later syncs readSeq 40 &#8594; 43 as a self-receipt (mark-as-read on other devices) but emits no receipt to Alice.</text>
+  <text x="20" y="312" class="mut">Same monotonic-cursor rule powers Delivered: max over the user's devices, deduped per upToSeq.</text>
+</svg>

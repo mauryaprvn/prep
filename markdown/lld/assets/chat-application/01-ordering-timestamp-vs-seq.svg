@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="360" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13">
+  <style>
+    .title{font-weight:700;font-size:15px}
+    .lbl{font-size:12px}
+    .bad{fill:#c0392b}
+    .good{fill:#1e8449}
+    .box{fill:#fff;stroke:#555;stroke-width:1.2}
+    .badbox{fill:#fdecea;stroke:#c0392b;stroke-width:1.4}
+    .goodbox{fill:#e9f7ef;stroke:#1e8449;stroke-width:1.4}
+    .mut{fill:#666;font-size:11px}
+    .arrow{stroke:#555;stroke-width:1.2;marker-end:url(#a)}
+  </style>
+  <defs>
+    <marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L7,3 L0,6 z" fill="#555"/>
+    </marker>
+  </defs>
+
+  <text x="20" y="26" class="title">Why wall-clock timestamps cannot order a conversation</text>
+
+  <!-- Top panel: timestamps -->
+  <text x="20" y="58" class="title bad">Naive: order by client timestamp</text>
+  <text x="20" y="78" class="mut">Alice's clock is +400ms ahead of Bob's. Both send "almost together".</text>
+
+  <rect x="20"  y="92" width="150" height="46" class="badbox"/>
+  <text x="30" y="112">Alice: "Hi!"</text>
+  <text x="30" y="130" class="mut">ts = 10:00:00.500</text>
+
+  <rect x="200" y="92" width="150" height="46" class="badbox"/>
+  <text x="210" y="112">Bob: "Hey!"</text>
+  <text x="210" y="130" class="mut">ts = 10:00:00.200</text>
+
+  <text x="380" y="118" class="mut">sorted by ts &#8594;</text>
+
+  <rect x="470" y="92" width="270" height="46" class="badbox"/>
+  <text x="480" y="112" class="bad">Bob "Hey!"  then  Alice "Hi!"</text>
+  <text x="480" y="130" class="mut">WRONG: Alice actually sent first</text>
+
+  <!-- Bottom panel: server seq -->
+  <text x="20" y="186" class="title good">Chosen: server-assigned per-conversation SeqNo</text>
+  <text x="20" y="206" class="mut">Single conversation actor stamps a monotonic seq on arrival order.</text>
+
+  <rect x="20"  y="220" width="150" height="46" class="goodbox"/>
+  <text x="30" y="240">Alice: "Hi!"</text>
+  <text x="30" y="258" class="mut">arrives 1st</text>
+
+  <rect x="200" y="220" width="150" height="46" class="goodbox"/>
+  <text x="210" y="240">Bob: "Hey!"</text>
+  <text x="210" y="258" class="mut">arrives 2nd</text>
+
+  <line x1="172" y1="243" x2="198" y2="243" class="arrow"/>
+  <text x="380" y="246" class="mut">actor assigns &#8594;</text>
+
+  <rect x="470" y="220" width="270" height="46" class="goodbox"/>
+  <text x="480" y="240" class="good">seq=41 "Hi!"   then   seq=42 "Hey!"</text>
+  <text x="480" y="258" class="mut">stable total order, clock-skew immune</text>
+
+  <text x="20" y="312" class="mut">Invariant: SeqNo is assigned by exactly one goroutine per conversation and is strictly increasing.</text>
+  <text x="20" y="332" class="mut">Client timestamps are kept only for display ("sent at"), never for ordering.</text>
+</svg>
