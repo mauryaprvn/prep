@@ -56,6 +56,7 @@ Read them in any order, but they stack roughly simple → subtle within each fam
 
 > **Spatial family, one sitting:** [Geospatial Indexing](geospatial-indexing.md) covers Geohash, Quadtree, R-tree, S2, and H3 together as a single staff-interview walkthrough — the shared "candidates, then exact geometry" pipeline, the boundary trap, a Go Geohash, and the decision table for which one to reach for.
 
+
 ---
 
 ## Exact vs. approximate: the picture to keep in your head
