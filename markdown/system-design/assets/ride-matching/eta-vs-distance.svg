@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 420" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .label { fill: #111827; }
+    .muted { fill: #6b7280; }
+    .title { font-size: 15px; font-weight: 600; fill: #111827; }
+    .badge { font-size: 12px; font-weight: 600; }
+    .good { fill: #047857; }
+    .bad { fill: #b91c1c; }
+  </style>
+
+  <text x="410" y="22" text-anchor="middle" class="title">Distance lies. ETA tells the truth.</text>
+
+  <!-- River -->
+  <path d="M 60 240 C 200 200, 360 320, 540 220 S 760 180, 780 200" stroke="#3b82f6" stroke-width="34" fill="none" opacity="0.35"/>
+  <text x="120" y="195" class="muted" font-style="italic">river — no crossings except bridge</text>
+
+  <!-- Bridge -->
+  <rect x="395" y="230" width="40" height="34" fill="#fde68a" stroke="#92400e"/>
+  <text x="415" y="252" text-anchor="middle" font-size="11" fill="#92400e">bridge</text>
+
+  <!-- Roads (simplified) -->
+  <g stroke="#9ca3af" stroke-width="2" fill="none" stroke-dasharray="3 3">
+    <path d="M 100 320 H 700"/>
+    <path d="M 100 140 H 700"/>
+    <path d="M 200 100 V 360"/>
+    <path d="M 415 100 V 230"/>
+    <path d="M 415 264 V 360"/>
+    <path d="M 600 100 V 360"/>
+  </g>
+
+  <!-- Rider R (south of river) -->
+  <circle cx="300" cy="320" r="10" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5"/>
+  <text x="300" y="345" text-anchor="middle" class="label" font-weight="600">Rider (pickup)</text>
+
+  <!-- Driver A: same side, geometrically close, but boxed in by dead-end -->
+  <circle cx="240" cy="290" r="9" fill="#10b981" stroke="#064e3b" stroke-width="1.5"/>
+  <text x="240" y="278" text-anchor="middle" class="label" font-weight="600">A</text>
+  <text x="180" y="395" class="muted">A: 65m haversine, but one-way streets force 1.4km route → ETA 6 min</text>
+
+  <!-- Driver B: north of river, must cross bridge -->
+  <circle cx="500" cy="120" r="9" fill="#10b981" stroke="#064e3b" stroke-width="1.5"/>
+  <text x="500" y="108" text-anchor="middle" class="label" font-weight="600">B</text>
+  <text x="490" y="80" class="muted">B: 220m haversine, bridge route 380m → ETA 2 min</text>
+
+  <!-- Path A: convoluted -->
+  <path d="M 240 290 L 200 290 L 200 360 L 415 360 L 415 320 L 300 320" stroke="#dc2626" stroke-width="2.5" fill="none" stroke-dasharray="6 3"/>
+  <!-- Path B: through bridge -->
+  <path d="M 500 120 L 415 120 L 415 230 L 415 264 L 415 320 L 300 320" stroke="#047857" stroke-width="2.5" fill="none"/>
+
+  <!-- Haversine "as crow flies" -->
+  <line x1="240" y1="290" x2="300" y2="320" stroke="#dc2626" stroke-width="1" stroke-dasharray="2 2" opacity="0.6"/>
+  <line x1="500" y1="120" x2="300" y2="320" stroke="#047857" stroke-width="1" stroke-dasharray="2 2" opacity="0.6"/>
+
+  <!-- Verdict -->
+  <rect x="540" y="280" width="240" height="110" rx="6" fill="#f9fafb" stroke="#d1d5db"/>
+  <text x="660" y="300" text-anchor="middle" class="title">Verdict</text>
+  <text x="555" y="322" class="label">Greedy by distance → picks A</text>
+  <text x="555" y="342" class="bad badge">     wrong: 6 min ETA</text>
+  <text x="555" y="364" class="label">Score by ETA → picks B</text>
+  <text x="555" y="384" class="good badge">     correct: 2 min ETA</text>
+</svg>
