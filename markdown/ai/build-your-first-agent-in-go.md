@@ -845,6 +845,7 @@ You came in unable to build one. You leave with a process that loops, calls your
 
 | Next read | What it adds on top of this doc |
 | --- | --- |
+| `build-your-first-agent-in-go-openai.md` | The same agent against the OpenAI API (GPT & Codex) — same harness, different wire. |
 | `tool-use-and-function-calling.md` | The same loop with production depth: parallel calls, rate limiting, spans, oversized payloads, MCP. |
 | `prompting-as-an-api-contract.md` | The system prompt and structured outputs as a contract you version and test. |
 | `rag-retrieval-augmented-generation.md` | Add a `search` tool whose body is a real retrieval pipeline. |
