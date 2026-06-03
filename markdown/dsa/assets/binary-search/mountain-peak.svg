@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
+  <title id="title">Peak finding by comparing a midpoint to its neighbour</title>
+  <desc id="desc">Even without a target, the slope is a monotone predicate. The question is A at mid greater than A at mid plus one. It is false while climbing and true once past the peak, so the first true index is the peak.</desc>
+  <defs>
+    <marker id="mp-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      .title { font: 600 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .mono  { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #334155; }
+      .up    { fill: #eef2f7; stroke: #94a3b8; stroke-width: 1.4; }
+      .down  { fill: #dcfce7; stroke: #16a34a; stroke-width: 1.4; }
+      .peak  { fill: #fff7ed; stroke: #f97316; stroke-width: 2.4; }
+      .lab   { font: 700 12px ui-monospace, monospace; fill: #0f172a; }
+      .pred  { font: 700 16px system-ui, sans-serif; }
+      .arrow { stroke: #334155; stroke-width: 1.8; marker-end: url(#mp-arrow); fill: none; }
+    </style>
+  </defs>
+  <rect fill="#ffffff" width="960" height="380"/>
+  <text x="40" y="38" class="title">No target needed — the slope itself is the monotone predicate</text>
+  <text x="40" y="62" class="small">P(x): A[x] &gt; A[x+1]. False while climbing, true after the summit. The first true index is the peak.</text>
+
+  <!-- profile -->
+  <g transform="translate(96 96)">
+    <rect class="up"   x="0"   y="150" width="64" height="50"  rx="4"/>
+    <rect class="up"   x="68"  y="110" width="64" height="90"  rx="4"/>
+    <rect class="up"   x="136" y="70"  width="64" height="130" rx="4"/>
+    <rect class="peak" x="204" y="34"  width="64" height="166" rx="4"/>
+    <rect class="down" x="272" y="78"  width="64" height="122" rx="4"/>
+    <rect class="down" x="340" y="128" width="64" height="72"  rx="4"/>
+    <rect class="down" x="408" y="166" width="64" height="34"  rx="4"/>
+
+    <g class="lab" text-anchor="middle">
+      <text x="32"  y="222">1</text>
+      <text x="100" y="222">3</text>
+      <text x="168" y="222">6</text>
+      <text x="236" y="222" fill="#c2410c">9</text>
+      <text x="304" y="222">7</text>
+      <text x="372" y="222">4</text>
+      <text x="440" y="222">2</text>
+    </g>
+    <!-- predicate row -->
+    <g class="pred" text-anchor="middle">
+      <text x="32"  y="252" fill="#64748b">F</text>
+      <text x="100" y="252" fill="#64748b">F</text>
+      <text x="168" y="252" fill="#64748b">F</text>
+      <text x="236" y="252" fill="#16a34a">T</text>
+      <text x="304" y="252" fill="#16a34a">T</text>
+      <text x="372" y="252" fill="#16a34a">T</text>
+      <text x="440" y="252" fill="#16a34a">T</text>
+    </g>
+    <text x="-8" y="252" class="mono" text-anchor="end">P:</text>
+  </g>
+
+  <path class="arrow" d="M332 340 L332 300"/>
+  <text x="332" y="318" class="title" text-anchor="middle" fill="#c2410c">first true = peak index 3</text>
+
+  <rect x="640" y="100" width="288" height="200" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="662" y="130" class="title" font-size="15">Why it is safe</text>
+  <text x="662" y="158" class="small">If A[mid] &lt; A[mid+1] we are still</text>
+  <text x="662" y="176" class="small">climbing; a peak must be to the</text>
+  <text x="662" y="194" class="small">right -&gt; lo = mid + 1.</text>
+  <text x="662" y="222" class="small">Otherwise we are at or past it;</text>
+  <text x="662" y="240" class="small">a peak is here or left -&gt; hi = mid.</text>
+  <text x="662" y="276" class="mono" fill="#c2410c">works on unsorted arrays too</text>
+</svg>

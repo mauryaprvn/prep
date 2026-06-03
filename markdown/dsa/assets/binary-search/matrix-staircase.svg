@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-labelledby="title desc">
+  <title id="title">Staircase search on a row-and-column sorted matrix</title>
+  <desc id="desc">Starting at the top right corner, the current value is the largest in its row and smallest in its column. One comparison with the target deletes either the whole current row or the whole current column, giving linear time.</desc>
+  <defs>
+    <marker id="ms-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      .title { font: 600 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .mono  { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #334155; }
+      .cell  { fill: #f1f5f9; stroke: #cbd5e1; stroke-width: 1.3; }
+      .num   { font: 700 16px ui-monospace, monospace; fill: #0f172a; }
+      .start { fill: #fff7ed; stroke: #f97316; stroke-width: 2.6; }
+      .deadR { fill: #fee2e2; stroke: #ef4444; stroke-width: 1.3; }
+      .arrow { stroke: #334155; stroke-width: 1.8; marker-end: url(#ms-arrow); fill: none; }
+    </style>
+  </defs>
+  <rect fill="#ffffff" width="960" height="400"/>
+  <text x="40" y="38" class="title">Search a 2D matrix sorted by row and column — target = 9, start at top-right</text>
+  <text x="40" y="62" class="small">The top-right cell is the max of its row and the min of its column. One comparison eliminates an entire row or column.</text>
+
+  <!-- 4x5 matrix -->
+  <g transform="translate(80 96)">
+    <!-- row 0 -->
+    <rect class="cell"  x="0"   y="0" width="60" height="50" rx="5"/>
+    <rect class="cell"  x="62"  y="0" width="60" height="50" rx="5"/>
+    <rect class="cell"  x="124" y="0" width="60" height="50" rx="5"/>
+    <rect class="cell"  x="186" y="0" width="60" height="50" rx="5"/>
+    <rect class="start" x="248" y="0" width="60" height="50" rx="5"/>
+    <!-- row 1 -->
+    <rect class="cell" x="0"   y="52" width="60" height="50" rx="5"/>
+    <rect class="cell" x="62"  y="52" width="60" height="50" rx="5"/>
+    <rect class="cell" x="124" y="52" width="60" height="50" rx="5"/>
+    <rect class="cell" x="186" y="52" width="60" height="50" rx="5"/>
+    <rect class="deadR" x="248" y="52" width="60" height="50" rx="5"/>
+    <!-- row 2 -->
+    <rect class="cell" x="0"   y="104" width="60" height="50" rx="5"/>
+    <rect class="cell" x="62"  y="104" width="60" height="50" rx="5"/>
+    <rect class="cell" x="124" y="104" width="60" height="50" rx="5"/>
+    <rect class="cell" x="186" y="104" width="60" height="50" rx="5"/>
+    <rect class="deadR" x="248" y="104" width="60" height="50" rx="5"/>
+    <!-- row 3 -->
+    <rect class="cell" x="0"   y="156" width="60" height="50" rx="5"/>
+    <rect class="cell" x="62"  y="156" width="60" height="50" rx="5"/>
+    <rect class="cell" x="124" y="156" width="60" height="50" rx="5"/>
+    <rect class="cell" x="186" y="156" width="60" height="50" rx="5"/>
+    <rect class="deadR" x="248" y="156" width="60" height="50" rx="5"/>
+
+    <g class="num" text-anchor="middle">
+      <text x="30"  y="32">1</text><text x="92" y="32">4</text><text x="154" y="32">7</text><text x="216" y="32">11</text><text x="278" y="32" fill="#c2410c">15</text>
+      <text x="30"  y="84">2</text><text x="92" y="84">5</text><text x="154" y="84">8</text><text x="216" y="84">12</text><text x="278" y="84" fill="#b91c1c">19</text>
+      <text x="30"  y="136">3</text><text x="92" y="136">6</text><text x="154" y="136">9</text><text x="216" y="136">16</text><text x="278" y="136" fill="#b91c1c">22</text>
+      <text x="30"  y="188">10</text><text x="92" y="188">13</text><text x="154" y="188">14</text><text x="216" y="188">17</text><text x="278" y="188" fill="#b91c1c">24</text>
+    </g>
+  </g>
+
+  <path class="arrow" d="M450 116 L408 116"/>
+  <text x="458" y="120" class="small">15 &gt; 9, so 15 and everything below it in this column is too big — drop the column</text>
+
+  <rect x="470" y="170" width="430" height="160" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="492" y="200" class="title" font-size="15">The two moves from (r, c) starting top-right</text>
+  <text x="492" y="228" class="mono" fill="#b91c1c">M[r][c] &gt; target  ->  c--   (drop the column)</text>
+  <text x="492" y="252" class="mono" fill="#15803d">M[r][c] &lt; target  ->  r++   (drop the row)</text>
+  <text x="492" y="276" class="mono" fill="#c2410c">M[r][c] == target ->  found</text>
+  <text x="492" y="306" class="small">At most m + n steps. A fully sorted matrix instead flattens</text>
+  <text x="492" y="324" class="small">to one index and does a single O(log mn) binary search.</text>
+</svg>
