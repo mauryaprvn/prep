@@ -11,7 +11,7 @@ Markers used throughout:
 Sections are added incrementally. Current contents:
 
 1. [Streaming & I/O](#1-streaming--io) ✅
-2. Concurrency control *(planned)*
+2. [Concurrency control](#2-concurrency-control) ✅
 3. Resilience & time *(planned)*
 4. HTTP service plumbing *(planned)*
 5. Data & lifecycle *(planned)*
@@ -243,4 +243,205 @@ func processStream(
 
 ---
 
-*Next up (say the word): §2 Concurrency control — `errgroup` fan-out, semaphore-bounded concurrency, worker pool with graceful drain, `singleflight`.*
+## 2. Concurrency control
+
+The unifying rule: **bound it and cancel it.** Unbounded goroutines exhaust memory and downstream quotas; goroutines with no cancellation path leak. Every snippet below caps fan-out and propagates a `ctx`.
+
+### 2.1 `errgroup` fan-out with results
+
+Launch one goroutine per item, collect ordered results, fail fast on the first error (which cancels the rest).
+
+```go
+import (
+	"context"
+	"fmt"
+
+	"golang.org/x/sync/errgroup"
+)
+
+func fetchAll(
+	ctx context.Context,
+	urls []string,
+	fetch func(ctx context.Context, url string) (string, error),
+) ([]string, error) {
+	results := make([]string, len(urls)) // pre-sized: each goroutine owns one index
+	g, ctx := errgroup.WithContext(ctx)
+
+	for i, url := range urls {
+		g.Go(func() error {
+			res, err := fetch(ctx, url)
+			if err != nil {
+				return fmt.Errorf("fetch %s: %w", url, err) // cancels ctx for peers
+			}
+			results[i] = res
+			return nil
+		})
+	}
+
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+	return results, nil
+}
+```
+
+**Production notes**
+- 💡 Writing to **distinct indices** of a pre-sized slice is race-free — no mutex needed. Don't `append` to a shared slice from goroutines; that races.
+- 🪤 Go ≤ 1.21: add `i, url := i, url` inside the loop — the loop variable was shared. Go 1.22+ scopes it per-iteration, so the capture above is safe as written.
+- 🪤 `g.Wait()` returns only the *first* error; later failures are dropped. Wrap with `%w` so the caller can `errors.Is`/`As`.
+
+> **Interview tip:** "Pre-size the results slice and let each goroutine own its index" is the lock-free answer they want — beats a mutex-guarded map.
+
+### 2.2 Bounded concurrency (run N-at-a-time)
+
+Same fan-out, but cap how many run simultaneously — protects downstream services and your own memory.
+
+```go
+func mapBounded(
+	ctx context.Context,
+	items []string,
+	limit int,
+	work func(ctx context.Context, item string) error,
+) error {
+	g, ctx := errgroup.WithContext(ctx)
+	g.SetLimit(limit) // at most `limit` goroutines active; Go() blocks past that
+
+	for _, item := range items {
+		g.Go(func() error {
+			return work(ctx, item)
+		})
+	}
+	return g.Wait()
+}
+```
+
+Dependency-free version with a buffered channel as a counting semaphore:
+
+```go
+import "sync"
+
+func mapBoundedChan(items []string, limit int, work func(item string)) {
+	sem := make(chan struct{}, limit) // capacity == max concurrency
+	var wg sync.WaitGroup
+
+	for _, item := range items {
+		sem <- struct{}{} // acquire — blocks once `limit` are in flight
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }() // release
+			work(item)
+		}()
+	}
+	wg.Wait()
+}
+```
+
+**Production notes**
+- 💡 `g.SetLimit(n)` makes `g.Go` **block** until a slot frees — built-in backpressure. Use `g.TryGo` if you'd rather skip than wait.
+- 💡 Set the limit, not goroutine count, off the bottleneck: DB max connections, API rate limit, or `runtime.NumCPU()` for CPU-bound work.
+- 🪤 `SetLimit` must be called before any `Go`, and not while goroutines are active.
+
+> **Interview tip:** "A buffered channel *is* a counting semaphore — capacity equals max concurrency." Drawing that equivalence scores points.
+
+### 2.3 Worker pool with graceful drain
+
+A long-lived pool fed by a jobs channel. Closing the channel signals shutdown; workers finish everything queued, *then* exit — no work dropped.
+
+```go
+import "sync"
+
+type Job struct {
+	ID   int
+	Data string
+}
+type Result struct {
+	ID  int
+	Out string
+}
+
+// runPool starts `workers` goroutines draining jobs into results.
+// Close `jobs` to shut down gracefully; results closes once drained.
+func runPool(jobs <-chan Job, workers int, process func(Job) Result) <-chan Result {
+	results := make(chan Result)
+	var wg sync.WaitGroup
+
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range jobs { // exits when jobs is closed AND drained
+				results <- process(j)
+			}
+		}()
+	}
+
+	go func() { // close results once every worker has returned
+		wg.Wait()
+		close(results)
+	}()
+
+	return results
+}
+```
+
+For **immediate** cancellation (abandon in-flight work) instead of draining, select on `ctx.Done()`:
+
+```go
+for {
+	select {
+	case <-ctx.Done():
+		return // stop now, even with jobs queued
+	case j, ok := <-jobs:
+		if !ok {
+			return
+		}
+		results <- process(j)
+	}
+}
+```
+
+**Production notes**
+- 🪤 Exactly one place closes each channel: the producer closes `jobs`; the `wg.Wait()` goroutine closes `results`. Sending on a closed channel panics.
+- 🪤 The unbuffered `results` means a worker blocks until the consumer reads — the consumer must keep draining or the pool stalls. Buffer it if the consumer is bursty.
+- 💡 "Close jobs to drain, cancel ctx to abort" is the two-lever shutdown model — pick per use case.
+
+> **Interview tip:** Contrast the two shutdowns: `range jobs` drains gracefully; `select` on `ctx.Done()` aborts fast. Knowing *both* exist is the signal.
+
+### 2.4 `singleflight`: collapse duplicate concurrent calls
+
+When 500 requests for the same cold cache key arrive at once, you want **one** backend call, not 500 (the cache-stampede / thundering-herd problem).
+
+```go
+import (
+	"context"
+
+	"golang.org/x/sync/singleflight"
+)
+
+var group singleflight.Group
+
+func getUser(ctx context.Context, id string) (*User, error) {
+	// All concurrent callers with the same key share one execution of the fn.
+	v, err, shared := group.Do(id, func() (any, error) {
+		return fetchUserFromDB(ctx, id)
+	})
+	_ = shared // true if this result was shared with other callers
+	if err != nil {
+		return nil, err
+	}
+	return v.(*User), nil
+}
+```
+
+**Production notes**
+- 🪤 The **error is shared too** — if the single execution fails, every waiting caller gets that same error. One transient blip fails the whole herd.
+- 🪤 The fn runs under the **first** caller's `ctx`. If that caller cancels, the shared call dies for everyone. Pass a detached/background context inside the fn if that's a problem.
+- 💡 `group.Do` *also* dedupes successes for the instant they overlap, but it does **not** cache — pair it with your actual cache. Call `group.Forget(key)` to stop serving a bad in-flight result.
+- 💡 Use `group.DoChan` + `select` on `ctx.Done()` when a caller needs its own timeout independent of the shared execution.
+
+> **Interview tip:** Name the problem — "cache stampede / thundering herd" — then the fix. The shared-error gotcha is the follow-up they'll dig for.
+
+---
+
+*Next up (say the word): §3 Resilience & time — context timeouts, retry with exponential backoff + jitter, circuit breaker, token-bucket rate limiting.*
