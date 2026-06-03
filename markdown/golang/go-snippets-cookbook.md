@@ -12,7 +12,7 @@ Sections are added incrementally. Current contents:
 
 1. [Streaming & I/O](#1-streaming--io) ✅
 2. [Concurrency control](#2-concurrency-control) ✅
-3. Resilience & time *(planned)*
+3. [Resilience & time](#3-resilience--time) ✅
 4. HTTP service plumbing *(planned)*
 5. Data & lifecycle *(planned)*
 6. Observability & ops *(planned)*
@@ -444,4 +444,213 @@ func getUser(ctx context.Context, id string) (*User, error) {
 
 ---
 
-*Next up (say the word): §3 Resilience & time — context timeouts, retry with exponential backoff + jitter, circuit breaker, token-bucket rate limiting.*
+## 3. Resilience & time
+
+The unifying rule: **every call to something you don't own gets a deadline, a retry policy, and a backstop.** Networks fail partially and slowly; the patterns below keep one sick dependency from taking your service down with it.
+
+### 3.1 Context with timeout/deadline
+
+The right way to bound *any* blocking call. A `ctx` deadline propagates down the whole call tree — DB driver, HTTP client, gRPC — and cancels them all at once.
+
+```go
+import (
+	"context"
+	"time"
+)
+
+func callWithTimeout(parent context.Context) error {
+	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
+	defer cancel() // ALWAYS — even on the success path, or you leak the timer
+
+	return doRequest(ctx) // pass ctx down; the callee selects on ctx.Done()
+}
+
+// A blocking op made cancellable: race the work against the deadline.
+func doRequest(ctx context.Context) error {
+	done := make(chan error, 1) // buffered so the goroutine never blocks/leaks
+	go func() { done <- slowCall() }()
+
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return ctx.Err() // context.DeadlineExceeded or context.Canceled
+	}
+}
+```
+
+**Production notes**
+- 🪤 `defer cancel()` is not optional — skipping it leaks the timer goroutine until the deadline fires. `go vet` flags the missing call.
+- 🪤 The `done` channel must be **buffered (cap 1)**. With an unbuffered channel, if the deadline wins the `select`, the worker goroutine blocks forever on send — a leak.
+- 💡 `context.WithTimeout` is relative; `context.WithDeadline` is absolute. Use the deadline form to enforce a single end-to-end budget across several sequential calls.
+- 🪤 Don't store a `ctx` in a struct; pass it as the first arg. And never pass `nil` — use `context.TODO()` if you genuinely don't have one yet.
+
+> **Interview tip:** "Buffer the done channel so the abandoned goroutine can still send and exit" is the goroutine-leak detail interviewers probe for.
+
+### 3.2 Retry with exponential backoff + jitter
+
+The loop everyone rewrites badly. Back off exponentially, **add jitter** to avoid synchronized retry storms, respect `ctx`, and only retry what's retryable.
+
+```go
+import (
+	"context"
+	"errors"
+	"math/rand/v2"
+	"time"
+)
+
+func retry(
+	ctx context.Context,
+	maxAttempts int,
+	op func(ctx context.Context) error,
+) error {
+	const base, cap = 100 * time.Millisecond, 10 * time.Second
+	var err error
+
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		if err = op(ctx); err == nil {
+			return nil
+		}
+		if !isRetryable(err) { // don't retry 4xx, validation errors, etc.
+			return err
+		}
+
+		// Exponential backoff capped, then "full jitter": random in [0, backoff].
+		backoff := min(base<<attempt, cap)
+		sleep := time.Duration(rand.Int64N(int64(backoff)))
+
+		select {
+		case <-time.After(sleep):
+		case <-ctx.Done():
+			return errors.Join(err, ctx.Err()) // surface both causes
+		}
+	}
+	return err // last error after exhausting attempts
+}
+```
+
+**Production notes**
+- 🪤 **No jitter = retry storm.** Without it, every client that failed at T retries at T+100ms together, re-DDoSing the recovering service. Full jitter is the simple, effective default.
+- 🪤 Retry only **idempotent / transient** failures: timeouts, 429, 503, connection resets. Retrying a non-idempotent POST can double-charge a customer.
+- 💡 Cap the backoff (`min(base<<attempt, cap)`) so attempt 20 doesn't sleep for an hour. `base<<attempt` is just `base * 2^attempt`.
+- 💡 Honor a server's `Retry-After` header when present — it beats your computed backoff.
+
+> **Interview tip:** Say "exponential backoff **with jitter**" and explain *why* jitter (decorrelate clients). Naming it without the why is the junior version.
+
+### 3.3 Circuit breaker
+
+A retry's backstop. After N consecutive failures, **open** the circuit and fail fast instead of hammering a dead dependency — give it room to recover.
+
+```go
+import (
+	"errors"
+	"sync"
+	"time"
+)
+
+type state int
+
+const (
+	closed   state = iota // normal: calls flow through
+	open                  // tripped: reject immediately
+	halfOpen              // probing: allow one trial call
+)
+
+var ErrOpen = errors.New("circuit breaker open")
+
+type Breaker struct {
+	mu           sync.Mutex
+	state        state
+	failures     int
+	threshold    int           // consecutive failures that trip it
+	cooldown     time.Duration // how long to stay open before probing
+	openedAt     time.Time
+}
+
+func NewBreaker(threshold int, cooldown time.Duration) *Breaker {
+	return &Breaker{state: closed, threshold: threshold, cooldown: cooldown}
+}
+
+func (b *Breaker) Call(op func() error) error {
+	b.mu.Lock()
+	if b.state == open {
+		if time.Since(b.openedAt) < b.cooldown {
+			b.mu.Unlock()
+			return ErrOpen // fail fast, don't even try
+		}
+		b.state = halfOpen // cooldown elapsed: allow one probe
+	}
+	b.mu.Unlock()
+
+	err := op()
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err != nil {
+		b.failures++
+		if b.state == halfOpen || b.failures >= b.threshold {
+			b.state = open // probe failed, or we hit the threshold
+			b.openedAt = time.Now()
+		}
+		return err
+	}
+	b.failures = 0   // success resets
+	b.state = closed
+	return nil
+}
+```
+
+**Production notes**
+- 💡 Three states matter: **closed** (flowing), **open** (fail fast), **half-open** (one probe to test recovery). Skipping half-open means you either stay down forever or stampede on reopen.
+- 🪤 The breaker must be **shared** across goroutines (hence the mutex) — a per-request breaker protects nothing.
+- 💡 Pair with §3.2: retry handles *transient* blips; the breaker handles a *sustained* outage. Retrying into an open breaker should fail fast immediately.
+- 💡 In prod, reach for a battle-tested lib (`sony/gobreaker`) rather than shipping this — but know the state machine cold.
+
+> **Interview tip:** Draw the three-state machine and explain half-open as "the controlled probe." That transition is the whole point.
+
+### 3.4 Token-bucket rate limiter
+
+Cap your *outbound* call rate (respect a partner API's quota) or throttle *inbound* requests. `golang.org/x/time/rate` is the standard token bucket.
+
+```go
+import (
+	"context"
+	"net/http"
+
+	"golang.org/x/time/rate"
+)
+
+// 100 events/sec sustained, bursts up to 20.
+var limiter = rate.NewLimiter(rate.Limit(100), 20)
+
+// Outbound: block until a token is free (or ctx times out).
+func callDownstream(ctx context.Context) error {
+	if err := limiter.Wait(ctx); err != nil {
+		return err // ctx cancelled/expired while waiting
+	}
+	return doRequest(ctx)
+}
+
+// Inbound: reject immediately when over budget.
+func limitMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !limiter.Allow() { // non-blocking: token available right now?
+			http.Error(w, "rate limited", http.StatusTooManyRequests)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+```
+
+**Production notes**
+- 💡 Two modes, two use cases: `Wait(ctx)` **blocks** (smooth your own outbound traffic); `Allow()` **rejects** (shed inbound load fast). `Reserve()` tells you *how long* you'd wait.
+- 🪤 `rate.Limit` is **events per second**, not an interval. `rate.Every(time.Second/100)` is the readable way to say the same thing.
+- 🪤 One global limiter throttles everyone together. For per-user/per-IP limits, keep a `map[key]*rate.Limiter` (evict idle entries so it doesn't grow unbounded).
+- 💡 Burst > 1 lets short spikes through while holding the long-run average — usually what you actually want.
+
+> **Interview tip:** "Token bucket allows bursts; leaky bucket smooths to a constant rate." Knowing the difference — and that `x/time/rate` is a token bucket — is the signal.
+
+---
+
+*Next up (say the word): §4 HTTP service plumbing — production `http.Server` with timeouts + graceful shutdown, a tuned reusable `http.Client`, middleware chaining, strict JSON decoding.*
