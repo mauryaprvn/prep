@@ -1,10 +1,60 @@
-# WebSockets And Server-Sent Events: A Cost-First Walkthrough
+# WebSockets and Server-Sent Events: A Production Field Guide
+
+> A REST request is a taxi ride: billed per trip, gone when it ends. A realtime connection is a tenant on a lease: you pay rent for every connection, all the time, whether or not anyone is home. Internalize that one shift and the rest of this guide follows.
+
+This is the understanding pass. Each beat leads with a mental model and **one rounded anchor** (e.g. "~33 KB, mostly TLS"); the exact byte, CPU, and GB figures live in **Receipts** blocks you skim once to believe the anchor, then forget. Keep the principle and the reason, not the digits.
+
+The whole guide in one breath: **three meters, two transports, two paths, one queue, one cleanup, one drain.**
+
+## Journey Map
+
+```
+THE METERS — what a connection costs
+   1. The connection is the unit of cost  ─ three meters: memory, idle egress, reconnects
+   2. What the wire actually looks like    ─ WS frames vs SSE text, to the byte
+   3. Where the ~33 KB comes from          ─ the tuning ladder, biggest lever first
+   4. Idle CPU and where it goes           ─ memory is the ceiling; CPU bites on storms
+
+THE MACHINE — what a connection is
+   5. The lifecycle of one connection      ─ five states, one idempotent cleanup
+   6. The hub                              ─ four maps, sharded by connection
+   7. The write pump = backpressure        ─ the queue is a cache, not the truth
+   8. Durable log vs live bus              ─ truth vs doorbell; the event ID bridges them
+   9. Cursors                              ─ "while you were away"; persist after apply
+  10. Fanout at scale                      ─ trees fix subscriber count, not publish rate
+
+THE OPERATIONS — what a fleet does
+  11. Reconnect storm                      ─ a node should resign, not disappear
+  12. The path has its own timers          ─ heartbeat < shortest idle timer in the path
+  13. Security on long-lived endpoints     ─ check at connect AND at runtime
+  14. Observability                        ─ metrics organized by the three meters
+
+THE DECISION
+  15. Choosing WebSocket vs SSE            ─ both work; pick the smaller obligation
+  16. What this doesn't solve              ─ at-least-once + idempotent, not exactly-once
+
+  + Drill questions   + One-page memory anchor
+```
+
+Each beat assumes only what came before it.
+
+---
 
 ## Beat 1. The connection is the unit of cost
 
-A REST service is billed in CPU-seconds per request. A realtime edge is billed differently. The unit of cost is not a request — it is a connection that exists for hours and does almost nothing most of the time.
+A REST service is billed per request: CPU-seconds while it runs, nothing once it returns. A realtime edge is billed per **connection that lives for hours and does almost nothing**. That change of unit drives every decision in this guide, so name it first.
 
-To make that concrete, here is what one idle WebSocket actually occupies on a Linux Go server, with tuned socket buffers and the smallest reasonable goroutine stacks:
+A connection is a lease, and you pay for it on **three meters**. These three are the spine of everything that follows:
+
+1. **Standing rent** — memory per idle connection, paid by every connection always. Anchor: **~33 KB**.
+2. **The meter that ticks while the room is empty** — heartbeat bytes per idle minute, paid even when no product data flows.
+3. **The stampede** — reconnects per deploy, paid in a burst whenever a node restarts.
+
+### Meter 1: standing rent (~33 KB per idle connection)
+
+On a tuned Linux/Go edge, one idle WebSocket occupies about **33 KB**, and the single biggest slice is **TLS buffering, not your application**. That is the number to keep. The exact split is reference:
+
+**Receipts — exact idle-connection footprint** (skim once; keep "~33 KB, mostly TLS," not the rows):
 
 | Component | Bytes per idle connection |
 | --- | --- |
@@ -19,49 +69,48 @@ To make that concrete, here is what one idle WebSocket actually occupies on a Li
 | Subscription index references (avg 4 channels) | ~600 |
 | **Total per idle connection** | **~33 KB** |
 
-Two of those rows are negotiable downward but only with engineering work. Kernel socket buffers default to ~85 KB receive and ~16 KB send on Linux — getting them to 4 KB requires `setsockopt(SO_RCVBUF, SO_SNDBUF)` per connection and an honest understanding that this caps inbound burst tolerance. The TLS row drops by ~4 KB if you compile against a userspace TLS stack designed for connection density (s2n-tls, rustls with tuned record size) rather than OpenSSL. The goroutine row stays roughly constant in Go; in Erlang it would be ~1 KB per process, which is the reason WhatsApp's 2012 numbers are so different from anything achievable in Go today.
+Two rows move with engineering effort: the TLS row (~12 KB, the biggest single line) and the kernel socket buffers. The Go goroutine row is roughly fixed — in Erlang it would be ~1 KB per process, which is why WhatsApp's 2012 numbers don't transfer to Go. Beat 3 earns the 33 KB and shows how to drop it.
 
-Round to **~33 KB per idle connection.** Multiply.
+Multiply by fleet size and you have a memory floor:
 
-| Fleet shape | Connections per edge | Memory floor at 33 KB each |
+**Receipts — memory floor at ~33 KB each:**
+
+| Fleet shape | Connections per edge | Memory floor |
 | --- | --- | --- |
 | Small product, single edge | 50,000 | 1.65 GB |
 | Mid-size product per regional edge | 200,000 | 6.6 GB |
 | Large consumer app per edge | 500,000 | 16.5 GB |
 | WhatsApp/Erlang per node (Reed, 2012) | 2,000,000 | not Go territory, calibration only |
 
-These are floor numbers. Add 20–40% for kernel slab fragmentation, goroutine stack growth under load, and `SO_RCVBUF` autoscaling when real traffic arrives. The first conclusion follows immediately:
+These are floors; add 20–40% for kernel slab fragmentation and buffer autoscaling under real traffic. The first conclusion follows immediately:
 
-> An edge node's capacity is set by per-connection memory, not by per-connection CPU.
+> Capacity is set by per-connection **memory**, not per-connection CPU. Memory is paid on every connection, all the time; CPU is spent only on events.
 
-CPU is a budget you spend on heartbeats, fanout, and TLS handshakes — workloads we will price in the next beats. Memory is a budget you spend on *every connection, all the time, whether it does anything or not.* That asymmetry is why a realtime edge does not look like a REST server even when the same team built both.
+### Meter 2: heartbeat egress (the meter that ticks while the room is empty)
 
-There is a second meter no per-connection table captures: bytes on the wire per idle minute.
+A keepalive carries no product data, yet at fleet scale it is a real bill. Anchor: roughly **tens of MB per minute per million connections**, just for heartbeats — and it scales inversely with the interval.
 
-A WebSocket ping is a 2-byte frame header plus 4-byte client mask plus 0-byte payload. A pong is 2 bytes. Wrap both in a TLS 1.3 record — that adds 5 bytes of record header plus 16 bytes of AEAD tag per record. Conservatively, one ping/pong round trip is ~50 bytes of ciphertext on the wire. At a 20-second heartbeat that is **150 bytes per minute per idle connection.**
+> A 4× shorter heartbeat is a 4× larger egress bill before a single product byte is sent.
 
-For SSE the heartbeat is a comment line `: heartbeat\n\n` — 13 bytes plaintext, ~35 bytes after TLS framing, sent every 20 seconds. That is **~105 bytes per minute per idle connection.**
+**Receipts — heartbeat egress at a 20 s interval:** a WebSocket ping/pong is ~50 bytes of ciphertext per round trip ≈ 150 B/min/connection ≈ **9 GB/hour per million connections**. An SSE `: heartbeat` comment is ~35 bytes after TLS framing ≈ 105 B/min/connection ≈ **6.3 GB/hour per million**.
 
-Multiply again. For one million idle connections, heartbeats alone produce:
+### Meter 3: reconnects per deploy (the stampede)
 
-- WebSocket fleet: 150 MB/minute = **9 GB/hour** of pure heartbeat egress
-- SSE fleet: 105 MB/minute = **6.3 GB/hour** of pure heartbeat egress
+A rolling restart is a controlled outage of every socket on a node. Anchor: a 200k-socket node drained over 60 seconds emits **~3,300 disconnects per second**, and each client then re-handshakes against the nodes still in rotation. Done naively, a deploy turns the fleet into a self-DDoS. Beat 11 prices and tames this.
 
-That number is why "just make the heartbeat 5 seconds, it's cheap" is the wrong instinct at scale. A 4× shorter heartbeat is a 4× larger egress bill before a single product byte is sent.
+> Three meters — **memory per idle connection, bytes per idle minute, reconnects per deploy.** Every later choice (heartbeat interval, queue cap, drain order, retention) is justified by what it does to one of these three.
 
-The third meter is reconnects per deploy. A rolling restart is a controlled outage of every connection on a node. If an edge holds 200,000 sockets and the deploy closes them in 60 seconds, that one node emits **~3,300 disconnects per second.** Each client then re-handshakes — TLS handshake CPU, replay reads from the durable log, subscription index writes — against the nodes still in rotation. A naive deploy turns the fleet into a self-DDoS.
-
-These three meters — **bytes per idle connection, bytes per idle minute, reconnects per deploy** — are the meters this document treats as primary. Every later design choice (heartbeat interval, queue cap, drain order, durable-vs-live split, cursor retention) is justified by what it does to one of those three.
+Next, look at the bytes directly — the wire format every later mechanism sits on.
 
 ---
 
 ## Beat 2. What the wire actually looks like
 
-We just priced WebSocket and SSE traffic to the byte. Now look at those bytes directly. Everything in later beats — masking rules, max-message-size caps, SSE proxy buffering — descends from this layer.
+> **WebSocket is a framed binary pipe. SSE is a long text response with a built-in cursor.** Everything later — masking, message caps, proxy buffering, resume — descends from this one layer.
 
-### 2.1 WebSocket: upgrade then frames
+### 2.1 WebSocket: upgrade, then frames
 
-A WebSocket begins as a normal HTTP/1.1 GET with two headers that change everything:
+A WebSocket begins as an ordinary HTTP/1.1 GET with two headers that change everything:
 
 ```
 GET /ws HTTP/1.1
@@ -73,21 +122,19 @@ Sec-WebSocket-Version: 13
 Origin: https://app.example.com
 ```
 
-The server replies `101 Switching Protocols` with a derived `Sec-WebSocket-Accept` header. The derivation is deterministic and unauthenticated — it exists only to make accidental protocol confusion impossible, not to provide security:
+The server replies `101 Switching Protocols` with a derived `Sec-WebSocket-Accept`. The derivation is deterministic and unauthenticated — its only job is to make accidental protocol confusion impossible, never to provide security:
 
 ```
 accept_value = base64( SHA1( client_key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11" ) )
 ```
 
-For the client key above, the literal SHA-1 input is the 60-byte string `dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11`, the SHA-1 output is `b3 7a 4f 2c c0 62 4f 16 90 f6 46 06 cf 38 59 45 b2 be c4 ea`, and the base64 of that is `s3pPLMBiTxaQ9kYGzzhZRbK+xOo=`. Anyone holding the client key can compute it. Authentication still lives in cookies, bearer tokens, or short-lived connect tokens — never in `Sec-WebSocket-Accept`.
+Anyone holding the client key can compute it, so authentication still lives in cookies, bearer tokens, or short-lived connect tokens — never in `Sec-WebSocket-Accept`.
 
-After `101`, the socket is no longer HTTP. Every byte from here on is framed.
+**Receipts — the accept value is just a hash:** for the client key above, the SHA-1 input is the 60-byte string `dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11`, the output is `b3 7a 4f 2c c0 62 4f 16 90 f6 46 06 cf 38 59 45 b2 be c4 ea`, and its base64 is `s3pPLMBiTxaQ9kYGzzhZRbK+xOo=`.
 
-The frame header is short. The minimum is 2 bytes; the maximum with extended length and client mask is 14 bytes.
+After `101`, the socket is no longer HTTP. Every byte from here is framed. The header is 2–14 bytes:
 
 ![WebSocket frame header bits](./assets/websockets-sse-internals-production/02-frame-bits.svg)
-
-Field meanings, in the order they appear:
 
 | Field | Bits | Meaning |
 | --- | --- | --- |
@@ -99,17 +146,19 @@ Field meanings, in the order they appear:
 | Masking key | 32 | Present iff MASK=1 |
 | Payload | variable | XOR-masked with the key when MASK=1 |
 
-Masking is one of the more confusing parts of the spec for engineers who haven't seen the wire. It is not encryption — TLS does that one layer up. It exists to make browser-originated traffic look distinguishable to legacy intermediaries that might otherwise mistake the bytes for an HTTP request and respond incorrectly. The transformation is:
+Two parts of the frame trip people up.
+
+**Masking is not encryption** — TLS does that one layer up. Client→server frames XOR their payload with a 4-byte key; server→client frames are not masked. It exists so legacy intermediaries can't mistake browser bytes for a real HTTP request:
 
 ```
 masked[i] = payload[i] XOR mask_key[i mod 4]
 ```
 
-Server-to-client frames are *not* masked. That asymmetry is why a server-side frame for a 5-byte text payload is exactly 7 bytes on the wire (2-byte header + 5-byte payload), while the client-to-server version of the same message is 11 bytes (2-byte header + 4-byte mask + 5-byte masked payload). The heartbeat numbers in Beat 1 used these counts.
+The asymmetry has a visible consequence: a 5-byte text payload is **7 bytes** server→client but **11 bytes** client→server (the extra 4-byte mask). Those are the counts behind Beat 1's heartbeat math.
 
-Fragmentation lets a sender split a logical message across multiple frames (FIN=0 on all but the last). Most libraries reassemble fragments before your code sees the message, which means **the library, not your handler, decides the maximum buffered fragment size.** Set that cap explicitly. The default in many libraries is "unbounded until something OOMs."
+**Fragmentation** lets a sender split a message across frames (FIN=0 until the last). Most libraries reassemble before your handler sees the message — so the library, not your code, picks the maximum buffered size. Set that cap explicitly; the default in many libraries is "unbounded until something OOMs."
 
-Close frames carry a 2-byte status code followed by an optional UTF-8 reason. Codes worth distinguishing in production:
+Close frames carry a 2-byte status code. The codes worth distinguishing in production:
 
 | Code | Name | When to use |
 | --- | --- | --- |
@@ -121,11 +170,11 @@ Close frames carry a 2-byte status code followed by an optional UTF-8 reason. Co
 | 1012 | Service restart | (Non-standard but widely used) deploy drain |
 | 1013 | Try again later | Backpressure, capacity shed |
 
-A close code is the cheapest debugging signal you will ever ship. A fleet that closes everything as 1000 cannot tell normal disconnects from a bad deploy.
+> A close code is the cheapest debugging signal you'll ever ship. A fleet that closes everything as 1000 can't tell a normal disconnect from a bad deploy.
 
 ### 2.2 SSE: a long HTTP response, no upgrade
 
-SSE is dramatically simpler on the wire. The browser sends:
+SSE is dramatically simpler. The browser sends a normal GET:
 
 ```
 GET /events HTTP/1.1
@@ -154,7 +203,7 @@ data: {"room":"r9","from":17,"text":"yo"}
 
 ```
 
-The grammar has five line types and a record terminator:
+The entire grammar is five line types plus a blank-line terminator:
 
 | Line prefix | Meaning |
 | --- | --- |
@@ -165,29 +214,27 @@ The grammar has five line types and a record terminator:
 | `: <text>` | Comment, used as heartbeat or path-keepalive |
 | blank line | End of one event record |
 
-That is the entire spec. There is no binary frame, no opcode, no mask, no fragmentation. A 35-byte chat message becomes ~70 bytes on the wire after `id:`/`event:`/`data:` framing, then ~90 bytes after TLS, then whatever HTTP/2 HPACK does to the headers if the response is multiplexed.
+That is the whole spec — no binary frame, no opcode, no mask, no fragmentation. Three line-protocol gotchas survive the simplicity:
 
-Three line-protocol gotchas survive the simplicity:
-
-1. **Embedded newlines must be escaped or split across multiple `data:` lines.** A raw `\n` inside a `data:` line is a record terminator if it is followed by another `\n`. Most servers JSON-encode the payload to dodge this entirely.
-2. **The `id:` field is the entire replay contract.** A client that drops a connection will reconnect with the last `id:` it dispatched. If your server never emits `id:` lines, you have an unframed log, not a replayable stream.
-3. **Heartbeat comments are not optional.** Without them, the response stalls long enough for some intermediary in the path to declare the connection dead — a problem we will price in Beat 12.
+1. **Embedded newlines must be escaped or split across `data:` lines** — most servers JSON-encode the payload to dodge this entirely.
+2. **The `id:` field is the entire replay contract** — no `id:` lines means an unframed log, not a replayable stream (Beat 9).
+3. **Heartbeat comments are not optional** — without them an intermediary eventually declares the connection dead (Beat 12).
 
 ### 2.3 The wire-format conclusion
 
-WebSocket gives you a framed bidirectional pipe with almost no semantics above the frame. SSE gives you a one-way text stream with a built-in cursor and reconnect loop, no binary, no client→server channel. Everything else in this document — connection lifecycle, fanout, drain — sits on top of one of these two wire formats and is the same in shape regardless of which you picked. The choice between them is therefore an *obligation* choice, not a capability choice. We will return to it in Beat 15 after the full machinery is on the page.
+> WebSocket gives a framed bidirectional pipe with almost no semantics above the frame. SSE gives a one-way text stream with a built-in cursor and reconnect loop. Everything else in this guide sits on one of these two and is the same shape either way — so the choice between them (Beat 15) is an **obligation** choice, not a capability choice.
 
 ---
 
-## Beat 3. Where the 33 KB comes from, and how to drop it
+## Beat 3. Where the ~33 KB comes from, and how to drop it
 
-Beat 1 stated a number. This beat earns it. Each row in the per-connection memory table corresponds to a knob, an inspection, or a library choice.
+> The 33 KB is an **engineering result, not a law.** Each row of the memory table is a knob, an inspection, or a library choice — and two rows dominate the budget.
 
 ![Memory breakdown of one idle connection](./assets/websockets-sse-internals-production/03-memory-breakdown.svg)
 
-### 3.1 Kernel TCP buffers
+### 3.1 Kernel TCP buffers — the biggest lever
 
-Linux defaults are designed for throughput on bulk transfers, not for connection density. Check yours:
+Linux defaults favor throughput on bulk transfers, not connection density. Check yours:
 
 ```
 $ sysctl net.ipv4.tcp_rmem net.ipv4.tcp_wmem
@@ -195,9 +242,7 @@ net.ipv4.tcp_rmem = 4096 131072 6291456
 net.ipv4.tcp_wmem = 4096 16384 4194304
 ```
 
-The triple is `min default max`. Default receive is 128 KB, default send is 16 KB. With autoscaling enabled (`net.ipv4.tcp_moderate_rcvbuf=1`, the default), the receive buffer can grow up to 6 MB under bandwidth-delay product pressure. For an edge that holds 200,000 mostly-idle WebSockets, *one* connection that opens a large receive buffer and never closes it costs you 6 MB you didn't budget for.
-
-The fix is per-socket explicit sizing right after accept:
+The triple is `min default max`. Default receive is 128 KB and, with autoscaling on, can grow to **6 MB** under bandwidth-delay pressure. One connection that opens a large receive buffer and never closes it costs you megabytes you never budgeted. Fix it per-socket right after accept:
 
 ```go
 func tuneSocket(rawConn syscall.RawConn) error {
@@ -216,9 +261,7 @@ func tuneSocket(rawConn syscall.RawConn) error {
 }
 ```
 
-The tradeoff is explicit: a 4 KB receive buffer can hold roughly two MTU-sized TCP segments. A client that bursts more than that in one RTT will pause until the application drains. For a WebSocket carrying short chat-shaped messages this is fine. For a WebSocket carrying file chunks or large state diffs, it is wrong — use a larger buffer on those routes.
-
-Confirm the kernel is actually honoring your tuning by sampling `/proc/net/sockstat` and `ss -m`:
+The tradeoff is explicit: a 4 KB receive buffer holds roughly two MTU-sized segments — fine for short chat-shaped messages, wrong for file chunks or large state diffs (use a larger buffer on those routes). Confirm the kernel honored it:
 
 ```
 $ ss -m sport :443 | head -4
@@ -226,28 +269,22 @@ ESTAB 0 0 10.1.0.17:443 10.4.2.88:51022
  skmem:(r0,rb8192,t0,tb8192,f0,w0,o0,bl0,d0)
 ```
 
-`rb` and `tb` are the actual receive/send buffer sizes — both 8192 here because the kernel doubled the 4096 we asked for. If `rb` is reported in the hundreds of KB, autoscaling is overruling your `setsockopt`.
+`rb` and `tb` are the actual buffer sizes — 8192 because the kernel doubled the 4096 we asked for. If `rb` is in the hundreds of KB, autoscaling is overruling your `setsockopt`.
 
-### 3.2 TLS session state
+### 3.2 TLS session state — the second big lever
 
-A TLS 1.3 session with AES-256-GCM holds: two 32-byte traffic keys, two 4-byte sequence counters, the handshake transcript hash (32 bytes), the AEAD context (~256 bytes per direction in OpenSSL), the read buffer (configurable, 16 KB default), and the write buffer (configurable, 16 KB default). The read/write buffers dominate.
-
-The single biggest per-connection win on the TLS row is *not* changing TLS libraries — it is configuring smaller record sizes and disabling speculative buffering. With OpenSSL 3 you can set:
+The read/write **record buffers** (16 KB each by default) dominate the TLS row, not the keys. The biggest win isn't switching libraries — it's smaller records:
 
 ```c
 SSL_CTX_set_max_send_fragment(ctx, 4096);  // smaller TLS records
 SSL_CTX_set_split_send_fragment(ctx, 4096);
 ```
 
-This brings the per-connection TLS footprint to ~8 KB at the cost of slightly worse throughput per record (more AEAD overhead amortized over less data). For chat-shaped traffic the throughput cost is invisible. For file transfer it is not.
+This drops the TLS footprint to ~8 KB at the cost of slightly worse throughput per record (invisible for chat, not for file transfer). Go's `crypto/tls` exposes record sizing only coarsely, so large Go fleets either accept the higher row or terminate TLS in a sidecar (Envoy, HAProxy, nginx) tuned independently.
 
-If your TLS stack is Go's `crypto/tls`, your control is coarser — you can pool TLS connection state via the standard library's session ticket cache, but per-connection record buffer sizing is not directly exposed. Most large Go realtime fleets either accept the higher TLS row or terminate TLS in a sidecar (Envoy, HAProxy, nginx) tuned independently.
+### 3.3 Goroutines — the read/write pump pair
 
-### 3.3 Go goroutines and the read/write pump pair
-
-Each connection in the canonical design has two goroutines: one blocked in `c.Read()`, one selecting on the outbound queue and a heartbeat ticker. Each goroutine starts with a 2 KB stack and grows by doubling.
-
-Verify the assumption at runtime:
+Each connection has two goroutines: one blocked in `c.Read()`, one selecting on the outbound queue and a heartbeat ticker, each starting at a 2 KB stack. Verify at runtime:
 
 ```go
 var ms runtime.MemStats
@@ -255,28 +292,17 @@ runtime.ReadMemStats(&ms)
 // ms.StackInuse / runtime.NumGoroutine() is the average live stack
 ```
 
-Under steady idle load this number should sit between 2 KB and 4 KB. If it climbs, you have a hot path that deep-recurses or a JSON decoder allocating large stack frames. The fix is usually to pre-size decoders (`json.Decoder` with a buffered reader) and avoid synchronous panics inside the pump.
-
-A more aggressive design folds the two pumps into one goroutine using `net.Conn` deadlines instead of `context` cancellation — this halves the goroutine count and removes one of the two 2 KB stacks. The cost is more careful error handling: a single goroutine has to multiplex read deadlines, write deadlines, ping timers, and outbound queue selects. Most teams keep the two-pump shape because it is easier to reason about; teams running >500k connections per node usually fold.
+Steady idle should sit at 2–4 KB. If it climbs, you have a deep-recursing hot path or a JSON decoder allocating large stack frames. Folding the two pumps into one (using `net.Conn` deadlines instead of context cancellation) saves one 2 KB stack but costs careful error handling — teams above ~500k connections per node usually fold; most others keep two pumps because it's easier to reason about.
 
 ### 3.4 The outbound queue is part of idle cost
 
-A common `chan OutboundMessage` of capacity 256 with an 80-byte message struct allocates the entire 20 KB ring buffer on channel creation, whether the connection ever sends a message or not. That is large.
-
-Two cheaper shapes:
-
-1. **Smaller capacity (32 or 64).** A 64-slot ring with the same struct is 5 KB. The Beat 1 table assumes this.
-2. **Slice-plus-cond.** Replace the channel with a `sync.Mutex` + `*[]OutboundMessage` + `sync.Cond`. The slice grows lazily, so an idle connection costs the slice header (24 bytes) and nothing else. The cost is more code; the win is that idle connections become truly cheap.
-
-For shapes where the vast majority of connections will *receive* messages but not bursty ones, capacity 32 is usually right. If your slow-consumer policy is "drop and close" (Beat 7), you do not need a deep queue; you need a clear threshold.
+A `chan OutboundMessage` of capacity 256 with an 80-byte struct allocates the entire ~20 KB ring on creation, used or not. Two cheaper shapes: capacity 32–64 (the Beat 1 table assumes 64 ≈ 5 KB), or a `sync.Mutex` + slice + `sync.Cond` that grows lazily so an idle connection costs only a 24-byte slice header. If your slow-consumer policy is "drop and close" (Beat 7), you need a clear threshold, not a deep queue.
 
 ### 3.5 Subscription index references
 
-Each connection appears in `connByID`, in `userToConns[user]`, and in `channelToConns[ch]` for each channel it subscribes to. Map entries in Go are not free — a `map[ConnID]struct{}` with 1 entry consumes ~80 bytes on the entry plus the bucket overhead. Four subscriptions ≈ 600 bytes.
+Each connection sits in `connByID`, `userToConns`, and `channelToConns` per channel; Go map entries aren't free (~80 bytes plus bucket overhead). Small per connection (~600 bytes), large per fleet (120 MB at 200k). Shard the hub (Beat 6) so the map splits across cores before it becomes a lock-contention hotspot.
 
-This number is small per connection and large per fleet: 600 bytes × 200,000 connections = 120 MB of pure index. Shard the hub (Beat 6) so that map is split across cores; otherwise the writes during fanout become a lock-contention hotspot before they become a memory problem.
-
-### 3.6 The tuning ladder, ordered by payoff
+### 3.6 The tuning ladder, biggest lever first
 
 | Knob | Payoff per connection | Risk |
 | --- | --- | --- |
@@ -286,73 +312,59 @@ This number is small per connection and large per fleet: 600 bytes × 200,000 co
 | Fold read/write into one goroutine | -2 KB | More complex error paths |
 | Sidecar TLS termination | -12 KB (in the Go process) | Extra hop, extra ops surface |
 
-A team tuning from "default Go server" to "33 KB idle" follows roughly this ladder. The conclusion is that the 33 KB number is not a Go limitation — it is an engineering result.
+> The 33 KB is where this ladder lands, not where Go starts. "Default Go server → 33 KB idle" is a climb you choose.
 
 ---
 
-## Beat 4. The second meter: idle CPU and where it goes
+## Beat 4. Idle CPU and where it goes
 
-Memory is the capacity ceiling. CPU is the operational ceiling. They fail differently — memory failures look like OOM kills, CPU failures look like p99 heartbeat-pong latency climbing 30 seconds before any disconnect appears.
-
-Break down what an idle edge actually does per minute, per million connections.
+> **Memory is the capacity ceiling; CPU is the operational ceiling.** They fail differently: memory dies as an OOM kill, CPU dies as p99 pong latency climbing 30 seconds before any disconnect appears.
 
 ![CPU breakdown of an idle edge](./assets/websockets-sse-internals-production/04-cpu-breakdown.svg)
 
-### 4.1 TLS handshakes
+Anchor: a tuned node idles at roughly **8–12% of a 32-core box per million connections**, and that cost is mostly `epoll` and scheduling, not crypto. Three contributors.
 
-A new connection costs one TLS handshake. On modern x86 with AES-NI and ECDHE-X25519 + Ed25519, a TLS 1.3 handshake is ~0.5 ms of server CPU. With ECDHE-P256 + RSA-2048 (still common because of cert lifecycles), it is ~3 ms — six times more.
+### 4.1 TLS handshakes — cheap at rest, brutal in storms
 
-At steady state, handshakes only happen on first connect or on reconnect. A healthy fleet sees a handshake rate equal to the *churn rate* — disconnects per second, which for a 200k-socket node with a 30-minute average session life is ~110 handshakes/sec. That is 55 ms of CPU per second per node at 0.5 ms each, or ~5.5% of one core. Tolerable.
+A modern TLS 1.3 handshake (X25519 + Ed25519) is **~0.5 ms** of server CPU; the old RSA-2048 path is ~6× that. At steady state handshakes equal the **churn rate** and cost a few percent of a core. During a deploy or reconnect storm they spike into **multiple cores** — the usual reason a "safe" deploy balloons p99 connect latency. Mitigations in order:
 
-During a deploy or a reconnect storm, the handshake rate spikes. A node receiving 5,000 reconnects/sec at 0.5 ms each is spending 2.5 cores on TLS handshakes alone. At 3 ms each (RSA), 15 cores. This is the most common reason a deploy that "should be safe" causes p99 connect latency to balloon. Mitigations in priority order:
+1. **TLS 1.3 with X25519 and Ed25519/ECDSA certs** — free win, no downside.
+2. **Session resumption** — ~10× cheaper per handshake; stateless tickets are the better default for deploy spikes (no node affinity required).
+3. **Sidecar TLS termination** — moves the spike out of your runtime at the cost of a hop.
 
-1. **TLS 1.3 with X25519 key exchange and Ed25519 or ECDSA-P256 certs.** Free win, no downside.
-2. **TLS session resumption.** A resumed handshake is ~10× cheaper. The cache lives in the server (stateful resumption) or on the client (stateless resumption with session tickets). Stateful resumption requires either node affinity or a shared resumption store; stateless avoids that but trades replay risk on 0-RTT. For deploy spikes, stateless tickets are the better default.
-3. **TLS termination at a sidecar with a much larger CPU budget.** Moves the spike out of your application's runtime but adds an extra hop.
+**Receipts:** a 200k-socket node with 30-minute sessions sees ~110 handshakes/sec ≈ 5.5% of a core. A reconnect storm at 5,000/sec is ~2.5 cores at 0.5 ms each (15 cores at RSA's ~3 ms).
 
-### 4.2 Heartbeat encrypt/decrypt
+### 4.2 Heartbeat crypto is negligible; the wakeups aren't
 
-Every 20 seconds, every connection generates a TLS record containing a ping or a comment. AES-GCM at ~5 GB/s on modern x86 means encrypting a 50-byte record takes ~10 nanoseconds. At one million connections that is 10 ms of CPU per heartbeat cycle, distributed across the cycle as the timer wheel fires. **Negligible per record, real per fleet but not dominant.**
+Encrypting a 50-byte record is ~10 nanoseconds — nothing. The real cost is **one million timer expirations every 20 seconds** waking the scheduler and the Go runtime's epoll loop. A `time.Ticker` per connection is the wrong shape at this density. Collapse it with a hierarchical timer wheel in user space, or one timer goroutine per hub shard (Beat 6) that emits pings for all its connections.
 
-The dominant cost on the heartbeat path is not crypto — it is the kernel-side scheduler wakeups and the Go runtime's epoll loop processing one million timer expirations every 20 seconds. Go's `time.Ticker` per connection is the wrong shape at this density. Two cheaper alternatives:
+### 4.3 GC on a connection fleet
 
-- **Hierarchical timer wheels in user space.** Bucket connections by which 20-second slot their next ping lands in, and walk the bucket once per second. This collapses one million `time.Ticker` goroutines into one timer goroutine plus per-connection metadata.
-- **Group heartbeats per connection-pump shard.** If the hub is sharded into 256 buckets (Beat 6), each shard has one timer goroutine that emits pings for all its connections. Fewer goroutines, fewer wakeups, same protocol behavior.
+~5 KB live heap × 200k ≈ 1 GB live, which drives pause time (~0.5–1 ms p99 on Go 1.22+ — fine for chat, occasionally visible on a financial blotter). Two moves keep it down: pool outbound buffers by size class (allocating a `[]byte` per message at fanout rate is the worst possible shape), and keep `Conn{}` flat (inline `atomic.Int64` and `time.Time` rather than pointers, so GC marks less per cycle).
 
-Per-million-connection idle CPU after these mitigations sits at roughly **8–12% of a 32-core node** — most of it spent in kernel-side `epoll_wait`, TLS record framing, and goroutine scheduling, with crypto a minor contributor.
+### 4.4 Capacity rule of thumb
 
-### 4.3 Garbage collection on a connection fleet
-
-A Go process holding 200,000 connections with ~5 KB of live application heap per connection has roughly 1 GB of live application heap, not counting goroutine stacks or pooled buffers. Live heap drives GC pause time. With Go 1.22+ pacing, p99 GC pause on a 1 GB live heap is ~0.5–1 ms — fine for chat, occasionally visible on a financial blotter.
-
-Two design moves keep this under control:
-
-1. **Pool outbound message buffers.** Allocating a `[]byte` per outbound message at fanout rate creates GC pressure proportional to message rate × subscriber count, which is the worst possible shape. Use `sync.Pool` keyed by size class.
-2. **Keep the connection struct flat.** Pointers in `Conn{}` increase the marking work GC does per cycle. Inline `atomic.Int64` and `time.Time` rather than `*atomic.Int64` and `*time.Time`.
-
-### 4.4 What this means for capacity planning
-
-Putting the three idle costs together, an edge node tuned to the recipes above can carry **roughly 5,000 connections per GB of RSS and per 5% of one CPU core**, sustained, on commodity Linux. A 32-core node with 64 GB of RAM lands in the 200k–500k range depending on traffic shape and how aggressive the TLS row tuning was. Memory remains the ceiling; CPU only becomes the ceiling during reconnect storms, which we will price in Beat 11.
+> Roughly **5,000 tuned connections per GB of RSS and per 5% of one core.** A 32-core / 64 GB node lands at 200k–500k depending on traffic shape. Memory is the ceiling; CPU only becomes the ceiling during reconnect storms (Beat 11).
 
 ---
 
 ## Beat 5. The lifecycle of one connection
 
-Up to here we have priced what a connection costs. Now we look at what a connection *is* on the server side — the state it owns, the transitions that free it, and the invariant that says "exactly one cleanup, no matter how the connection ends."
+> We've priced what a connection costs; now look at what it **is** on the server. The one invariant: **exactly one cleanup, no matter how the connection dies.**
 
 ![Connection state machine with ownership annotations](./assets/websockets-sse-internals-production/05-state-machine.svg)
 
-Five states, each defined by what it owns and what it must release before leaving:
+Five states, each defined by what it owns and what releases it:
 
 | State | What it owns | What ends it |
 | --- | --- | --- |
-| **Handshake** | Accepted TCP+TLS socket, no app indexes yet | Auth check passes (→ Live) or fails (→ Closed) |
-| **Live** | Read+write pumps, hub entries (`connByID`, `userToConns`, `channelToConns`), heartbeat ticker | Read error, write error, missed pong, drain signal, ACL revocation |
-| **Suspect** | Same as Live, but `LastPong` is older than threshold | Pong arrives (→ Live) or grace period expires (→ Closed) |
-| **Draining** | Same as Live, but new subscriptions are rejected and a close-after-flush timer is running | Outbound queue empties or timer fires (→ Closed) |
+| **Handshake** | Accepted TCP+TLS socket, no app indexes yet | Auth passes (→ Live) or fails (→ Closed) |
+| **Live** | Read+write pumps, hub entries, heartbeat ticker | Read/write error, missed pong, drain, ACL revocation |
+| **Suspect** | Same as Live, but `LastPong` is past threshold | Pong arrives (→ Live) or grace expires (→ Closed) |
+| **Draining** | Same as Live, but no new subscriptions, close-after-flush timer running | Outbound queue empties or timer fires (→ Closed) |
 | **Closed** | Nothing | Terminal |
 
-The bug to avoid is "the socket has gone but the hub still has entries." Every transition into Closed runs the same cleanup path:
+The bug to avoid is "the socket is gone but the hub still has entries." Every path into Closed runs the same cleanup:
 
 ```go
 func (h *Hub) remove(connID ConnID) {
@@ -381,24 +393,24 @@ func (h *Hub) remove(connID ConnID) {
 }
 ```
 
-Two properties matter:
+Two properties make it safe:
 
-1. **Idempotence.** Three paths might call `remove`: the read pump on EOF, the write pump on write error, and the drain controller. The `if !ok { return }` is what makes the function safe to call from any of them without coordination.
-2. **Goroutine unblock.** A connection that disappears from the hub but whose pumps are still parked on `c.Read()` is a goroutine leak. Cancel the context (unblocks read in libraries that respect it) and close the send channel (unblocks the write pump's `select`).
+1. **Idempotence.** Three callers might invoke `remove` — the read pump on EOF, the write pump on write error, the drain controller — and `if !ok { return }` lets any of them call it without coordination.
+2. **Goroutine unblock.** Cancel the context (unblocks `Read`) and close the send channel (unblocks the write pump's `select`), or you leak a parked goroutine per dead connection.
 
-The Suspect state is the cheapest way to catch half-open connections. A pong is expected within ~5 seconds of every ping. If it doesn't arrive, mark the connection Suspect, keep the indexes in place, and try one more ping with a tighter timeout. If that also fails, transition to Closed. This avoids the much more expensive failure mode where a TCP-level retransmit-and-RST cycle takes minutes to surface a dead path.
+The **Suspect** state is the cheap way to catch half-open connections: a missed pong keeps the indexes in place and tries one tighter ping before giving up — far cheaper than waiting minutes for a TCP retransmit-and-RST cycle to surface a dead path.
+
+> Death can arrive three ways; cleanup must be one idempotent path.
 
 ---
 
-## Beat 6. The hub: indexes that the fanout path reads
+## Beat 6. The hub: the indexes fanout reads
 
-The connection is one object. The hub is the data structure that lets fanout find which connections care about an event. Its shape is dictated by three access patterns:
+> The connection is one object; the hub is the structure that answers **"who cares about this event?"** Its shape is dictated by three access patterns:
 
-- **Publish to a channel** → find all `connID` for that channel → push.
-- **Deliver to a user** (notification, force-logout) → find all `connID` for that user.
+- **Publish to a channel** → find all connIDs for that channel → push.
+- **Deliver to a user** (notification, force-logout) → find all connIDs for that user.
 - **Connection closes** → remove it from every index.
-
-The natural shape is four maps:
 
 ![Hub index layout and sharding](./assets/websockets-sse-internals-production/06-hub-indexes.svg)
 
@@ -420,19 +432,15 @@ func (h *Hub) shardFor(id ConnID) *Shard {
 }
 ```
 
-`connToChannels` is the reverse index used only at close time. It costs memory for a write-once, read-once pattern, and you might be tempted to drop it. Don't: without it, removing a connection requires scanning every channel in `channelToConns` to find ones that contain it. With 50,000 channels and 200,000 connections, that's a scan you cannot afford on every disconnect.
+`connToChannels` is the reverse index, used only at close time. Tempting to drop — don't: without it, removing a connection means scanning every channel in `channelToConns` to find ones that contain it, a scan you can't afford on every disconnect.
 
-### Why shard
+**Why shard.** A single mutex over all four maps contends almost immediately on a multi-core box — three or four hot channels saturate it. Sharding by `connID` (FNV hash; random IDs spread evenly) makes contention per-shard.
 
-A single mutex around all four maps starts contending at low connection counts on a multi-core box. The math: if every fanout event takes 10 µs of write-lock time and you have one such event per millisecond per channel, three or four hot channels saturate one mutex. Sharding to 256 buckets makes the contention per-shard, and FNV hashing of `connID` spreads load evenly because connection IDs are random.
+> 256 isn't magic: enough that random hashing rarely collides under realistic load, small enough to enumerate during a drain. 64 is usually fine; 1024 is the upper end before per-shard mutex overhead dominates.
 
-256 is not magic — it is "enough that random hashing rarely collides on the same shard under realistic load, but small enough to enumerate all shards during a drain or a fleet-wide scan." 64 is usually fine; 1024 is the upper end before per-shard mutex overhead starts to dominate.
+**What sharding doesn't solve.** Sharding by `connID` spreads connections, but **fanout on a channel still touches every shard that has a subscriber.** A 200k-subscriber room scattered across 256 shards still takes 256 locks per publish. The fix at that scale isn't more shards — it's channel-level fanout trees (Beat 10).
 
-### What sharding does *not* solve
-
-Sharding by `connID` evenly distributes connections, but **fanout on a channel still touches every shard that has subscribers for that channel.** A 200,000-subscriber room scattered uniformly across 256 shards still requires 256 shard locks per publish. The fix at that scale is not more sharding — it is *channel-level* affinity, which we handle in Beat 10 with fanout trees.
-
-Cap subscriptions per connection. A 200-channel cap per connection prevents a single misbehaving client from turning every publish into a 50,000-channel scan. The cap is enforced inside `subscribe`:
+**Cap subscriptions per connection.** A 200-channel cap stops one misbehaving client from turning every publish into a 50k-channel scan, and it's also a security control — long-lived endpoints turn one HTTP request into long-lived memory, file descriptors, goroutines, and index entries, and every dimension needs a ceiling:
 
 ```go
 func (s *Shard) subscribe(conn *Conn, ch ChannelID) error {
@@ -453,15 +461,11 @@ func (s *Shard) subscribe(conn *Conn, ch ChannelID) error {
 }
 ```
 
-The cap is also a security control. Long-lived endpoints turn one HTTP request into long-lived memory, file descriptors, goroutines, and index entries — every dimension needs a ceiling.
-
 ---
 
 ## Beat 7. The write pump is the backpressure boundary
 
-A WebSocket library's first rule is "do not write concurrently from multiple goroutines." The natural consequence is the write pump pattern: fanout pushes messages into a bounded per-connection queue, and one goroutine drains the queue to the socket.
-
-That queue is the boundary where fast publishers meet slow consumers.
+> A WebSocket library's first rule: never write concurrently from two goroutines. So fanout pushes into a bounded per-connection queue and one goroutine drains it. **That queue is where fast publishers meet slow consumers** — and the rule to tattoo on it: **the socket queue is a delivery cache, not the source of truth.**
 
 ![Write pump with bounded queue and event-class policy](./assets/websockets-sse-internals-production/07-queue-policy.svg)
 
@@ -480,18 +484,18 @@ func (c *Conn) Offer(msg OutboundMessage) error {
 }
 ```
 
-Now: what does fanout do when `Offer` returns `ErrSlowConsumer`? The answer depends on the *event class*. The single most common bug in realtime systems is treating every message the same.
+The single most common realtime bug is treating every message the same when the queue is full. The right answer depends on the **event class**:
 
 | Event class | Policy on full queue | Why |
 | --- | --- | --- |
-| Chat message ID | Drop live, do not close; client replays on reconnect | Durable log owns correctness; closing makes things worse |
-| Notification badge count | Coalesce to latest; replace the head of the queue | Intermediate counts have no product value |
+| Chat message ID | Drop live, do not close; client replays on reconnect | Durable log owns correctness; closing makes it worse |
+| Notification badge count | Coalesce to latest; replace head of queue | Intermediate counts have no value |
 | Typing indicator | Drop silently | Ephemeral by definition |
-| Cursor position | Replace the per-actor entry in the queue | Older positions are stale |
-| Presence change | Coalesce per user; deliver only state transitions | Avoid heartbeat-driven echo |
-| Payment state change | Never trust the socket alone; UI must also poll the source of truth | Critical state must be queryable |
+| Cursor position | Replace the per-actor entry | Older positions are stale |
+| Presence change | Coalesce per user; deliver only transitions | Avoid heartbeat-driven echo |
+| Payment state change | Never trust the socket alone; UI must also poll source of truth | Critical state must be queryable |
 
-The fanout code needs to route by class:
+Fanout routes by class:
 
 ```go
 func (h *Hub) fanout(ch ChannelID, ev Event) {
@@ -512,36 +516,30 @@ func (h *Hub) fanout(ch ChannelID, ev Event) {
 }
 ```
 
-`OfferCoalesced` requires a different queue shape — a slice indexed by `ev.Key` so that pushing a newer entry overwrites the older one. This is more code than a channel, but it is the right shape for badges, cursors, and presence.
+`OfferCoalesced` needs a different shape — a slice keyed by `ev.Key` so a newer entry overwrites the older one. More code than a channel, but the right shape for badges, cursors, and presence.
 
-The invariant to keep on a sticky note:
-
-> The socket queue is a delivery cache. It is not the source of truth.
-
-Every later beat depends on this. The durable log (Beat 8) is the source of truth. The live bus (Beat 8) is a wake-up hint. The socket queue is a per-connection smoothing buffer. If your design assumes the queue is durable, replay will not save you when a connection drops mid-message.
+> The socket queue is a delivery cache. The durable log (Beat 8) is the source of truth; the live bus is a wake-up hint. If your design treats the queue as durable, replay won't save you when a connection drops mid-message.
 
 ---
 
 ## Beat 8. Two paths: durable log and live bus
 
-A production realtime system has two delivery paths because they have different jobs.
+> A production system has two delivery paths because they have two different jobs. **The durable log is the truth; the live bus is a doorbell.** Memorize which one is allowed to lose: the doorbell.
 
 ![Durable log and live bus split](./assets/websockets-sse-internals-production/08-durable-vs-live.svg)
 
-**The durable log** owns ordering, replay, and audit. For chat, it is a per-channel append-only log (Kafka topic, Redis Stream, or a database table partitioned by channel). For notifications, it is a per-user inbox. The contract: once a write returns success, the event is recoverable within the retention window.
+**The durable log** owns ordering, replay, and audit — a per-channel append-only log (Kafka, Redis Streams, a partitioned table) or a per-user inbox. Contract: once a write returns success, the event is recoverable within the retention window. It never loses.
 
-**The live bus** owns low-latency wake-up. It carries event *IDs* and channel *IDs*, not payloads. The contract: when a publisher emits, every interested edge gets a hint within a few hundred milliseconds. The live bus is allowed to lose events. If it loses one, the durable log fills the gap when the client reconnects.
-
-The two paths differ in every important property:
+**The live bus** owns low-latency wake-up. It carries event **IDs** and channel **IDs**, not payloads. Contract: when a publisher emits, every interested edge gets a hint within a few hundred milliseconds. It is allowed to lose — the durable log fills the gap on reconnect.
 
 | Property | Durable log | Live bus | Socket queue |
 | --- | --- | --- | --- |
-| Carries | Full event or pointer to payload | Event ID + channel ID + minimal hint | Outbound delivery attempt |
+| Carries | Full event or payload pointer | Event ID + channel ID + hint | Outbound delivery attempt |
 | Loss allowed? | No, within retention | Yes, replay covers | Yes, replay covers |
 | Optimized for | Replay, ordering, audit | Wake-up latency | Per-connection smoothing |
 | Typical tech | Kafka, Redis Streams, RDBMS | Redis Pub/Sub, NATS, mesh | In-memory channel/slice |
 
-The end-to-end write path becomes:
+The end-to-end write path:
 
 ```
 1. Validate command + authorize.
@@ -553,44 +551,45 @@ The end-to-end write path becomes:
 6. Offline subscribers see the event on next reconnect via cursor replay (Beat 9).
 ```
 
-The classic mistake is publishing the full payload on Redis Pub/Sub and treating it as both live bus and durable log. That works in a demo. In production, when Redis fails over for ten seconds, every event published during the failover disappears — and there is no recovery path. The split makes the failure mode survivable: live bus down means live events are slow, not lost.
+Two classic mistakes:
 
-The reverse mistake is making the durable log carry the live wake-up. Kafka is durable but its consumer-group latency is wrong shape for live fanout. You want sub-100 ms wake-up for online users and you want every event to be in the durable log; you do not want to couple those two requirements into one technology.
+- **Publishing full payloads on Redis Pub/Sub as both log and bus.** Works in a demo; in production a 10-second Redis failover silently drops every event published during it, with no recovery path. The split makes the failure survivable: live bus down means live events are slow, not lost.
+- **Making the durable log carry the live wake-up.** Kafka is durable, but its consumer-group latency is the wrong shape for sub-100 ms fanout. Don't couple the two requirements into one technology.
 
-The event ID is the bridge. The live bus carries IDs cheaply. The durable log makes IDs meaningful.
+> The event ID is the bridge: the live bus carries IDs cheaply; the durable log makes them meaningful.
 
 ---
 
 ## Beat 9. Cursors: what makes "while you were away" work
 
-Cursors are the contract that turns "I can push while you're online" into "here is what you missed while you weren't." Without a cursor, your realtime system is a best-effort broadcast.
+> A cursor is what turns "I can push while you're online" into "here's what you missed." Without one, your realtime system is best-effort broadcast. **The one rule: persist the cursor AFTER you apply the event — replay-and-dedupe always beats skip.**
 
 ![SSE resume with Last-Event-ID](./assets/websockets-sse-internals-production/09-sse-resume.svg)
 
-The cursor shape depends on the delivery topology:
+The cursor shape depends on topology:
 
 | Shape | Example | Best for | Trap |
 | --- | --- | --- | --- |
-| Per-channel offset | `room:9:00000103` | Chat, collaboration, dashboards | Client must track many cursors |
+| Per-channel offset | `room:9:00000103` | Chat, collaboration, dashboards | Client tracks many cursors |
 | Per-user inbox offset | `user:42:88491` | Notifications, direct messages | Fanout storage multiplies (one inbox per user) |
 | Partition offset | `p12:881991` | Kafka-like logs | Mapping partition → channel is extra work |
 | Timestamp | `2026-05-26T10:00:00.123Z` | Human debugging only | Clock skew + tie-breaking ambiguity |
 
-A "global monotonic ID" sounds simpler than per-channel offsets but is almost always a trap: it forces all writers through a single sequencer, which is a scaling bottleneck. **Order within a channel, user inbox, or partition is sufficient.**
+A "global monotonic ID" sounds simpler but is a trap — it forces every writer through one sequencer, a scaling bottleneck. **Order within a channel, inbox, or partition is enough.**
 
-### Client-side behavior
+Client side:
 
 ```
 1. Receive event with ID 103.
 2. Apply event idempotently (the apply must be safe to repeat).
 3. Persist cursor = 103 AFTER the apply succeeds.
-4. On reconnect, send Last-Event-ID: 103 (or `?after=103` for WebSocket).
+4. On reconnect, send Last-Event-ID: 103 (or ?after=103 for WebSocket).
 5. Deduplicate any repeated ID seen in the replay.
 ```
 
-Step 3 — "persist after apply" — is the detail that matters. The alternative ordering (persist cursor, then apply) leaves a window where a crash after persist but before apply makes the event invisible forever. Persist-after-apply means a crash after apply but before persist causes one duplicate event on reconnect, which idempotency absorbs. **Replay-and-dedupe is always safer than skip.**
+Step 3 is the whole game. Persist-before-apply leaves a window where a crash hides the event forever; persist-after-apply means a crash causes one duplicate on reconnect, which idempotency absorbs.
 
-### Server-side resume
+Server-side resume:
 
 ```go
 func resume(ctx context.Context, store EventStore, userID UserID, lastID string) ([]Event, ResumeKind, error) {
@@ -606,49 +605,39 @@ func resume(ctx context.Context, store EventStore, userID UserID, lastID string)
 }
 ```
 
-The three resume outcomes are the three states the client must handle:
+Three outcomes = three client states:
 
 - **Fresh** — no cursor; start streaming live.
-- **Replay** — cursor is within retention; deliver missed events, then attach to live.
-- **Snapshot** — cursor is older than retention; client must fetch a fresh snapshot (HTTP GET of current state), then resume.
+- **Replay** — cursor within retention; deliver missed events, then attach to live.
+- **Snapshot** — cursor older than retention; fetch a fresh snapshot (HTTP GET of current state), then resume.
 
-### The retention SLO
-
-The single most important realtime metric most teams don't track:
+The retention SLO most teams don't track:
 
 ```
 cursor_too_old_rate = (reconnects forced to snapshot) / (total reconnects)
 ```
 
-If this rate is rising, your replay window is too short for your reconnect patterns. The usual culprit is mobile clients backgrounded for longer than retention. Three options:
+If it rises, your replay window is too short for your reconnect patterns — usually mobile clients backgrounded longer than retention. Three options: increase retention (cheap on disk, expensive in RAM), build a snapshot endpoint (needed eventually anyway), or accept visible gaps (honest, but a product decision, not a default).
 
-1. Increase retention. Cheap if storage is cheap, expensive if the durable log is in RAM.
-2. Build a snapshot endpoint that the client can fetch on snapshot resume. Required eventually anyway.
-3. Accept visible gaps. Honest, sometimes correct, must be a product decision not a default.
-
-Pretending the metric does not exist is how teams ship "mostly realtime" products that lose chat messages on bad networks and never know.
+> Pretending this metric doesn't exist is how teams ship "mostly realtime" products that quietly lose messages on bad networks.
 
 ---
 
 ## Beat 10. Fanout at scale: when local maps stop being enough
 
-Beat 6 sized the per-connection cost of fanout: a map lookup, a non-blocking offer per subscriber. On a single edge with a few thousand subscribers per channel, that is fine. The scaling problem arrives when one channel has *hundreds of thousands* of subscribers spread across many edges.
+> A map lookup per subscriber is fine until one channel has **hundreds of thousands** of subscribers across many edges. **Trees fix subscriber count — not publish rate.** Keep those two problems separate.
 
-A WhatsApp group capped at 1,024 members never hits this. A broadcast channel, a livestream chat, or a workspace announcement does.
+A 1,024-member WhatsApp group never hits this. A broadcast channel, a livestream chat, or a workspace-wide announcement does.
 
 ![Fanout tree for hot channels](./assets/websockets-sse-internals-production/10-fanout-tree.svg)
 
-### The naive options and their failure modes
+Naive options and how they fail:
 
-**Publish to every edge, filter locally.** Simple, works for small fleets. At 100 edges and 1,000 events/sec on the live bus, every edge receives 1,000 events/sec it doesn't care about and does a map miss on each. CPU dominated by useless work.
+- **Publish to every edge, filter locally** — simple, but every edge burns CPU on a map miss for events it doesn't want.
+- **Channel-to-edge registry** — routes only to interested edges, but the registry churns when channels are short-lived.
+- **User-to-edge registry** — stable for direct events, but multi-device users complicate it (one user on three edges).
 
-**Channel-to-edge registry.** Each edge registers interest in the channels it has subscribers for. The live bus routes only to interested edges. Better, but the registry becomes a hot data structure when channels are short-lived (chat rooms, ad-hoc collaboration sessions).
-
-**User-to-edge registry.** Direct user events (notifications, force-logout) route by user ID. The registry is more stable but multi-device users complicate it: one user can be on three edges simultaneously.
-
-### Fanout trees for hot channels
-
-For channels with very large subscriber sets, neither flat strategy scales. The shape that does is a tree:
+For very large subscriber sets, the shape that scales is a tree:
 
 ```
 publisher
@@ -658,37 +647,23 @@ publisher
                     └── connection (one per local subscriber)
 ```
 
-Each layer fans out by a bounded factor (8–32). A 200,000-subscriber channel split into a tree of depth 4 with fanout 30 means each aggregator handles only ~7,000 downstream targets — well within map-lookup cost.
+Each layer fans out by a bounded factor (8–32), so a 200k-subscriber channel at depth 4 and fanout 30 leaves each aggregator ~7,000 downstream targets — back in map-lookup territory. The tradeoff: depth adds latency (a 4-layer tree ≈ 3 hops, fine for chat at 200–500 ms end-to-end; a low-latency dashboard caps at two layers).
 
-The tradeoff: trees introduce latency proportional to depth. A 4-layer tree adds 3 hops. At ~100 µs per hop in-region, that is fine for chat (acceptable end-to-end is 200–500 ms). For a low-latency dashboard, two layers is the limit.
+**Promotion is threshold-driven.** Don't pre-build trees — most channels never need them. Below the threshold a channel lives on the flat live bus; above it (say, 10k subscribers) it gets its own topic plus an aggregator layer. Promotion and demotion must not lose or duplicate in-flight events; the clean pattern is mark-promoting → replay to both paths over a short overlap window → migrate at next reconnect (symmetric for demotion).
 
-### What promotes a channel to "hot"
-
-You don't pre-build trees for every channel — most channels never need them. The trigger is a subscriber-count threshold. Below it, channels live in the flat live bus. Above it (say, 10,000 subscribers), the channel is promoted to its own topic with an aggregator layer.
-
-Demotion happens when subscriber count falls back below threshold. Promotion and demotion both require care because they shift where events flow, and an event published during the transition must not be lost or duplicated. The cleanest pattern is:
-
-1. Mark channel as "promoting"; new subscribers attach to the tree topic, old subscribers stay on the flat bus.
-2. Replay the durable log forward to both paths for a short overlap window.
-3. Migrate old subscribers to the tree topic at next reconnect or via a server-initiated subscribe-swap message.
-
-The pattern is symmetric for demotion.
-
-### What this doesn't solve
-
-Trees handle subscriber-count scaling. They do not handle **publish-rate scaling.** A channel with 100,000 subscribers and 1,000 messages/sec is a different problem (100 million message-deliveries/sec) and is usually solved at the product layer: rate-limit publishers, coalesce on the server side, or accept that some messages are summarized rather than delivered individually. There is no clever data structure for this — only product choices.
+**What trees don't solve:** publish-rate scaling. 100k subscribers × 1,000 msg/sec = 100M deliveries/sec is a product problem — rate-limit publishers, coalesce server-side, or summarize. No data structure saves you.
 
 ---
 
 ## Beat 11. Reconnect storm: pricing the third meter
 
-The third meter from Beat 1 was reconnects per deploy. Now we price it concretely.
+> The third meter, priced. **A node with 200,000 sockets should not disappear — it should resign.** Readiness first, drain second, exit last.
 
 ![Drain timeline with jitter window](./assets/websockets-sse-internals-production/11-drain-timeline.svg)
 
-### Where the cost lands
+A rolling deploy closes every socket on a node; each client reconnects, and the reconnect path is expensive on TLS handshakes, durable-log replay, and index writes. Most of that work has to happen somewhere — **the only thing a drain controls is how concentrated in time it is.**
 
-A rolling deploy closes connections on each node. Each client reconnects. The reconnect path is expensive on three resources:
+**Receipts — where the cost lands, per 200k-node deploy:**
 
 | Resource | Per reconnect | Per 200k-node deploy |
 | --- | --- | --- |
@@ -697,33 +672,15 @@ A rolling deploy closes connections on each node. Each client reconnects. The re
 | Subscription index writes | ~1 µs per channel × ~4 channels | 800 ms of write-lock time |
 | Live bus subscription register | ~1 ms | 200 seconds |
 
-Most of this work has to happen *somewhere*. The question a drain controls is **how concentrated in time it is.**
-
-### Without jitter
-
-If a node closes 200,000 sockets in 60 seconds, and every client retries after a fixed 2-second backoff, the reconnect wave arrives at the *remaining* nodes in a 60-second window centered 2 seconds after each disconnect. Peak reconnect rate equals disconnect rate ≈ 3,300/sec. At 0.5 ms TLS handshake each, that is 1.65 cores of TLS handshake work on every remaining node simultaneously.
-
-### With jitter
-
-If the server sends a drain message before close with `retry_after_ms: 1000` and `jitter_ms: 30000`, clients reconnect uniformly within a 30-second window per disconnect. The reconnect wave is now spread over `30 + 60 = 90` seconds, peak rate ~2,200/sec. TLS handshake load per node drops to 1.1 cores. With a 60-second jitter the peak drops further.
-
-The math:
+The mechanism is one formula worth remembering:
 
 ```
 peak_reconnect_rate ≈ disconnects_per_node / max(drain_window, jitter_window)
 ```
 
-The deploy controller's job is to make `jitter_window ≥ drain_window` and to make `drain_window` long enough that the remaining nodes have headroom. Concretely:
+Without jitter, a fixed 2-second backoff makes every client pile back at once — peak ≈ the disconnect rate (~3,300/sec), about 1.65 cores of handshake on every remaining node simultaneously. Add a server-sent drain hint with a 30-second jitter window and the same wave spreads out, roughly halving the peak; widen the window and it keeps dropping. For a 240-node fleet draining one node at a time, the other 239 each absorb ~840 reconnects total — at 30-second jitter that's ~28/sec/node, invisible.
 
-```
-healthy headroom per remaining node = (drain_window × spare_TLS_capacity) / disconnects_to_absorb
-```
-
-For a 240-node fleet draining one node at a time, the remaining 239 nodes each absorb ~200,000 / 239 ≈ 840 reconnects total. With a 30-second jitter window that is 28 reconnects/sec per node — invisible.
-
-### The drain protocol
-
-A clean drain on the server side:
+The drain protocol:
 
 1. Flip `/readyz` to false. Wait for load balancer propagation (typically 5–15 seconds).
 2. Stop accepting new subscriptions on existing connections.
@@ -733,13 +690,9 @@ A clean drain on the server side:
 6. Remove hub entries; cancel pumps.
 7. Exit process.
 
-For WebSocket:
-
 ```json
 {"type": "server_draining", "retry_after_ms": 1000, "jitter_ms": 30000}
 ```
-
-For SSE:
 
 ```
 event: server_draining
@@ -747,72 +700,55 @@ data: {"retry_after_ms":1000,"jitter_ms":30000}
 
 ```
 
-The client honors `retry_after_ms` as the floor and adds a uniform random delay up to `jitter_ms`. The first reconnect attempt after a drain message is therefore at `retry_after_ms + uniform(0, jitter_ms)` ms.
+The client treats `retry_after_ms` as a floor and adds a uniform random delay up to `jitter_ms`.
 
-If you remember one rule from this beat:
-
-> A node with 200,000 sockets should not disappear. It should resign.
-
-Readiness first, drain second, exit last. The cost asymmetry is real: a drain takes 30–60 seconds, a panic disappearance takes one second, and the disappearance is fifty times more expensive measured in fleet-wide reconnect CPU.
+> A drain costs 30–60 seconds; a panic-disappearance costs 1 second — and is ~50× more expensive measured in fleet-wide reconnect CPU. Resign, don't vanish.
 
 ---
 
 ## Beat 12. The path between client and server has its own timers
 
-A long-lived connection is at the mercy of every intermediary in the network path. Each one has its own idle timer, and the shortest one wins.
+> A long-lived connection is at the mercy of every box in the path, and **the shortest idle timer wins.** The whole beat is one inequality: **heartbeat < the shortest idle timer in the path.**
 
 ![Timer stack inequality](./assets/websockets-sse-internals-production/12-timer-stack.svg)
 
-A typical public-internet path:
+A typical public-internet path, ordered by how short the timer tends to be:
 
 | Hop | Typical idle timer | Notes |
 | --- | --- | --- |
-| Mobile carrier NAT | 60–300 seconds | Varies wildly by carrier; LTE often shorter than Wi-Fi |
-| Corporate proxy | 60–600 seconds | If present, often the shortest |
-| CDN / edge proxy | 60–600 seconds | Configurable; varies by tier |
-| Cloud load balancer | 60–4000 seconds | AWS ALB default 60s, GCP HTTP(S) LB default 600s |
+| Mobile carrier NAT | 60–300 s | Varies wildly by carrier; LTE often shorter than Wi-Fi |
+| Corporate proxy | 60–600 s | If present, often the shortest |
+| CDN / edge proxy | 60–600 s | Configurable; varies by tier |
+| Cloud load balancer | 60–4000 s | AWS ALB default 60s, GCP HTTP(S) LB default 600s |
 | Origin server idle timeout | application-controlled | Set this yourself |
-
-The inequality the design must enforce:
 
 ```
 heartbeat_interval < min(all idle timers in path)
 ```
 
-If any hop's idle timer is shorter than your heartbeat, the connection silently dies and the client doesn't know until the next event tries to flow. A 20-second heartbeat is a safe default because it fits inside the most aggressive NAT timer you are likely to hit on real networks.
+If any hop's idle timer is shorter than your heartbeat, the connection dies silently and the client only finds out when the next event fails to flow. **~20 seconds is a safe default** — it fits inside the most aggressive carrier NAT you're likely to meet.
 
 ### SSE-specific traps
 
-SSE rides over normal HTTP, which means HTTP-aware intermediaries can interfere in ways WebSocket avoids.
+SSE rides over normal HTTP, so HTTP-aware intermediaries can interfere in ways WebSocket avoids.
 
-**Proxy buffering.** Some proxies buffer response bytes until a chunk is full before forwarding. For an SSE event stream, this means events sit in a proxy buffer for arbitrary amounts of time. The classic symptom: SSE works locally, but in production events arrive in batches every 30 seconds. Two headers prevent this:
-
-```
-Cache-Control: no-cache, no-transform
-X-Accel-Buffering: no
-```
-
-`no-transform` is the standard one; `X-Accel-Buffering` is an nginx-specific opt-out that has been copied by several other proxies. Use both.
-
-**HTTP/2 multiplexing.** Over HTTP/2, SSE streams are individual streams on a shared connection. This is usually a win — one TCP connection per origin instead of one per stream eliminates the "6 connections per origin" browser limit. The cost is that flow control is shared: a stuck SSE stream can stall other streams on the same connection if the server doesn't drain promptly. Set per-stream window sizes generously.
-
-**`http.Server.WriteTimeout`.** Go's `http.Server` has a `WriteTimeout` that covers the entire response lifetime. For a streaming endpoint, this kills the response after the timeout, regardless of how recently you wrote. Set `WriteTimeout = 0` on the streaming server (and use per-write deadlines via `http.NewResponseController`) or run streaming on a dedicated `http.Server` instance.
+- **Proxy buffering.** Some proxies hold response bytes until a chunk fills, so events arrive in 30-second batches in production but work fine locally. Two headers prevent it: `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no`. `no-transform` is standard; `X-Accel-Buffering` is nginx's opt-out, copied by several other proxies. Use both.
+- **HTTP/2 multiplexing.** SSE streams share one connection (killing the "6 per origin" limit), but they also share flow control — a stuck stream can stall siblings if the server doesn't drain promptly. Set per-stream window sizes generously.
+- **`http.Server.WriteTimeout`.** It covers the entire response lifetime, so it kills a stream regardless of how recently you wrote. Set `WriteTimeout = 0` on the streaming server (use per-write deadlines via `http.NewResponseController`) or run streaming on a dedicated server instance.
 
 ### WebSocket-specific traps
 
-**Upgrade support at the load balancer.** Not all L7 load balancers support the HTTP `Upgrade` header. AWS ALB does (with explicit configuration). NLBs pass it through transparently. Some legacy reverse proxies strip it. Test the path end-to-end before assuming.
-
-**Max connection lifetime.** Some load balancers impose a maximum connection age (AWS ALB default: no limit; some CDNs: 30 minutes). When the LB closes the connection at max age, the symptom is exactly like a deploy disconnect — every connection on the LB cycles at the same moment. The fix is the same as for deploys: send a drain hint before the LB-imposed close fires, and rely on client jitter. Detection: a clock-aligned spike in disconnects every N minutes.
-
-**HTTP/2 extended CONNECT for WebSocket.** RFC 8441 allows WebSocket over HTTP/2 using the `:protocol` pseudo-header. This is supported in modern proxies and gives WebSocket the same connection-multiplexing benefits as SSE-over-HTTP/2. Most fleets still upgrade WebSocket at the HTTP/1.1 layer because every intermediary in the path needs to support extended CONNECT, and one hop without it forces a fallback.
+- **Upgrade support at the load balancer.** Not every L7 LB passes the `Upgrade` header. AWS ALB does (with explicit config); NLBs pass it through transparently; some legacy proxies strip it. Test the path end-to-end before assuming.
+- **Max connection lifetime.** Some LBs cap connection age; when the cap fires, every connection on the LB cycles at once — the symptom looks exactly like a deploy. Same fix: drain hint before the close fires, plus client jitter. Detection: a clock-aligned disconnect spike every N minutes.
+- **HTTP/2 extended CONNECT (RFC 8441).** Gives WebSocket the same multiplexing as SSE-over-HTTP/2, but every hop must support it — one that doesn't forces a fallback, so most fleets still upgrade at the HTTP/1.1 layer.
 
 ---
 
 ## Beat 13. Security on long-lived endpoints
 
-Security for a long-lived connection has two phases — connect-time and runtime — and the bug to avoid is doing everything at connect time and nothing at runtime.
+> Security has two phases — connect-time and runtime — and **the bug to avoid is doing everything at connect and nothing at runtime.** A connection authorized 30 minutes ago, against permissions since revoked, is now over-privileged.
 
-### Connect-time checks
+Connect-time checks:
 
 | Check | Why |
 | --- | --- |
@@ -823,38 +759,26 @@ Security for a long-lived connection has two phases — connect-time and runtime
 | Per-IP and per-user connection caps | Cheap connection exhaustion is the first attack vector |
 | Subscription-set quota (Beat 6) | One connection should not be able to scan all channels |
 
-`Origin` validation deserves its own paragraph. A browser will happily open a WebSocket from `evil.com` to `app.example.com`, attaching `app.example.com`'s cookies as it does, because cookie SameSite policy is incomplete protection. CORS does not save you because WebSocket is a separate browser API. The defense is two-layered: validate `Origin` on the server side (reject anything not in your allowlist) *and* require a short-lived connect token obtained via a CORS-protected XHR. The token defeats the browser-origin bypass entirely.
+`Origin` deserves a paragraph. A browser will happily open a WebSocket from `evil.com` to `app.example.com`, attaching `app.example.com`'s cookies as it does, because SameSite is incomplete protection and CORS doesn't cover the WebSocket API. The defense is two layers: validate `Origin` server-side against an allowlist **and** require a short-lived connect token obtained via a CORS-protected XHR — the token defeats the browser-origin bypass outright.
 
-### Runtime checks
-
-A connection that was authorized at handshake can still misbehave or have permissions revoked. The four runtime gates:
+Runtime gates:
 
 | Gate | Trigger | Action |
 | --- | --- | --- |
 | Subscription authorization | Every `subscribe` message | Check ACL against current state, not handshake state |
-| Message-type allowlist | Every inbound message | Reject unknown types before they reach business logic |
+| Message-type allowlist | Every inbound message | Reject unknown types before business logic |
 | Payload size limit | Every inbound frame | Enforce on the frame, not the assembled message |
 | Inbound rate limit | Every inbound message | Per connection AND per tenant |
 
-The hardest gate is permission revocation. A connection authorized 30 minutes ago against permissions that have since been revoked is now over-privileged. Three options, in increasing strictness:
+The hardest gate is permission revocation. Three options, increasing in strictness: **short max-connection-age** (reconnect rechecks permissions; simple, but costs a handshake every N minutes), **reauthorization on sensitive events** (cheap if the sensitive-event rate is low), and **server-initiated close on permission change** (cleanest semantics, needs control-plane integration). Most fleets combine all three: short max-age baseline, server-initiated close for high-stakes revocations (logout-from-all-devices, suspension), and reauth on a handful of explicitly sensitive event types.
 
-1. **Short max-connection-age.** Force a reconnect every N minutes. Permissions are rechecked at connect time. Simple, coarse, has a cost (a 30-minute max-age implies an extra TLS handshake every 30 minutes per connection).
-2. **Reauthorization on sensitive events.** For specific event types, recheck before delivery. Cheap if the sensitive-event rate is low; expensive otherwise.
-3. **Server-initiated close on permission change.** When the permission system mutates, push a "close these connections" message to the realtime fleet. Requires a control-plane integration but produces the cleanest semantics.
-
-Most fleets use a combination: short max-age for the baseline, server-initiated close for high-stakes revocations (logout-from-all-devices, account suspension), and reauthorization on a handful of explicitly sensitive event types.
-
-### SSE-specific note
-
-SSE travels over normal HTTP, so it inherits browser CORS and cookie behavior — `Origin` is less critical because `fetch`-style protections apply. But SSE responses are long-lived GETs, which means a stale authorization can leak data for hours. The mitigations above apply identically; the max-connection-age option is especially easy because the client's automatic reconnect will pick up new credentials transparently if your auth flow is cookie-based.
+**SSE note.** SSE rides normal HTTP, so it inherits browser CORS and cookie behavior — `Origin` matters less. But long-lived GETs mean a stale authorization can leak data for hours; the mitigations apply identically, and max-connection-age is especially easy because the automatic reconnect transparently picks up new cookie-based credentials.
 
 ---
 
 ## Beat 14. Observability that matches the meters
 
-A realtime fleet's metrics have to be connection-native. Request-style metrics (count, latency, status code) describe the front door; they say almost nothing about what 200,000 long-lived connections are doing.
-
-The minimum useful set, organized by which meter they prove:
+> Request-style metrics (count, latency, status) describe the front door; they say almost nothing about 200,000 long-lived connections. **Make the metrics connection-native, and organize them by the three meters** — that mapping is the recall device.
 
 ### Meter 1: per-connection memory
 
@@ -876,7 +800,7 @@ The minimum useful set, organized by which meter they prove:
 
 | Metric | What it tells you |
 | --- | --- |
-| `connect_attempts_total{result}` | Auth, origin, capacity, edge failure breakdown |
+| `connect_attempts_total{result}` | Auth, origin, capacity, edge-failure breakdown |
 | `reconnect_rate{node}` | Network health, deploy quality, edge instability |
 | `tls_handshakes_per_sec{node}` | Reconnect storm pressure |
 | `drain_duration_seconds{node}` | Whether drains complete cleanly |
@@ -899,11 +823,9 @@ The minimum useful set, organized by which meter they prove:
 | Delivery freshness | 99% of online clients receive durable event IDs within 1 second |
 | Resume success | 99.9% of reconnects resume without snapshot fallback |
 | Reconnect storm bound | Rolling deploy increases reconnect rate by less than 3× baseline |
-| Slow-consumer containment | One slow client cannot increase p99 fanout latency for others |
+| Slow-consumer containment | One slow client cannot raise p99 fanout latency for others |
 
-### Logs
-
-Sparse and structured. One log line per connection close, no log line per message:
+Logs stay sparse and structured — one line per connection close, never one per message:
 
 ```
 conn_id, user_id_hash, tenant_id, transport, edge_id,
@@ -911,15 +833,15 @@ close_code, close_reason, age_ms, messages_in, messages_out,
 max_queue_depth, last_cursor, remote_ip_class
 ```
 
-Raw user IDs, tokens, payloads, and full IPs do not belong here unless your privacy model explicitly allows them — realtime logs are high-volume and end up in many places.
+Raw user IDs, tokens, payloads, and full IPs don't belong here unless your privacy model explicitly allows them — realtime logs are high-volume and end up in many places.
 
-The staff signal isn't having a dashboard. It is being able to point at any production anomaly and name which of the three meters degraded first.
+> The staff signal isn't owning a dashboard. It's being able to point at any production anomaly and name which of the three meters degraded first.
 
 ---
 
 ## Beat 15. Choosing between WebSocket and SSE
 
-With the full machinery on the page, the decision becomes mechanical. The question isn't "which is more capable" — both will move events from server to browser. The question is "which obligation is smaller for this product."
+> With the machinery on the page, the decision is mechanical. Both move events server→browser, so the question isn't capability — it's **which obligation is smaller for this product.**
 
 ![Conversation shapes side by side](./assets/websockets-sse-internals-production/01-conversation-shapes.svg)
 
@@ -932,23 +854,19 @@ With the full machinery on the page, the decision becomes mechanical. The questi
 | Backpressure | Server can coalesce or replay | App protocol can classify pressure by class |
 | Auth | Normal GET + cookies are enough | You need explicit `Origin` + message-level ACLs |
 | Operability | You want simple logs and handlers | You can operate a connection fleet |
-| Cost shape | Per-connection memory dominates (~33 KB / conn either way) | Same, but you're paying for bidirectional capability you must justify |
+| Cost shape | Per-connection memory dominates (~33 KB either way) | Same, but you pay for bidirectional capability you must justify |
 
-The decision phrased as one sentence:
+> SSE is a long HTTP response with a built-in cursor. WebSocket is a long-lived bidirectional pipe with almost no application semantics. **Choose the smaller obligation.**
 
-> SSE is a long HTTP response with a built-in cursor. WebSocket is a long-lived bidirectional pipe with almost no application semantics. Choose the smaller obligation.
-
-The bad default is "WebSocket for everything." It works in a demo because a demo has one browser, one server, no load balancer, no deploy, no slow consumers, and no mobile network transitions. Production has all five.
-
-The good default for browser server-to-client push is SSE. Use WebSocket only when the browser must also send low-latency messages on the same long-lived connection.
+The bad default is "WebSocket for everything." It works in a demo because a demo has one browser, one server, no load balancer, no deploy, no slow consumers, and no mobile network transitions. Production has all five. **Default to SSE for server→client push; reach for WebSocket only when the browser must also send low-latency messages on the same long-lived connection.**
 
 ---
 
 ## Beat 16. What this doesn't solve
 
-WebSocket and SSE are the last-mile transport. They do not solve:
+> WebSocket and SSE are the **last-mile transport.** Naming what they don't do is what separates a staff answer from a demo.
 
-| Problem | Why not |
+| Problem | Why the transport doesn't solve it |
 | --- | --- |
 | Exactly-once delivery | Networks retry, clients reconnect, servers fail mid-write. The achievable contract is at-least-once with idempotent client reducers. |
 | Durable storage | Socket delivery is not storage. The durable log is. |
@@ -959,7 +877,7 @@ WebSocket and SSE are the last-mile transport. They do not solve:
 | Hot-channel publish rate | Trees handle subscriber count, not message rate. Product-level rate-limiting or coalescing is required. |
 | Abuse prevention | Quotas, caps, and rate limits at every dimension (connections, subscriptions, message rate, payload size). |
 
-The single most common false promise is exactly-once. The realistic contract:
+The most common false promise is exactly-once. The realistic contract:
 
 ```
 Server writes each durable event once.
@@ -968,7 +886,7 @@ Client deduplicates by event ID.
 Client can recover missed events while cursor is within retention.
 ```
 
-This is at-least-once delivery with idempotent application. It is the right contract for almost every realtime product. If a stakeholder asks for exactly-once over WebSocket, ask what user-visible bug they are trying to prevent. The answer is usually "duplicate side effects from retries," which idempotency solves directly.
+This is at-least-once delivery with idempotent application — the right contract for almost every realtime product. If a stakeholder asks for exactly-once over WebSocket, ask which user-visible bug they're preventing. The answer is usually "duplicate side effects from retries," which idempotency solves directly.
 
 ---
 
@@ -988,33 +906,34 @@ This is at-least-once delivery with idempotent application. It is the right cont
 ## One-page memory anchor
 
 ```
-Three meters:
-  bytes per idle connection (~33 KB)
-  bytes per idle minute (~150 B/min WS, ~105 B/min SSE)
-  reconnects per deploy (rate-limited by drain × jitter)
+THE METERS — what a connection costs
+  bytes per idle connection ......... ~33 KB, mostly TLS buffers
+  bytes per idle minute ............. heartbeats; 4x shorter = 4x the egress bill
+  reconnects per deploy ............. rate = disconnects / max(drain, jitter)
 
-Two transports:
-  SSE — long HTTP response, built-in cursor (Last-Event-ID), no client→server channel
-  WebSocket — framed full-duplex pipe, app owns schema, ping, reconnect, resume
+TWO TRANSPORTS — the wire
+  SSE ......... long HTTP response + built-in cursor (Last-Event-ID), no client->server
+  WebSocket ... framed full-duplex pipe; app owns schema, ping, reconnect, resume
 
-Two paths:
-  durable log — owns ordering, replay, audit; never loses within retention
-  live bus — owns wake-up latency; carries event IDs; allowed to lose (replay covers)
+TWO PATHS — delivery
+  durable log ... the TRUTH: owns ordering, replay, audit; never loses within retention
+  live bus ...... the DOORBELL: owns wake-up latency; carries event IDs; allowed to lose
+  event ID ...... the bridge between them
 
-One queue per connection:
-  bounded; non-blocking offer; slow-consumer policy by event class
-  invariant: the socket queue is a delivery cache, not the source of truth
+ONE QUEUE — per connection
+  bounded; non-blocking offer; slow-consumer policy BY EVENT CLASS
+  invariant: the socket queue is a delivery CACHE, not the source of truth
 
-One cleanup path:
-  idempotent remove() called from read pump, write pump, or drain controller
+ONE CLEANUP — the lifecycle
+  idempotent remove() callable from read pump, write pump, or drain controller
   cancels context, closes send chan, deletes from every index
 
-One drain protocol:
-  /readyz false → wait LB → stop subscriptions → send drain hint with jitter →
-  flush queues → close → remove → exit
+ONE DRAIN — the deploy
+  /readyz false -> wait LB -> stop subscriptions -> drain hint with jitter ->
+  flush queues -> close -> remove -> exit         (a node should resign, not vanish)
 
-One sentence:
-  WebSocket and SSE are the last-mile connection. The realtime system is the
+ONE SENTENCE
+  WebSocket and SSE are the last-mile connection. The realtime SYSTEM is the
   durable event model, fanout topology, cursor contract, backpressure policy,
   and operational lifecycle around that connection.
 ```
