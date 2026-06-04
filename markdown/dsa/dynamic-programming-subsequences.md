@@ -271,7 +271,9 @@ func knapsack(weight, value []int, W int) int {
 
 ### Step 3 — Tabulation (the recursion → table transformation)
 
-Run the same mechanical checklist from the hub note, now with **two** parameters:
+Run the same mechanical checklist from the hub note — but now the **item index flips** while the **capacity becomes an extra inner loop** that is *not* flipped:
+
+![Recursion to tabulation for the knapsack state](assets/dynamic-programming-subsequences/knapsack-index-inversion.svg)
 
 1. **Declare** `dp[n][W+1]`, where `dp[i][w]` plays the role of `f(i, w)`.
 2. **Copy the base case** — the `i == 0` row: `dp[0][w] = value[0]` for every `w ≥ weight[0]`, else `0`.
