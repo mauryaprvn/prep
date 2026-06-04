@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560" role="img" aria-labelledby="t d">
+  <title id="t">The partition DP family</title>
+  <desc id="d">Matrix Chain Multiplication is the canonical interval split. Cut a Stick puts the splits at cut positions, Burst Balloons reframes around the last balloon, and front partition splits off the last chunk of a prefix.</desc>
+  <defs>
+    <marker id="m1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker>
+  </defs>
+  <style>
+    .h{font:600 18px system-ui,sans-serif;fill:#0f172a}
+    .stage{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .name{font:600 16px system-ui,sans-serif;fill:#0f172a}
+    .rec{font:13px ui-monospace,Menlo,monospace;fill:#1e293b}
+    .tag{font:600 12px system-ui,sans-serif;fill:#7c3aed}
+    .step{font:700 17px system-ui,sans-serif;fill:#fff}
+    .ann{font:600 14px system-ui,sans-serif;fill:#b45309}
+    .arrow{stroke:#334155;stroke-width:2.5;marker-end:url(#m1);fill:none}
+  </style>
+  <text class="h" x="36" y="38">Partition DP: pick a split point k that makes the two sides independent</text>
+
+  <rect class="stage" x="110" y="62" width="620" height="92" rx="12"/>
+  <circle cx="148" cy="108" r="20" fill="#0ea5e9"/><text class="step" x="148" y="115" text-anchor="middle">1</text>
+  <text class="name" x="190" y="96">Matrix Chain Multiplication</text>
+  <text class="rec"  x="190" y="120">f(i,j) = min_k  f(i,k) + f(k+1,j) + cost(i,k,j)</text>
+  <text class="tag"  x="190" y="142">the canonical interval split</text>
+  <path class="arrow" d="M420 154 L420 182"/>
+  <text class="ann" x="748" y="173">cuts = splits</text>
+
+  <rect class="stage" x="110" y="182" width="620" height="92" rx="12"/>
+  <circle cx="148" cy="228" r="20" fill="#14b8a6"/><text class="step" x="148" y="235" text-anchor="middle">2</text>
+  <text class="name" x="190" y="216">Min Cost to Cut a Stick</text>
+  <text class="rec"  x="190" y="240">pad cuts with 0 and L; cost = c[j] - c[i]</text>
+  <text class="tag"  x="190" y="262">the cut positions are the split points</text>
+  <path class="arrow" d="M420 274 L420 302"/>
+  <text class="ann" x="748" y="293">last-to-act</text>
+
+  <rect class="stage" x="110" y="302" width="620" height="92" rx="12"/>
+  <circle cx="148" cy="348" r="20" fill="#6366f1"/><text class="step" x="148" y="355" text-anchor="middle">3</text>
+  <text class="name" x="190" y="336">Burst Balloons</text>
+  <text class="rec"  x="190" y="360">ask which bursts LAST: + a[i]&#183;a[k]&#183;a[j]</text>
+  <text class="tag"  x="190" y="382">reframe so the two sides stay independent</text>
+  <path class="arrow" d="M420 394 L420 422"/>
+  <text class="ann" x="748" y="413">split at the end</text>
+
+  <rect class="stage" x="110" y="422" width="620" height="92" rx="12"/>
+  <circle cx="148" cy="468" r="20" fill="#a855f7"/><text class="step" x="148" y="475" text-anchor="middle">4</text>
+  <text class="name" x="190" y="456">Front partition (a contrast)</text>
+  <text class="rec"  x="190" y="480">f(i) = best over the last chunk ending at i</text>
+  <text class="tag"  x="190" y="502">Palindrome Partitioning II, Max-Sum Partition</text>
+</svg>

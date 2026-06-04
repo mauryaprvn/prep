@@ -1,0 +1,277 @@
+# Dynamic Programming — Partition DP / MCM
+
+Continues the series ([hub](dynamic-programming.md) · [strings](dynamic-programming-strings.md) · [LIS](dynamic-programming-lis.md)). Partition DP answers problems of the form *"chop this sequence into pieces optimally."* The whole family rests on one idea: **pick a split point `k` that makes the two sides independent**, then recurse on each side.
+
+![The partition DP family](assets/dynamic-programming-partition/partition-map.svg)
+
+There are two state shapes, and recognising which you need is most of the battle:
+
+![Front partition vs interval partition](assets/dynamic-programming-partition/partition-front-vs-interval.svg)
+
+- **Interval partition** `f(i, j)` — split a *range* `[i..j]` at an interior `k` into `[i..k]` and `[k+1..j]`. 2-D, triangular, filled by length. (MCM, Burst Balloons, Cut a Stick.)
+- **Front partition** `f(i)` — split the *last chunk* off a prefix `[0..i]`. 1-D, filled left to right. (Palindrome Partitioning II, Max-Sum Partition; also Word Break / Decode Ways from the [string-state-shape note](dynamic-programming-string-state-shape.md).)
+
+> Go 1.21+ has builtin `min`/`max`. `const INF = 1 << 60`. The stick variant uses `import "sort"`.
+
+---
+
+## Problem 1: Matrix Chain Multiplication
+
+> **Problem.** Matrices `A₁…A_{n-1}`, where `Aᵢ` has dimensions `p[i-1] × p[i]`. Matrix multiplication is associative, so the *result* is fixed but the *cost* depends on the parenthesization. Find the minimum number of scalar multiplications.
+
+This is the archetypal interval partition. The split `k` is the **outermost multiplication**: compute `A_i…A_k` (a `p[i-1] × p[k]` matrix) and `A_{k+1}…A_j` (a `p[k] × p[j]` matrix), then multiply those two — which costs `p[i-1] · p[k] · p[j]`.
+
+![Interval split at k](assets/dynamic-programming-partition/interval-split.svg)
+
+1. **State.** `f(i, j)` = min cost to multiply `A_i…A_j`.
+2. **Choice.** Pick the last split `k ∈ [i, j-1]`.
+3. **Combine.** `f(i,k) + f(k+1,j) + p[i-1]·p[k]·p[j]`, take the **min**.
+
+```text
+f(i, j) = min over k in [i, j-1] of  f(i,k) + f(k+1,j) + p[i-1]·p[k]·p[j]
+base: f(i, i) = 0   (a single matrix needs no multiplication)
+```
+
+### Step 1 — Recursion
+
+```go
+func mcm(p []int) int {
+    n := len(p)
+    var f func(i, j int) int
+    f = func(i, j int) int {
+        if i == j {
+            return 0
+        }
+        best := INF
+        for k := i; k < j; k++ {
+            best = min(best, f(i, k)+f(k+1, j)+p[i-1]*p[k]*p[j])
+        }
+        return best
+    }
+    return f(1, n-1)
+}
+```
+
+### Step 2 — Memoization
+
+Cache on the interval `(i, j)`; it's an `O(n²)` table, each cell costing `O(n)` for the `k` scan → `O(n³)` overall.
+
+```go
+func mcm(p []int) int {
+    n := len(p)
+    dp := make([][]int, n)
+    for i := range dp {
+        dp[i] = make([]int, n)
+        for j := range dp[i] {
+            dp[i][j] = -1
+        }
+    }
+    var f func(i, j int) int
+    f = func(i, j int) int {
+        if i == j {
+            return 0
+        }
+        if dp[i][j] != -1 {
+            return dp[i][j]
+        }
+        best := INF
+        for k := i; k < j; k++ {
+            best = min(best, f(i, k)+f(k+1, j)+p[i-1]*p[k]*p[j])
+        }
+        dp[i][j] = best
+        return best
+    }
+    return f(1, n-1)
+}
+```
+
+### Step 3 — Tabulation (translate the memo — fill by length)
+
+`f(i, j)` reads `f(i, k)` (same row, to the left) and `f(k+1, j)` (same column, below) — **both shorter intervals**. So the table fills diagonal by diagonal, in order of increasing length. This is the same translation rule as always ("fill so dependencies are ready"); for interval DP the clock is *length*.
+
+![Interval DP fills by increasing length](assets/dynamic-programming-partition/interval-fill-order.svg)
+
+```go
+func mcm(p []int) int {
+    n := len(p)
+    dp := make([][]int, n)
+    for i := range dp {
+        dp[i] = make([]int, n)
+    }
+    for length := 2; length <= n-1; length++ { // length-1 intervals are the base (0)
+        for i := 1; i+length-1 <= n-1; i++ {
+            j := i + length - 1
+            dp[i][j] = INF
+            for k := i; k < j; k++ {
+                dp[i][j] = min(dp[i][j], dp[i][k]+dp[k+1][j]+p[i-1]*p[k]*p[j])
+            }
+        }
+    }
+    return dp[1][n-1]
+}
+```
+
+`O(n³)` time, `O(n²)` space. Every interval partition problem below is this skeleton with a different join cost.
+
+---
+
+## Problem 2: Min Cost to Cut a Stick
+
+> **Problem.** A stick of length `L` with required `cuts` positions. Each cut costs the **current length** of the piece being cut. Cutting order is free; minimize total cost. (LeetCode 1547.)
+
+**The reframe:** add sentinels `0` and `L` to the cuts and sort them. Now `f(i, j)` = min cost to make all cuts strictly between positions `c[i]` and `c[j]`. Whichever cut `k` you make **first** in that piece costs `c[j] - c[i]` (the whole current length), and splits the work into `[i..k]` and `[k..j]`.
+
+```text
+f(i, j) = min over k in (i, j) of  f(i,k) + f(k,j) + (c[j] - c[i])
+base: adjacent sentinels (no cut between them) cost 0
+```
+
+```go
+func minCostCutStick(stickLen int, cuts []int) int {
+    c := append([]int{0}, cuts...)
+    c = append(c, stickLen)
+    sort.Ints(c)
+    m := len(c)
+    dp := make([][]int, m)
+    for i := range dp {
+        dp[i] = make([]int, m)
+    }
+    for length := 2; length < m; length++ {
+        for i := 0; i+length < m; i++ {
+            j := i + length
+            dp[i][j] = INF
+            for k := i + 1; k < j; k++ {
+                dp[i][j] = min(dp[i][j], dp[i][k]+dp[k][j]+(c[j]-c[i]))
+            }
+        }
+    }
+    return dp[0][m-1]
+}
+```
+
+Same triangular fill; the only new idea is **adding boundary sentinels** so the join cost is well defined.
+
+---
+
+## Problem 3: Burst Balloons
+
+> **Problem.** Bursting balloon `i` earns `nums[i-1] · nums[i] · nums[i+1]` (treating out-of-range as `1`). After it bursts, its neighbours become adjacent. Maximize total coins. (LeetCode 312.)
+
+The naive instinct — *"which balloon do I burst first?"* — fails, because bursting changes the neighbours of everything else, so the two sides are **coupled**. The fix is to ask **which balloon bursts *last*** in a range:
+
+![Reason about the last balloon, not the first](assets/dynamic-programming-partition/burst-balloons-last.svg)
+
+If `k` is the last to burst in the open interval `(i, j)`, then when it pops, everything else inside is already gone, so its live neighbours are exactly the fixed boundaries `i` and `j`. That decouples the two sides.
+
+```text
+pad nums with 1 on both ends -> a
+f(i, j) = max over k in (i, j) of  f(i,k) + f(k,j) + a[i]·a[k]·a[j]
+(open interval: f(i,j) bursts everything strictly between i and j)
+```
+
+```go
+func maxCoins(nums []int) int {
+    a := append([]int{1}, nums...)
+    a = append(a, 1)
+    n := len(a)
+    dp := make([][]int, n)
+    for i := range dp {
+        dp[i] = make([]int, n)
+    }
+    for length := 2; length < n; length++ { // distance between the two boundaries
+        for i := 0; i+length < n; i++ {
+            j := i + length
+            for k := i + 1; k < j; k++ { // k = last balloon to burst in (i, j)
+                dp[i][j] = max(dp[i][j], dp[i][k]+dp[k][j]+a[i]*a[k]*a[j])
+            }
+        }
+    }
+    return dp[0][n-1]
+}
+```
+
+**The reusable lesson:** when "do X first" couples the subproblems, try reasoning about **the last action** instead — it often fixes the boundaries and restores independence.
+
+---
+
+## Problem 4: Front partition (Palindrome Partitioning II, Max-Sum Partition)
+
+Not every "partition" problem is an interval. When you only ever split off the **last chunk** of a prefix, the state collapses to 1-D — `f(i)` for the prefix `[0..i]`.
+
+**Palindrome Partitioning II** (LeetCode 132) — minimum cuts so every piece is a palindrome. Precompute a palindrome table by length (interval DP!), then run a front partition:
+
+```go
+func minCut(s string) int {
+    n := len(s)
+    pal := make([][]bool, n)
+    for i := range pal {
+        pal[i] = make([]bool, n)
+    }
+    for length := 1; length <= n; length++ { // interval DP for the palindrome table
+        for l := 0; l+length-1 < n; l++ {
+            r := l + length - 1
+            if s[l] == s[r] && (length <= 2 || pal[l+1][r-1]) {
+                pal[l][r] = true
+            }
+        }
+    }
+    cuts := make([]int, n+1)
+    cuts[0] = -1 // so a whole-prefix palindrome yields cuts(i) = cuts(0)+1 = 0
+    for i := 1; i <= n; i++ {
+        cuts[i] = i - 1
+        for k := 0; k < i; k++ { // last chunk is s[k..i-1]
+            if pal[k][i-1] {
+                cuts[i] = min(cuts[i], cuts[k]+1)
+            }
+        }
+    }
+    return cuts[n]
+}
+```
+
+**Partition Array for Maximum Sum** (LeetCode 1043) — partition into chunks of length ≤ `k`; each chunk's elements all become its maximum. Maximize the sum. The last chunk has length `1..k`:
+
+```go
+func maxSumAfterPartitioning(arr []int, k int) int {
+    n := len(arr)
+    dp := make([]int, n+1) // dp[i] = best for prefix arr[0..i-1]
+    for i := 1; i <= n; i++ {
+        best, maxv := 0, 0
+        for length := 1; length <= k && length <= i; length++ {
+            maxv = max(maxv, arr[i-length]) // max of the last chunk
+            best = max(best, dp[i-length]+maxv*length)
+        }
+        dp[i] = best
+    }
+    return dp[n]
+}
+```
+
+Both are the *front* shape: **`f(i)` = best over the choice of where the last chunk starts.** Compare with the interval shape, where you choose where to split a *range in the middle*.
+
+---
+
+## Recall card — partition DP
+
+```text
+CORE       pick a split k that makes the two sides independent
+
+INTERVAL   f(i,j) = best over k of  f(i,k) + f(k+1,j) + joinCost
+  state    2-D, triangular ; base f(i,i)=0
+  fill     by increasing LENGTH (deps are shorter intervals) ; O(n^3)
+  MCM      joinCost = p[i-1]*p[k]*p[j]
+  cut stick pad cuts with 0,L ; joinCost = c[j]-c[i] ; split f(i,k)+f(k,j)
+  balloons reason about the LAST to burst -> + a[i]*a[k]*a[j] (open interval)
+
+FRONT      f(i) = best over last-chunk start k  ;  1-D, fill left->right
+  pal II   precompute palindrome table (interval DP), then min cuts
+  max-sum  last chunk length 1..k ; chunk value = max * length
+
+TRICK      if "do X first" couples subproblems, reason about the LAST action
+```
+
+---
+
+## What's next
+
+The final note — **DP on squares** (Maximal Square, Count Square Submatrices) — closes the series: a grid DP where each cell extends squares from its up / left / diagonal neighbours.
