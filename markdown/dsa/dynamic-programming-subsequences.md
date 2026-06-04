@@ -202,9 +202,81 @@ The reusable lesson: **before inventing a recurrence, check whether the problem 
 ```text
 f(i, w) = max( f(i-1, w),                       // skip
                value[i] + f(i-1, w - weight[i]) ) // take, if weight[i] <= w
+base: f(0, w) = value[0] if weight[0] <= w, else 0
 ```
 
-Tabulation:
+### Step 1 — Recursion
+
+```go
+func knapsack(weight, value []int, W int) int {
+    var f func(i, w int) int
+    f = func(i, w int) int {
+        if i == 0 { // only the first item is left to consider
+            if weight[0] <= w {
+                return value[0]
+            }
+            return 0
+        }
+        skip := f(i-1, w)
+        take := 0
+        if weight[i] <= w {
+            take = value[i] + f(i-1, w-weight[i])
+        }
+        return max(skip, take)
+    }
+    return f(len(weight)-1, W)
+}
+```
+
+Two branches per item → `O(2^n)`, but the state `(i, w)` has only `n × (W+1)` distinct values.
+
+### Step 2 — Memoization
+
+Cache on the pair `(i, w)`:
+
+```go
+func knapsack(weight, value []int, W int) int {
+    n := len(weight)
+    dp := make([][]int, n)
+    for i := range dp {
+        dp[i] = make([]int, W+1)
+        for w := range dp[i] {
+            dp[i][w] = -1
+        }
+    }
+    var f func(i, w int) int
+    f = func(i, w int) int {
+        if i == 0 {
+            if weight[0] <= w {
+                return value[0]
+            }
+            return 0
+        }
+        if dp[i][w] != -1 {
+            return dp[i][w]
+        }
+        skip := f(i-1, w)
+        take := 0
+        if weight[i] <= w {
+            take = value[i] + f(i-1, w-weight[i])
+        }
+        dp[i][w] = max(skip, take)
+        return dp[i][w]
+    }
+    return f(n-1, W)
+}
+```
+
+`O(n·W)` time and space (+ stack).
+
+### Step 3 — Tabulation (the recursion → table transformation)
+
+Run the same mechanical checklist from the hub note, now with **two** parameters:
+
+1. **Declare** `dp[n][W+1]`, where `dp[i][w]` plays the role of `f(i, w)`.
+2. **Copy the base case** — the `i == 0` row: `dp[0][w] = value[0]` for every `w ≥ weight[0]`, else `0`.
+3. **Invert the changing index.** Recursion's `i` ran `n-1 → 0`; the loop runs `i: 1 → n-1`. The capacity `w` is the *extra* parameter, so it gets its own inner loop `0 → W`.
+4. **Copy the recurrence**, swapping every `f(...)` for `dp[...]`.
 
 ```go
 func knapsack(weight, value []int, W int) int {
@@ -213,23 +285,28 @@ func knapsack(weight, value []int, W int) int {
     for i := range dp {
         dp[i] = make([]int, W+1)
     }
+    // 2. base case = the i==0 row
     for w := weight[0]; w <= W; w++ {
         dp[0][w] = value[0]
     }
+    // 3. i inverted to run upward; w is the extra inner loop
     for i := 1; i < n; i++ {
         for w := 0; w <= W; w++ {
-            best := dp[i-1][w] // skip
+            skip := dp[i-1][w]
+            take := 0
             if weight[i] <= w {
-                best = max(best, value[i]+dp[i-1][w-weight[i]]) // take
+                take = value[i] + dp[i-1][w-weight[i]]
             }
-            dp[i][w] = best
+            dp[i][w] = max(skip, take) // 4. same recurrence, dp instead of f
         }
     }
     return dp[n-1][W]
 }
 ```
 
-### Space optimization — and why the direction matters
+The only new wrinkle versus 1-D tabulation is that the recursion's **second argument becomes a second loop** — the capacity parameter is swept `0 → W` inside the item loop. Everything else is the identical "copy base cases, invert the index, copy the recurrence" move.
+
+### Step 4 — Space optimization (and why the direction matters)
 
 Collapse to a single array. For **0/1** you must iterate capacity **high → low**, so that `dp[w-weight[i]]` still holds the **previous item's** value when you read it. Going low → high would let the same item be picked twice.
 
@@ -265,9 +342,78 @@ func knapsack(weight, value []int, W int) int {
 ```text
 f(i, a) = min( f(i-1, a),               // skip this coin entirely
                1 + f(i, a - coin[i]) )  // take one, stay on i (can take again)
+base: f(0, a) = a/coin[0] if a % coin[0] == 0, else INF
 ```
 
-Single-array tabulation. Because items are reusable, iterate amount **low → high** — the opposite of 0/1:
+### Step 1 — Recursion
+
+```go
+func coinChange(coins []int, amount int) int {
+    n := len(coins)
+    var f func(i, a int) int
+    f = func(i, a int) int {
+        if i == 0 { // only the first coin is available
+            if a%coins[0] == 0 {
+                return a / coins[0]
+            }
+            return INF // a is not a multiple of coin[0]
+        }
+        skip := f(i-1, a)
+        take := INF
+        if coins[i] <= a {
+            take = 1 + f(i, a-coins[i]) // stay on i: the coin can repeat
+        }
+        return min(skip, take)
+    }
+    if res := f(n-1, amount); res < INF {
+        return res
+    }
+    return -1
+}
+```
+
+The self-reference `f(i, a-coins[i])` — recursing on `i`, **not** `i-1` — is exactly what makes a coin reusable. (Memoization is the same `dp[i][a]` cache pattern as before.)
+
+### Step 2 — Tabulation
+
+Apply the transformation: declare `dp[n][amount+1]`, copy the `i == 0` base row, invert `i` to run upward, and copy the recurrence.
+
+```go
+func coinChange(coins []int, amount int) int {
+    n := len(coins)
+    dp := make([][]int, n)
+    for i := range dp {
+        dp[i] = make([]int, amount+1)
+    }
+    for a := 0; a <= amount; a++ { // base: row 0 uses only coin[0]
+        if a%coins[0] == 0 {
+            dp[0][a] = a / coins[0]
+        } else {
+            dp[0][a] = INF
+        }
+    }
+    for i := 1; i < n; i++ {
+        for a := 0; a <= amount; a++ {
+            skip := dp[i-1][a]
+            take := INF
+            if coins[i] <= a {
+                take = 1 + dp[i][a-coins[i]] // same row i, so the coin repeats
+            }
+            dp[i][a] = min(skip, take)
+        }
+    }
+    if dp[n-1][amount] < INF {
+        return dp[n-1][amount]
+    }
+    return -1
+}
+```
+
+`take` reads `dp[i][a-coins[i]]` — the **same row** `i`. Because `a-coins[i] < a` and the row fills left to right, that cell already accounts for using coin `i`, so the coin can be reused. This is precisely why the single-array version must sweep amount **low → high**.
+
+### Step 3 — Space optimization
+
+Skip reads the row above and take reads the current row, so a single array suffices — iterate amount **low → high** (the opposite of 0/1):
 
 ```go
 func coinChange(coins []int, amount int) int {
