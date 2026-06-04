@@ -1,0 +1,353 @@
+# Dynamic Programming — Subsequences / Knapsack
+
+Continues the series ([hub](dynamic-programming.md) · [1-D](dynamic-programming-1d.md) · [grids](dynamic-programming-grids.md)). This is the highest-yield FAANG family, and it is built entirely on the **take / skip** move from House Robber — now with a **second state**: a remaining capacity (a target, a weight budget, an amount).
+
+The state is a pair `(index, capacity)`, and at every item you make the same decision:
+
+![Take or skip at item i, carrying a remaining target](assets/dynamic-programming-subsequences/take-skip-2state.svg)
+
+- **Skip** item `i`: move to `(i-1, capacity)` — capacity unchanged.
+- **Take** item `i` (only if it fits): move to `(i-1, capacity - weight[i])` — capacity shrinks.
+
+How you *combine* the two branches is the only thing that varies across the whole family:
+
+![The subsequence / knapsack family](assets/dynamic-programming-subsequences/subseq-map.svg)
+
+| Problem | Combine | Item reuse |
+| --- | --- | --- |
+| Subset Sum = target | boolean **OR** | once (0/1) |
+| Partition Equal Subset | reduce to Subset Sum | once |
+| 0/1 Knapsack | **max** value | once (0/1) |
+| Coin Change (min) | **min** count | unlimited (unbounded) |
+| Coin Change 2 (count) | **sum** of ways | unlimited (unbounded) |
+
+> Go 1.21+ has builtin `min`/`max`; `const INF = 1 << 30`.
+
+---
+
+## Problem 1: Subset Sum equal to target
+
+> **Problem.** Given `nums` (non-negative) and a `target`, is there a subset that sums exactly to `target`? (Striver DP-14; the boolean foundation of the family.)
+
+1. **State.** `f(i, t)` = can we form sum `t` using items `0..i`?
+2. **Choices.** Skip `i` → `f(i-1, t)`. Take `i` (if `nums[i] ≤ t`) → `f(i-1, t-nums[i])`.
+3. **Combine.** Boolean **OR** (either branch succeeding is enough).
+
+```text
+f(i, t) = f(i-1, t)  OR  f(i-1, t - nums[i])
+f(i, 0) = true                  (empty subset reaches 0)
+f(0, t) = (nums[0] == t)
+```
+
+### Step 1 — Recursion
+
+```go
+func subsetSum(nums []int, target int) bool {
+    var f func(i, t int) bool
+    f = func(i, t int) bool {
+        if t == 0 {
+            return true // nothing left to pick
+        }
+        if i == 0 {
+            return nums[0] == t
+        }
+        skip := f(i-1, t)
+        if skip {
+            return true
+        }
+        if nums[i] <= t {
+            return f(i-1, t-nums[i]) // take
+        }
+        return false
+    }
+    return f(len(nums)-1, target)
+}
+```
+
+The recursion branches twice per item → `O(2^n)`. But the state `(i, t)` has only `n × (target+1)` distinct values, so most calls repeat.
+
+### Step 2 — Memoization
+
+Cache on the pair `(i, t)`. (Booleans need a three-way cell — unknown / false / true.)
+
+```go
+func subsetSum(nums []int, target int) bool {
+    n := len(nums)
+    dp := make([][]int8, n)
+    for i := range dp {
+        dp[i] = make([]int8, target+1)
+        for t := range dp[i] {
+            dp[i][t] = -1 // -1 unknown, 0 false, 1 true
+        }
+    }
+    var f func(i, t int) bool
+    f = func(i, t int) bool {
+        if t == 0 {
+            return true
+        }
+        if i == 0 {
+            return nums[0] == t
+        }
+        if dp[i][t] != -1 {
+            return dp[i][t] == 1
+        }
+        res := f(i-1, t)
+        if !res && nums[i] <= t {
+            res = f(i-1, t-nums[i])
+        }
+        if res {
+            dp[i][t] = 1
+        } else {
+            dp[i][t] = 0
+        }
+        return res
+    }
+    return f(n-1, target)
+}
+```
+
+`O(n·target)` time and space (+ stack).
+
+### Step 3 — Tabulation
+
+The table is **items × capacity**. Each cell reads the row above twice — the same column (skip) and the column shifted left by the item's value (take):
+
+![The knapsack table: skip is directly above, take is above shifted left](assets/dynamic-programming-subsequences/knapsack-grid.svg)
+
+```go
+func subsetSum(nums []int, target int) bool {
+    n := len(nums)
+    dp := make([][]bool, n)
+    for i := range dp {
+        dp[i] = make([]bool, target+1)
+        dp[i][0] = true // t = 0 is always reachable
+    }
+    if nums[0] <= target {
+        dp[0][nums[0]] = true
+    }
+    for i := 1; i < n; i++ {
+        for t := 1; t <= target; t++ {
+            skip := dp[i-1][t]
+            take := false
+            if nums[i] <= t {
+                take = dp[i-1][t-nums[i]]
+            }
+            dp[i][t] = skip || take
+        }
+    }
+    return dp[n-1][target]
+}
+```
+
+### Step 4 — Space optimization
+
+A row only needs the **previous row**, so keep two rows (`prev`, `cur`) — `O(target)` space.
+
+```go
+func subsetSum(nums []int, target int) bool {
+    prev := make([]bool, target+1)
+    prev[0] = true
+    if nums[0] <= target {
+        prev[nums[0]] = true
+    }
+    for i := 1; i < len(nums); i++ {
+        cur := make([]bool, target+1)
+        cur[0] = true
+        for t := 1; t <= target; t++ {
+            take := false
+            if nums[i] <= t {
+                take = prev[t-nums[i]]
+            }
+            cur[t] = prev[t] || take
+        }
+        prev = cur
+    }
+    return prev[target]
+}
+```
+
+This can be squeezed to a **single array** — but only if you iterate `t` from **high to low**, for the subtle reason explained in the Knapsack section next.
+
+---
+
+## Problem 2: Partition Equal Subset Sum
+
+> **Problem.** Can `nums` be split into two subsets with **equal** sums? (LeetCode 416.)
+
+**Pure reduction.** Two equal halves means each half is `total/2`. If `total` is odd, it's impossible; otherwise it's exactly *"is there a subset summing to `total/2`?"* — the problem we just solved.
+
+```go
+func canPartition(nums []int) bool {
+    total := 0
+    for _, x := range nums {
+        total += x
+    }
+    if total%2 != 0 {
+        return false // an odd total can't split evenly
+    }
+    return subsetSum(nums, total/2)
+}
+```
+
+The reusable lesson: **before inventing a recurrence, check whether the problem is a known one in disguise.** Subset-difference, "count subsets with sum K", and "target sum (assign ±)" all reduce to this same subset-sum core.
+
+---
+
+## Problem 3: 0/1 Knapsack
+
+> **Problem.** Items have `weight[i]` and `value[i]`; a bag holds capacity `W`. Maximize total value without exceeding `W`, each item used **at most once**. (Striver DP-19; the named problem of the family.)
+
+**The change:** boolean **OR** becomes **max value**, and taking adds `value[i]`.
+
+```text
+f(i, w) = max( f(i-1, w),                       // skip
+               value[i] + f(i-1, w - weight[i]) ) // take, if weight[i] <= w
+```
+
+Tabulation:
+
+```go
+func knapsack(weight, value []int, W int) int {
+    n := len(weight)
+    dp := make([][]int, n)
+    for i := range dp {
+        dp[i] = make([]int, W+1)
+    }
+    for w := weight[0]; w <= W; w++ {
+        dp[0][w] = value[0]
+    }
+    for i := 1; i < n; i++ {
+        for w := 0; w <= W; w++ {
+            best := dp[i-1][w] // skip
+            if weight[i] <= w {
+                best = max(best, value[i]+dp[i-1][w-weight[i]]) // take
+            }
+            dp[i][w] = best
+        }
+    }
+    return dp[n-1][W]
+}
+```
+
+### Space optimization — and why the direction matters
+
+Collapse to a single array. For **0/1** you must iterate capacity **high → low**, so that `dp[w-weight[i]]` still holds the **previous item's** value when you read it. Going low → high would let the same item be picked twice.
+
+![One array: high-to-low keeps it 0/1, low-to-high makes it unbounded](assets/dynamic-programming-subsequences/knapsack-1row-direction.svg)
+
+```go
+func knapsack(weight, value []int, W int) int {
+    dp := make([]int, W+1)
+    for w := weight[0]; w <= W; w++ {
+        dp[w] = value[0]
+    }
+    for i := 1; i < len(weight); i++ {
+        for w := W; w >= weight[i]; w-- { // HIGH -> LOW: dp[w-wt] is still the previous item
+            dp[w] = max(dp[w], value[i]+dp[w-weight[i]])
+        }
+    }
+    return dp[W]
+}
+```
+
+`O(n·W)` time, `O(W)` space. **This high-to-low detail is one of the most common interview "gotchas" in DP** — be ready to explain it.
+
+---
+
+## Problem 4: Coin Change (minimum coins)
+
+> **Problem.** Given coin denominations (infinite supply of each) and an `amount`, return the **fewest** coins that sum to `amount`, or `-1` if impossible. (LeetCode 322; **unbounded** knapsack.)
+
+**The change:** items are **reusable**. The only edit to the recurrence is that *take* stays on the **same item** `i` instead of moving to `i-1`:
+
+![0/1 take moves to i-1; unbounded take stays on i](assets/dynamic-programming-subsequences/01-vs-unbounded.svg)
+
+```text
+f(i, a) = min( f(i-1, a),               // skip this coin entirely
+               1 + f(i, a - coin[i]) )  // take one, stay on i (can take again)
+```
+
+Single-array tabulation. Because items are reusable, iterate amount **low → high** — the opposite of 0/1:
+
+```go
+func coinChange(coins []int, amount int) int {
+    dp := make([]int, amount+1)
+    for a := 1; a <= amount; a++ {
+        dp[a] = INF
+    }
+    for _, c := range coins {
+        for a := c; a <= amount; a++ { // LOW -> HIGH: reuse is allowed
+            if dp[a-c]+1 < dp[a] {
+                dp[a] = dp[a-c] + 1
+            }
+        }
+    }
+    if dp[amount] >= INF {
+        return -1 // amount not reachable
+    }
+    return dp[amount]
+}
+```
+
+The single line that flips 0/1 ↔ unbounded is the **loop direction** (and whether *take* recurses on `i` or `i-1`). Same table, opposite sweep.
+
+---
+
+## Problem 5: Coin Change 2 (count the ways)
+
+> **Problem.** Count the number of **distinct combinations** of coins that sum to `amount` (unlimited supply). (LeetCode 518.)
+
+**The change:** combine by **sum** instead of `min` — count, don't minimize.
+
+```text
+f(i, a) = f(i-1, a)          // ways without coin i
+        + f(i, a - coin[i])  // ways using coin i (stay on i, unbounded)
+```
+
+```go
+func change(amount int, coins []int) int {
+    dp := make([]int, amount+1)
+    dp[0] = 1 // one way to make 0: choose nothing
+    for _, c := range coins { // coin loop OUTSIDE
+        for a := c; a <= amount; a++ {
+            dp[a] += dp[a-c]
+        }
+    }
+    return dp[amount]
+}
+```
+
+> **The combinations-vs-permutations gotcha.** Keeping the **coin loop outermost** counts each *combination* once (`{1,2}` and `{2,1}` are the same). If you swapped the loops (amount outer, coins inner), you would count ordered *sequences* — a different problem (that ordering is exactly LeetCode 377, Combination Sum IV). Loop order encodes the meaning here.
+
+---
+
+## Recall card — subsequences / knapsack
+
+```text
+STATE       (index, capacity)   ·   move: take or skip
+            skip -> (i-1, cap)
+            take -> (i-1, cap - w[i])   [0/1]   or   (i, cap - w[i])   [unbounded]
+
+COMBINE     boolean -> OR   |   count -> SUM   |   optimize -> MIN/MAX
+            (take also adds value, or +1 coin)
+
+TABLE       rows = items, cols = capacity
+            skip = dp[i-1][cap]            (cell above)
+            take = dp[i-1][cap - w[i]]     (above, shifted left by w[i])
+
+1-ARRAY     0/1        -> iterate capacity HIGH -> LOW   (no reuse)
+            unbounded  -> iterate capacity LOW  -> HIGH  (reuse)
+
+COUNT WAYS  coin loop OUTSIDE -> combinations ; amount loop outside -> permutations
+
+REDUCTIONS  Partition = subsetSum(total/2) ; many "subset with sum K" variants reduce here
+```
+
+---
+
+## What's next
+
+The take/skip move generalizes from one sequence to **two**. The next family aligns or edits two strings:
+
+- **Strings** — Longest Common Subsequence, Edit Distance, Longest Palindromic Subsequence, Distinct Subsequences.
+- The state becomes `(i, j)` — a pointer into each string — and the choice is *match / skip-from-A / skip-from-B*.

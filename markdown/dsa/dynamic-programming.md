@@ -276,7 +276,7 @@ This note is the hub. Each family note below reuses the same four-step pipeline 
 | 0 | **this note** | Climbing Stairs (the method, end to end) | ✅ |
 | 1 | [1-D patterns](dynamic-programming-1d.md) | Frog Jump · Frog Jump with K · House Robber · House Robber II | ✅ |
 | 2 | [Grids / 2-D DP](dynamic-programming-grids.md) | Unique Paths · Unique Paths II · Minimum Path Sum · Triangle · Falling Path — *two* indices invert at once | ✅ |
-| 3 | DP on subsequences | Subset Sum · Partition Equal Subset · 0/1 Knapsack · Coin Change | ⏳ |
+| 3 | [DP on subsequences](dynamic-programming-subsequences.md) | Subset Sum · Partition Equal Subset · 0/1 Knapsack · Coin Change · Coin Change 2 | ✅ |
 | 4 | Strings | LCS · Edit Distance · Longest Palindromic Subsequence | ⏳ |
 | 5 | Stocks · LIS · partition DP (MCM) · DP on squares | buy/sell variants, LIS family, MCM, maximal square | ⏳ |
 
