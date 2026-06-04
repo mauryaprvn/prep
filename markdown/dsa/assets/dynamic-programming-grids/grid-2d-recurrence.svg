@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="400" viewBox="0 0 680 400" role="img" aria-labelledby="t d">
+  <title id="t">Two-dimensional grid recurrence</title>
+  <desc id="d">Each cell collects from the cell above and the cell to its left, so the state has two indices and the recurrence sums or optimizes those two incoming directions.</desc>
+  <defs>
+    <marker id="mg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .src{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .tgt{fill:#fff7ed;stroke:#f97316;stroke-width:2.5}
+    .start{fill:#dbeafe;stroke:#3b82f6;stroke-width:2}
+    .end{fill:#ede9fe;stroke:#8b5cf6;stroke-width:2}
+    .idx{font:12px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .lab{font:11px system-ui,sans-serif;fill:#475569;text-anchor:middle}
+    .arr{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#mg)}
+    .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
+  </style>
+  <text class="h" x="24" y="30">2-D DP: a cell collects from above (i-1,j) and from the left (i,j-1)</text>
+
+  <!-- column indices -->
+  <text class="idx" x="170" y="78">j=0</text><text class="idx" x="234" y="78">1</text><text class="idx" x="298" y="78">2</text><text class="idx" x="362" y="78">3</text>
+  <!-- row indices -->
+  <text class="idx" x="120" y="124">i=0</text><text class="idx" x="128" y="188">1</text><text class="idx" x="128" y="252">2</text><text class="idx" x="128" y="316">3</text>
+
+  <!-- grid 4x4, origin (140,90), cell 60, step 64 -->
+  <!-- row 0 -->
+  <rect class="start" x="140" y="90" width="60" height="60" rx="6"/><text class="lab" x="170" y="146">start</text>
+  <rect class="cell" x="204" y="90" width="60" height="60" rx="6"/>
+  <rect class="cell" x="268" y="90" width="60" height="60" rx="6"/>
+  <rect class="cell" x="332" y="90" width="60" height="60" rx="6"/>
+  <!-- row 1 -->
+  <rect class="cell" x="140" y="154" width="60" height="60" rx="6"/>
+  <rect class="cell" x="204" y="154" width="60" height="60" rx="6"/>
+  <rect class="src"  x="268" y="154" width="60" height="60" rx="6"/><text class="lab" x="298" y="188">(i-1,j)</text>
+  <rect class="cell" x="332" y="154" width="60" height="60" rx="6"/>
+  <!-- row 2 -->
+  <rect class="cell" x="140" y="218" width="60" height="60" rx="6"/>
+  <rect class="src"  x="204" y="218" width="60" height="60" rx="6"/><text class="lab" x="234" y="252">(i,j-1)</text>
+  <rect class="tgt"  x="268" y="218" width="60" height="60" rx="6"/><text class="lab" x="298" y="270">(i,j)</text>
+  <rect class="cell" x="332" y="218" width="60" height="60" rx="6"/>
+  <!-- row 3 -->
+  <rect class="cell" x="140" y="282" width="60" height="60" rx="6"/>
+  <rect class="cell" x="204" y="282" width="60" height="60" rx="6"/>
+  <rect class="cell" x="268" y="282" width="60" height="60" rx="6"/>
+  <rect class="end"  x="332" y="282" width="60" height="60" rx="6"/><text class="lab" x="362" y="338">end</text>
+
+  <!-- arrows into (i,j) -->
+  <path class="arr" d="M298 214 L298 246"/>
+  <path class="arr" d="M264 248 L296 248"/>
+
+  <text class="cap" x="24" y="378">count: f(i,j)=f(i-1,j)+f(i,j-1)   ·   optimize: f(i,j)=cost[i][j]+min(f(i-1,j),f(i,j-1))</text>
+</svg>

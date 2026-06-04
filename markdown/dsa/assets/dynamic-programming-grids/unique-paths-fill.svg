@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="350" viewBox="0 0 640 350" role="img" aria-labelledby="t d">
+  <title id="t">Unique Paths grid filled with path counts</title>
+  <desc id="d">The top row and left column are all ones, and every interior cell is the sum of the cell above and the cell to its left, so the bottom-right cell holds the total number of paths.</desc>
+  <defs>
+    <marker id="mu" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5}
+    .base{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .ans{fill:#dbeafe;stroke:#3b82f6;stroke-width:2.5}
+    .v{font:600 17px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .arr{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#mu)}
+    .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
+  </style>
+  <text class="h" x="24" y="30">Unique Paths: top row &amp; left column = 1, interior = above + left</text>
+
+  <!-- 3 rows x 4 cols, origin (130,80), cell 60, step 64 -->
+  <!-- row 0 -->
+  <rect class="base" x="130" y="80" width="60" height="60" rx="6"/><text class="v" x="160" y="116">1</text>
+  <rect class="base" x="194" y="80" width="60" height="60" rx="6"/><text class="v" x="224" y="116">1</text>
+  <rect class="base" x="258" y="80" width="60" height="60" rx="6"/><text class="v" x="288" y="116">1</text>
+  <rect class="base" x="322" y="80" width="60" height="60" rx="6"/><text class="v" x="352" y="116">1</text>
+  <!-- row 1 -->
+  <rect class="base" x="130" y="144" width="60" height="60" rx="6"/><text class="v" x="160" y="180">1</text>
+  <rect class="cell" x="194" y="144" width="60" height="60" rx="6"/><text class="v" x="224" y="180">2</text>
+  <rect class="cell" x="258" y="144" width="60" height="60" rx="6"/><text class="v" x="288" y="180">3</text>
+  <rect class="cell" x="322" y="144" width="60" height="60" rx="6"/><text class="v" x="352" y="180">4</text>
+  <!-- row 2 -->
+  <rect class="base" x="130" y="208" width="60" height="60" rx="6"/><text class="v" x="160" y="244">1</text>
+  <rect class="cell" x="194" y="208" width="60" height="60" rx="6"/><text class="v" x="224" y="244">3</text>
+  <rect class="cell" x="258" y="208" width="60" height="60" rx="6"/><text class="v" x="288" y="244">6</text>
+  <rect class="ans"  x="322" y="208" width="60" height="60" rx="6"/><text class="v" x="352" y="244">10</text>
+
+  <!-- arrows into bottom-right (10) = 4 (above) + 6 (left) -->
+  <path class="arr" d="M352 188 L352 205"/>
+  <path class="arr" d="M300 238 L319 238"/>
+
+  <text class="cap" x="24" y="306">f(i,j) = f(i-1,j) + f(i,j-1).  Bottom-right = 10 paths (here that is 4 + 6).</text>
+  <text class="cap" x="24" y="330">Green = base ones. Blue = the answer dp[m-1][n-1].</text>
+</svg>
