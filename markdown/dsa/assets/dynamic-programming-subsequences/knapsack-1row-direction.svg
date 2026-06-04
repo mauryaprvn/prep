@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="320" viewBox="0 0 840 320" role="img" aria-labelledby="t d">
+  <title id="t">One-row knapsack: traversal direction decides reuse</title>
+  <desc id="d">With a single rolling array, iterating capacity from high to low keeps the take lookup pointing at the previous item (0/1), while iterating low to high lets an item be reused (unbounded).</desc>
+  <defs>
+    <marker id="ml" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#ef4444"/>
+    </marker>
+    <marker id="mr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#f1f5f9;stroke:#cbd5e1;stroke-width:1.5}
+    .v{font:12px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .t01{font:600 14px system-ui,sans-serif;fill:#b91c1c}
+    .tun{font:600 14px system-ui,sans-serif;fill:#15803d}
+    .aL{stroke:#ef4444;stroke-width:2.5;fill:none;marker-end:url(#ml)}
+    .aR{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#mr)}
+    .note{font:12px system-ui,sans-serif;fill:#475569}
+    .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
+  </style>
+  <text class="h" x="24" y="30">Same one array — the loop direction is the whole difference</text>
+
+  <!-- Row A: 0/1, high -> low -->
+  <text class="t01" x="60" y="78">0/1 Knapsack:  iterate w from high &#8594; low</text>
+  <path class="aL" d="M548 92 L72 92"/>
+  <rect class="cell" x="60"  y="100" width="56" height="40" rx="5"/><text class="v" x="88"  y="158">0</text>
+  <rect class="cell" x="124" y="100" width="56" height="40" rx="5"/><text class="v" x="152" y="158">1</text>
+  <rect class="cell" x="188" y="100" width="56" height="40" rx="5"/><text class="v" x="216" y="158">2</text>
+  <rect class="cell" x="252" y="100" width="56" height="40" rx="5"/><text class="v" x="280" y="158">3</text>
+  <rect class="cell" x="316" y="100" width="56" height="40" rx="5"/><text class="v" x="344" y="158">4</text>
+  <rect class="cell" x="380" y="100" width="56" height="40" rx="5"/><text class="v" x="408" y="158">5</text>
+  <rect class="cell" x="444" y="100" width="56" height="40" rx="5"/><text class="v" x="472" y="158">6</text>
+  <rect class="cell" x="508" y="100" width="56" height="40" rx="5"/><text class="v" x="536" y="158">7</text>
+  <text class="note" x="600" y="124">dp[w-wt] is still last item &#10003; (no reuse)</text>
+
+  <!-- Row B: unbounded, low -> high -->
+  <text class="tun" x="60" y="206">Unbounded:  iterate w from low &#8594; high</text>
+  <path class="aR" d="M72 220 L548 220"/>
+  <rect class="cell" x="60"  y="228" width="56" height="40" rx="5"/><text class="v" x="88"  y="286">0</text>
+  <rect class="cell" x="124" y="228" width="56" height="40" rx="5"/><text class="v" x="152" y="286">1</text>
+  <rect class="cell" x="188" y="228" width="56" height="40" rx="5"/><text class="v" x="216" y="286">2</text>
+  <rect class="cell" x="252" y="228" width="56" height="40" rx="5"/><text class="v" x="280" y="286">3</text>
+  <rect class="cell" x="316" y="228" width="56" height="40" rx="5"/><text class="v" x="344" y="286">4</text>
+  <rect class="cell" x="380" y="228" width="56" height="40" rx="5"/><text class="v" x="408" y="286">5</text>
+  <rect class="cell" x="444" y="228" width="56" height="40" rx="5"/><text class="v" x="472" y="286">6</text>
+  <rect class="cell" x="508" y="228" width="56" height="40" rx="5"/><text class="v" x="536" y="286">7</text>
+  <text class="note" x="600" y="252">dp[w-wt] is already this item &#10003; (reused)</text>
+
+  <text class="cap" x="24" y="312">If you take an item and want it gone, read capacities you have not updated yet — so go high &#8594; low.</text>
+</svg>

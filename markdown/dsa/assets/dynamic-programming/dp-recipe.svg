@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="600" viewBox="0 0 860 600" role="img" aria-labelledby="t d">
+  <title id="t">The four-step dynamic programming recipe</title>
+  <desc id="d">Brute-force recursion becomes memoization by adding a cache, becomes tabulation by inverting the recursion into a loop, and becomes space optimized by keeping only the last few states.</desc>
+  <defs>
+    <marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      .h{font:600 19px system-ui,-apple-system,Segoe UI,sans-serif;fill:#0f172a}
+      .stage{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+      .name{font:600 17px system-ui,sans-serif;fill:#0f172a}
+      .sub{font:14px system-ui,sans-serif;fill:#475569}
+      .cx{font:600 13px ui-monospace,Menlo,monospace;fill:#0f172a}
+      .step{font:700 18px system-ui,sans-serif;fill:#fff}
+      .ann{font:600 14px system-ui,sans-serif;fill:#7c3aed}
+      .arrow{stroke:#334155;stroke-width:2.5;marker-end:url(#ar);fill:none}
+    </style>
+  </defs>
+  <text class="h" x="40" y="40">The recipe: every problem in this note walks the same four steps</text>
+
+  <!-- Box 1: brute force -->
+  <rect class="stage" x="120" y="72" width="470" height="92" rx="12"/>
+  <circle cx="158" cy="118" r="20" fill="#ef4444"/>
+  <text class="step" x="158" y="125" text-anchor="middle">1</text>
+  <text class="name" x="196" y="105">Brute force — recursion</text>
+  <text class="sub"  x="196" y="129">Translate the recurrence directly. Explore every choice.</text>
+  <text class="cx"   x="196" y="151">Time O(2&#8319;)  ·  exponential, recomputes subproblems</text>
+
+  <path class="arrow" d="M355 164 L355 214"/>
+  <text class="ann" x="470" y="186">add a dp[] cache</text>
+
+  <!-- Box 2: memoization -->
+  <rect class="stage" x="120" y="216" width="470" height="92" rx="12"/>
+  <circle cx="158" cy="262" r="20" fill="#f59e0b"/>
+  <text class="step" x="158" y="269" text-anchor="middle">2</text>
+  <text class="name" x="196" y="249">Memoization — top-down</text>
+  <text class="sub"  x="196" y="273">Cache each state. A repeated call returns instantly.</text>
+  <text class="cx"   x="196" y="295">O(n) time  ·  O(n) array + O(n) recursion stack</text>
+
+  <path class="arrow" d="M355 308 L355 358"/>
+  <text class="ann" x="470" y="330">invert: n&#8594;0 becomes 0&#8594;n</text>
+
+  <!-- Box 3: tabulation -->
+  <rect class="stage" x="120" y="360" width="470" height="92" rx="12"/>
+  <circle cx="158" cy="406" r="20" fill="#3b82f6"/>
+  <text class="step" x="158" y="413" text-anchor="middle">3</text>
+  <text class="name" x="196" y="393">Tabulation — bottom-up</text>
+  <text class="sub"  x="196" y="417">Start from base cases, build up with a loop. No stack.</text>
+  <text class="cx"   x="196" y="439">O(n) time  ·  O(n) space</text>
+
+  <path class="arrow" d="M355 452 L355 502"/>
+  <text class="ann" x="470" y="474">keep last 2 states only</text>
+
+  <!-- Box 4: space optimization -->
+  <rect class="stage" x="120" y="504" width="470" height="92" rx="12"/>
+  <circle cx="158" cy="550" r="20" fill="#22c55e"/>
+  <text class="step" x="158" y="557" text-anchor="middle">4</text>
+  <text class="name" x="196" y="537">Space optimization</text>
+  <text class="sub"  x="196" y="561">The window is fixed-width, so a few variables replace dp[].</text>
+  <text class="cx"   x="196" y="583">O(n) time  ·  O(1) space</text>
+</svg>

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="510" viewBox="0 0 900 510" role="img" aria-labelledby="t d">
+  <title id="t">Recursion to tabulation for the knapsack state</title>
+  <desc id="d">Recursion expands the item index from n-1 down to the base row 0; tabulation fills the items-by-capacity table from row 0 up to n-1. Only the item index flips direction; the capacity is swept as an inner loop.</desc>
+  <defs>
+    <marker id="rd" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#ef4444"/></marker>
+    <marker id="gn" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#16a34a"/></marker>
+    <marker id="gy" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/></marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .panel{font:600 14px system-ui,sans-serif;fill:#334155;text-anchor:middle}
+    .cell{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .base{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .red{stroke:#ef4444;stroke-width:2.5;stroke-dasharray:7 5;fill:none;marker-end:url(#rd)}
+    .grn{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#gn)}
+    .dir{font:600 13px system-ui,sans-serif;fill:#334155;text-anchor:middle}
+    .hh{font:11px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .map{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .ar{font:13px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .tag{font:600 12px system-ui,sans-serif;fill:#b45309}
+  </style>
+  <text class="h" x="24" y="30">Recursion &#8594; table: the item index flips, capacity is an added loop</text>
+
+  <!-- LEFT: recursion -->
+  <text class="panel" x="216" y="62">RECURSION (top-down)</text>
+  <text class="hh" x="216" y="80">capacity w &#8594;</text>
+  <!-- 4 rows (i=3 top .. i=0 bottom green) x 6 cols, origin (110,88) cell 32 step 36 -->
+  <g>
+    <rect class="cell" x="110" y="88"  width="32" height="32" rx="4"/><rect class="cell" x="146" y="88"  width="32" height="32" rx="4"/><rect class="cell" x="182" y="88"  width="32" height="32" rx="4"/><rect class="cell" x="218" y="88"  width="32" height="32" rx="4"/><rect class="cell" x="254" y="88"  width="32" height="32" rx="4"/><rect class="cell" x="290" y="88"  width="32" height="32" rx="4"/>
+    <rect class="cell" x="110" y="124" width="32" height="32" rx="4"/><rect class="cell" x="146" y="124" width="32" height="32" rx="4"/><rect class="cell" x="182" y="124" width="32" height="32" rx="4"/><rect class="cell" x="218" y="124" width="32" height="32" rx="4"/><rect class="cell" x="254" y="124" width="32" height="32" rx="4"/><rect class="cell" x="290" y="124" width="32" height="32" rx="4"/>
+    <rect class="cell" x="110" y="160" width="32" height="32" rx="4"/><rect class="cell" x="146" y="160" width="32" height="32" rx="4"/><rect class="cell" x="182" y="160" width="32" height="32" rx="4"/><rect class="cell" x="218" y="160" width="32" height="32" rx="4"/><rect class="cell" x="254" y="160" width="32" height="32" rx="4"/><rect class="cell" x="290" y="160" width="32" height="32" rx="4"/>
+    <rect class="base" x="110" y="196" width="32" height="32" rx="4"/><rect class="base" x="146" y="196" width="32" height="32" rx="4"/><rect class="base" x="182" y="196" width="32" height="32" rx="4"/><rect class="base" x="218" y="196" width="32" height="32" rx="4"/><rect class="base" x="254" y="196" width="32" height="32" rx="4"/><rect class="base" x="290" y="196" width="32" height="32" rx="4"/>
+  </g>
+  <text class="hh" x="356" y="108">i = n-1</text>
+  <text class="hh" x="356" y="216">i = 0 base</text>
+  <path class="red" d="M92 92 L92 224"/>
+  <text class="dir" x="216" y="252">recursion dives  i: n-1 &#8594; 0</text>
+
+  <!-- RIGHT: tabulation -->
+  <text class="panel" x="648" y="62">TABULATION (bottom-up)</text>
+  <text class="hh" x="648" y="80">capacity w &#8594;</text>
+  <g>
+    <rect class="cell" x="540" y="88"  width="32" height="32" rx="4"/><rect class="cell" x="576" y="88"  width="32" height="32" rx="4"/><rect class="cell" x="612" y="88"  width="32" height="32" rx="4"/><rect class="cell" x="648" y="88"  width="32" height="32" rx="4"/><rect class="cell" x="684" y="88"  width="32" height="32" rx="4"/><rect class="cell" x="720" y="88"  width="32" height="32" rx="4"/>
+    <rect class="cell" x="540" y="124" width="32" height="32" rx="4"/><rect class="cell" x="576" y="124" width="32" height="32" rx="4"/><rect class="cell" x="612" y="124" width="32" height="32" rx="4"/><rect class="cell" x="648" y="124" width="32" height="32" rx="4"/><rect class="cell" x="684" y="124" width="32" height="32" rx="4"/><rect class="cell" x="720" y="124" width="32" height="32" rx="4"/>
+    <rect class="cell" x="540" y="160" width="32" height="32" rx="4"/><rect class="cell" x="576" y="160" width="32" height="32" rx="4"/><rect class="cell" x="612" y="160" width="32" height="32" rx="4"/><rect class="cell" x="648" y="160" width="32" height="32" rx="4"/><rect class="cell" x="684" y="160" width="32" height="32" rx="4"/><rect class="cell" x="720" y="160" width="32" height="32" rx="4"/>
+    <rect class="base" x="540" y="196" width="32" height="32" rx="4"/><rect class="base" x="576" y="196" width="32" height="32" rx="4"/><rect class="base" x="612" y="196" width="32" height="32" rx="4"/><rect class="base" x="648" y="196" width="32" height="32" rx="4"/><rect class="base" x="684" y="196" width="32" height="32" rx="4"/><rect class="base" x="720" y="196" width="32" height="32" rx="4"/>
+  </g>
+  <text class="hh" x="470" y="216">i = 0 base</text>
+  <path class="grn" d="M770 224 L770 92"/>
+  <text class="dir" x="648" y="252">tabulation builds  i: 0 &#8594; n-1  (w swept 0&#8594;W)</text>
+
+  <!-- CHECKLIST -->
+  <rect x="60" y="284" width="780" height="200" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="panel" x="240" y="310" text-anchor="start">Translation checklist  (item i, capacity w)</text>
+
+  <text class="map" x="84"  y="340">f(i, w)</text>
+  <text class="ar"  x="430" y="340">&#8594;</text>
+  <text class="map" x="470" y="340">dp[i][w]</text>
+
+  <text class="map" x="84"  y="370">base f(0, w) = value[0] if w &#8805; wt[0]</text>
+  <text class="ar"  x="430" y="370">&#8594;</text>
+  <text class="map" x="470" y="370">seed row dp[0][w]</text>
+
+  <rect x="70" y="384" width="760" height="26" rx="5" fill="#fff7ed" stroke="#f97316" stroke-width="1.5"/>
+  <text class="map" x="84"  y="402">loop i: n-1 &#8230; 0  (down)</text>
+  <text class="ar"  x="430" y="402">&#8594;</text>
+  <text class="map" x="470" y="402">loop i: 1 &#8230; n-1  (up)</text>
+  <text class="tag" x="700" y="402">&#8592; item flips</text>
+
+  <text class="map" x="84"  y="438">the second argument w</text>
+  <text class="ar"  x="430" y="438">&#8594;</text>
+  <text class="map" x="470" y="438">inner loop w: 0 &#8230; W  (not flipped)</text>
+
+  <text class="map" x="84"  y="468">return f(n-1, W)</text>
+  <text class="ar"  x="430" y="468">&#8594;</text>
+  <text class="map" x="470" y="468">return dp[n-1][W]</text>
+</svg>

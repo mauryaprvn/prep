@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="320" viewBox="0 0 760 320" role="img" aria-labelledby="t d">
+  <title id="t">O(n squared) LIS: longest chain ending at i</title>
+  <desc id="d">Each cell stores the LIS length ending at that index, equal to one plus the best compatible earlier cell whose value is smaller.</desc>
+  <defs>
+    <marker id="al" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L8,3 z" fill="#16a34a"/></marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .src{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .tgt{fill:#fff7ed;stroke:#f97316;stroke-width:2.5}
+    .v{font:600 18px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .dp{font:12px ui-monospace,Menlo,monospace;fill:#475569;text-anchor:middle}
+    .ix{font:11px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .arr{stroke:#16a34a;stroke-width:2;fill:none;marker-end:url(#al)}
+    .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
+  </style>
+  <text class="h" x="24" y="30">f(i) = 1 + max( dp[j] : j &lt; i and a[j] &lt; a[i] )</text>
+
+  <!-- arcs from compatible j (2,3,4) into i=5 -->
+  <path class="arr" d="M328 150 Q470 96 622 150"/>
+  <path class="arr" d="M436 150 Q530 104 624 150"/>
+  <path class="arr" d="M544 150 Q584 120 626 150"/>
+
+  <!-- cells: value [10,9,2,5,3,7], dp [1,1,1,2,2,3] -->
+  <g>
+    <rect class="cell" x="70"  y="152" width="84" height="64" rx="8"/><text class="v" x="112" y="184">10</text><text class="dp" x="112" y="206">dp=1</text><text class="ix" x="112" y="240">i=0</text>
+    <rect class="cell" x="178" y="152" width="84" height="64" rx="8"/><text class="v" x="220" y="184">9</text><text class="dp" x="220" y="206">dp=1</text><text class="ix" x="220" y="240">1</text>
+    <rect class="src"  x="286" y="152" width="84" height="64" rx="8"/><text class="v" x="328" y="184">2</text><text class="dp" x="328" y="206">dp=1</text><text class="ix" x="328" y="240">2</text>
+    <rect class="src"  x="394" y="152" width="84" height="64" rx="8"/><text class="v" x="436" y="184">5</text><text class="dp" x="436" y="206">dp=2</text><text class="ix" x="436" y="240">3</text>
+    <rect class="src"  x="502" y="152" width="84" height="64" rx="8"/><text class="v" x="544" y="184">3</text><text class="dp" x="544" y="206">dp=2</text><text class="ix" x="544" y="240">4</text>
+    <rect class="tgt"  x="610" y="152" width="84" height="64" rx="8"/><text class="v" x="652" y="184">7</text><text class="dp" x="652" y="206">dp=3</text><text class="ix" x="652" y="240">i=5</text>
+  </g>
+
+  <text class="cap" x="24" y="276">a[5]=7. Compatible j: indices 2,3,4 (values 2,5,3 &lt; 7). max dp there = 2, so dp[5] = 3.</text>
+  <text class="cap" x="24" y="300">Answer = max over all dp = 3  (e.g. 2 &#8594; 5 &#8594; 7).  Each cell scans all earlier cells: O(n&#178;).</text>
+</svg>

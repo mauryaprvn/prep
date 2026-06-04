@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="290" viewBox="0 0 920 290" role="img" aria-labelledby="t d">
+  <title id="t">Three stock variants, each a one-line edit</title>
+  <desc id="d">A transaction cap adds a capLeft dimension and sell decrements it; cooldown makes sell jump two days; a fee subtracts from the sell reward.</desc>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .card{fill:#fff;stroke:#cbd5e1;stroke-width:1.5}
+    .hdr{font:700 15px system-ui,sans-serif;fill:#fff;text-anchor:middle}
+    .what{font:600 13px system-ui,sans-serif;fill:#0f172a;text-anchor:middle}
+    .code{font:13px ui-monospace,Menlo,monospace;fill:#1e293b;text-anchor:middle}
+    .hot{font:700 13px ui-monospace,Menlo,monospace;text-anchor:middle}
+  </style>
+  <text class="h" x="24" y="30">Each variant edits only the sell transition (or adds one dimension)</text>
+
+  <!-- CAP -->
+  <rect class="card" x="28" y="60" width="270" height="200" rx="12"/>
+  <rect x="28" y="60" width="270" height="38" rx="12" fill="#6366f1"/>
+  <text class="hdr" x="163" y="85">AT MOST k TRANSACTIONS</text>
+  <text class="what" x="163" y="128">add a capLeft dimension</text>
+  <text class="code" x="163" y="160">state: f(i, hold, cap)</text>
+  <text class="code" x="163" y="190">sell completes one:</text>
+  <text class="hot"  x="163" y="214" fill="#4338ca">sell &#8594; f(i+1, OUT, cap-1)</text>
+  <text class="code" x="163" y="244">answer f(0, OUT, k)</text>
+
+  <!-- COOLDOWN -->
+  <rect class="card" x="325" y="60" width="270" height="200" rx="12"/>
+  <rect x="325" y="60" width="270" height="38" rx="12" fill="#8b5cf6"/>
+  <text class="hdr" x="460" y="85">COOLDOWN</text>
+  <text class="what" x="460" y="128">no buy the day after a sell</text>
+  <text class="code" x="460" y="160">sell skips a day</text>
+  <text class="code" x="460" y="190">instead of i+1:</text>
+  <text class="hot"  x="460" y="214" fill="#6d28d9">sell &#8594; f(i+2, OUT)</text>
+  <text class="code" x="460" y="244">buy is unchanged</text>
+
+  <!-- FEE -->
+  <rect class="card" x="622" y="60" width="270" height="200" rx="12"/>
+  <rect x="622" y="60" width="270" height="38" rx="12" fill="#a855f7"/>
+  <text class="hdr" x="757" y="85">TRANSACTION FEE</text>
+  <text class="what" x="757" y="128">pay a fee per round trip</text>
+  <text class="code" x="757" y="160">charge it on sell</text>
+  <text class="code" x="757" y="190">reward becomes:</text>
+  <text class="hot"  x="757" y="214" fill="#7e22ce">+ price - fee</text>
+  <text class="code" x="757" y="244">state shape unchanged</text>
+</svg>

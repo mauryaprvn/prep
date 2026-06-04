@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300" role="img" aria-labelledby="t d">
+  <title id="t">Frog Jump with K: the look-back window widens from 2 to k</title>
+  <desc id="d">With jumps up to k stairs, reaching a stair takes the minimum over the last k stairs instead of just the last two, so the space optimization can no longer use only two variables.</desc>
+  <defs>
+    <marker id="mk" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#6366f1"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#f1f5f9;stroke:#cbd5e1;stroke-width:1.5}
+    .src{fill:#eef2ff;stroke:#6366f1;stroke-width:2}
+    .tgt{fill:#dbeafe;stroke:#3b82f6;stroke-width:2.5}
+    .ct{font:600 14px ui-monospace,Menlo,monospace;fill:#334155;text-anchor:middle}
+    .ix{font:12px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .arc{stroke:#6366f1;stroke-width:2;fill:none;marker-end:url(#mk)}
+    .lab{font:600 13px system-ui,sans-serif;fill:#4338ca;text-anchor:middle}
+    .cap{font:13px system-ui,sans-serif;fill:#475569}
+  </style>
+  <text class="h" x="24" y="30">Frog Jump with K: reach i from any of the last k stairs (here k = 3)</text>
+
+  <!-- arcs from i-3,i-2,i-1 into i=6 -->
+  <path class="arc" d="M344 120 Q470 60 592 116"/>
+  <path class="arc" d="M428 120 Q510 70 594 116"/>
+  <path class="arc" d="M512 120 Q554 84 596 116"/>
+  <text class="lab" x="470" y="52">min over the last k = 3 stairs</text>
+
+  <!-- cells 0..7 -->
+  <rect class="cell" x="60"  y="120" width="64" height="50" rx="6"/><text class="ix" x="92"  y="192">0</text>
+  <rect class="cell" x="144" y="120" width="64" height="50" rx="6"/><text class="ix" x="176" y="192">1</text>
+  <rect class="cell" x="228" y="120" width="64" height="50" rx="6"/><text class="ix" x="260" y="192">2</text>
+  <rect class="src"  x="312" y="120" width="64" height="50" rx="6"/><text class="ct" x="344" y="150">i-3</text><text class="ix" x="344" y="192">3</text>
+  <rect class="src"  x="396" y="120" width="64" height="50" rx="6"/><text class="ct" x="428" y="150">i-2</text><text class="ix" x="428" y="192">4</text>
+  <rect class="src"  x="480" y="120" width="64" height="50" rx="6"/><text class="ct" x="512" y="150">i-1</text><text class="ix" x="512" y="192">5</text>
+  <rect class="tgt"  x="564" y="120" width="64" height="50" rx="6"/><text class="ct" x="596" y="150">i</text><text class="ix" x="596" y="192">6</text>
+  <rect class="cell" x="648" y="120" width="64" height="50" rx="6"/><text class="ix" x="680" y="192">7</text>
+
+  <text class="cap" x="24" y="236">Climbing Stairs and Frog Jump looked back exactly 2 cells; here the window is k wide, so an inner loop scans j = 1..k.</text>
+  <text class="cap" x="24" y="262">Because the transition reads k cells, the 2-variable trick fails — best space optimization keeps a window of size O(k).</text>
+</svg>

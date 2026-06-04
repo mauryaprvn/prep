@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="320" viewBox="0 0 800 320" role="img" aria-labelledby="t d">
+  <title id="t">Interval split at k</title>
+  <desc id="d">For the range i to j, try every split point k. The left part i to k and the right part k+1 to j are solved independently, then combined with a join cost.</desc>
+  <defs>
+    <marker id="ad" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L8,3 z" fill="#334155"/></marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5}
+    .left{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .right{fill:#dbeafe;stroke:#3b82f6;stroke-width:2}
+    .ct{font:600 14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .br{font:600 13px system-ui,sans-serif;text-anchor:middle}
+    .div{stroke:#ef4444;stroke-width:3}
+    .dl{font:600 13px ui-monospace,Menlo,monospace;fill:#ef4444;text-anchor:middle}
+    .cap{font:14px ui-monospace,Menlo,monospace;fill:#b45309;text-anchor:middle}
+  </style>
+  <text class="h" x="24" y="34">Try every split point k in [i, j-1]; the two sides are independent</text>
+
+  <!-- cells i..j (6 cells) -->
+  <rect class="left"  x="120" y="96" width="80" height="56" rx="8"/><text class="ct" x="160" y="130">i</text>
+  <rect class="left"  x="200" y="96" width="80" height="56" rx="8"/><text class="ct" x="240" y="130">i+1</text>
+  <rect class="left"  x="280" y="96" width="80" height="56" rx="8"/><text class="ct" x="320" y="130">k</text>
+  <rect class="right" x="360" y="96" width="80" height="56" rx="8"/><text class="ct" x="400" y="130">k+1</text>
+  <rect class="right" x="440" y="96" width="80" height="56" rx="8"/><text class="ct" x="480" y="130">&#8230;</text>
+  <rect class="right" x="520" y="96" width="80" height="56" rx="8"/><text class="ct" x="560" y="130">j</text>
+
+  <!-- divider -->
+  <line class="div" x1="360" y1="86" x2="360" y2="162"/>
+  <text class="dl" x="360" y="80">split here</text>
+
+  <!-- brackets -->
+  <path d="M120 166 L120 178 L360 178 L360 166" fill="none" stroke="#22c55e" stroke-width="2"/>
+  <text class="br" x="240" y="198" fill="#15803d">f(i, k)</text>
+  <path d="M360 166 L360 178 L600 178 L600 166" fill="none" stroke="#3b82f6" stroke-width="2"/>
+  <text class="br" x="480" y="198" fill="#1d4ed8">f(k+1, j)</text>
+
+  <text class="cap" x="400" y="248">f(i, j) = min over k of  f(i, k) + f(k+1, j) + cost(i, k, j)</text>
+  <text class="cap" x="400" y="280" style="fill:#64748b;font-size:12px">base: f(i, i) = 0 (a single element needs no split)</text>
+</svg>

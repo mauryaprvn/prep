@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="380" viewBox="0 0 760 380" role="img" aria-labelledby="t d">
+  <title id="t">Frog Jump: choose the cheaper of two incoming jumps</title>
+  <desc id="d">To reach a stair the frog jumps from one or two stairs back, paying the absolute height difference. The recurrence takes the minimum of the two arrival costs.</desc>
+  <defs>
+    <marker id="mc" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#475569"/>
+    </marker>
+    <marker id="mg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .bar{fill:#e2e8f0;stroke:#94a3b8;stroke-width:1.5}
+    .target{fill:#dbeafe;stroke:#3b82f6;stroke-width:2}
+    .hv{font:600 14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .ix{font:12px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .a1{stroke:#94a3b8;stroke-width:2;fill:none;marker-end:url(#mc)}
+    .a2{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#mg)}
+    .c1{font:600 13px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .c2{font:600 13px ui-monospace,Menlo,monospace;fill:#16a34a;text-anchor:middle}
+    .frog{fill:#22c55e;stroke:#15803d;stroke-width:2}
+    .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
+  </style>
+  <text class="h" x="24" y="30">Frog Jump: same two-step shape, but pay |height diff| and take the min</text>
+
+  <line x1="60" y1="320" x2="720" y2="320" stroke="#cbd5e1" stroke-width="2"/>
+
+  <!-- bars heights [10,30,40,20] scaled x4 -->
+  <rect class="bar"    x="100" y="280" width="90" height="40"  rx="4"/><text class="hv" x="145" y="305">10</text><text class="ix" x="145" y="342">stair 0</text>
+  <rect class="bar"    x="260" y="200" width="90" height="120" rx="4"/><text class="hv" x="305" y="225">30</text><text class="ix" x="305" y="342">stair 1</text>
+  <rect class="bar"    x="420" y="160" width="90" height="160" rx="4"/><text class="hv" x="465" y="185">40</text><text class="ix" x="465" y="342">stair 2</text>
+  <rect class="target" x="580" y="240" width="90" height="80"  rx="4"/><text class="hv" x="625" y="265">20</text><text class="ix" x="625" y="342">stair 3</text>
+
+  <!-- frog start -->
+  <circle class="frog" cx="145" cy="265" r="12"/>
+
+  <!-- arc from stair2 (i-1) to stair3 : cost |20-40| = 20 -->
+  <path class="a1" d="M465 160 Q545 96 624 236"/>
+  <text class="c1" x="556" y="120">+|20-40| = 20</text>
+
+  <!-- arc from stair1 (i-2) to stair3 : cost |20-30| = 10 (cheaper) -->
+  <path class="a2" d="M305 200 Q470 70 622 234"/>
+  <text class="c2" x="430" y="92">+|20-30| = 10  (cheaper)</text>
+
+  <text class="cap" x="24" y="372">f(3) = min( f(2)+20, f(1)+10 ),   base f(0)=0    — sum became min, that is the only change</text>
+</svg>

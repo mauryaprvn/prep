@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="320" viewBox="0 0 840 320" role="img" aria-labelledby="t d">
+  <title id="t">Collapsing a 2-D table to a single rolling row</title>
+  <desc id="d">Because computing a row only needs the previous row, the whole grid collapses to one array that is overwritten left to right, reducing space from order m times n to order n.</desc>
+  <defs>
+    <marker id="mb" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#f1f5f9;stroke:#cbd5e1;stroke-width:1.5}
+    .prev{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .cur{fill:#fff7ed;stroke:#f97316;stroke-width:2}
+    .lab{font:12px system-ui,sans-serif;fill:#475569}
+    .arrow{stroke:#334155;stroke-width:2.5;marker-end:url(#mb);fill:none}
+    .roll{fill:#eef2ff;stroke:#6366f1;stroke-width:2}
+    .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
+    .t{font:600 13px system-ui,sans-serif;fill:#334155}
+  </style>
+  <text class="h" x="24" y="30">Row i needs only row i-1 → keep one rolling row</text>
+
+  <!-- 4x4 grid, origin (70,70), cell 44 step 48 -->
+  <!-- row 0 faint -->
+  <rect class="cell" x="70"  y="70" width="44" height="44" rx="5"/>
+  <rect class="cell" x="118" y="70" width="44" height="44" rx="5"/>
+  <rect class="cell" x="166" y="70" width="44" height="44" rx="5"/>
+  <rect class="cell" x="214" y="70" width="44" height="44" rx="5"/>
+  <!-- row 1 = prev -->
+  <rect class="prev" x="70"  y="118" width="44" height="44" rx="5"/>
+  <rect class="prev" x="118" y="118" width="44" height="44" rx="5"/>
+  <rect class="prev" x="166" y="118" width="44" height="44" rx="5"/>
+  <rect class="prev" x="214" y="118" width="44" height="44" rx="5"/>
+  <text class="lab" x="276" y="145">row i-1</text>
+  <!-- row 2 = cur -->
+  <rect class="cur" x="70"  y="166" width="44" height="44" rx="5"/>
+  <rect class="cur" x="118" y="166" width="44" height="44" rx="5"/>
+  <rect class="cur" x="166" y="166" width="44" height="44" rx="5"/>
+  <rect class="cur" x="214" y="166" width="44" height="44" rx="5"/>
+  <text class="lab" x="276" y="193">row i</text>
+  <!-- row 3 faint -->
+  <rect class="cell" x="70"  y="214" width="44" height="44" rx="5"/>
+  <rect class="cell" x="118" y="214" width="44" height="44" rx="5"/>
+  <rect class="cell" x="166" y="214" width="44" height="44" rx="5"/>
+  <rect class="cell" x="214" y="214" width="44" height="44" rx="5"/>
+
+  <path class="arrow" d="M360 165 L470 165"/>
+
+  <!-- single rolling row -->
+  <text class="t" x="500" y="120">one array, overwritten in place</text>
+  <rect class="roll" x="500" y="140" width="56" height="50" rx="6"/>
+  <rect class="roll" x="560" y="140" width="56" height="50" rx="6"/>
+  <rect class="roll" x="620" y="140" width="56" height="50" rx="6"/>
+  <rect class="roll" x="680" y="140" width="56" height="50" rx="6"/>
+  <text class="lab" x="528" y="208">dp[0]</text>
+  <text class="lab" x="588" y="208">dp[1]</text>
+  <text class="lab" x="648" y="208">dp[2]</text>
+  <text class="lab" x="708" y="208">dp[3]</text>
+
+  <text class="cap" x="24" y="280">O(m·n) → O(n).  When writing dp[j]: old dp[j] is the cell above, new dp[j-1] is the cell to the left.</text>
+  <text class="cap" x="24" y="304">Overwrite left → right so the value above survives exactly until it is consumed.</text>
+</svg>

@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="700" viewBox="0 0 980 700" role="img" aria-labelledby="t d">
+  <title id="t">String DP state shapes</title>
+  <desc id="d">String DP patterns are organized by the shape of the subproblem state and the last move that reaches that state.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:700 22px system-ui,sans-serif;fill:#0f172a}
+    .sub{font:600 14px system-ui,sans-serif;fill:#475569}
+    .hub{fill:#f8fafc;stroke:#334155;stroke-width:2.2}
+    .box{fill:#fff;stroke:#cbd5e1;stroke-width:1.6}
+    .name{font:700 15px system-ui,sans-serif;fill:#0f172a}
+    .txt{font:13px ui-monospace,Menlo,monospace;fill:#1e293b}
+    .tag{font:700 12px system-ui,sans-serif;fill:#7c3aed}
+    .line{stroke:#334155;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    .pill{font:700 12px system-ui,sans-serif;fill:#fff;text-anchor:middle}
+  </style>
+  <rect width="980" height="700" fill="#ffffff"/>
+  <text class="h" x="36" y="42">String DP = state shape + last move</text>
+  <text class="sub" x="36" y="68">Do not start from a problem name. Start from what one DP cell means.</text>
+
+  <rect class="hub" x="320" y="108" width="340" height="104" rx="12"/>
+  <text class="name" x="490" y="140" text-anchor="middle">One recipe</text>
+  <text class="txt" x="490" y="166" text-anchor="middle">state -> last move -> combine</text>
+  <text class="tag" x="490" y="190" text-anchor="middle">then flip recursion into fill order</text>
+
+  <path class="line" d="M360 212 C210 250 138 292 122 350"/>
+  <path class="line" d="M440 212 C352 276 314 328 300 392"/>
+  <path class="line" d="M490 212 L490 298"/>
+  <path class="line" d="M540 212 C628 276 666 328 680 392"/>
+  <path class="line" d="M620 212 C770 250 842 292 858 350"/>
+
+  <rect class="box" x="42" y="350" width="252" height="116" rx="9"/>
+  <circle cx="72" cy="382" r="17" fill="#0ea5e9"/><text class="pill" x="72" y="387">2P</text>
+  <text class="name" x="105" y="378">Two-prefix alignment</text>
+  <text class="txt" x="105" y="404">dp[i][j]: two prefixes</text>
+  <text class="txt" x="105" y="428">moves: up / left / diag</text>
+  <text class="tag" x="105" y="452">LCS, Edit Distance</text>
+
+  <rect class="box" x="350" y="298" width="280" height="116" rx="9"/>
+  <circle cx="380" cy="330" r="17" fill="#14b8a6"/><text class="pill" x="380" y="335">S</text>
+  <text class="name" x="413" y="326">Substring reset</text>
+  <text class="txt" x="413" y="352">dp[i][j]: suffix here</text>
+  <text class="txt" x="413" y="376">mismatch: reset to 0</text>
+  <text class="tag" x="413" y="400">Longest Common Substring</text>
+
+  <rect class="box" x="686" y="350" width="252" height="116" rx="9"/>
+  <circle cx="716" cy="382" r="17" fill="#6366f1"/><text class="pill" x="716" y="387">P</text>
+  <text class="name" x="749" y="378">Pattern alignment</text>
+  <text class="txt" x="749" y="404">text prefix vs pattern</text>
+  <text class="txt" x="749" y="428">operators add transitions</text>
+  <text class="tag" x="749" y="452">Wildcard, Regex</text>
+
+  <rect class="box" x="42" y="520" width="252" height="116" rx="9"/>
+  <circle cx="72" cy="552" r="17" fill="#a855f7"/><text class="pill" x="72" y="557">K</text>
+  <text class="name" x="105" y="548">Prefix segmentation</text>
+  <text class="txt" x="105" y="574">dp[i]: prefix answer</text>
+  <text class="txt" x="105" y="598">try split point k</text>
+  <text class="tag" x="105" y="622">Word Break, Decode Ways</text>
+
+  <rect class="box" x="364" y="520" width="252" height="116" rx="9"/>
+  <circle cx="394" cy="552" r="17" fill="#f97316"/><text class="pill" x="394" y="557">M</text>
+  <text class="name" x="427" y="548">Merge-prefix grid</text>
+  <text class="txt" x="427" y="574">dp[i][j]: sources -> target</text>
+  <text class="txt" x="427" y="598">moves from top or left</text>
+  <text class="tag" x="427" y="622">Interleaving String</text>
+
+  <rect class="box" x="686" y="520" width="252" height="116" rx="9"/>
+  <circle cx="716" cy="552" r="17" fill="#ef4444"/><text class="pill" x="716" y="557">I</text>
+  <text class="name" x="749" y="548">Interval string DP</text>
+  <text class="txt" x="749" y="574">dp[l][r]: substring range</text>
+  <text class="txt" x="749" y="598">shrink or split at k</text>
+  <text class="tag" x="749" y="622">Palindromes, Scramble</text>
+</svg>

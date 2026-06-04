@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="490" viewBox="0 0 900 490" role="img" aria-labelledby="t d">
+  <title id="t">Translation for a forward-looking state machine</title>
+  <desc id="d">The recursion looks forward because f of day i depends on day i+1, so the base case is the last day and the table must be filled from day n back to day 0.</desc>
+  <defs>
+    <marker id="rd" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#ef4444"/></marker>
+    <marker id="gn" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#16a34a"/></marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .panel{font:600 14px system-ui,sans-serif;fill:#334155;text-anchor:middle}
+    .box{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5}
+    .base{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .bt{font:13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .dots{font:16px system-ui,sans-serif;fill:#94a3b8;text-anchor:middle}
+    .red{stroke:#ef4444;stroke-width:2.5;stroke-dasharray:7 5;fill:none;marker-end:url(#rd)}
+    .grn{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#gn)}
+    .dir{font:600 12px system-ui,sans-serif;fill:#334155;text-anchor:middle}
+    .map{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .ar{font:13px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .tag{font:600 12px system-ui,sans-serif;fill:#b45309}
+    .note{font:12px system-ui,sans-serif;fill:#475569;text-anchor:middle}
+  </style>
+  <text class="h" x="24" y="30">The recurrence looks forward (f(i) needs f(i+1)), so the table fills n &#8594; 0</text>
+
+  <!-- LEFT recursion -->
+  <text class="panel" x="200" y="60">TOP-DOWN (memoised)</text>
+  <rect class="box"  x="140" y="76"  width="130" height="32" rx="6"/><text class="bt" x="205" y="97">day 0  (answer)</text>
+  <rect class="box"  x="140" y="114" width="130" height="32" rx="6"/><text class="bt" x="205" y="135">day 1</text>
+  <rect class="box"  x="140" y="152" width="130" height="32" rx="6"/><text class="bt" x="205" y="173">day 2</text>
+  <text class="dots" x="205" y="200">&#8942;</text>
+  <rect class="base" x="140" y="210" width="130" height="32" rx="6"/><text class="bt" x="205" y="231">day n  (base = 0)</text>
+  <path class="red" d="M112 80 L112 238"/>
+  <text class="dir" x="205" y="262">recursion calls  i &#8594; i+1</text>
+
+  <!-- RIGHT tabulation -->
+  <text class="panel" x="660" y="60">BOTTOM-UP (table)</text>
+  <rect class="box"  x="600" y="76"  width="130" height="32" rx="6"/><text class="bt" x="665" y="97">day 0  (answer)</text>
+  <rect class="box"  x="600" y="114" width="130" height="32" rx="6"/><text class="bt" x="665" y="135">day 1</text>
+  <rect class="box"  x="600" y="152" width="130" height="32" rx="6"/><text class="bt" x="665" y="173">day 2</text>
+  <text class="dots" x="665" y="200">&#8942;</text>
+  <rect class="base" x="600" y="210" width="130" height="32" rx="6"/><text class="bt" x="665" y="231">day n  (base = 0)</text>
+  <path class="grn" d="M752 238 L752 80"/>
+  <text class="dir" x="665" y="262">fill  i = n &#8594; 0</text>
+
+  <text class="note" x="450" y="160">holding adds a</text>
+  <text class="note" x="450" y="178">2nd dimension</text>
+  <text class="note" x="450" y="196">(OUT / IN)</text>
+
+  <!-- CHECKLIST -->
+  <rect x="60" y="296" width="780" height="166" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="panel" x="240" y="322" text-anchor="start">Translation checklist  (day i, holding h)</text>
+  <text class="map" x="84"  y="350">f(i, h)</text><text class="ar" x="430" y="350">&#8594;</text><text class="map" x="470" y="350">dp[i][h]</text>
+  <text class="map" x="84"  y="378">base f(n, &#183;) = 0</text><text class="ar" x="430" y="378">&#8594;</text><text class="map" x="470" y="378">dp[n][&#183;] = 0  (last row)</text>
+  <rect x="70" y="392" width="760" height="26" rx="5" fill="#fff7ed" stroke="#f97316" stroke-width="1.5"/>
+  <text class="map" x="84"  y="410">recursion: i &#8594; i+1 (forward)</text><text class="ar" x="430" y="410">&#8594;</text><text class="map" x="470" y="410">fill i: n-1 &#8230; 0 (backward)</text><text class="tag" x="700" y="410">&#8592; f(i) needs f(i+1)</text>
+  <text class="map" x="84"  y="438">return f(0, OUT)</text><text class="ar" x="430" y="438">&#8594;</text><text class="map" x="470" y="438">return dp[0][0]</text>
+</svg>

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="640" viewBox="0 0 900 640" role="img" aria-labelledby="t d">
+  <title id="t">How the subsequence / knapsack problems relate</title>
+  <desc id="d">Subset Sum is the base take-or-skip-with-capacity pattern. Partition reduces to it, Knapsack turns the boolean into a max, Coin Change makes items reusable, and Coin Change 2 counts ways.</desc>
+  <defs>
+    <marker id="m1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 18px system-ui,sans-serif;fill:#0f172a}
+    .stage{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .name{font:600 16px system-ui,sans-serif;fill:#0f172a}
+    .rec{font:13px ui-monospace,Menlo,monospace;fill:#1e293b}
+    .tag{font:600 12px system-ui,sans-serif;fill:#7c3aed}
+    .step{font:700 17px system-ui,sans-serif;fill:#fff}
+    .ann{font:600 14px system-ui,sans-serif;fill:#b45309}
+    .arrow{stroke:#334155;stroke-width:2.5;marker-end:url(#m1);fill:none}
+  </style>
+  <text class="h" x="36" y="38">All of these are &#8220;take or skip&#8221; with a second state: remaining capacity</text>
+
+  <!-- 1 -->
+  <rect class="stage" x="110" y="60" width="600" height="88" rx="12"/>
+  <circle cx="148" cy="104" r="20" fill="#0ea5e9"/><text class="step" x="148" y="111" text-anchor="middle">1</text>
+  <text class="name" x="190" y="92">Subset Sum = target</text>
+  <text class="rec"  x="190" y="116">f(i,T) = f(i-1,T)  OR  f(i-1, T-a[i])</text>
+  <text class="tag"  x="190" y="138">boolean: can we reach target T?</text>
+  <path class="arrow" d="M410 148 L410 176"/>
+  <text class="ann" x="730" y="167">reduce &#8594; sum/2</text>
+
+  <!-- 2 -->
+  <rect class="stage" x="110" y="176" width="600" height="88" rx="12"/>
+  <circle cx="148" cy="220" r="20" fill="#14b8a6"/><text class="step" x="148" y="227" text-anchor="middle">2</text>
+  <text class="name" x="190" y="208">Partition Equal Subset Sum</text>
+  <text class="rec"  x="190" y="232">answer = subsetSum(total / 2)</text>
+  <text class="tag"  x="190" y="254">split into two equal halves</text>
+  <path class="arrow" d="M410 264 L410 292"/>
+  <text class="ann" x="730" y="283">boolean &#8594; max</text>
+
+  <!-- 3 -->
+  <rect class="stage" x="110" y="292" width="600" height="88" rx="12"/>
+  <circle cx="148" cy="336" r="20" fill="#6366f1"/><text class="step" x="148" y="343" text-anchor="middle">3</text>
+  <text class="name" x="190" y="324">0/1 Knapsack</text>
+  <text class="rec"  x="190" y="348">f(i,W) = max( f(i-1,W), v[i]+f(i-1,W-w[i]) )</text>
+  <text class="tag"  x="190" y="370">maximize value within capacity</text>
+  <path class="arrow" d="M410 380 L410 408"/>
+  <text class="ann" x="730" y="399">reuse items</text>
+
+  <!-- 4 -->
+  <rect class="stage" x="110" y="408" width="600" height="88" rx="12"/>
+  <circle cx="148" cy="452" r="20" fill="#8b5cf6"/><text class="step" x="148" y="459" text-anchor="middle">4</text>
+  <text class="name" x="190" y="440">Coin Change (min coins)</text>
+  <text class="rec"  x="190" y="464">f(i,T) = min( f(i-1,T), 1 + f(i, T-c[i]) )</text>
+  <text class="tag"  x="190" y="486">unbounded: a coin can repeat</text>
+  <path class="arrow" d="M410 496 L410 524"/>
+  <text class="ann" x="730" y="515">min &#8594; count</text>
+
+  <!-- 5 -->
+  <rect class="stage" x="110" y="524" width="600" height="88" rx="12"/>
+  <circle cx="148" cy="568" r="20" fill="#a855f7"/><text class="step" x="148" y="575" text-anchor="middle">5</text>
+  <text class="name" x="190" y="556">Coin Change 2 (count ways)</text>
+  <text class="rec"  x="190" y="580">f(i,T) = f(i-1,T) + f(i, T-c[i])</text>
+  <text class="tag"  x="190" y="602">count combinations, unbounded</text>
+</svg>

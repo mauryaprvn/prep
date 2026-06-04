@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="360" viewBox="0 0 880 360" role="img" aria-labelledby="t d">
+  <title id="t">LCS decision: match takes the diagonal, mismatch takes the best skip</title>
+  <desc id="d">When the two current characters match, the LCS adds one and both pointers step back diagonally. When they differ, the LCS is the better of dropping one character from either string.</desc>
+  <defs>
+    <marker id="mg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#16a34a"/>
+    </marker>
+    <marker id="mo" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#b45309"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .sub{font:600 14px system-ui,sans-serif;fill:#334155;text-anchor:middle}
+    .lab{font:600 13px ui-monospace,Menlo,monospace;fill:#475569}
+    .cell{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5}
+    .gm{fill:#dcfce7;stroke:#22c55e;stroke-width:2.5}
+    .am{fill:#fff7ed;stroke:#f97316;stroke-width:2.5}
+    .ch{font:600 16px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .res{font:600 14px ui-monospace,Menlo,monospace;fill:#15803d}
+    .opt{font:600 13px ui-monospace,Menlo,monospace;fill:#b45309}
+    .ag{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#mg)}
+    .ao{stroke:#b45309;stroke-width:2.5;fill:none;marker-end:url(#mo)}
+    .div{stroke:#e2e8f0;stroke-width:2}
+  </style>
+  <rect width="880" height="360" fill="#ffffff"/>
+  <text class="h" x="24" y="30">Compare the last characters of each prefix</text>
+  <line class="div" x1="450" y1="50" x2="450" y2="320"/>
+
+  <!-- LEFT: match -->
+  <text class="sub" x="225" y="68">MATCH:  A[i-1] = B[j-1]</text>
+  <text class="lab" x="60" y="118">A</text>
+  <rect class="cell" x="100" y="98" width="46" height="40" rx="5"/><text class="ch" x="123" y="124">a</text>
+  <rect class="cell" x="148" y="98" width="46" height="40" rx="5"/><text class="ch" x="171" y="124">c</text>
+  <rect class="gm"   x="196" y="98" width="46" height="40" rx="5"/><text class="ch" x="219" y="124">d</text>
+  <text class="lab" x="60" y="188">B</text>
+  <rect class="cell" x="100" y="168" width="46" height="40" rx="5"/><text class="ch" x="123" y="194">b</text>
+  <rect class="cell" x="148" y="168" width="46" height="40" rx="5"/><text class="ch" x="171" y="194">e</text>
+  <rect class="gm"   x="196" y="168" width="46" height="40" rx="5"/><text class="ch" x="219" y="194">d</text>
+  <!-- diagonal arrow back -->
+  <path class="ag" d="M212 160 L150 146"/>
+  <text class="res" x="225" y="252">= 1 + f(i-1, j-1)</text>
+  <text class="lab" x="225" y="276" text-anchor="middle">both pointers step back</text>
+
+  <!-- RIGHT: mismatch -->
+  <text class="sub" x="660" y="68">MISMATCH:  A[i-1] &#8800; B[j-1]</text>
+  <text class="lab" x="500" y="118">A</text>
+  <rect class="cell" x="540" y="98" width="46" height="40" rx="5"/><text class="ch" x="563" y="124">a</text>
+  <rect class="cell" x="588" y="98" width="46" height="40" rx="5"/><text class="ch" x="611" y="124">c</text>
+  <rect class="am"   x="636" y="98" width="46" height="40" rx="5"/><text class="ch" x="659" y="124">d</text>
+  <path class="ao" d="M636 118 L600 118"/>
+  <text class="lab" x="540" y="158">B</text>
+  <rect class="cell" x="540" y="168" width="46" height="40" rx="5"/><text class="ch" x="563" y="194">b</text>
+  <rect class="cell" x="588" y="168" width="46" height="40" rx="5"/><text class="ch" x="611" y="194">e</text>
+  <rect class="am"   x="636" y="168" width="46" height="40" rx="5"/><text class="ch" x="659" y="194">f</text>
+  <path class="ao" d="M636 188 L600 188"/>
+  <text class="opt" x="500" y="248">drop A[i-1]  &#8594;  f(i-1, j)</text>
+  <text class="opt" x="500" y="272">drop B[j-1]  &#8594;  f(i, j-1)</text>
+  <text class="res" x="500" y="298" style="fill:#b45309">answer = max( the two )</text>
+</svg>

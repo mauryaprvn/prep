@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="640" viewBox="0 0 860 640" role="img" aria-labelledby="t d">
+  <title id="t">How the 1-D DP problems derive from Climbing Stairs</title>
+  <desc id="d">Each problem changes one dimension of Climbing Stairs: sum becomes min, the fixed two-step window becomes k, the framing becomes pick or skip, and the line becomes a circle.</desc>
+  <defs>
+    <marker id="m1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 18px system-ui,sans-serif;fill:#0f172a}
+    .stage{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .name{font:600 16px system-ui,sans-serif;fill:#0f172a}
+    .rec{font:13px ui-monospace,Menlo,monospace;fill:#1e293b}
+    .tag{font:600 12px system-ui,sans-serif;fill:#7c3aed}
+    .step{font:700 17px system-ui,sans-serif;fill:#fff}
+    .ann{font:600 14px system-ui,sans-serif;fill:#b45309}
+    .arrow{stroke:#334155;stroke-width:2.5;marker-end:url(#m1);fill:none}
+  </style>
+  <text class="h" x="36" y="38">Every problem below is Climbing Stairs with one dimension changed</text>
+
+  <!-- 1 -->
+  <rect class="stage" x="110" y="60" width="480" height="88" rx="12"/>
+  <circle cx="148" cy="104" r="20" fill="#0ea5e9"/><text class="step" x="148" y="111" text-anchor="middle">1</text>
+  <text class="name" x="190" y="92">Climbing Stairs</text>
+  <text class="rec"  x="190" y="116">f(i) = f(i-1) + f(i-2)</text>
+  <text class="tag"  x="190" y="138">count ways → sum</text>
+
+  <path class="arrow" d="M350 148 L350 176"/>
+  <text class="ann" x="605" y="167">sum → min</text>
+
+  <!-- 2 -->
+  <rect class="stage" x="110" y="176" width="480" height="88" rx="12"/>
+  <circle cx="148" cy="220" r="20" fill="#14b8a6"/><text class="step" x="148" y="227" text-anchor="middle">2</text>
+  <text class="name" x="190" y="208">Frog Jump</text>
+  <text class="rec"  x="190" y="232">f(i) = min( f(i-1)+c1, f(i-2)+c2 )</text>
+  <text class="tag"  x="190" y="254">minimize energy → min</text>
+
+  <path class="arrow" d="M350 264 L350 292"/>
+  <text class="ann" x="605" y="283">2 → k</text>
+
+  <!-- 3 -->
+  <rect class="stage" x="110" y="292" width="480" height="88" rx="12"/>
+  <circle cx="148" cy="336" r="20" fill="#6366f1"/><text class="step" x="148" y="343" text-anchor="middle">3</text>
+  <text class="name" x="190" y="324">Frog Jump with K</text>
+  <text class="rec"  x="190" y="348">f(i) = min over j=1..k of f(i-j)+cj</text>
+  <text class="tag"  x="190" y="370">look-back window = k</text>
+
+  <path class="arrow" d="M350 380 L350 408"/>
+  <text class="ann" x="605" y="399">pick / skip</text>
+
+  <!-- 4 -->
+  <rect class="stage" x="110" y="408" width="480" height="88" rx="12"/>
+  <circle cx="148" cy="452" r="20" fill="#8b5cf6"/><text class="step" x="148" y="459" text-anchor="middle">4</text>
+  <text class="name" x="190" y="440">House Robber</text>
+  <text class="rec"  x="190" y="464">f(i) = max( a[i]+f(i-2), f(i-1) )</text>
+  <text class="tag"  x="190" y="486">take / skip (non-adjacent)</text>
+
+  <path class="arrow" d="M350 496 L350 524"/>
+  <text class="ann" x="605" y="515">circular</text>
+
+  <!-- 5 -->
+  <rect class="stage" x="110" y="524" width="480" height="88" rx="12"/>
+  <circle cx="148" cy="568" r="20" fill="#a855f7"/><text class="step" x="148" y="575" text-anchor="middle">5</text>
+  <text class="name" x="190" y="556">House Robber II</text>
+  <text class="rec"  x="190" y="580">max( rob(0..n-2), rob(1..n-1) )</text>
+  <text class="tag"  x="190" y="602">circular → two linear runs</text>
+</svg>

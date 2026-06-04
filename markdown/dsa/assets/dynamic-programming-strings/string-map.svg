@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="600" viewBox="0 0 920 600" role="img" aria-labelledby="t d">
+  <title id="t">Two-prefix string DP variants</title>
+  <desc id="d">LCS, LPS reductions, Edit Distance, and Distinct Subsequences are sibling variants of the two-prefix table. Other string DP families, such as substring reset and pattern matching, use different string-state shapes.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:700 18px system-ui,sans-serif;fill:#0f172a}
+    .sub{font:600 13px system-ui,sans-serif;fill:#475569}
+    .hub{fill:#f8fafc;stroke:#334155;stroke-width:2}
+    .box{fill:#fff;stroke:#cbd5e1;stroke-width:1.5}
+    .name{font:700 15px system-ui,sans-serif;fill:#0f172a}
+    .rec{font:13px ui-monospace,Menlo,monospace;fill:#1e293b}
+    .tag{font:600 12px system-ui,sans-serif;fill:#7c3aed}
+    .warn{font:600 12px system-ui,sans-serif;fill:#b45309}
+    .line{stroke:#334155;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    .pill{font:700 12px system-ui,sans-serif;fill:#fff;text-anchor:middle}
+  </style>
+  <rect width="920" height="600" fill="#ffffff"/>
+
+  <text class="h" x="34" y="38">Two-prefix string DP: same table shape, different meaning</text>
+  <text class="sub" x="34" y="62">Ask what f(i,j) measures, which moves are legal, how choices combine, and what empty prefixes mean.</text>
+
+  <rect class="hub" x="300" y="96" width="320" height="92" rx="10"/>
+  <text class="name" x="460" y="127" text-anchor="middle">Shared skeleton</text>
+  <text class="rec" x="460" y="153" text-anchor="middle">state: first i chars, first j chars</text>
+  <text class="tag" x="460" y="176" text-anchor="middle">compare A[i-1] with B[j-1]</text>
+
+  <path class="line" d="M380 188 C260 214 188 246 154 306"/>
+  <path class="line" d="M460 188 L460 246"/>
+  <path class="line" d="M540 188 C660 214 732 246 766 306"/>
+  <path class="line" d="M390 188 C324 324 276 400 216 454"/>
+  <path class="line" d="M530 188 C596 324 644 400 704 454"/>
+
+  <rect class="box" x="42" y="306" width="260" height="112" rx="8"/>
+  <circle cx="72" cy="335" r="17" fill="#0ea5e9"/><text class="pill" x="72" y="340">L</text>
+  <text class="name" x="102" y="330">LCS</text>
+  <text class="rec" x="102" y="355">match: 1 + diag</text>
+  <text class="rec" x="102" y="378">mismatch: max(up, left)</text>
+  <text class="tag" x="102" y="401">optimize length; skip either side</text>
+
+  <rect class="box" x="330" y="246" width="260" height="112" rx="8"/>
+  <circle cx="360" cy="275" r="17" fill="#14b8a6"/><text class="pill" x="360" y="280">P</text>
+  <text class="name" x="390" y="270">LPS and LCS reductions</text>
+  <text class="rec" x="390" y="295">LPS(s) = LCS(s, reverse(s))</text>
+  <text class="rec" x="390" y="318">ins/del formulas reuse LCS</text>
+  <text class="tag" x="390" y="341">same recurrence, chosen inputs</text>
+
+  <rect class="box" x="618" y="306" width="260" height="112" rx="8"/>
+  <circle cx="648" cy="335" r="17" fill="#6366f1"/><text class="pill" x="648" y="340">E</text>
+  <text class="name" x="678" y="330">Edit Distance</text>
+  <text class="rec" x="678" y="355">match: free diagonal</text>
+  <text class="rec" x="678" y="378">mismatch: 1 + min(3 ops)</text>
+  <text class="tag" x="678" y="401">cost DP; bases count up</text>
+
+  <rect class="box" x="100" y="454" width="300" height="112" rx="8"/>
+  <circle cx="130" cy="483" r="17" fill="#a855f7"/><text class="pill" x="130" y="488">D</text>
+  <text class="name" x="160" y="478">Distinct Subsequences</text>
+  <text class="rec" x="160" y="503">match: use + skip source char</text>
+  <text class="rec" x="160" y="526">mismatch: skip source only</text>
+  <text class="tag" x="160" y="549">count ways; target must be consumed</text>
+
+  <rect class="box" x="520" y="454" width="300" height="112" rx="8"/>
+  <circle cx="550" cy="483" r="17" fill="#f97316"/><text class="pill" x="550" y="488">!</text>
+  <text class="name" x="580" y="478">Other state shapes</text>
+  <text class="rec" x="580" y="503">substring: mismatch resets to 0</text>
+  <text class="rec" x="580" y="526">patterns and splits differ</text>
+  <text class="warn" x="580" y="549">choose state shape first</text>
+</svg>

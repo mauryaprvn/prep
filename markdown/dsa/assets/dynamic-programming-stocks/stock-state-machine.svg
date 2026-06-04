@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="380" viewBox="0 0 780 380" role="img" aria-labelledby="t d">
+  <title id="t">The buy/sell state machine</title>
+  <desc id="d">Two states, out of the market and holding stock. Buying moves out to holding and subtracts the price; selling moves holding to out and adds the price; rest and hold are self-loops.</desc>
+  <defs>
+    <marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker>
+    <marker id="ag" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#16a34a"/></marker>
+    <marker id="ab" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#2563eb"/></marker>
+  </defs>
+  <style>
+    .h{font:600 18px system-ui,sans-serif;fill:#0f172a}
+    .stateOut{fill:#dbeafe;stroke:#2563eb;stroke-width:2.5}
+    .stateIn{fill:#dcfce7;stroke:#16a34a;stroke-width:2.5}
+    .sn{font:700 18px system-ui,sans-serif;fill:#0f172a;text-anchor:middle}
+    .ss{font:13px system-ui,sans-serif;fill:#475569;text-anchor:middle}
+    .buy{stroke:#2563eb;stroke-width:2.5;fill:none;marker-end:url(#ab)}
+    .sell{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#ag)}
+    .loop{stroke:#94a3b8;stroke-width:2;fill:none;marker-end:url(#ar)}
+    .lbuy{font:600 13px ui-monospace,Menlo,monospace;fill:#1d4ed8;text-anchor:middle}
+    .lsell{font:600 13px ui-monospace,Menlo,monospace;fill:#15803d;text-anchor:middle}
+    .lloop{font:12px system-ui,sans-serif;fill:#475569;text-anchor:middle}
+    .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
+  </style>
+  <text class="h" x="24" y="34">Stocks = DP on a 2-state machine: where am I, and what do I do today?</text>
+
+  <!-- states -->
+  <rect class="stateOut" x="110" y="170" width="190" height="96" rx="14"/>
+  <text class="sn" x="205" y="208">OUT</text>
+  <text class="ss" x="205" y="232">not holding (cash)</text>
+  <rect class="stateIn" x="480" y="170" width="190" height="96" rx="14"/>
+  <text class="sn" x="575" y="208">IN</text>
+  <text class="ss" x="575" y="232">holding stock</text>
+
+  <!-- buy: OUT -> IN (top) -->
+  <path class="buy" d="M300 196 C360 156, 420 156, 480 196"/>
+  <text class="lbuy" x="390" y="150">buy:  profit -= price</text>
+
+  <!-- sell: IN -> OUT (bottom) -->
+  <path class="sell" d="M480 240 C420 280, 360 280, 300 240"/>
+  <text class="lsell" x="390" y="298">sell:  profit += price</text>
+
+  <!-- self loops -->
+  <path class="loop" d="M150 170 C140 120, 270 120, 262 168"/>
+  <text class="lloop" x="205" y="116">rest (stay OUT)</text>
+  <path class="loop" d="M520 170 C510 120, 640 120, 632 168"/>
+  <text class="lloop" x="575" y="116">hold (stay IN)</text>
+
+  <!-- start -->
+  <path class="loop" d="M44 218 L106 218"/>
+  <text class="lloop" x="60" y="206">start</text>
+
+  <text class="cap" x="24" y="344">State f(day, holding). Profit is only realized back in OUT, so the answer is f(0, OUT).</text>
+  <text class="cap" x="24" y="366">Every stock variant is this machine with one edited transition.</text>
+</svg>

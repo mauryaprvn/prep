@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="360" viewBox="0 0 760 360" role="img" aria-labelledby="t d">
+  <title id="t">Space optimization: a two-cell window slides across the array</title>
+  <desc id="d">Because each cell only reads the two before it, the whole dp array can be replaced by two rolling variables prev2 and prev1 plus a temporary cur.</desc>
+  <defs>
+    <marker id="as" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#f1f5f9;stroke:#cbd5e1;stroke-width:1.5}
+    .ct{font:600 16px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .win{fill:#fff7ed;stroke:#f97316;stroke-width:2.5}
+    .wt{font:600 16px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .tag{font:11px system-ui,sans-serif;fill:#b45309;text-anchor:middle}
+    .ann{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .slide{stroke:#94a3b8;stroke-width:2;fill:none;marker-end:url(#as)}
+    .cap{font:13px system-ui,sans-serif;fill:#475569}
+  </style>
+  <text class="h" x="24" y="30">Each cell reads only 2 back, so the array becomes 2 variables</text>
+
+  <!-- Row 1 -->
+  <rect class="win"  x="60"  y="70" width="50" height="40" rx="6"/><text class="wt" x="85"  y="96">1</text><text class="tag" x="85"  y="126">prev2</text>
+  <rect class="win"  x="120" y="70" width="50" height="40" rx="6"/><text class="wt" x="145" y="96">1</text><text class="tag" x="145" y="126">prev1</text>
+  <rect class="cell" x="180" y="70" width="50" height="40" rx="6"/><text class="ct" x="205" y="96">2</text>
+  <rect class="cell" x="240" y="70" width="50" height="40" rx="6"/><text class="ct" x="265" y="96">3</text>
+  <rect class="cell" x="300" y="70" width="50" height="40" rx="6"/><text class="ct" x="325" y="96">5</text>
+  <rect class="cell" x="360" y="70" width="50" height="40" rx="6"/><text class="ct" x="385" y="96">8</text>
+  <text class="ann" x="450" y="95">prev2=1, prev1=1  &#8594;  cur = 2</text>
+
+  <path class="slide" d="M85 138 L85 162"/>
+
+  <!-- Row 2 -->
+  <rect class="cell" x="60"  y="170" width="50" height="40" rx="6"/><text class="ct" x="85"  y="196">1</text>
+  <rect class="win"  x="120" y="170" width="50" height="40" rx="6"/><text class="wt" x="145" y="196">1</text><text class="tag" x="145" y="226">prev2</text>
+  <rect class="win"  x="180" y="170" width="50" height="40" rx="6"/><text class="wt" x="205" y="196">2</text><text class="tag" x="205" y="226">prev1</text>
+  <rect class="cell" x="240" y="170" width="50" height="40" rx="6"/><text class="ct" x="265" y="196">3</text>
+  <rect class="cell" x="300" y="170" width="50" height="40" rx="6"/><text class="ct" x="325" y="196">5</text>
+  <rect class="cell" x="360" y="170" width="50" height="40" rx="6"/><text class="ct" x="385" y="196">8</text>
+  <text class="ann" x="450" y="195">prev2=1, prev1=2  &#8594;  cur = 3</text>
+
+  <path class="slide" d="M205 238 L205 262"/>
+
+  <!-- Row 3 -->
+  <rect class="cell" x="60"  y="270" width="50" height="40" rx="6"/><text class="ct" x="85"  y="296">1</text>
+  <rect class="cell" x="120" y="270" width="50" height="40" rx="6"/><text class="ct" x="145" y="296">1</text>
+  <rect class="cell" x="180" y="270" width="50" height="40" rx="6"/><text class="ct" x="205" y="296">2</text>
+  <rect class="win"  x="240" y="270" width="50" height="40" rx="6"/><text class="wt" x="265" y="296">3</text><text class="tag" x="265" y="326">prev2</text>
+  <rect class="win"  x="300" y="270" width="50" height="40" rx="6"/><text class="wt" x="325" y="296">5</text><text class="tag" x="325" y="326">prev1</text>
+  <rect class="cell" x="360" y="270" width="50" height="40" rx="6"/><text class="ct" x="385" y="296">8</text>
+  <text class="ann" x="450" y="295">prev2=3, prev1=5  &#8594;  cur = 8</text>
+
+  <text class="cap" x="24" y="350">Gray cells are forgotten. The window never needs more than two values, so memory is O(1).</text>
+</svg>

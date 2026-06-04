@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="430" viewBox="0 0 960 430" role="img" aria-labelledby="t d">
+  <title id="t">Prefix segmentation DP</title>
+  <desc id="d">Prefix segmentation uses a one-dimensional dp array where dp[i] is built by choosing the last chunk s[k:i].</desc>
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:700 20px system-ui,sans-serif;fill:#0f172a}
+    .sub{font:600 14px system-ui,sans-serif;fill:#475569}
+    .name{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .txt{font:14px ui-monospace,Menlo,monospace;fill:#1e293b}
+    .tag{font:700 12px system-ui,sans-serif;fill:#7c3aed}
+    .cell{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.3}
+    .seed{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .hot{fill:#fff7ed;stroke:#f97316;stroke-width:2}
+    .chunk{fill:#ede9fe;stroke:#8b5cf6;stroke-width:2}
+    .line{stroke:#334155;stroke-width:2;fill:none;marker-end:url(#a)}
+    .lab{font:700 13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+  </style>
+  <rect width="960" height="430" fill="#ffffff"/>
+  <text class="h" x="32" y="40">Prefix segmentation: the last move is the last chunk</text>
+  <text class="sub" x="32" y="66">Word Break and Decode Ways ask whether a valid prefix can be extended by a valid chunk.</text>
+
+  <text class="name" x="76" y="124">Recursion asks: which split k produced prefix i?</text>
+  <g transform="translate(76 162)">
+    <rect class="seed" x="0" y="0" width="54" height="42" rx="6"/><text class="lab" x="27" y="27">dp[0]</text>
+    <rect class="cell" x="64" y="0" width="54" height="42" rx="6"/><text class="lab" x="91" y="27">...</text>
+    <rect class="cell" x="128" y="0" width="54" height="42" rx="6"/><text class="lab" x="155" y="27">dp[k]</text>
+    <rect class="chunk" x="194" y="0" width="150" height="42" rx="6"/><text class="lab" x="269" y="27">s[k:i]</text>
+    <rect class="hot" x="356" y="0" width="54" height="42" rx="6"/><text class="lab" x="383" y="27">dp[i]</text>
+    <path class="line" d="M184 21 L192 21"/>
+    <path class="line" d="M346 21 L354 21"/>
+  </g>
+
+  <text class="txt" x="76" y="260">f(i) = OR over k: f(k) &amp;&amp; valid(s[k:i])</text>
+  <text class="txt" x="76" y="292">bottom-up: fill i from 1..n, try all k &lt; i</text>
+  <text class="tag" x="76" y="334">This is closer to partition DP than to LCS.</text>
+</svg>
