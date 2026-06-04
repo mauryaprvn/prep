@@ -180,20 +180,32 @@ The reusable lesson: **a surprising number of string problems are LCS wearing a 
 
 > **Problem.** Minimum number of insert / delete / replace operations to convert `A` into `B`. (LeetCode 72; the hard one of the family.)
 
-**The change:** a mismatch now has **three** repair options, each costing 1, and they map to the three neighbour cells:
+**The change:** `f(i, j)` is the minimum operations to convert `A[1..i]` into `B[1..j]`. If the last characters match, there is nothing to fix at that position — recurse on `f(i-1, j-1)` for free. If they differ, repair that last position with one of three operations (each `+1`), then recurse on what remains.
 
-![Edit Distance: insert=left, delete=up, replace=diagonal](assets/dynamic-programming-strings/edit-distance-ops.svg)
+The part that trips everyone up is **which index each operation consumes**. The rule that removes the confusion: *every operation is named for what it does to `A`* (the string being edited), and that decides which pointer moves.
+
+![Why each edit operation maps to that subproblem](assets/dynamic-programming-strings/edit-distance-why.svg)
+
+- **Insert** `B[j]` onto the end of `A`. The inserted character matches `B[j]`, so B's last position is produced — but `A` still has all `i` of its own characters left to convert. So `j` shrinks, `i` stays → **`f(i, j-1)`**.
+- **Delete** `A[i]`. A's last character is gone; B is untouched. So `i` shrinks, `j` stays → **`f(i-1, j)`**.
+- **Replace** `A[i]` with `B[j]`. Both last characters now agree, so both are consumed → **`f(i-1, j-1)`**.
 
 ```text
 f(i, j) = f(i-1, j-1)                                  if A[i-1] == B[j-1]   (free match)
-        = 1 + min( f(i, j-1),     // insert
-                   f(i-1, j),     // delete
-                   f(i-1, j-1) )  // replace
-base: f(i, 0) = i   (delete all i chars)
-      f(0, j) = j   (insert all j chars)
+        = 1 + min( f(i, j-1),     // insert  -> produce B[j], i unchanged
+                   f(i-1, j),     // delete  -> drop A[i],    j unchanged
+                   f(i-1, j-1) )  // replace -> fix both
+base: f(i, 0) = i   (delete all i chars of A to reach empty B)
+      f(0, j) = j   (insert all j chars of B onto empty A)
 ```
 
-The base cases are the new wrinkle: converting a prefix to/from the **empty string** costs one op per character, so row 0 and column 0 count *up* instead of staying 0.
+A 30-second sanity check with `A = "ab"`, `B = "abc"`: the last chars `b` vs `c` differ. Inserting `c` onto A makes the tail match and leaves `"ab" -> "ab"` (zero further edits) — that is `1 + f(2, 2) = 1`, the **insert** branch `f(i, j-1)`. The base cases agree with the directions: emptying A is all *deletes* (counts `i`), building B from nothing is all *inserts* (counts `j`).
+
+Seen on the table, the three options are the cell to the **left** (insert), the cell **above** (delete), and the **diagonal** (replace):
+
+![Edit Distance moves in the dp table](assets/dynamic-programming-strings/edit-distance-ops.svg)
+
+Row 0 and column 0 are the new wrinkle: converting a prefix to/from the **empty string** costs one op per character, so they count *up* instead of staying 0.
 
 ```go
 func editDistance(a, b string) int {
@@ -286,7 +298,10 @@ REDUCTIONS  LPS(s)            = LCS(s, reverse(s))
             A -> B ins+del     = n + m - 2*LCS
             supersequence len  = n + m - LCS
 
-EDIT DIST   insert = left, delete = up, replace = diagonal, each +1
+EDIT DIST   name the op by its effect on A:
+              insert  -> produce B[j], i stays   -> f(i, j-1)   (cell left)
+              delete  -> drop A[i],    j stays   -> f(i-1, j)   (cell above)
+              replace -> fix both                -> f(i-1, j-1) (diagonal)
 DISTINCT    only s skips; t must be fully consumed
 RECONSTRUCT needs the full 2-D table (walk back), not the 1-row version
 ```
