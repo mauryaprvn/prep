@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="470" viewBox="0 0 900 470" role="img" aria-labelledby="t d">
+  <title id="t">Converting recursion to tabulation by inverting the index direction</title>
+  <desc id="d">Recursion expands from n down to the base cases 0 and 1. Tabulation fills a table from 0 up to n. The loop variable that ran from n down to 2 becomes a loop from 2 up to n.</desc>
+  <defs>
+    <marker id="ai" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .panel{font:600 14px system-ui,sans-serif;fill:#334155}
+    .box{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5}
+    .base{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .nt{font:13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .idx{font:11px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .arrow{stroke:#334155;stroke-width:2.5;marker-end:url(#ai);fill:none}
+    .dir{font:600 13px system-ui,sans-serif;fill:#b45309}
+    .map{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .mapr{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .ar{font:13px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .tag{font:600 12px system-ui,sans-serif;fill:#b45309}
+  </style>
+  <text class="h" x="24" y="28">Same recurrence, opposite direction — this is the &#8220;flip the index&#8221; calculation</text>
+
+  <!-- LEFT: recursion top-down -->
+  <text class="panel" x="120" y="62">RECURSION (top-down)</text>
+  <rect class="box"  x="140" y="78"  width="92" height="30" rx="6"/><text class="nt" x="186" y="93">f(5)</text>
+  <rect class="box"  x="140" y="111" width="92" height="30" rx="6"/><text class="nt" x="186" y="126">f(4)</text>
+  <rect class="box"  x="140" y="144" width="92" height="30" rx="6"/><text class="nt" x="186" y="159">f(3)</text>
+  <rect class="box"  x="140" y="177" width="92" height="30" rx="6"/><text class="nt" x="186" y="192">f(2)</text>
+  <rect class="base" x="140" y="210" width="92" height="30" rx="6"/><text class="nt" x="186" y="225">f(1)</text>
+  <rect class="base" x="140" y="243" width="92" height="30" rx="6"/><text class="nt" x="186" y="258">f(0)</text>
+  <path class="arrow" d="M120 82 L120 268"/>
+  <text class="dir" x="40" y="180">expand</text>
+  <text class="dir" x="40" y="198">n &#8594; 0</text>
+
+  <!-- RIGHT: tabulation bottom-up -->
+  <text class="panel" x="470" y="62">TABULATION (bottom-up)</text>
+  <rect class="base" x="480" y="100" width="52" height="44" rx="6"/><text class="nt" x="506" y="122">1</text><text class="idx" x="506" y="160">dp[0]</text>
+  <rect class="base" x="540" y="100" width="52" height="44" rx="6"/><text class="nt" x="566" y="122">1</text><text class="idx" x="566" y="160">dp[1]</text>
+  <rect class="box"  x="600" y="100" width="52" height="44" rx="6"/><text class="nt" x="626" y="122">2</text><text class="idx" x="626" y="160">dp[2]</text>
+  <rect class="box"  x="660" y="100" width="52" height="44" rx="6"/><text class="nt" x="686" y="122">3</text><text class="idx" x="686" y="160">dp[3]</text>
+  <rect class="box"  x="720" y="100" width="52" height="44" rx="6"/><text class="nt" x="746" y="122">5</text><text class="idx" x="746" y="160">dp[4]</text>
+  <rect class="box"  x="780" y="100" width="52" height="44" rx="6"/><text class="nt" x="806" y="122">8</text><text class="idx" x="806" y="160">dp[5]</text>
+  <path class="arrow" d="M482 182 L828 182"/>
+  <text class="dir" x="600" y="202">fill  0 &#8594; n</text>
+
+  <!-- MAPPING BOX -->
+  <rect x="70" y="296" width="760" height="150" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="panel" x="92" y="322">Translation checklist</text>
+
+  <text class="map"  x="92"  y="350">f(i)</text>
+  <text class="ar"   x="392" y="350">&#8594;</text>
+  <text class="mapr" x="430" y="350">dp[i]</text>
+
+  <text class="map"  x="92"  y="378">base: f(0)=1, f(1)=1</text>
+  <text class="ar"   x="392" y="378">&#8594;</text>
+  <text class="mapr" x="430" y="378">dp[0]=1, dp[1]=1</text>
+
+  <rect x="80" y="392" width="740" height="26" rx="5" fill="#fff7ed" stroke="#f97316" stroke-width="1.5"/>
+  <text class="map"  x="92"  y="410">loop i : n &#8230; 2  (down)</text>
+  <text class="ar"   x="392" y="410">&#8594;</text>
+  <text class="mapr" x="430" y="410">loop i : 2 &#8230; n  (up)</text>
+  <text class="tag"  x="640" y="410">&#8592; direction flips</text>
+
+  <text class="map"  x="92"  y="438">return f(n)</text>
+  <text class="ar"   x="392" y="438">&#8594;</text>
+  <text class="mapr" x="430" y="438">return dp[n]</text>
+</svg>

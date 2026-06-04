@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="290" viewBox="0 0 720 290" role="img" aria-labelledby="t d">
+  <title id="t">Filling the tabulation array for climb(5)</title>
+  <desc id="d">dp[0] and dp[1] start at 1. Every later cell is the sum of the two cells to its left, so dp grows 1,1,2,3,5,8 and dp[5]=8 is the answer.</desc>
+  <defs>
+    <marker id="af" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#f97316"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5}
+    .base{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .ans{fill:#eff6ff;stroke:#3b82f6;stroke-width:2.5}
+    .val{font:600 20px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .lab{font:12px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .eq{font:13px ui-monospace,Menlo,monospace;fill:#b45309;text-anchor:middle}
+    .flow{stroke:#f97316;stroke-width:2;fill:none;marker-end:url(#af)}
+    .cap{font:13px system-ui,sans-serif;fill:#475569}
+  </style>
+  <text class="h" x="24" y="28">dp[i] = dp[i-1] + dp[i-2], read left to right</text>
+
+  <!-- worked equations -->
+  <text class="eq" x="309" y="86">dp[2] = dp[1]+dp[0] = 2</text>
+  <text class="eq" x="609" y="86">dp[5] = dp[4]+dp[3] = 8</text>
+
+  <!-- flow arcs into dp[2] -->
+  <path class="flow" d="M109 158 Q209 104 305 158"/>
+  <path class="flow" d="M209 158 Q259 122 305 158"/>
+  <!-- flow arcs into dp[5] -->
+  <path class="flow" d="M409 158 Q509 104 605 158"/>
+  <path class="flow" d="M509 158 Q559 122 605 158"/>
+
+  <!-- cells -->
+  <rect class="base" x="70"  y="160" width="78" height="58" rx="8"/><text class="val" x="109" y="196">1</text><text class="lab" x="109" y="238">dp[0]</text>
+  <rect class="base" x="170" y="160" width="78" height="58" rx="8"/><text class="val" x="209" y="196">1</text><text class="lab" x="209" y="238">dp[1]</text>
+  <rect class="cell" x="270" y="160" width="78" height="58" rx="8"/><text class="val" x="309" y="196">2</text><text class="lab" x="309" y="238">dp[2]</text>
+  <rect class="cell" x="370" y="160" width="78" height="58" rx="8"/><text class="val" x="409" y="196">3</text><text class="lab" x="409" y="238">dp[3]</text>
+  <rect class="cell" x="470" y="160" width="78" height="58" rx="8"/><text class="val" x="509" y="196">5</text><text class="lab" x="509" y="238">dp[4]</text>
+  <rect class="ans"  x="570" y="160" width="78" height="58" rx="8"/><text class="val" x="609" y="196">8</text><text class="lab" x="609" y="238">dp[5]</text>
+
+  <text class="cap" x="24" y="276">Green = base cases seeded before the loop. Blue = the answer dp[n]. No recursion, no stack.</text>
+</svg>
