@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
+  <title id="title">Why the lower_bound template keeps mid on a true and discards a half</title>
+  <desc id="desc">When condition(mid) is true the answer is mid or to its left, so hi becomes mid and mid is kept. When false the answer is strictly right, so lo becomes mid plus one and mid is discarded. Each step preserves the invariant that the boundary stays inside lo to hi.</desc>
+  <defs>
+    <marker id="te-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      .title { font: 600 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .h     { font: 700 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #1e3a5f; }
+      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .mono  { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #334155; }
+      .keep  { fill: #dcfce7; stroke: #16a34a; stroke-width: 1.4; }
+      .drop  { fill: #fee2e2; stroke: #ef4444; stroke-width: 1.4; }
+      .cur   { fill: #fff7ed; stroke: #f97316; stroke-width: 2.4; }
+      .lab   { font: 700 13px ui-monospace, monospace; fill: #0f172a; }
+      .arrow { stroke: #334155; stroke-width: 1.8; marker-end: url(#te-arrow); fill: none; }
+    </style>
+  </defs>
+  <rect fill="#ffffff" width="960" height="380"/>
+  <text x="40" y="40" class="title">The midpoint is always tested, then half is provably thrown away</text>
+  <text x="40" y="64" class="small">mid = lo + (hi - lo) / 2 leans left, so mid &lt; hi whenever lo &lt; hi. That guarantees the window shrinks and the loop ends.</text>
+
+  <!-- case TRUE -->
+  <text x="40" y="108" class="h">condition(mid) == true  ->  the boundary is mid or to its left  ->  hi = mid  (keep mid)</text>
+  <g transform="translate(56 124)">
+    <rect class="keep" x="0"   y="0" width="56" height="48" rx="6"/>
+    <rect class="keep" x="58"  y="0" width="56" height="48" rx="6"/>
+    <rect class="keep" x="116" y="0" width="56" height="48" rx="6"/>
+    <rect class="cur"  x="174" y="0" width="56" height="48" rx="6"/>
+    <rect class="drop" x="232" y="0" width="56" height="48" rx="6"/>
+    <rect class="drop" x="290" y="0" width="56" height="48" rx="6"/>
+    <rect class="drop" x="348" y="0" width="56" height="48" rx="6"/>
+    <rect class="drop" x="406" y="0" width="56" height="48" rx="6"/>
+    <text class="lab" x="22"  y="68">lo</text>
+    <text class="lab" x="190" y="-6" fill="#c2410c">mid</text>
+    <text class="lab" x="420" y="68">hi</text>
+    <text class="small" x="60"  y="92">survivors: [lo .. mid]</text>
+    <text class="small" x="300" y="92" fill="#b91c1c">discarded: (mid .. hi]</text>
+    <path class="arrow" d="M202 -2 L202 -2"/>
+  </g>
+
+  <!-- case FALSE -->
+  <text x="40" y="252" class="h">condition(mid) == false  ->  the boundary is strictly to the right  ->  lo = mid + 1  (drop mid)</text>
+  <g transform="translate(56 268)">
+    <rect class="drop" x="0"   y="0" width="56" height="48" rx="6"/>
+    <rect class="drop" x="58"  y="0" width="56" height="48" rx="6"/>
+    <rect class="drop" x="116" y="0" width="56" height="48" rx="6"/>
+    <rect class="cur"  x="174" y="0" width="56" height="48" rx="6"/>
+    <rect class="keep" x="232" y="0" width="56" height="48" rx="6"/>
+    <rect class="keep" x="290" y="0" width="56" height="48" rx="6"/>
+    <rect class="keep" x="348" y="0" width="56" height="48" rx="6"/>
+    <rect class="keep" x="406" y="0" width="56" height="48" rx="6"/>
+    <text class="lab" x="22"  y="68">lo</text>
+    <text class="lab" x="190" y="-6" fill="#c2410c">mid</text>
+    <text class="lab" x="420" y="68">hi</text>
+    <text class="small" x="0"   y="92" fill="#b91c1c">discarded: [lo .. mid]</text>
+    <text class="small" x="250" y="92">survivors: [mid+1 .. hi]</text>
+  </g>
+
+  <!-- invariant box -->
+  <rect x="560" y="120" width="356" height="200" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="582" y="150" class="h">Invariant held every step</text>
+  <text x="582" y="178" class="mono">the first true is always in [lo, hi]</text>
+  <text x="582" y="206" class="small">TRUE keeps mid because mid might be</text>
+  <text x="582" y="224" class="small">the boundary itself.</text>
+  <text x="582" y="250" class="small">FALSE drops mid because mid cannot</text>
+  <text x="582" y="268" class="small">be the boundary.</text>
+  <text x="582" y="298" class="mono" fill="#c2410c">loop ends when lo == hi</text>
+</svg>
