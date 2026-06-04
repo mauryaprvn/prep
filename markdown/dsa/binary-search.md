@@ -25,7 +25,7 @@ Read it in this order. Each row is a single dimension we tweak; the problem name
 | --- | --- | --- |
 | 1 | What is the search space — array indices, a value range, or a function's domain? | choosing the space |
 | 2 | Is there a monotone predicate `F F F T T T` over that space? | the main theorem |
-| 3 | `lo < hi` converge, or `lo <= hi` with an `ans`? | the two templates |
+| 3 | `lo < hi` converge, `lo <= hi` with an `ans`, or `lo + 1 < hi` exclusive bounds? | the three templates |
 | 4 | Do I want the **first** true or the **last** true? | lower_bound vs upper_bound |
 | 5 | Is the array fully sorted, or only piecewise (rotated)? | rotated search |
 | 6 | Is there no target at all, only a local shape? | peak / mountain |
@@ -83,7 +83,7 @@ P(x) = "is A[x] >= target?"
 
 The hard, beautiful part of almost every problem is designing `P` so that it is monotone. If you can express the question as "once it becomes true it stays true," binary search is on the table — even when the array itself is not sorted.
 
-A second, equivalent lens the interviewer may prod you toward: instead of a boolean `P(x)`, define a **value function `F(x)`** that is monotone (non-increasing or non-decreasing) and binary search for where `F` crosses a threshold. `P` and `F` are interchangeable; `P(x) = (F(x) <= limit)`. We will use both on *Capacity to Ship Packages* in section 11.
+A second, equivalent lens the interviewer may prod you toward: instead of a boolean `P(x)`, define a **value function `F(x)`** that is monotone (non-increasing or non-decreasing) and binary search for where `F` crosses a threshold. `P` and `F` are interchangeable; `P(x) = (F(x) <= limit)`. We will use both on *Capacity to Ship Packages* in section 12.
 
 ---
 
@@ -171,7 +171,57 @@ The payoff: **no need to reason about what to return.** `ans` holds the minimal 
 
 ---
 
-## 5. Exact Match: The Classic, As A Predicate
+## 5. Template 3 — Exclusive Bounds: The `lo + 1 < hi` Form
+
+**What we tweak:** the loop *invariant*, to delete a whole bug class. Templates 1 and 2 let `mid` sit on a real candidate and pay for it with `mid + 1` / `mid - 1` bookkeeping. This third form keeps `lo` and `hi` *outside* the live window — one always invalid, one always valid — so the only move is `lo = mid` or `hi = mid`. There is no `± 1` anywhere, and the infinite-loop / off-by-one rows of the section 16 checklist become impossible to write.
+
+Start both pointers on **sentinels just past the real range** and stop when they are adjacent:
+
+```go
+// minTrue: smallest x with cond(x) true (F F F T T T). lo starts INVALID, hi VALID.
+// First true over indices 0..n-1: minTrue(-1, n, cond) -> answer in [0, n].
+func minTrue(lo, hi int, cond func(int) bool) int {
+	for lo+1 < hi { // stop when lo and hi are adjacent
+		mid := lo + (hi-lo)/2 // lo+1 < hi forces lo < mid < hi
+		if cond(mid) {
+			hi = mid // mid valid -> pull the VALID bound in
+		} else {
+			lo = mid // mid invalid -> pull the INVALID bound in
+		}
+	}
+	return hi // hi holds the first true
+}
+
+// maxTrue: largest x with cond(x) true (T T T F F F). Mirror image; lo holds the answer.
+func maxTrue(lo, hi int, cond func(int) bool) int {
+	for lo+1 < hi {
+		mid := lo + (hi-lo)/2
+		if cond(mid) {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return lo // last true
+}
+```
+
+Why it is bug-proof by construction:
+
+- **No `mid ± 1` to get backwards.** Every branch is `lo = mid` or `hi = mid`, so the "infinite loop from `lo = mid`" and "closed-interval never ends" rows of section 16 cannot occur.
+- **The guard forces `lo < mid < hi`.** The loop runs only while `lo + 1 < hi` (a gap of ≥ 2), so `mid` lands strictly inside and the window shrinks by ≥ 1 every step — *including* the `lo = mid` last-true case. **You never need the upper-mid form of section 16.** That is the one trap Template 1 cannot dodge for free; this template removes it.
+- **One pointer is always the answer:** minimize → `hi`, maximize → `lo`. They end adjacent (`lo + 1 == hi`), so "return `lo` or `hi`?" is fixed per template — no two-element trace (section 8) needed.
+
+The price is the mirror of the benefit, which is why this note still leads with Template 1:
+
+- **Sentinels, not real bounds.** `lo` and `hi` start *outside* the candidate range (`lo = -1`, `hi = n`), and "no true exists" surfaces as `hi == n` (or `lo == -1`) rather than as a failed equality check.
+- **Non-idiomatic.** It maps onto no standard library: `sort.Search` and C++ `lower_bound` *are* Template 1, so reading real code puts you back in the `lo < hi` world. Template 3 is a personal driver, not a lingua franca.
+
+Reach for this when you keep flipping `mid + 1` vs `mid - 1` under pressure — you trade one sentinel rule for the entire off-by-one class. *First Bad Version* is `minTrue(0, n, isBad)`; *Find Peak Element* (section 10) is `minTrue(-1, n-1, func(i int) bool { return a[i] > a[i+1] })`; *Arranging Coins* is `maxTrue(0, n+1, func(k int) bool { return k*(k+1)/2 <= n })` — a last-true with no upper-mid worry.
+
+---
+
+## 6. Exact Match: The Classic, As A Predicate
 
 **What we tweak:** we collapse the predicate to equality. This is the textbook case (LeetCode 704), shown so the rest of the note can build on it.
 
@@ -199,7 +249,7 @@ The three-way `switch` is fine when you only need *existence*. But notice it can
 
 ---
 
-## 6. First and Last Occurrence: lower_bound vs upper_bound
+## 7. First and Last Occurrence: lower_bound vs upper_bound
 
 **What we tweak:** the comparison inside the predicate (`>=` vs `>`), which slides the boundary by one.
 
@@ -243,7 +293,7 @@ This is the heart of the user's own note: *"We have often seen problems where we
 
 ---
 
-## 7. Deciding What To Return: Reason With A Two-Element Array
+## 8. Deciding What To Return: Reason With A Two-Element Array
 
 **What we tweak:** nothing in the code — this is the discipline that prevents off-by-one bugs.
 
@@ -280,7 +330,7 @@ The user's note nails the takeaway: *"If you do not use `ans`, then you have to 
 
 ---
 
-## 8. Rotated Sorted Array: Predicate On Piecewise-Sorted Input
+## 9. Rotated Sorted Array: Predicate On Piecewise-Sorted Input
 
 **What we tweak:** the input is no longer fully sorted. The array is two sorted runs joined by one cliff, so the predicate must first decide *which run* `mid` lives in.
 
@@ -351,7 +401,7 @@ func searchRotated(nums []int, target int) int {
 
 ---
 
-## 9. Peak And Mountain: No Target, Only Local Shape
+## 10. Peak And Mountain: No Target, Only Local Shape
 
 **What we tweak:** there is no `target` at all. The predicate compares `mid` to its **neighbour**, turning a local slope into a monotone yes/no.
 
@@ -386,7 +436,7 @@ This generalizes upward:
 
 ---
 
-## 10. Construct The Monotonicity: Transform The Array
+## 11. Construct The Monotonicity: Transform The Array
 
 **What we tweak:** the array isn't directly monotone for our question, so we binary search a **derived quantity** that is.
 
@@ -409,7 +459,7 @@ The staff-level habit this teaches: **when the raw input is not monotone for you
 
 ---
 
-## 11. Binary Search On The Answer: The Feasibility Predicate
+## 12. Binary Search On The Answer: The Feasibility Predicate
 
 **What we tweak:** the search space stops being array indices and becomes the **range of possible answers**. The array is only used to *evaluate* a feasibility predicate. This is the single most common staff-interview binary search.
 
@@ -473,12 +523,12 @@ Once you see the recipe — *guess the answer, write an `O(n)` feasibility check
 
 Two craft notes interviewers probe:
 
-- **Direction of the answer.** "Smallest capacity / speed / sum" is a lower_bound on a `F...T` predicate. "Largest min-gap / sweetness / candies" is the mirror — the *last* true — covered in section 15 (use the upper-mid form so `lo = mid` cannot loop forever).
+- **Direction of the answer.** "Smallest capacity / speed / sum" is a lower_bound on a `F...T` predicate. "Largest min-gap / sweetness / candies" is the mirror — the *last* true — covered in section 16 (use the upper-mid form so `lo = mid` cannot loop forever).
 - **Real-valued answers** (LC 774) replace the integer step with a fixed number of iterations or an epsilon: `for hi - lo > 1e-6`.
 
 ---
 
-## 12. Binary Search On A Value Range: Unsorted Input, Counting Predicate
+## 13. Binary Search On A Value Range: Unsorted Input, Counting Predicate
 
 **What we tweak:** the predicate becomes a **count**. We binary search the *value*, and ask "how many elements are `<= mid`?" — which is monotone in `mid` even when the array is a shuffled mess.
 
@@ -548,11 +598,11 @@ Note the answer is guaranteed to be an actual matrix element even though `mid` m
 - **LC 668 Kth Smallest in a Multiplication Table** — `countLE(x) = sum_i min(x/i, n)`.
 - **LC 719 Find K-th Smallest Pair Distance** — search the distance; `countLE(d)` uses a sliding window.
 - **LC 1201 Ugly Number III** — `countLE(x)` via inclusion–exclusion over the LCMs.
-- **LC 4 Median of Two Sorted Arrays** — also doable by counting, though the partition method in section 14.2 is cleaner.
+- **LC 4 Median of Two Sorted Arrays** — also doable by counting, though the partition method in section 15.2 is cleaner.
 
 ---
 
-## 13. Two Dimensions: Matrix Search And The Staircase
+## 14. Two Dimensions: Matrix Search And The Staircase
 
 **What we tweak:** the structure is 2D. Two sub-cases, depending on how sorted it is.
 
@@ -615,11 +665,11 @@ The note's caveat is worth keeping: the staircase needs **both** axes monotone. 
 
 ---
 
-## 14. Binary Search Inside Another Algorithm
+## 15. Binary Search Inside Another Algorithm
 
 **What we tweak:** binary search stops being the whole solution and becomes a *subroutine* that drops a factor of `n` off another algorithm.
 
-### 14.1 BS + DP: Longest Increasing Subsequence in `O(n log n)`
+### 15.1 BS + DP: Longest Increasing Subsequence in `O(n log n)`
 
 > **Problem (LC 300 — Longest Increasing Subsequence).** Return the length of the longest strictly increasing subsequence.
 
@@ -658,7 +708,7 @@ nums = [1,2,7,8,3,4,5,9,0]
 
 Final `tails` = `[0,2,3,4,5,9]`: not a real subsequence, but its length `6` is the answer. **LC 354 Russian Doll Envelopes** is the same algorithm after sorting by width ascending and height descending; **LC 646 Maximum Length of Pair Chain** is a sorted-greedy cousin.
 
-### 14.2 Partition Split: Median Of Two Sorted Arrays
+### 15.2 Partition Split: Median Of Two Sorted Arrays
 
 > **Problem (LC 4 — Median of Two Sorted Arrays).** Two sorted arrays, find the combined median in `O(log min(m, n))`.
 
@@ -710,7 +760,7 @@ func leftRight(s []int, i, n int) (int, int) {
 
 The `+/- infinity` sentinels are the trick that kills every empty-side edge case. This is a favorite staff question precisely because it forces "binary search the structure, not the value."
 
-### 14.3 Binary Search On A Tree
+### 15.3 Binary Search On A Tree
 
 Binary search is the defining operation of a BST: go left when the target is smaller, right otherwise. It is the same monotone decision, following pointers instead of indexes.
 
@@ -731,7 +781,7 @@ The same idea powers **LC 270 Closest BST Value** (track the closest as you desc
 
 ---
 
-## 15. The Bug Checklist: Why Binary Search Breaks
+## 16. The Bug Checklist: Why Binary Search Breaks
 
 **What we tweak:** nothing — this is the list to run before you say "done." Binary search is famous for being hard to get right in a few minutes; nearly every bug is on this list.
 
@@ -766,29 +816,30 @@ If you used the ordinary lower mid here, `lo = mid` could leave `lo` unchanged w
 
 ---
 
-## 16. Decision Summary
+## 17. Decision Summary
 
 | If the problem says... | Think... | Section |
 | --- | --- | --- |
-| sorted array, find a value | exact match, or lower_bound + check | 5, 6 |
-| first / last / count of a duplicate target | lower_bound vs upper_bound (`>=` vs `>`) | 6 |
-| "insert position" / "smallest index such that" | lower_bound; the boundary *is* the answer | 6, 7 |
-| rotated / shifted sorted array | find which half is sorted, then recurse the half | 8 |
-| peak, mountain, "any local max", no target | predicate on the slope `A[mid] vs A[mid+1]` | 9 |
-| array not monotone for the question | binary search a transform (`A[i]-i`, prefix, parity) | 10 |
-| "minimum largest / smallest speed / max min-gap" | binary search the **answer** + greedy `feasible(x)` | 11 |
-| unsorted, "kth smallest", "the duplicate" | binary search the **value**, predicate is `countLE` | 12 |
-| 2D, globally sorted | flatten to one index | 13 |
-| 2D, rows **and** columns sorted | staircase from a corner, `O(m+n)` | 13 |
-| longest increasing subsequence in `n log n` | maintain sorted `tails`, lower_bound each value | 14.1 |
-| median / kth across two sorted arrays | binary search the **partition** | 14.2 |
-| "find the **last** x that works" | upper-mid form, `lo = mid` | 15 |
+| sorted array, find a value | exact match, or lower_bound + check | 6, 7 |
+| first / last / count of a duplicate target | lower_bound vs upper_bound (`>=` vs `>`) | 7 |
+| "insert position" / "smallest index such that" | lower_bound; the boundary *is* the answer | 7, 8 |
+| rotated / shifted sorted array | find which half is sorted, then recurse the half | 9 |
+| peak, mountain, "any local max", no target | predicate on the slope `A[mid] vs A[mid+1]` | 10 |
+| array not monotone for the question | binary search a transform (`A[i]-i`, prefix, parity) | 11 |
+| "minimum largest / smallest speed / max min-gap" | binary search the **answer** + greedy `feasible(x)` | 12 |
+| unsorted, "kth smallest", "the duplicate" | binary search the **value**, predicate is `countLE` | 13 |
+| 2D, globally sorted | flatten to one index | 14 |
+| 2D, rows **and** columns sorted | staircase from a corner, `O(m+n)` | 14 |
+| longest increasing subsequence in `n log n` | maintain sorted `tails`, lower_bound each value | 15.1 |
+| median / kth across two sorted arrays | binary search the **partition** | 15.2 |
+| "find the **last** x that works" | upper-mid form, `lo = mid` | 16 |
+| off-by-ones haunt you; `mid + 1` vs `mid - 1` keeps flipping | exclusive-bounds Template 3 (`lo + 1 < hi`) | 5 |
 
 Recognize the variation first. The LeetCode number should feel like a consequence of the shape, not a pattern you memorized.
 
 ---
 
-## 17. Problem Index
+## 18. Problem Index
 
 Each row maps a commonly-asked problem (LeetCode unless noted) to its **search space**, **predicate**, and the **template** that fits. This is the fastest way to self-quiz: cover the right three columns and reconstruct them from the problem name.
 
@@ -837,4 +888,4 @@ Each row maps a commonly-asked problem (LeetCode unless noted) to its **search s
 | 270 | Closest BST Value | tree | `target < node.Val` | tree descent |
 | 222 | Count Complete Tree Nodes | last-node bits | path bit set | BS on bits, `O(log^2 n)` |
 
-Use this note as a ladder: master the predicate and the two templates (sections 2–4), then each later section is just one knob turned. In an interview, say the search space and the predicate **out loud** before you write a line — that sentence is usually 80% of the solution.
+Use this note as a ladder: master the predicate and the three templates (sections 2–5), then each later section is just one knob turned. In an interview, say the search space and the predicate **out loud** before you write a line — that sentence is usually 80% of the solution.
