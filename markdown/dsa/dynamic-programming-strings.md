@@ -1,4 +1,4 @@
-# Dynamic Programming: Strings
+# Dynamic Programming — Strings
 
 Continues the series ([hub](dynamic-programming.md) · [1-D](dynamic-programming-1d.md) · [grids](dynamic-programming-grids.md) · [subsequences](dynamic-programming-subsequences.md) · [string state shapes](dynamic-programming-string-state-shape.md)). This note is about the highest-yield **two-prefix string DP** family: the state is a pair `(i, j)`, meaning "first `i` characters of one string, first `j` characters of the other." The decision is usually driven by comparing the two current last characters, `A[i-1]` and `B[j-1]`.
 

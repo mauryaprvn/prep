@@ -1,4 +1,4 @@
-# Dynamic Programming: String State Shapes
+# Dynamic Programming — String State Shapes
 
 Continues the DP series ([hub](dynamic-programming.md) · [strings](dynamic-programming-strings.md)). The strings note goes deep on the **two-prefix alignment** family: LCS, LPS, Edit Distance, and Distinct Subsequences. This note answers the question that comes next:
 

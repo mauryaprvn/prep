@@ -283,6 +283,9 @@ This note is the hub. Each family note below reuses the same four-step pipeline 
 | 3 | [DP on subsequences](dynamic-programming-subsequences.md) | Subset Sum · Partition Equal Subset · 0/1 Knapsack · Coin Change · Coin Change 2 | ✅ |
 | 4 | [Strings](dynamic-programming-strings.md) | LCS · Longest Palindromic Subsequence · Edit Distance · Distinct Subsequences | ✅ |
 | 5 | [String state shapes](dynamic-programming-string-state-shape.md) | substring reset · pattern matching · segmentation · merge-prefix · interval strings | ✅ |
-| 6 | Stocks · LIS · partition DP (MCM) · DP on squares | buy/sell variants, LIS family, MCM, maximal square | ⏳ |
+| 6 | [Stocks](dynamic-programming-stocks.md) | Buy/Sell I–IV · Cooldown · Transaction Fee — DP on a state machine | ✅ |
+| 7 | LIS family | Longest Increasing Subsequence (O(n²) + O(n log n)) · count of LIS · longest divisible subset · string chain | ⏳ |
+| 8 | Partition DP / MCM | Matrix Chain Multiplication · Burst Balloons · Min cost to cut a stick · Palindrome Partitioning II | ⏳ |
+| 9 | DP on squares | Maximal Square · Count Square Submatrices | ⏳ |
 
 Start with [1-D patterns](dynamic-programming-1d.md) next — it builds directly on Climbing Stairs.
