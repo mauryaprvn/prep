@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="300" viewBox="0 0 920 300" role="img" aria-labelledby="t d">
+  <title id="t">LIS variants are sort plus a predecessor rule</title>
+  <desc id="d">Largest Divisible Subset sorts and chains by divisibility; Longest String Chain sorts by length and chains by removing one character; Longest Bitonic combines an increasing run from the left with one from the right.</desc>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .card{fill:#fff;stroke:#cbd5e1;stroke-width:1.5}
+    .hdr{font:700 14px system-ui,sans-serif;fill:#fff;text-anchor:middle}
+    .step{font:600 13px system-ui,sans-serif;fill:#0f172a;text-anchor:middle}
+    .code{font:13px ui-monospace,Menlo,monospace;fill:#1e293b;text-anchor:middle}
+    .hot{font:700 13px ui-monospace,Menlo,monospace;text-anchor:middle}
+    .note{font:12px system-ui,sans-serif;fill:#64748b;text-anchor:middle}
+  </style>
+  <text class="h" x="24" y="30">Each variant = sort, then LIS with a different predecessor test</text>
+
+  <!-- DIVISIBLE SUBSET -->
+  <rect class="card" x="28" y="60" width="270" height="210" rx="12"/>
+  <rect x="28" y="60" width="270" height="38" rx="12" fill="#14b8a6"/>
+  <text class="hdr" x="163" y="85">LARGEST DIVISIBLE SUBSET</text>
+  <text class="step" x="163" y="128">sort ascending</text>
+  <text class="step" x="163" y="160">predecessor rule:</text>
+  <text class="hot"  x="163" y="190" fill="#0f766e">a[i] % a[j] == 0</text>
+  <text class="note" x="163" y="226">longest divides-chain;</text>
+  <text class="note" x="163" y="244">track parents to print it</text>
+
+  <!-- STRING CHAIN -->
+  <rect class="card" x="325" y="60" width="270" height="210" rx="12"/>
+  <rect x="325" y="60" width="270" height="38" rx="12" fill="#6366f1"/>
+  <text class="hdr" x="460" y="85">LONGEST STRING CHAIN</text>
+  <text class="step" x="460" y="128">sort by length</text>
+  <text class="step" x="460" y="160">predecessor rule:</text>
+  <text class="hot"  x="460" y="190" fill="#4338ca">drop 1 char of w == prev</text>
+  <text class="note" x="460" y="226">each word is a predecessor</text>
+  <text class="note" x="460" y="244">plus one inserted letter</text>
+
+  <!-- BITONIC -->
+  <rect class="card" x="622" y="60" width="270" height="210" rx="12"/>
+  <rect x="622" y="60" width="270" height="38" rx="12" fill="#8b5cf6"/>
+  <text class="hdr" x="757" y="85">LONGEST BITONIC</text>
+  <text class="step" x="757" y="128">run LIS from both ends</text>
+  <text class="step" x="757" y="160">inc[i] left, dec[i] right</text>
+  <text class="hot"  x="757" y="190" fill="#6d28d9">best inc[i] + dec[i] - 1</text>
+  <text class="note" x="757" y="226">up then down;</text>
+  <text class="note" x="757" y="244">the peak is counted once</text>
+</svg>

@@ -284,7 +284,7 @@ This note is the hub. Each family note below reuses the same four-step pipeline 
 | 4 | [Strings](dynamic-programming-strings.md) | LCS · Longest Palindromic Subsequence · Edit Distance · Distinct Subsequences | ✅ |
 | 5 | [String state shapes](dynamic-programming-string-state-shape.md) | substring reset · pattern matching · segmentation · merge-prefix · interval strings | ✅ |
 | 6 | [Stocks](dynamic-programming-stocks.md) | Buy/Sell I–IV · Cooldown · Transaction Fee — DP on a state machine | ✅ |
-| 7 | LIS family | Longest Increasing Subsequence (O(n²) + O(n log n)) · count of LIS · longest divisible subset · string chain | ⏳ |
+| 7 | [LIS family](dynamic-programming-lis.md) | Longest Increasing Subsequence (O(n²) + O(n log n)) · count of LIS · largest divisible subset · string chain · bitonic | ✅ |
 | 8 | Partition DP / MCM | Matrix Chain Multiplication · Burst Balloons · Min cost to cut a stick · Palindrome Partitioning II | ⏳ |
 | 9 | DP on squares | Maximal Square · Count Square Submatrices | ⏳ |
 
