@@ -19,7 +19,7 @@
   <text class="sub" x="32" y="66">Subsequence can skip. Substring must stay contiguous.</text>
 
   <rect class="panel" x="42" y="104" width="410" height="260" rx="10"/>
-  <text class="name" x="70" y="138">Subsequence alignment: keep best after a mismatch</text>
+  <text class="name" x="70" y="138">Subsequence: keep best on mismatch</text>
   <g transform="translate(86 178)">
     <rect class="good" x="0" y="0" width="52" height="42" rx="6"/><text class="lab" x="26" y="27">diag</text>
     <rect class="good" x="68" y="0" width="52" height="42" rx="6"/><text class="lab" x="94" y="27">up</text>
@@ -31,7 +31,7 @@
   <text class="tag" x="70" y="320">The answer can survive somewhere nearby.</text>
 
   <rect class="panel" x="508" y="104" width="410" height="260" rx="10"/>
-  <text class="name" x="536" y="138">Substring reset: mismatch kills this ending</text>
+  <text class="name" x="536" y="138">Substring: reset to 0 on mismatch</text>
   <g transform="translate(552 178)">
     <rect class="good" x="0" y="0" width="52" height="42" rx="6"/><text class="lab" x="26" y="27">diag</text>
     <rect class="cell" x="68" y="0" width="52" height="42" rx="6"/><text class="lab" x="94" y="27">up</text>

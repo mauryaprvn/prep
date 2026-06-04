@@ -43,6 +43,6 @@
     <path class="line" d="M48 44 L96 84"/>
     <path class="line" d="M193 44 L144 84"/>
   </g>
-  <text class="tag" x="550" y="312">copy path requires token match</text>
-  <text class="txt" x="550" y="338">zero copies OR one more copy</text>
+  <text class="txt" x="550" y="326">zero copies OR one more copy</text>
+  <text class="tag" x="550" y="346">copy path requires token match</text>
 </svg>
