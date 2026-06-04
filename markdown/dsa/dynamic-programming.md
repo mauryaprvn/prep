@@ -39,9 +39,11 @@ Then nail the **base cases** — the smallest states whose answer is known witho
 
 That is the whole creative act. Everything after it is mechanical.
 
-### The mechanical part: turning recursion into a table
+### The translation step: memoize first, then flip the index
 
-Once the recursion exists, converting it to tabulation is a checklist — and the heart of it is **inverting the index direction**. Recursion *expands* from `n` down to the base cases; tabulation *fills* from the base cases up to `n`. The loop variable runs the opposite way.
+**This is the single most important habit in the whole tutorial, and it recurs in every note.** Writing the top-down **memoised** version is the intuitive part — you just cache the recursion you already wrote. The bottom-up **tabulation is then a mechanical *translation* of that memo**, never a new idea you invent. Internalize the move once and it carries every problem:
+
+Recursion *expands* from `n` down to the base cases; tabulation *fills* from the base cases up to `n`. The loop variable runs the opposite way — that index flip **is** the translation.
 
 ![Inverting the index: recursion goes top-down, tabulation goes bottom-up](assets/dynamic-programming/index-inversion.svg)
 
@@ -54,6 +56,8 @@ Recursion (top-down)            Tabulation (bottom-up)
 ```
 
 Keep this picture in your head for the worked problem below — the "calculation" people mean when they say *"the indices get inverted"* is exactly this flip from `n..2` (recursion) to `2..n` (loop).
+
+> **Watch this diagram re-skin itself in every note.** The *state* changes shape — one index here, two in [grids](dynamic-programming-grids.md), `(item, capacity)` in [knapsack](dynamic-programming-subsequences.md), two string pointers in [LCS](dynamic-programming-strings.md) — but the translation move never does: copy the base cases, flip the changing index from descending to ascending, copy the recurrence with `dp[...]` in place of `f(...)`. If you can memoize, you can always reach the table.
 
 ---
 

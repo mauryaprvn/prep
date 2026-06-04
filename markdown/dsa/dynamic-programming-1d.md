@@ -89,9 +89,13 @@ func frogJump(h []int) int {
 
 `O(n)` time, `O(n)` cache + `O(n)` stack.
 
-### Step 3 — Tabulation (invert the index)
+### Step 3 — Tabulation (translate the memo)
 
-Seed `dp[0]`, then run `i` upward — exactly the flip from the hub note.
+The same theme as every note: **build the memoised version first, then translate it into a table by flipping the index.** The 1-D flip is identical to Climbing Stairs — seed the base case, then run `i` upward instead of recursing downward.
+
+![Memoize first, then flip the index from n→0 to 0→n](assets/dynamic-programming/index-inversion.svg)
+
+> The diagram uses Climbing Stairs (`+`), but the translation is recurrence-agnostic: here the combine is `min` and edges carry a cost, yet the checklist — copy base cases, flip the index, swap `f` for `dp` — applies verbatim.
 
 ```go
 func frogJump(h []int) int {

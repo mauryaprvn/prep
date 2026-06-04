@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="480" viewBox="0 0 900 480" role="img" aria-labelledby="t d">
+  <title id="t">Translating the memoised string recursion into a table</title>
+  <desc id="d">The top-down recursion expands from the full strings toward the empty-prefix base at the top-left; the bottom-up table fills from that base toward the answer at the bottom-right. Both indices climb instead of diving.</desc>
+  <defs>
+    <marker id="rds" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#ef4444"/></marker>
+    <marker id="gns" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#16a34a"/></marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .panel{font:600 14px system-ui,sans-serif;fill:#334155;text-anchor:middle}
+    .cell{fill:#fff;stroke:#cbd5e1;stroke-width:1.5}
+    .base{fill:#dbeafe;stroke:#60a5fa;stroke-width:1.5}
+    .red{stroke:#ef4444;stroke-width:2.5;stroke-dasharray:7 5;fill:none;marker-end:url(#rds)}
+    .grn{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#gns)}
+    .cn{font:11px ui-monospace,Menlo,monospace;fill:#475569;text-anchor:middle}
+    .map{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .ar{font:13px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .tag{font:600 12px system-ui,sans-serif;fill:#b45309}
+    .leg{font:11px system-ui,sans-serif;fill:#475569}
+  </style>
+  <text class="h" x="24" y="30">Translate the memoised recursion into the table: both indices climb</text>
+
+  <!-- LEFT grid: recursion -->
+  <text class="panel" x="190" y="60">TOP-DOWN (memoised)</text>
+  <!-- 4x4 grid origin (96,76) cell 40 step 44 ; row0/col0 = base border -->
+  <g>
+    <rect class="base" x="96"  y="76"  width="40" height="40" rx="5"/><rect class="base" x="140" y="76"  width="40" height="40" rx="5"/><rect class="base" x="184" y="76"  width="40" height="40" rx="5"/><rect class="base" x="228" y="76"  width="40" height="40" rx="5"/>
+    <rect class="base" x="96"  y="120" width="40" height="40" rx="5"/><rect class="cell" x="140" y="120" width="40" height="40" rx="5"/><rect class="cell" x="184" y="120" width="40" height="40" rx="5"/><rect class="cell" x="228" y="120" width="40" height="40" rx="5"/>
+    <rect class="base" x="96"  y="164" width="40" height="40" rx="5"/><rect class="cell" x="140" y="164" width="40" height="40" rx="5"/><rect class="cell" x="184" y="164" width="40" height="40" rx="5"/><rect class="cell" x="228" y="164" width="40" height="40" rx="5"/>
+    <rect class="base" x="96"  y="208" width="40" height="40" rx="5"/><rect class="cell" x="140" y="208" width="40" height="40" rx="5"/><rect class="cell" x="184" y="208" width="40" height="40" rx="5"/><rect class="cell" x="228" y="208" width="40" height="40" rx="5"/>
+  </g>
+  <text class="cn" x="116" y="101">0,0</text>
+  <text class="cn" x="248" y="233">n,m</text>
+  <path class="red" d="M242 222 L122 102"/>
+
+  <!-- RIGHT grid: tabulation -->
+  <text class="panel" x="610" y="60">BOTTOM-UP (table)</text>
+  <g>
+    <rect class="base" x="516" y="76"  width="40" height="40" rx="5"/><rect class="base" x="560" y="76"  width="40" height="40" rx="5"/><rect class="base" x="604" y="76"  width="40" height="40" rx="5"/><rect class="base" x="648" y="76"  width="40" height="40" rx="5"/>
+    <rect class="base" x="516" y="120" width="40" height="40" rx="5"/><rect class="cell" x="560" y="120" width="40" height="40" rx="5"/><rect class="cell" x="604" y="120" width="40" height="40" rx="5"/><rect class="cell" x="648" y="120" width="40" height="40" rx="5"/>
+    <rect class="base" x="516" y="164" width="40" height="40" rx="5"/><rect class="cell" x="560" y="164" width="40" height="40" rx="5"/><rect class="cell" x="604" y="164" width="40" height="40" rx="5"/><rect class="cell" x="648" y="164" width="40" height="40" rx="5"/>
+    <rect class="base" x="516" y="208" width="40" height="40" rx="5"/><rect class="cell" x="560" y="208" width="40" height="40" rx="5"/><rect class="cell" x="604" y="208" width="40" height="40" rx="5"/><rect class="cell" x="648" y="208" width="40" height="40" rx="5"/>
+  </g>
+  <text class="cn" x="536" y="101">0,0</text>
+  <text class="cn" x="668" y="233">n,m</text>
+  <path class="grn" d="M542 102 L662 222"/>
+
+  <!-- legend for base border -->
+  <rect class="base" x="724" y="120" width="18" height="18" rx="4"/>
+  <text class="leg" x="750" y="134">row 0 / col 0</text>
+  <text class="leg" x="750" y="150">= empty prefix = 0</text>
+
+  <!-- CHECKLIST -->
+  <rect x="80" y="290" width="740" height="170" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="panel" x="270" y="316" text-anchor="start">Translation checklist  (two strings)</text>
+
+  <text class="map" x="100" y="344">memo f(i,j), compare A[i-1],B[j-1]</text>
+  <text class="ar"  x="430" y="344">&#8594;</text>
+  <text class="map" x="470" y="344">dp[i][j], same comparison</text>
+
+  <text class="map" x="100" y="372">base i==0 or j==0 returns 0</text>
+  <text class="ar"  x="430" y="372">&#8594;</text>
+  <text class="map" x="470" y="372">dp[0][*] = dp[*][0] = 0</text>
+
+  <rect x="90" y="386" width="720" height="26" rx="5" fill="#fff7ed" stroke="#f97316" stroke-width="1.5"/>
+  <text class="map" x="100" y="404">i: n..1,  j: m..1  (down)</text>
+  <text class="ar"  x="430" y="404">&#8594;</text>
+  <text class="map" x="470" y="404">i: 1..n,  j: 1..m  (up)</text>
+  <text class="tag" x="690" y="404">&#8592; both climb</text>
+
+  <text class="map" x="100" y="438">return f(n, m)</text>
+  <text class="ar"  x="430" y="438">&#8594;</text>
+  <text class="map" x="470" y="438">return dp[n][m]</text>
+</svg>

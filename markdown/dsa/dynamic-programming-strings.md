@@ -84,9 +84,13 @@ func lcs(a, b string) int {
 }
 ```
 
-### Step 3 — Tabulation
+### Step 3 — Tabulation (translate the memo)
 
-The shift makes tabulation fall out cleanly: `dp` is `(n+1) × (m+1)`, row 0 and column 0 are already zero (Go's zero value), and both loops run upward.
+You never re-derive the bottom-up version — it is a **mechanical translation** of the memoised recursion. Same comparison, same base case; only the indices **climb** instead of diving.
+
+![Translate the memoised string recursion into the table](assets/dynamic-programming-strings/strings-index-inversion.svg)
+
+The shift makes it fall out cleanly: `dp` is `(n+1) × (m+1)`, row 0 and column 0 are already zero (Go's zero value), and both loops run upward.
 
 ```go
 func lcs(a, b string) int {

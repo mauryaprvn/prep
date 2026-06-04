@@ -87,9 +87,9 @@ func uniquePaths(m, n int) int {
 
 `O(m·n)` time, `O(m·n)` table + `O(m+n)` stack.
 
-### Step 3 — Tabulation (invert both indices)
+### Step 3 — Tabulation (translate the memo)
 
-Recursion dived from `(m-1, n-1)` toward `(0,0)`. Tabulation fills from `(0,0)` outward — and now **both** `i` and `j` run upward.
+Same theme: **translate the memoised recursion into a table** by flipping the index — except a 2-D state has two indices to flip. Recursion dived from `(m-1, n-1)` toward `(0,0)`; tabulation fills from `(0,0)` outward, so **both** `i` and `j` run upward.
 
 ![Both i and j flip direction](assets/dynamic-programming-grids/grid-index-inversion.svg)
 

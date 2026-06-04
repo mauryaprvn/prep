@@ -269,9 +269,9 @@ func knapsack(weight, value []int, W int) int {
 
 `O(n·W)` time and space (+ stack).
 
-### Step 3 — Tabulation (the recursion → table transformation)
+### Step 3 — Tabulation (translate the memo)
 
-Run the same mechanical checklist from the hub note — but now the **item index flips** while the **capacity becomes an extra inner loop** that is *not* flipped:
+Same theme as every note: **translate the memoised recursion into a table.** The only twist for a `(item, capacity)` state is that the **item index flips** while the **capacity becomes an extra inner loop** that is *not* flipped:
 
 ![Recursion to tabulation for the knapsack state](assets/dynamic-programming-subsequences/knapsack-index-inversion.svg)
 
