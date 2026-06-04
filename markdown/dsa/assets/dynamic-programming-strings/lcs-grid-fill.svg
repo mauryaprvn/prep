@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="420" viewBox="0 0 700 420" role="img" aria-labelledby="t d">
+  <title id="t">LCS table filled for A=abc and B=acb</title>
+  <desc id="d">Matching characters take the diagonal cell plus one; mismatches take the larger of the cell above or to the left. The bottom-right cell is the LCS length.</desc>
+  <defs>
+    <marker id="mg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#16a34a"/>
+    </marker>
+    <marker id="mo" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#b45309"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 16px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#fff;stroke:#cbd5e1;stroke-width:1.5}
+    .zero{fill:#f1f5f9;stroke:#cbd5e1;stroke-width:1.5}
+    .match{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .ans{fill:#dbeafe;stroke:#3b82f6;stroke-width:2.5}
+    .v{font:600 16px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .hd{font:600 15px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .hh{font:11px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .ag{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#mg)}
+    .ao{stroke:#b45309;stroke-width:2.5;fill:none;marker-end:url(#mo)}
+    .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
+  </style>
+  <text class="h" x="24" y="30">LCS(&#8220;abc&#8221;, &#8220;acb&#8221;) = 2</text>
+
+  <!-- headers B over cols -->
+  <text class="hh" x="224" y="70">&#8709;</text>
+  <text class="hd" x="284" y="70">a</text><text class="hd" x="344" y="70">c</text><text class="hd" x="404" y="70">b</text>
+  <!-- headers A over rows -->
+  <text class="hh" x="194" y="104">&#8709;</text>
+  <text class="hd" x="194" y="164">a</text><text class="hd" x="194" y="224">b</text><text class="hd" x="194" y="284">c</text>
+
+  <!-- grid origin (224,80) wait we want first cell at col0 row0 -->
+  <!-- cols x: 200,260,320,380 ; rows y: 80,140,200,260 ; cell 56 step 60 -->
+  <!-- row 0 -->
+  <rect class="zero" x="200" y="80" width="56" height="56" rx="6"/><text class="v" x="228" y="115">0</text>
+  <rect class="zero" x="260" y="80" width="56" height="56" rx="6"/><text class="v" x="288" y="115">0</text>
+  <rect class="zero" x="320" y="80" width="56" height="56" rx="6"/><text class="v" x="348" y="115">0</text>
+  <rect class="zero" x="380" y="80" width="56" height="56" rx="6"/><text class="v" x="408" y="115">0</text>
+  <!-- row 1 (a) -->
+  <rect class="zero"  x="200" y="140" width="56" height="56" rx="6"/><text class="v" x="228" y="175">0</text>
+  <rect class="match" x="260" y="140" width="56" height="56" rx="6"/><text class="v" x="288" y="175">1</text>
+  <rect class="cell"  x="320" y="140" width="56" height="56" rx="6"/><text class="v" x="348" y="175">1</text>
+  <rect class="cell"  x="380" y="140" width="56" height="56" rx="6"/><text class="v" x="408" y="175">1</text>
+  <!-- row 2 (b) -->
+  <rect class="zero"  x="200" y="200" width="56" height="56" rx="6"/><text class="v" x="228" y="235">0</text>
+  <rect class="cell"  x="260" y="200" width="56" height="56" rx="6"/><text class="v" x="288" y="235">1</text>
+  <rect class="cell"  x="320" y="200" width="56" height="56" rx="6"/><text class="v" x="348" y="235">1</text>
+  <rect class="match" x="380" y="200" width="56" height="56" rx="6"/><text class="v" x="408" y="235">2</text>
+  <!-- row 3 (c) -->
+  <rect class="zero"  x="200" y="260" width="56" height="56" rx="6"/><text class="v" x="228" y="295">0</text>
+  <rect class="cell"  x="260" y="260" width="56" height="56" rx="6"/><text class="v" x="288" y="295">1</text>
+  <rect class="match" x="320" y="260" width="56" height="56" rx="6"/><text class="v" x="348" y="295">2</text>
+  <rect class="ans"   x="380" y="260" width="56" height="56" rx="6"/><text class="v" x="408" y="295">2</text>
+
+  <!-- match diagonal arrow into (2,3)=2 from (1,2)=1 -->
+  <path class="ag" d="M330 190 L378 208"/>
+  <!-- mismatch arrow into (3,3) from left (3,2)=2 -->
+  <path class="ao" d="M378 288 L378 288"/>
+  <path class="ao" d="M350 288 L376 288"/>
+
+  <text class="cap" x="24" y="356">green = match (diagonal + 1, e.g. b=b &#8594; 2).  arrow into the corner = max(left, up) on mismatch.</text>
+  <text class="cap" x="24" y="380">blue = answer dp[n][m] = 2 = length of &#8220;ab&#8221; or &#8220;ac&#8221;.</text>
+</svg>

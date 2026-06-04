@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="360" viewBox="0 0 720 360" role="img" aria-labelledby="t d">
+  <title id="t">Edit Distance: three operations map to three neighbour cells</title>
+  <desc id="d">On a mismatch, insert reads the cell to the left, delete reads the cell above, and replace reads the diagonal cell, each costing one. On a match the diagonal is taken for free.</desc>
+  <defs>
+    <marker id="me" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#6366f1"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5}
+    .tgt{fill:#fff7ed;stroke:#f97316;stroke-width:2.5}
+    .nt{font:600 14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .arr{stroke:#6366f1;stroke-width:2.5;fill:none;marker-end:url(#me)}
+    .op{font:600 13px system-ui,sans-serif;fill:#4338ca}
+    .sub{font:11px system-ui,sans-serif;fill:#64748b}
+    .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
+  </style>
+  <text class="h" x="24" y="30">Edit Distance: each operation is one step to a neighbour cell</text>
+
+  <!-- cells -->
+  <rect class="cell" x="200" y="92"  width="130" height="50" rx="8"/><text class="nt" x="265" y="122">(i-1, j-1)</text>
+  <rect class="cell" x="388" y="92"  width="130" height="50" rx="8"/><text class="nt" x="453" y="122">(i-1, j)</text>
+  <rect class="cell" x="200" y="244" width="130" height="50" rx="8"/><text class="nt" x="265" y="274">(i, j-1)</text>
+  <rect class="tgt"  x="388" y="244" width="130" height="50" rx="8"/><text class="nt" x="453" y="274">(i, j)</text>
+
+  <!-- arrows into (i,j) -->
+  <path class="arr" d="M322 144 L390 244"/>
+  <path class="arr" d="M453 144 L453 242"/>
+  <path class="arr" d="M332 269 L384 269"/>
+
+  <!-- op labels -->
+  <text class="op"  x="150" y="196">replace +1</text>
+  <text class="sub" x="150" y="214">(free if match)</text>
+  <text class="op"  x="528" y="196">delete +1</text>
+  <text class="op"  x="356" y="318">insert +1</text>
+
+  <text class="cap" x="24" y="346">match A[i]=B[j]: take the diagonal for free.  mismatch: 1 + min(insert, delete, replace).</text>
+</svg>
