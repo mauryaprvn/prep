@@ -16,6 +16,7 @@
     .sub{font:11px system-ui,sans-serif;fill:#64748b}
     .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
   </style>
+  <rect width="720" height="360" fill="#ffffff"/>
   <text class="h" x="24" y="30">Edit Distance: each operation is one step to a neighbour cell</text>
 
   <!-- cells -->
@@ -35,5 +36,6 @@
   <text class="op"  x="528" y="196">delete +1</text>
   <text class="op"  x="356" y="318">insert +1</text>
 
-  <text class="cap" x="24" y="346">match A[i]=B[j]: take the diagonal for free.  mismatch: 1 + min(insert, delete, replace).</text>
+  <text class="cap" x="24" y="334">match A[i-1]=B[j-1]: take the diagonal for free.</text>
+  <text class="cap" x="24" y="354">mismatch: 1 + min(insert, delete, replace).</text>
 </svg>

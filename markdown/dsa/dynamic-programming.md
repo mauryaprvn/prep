@@ -57,7 +57,7 @@ Recursion (top-down)            Tabulation (bottom-up)
 
 Keep this picture in your head for the worked problem below — the "calculation" people mean when they say *"the indices get inverted"* is exactly this flip from `n..2` (recursion) to `2..n` (loop).
 
-> **Watch this diagram re-skin itself in every note.** The *state* changes shape — one index here, two in [grids](dynamic-programming-grids.md), `(item, capacity)` in [knapsack](dynamic-programming-subsequences.md), two string pointers in [LCS](dynamic-programming-strings.md) — but the translation move never does: copy the base cases, flip the changing index from descending to ascending, copy the recurrence with `dp[...]` in place of `f(...)`. If you can memoize, you can always reach the table.
+> **Watch this diagram re-skin itself in every note.** The *state* changes shape: one index here, two in [grids](dynamic-programming-grids.md), `(item, capacity)` in [knapsack](dynamic-programming-subsequences.md), two string pointers in [LCS](dynamic-programming-strings.md), and several [string state shapes](dynamic-programming-string-state-shape.md). The translation move never changes: copy the base cases, flip the changing index from descending to ascending, copy the recurrence with `dp[...]` in place of `f(...)`. If you can memoize, you can always reach the table.
 
 ---
 
@@ -282,6 +282,7 @@ This note is the hub. Each family note below reuses the same four-step pipeline 
 | 2 | [Grids / 2-D DP](dynamic-programming-grids.md) | Unique Paths · Unique Paths II · Minimum Path Sum · Triangle · Falling Path — *two* indices invert at once | ✅ |
 | 3 | [DP on subsequences](dynamic-programming-subsequences.md) | Subset Sum · Partition Equal Subset · 0/1 Knapsack · Coin Change · Coin Change 2 | ✅ |
 | 4 | [Strings](dynamic-programming-strings.md) | LCS · Longest Palindromic Subsequence · Edit Distance · Distinct Subsequences | ✅ |
-| 5 | Stocks · LIS · partition DP (MCM) · DP on squares | buy/sell variants, LIS family, MCM, maximal square | ⏳ |
+| 5 | [String state shapes](dynamic-programming-string-state-shape.md) | substring reset · pattern matching · segmentation · merge-prefix · interval strings | ✅ |
+| 6 | Stocks · LIS · partition DP (MCM) · DP on squares | buy/sell variants, LIS family, MCM, maximal square | ⏳ |
 
 Start with [1-D patterns](dynamic-programming-1d.md) next — it builds directly on Climbing Stairs.

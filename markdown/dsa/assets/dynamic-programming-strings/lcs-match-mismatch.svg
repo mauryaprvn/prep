@@ -23,11 +23,12 @@
     .ao{stroke:#b45309;stroke-width:2.5;fill:none;marker-end:url(#mo)}
     .div{stroke:#e2e8f0;stroke-width:2}
   </style>
+  <rect width="880" height="360" fill="#ffffff"/>
   <text class="h" x="24" y="30">Compare the last characters of each prefix</text>
   <line class="div" x1="450" y1="50" x2="450" y2="320"/>
 
   <!-- LEFT: match -->
-  <text class="sub" x="225" y="68">MATCH:  A[i] = B[j]</text>
+  <text class="sub" x="225" y="68">MATCH:  A[i-1] = B[j-1]</text>
   <text class="lab" x="60" y="118">A</text>
   <rect class="cell" x="100" y="98" width="46" height="40" rx="5"/><text class="ch" x="123" y="124">a</text>
   <rect class="cell" x="148" y="98" width="46" height="40" rx="5"/><text class="ch" x="171" y="124">c</text>
@@ -42,7 +43,7 @@
   <text class="lab" x="225" y="276" text-anchor="middle">both pointers step back</text>
 
   <!-- RIGHT: mismatch -->
-  <text class="sub" x="660" y="68">MISMATCH:  A[i] &#8800; B[j]</text>
+  <text class="sub" x="660" y="68">MISMATCH:  A[i-1] &#8800; B[j-1]</text>
   <text class="lab" x="500" y="118">A</text>
   <rect class="cell" x="540" y="98" width="46" height="40" rx="5"/><text class="ch" x="563" y="124">a</text>
   <rect class="cell" x="588" y="98" width="46" height="40" rx="5"/><text class="ch" x="611" y="124">c</text>
@@ -53,7 +54,7 @@
   <rect class="cell" x="588" y="168" width="46" height="40" rx="5"/><text class="ch" x="611" y="194">e</text>
   <rect class="am"   x="636" y="168" width="46" height="40" rx="5"/><text class="ch" x="659" y="194">f</text>
   <path class="ao" d="M636 188 L600 188"/>
-  <text class="opt" x="500" y="248">drop A[i]  &#8594;  f(i-1, j)</text>
-  <text class="opt" x="500" y="272">drop B[j]  &#8594;  f(i, j-1)</text>
+  <text class="opt" x="500" y="248">drop A[i-1]  &#8594;  f(i-1, j)</text>
+  <text class="opt" x="500" y="272">drop B[j-1]  &#8594;  f(i, j-1)</text>
   <text class="res" x="500" y="298" style="fill:#b45309">answer = max( the two )</text>
 </svg>

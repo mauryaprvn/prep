@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" role="img" aria-labelledby="t d">
+  <title id="t">Alignment DP versus substring reset DP</title>
+  <desc id="d">Subsequence alignment allows skipping on mismatch, while substring reset DP requires contiguity and resets the cell to zero on mismatch.</desc>
+  <style>
+    .h{font:700 20px system-ui,sans-serif;fill:#0f172a}
+    .sub{font:600 14px system-ui,sans-serif;fill:#475569}
+    .panel{fill:#fff;stroke:#cbd5e1;stroke-width:1.5}
+    .name{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .code{font:14px ui-monospace,Menlo,monospace;fill:#1e293b}
+    .tag{font:700 13px system-ui,sans-serif;fill:#7c3aed}
+    .cell{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.2}
+    .hot{fill:#fff7ed;stroke:#f97316;stroke-width:2}
+    .good{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .bad{fill:#fee2e2;stroke:#ef4444;stroke-width:2}
+    .lab{font:700 13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+  </style>
+  <rect width="960" height="420" fill="#ffffff"/>
+  <text class="h" x="32" y="40">One word changes the recurrence: subsequence vs substring</text>
+  <text class="sub" x="32" y="66">Subsequence can skip. Substring must stay contiguous.</text>
+
+  <rect class="panel" x="42" y="104" width="410" height="260" rx="10"/>
+  <text class="name" x="70" y="138">Subsequence alignment: keep best after a mismatch</text>
+  <g transform="translate(86 178)">
+    <rect class="good" x="0" y="0" width="52" height="42" rx="6"/><text class="lab" x="26" y="27">diag</text>
+    <rect class="good" x="68" y="0" width="52" height="42" rx="6"/><text class="lab" x="94" y="27">up</text>
+    <rect class="good" x="0" y="58" width="52" height="42" rx="6"/><text class="lab" x="26" y="85">left</text>
+    <rect class="hot" x="68" y="58" width="52" height="42" rx="6"/><text class="lab" x="94" y="85">i,j</text>
+  </g>
+  <text class="code" x="230" y="204">if match: 1 + diag</text>
+  <text class="code" x="230" y="234">else: max(up, left)</text>
+  <text class="tag" x="70" y="320">The answer can survive somewhere nearby.</text>
+
+  <rect class="panel" x="508" y="104" width="410" height="260" rx="10"/>
+  <text class="name" x="536" y="138">Substring reset: mismatch kills this ending</text>
+  <g transform="translate(552 178)">
+    <rect class="good" x="0" y="0" width="52" height="42" rx="6"/><text class="lab" x="26" y="27">diag</text>
+    <rect class="cell" x="68" y="0" width="52" height="42" rx="6"/><text class="lab" x="94" y="27">up</text>
+    <rect class="cell" x="0" y="58" width="52" height="42" rx="6"/><text class="lab" x="26" y="85">left</text>
+    <rect class="bad" x="68" y="58" width="52" height="42" rx="6"/><text class="lab" x="94" y="85">0</text>
+  </g>
+  <text class="code" x="696" y="204">if match: 1 + diag</text>
+  <text class="code" x="696" y="234">else: 0</text>
+  <text class="tag" x="536" y="320">The answer must end exactly here.</text>
+</svg>

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="430" viewBox="0 0 960 430" role="img" aria-labelledby="t d">
+  <title id="t">Interval string DP fill order</title>
+  <desc id="d">Interval DP uses substring ranges. Recursion shrinks inward or splits at k. Tabulation fills by increasing substring length.</desc>
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:700 20px system-ui,sans-serif;fill:#0f172a}
+    .sub{font:600 14px system-ui,sans-serif;fill:#475569}
+    .txt{font:14px ui-monospace,Menlo,monospace;fill:#1e293b}
+    .tag{font:700 12px system-ui,sans-serif;fill:#7c3aed}
+    .cell{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.3}
+    .seed{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .hot{fill:#fff7ed;stroke:#f97316;stroke-width:2}
+    .dead{fill:#f8fafc;stroke:#e2e8f0;stroke-width:1;opacity:.45}
+    .line{stroke:#334155;stroke-width:2;fill:none;marker-end:url(#a)}
+    .lab{font:700 13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+  </style>
+  <rect width="960" height="430" fill="#ffffff"/>
+  <text class="h" x="32" y="40">Interval DP: fill short substrings before long substrings</text>
+  <text class="sub" x="32" y="66">A range [l..r] depends on shorter ranges, so length is the bottom-up clock.</text>
+
+  <g transform="translate(94 124)">
+    <rect class="seed" x="0" y="0" width="48" height="40" rx="5"/><text class="lab" x="24" y="26">0,0</text>
+    <rect class="cell" x="54" y="0" width="48" height="40" rx="5"/><text class="lab" x="78" y="26">0,1</text>
+    <rect class="cell" x="108" y="0" width="48" height="40" rx="5"/><text class="lab" x="132" y="26">0,2</text>
+    <rect class="hot" x="162" y="0" width="48" height="40" rx="5"/><text class="lab" x="186" y="26">0,3</text>
+    <rect class="dead" x="0" y="46" width="48" height="40" rx="5"/>
+    <rect class="seed" x="54" y="46" width="48" height="40" rx="5"/><text class="lab" x="78" y="72">1,1</text>
+    <rect class="cell" x="108" y="46" width="48" height="40" rx="5"/><text class="lab" x="132" y="72">1,2</text>
+    <rect class="cell" x="162" y="46" width="48" height="40" rx="5"/><text class="lab" x="186" y="72">1,3</text>
+    <rect class="dead" x="0" y="92" width="48" height="40" rx="5"/>
+    <rect class="dead" x="54" y="92" width="48" height="40" rx="5"/>
+    <rect class="seed" x="108" y="92" width="48" height="40" rx="5"/><text class="lab" x="132" y="118">2,2</text>
+    <rect class="cell" x="162" y="92" width="48" height="40" rx="5"/><text class="lab" x="186" y="118">2,3</text>
+    <rect class="dead" x="0" y="138" width="48" height="40" rx="5"/>
+    <rect class="dead" x="54" y="138" width="48" height="40" rx="5"/>
+    <rect class="dead" x="108" y="138" width="48" height="40" rx="5"/>
+    <rect class="seed" x="162" y="138" width="48" height="40" rx="5"/><text class="lab" x="186" y="164">3,3</text>
+    <path class="line" d="M132 88 L174 42"/>
+  </g>
+
+  <text class="txt" x="388" y="150">shrink: f(l+1, r-1)</text>
+  <text class="txt" x="388" y="188">split:  min/max over k:</text>
+  <text class="txt" x="444" y="224">f(l,k) + f(k+1,r)</text>
+  <text class="txt" x="388" y="284">bottom-up:</text>
+  <text class="txt" x="444" y="320">for length := 1..n</text>
+  <text class="txt" x="444" y="350">  for l := 0..n-length</text>
+  <text class="tag" x="388" y="388">Different table shape, same recursion-to-table discipline.</text>
+</svg>

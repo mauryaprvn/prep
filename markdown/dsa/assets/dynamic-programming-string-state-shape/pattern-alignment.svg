@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="430" viewBox="0 0 960 430" role="img" aria-labelledby="t d">
+  <title id="t">Pattern alignment DP</title>
+  <desc id="d">Wildcard and regex matching use a two-prefix table, but the pattern side has operators that create extra transitions.</desc>
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:700 20px system-ui,sans-serif;fill:#0f172a}
+    .sub{font:600 14px system-ui,sans-serif;fill:#475569}
+    .panel{fill:#fff;stroke:#cbd5e1;stroke-width:1.5}
+    .name{font:700 16px system-ui,sans-serif;fill:#0f172a}
+    .txt{font:14px ui-monospace,Menlo,monospace;fill:#1e293b}
+    .tag{font:700 12px system-ui,sans-serif;fill:#7c3aed}
+    .box{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.3}
+    .op{fill:#ede9fe;stroke:#8b5cf6;stroke-width:2}
+    .hot{fill:#fff7ed;stroke:#f97316;stroke-width:2}
+    .line{stroke:#334155;stroke-width:2;fill:none;marker-end:url(#a)}
+    .lab{font:700 13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+  </style>
+  <rect width="960" height="430" fill="#ffffff"/>
+  <text class="h" x="32" y="40">Pattern alignment: same grid, smarter second string</text>
+  <text class="sub" x="32" y="66">The pattern is not data only. It contains operators that own parts of the recurrence.</text>
+
+  <rect class="panel" x="46" y="108" width="390" height="246" rx="10"/>
+  <text class="name" x="72" y="140">Wildcard: `*` can match empty or consume text</text>
+  <g transform="translate(102 176)">
+    <rect class="box" x="0" y="0" width="80" height="42" rx="6"/><text class="lab" x="40" y="27">dp[i][j-1]</text>
+    <rect class="box" x="132" y="0" width="80" height="42" rx="6"/><text class="lab" x="172" y="27">dp[i-1][j]</text>
+    <rect class="hot" x="66" y="86" width="80" height="42" rx="6"/><text class="lab" x="106" y="113">dp[i][j]</text>
+    <path class="line" d="M42 44 L86 84"/>
+    <path class="line" d="M172 44 L126 84"/>
+  </g>
+  <text class="txt" x="72" y="328">p[j-1] == '*' -> left OR up</text>
+
+  <rect class="panel" x="524" y="108" width="390" height="246" rx="10"/>
+  <text class="name" x="550" y="140">Regex: `x*` means zero or more of x</text>
+  <g transform="translate(580 176)">
+    <rect class="op" x="0" y="0" width="94" height="42" rx="6"/><text class="lab" x="47" y="27">dp[i][j-2]</text>
+    <rect class="box" x="146" y="0" width="94" height="42" rx="6"/><text class="lab" x="193" y="27">dp[i-1][j]</text>
+    <rect class="hot" x="73" y="86" width="94" height="42" rx="6"/><text class="lab" x="120" y="113">dp[i][j]</text>
+    <path class="line" d="M48 44 L96 84"/>
+    <path class="line" d="M193 44 L144 84"/>
+  </g>
+  <text class="tag" x="550" y="312">copy path requires token match</text>
+  <text class="txt" x="550" y="338">zero copies OR one more copy</text>
+</svg>
