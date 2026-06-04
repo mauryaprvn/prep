@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="430" viewBox="0 0 760 430" role="img" aria-labelledby="t d">
+  <title id="t">House Robber II: a circle is two linear runs</title>
+  <desc id="d">When the first and last houses are adjacent, run the linear House Robber twice — once dropping the last house and once dropping the first — and take the larger result.</desc>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .edge{stroke:#94a3b8;stroke-width:2}
+    .adj{stroke:#ef4444;stroke-width:2.5;stroke-dasharray:6 5}
+    .node{fill:#f8fafc;stroke:#334155;stroke-width:2}
+    .nt{font:13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .nl{font:11px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .red{font:600 12px system-ui,sans-serif;fill:#ef4444;text-anchor:middle}
+    .keep{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .drop{fill:#fee2e2;stroke:#ef4444;stroke-width:1.5}
+    .cv{font:600 14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .ci{font:11px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .x{font:700 14px system-ui,sans-serif;fill:#ef4444;text-anchor:middle}
+    .st{font:600 14px system-ui,sans-serif;fill:#334155}
+    .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
+  </style>
+  <text class="h" x="24" y="30">House Robber II: first and last are neighbours, so split into two lines</text>
+
+  <!-- ring -->
+  <line class="edge" x1="180" y1="80"  x2="268" y2="145"/>
+  <line class="edge" x1="268" y1="145" x2="234" y2="248"/>
+  <line class="edge" x1="234" y1="248" x2="126" y2="248"/>
+  <line class="edge" x1="126" y1="248" x2="92"  y2="145"/>
+  <line class="adj"  x1="92"  y1="145" x2="180" y2="80"/>
+  <text class="red" x="96" y="100">adjacent!</text>
+
+  <circle class="node" cx="180" cy="80"  r="22"/><text class="nt" x="180" y="80">2</text><text class="nl" x="180" y="48">h0</text>
+  <circle class="node" cx="268" cy="145" r="22"/><text class="nt" x="268" y="145">3</text><text class="nl" x="303" y="145">h1</text>
+  <circle class="node" cx="234" cy="248" r="22"/><text class="nt" x="234" y="248">2</text><text class="nl" x="234" y="282">h2</text>
+  <circle class="node" cx="126" cy="248" r="22"/><text class="nt" x="126" y="248">5</text><text class="nl" x="126" y="282">h3</text>
+  <circle class="node" cx="92"  cy="145" r="22"/><text class="nt" x="92"  y="145">1</text><text class="nl" x="57"  y="145">h4</text>
+
+  <!-- Strip A: drop last (h4) -->
+  <text class="st" x="392" y="74">Run A: drop last house</text>
+  <rect class="keep" x="392" y="90" width="58" height="44" rx="6"/><text class="cv" x="421" y="117">2</text><text class="ci" x="421" y="150">h0</text>
+  <rect class="keep" x="458" y="90" width="58" height="44" rx="6"/><text class="cv" x="487" y="117">3</text><text class="ci" x="487" y="150">h1</text>
+  <rect class="keep" x="524" y="90" width="58" height="44" rx="6"/><text class="cv" x="553" y="117">2</text><text class="ci" x="553" y="150">h2</text>
+  <rect class="keep" x="590" y="90" width="58" height="44" rx="6"/><text class="cv" x="619" y="117">5</text><text class="ci" x="619" y="150">h3</text>
+  <rect class="drop" x="656" y="90" width="58" height="44" rx="6"/><text class="cv" x="685" y="117">1</text><text class="x" x="685" y="150">dropped</text>
+
+  <!-- Strip B: drop first (h0) -->
+  <text class="st" x="392" y="204">Run B: drop first house</text>
+  <rect class="drop" x="392" y="220" width="58" height="44" rx="6"/><text class="cv" x="421" y="247">2</text><text class="x" x="421" y="280">dropped</text>
+  <rect class="keep" x="458" y="220" width="58" height="44" rx="6"/><text class="cv" x="487" y="247">3</text><text class="ci" x="487" y="280">h1</text>
+  <rect class="keep" x="524" y="220" width="58" height="44" rx="6"/><text class="cv" x="553" y="247">2</text><text class="ci" x="553" y="280">h2</text>
+  <rect class="keep" x="590" y="220" width="58" height="44" rx="6"/><text class="cv" x="619" y="247">5</text><text class="ci" x="619" y="280">h3</text>
+  <rect class="keep" x="656" y="220" width="58" height="44" rx="6"/><text class="cv" x="685" y="247">1</text><text class="ci" x="685" y="280">h4</text>
+
+  <text class="cap" x="24" y="360">answer = max( robLinear(drop last),  robLinear(drop first) )</text>
+  <text class="cap" x="24" y="392">Both runs reuse the O(1) linear robber. Dropping one endpoint guarantees h0 and h4 are never taken together.</text>
+</svg>

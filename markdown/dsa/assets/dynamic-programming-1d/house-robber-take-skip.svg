@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="370" viewBox="0 0 760 370" role="img" aria-labelledby="t d">
+  <title id="t">House Robber: take this house or skip it</title>
+  <desc id="d">At house i you either take it, add its value and jump two back to avoid the adjacent house, or skip it and keep the best up to the previous house. The answer is the max of the two.</desc>
+  <defs>
+    <marker id="mt" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#16a34a"/>
+    </marker>
+    <marker id="ms" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5}
+    .take{fill:#dcfce7;stroke:#22c55e;stroke-width:2.5}
+    .forbid{fill:#fee2e2;stroke:#ef4444;stroke-width:2}
+    .v{font:600 18px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .ix{font:12px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .adj{stroke:#ef4444;stroke-width:2;stroke-dasharray:5 4;fill:none}
+    .adjl{font:600 12px system-ui,sans-serif;fill:#ef4444;text-anchor:middle}
+    .tarc{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#mt)}
+    .sarc{stroke:#2563eb;stroke-width:2.5;fill:none;marker-end:url(#ms)}
+    .card{fill:#f8fafc;stroke-width:2}
+    .ctxt{font:600 14px ui-monospace,Menlo,monospace}
+    .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
+  </style>
+  <text class="h" x="24" y="28">House Robber: take house i or skip it (never two adjacent)</text>
+
+  <!-- adjacency connector above i-1 and i -->
+  <path class="adj" d="M242 92 Q302 62 362 92"/>
+  <text class="adjl" x="302" y="58">adjacent &#8594; not both</text>
+
+  <!-- houses values [2,7,9,3,1], focus i=2 -->
+  <rect class="take"   x="80"  y="96" width="84" height="56" rx="8"/><text class="v" x="122" y="130">2</text><text class="ix" x="122" y="172">i-2 (0)</text>
+  <rect class="forbid" x="200" y="96" width="84" height="56" rx="8"/><text class="v" x="242" y="130">7</text><text class="ix" x="242" y="172">i-1 (1)</text>
+  <rect class="take"   x="320" y="96" width="84" height="56" rx="8"/><text class="v" x="362" y="130">9</text><text class="ix" x="362" y="172">i (2)</text>
+  <rect class="cell"   x="440" y="96" width="84" height="56" rx="8"/><text class="v" x="482" y="130">3</text><text class="ix" x="482" y="172">3</text>
+  <rect class="cell"   x="560" y="96" width="84" height="56" rx="8"/><text class="v" x="602" y="130">1</text><text class="ix" x="602" y="172">4</text>
+
+  <!-- TAKE arc: from i jumping over neighbour to i-2 -->
+  <path class="tarc" d="M348 152 Q236 250 132 156"/>
+  <!-- SKIP arc: from i to a card on the right -->
+  <path class="sarc" d="M392 152 Q470 190 478 226"/>
+
+  <!-- option cards -->
+  <rect class="card" x="60"  y="262" width="320" height="40" rx="8" stroke="#22c55e"/>
+  <text class="ctxt" x="76" y="287" fill="#15803d">TAKE:  a[i] + f(i-2)  =  9 + f(0)</text>
+
+  <rect class="card" x="416" y="262" width="244" height="40" rx="8" stroke="#2563eb"/>
+  <text class="ctxt" x="432" y="287" fill="#1d4ed8">SKIP:  f(i-1)  =  f(1)</text>
+
+  <text class="cap" x="24" y="330">f(i) = max( a[i] + f(i-2),  f(i-1) )    base  f(0)=a[0],  f(1)=max(a[0],a[1])</text>
+  <text class="cap" x="24" y="356">Taking i forbids i-1 (red), so it jumps to i-2. This take / skip move is the seed of all subsequence DP.</text>
+</svg>

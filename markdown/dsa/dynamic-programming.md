@@ -267,12 +267,17 @@ CLIMB STAIRS  f(i) = f(i-1) + f(i-2),  f(0)=f(1)=1   (= Fibonacci)
 
 ---
 
-## What's next
+## Series roadmap
 
-This note establishes the template. The series continues by changing one dimension at a time, each problem reusing the same four-step pipeline:
+This note is the hub. Each family note below reuses the same four-step pipeline and changes one dimension at a time. They are added incrementally.
 
-- **1-D DP:** Frog Jump, Frog Jump with K, House Robber (max sum of non-adjacent), House Robber II.
-- **Grids / 2-D DP:** Unique Paths, Unique Paths II, Minimum Path Sum, Triangle — where *two* indices invert at once.
-- **DP on subsequences:** Subset Sum, Partition Equal Subset, 0/1 Knapsack, Coin Change.
-- **Strings:** LCS, Edit Distance, Longest Palindromic Subsequence.
-- **Stocks, LIS, partition DP (MCM), and DP on squares.**
+| # | Note | Problems | Status |
+| --- | --- | --- | --- |
+| 0 | **this note** | Climbing Stairs (the method, end to end) | ✅ |
+| 1 | [1-D patterns](dynamic-programming-1d.md) | Frog Jump · Frog Jump with K · House Robber · House Robber II | ✅ |
+| 2 | Grids / 2-D DP | Unique Paths · Unique Paths II · Minimum Path Sum · Triangle — *two* indices invert at once | ⏳ |
+| 3 | DP on subsequences | Subset Sum · Partition Equal Subset · 0/1 Knapsack · Coin Change | ⏳ |
+| 4 | Strings | LCS · Edit Distance · Longest Palindromic Subsequence | ⏳ |
+| 5 | Stocks · LIS · partition DP (MCM) · DP on squares | buy/sell variants, LIS family, MCM, maximal square | ⏳ |
+
+Start with [1-D patterns](dynamic-programming-1d.md) next — it builds directly on Climbing Stairs.
