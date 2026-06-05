@@ -142,7 +142,7 @@ So when you saw "length starts at 2" in both but the indexing felt off-by-one, t
 
 ## Problem 2: Min Cost to Cut a Stick
 
-> **Problem.** A stick of length `L` with required `cuts` positions. Each cut costs the **current length** of the piece being cut. Cutting order is free; minimize total cost. (LeetCode 1547.)
+> **Problem.** A stick of length `L` with required `cuts` positions. Each cut costs the **current length** of the piece being cut. Cutting order is free; minimize total cost. ([LeetCode 1547](https://leetcode.com/problems/minimum-cost-to-cut-a-stick/).)
 
 **The reframe:** add sentinels `0` and `L` to the cuts and sort them. Now `f(i, j)` = min cost to make all cuts strictly between positions `c[i]` and `c[j]`. Whichever cut `k` you make **first** in that piece costs `c[j] - c[i]` (the whole current length), and splits the work into `[i..k]` and `[k..j]`.
 
@@ -181,7 +181,7 @@ Same triangular fill; the only new idea is **adding boundary sentinels** so the 
 
 ## Problem 3: Burst Balloons
 
-> **Problem.** Bursting balloon `i` earns `nums[i-1] · nums[i] · nums[i+1]` (treating out-of-range as `1`). After it bursts, its neighbours become adjacent. Maximize total coins. (LeetCode 312.)
+> **Problem.** Bursting balloon `i` earns `nums[i-1] · nums[i] · nums[i+1]` (treating out-of-range as `1`). After it bursts, its neighbours become adjacent. Maximize total coins. ([LeetCode 312](https://leetcode.com/problems/burst-balloons/).)
 
 The naive instinct — *"which balloon do I burst first?"* — fails, because bursting changes the neighbours of everything else, so the two sides are **coupled**. The fix is to ask **which balloon bursts *last*** in a range:
 
@@ -249,7 +249,7 @@ answer: f(n)
 
 The inner scan over `k` is literally *"where does the final piece start?"* Each `k` fixes a concrete last chunk whose value you read off directly — *is `[k..i)` a palindrome? what is its `max × length`?* — then you add the already-solved prefix `f(k)`. The memo→table flip is the easy one (no index reversal, like the [1-D note](dynamic-programming-1d.md)): fill `dp[0..n]` forward.
 
-**Palindrome Partitioning II** (LeetCode 132) — minimum cuts so every piece is a palindrome. Here the chunk "value" is **`+1` cut when `[k..i-1]` is a palindrome, and forbidden otherwise**. Precompute a palindrome table by length (an interval DP!), then run the front partition:
+**Palindrome Partitioning II** ([LeetCode 132](https://leetcode.com/problems/palindrome-partitioning-ii/)) — minimum cuts so every piece is a palindrome. Here the chunk "value" is **`+1` cut when `[k..i-1]` is a palindrome, and forbidden otherwise**. Precompute a palindrome table by length (an interval DP!), then run the front partition:
 
 ```go
 func minCut(s string) int {
@@ -280,7 +280,7 @@ func minCut(s string) int {
 }
 ```
 
-**Partition Array for Maximum Sum** (LeetCode 1043) — partition into chunks of length ≤ `k`; each chunk's elements all become its maximum. Maximize the sum. Same template, new chunk value: `value([k..i)) = max(chunk) × len(chunk)`, with the last chunk constrained to length `1..k`:
+**Partition Array for Maximum Sum** ([LeetCode 1043](https://leetcode.com/problems/partition-array-for-maximum-sum/)) — partition into chunks of length ≤ `k`; each chunk's elements all become its maximum. Maximize the sum. Same template, new chunk value: `value([k..i)) = max(chunk) × len(chunk)`, with the last chunk constrained to length `1..k`:
 
 ```go
 func maxSumAfterPartitioning(arr []int, k int) int {

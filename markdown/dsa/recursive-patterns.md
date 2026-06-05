@@ -1068,7 +1068,7 @@ Branching factor `b`, depth `d` ⇒ `b^d` leaves. Side-effect output is the only
 
 ### 13.8 Worked example: trie wildcard search
 
-**Problem statement.** Implement `WordDictionary` with `AddWord(word)` and `Search(word)`. `Search` supports `.` matching any single character (LeetCode 211).
+**Problem statement.** Implement `WordDictionary` with `AddWord(word)` and `Search(word)`. `Search` supports `.` matching any single character ([LeetCode 211](https://leetcode.com/problems/design-add-and-search-words-data-structure/)).
 
 This is pattern B with a twist: the branching factor depends on the current input character.
 
@@ -1102,7 +1102,7 @@ The deeper treatment of trie wildcard search, including the SVG of the search tr
 
 ### 13.9 Worked example: regex matching — disjunction as a 2-iteration loop
 
-**Problem statement.** Implement `isMatch(s, p)` where `.` matches one char and `*` means zero-or-more of the preceding char (LeetCode 10).
+**Problem statement.** Implement `isMatch(s, p)` where `.` matches one char and `*` means zero-or-more of the preceding char ([LeetCode 10](https://leetcode.com/problems/regular-expression-matching/)).
 
 The `*` operator creates a choice: at the current `(i, j)`, either consume zero `x` (advance `j` by 2) or consume one `x` (advance `i` by 1, keep `j`).
 
@@ -1127,7 +1127,7 @@ This pattern generalizes: any time you see two or more `dfs(...)` calls combined
 When the loop iterates over a **length** instead of an index or choice, the recursion is choosing where to put the next boundary.
 
 ```go
-// Insert 3 dots into s to form a valid IPv4. (LeetCode 93)
+// Insert 3 dots into s to form a valid IPv4. ([LeetCode 93](https://leetcode.com/problems/restore-ip-addresses/))
 var dfs func(i, parts int)
 dfs = func(i, parts int) {
     if parts == 4 {

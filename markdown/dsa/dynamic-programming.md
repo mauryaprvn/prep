@@ -63,7 +63,7 @@ Keep this picture in your head for the worked problem below — the "calculation
 
 ## Problem 1: Climbing Stairs
 
-> **Problem.** You are climbing a staircase with `n` steps. Each move you may climb **1 or 2** steps. How many **distinct ways** can you reach the top? (LeetCode 70.)
+> **Problem.** You are climbing a staircase with `n` steps. Each move you may climb **1 or 2** steps. How many **distinct ways** can you reach the top? ([LeetCode 70](https://leetcode.com/problems/climbing-stairs/).)
 
 This is the "hello world" of DP, and it is asked for real at Amazon, Google, and Adobe — usually as a warm-up before a harder grid or string DP. Master the pipeline here once and the rest of the note is variations.
 
@@ -236,9 +236,9 @@ Each of these is Climbing Stairs with **one** thing changed. The pipeline is ide
 
 | Change one dimension | Problem it becomes | New recurrence / tweak |
 | --- | --- | --- |
-| Different base case | **Fibonacci Number** (LC 509) | same `f(i)=f(i-1)+f(i-2)`, but `f(0)=0, f(1)=1` |
-| Sum → **min cost** | **Min Cost Climbing Stairs** (LC 746) | `dp[i] = cost[i] + min(dp[i-1], dp[i-2])` (optimization, so `min` not `+`) |
-| Allow 1, 2, or 3 steps | **N-th Tribonacci** (LC 1137) | `f(i) = f(i-1)+f(i-2)+f(i-3)` → keep **3** variables |
+| Different base case | **Fibonacci Number** ([LC 509](https://leetcode.com/problems/fibonacci-number/)) | same `f(i)=f(i-1)+f(i-2)`, but `f(0)=0, f(1)=1` |
+| Sum → **min cost** | **Min Cost Climbing Stairs** ([LC 746](https://leetcode.com/problems/min-cost-climbing-stairs/)) | `dp[i] = cost[i] + min(dp[i-1], dp[i-2])` (optimization, so `min` not `+`) |
+| Allow 1, 2, or 3 steps | **N-th Tribonacci** ([LC 1137](https://leetcode.com/problems/n-th-tribonacci-number/)) | `f(i) = f(i-1)+f(i-2)+f(i-3)` → keep **3** variables |
 | Allow up to **k** steps | **Frog Jump with K distances** | sum/min over `f(i-1..i-k)` → next note; window is no longer fixed at 2 |
 | Cost between stairs | **Frog Jump** (min energy) | `dp[i] = min(dp[i-1]+|h[i]-h[i-1]|, dp[i-2]+|h[i]-h[i-2]|)` |
 

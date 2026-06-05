@@ -22,7 +22,7 @@ This note continues [`dynamic-programming.md`](dynamic-programming.md), which es
 
 ## Problem 2: Frog Jump
 
-> **Problem.** `heights[i]` is the height of stair `i`. A frog starts on stair `0` and wants to reach stair `n-1`. From stair `i` it may jump to `i+1` or `i+2`, spending `|heights[i] - heights[j]|` energy. Return the **minimum total energy**. (Striver's classic; LeetCode 1137-style.)
+> **Problem.** `heights[i]` is the height of stair `i`. A frog starts on stair `0` and wants to reach stair `n-1`. From stair `i` it may jump to `i+1` or `i+2`, spending `|heights[i] - heights[j]|` energy. Return the **minimum total energy**. (Striver's classic; [LeetCode 1137](https://leetcode.com/problems/n-th-tribonacci-number/)-style.)
 
 **The only change from Climbing Stairs:** we are no longer *counting* paths, we are *optimizing* one. So the combine step becomes **`min`** instead of **`+`**, and each edge now carries a cost.
 
@@ -179,7 +179,7 @@ Space  O(n)
 
 ## Problem 4: House Robber (Maximum Sum of Non-Adjacent Elements)
 
-> **Problem.** Given house values `nums`, choose a subset with **maximum sum such that no two chosen houses are adjacent**. (LeetCode 198.)
+> **Problem.** Given house values `nums`, choose a subset with **maximum sum such that no two chosen houses are adjacent**. ([LeetCode 198](https://leetcode.com/problems/house-robber/).)
 
 **The change in framing:** instead of "how did I arrive at `i`", we ask "**do I take house `i` or not?**" — the **pick / skip** decision. This is the single most important pattern in DP, because every subsequence / knapsack problem is built on it.
 
@@ -261,7 +261,7 @@ func rob(nums []int) int {
 
 ## Problem 5: House Robber II (circular)
 
-> **Problem.** Same as House Robber, but the houses are arranged in a **circle**, so the first and last are adjacent. (LeetCode 213.)
+> **Problem.** Same as House Robber, but the houses are arranged in a **circle**, so the first and last are adjacent. ([LeetCode 213](https://leetcode.com/problems/house-robber-ii/).)
 
 **The change:** one new constraint — `nums[0]` and `nums[n-1]` can't both be taken. Rather than invent a new recurrence, **reduce it to the problem we already solved**: in any valid plan you either skip the first house or skip the last (you can't keep both). So run the linear robber twice and take the better.
 

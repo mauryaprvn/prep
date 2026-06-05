@@ -10,7 +10,7 @@ Continues the series ([hub](dynamic-programming.md) · [subsequences](dynamic-pr
 
 ## Problem 1: Longest Increasing Subsequence — O(n²)
 
-> **Problem.** Given `nums`, return the length of the longest strictly increasing subsequence. (LeetCode 300.)
+> **Problem.** Given `nums`, return the length of the longest strictly increasing subsequence. ([LeetCode 300](https://leetcode.com/problems/longest-increasing-subsequence/).)
 
 There are two ways to frame the state. The first connects to subsequence DP; the second is the one to memorize.
 
@@ -122,7 +122,7 @@ func lengthOfLIS(nums []int) int {
 
 ## Problem 3: Number of Longest Increasing Subsequences
 
-> **Problem.** Count how many distinct subsequences have the maximum increasing length. (LeetCode 673.)
+> **Problem.** Count how many distinct subsequences have the maximum increasing length. ([LeetCode 673](https://leetcode.com/problems/number-of-longest-increasing-subsequence/).)
 
 **The change:** carry a **count** alongside the length. When a longer chain is found, *restart* the count; when an equally-long chain is found, *accumulate* it.
 
@@ -169,7 +169,7 @@ Several famous problems are LIS after a **sort**, with the `nums[j] < nums[i]` t
 
 ![LIS variants are sort plus a predecessor rule](assets/dynamic-programming-lis/lis-variants.svg)
 
-**Largest Divisible Subset** (LeetCode 368) — sort, then chain by divisibility. This version also shows the **parent-pointer reconstruction** that prints any LIS-style answer:
+**Largest Divisible Subset** ([LeetCode 368](https://leetcode.com/problems/largest-divisible-subset/)) — sort, then chain by divisibility. This version also shows the **parent-pointer reconstruction** that prints any LIS-style answer:
 
 ```go
 func largestDivisibleSubset(nums []int) []int {
@@ -201,7 +201,7 @@ func largestDivisibleSubset(nums []int) []int {
 }
 ```
 
-**Longest String Chain** (LeetCode 1048) — sort by length; `w` extends a predecessor if deleting one character of `w` yields a known word:
+**Longest String Chain** ([LeetCode 1048](https://leetcode.com/problems/longest-string-chain/)) — sort by length; `w` extends a predecessor if deleting one character of `w` yields a known word:
 
 ```go
 func longestStrChain(words []string) int {
