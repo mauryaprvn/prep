@@ -12,13 +12,13 @@ Every variant in this note is **this same machine with one edited transition**:
 
 > Go 1.21+ has builtin `min`/`max`. Throughout, `holding` is `0` (OUT) or `1` (IN) so it can index a 2-wide array.
 
-> **Buy/Sell I (single transaction, LeetCode 121)** is the degenerate case and is *not* really DP: scan once, track the minimum price so far, and keep the best `price - minSoFar`. It's `O(n)`/`O(1)` greedy. The DP machine starts when *multiple* transactions are allowed.
+> **Buy/Sell I (single transaction, [LeetCode 121](https://leetcode.com/problems/best-time-to-buy-and-sell-stock/))** is the degenerate case and is *not* really DP: scan once, track the minimum price so far, and keep the best `price - minSoFar`. It's `O(n)`/`O(1)` greedy. The DP machine starts when *multiple* transactions are allowed.
 
 ---
 
 ## Problem 1: Buy and Sell II — infinite transactions
 
-> **Problem.** You may buy and sell as many times as you like (but hold at most one share at a time). Maximize profit. (LeetCode 122.)
+> **Problem.** You may buy and sell as many times as you like (but hold at most one share at a time). Maximize profit. ([LeetCode 122](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/).)
 
 1. **State.** `f(i, holding)` = max profit achievable from day `i` onward, given whether you currently hold a share.
 2. **Choices.** From **IN** you may *sell* (`+price`, go OUT) or *hold*. From **OUT** you may *buy* (`-price`, go IN) or *rest*.
@@ -122,7 +122,7 @@ func maxProfit(prices []int) int {
 
 ## Problem 2: At most k transactions (Buy and Sell III & IV)
 
-> **Problem.** Complete **at most `k`** transactions. (LeetCode 123 is `k = 2`; LeetCode 188 is general `k`.)
+> **Problem.** Complete **at most `k`** transactions. ([LeetCode 123](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iii/) is `k = 2`; [LeetCode 188](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iv/) is general `k`.)
 
 **The change:** the state gains a third dimension — `cap`, the number of transactions still allowed. Spend one when a round trip *completes*; we charge it on the **sell**.
 
@@ -157,7 +157,7 @@ func maxProfitK(k int, prices []int) int {
 
 ## Problem 3: With Cooldown
 
-> **Problem.** After you **sell**, you cannot **buy** the next day. (LeetCode 309.)
+> **Problem.** After you **sell**, you cannot **buy** the next day. ([LeetCode 309](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-cooldown/).)
 
 **The change:** one transition. A sell can no longer hand control to day `i+1` (you'd be allowed to buy there) — it must skip to **`i+2`**.
 
@@ -184,7 +184,7 @@ The only edit versus Problem 1 is `dp[i+1][0]` becoming `dp[i+2][0]` in the sell
 
 ## Problem 4: With Transaction Fee
 
-> **Problem.** Each completed transaction costs a flat `fee`. (LeetCode 714.)
+> **Problem.** Each completed transaction costs a flat `fee`. ([LeetCode 714](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-transaction-fee/).)
 
 **The change:** the *reward*, not the structure. Charge the fee on the sell (charging once per round trip).
 
@@ -235,4 +235,4 @@ VARIANTS    at most k  -> add cap dimension; sell does cap-1   O(n·k)
 
 - **LIS family** — Longest Increasing Subsequence (`O(n²)` DP and the `O(n log n)` patience-sorting sharpening), count of LIS, longest divisible subset, longest string chain.
 - **Partition DP / MCM** — choosing a split point `k` over an interval: Matrix Chain Multiplication, Burst Balloons, Min Cost to Cut a Stick.
-- **DP on squares** — Maximal Square, Count Square Submatrices.
+- **[DP on squares](dynamic-programming-squares.md)** — Maximal Square, Count Square Submatrices.

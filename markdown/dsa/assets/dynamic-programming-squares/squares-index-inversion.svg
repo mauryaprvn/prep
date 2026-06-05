@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="470" viewBox="0 0 900 470" role="img" aria-labelledby="t d">
+  <title id="t">Square-DP index inversion</title>
+  <desc id="d">Recursion expands from a corner cell toward the top row and left column where the base cases live, while tabulation fills row by row from the origin toward the bottom-right. Both row and column indices reverse direction, and the answer is the best cell seen while filling rather than a single corner.</desc>
+  <defs>
+    <marker id="mr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#ef4444"/>
+    </marker>
+    <marker id="mg2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .panel{font:600 14px system-ui,sans-serif;fill:#334155;text-anchor:middle}
+    .cell{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .org{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .red{stroke:#ef4444;stroke-width:2.5;stroke-dasharray:7 5;fill:none;marker-end:url(#mr)}
+    .grn{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#mg2)}
+    .cn{font:11px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .map{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .ar{font:13px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .tag{font:600 12px system-ui,sans-serif;fill:#b45309}
+    .bs{font:11px ui-monospace,Menlo,monospace;fill:#16a34a;text-anchor:middle}
+  </style>
+  <text class="h" x="24" y="30">Same grid, opposite direction — both i and j flip; base is the top row &amp; left column</text>
+
+  <!-- LEFT grid: recursion -->
+  <text class="panel" x="186" y="62">RECURSION (top-down)</text>
+  <g>
+    <rect class="org"  x="90"  y="80"  width="40" height="40" rx="5"/>
+    <rect class="org"  x="134" y="80"  width="40" height="40" rx="5"/>
+    <rect class="org"  x="178" y="80"  width="40" height="40" rx="5"/>
+    <rect class="org"  x="222" y="80"  width="40" height="40" rx="5"/>
+    <rect class="org"  x="90"  y="124" width="40" height="40" rx="5"/>
+    <rect class="cell" x="134" y="124" width="40" height="40" rx="5"/>
+    <rect class="cell" x="178" y="124" width="40" height="40" rx="5"/>
+    <rect class="cell" x="222" y="124" width="40" height="40" rx="5"/>
+    <rect class="org"  x="90"  y="168" width="40" height="40" rx="5"/>
+    <rect class="cell" x="134" y="168" width="40" height="40" rx="5"/>
+    <rect class="cell" x="178" y="168" width="40" height="40" rx="5"/>
+    <rect class="cell" x="222" y="168" width="40" height="40" rx="5"/>
+    <rect class="org"  x="90"  y="212" width="40" height="40" rx="5"/>
+    <rect class="cell" x="134" y="212" width="40" height="40" rx="5"/>
+    <rect class="cell" x="178" y="212" width="40" height="40" rx="5"/>
+    <rect class="cell" x="222" y="212" width="40" height="40" rx="5"/>
+  </g>
+  <text class="bs"  x="110" y="73">base: row 0 &amp; col 0</text>
+  <text class="cn"  x="242" y="237">(i,j)</text>
+  <path class="red" d="M236 226 L116 110"/>
+
+  <!-- RIGHT grid: tabulation -->
+  <text class="panel" x="600" y="62">TABULATION (bottom-up)</text>
+  <g>
+    <rect class="org"  x="504" y="80"  width="40" height="40" rx="5"/>
+    <rect class="org"  x="548" y="80"  width="40" height="40" rx="5"/>
+    <rect class="org"  x="592" y="80"  width="40" height="40" rx="5"/>
+    <rect class="org"  x="636" y="80"  width="40" height="40" rx="5"/>
+    <rect class="org"  x="504" y="124" width="40" height="40" rx="5"/>
+    <rect class="cell" x="548" y="124" width="40" height="40" rx="5"/>
+    <rect class="cell" x="592" y="124" width="40" height="40" rx="5"/>
+    <rect class="cell" x="636" y="124" width="40" height="40" rx="5"/>
+    <rect class="org"  x="504" y="168" width="40" height="40" rx="5"/>
+    <rect class="cell" x="548" y="168" width="40" height="40" rx="5"/>
+    <rect class="cell" x="592" y="168" width="40" height="40" rx="5"/>
+    <rect class="cell" x="636" y="168" width="40" height="40" rx="5"/>
+    <rect class="org"  x="504" y="212" width="40" height="40" rx="5"/>
+    <rect class="cell" x="548" y="212" width="40" height="40" rx="5"/>
+    <rect class="cell" x="592" y="212" width="40" height="40" rx="5"/>
+    <rect class="cell" x="636" y="212" width="40" height="40" rx="5"/>
+  </g>
+  <text class="bs"  x="524" y="73">base: row 0 &amp; col 0</text>
+  <text class="cn"  x="656" y="237">(m-1,n-1)</text>
+  <path class="grn" d="M530 110 L650 226"/>
+
+  <!-- MAPPING BOX -->
+  <rect x="80" y="296" width="740" height="150" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="panel" x="92" y="322" style="text-anchor:start">Translation checklist (square DP)</text>
+
+  <text class="map" x="100" y="350">f(i,j)</text>
+  <text class="ar"  x="392" y="350">&#8594;</text>
+  <text class="map" x="430" y="350">dp[i][j]</text>
+
+  <text class="map" x="100" y="378">base row 0 / col 0 = cell</text>
+  <text class="ar"  x="392" y="378">&#8594;</text>
+  <text class="map" x="430" y="378">dp[0][j]=dp[i][0]=matrix[i][j]</text>
+
+  <rect x="90" y="392" width="720" height="26" rx="5" fill="#fff7ed" stroke="#f97316" stroke-width="1.5"/>
+  <text class="map" x="100" y="410">i: m-1..0,  j: n-1..0</text>
+  <text class="ar"  x="392" y="410">&#8594;</text>
+  <text class="map" x="430" y="410">i: 0..m-1,  j: 0..n-1</text>
+  <text class="tag" x="650" y="410">&#8592; both flip</text>
+
+  <text class="map" x="100" y="438">answer = max f(i,j)</text>
+  <text class="ar"  x="392" y="438">&#8594;</text>
+  <text class="map" x="430" y="438">best seen while filling (not a corner)</text>
+</svg>

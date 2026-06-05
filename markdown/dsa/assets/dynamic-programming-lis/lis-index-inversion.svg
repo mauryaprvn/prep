@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="470" viewBox="0 0 900 470" role="img" aria-labelledby="t d">
+  <title id="t">LIS index inversion and the max-not-last gotcha</title>
+  <desc id="d">Recursion defines the longest chain ending at index i by looking back at every earlier index with a smaller value. Tabulation fills the dp array left to right because all dependencies sit to the left. The answer is the maximum over the whole array, not the last cell, because an increasing subsequence can end anywhere.</desc>
+  <defs>
+    <marker id="al" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <marker id="alr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#ef4444"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .panel{font:600 14px system-ui,sans-serif;fill:#334155}
+    .box{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5}
+    .base{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .cur{fill:#dbeafe;stroke:#2563eb;stroke-width:2}
+    .ans{fill:#fff7ed;stroke:#f97316;stroke-width:2.6}
+    .nt{font:14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .idx{font:11px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .arrow{stroke:#334155;stroke-width:2.5;marker-end:url(#al);fill:none}
+    .back{stroke:#ef4444;stroke-width:2;stroke-dasharray:6 4;marker-end:url(#alr);fill:none}
+    .dir{font:600 13px system-ui,sans-serif;fill:#b45309}
+    .map{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .ar{font:13px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .tag{font:600 12px system-ui,sans-serif;fill:#b45309}
+    .note{font:12px system-ui,sans-serif;fill:#475569}
+  </style>
+  <text class="h" x="24" y="28">Same recurrence, opposite direction — and the answer is the MAX cell, not the last</text>
+
+  <!-- LEFT: recursion -->
+  <text class="panel" x="120" y="58">RECURSION (top-down)</text>
+  <!-- back arrows from f(2) to smaller earlier values (clear band above the boxes) -->
+  <path class="back" d="M256 100 C232 76 188 76 168 98"/>
+  <path class="back" d="M260 100 C248 84 224 84 212 98"/>
+  <text class="note" x="90" y="124" style="text-anchor:end">nums</text>
+  <rect class="base" x="120" y="100" width="48" height="44" rx="6"/><text class="nt" x="144" y="122">1</text><text class="idx" x="144" y="160">0</text>
+  <rect class="box"  x="186" y="100" width="48" height="44" rx="6"/><text class="nt" x="210" y="122">3</text><text class="idx" x="210" y="160">1</text>
+  <rect class="cur"  x="252" y="100" width="48" height="44" rx="6"/><text class="nt" x="276" y="122">5</text><text class="idx" x="276" y="160">i=2</text>
+  <rect class="box"  x="318" y="100" width="48" height="44" rx="6"/><text class="nt" x="342" y="122">2</text><text class="idx" x="342" y="160">3</text>
+  <text class="note" x="120" y="186">f(i) = longest chain ending at i — look back at</text>
+  <text class="note" x="120" y="204">every j&lt;i with nums[j]&lt;nums[i]:  f(2)=1+max(f0,f1)=3</text>
+
+  <!-- RIGHT: tabulation -->
+  <text class="panel" x="470" y="62">TABULATION (bottom-up)</text>
+  <text class="note" x="470" y="84">dp filled left → right (all deps are to the left)</text>
+  <rect class="base" x="470" y="100" width="48" height="44" rx="6"/><text class="nt" x="494" y="122">1</text><text class="idx" x="494" y="160">dp[0]</text>
+  <rect class="box"  x="536" y="100" width="48" height="44" rx="6"/><text class="nt" x="560" y="122">2</text><text class="idx" x="560" y="160">dp[1]</text>
+  <rect class="ans"  x="602" y="100" width="48" height="44" rx="6"/><text class="nt" x="626" y="122">3</text><text class="idx" x="626" y="160">dp[2]</text>
+  <rect class="box"  x="668" y="100" width="48" height="44" rx="6"/><text class="nt" x="692" y="122">2</text><text class="idx" x="692" y="160">dp[3]</text>
+  <path class="arrow" d="M472 182 L716 182"/>
+  <text class="dir" x="470" y="204">fill  0 &#8594; n-1</text>
+  <text class="tag" x="600" y="204">&#8593; answer = 3 at dp[2], not dp[3]=2</text>
+
+  <!-- MAPPING BOX -->
+  <rect x="70" y="296" width="760" height="150" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="panel" x="92" y="322">Translation checklist (LIS — &#8220;ending at i&#8221;)</text>
+
+  <text class="map" x="92"  y="350">f(i) = chain ending at i</text>
+  <text class="ar"  x="392" y="350">&#8594;</text>
+  <text class="map" x="430" y="350">dp[i]</text>
+
+  <text class="map" x="92"  y="378">base: a lone element</text>
+  <text class="ar"  x="392" y="378">&#8594;</text>
+  <text class="map" x="430" y="378">dp[i] = 1</text>
+
+  <text class="map" x="92"  y="406">loop i : 0 … n-1, j : 0 … i-1</text>
+  <text class="ar"  x="392" y="406">&#8594;</text>
+  <text class="map" x="430" y="406">deps all to the LEFT &#8594; one forward pass</text>
+
+  <rect x="80" y="420" width="740" height="26" rx="5" fill="#fff7ed" stroke="#f97316" stroke-width="1.5"/>
+  <text class="map" x="92"  y="438">return max over all f(i)</text>
+  <text class="ar"  x="392" y="438">&#8594;</text>
+  <text class="map" x="430" y="438">return max(dp), NOT dp[n-1]</text>
+  <text class="tag" x="650" y="438">&#8592; LIS ends anywhere</text>
+</svg>

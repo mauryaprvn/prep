@@ -172,7 +172,7 @@ This can be squeezed to a **single array** — but only if you iterate `t` from 
 
 ## Problem 2: Partition Equal Subset Sum
 
-> **Problem.** Can `nums` be split into two subsets with **equal** sums? (LeetCode 416.)
+> **Problem.** Can `nums` be split into two subsets with **equal** sums? ([LeetCode 416](https://leetcode.com/problems/partition-equal-subset-sum/).)
 
 **Pure reduction.** Two equal halves means each half is `total/2`. If `total` is odd, it's impossible; otherwise it's exactly *"is there a subset summing to `total/2`?"* — the problem we just solved.
 
@@ -335,7 +335,7 @@ func knapsack(weight, value []int, W int) int {
 
 ## Problem 4: Coin Change (minimum coins)
 
-> **Problem.** Given coin denominations (infinite supply of each) and an `amount`, return the **fewest** coins that sum to `amount`, or `-1` if impossible. (LeetCode 322; **unbounded** knapsack.)
+> **Problem.** Given coin denominations (infinite supply of each) and an `amount`, return the **fewest** coins that sum to `amount`, or `-1` if impossible. ([LeetCode 322](https://leetcode.com/problems/coin-change/); **unbounded** knapsack.)
 
 **The change:** items are **reusable**. The only edit to the recurrence is that *take* stays on the **same item** `i` instead of moving to `i-1`:
 
@@ -443,7 +443,7 @@ The single line that flips 0/1 ↔ unbounded is the **loop direction** (and whet
 
 ## Problem 5: Coin Change 2 (count the ways)
 
-> **Problem.** Count the number of **distinct combinations** of coins that sum to `amount` (unlimited supply). (LeetCode 518.)
+> **Problem.** Count the number of **distinct combinations** of coins that sum to `amount` (unlimited supply). ([LeetCode 518](https://leetcode.com/problems/coin-change-ii/).)
 
 **The change:** combine by **sum** instead of `min` — count, don't minimize.
 
@@ -465,7 +465,7 @@ func change(amount int, coins []int) int {
 }
 ```
 
-> **The combinations-vs-permutations gotcha.** Keeping the **coin loop outermost** counts each *combination* once (`{1,2}` and `{2,1}` are the same). If you swapped the loops (amount outer, coins inner), you would count ordered *sequences* — a different problem (that ordering is exactly LeetCode 377, Combination Sum IV). Loop order encodes the meaning here.
+> **The combinations-vs-permutations gotcha.** Keeping the **coin loop outermost** counts each *combination* once (`{1,2}` and `{2,1}` are the same). If you swapped the loops (amount outer, coins inner), you would count ordered *sequences* — a different problem (that ordering is exactly [LeetCode 377](https://leetcode.com/problems/combination-sum-iv/), Combination Sum IV). Loop order encodes the meaning here.
 
 ---
 
