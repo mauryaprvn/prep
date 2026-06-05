@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="380" viewBox="0 0 760 380" role="img" aria-labelledby="t d">
+  <title id="t">Closed interval versus open interval</title>
+  <desc id="d">In a closed interval the endpoints i and j are real elements that belong to the range, so length counts the cells and the base case is a single cell. In an open interval the endpoints i and j are fixed walls that are never processed, you only work on what lies strictly between them, so length is the gap between the walls and the base case is two adjacent walls with nothing inside.</desc>
+  <style>
+    .h{font:600 16px system-ui,sans-serif;fill:#0f172a}
+    .sub{font:600 14px system-ui,sans-serif;fill:#334155}
+    .sub2{font:12px system-ui,sans-serif;fill:#64748b}
+    .cell{fill:#dcfce7;stroke:#22c55e;stroke-width:1.8}
+    .out{fill:#f1f5f9;stroke:#cbd5e1;stroke-width:1.4}
+    .work{fill:#fff7ed;stroke:#f97316;stroke-width:1.8}
+    .wall{fill:#475569;stroke:#334155;stroke-width:1.5}
+    .end{font:600 13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .note{font:13px system-ui,sans-serif;fill:#334155}
+    .mono{font:12px ui-monospace,Menlo,monospace;fill:#1e293b}
+    .key{font:12px ui-monospace,Menlo,monospace;fill:#b45309}
+  </style>
+  <text class="h" x="24" y="28">Two interval conventions — the loop bounds differ because the picture differs</text>
+
+  <!-- LEFT: closed interval -->
+  <text class="sub"  x="36" y="60">Closed interval  [i..j]</text>
+  <text class="sub2" x="36" y="78">MCM — i and j are real elements, part of the range</text>
+  <rect class="out"  x="36"  y="92" width="44" height="44" rx="6"/>
+  <rect class="cell" x="84"  y="92" width="44" height="44" rx="6"/>
+  <rect class="cell" x="132" y="92" width="44" height="44" rx="6"/>
+  <rect class="cell" x="180" y="92" width="44" height="44" rx="6"/>
+  <rect class="out"  x="228" y="92" width="44" height="44" rx="6"/>
+  <text class="end" x="106" y="154">i</text>
+  <text class="end" x="202" y="154">j</text>
+  <text class="mono" x="36" y="194">length = j − i + 1   (count of cells)</text>
+  <text class="mono" x="36" y="216">j = i + length − 1</text>
+  <text class="mono" x="36" y="238">split k ∈ [i, j−1]   (k can be i)</text>
+  <text class="mono" x="36" y="260">base: one cell  →  f(i,i) = 0</text>
+  <text class="mono" x="36" y="282">answer: dp[1][n−1]</text>
+
+  <!-- divider -->
+  <line x1="392" y1="50" x2="392" y2="312" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- RIGHT: open interval -->
+  <text class="sub"  x="412" y="60">Open interval  (i..j)</text>
+  <text class="sub2" x="412" y="78">Cut a Stick · Burst Balloons — i, j are fixed walls</text>
+  <rect class="wall" x="430" y="88" width="12" height="52" rx="3"/>
+  <rect class="work" x="454" y="92" width="40" height="44" rx="6"/>
+  <rect class="work" x="498" y="92" width="40" height="44" rx="6"/>
+  <rect class="work" x="542" y="92" width="40" height="44" rx="6"/>
+  <rect class="wall" x="594" y="88" width="12" height="52" rx="3"/>
+  <text class="end" x="436" y="158">i</text>
+  <text class="end" x="600" y="158">j</text>
+  <text class="mono" x="412" y="194">length = j − i        (gap between walls)</text>
+  <text class="mono" x="412" y="216">j = i + length</text>
+  <text class="mono" x="412" y="238">pick k ∈ (i, j)   (strictly inside)</text>
+  <text class="mono" x="412" y="260">base: adjacent walls  →  f(i,i+1) = 0</text>
+  <text class="mono" x="412" y="282">answer: dp[0][n−1]</text>
+
+  <text class="key" x="24" y="338">Both loop length from 2 upward — but “length 1” is one cell on the left, and an empty gap (adjacent walls) on the right.</text>
+</svg>

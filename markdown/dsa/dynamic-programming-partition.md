@@ -100,7 +100,7 @@ The translation is the same move as every other note: the memo **expands** a ran
 
 ![Interval-DP index inversion: recursion shrinks ranges, tabulation grows length](assets/dynamic-programming-partition/interval-index-inversion.svg)
 
-`f(i, j)` reads `f(i, k)` (same row, to the left) and `f(k+1, j)` (same column, below) — **both shorter intervals**. So the table fills diagonal by diagonal, in order of increasing length. This is the same translation rule as always ("fill so dependencies are ready"); for interval DP the clock is *length*.
+`f(i, j)` reads `f(i, k)` (same row, to the left) and `f(k+1, j)` (same column, below) — **both shorter intervals**. So the table must fill short intervals before long ones. Call the variable that orders a bottom-up fill the **clock**: it is whatever has to *increase* so that every cell's dependencies are already done by the time you reach it. In a linear DP the clock is the index `i` (fill `0 → n`); in interval DP the clock is the interval **length** (fill `1 → n`), because a cell never depends on a *longer* interval, only shorter ones. So the table fills diagonal by diagonal, in order of increasing length.
 
 ![Interval DP fills by increasing length](assets/dynamic-programming-partition/interval-fill-order.svg)
 
@@ -111,9 +111,10 @@ func mcm(p []int) int {
     for i := range dp {
         dp[i] = make([]int, n)
     }
-    for length := 2; length <= n-1; length++ { // length-1 intervals are the base (0)
+    // closed interval [i..j]: length = number of matrices = j-i+1; one matrix (length 1) is the base
+    for length := 2; length <= n-1; length++ {
         for i := 1; i+length-1 <= n-1; i++ {
-            j := i + length - 1
+            j := i + length - 1 // closed: i and j are real matrices, so the -1
             dp[i][j] = INF
             for k := i; k < j; k++ {
                 dp[i][j] = min(dp[i][j], dp[i][k]+dp[k+1][j]+p[i-1]*p[k]*p[j])
@@ -125,6 +126,17 @@ func mcm(p []int) int {
 ```
 
 `O(n³)` time, `O(n²)` space. Every interval partition problem below is this skeleton with a different join cost.
+
+### Two interval conventions — closed vs open (read this before Problems 2 and 3)
+
+The next two problems look like MCM but the loop bounds shift by one (`j = i + length` with no `−1`, and `k` starts at `i+1` instead of `i`). That is **not** a different algorithm — it is a different *picture* of what `i` and `j` are:
+
+![Closed interval versus open interval](assets/dynamic-programming-partition/closed-vs-open-interval.svg)
+
+- **Closed interval `[i..j]` (MCM).** `i` and `j` are **real elements** of the range. `length` counts the cells, `length = j − i + 1`, so `j = i + length − 1`. The split `k` can be `i` itself (`k ∈ [i, j−1]`). The base is a *single* element: `f(i,i) = 0`.
+- **Open interval `(i..j)` (Cut a Stick, Burst Balloons).** `i` and `j` are **fixed walls** that stay put — you only ever process what lies *strictly between* them. `length` is the **gap** between the walls, `length = j − i`, so `j = i + length` (no `−1`). The thing you pick is strictly inside: `k ∈ (i, j)`, i.e. `k` starts at `i+1`. The base is *adjacent* walls with nothing between them: `f(i, i+1) = 0`.
+
+So when you saw "length starts at 2" in both but the indexing felt off-by-one, this is why: **`length = 1` is a single cell on the closed side, but an empty gap (two touching walls) on the open side.** Same triangular fill, same "clock = length"; only the meaning of the endpoints changed. Pick the convention that makes the **join cost** easy to write — MCM wants the two halves to *be* matrices (closed), while Cut a Stick and Burst Balloons want `i` and `j` to be untouched boundaries whose values feed the cost (open).
 
 ---
 
@@ -149,11 +161,12 @@ func minCostCutStick(stickLen int, cuts []int) int {
     for i := range dp {
         dp[i] = make([]int, m)
     }
+    // open interval (i..j): length = gap j-i between fixed walls; adjacent walls (length 1) are the base
     for length := 2; length < m; length++ {
         for i := 0; i+length < m; i++ {
-            j := i + length
+            j := i + length // open: c[i], c[j] are walls, so no -1
             dp[i][j] = INF
-            for k := i + 1; k < j; k++ {
+            for k := i + 1; k < j; k++ { // k strictly inside (i, j)
                 dp[i][j] = min(dp[i][j], dp[i][k]+dp[k][j]+(c[j]-c[i]))
             }
         }
@@ -191,10 +204,11 @@ func maxCoins(nums []int) int {
     for i := range dp {
         dp[i] = make([]int, n)
     }
-    for length := 2; length < n; length++ { // distance between the two boundaries
+    // open interval (i..j): length = gap j-i between the fixed boundary balloons
+    for length := 2; length < n; length++ {
         for i := 0; i+length < n; i++ {
-            j := i + length
-            for k := i + 1; k < j; k++ { // k = last balloon to burst in (i, j)
+            j := i + length // open: a[i], a[j] are walls, so no -1
+            for k := i + 1; k < j; k++ { // k = last balloon to burst, strictly inside (i, j)
                 dp[i][j] = max(dp[i][j], dp[i][k]+dp[k][j]+a[i]*a[k]*a[j])
             }
         }
@@ -270,11 +284,15 @@ Both are the *front* shape: **`f(i)` = best over the choice of where the last ch
 CORE       pick a split k that makes the two sides independent
 
 INTERVAL   f(i,j) = best over k of  f(i,k) + f(k+1,j) + joinCost
-  state    2-D, triangular ; base f(i,i)=0
+  state    2-D, triangular
   fill     by increasing LENGTH (deps are shorter intervals) ; O(n^3)
-  MCM      joinCost = p[i-1]*p[k]*p[j]
-  cut stick pad cuts with 0,L ; joinCost = c[j]-c[i] ; split f(i,k)+f(k,j)
-  balloons reason about the LAST to burst -> + a[i]*a[k]*a[j] (open interval)
+  CLOSED   [i..j], i,j are real cells ; length=j-i+1, j=i+length-1
+           k in [i, j-1] ; base f(i,i)=0 ; answer dp[1][n-1]    (MCM)
+  OPEN     (i..j), i,j are fixed walls ; length=j-i, j=i+length
+           k in (i, j) i.e. i+1.. ; base f(i,i+1)=0 ; answer dp[0][n-1]
+  MCM      closed ; joinCost = p[i-1]*p[k]*p[j]
+  cut stick open ; pad cuts with 0,L ; joinCost = c[j]-c[i] ; split f(i,k)+f(k,j)
+  balloons open ; reason about the LAST to burst -> + a[i]*a[k]*a[j]
 
 FRONT      f(i) = best over last-chunk start k  ;  1-D, fill left->right
   pal II   precompute palindrome table (interval DP), then min cuts

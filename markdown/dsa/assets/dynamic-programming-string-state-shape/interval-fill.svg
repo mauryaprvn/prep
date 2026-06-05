@@ -20,7 +20,7 @@
   </style>
   <rect width="960" height="430" fill="#ffffff"/>
   <text class="h" x="32" y="40">Interval DP: fill short substrings before long substrings</text>
-  <text class="sub" x="32" y="66">A range [l..r] depends on shorter ranges, so length is the bottom-up clock.</text>
+  <text class="sub" x="32" y="66">A range [l..r] depends on shorter ranges, so fill in order of increasing length.</text>
 
   <g transform="translate(94 124)">
     <rect class="seed" x="0" y="0" width="48" height="40" rx="5"/><text class="lab" x="24" y="26">0,0</text>

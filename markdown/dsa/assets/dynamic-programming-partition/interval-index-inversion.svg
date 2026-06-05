@@ -83,7 +83,7 @@
   <text class="map" x="92"  y="410">recursion: split k, range shrinks</text>
   <text class="ar"  x="392" y="410">&#8594;</text>
   <text class="map" x="430" y="410">loop length : 2 … n-1  (grows)</text>
-  <text class="tag" x="662" y="410">&#8592; clock is LENGTH</text>
+  <text class="tag" x="650" y="410">&#8592; order by LENGTH</text>
 
   <text class="map" x="92"  y="438">return f(1,n-1)</text>
   <text class="ar"  x="392" y="438">&#8594;</text>
