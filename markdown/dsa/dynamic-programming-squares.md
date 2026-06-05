@@ -113,6 +113,8 @@ func maximalSquareMemo(matrix [][]byte) int {
 
 `dp[i][j]` reads `dp[i-1][j]`, `dp[i][j-1]`, `dp[i-1][j-1]` — all **above or to the left**, so a plain row-major scan has every dependency ready. The index inversion is the usual one: recursion expands corners *down* to the edges, tabulation fills *up* from the top row and left column. The first row and column are their own base case (a square there can only be `1×1`).
 
+![Square recursion expands toward the edges; the table fills toward the corner](assets/dynamic-programming-squares/recursion-to-table.svg)
+
 ![Same dp table, two readouts](assets/dynamic-programming-squares/count-vs-max.svg)
 
 ```go

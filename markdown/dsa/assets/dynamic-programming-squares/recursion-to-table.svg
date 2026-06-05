@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="360" viewBox="0 0 760 360" role="img" aria-labelledby="t d">
+  <title id="t">Square recursion expands toward the edges; the table fills toward the corner</title>
+  <desc id="d">The recursion for a corner cell pulls from its up, left, and diagonal neighbours, expanding toward the top row and left column where the base cases live. Tabulation reverses it: a plain row-major scan from the top-left fills each cell after its three neighbours are already done, so no memo is needed.</desc>
+  <defs>
+    <marker id="afs" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#7c3aed"/></marker>
+    <marker id="ng" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L8,3 z" fill="#60a5fa"/></marker>
+  </defs>
+  <style>
+    .h{font:600 16px system-ui,sans-serif;fill:#0f172a}
+    .sh{font:600 13px system-ui,sans-serif;fill:#334155}
+    .cell{fill:#fff;stroke:#cbd5e1;stroke-width:1.4}
+    .base{fill:#dcfce7;stroke:#22c55e;stroke-width:1.8}
+    .tgt{fill:#fff7ed;stroke:#f97316;stroke-width:2.4}
+    .dep{fill:#dbeafe;stroke:#60a5fa;stroke-width:1.8}
+    .ct{font:11px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .dep3{stroke:#60a5fa;stroke-width:2;fill:none;marker-end:url(#ng)}
+    .swp{stroke:#7c3aed;stroke-width:2.4;fill:none;marker-end:url(#afs)}
+    .cap{font:12px ui-monospace,Menlo,monospace;fill:#7c3aed}
+    .dir{font:600 12px system-ui,sans-serif;fill:#b45309}
+    .note{font:12px system-ui,sans-serif;fill:#334155}
+  </style>
+  <text class="h" x="24" y="28">A cell reads only up / left / diagonal — so a row-major scan needs no memo</text>
+
+  <!-- LEFT panel: recursion pulls toward edges -->
+  <text class="sh" x="40" y="60">recursion: corner pulls from 3 neighbours</text>
+  <text class="dir" x="40" y="78">expands toward base edges ◤</text>
+
+  <!-- 4x4 grid -->
+  <!-- base top row + left col green -->
+  <g>
+    <!-- row0 -->
+    <rect class="base" x="60" y="90" width="44" height="44" rx="5"/>
+    <rect class="base" x="104" y="90" width="44" height="44" rx="5"/>
+    <rect class="base" x="148" y="90" width="44" height="44" rx="5"/>
+    <rect class="base" x="192" y="90" width="44" height="44" rx="5"/>
+    <!-- col0 -->
+    <rect class="base" x="60" y="134" width="44" height="44" rx="5"/>
+    <rect class="base" x="60" y="178" width="44" height="44" rx="5"/>
+    <!-- interior -->
+    <rect class="dep"  x="104" y="134" width="44" height="44" rx="5"/>
+    <rect class="cell" x="148" y="134" width="44" height="44" rx="5"/>
+    <rect class="cell" x="192" y="134" width="44" height="44" rx="5"/>
+    <rect class="dep"  x="104" y="178" width="44" height="44" rx="5"/>
+    <rect class="dep"  x="148" y="178" width="44" height="44" rx="5"/>
+    <rect class="tgt"  x="192" y="178" width="44" height="44" rx="5"/>
+  </g>
+  <!-- three dependency arrows into target (192,178) -->
+  <path class="dep3" d="M214 174 L214 138"/>           <!-- up -->
+  <path class="dep3" d="M188 200 L152 200"/>           <!-- left -->
+  <path class="dep3" d="M188 196 L152 160"/>           <!-- diag -->
+  <text class="cap" x="214" y="242">up · left · diag</text>
+  <text class="cap" x="120" y="262" style="fill:#16a34a">green = base: top row &amp; left col (only 1×1 fits)</text>
+
+  <!-- translation arrow -->
+  <path class="swp" d="M280 160 Q330 130 384 130"/>
+  <text class="cap" x="292" y="116">drop the</text>
+  <text class="cap" x="292" y="131">memo</text>
+
+  <!-- RIGHT panel: row-major fill -->
+  <text class="sh" x="430" y="60">tabulation: row-major scan</text>
+  <text class="dir" x="430" y="78" style="fill:#16a34a">fills toward the corner ▼▶</text>
+
+  <g>
+    <!-- 4x4 grid right -->
+    <rect class="base" x="470" y="90" width="44" height="44" rx="5"/>
+    <rect class="base" x="514" y="90" width="44" height="44" rx="5"/>
+    <rect class="base" x="558" y="90" width="44" height="44" rx="5"/>
+    <rect class="base" x="602" y="90" width="44" height="44" rx="5"/>
+    <rect class="base" x="470" y="134" width="44" height="44" rx="5"/>
+    <rect class="base" x="470" y="178" width="44" height="44" rx="5"/>
+    <rect class="cell" x="514" y="134" width="44" height="44" rx="5"/>
+    <rect class="cell" x="558" y="134" width="44" height="44" rx="5"/>
+    <rect class="cell" x="602" y="134" width="44" height="44" rx="5"/>
+    <rect class="cell" x="514" y="178" width="44" height="44" rx="5"/>
+    <rect class="cell" x="558" y="178" width="44" height="44" rx="5"/>
+    <rect class="cell" x="602" y="178" width="44" height="44" rx="5"/>
+  </g>
+  <!-- boustrophedon-ish row sweep arrows -->
+  <path class="swp" d="M478 156 L640 156"/>
+  <path class="swp" d="M478 200 L640 200"/>
+  <text class="cap" x="660" y="160">row i</text>
+  <text class="cap" x="660" y="204">row i+1</text>
+
+  <text class="note" x="40" y="318">Each cell's 3 deps were filled on a previous row, or earlier in this row — so they are always</text>
+  <text class="note" x="40" y="338">ready, and a single double loop replaces the recursion (no recursion stack, no memo table).</text>
+</svg>

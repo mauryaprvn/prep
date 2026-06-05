@@ -19,7 +19,16 @@ There are two state shapes, and recognising which you need is most of the battle
 
 > **Problem.** Matrices `A₁…A_{n-1}`, where `Aᵢ` has dimensions `p[i-1] × p[i]`. Matrix multiplication is associative, so the *result* is fixed but the *cost* depends on the parenthesization. Find the minimum number of scalar multiplications.
 
-This is the archetypal interval partition. The split `k` is the **outermost multiplication**: compute `A_i…A_k` (a `p[i-1] × p[k]` matrix) and `A_{k+1}…A_j` (a `p[k] × p[j]` matrix), then multiply those two — which costs `p[i-1] · p[k] · p[j]`.
+This is the archetypal interval partition. The split `k` is the **outermost multiplication**: first reduce `A_i…A_k` to a single matrix and `A_{k+1}…A_j` to a single matrix, then multiply those two results together.
+
+**Where does the join cost `p[i-1] · p[k] · p[j]` come from?** Two facts, and neither is arbitrary:
+
+![Telescoping dimensions and the cost of one multiplication](assets/dynamic-programming-partition/matrix-mult-cost.svg)
+
+1. **The two halves have predictable shapes — the inner dimensions telescope.** `A_t` is `p[t-1] × p[t]`, so a chain `A_i…A_k` is `(p[i-1]×p[i])(p[i]×p[i+1])…(p[k-1]×p[k])`. Every *touching* inner dimension cancels (the `p[i]`, …, `p[k-1]`), leaving only the two outer dimensions: `A_i…A_k` collapses to a `p[i-1] × p[k]` matrix, and likewise `A_{k+1}…A_j` to a `p[k] × p[j]` matrix. The shared `p[k]` is exactly the boundary the split created.
+2. **Multiplying an `(a × b)` matrix by a `(b × c)` matrix costs `a · b · c` scalar multiplications.** The product is `a × c`, so it has `a · c` entries, and *each* entry is the dot product of one length-`b` row with one length-`b` column — `b` multiplies apiece. Total = `a · c · b`. Substituting `a = p[i-1]`, `b = p[k]`, `c = p[j]` gives `p[i-1] · p[k] · p[j]`.
+
+So `f(i,k)` and `f(k+1,j)` pay for collapsing each half optimally, and the `+ p[i-1]·p[k]·p[j]` pays *once* for the final multiply that joins them. The two outer dimensions `p[i-1]`, `p[j]` are fixed by the range; only the shared `p[k]` depends on where you split — which is precisely why different `k` give different costs and the `min` has something to choose between.
 
 ![Interval split at k](assets/dynamic-programming-partition/interval-split.svg)
 
@@ -86,6 +95,10 @@ func mcm(p []int) int {
 ```
 
 ### Step 3 — Tabulation (translate the memo — fill by length)
+
+The translation is the same move as every other note: the memo **expands** a range downward into shorter sub-ranges, so the table **builds up** from the shortest ranges first. For a linear DP that flip was "loop `0→n` instead of recursing `n→0`"; for interval DP the loop variable is the interval **length**.
+
+![Interval recursion expands down; the table fills shortest-first](assets/dynamic-programming-partition/interval-recursion-to-table.svg)
 
 `f(i, j)` reads `f(i, k)` (same row, to the left) and `f(k+1, j)` (same column, below) — **both shorter intervals**. So the table fills diagonal by diagonal, in order of increasing length. This is the same translation rule as always ("fill so dependencies are ready"); for interval DP the clock is *length*.
 
