@@ -75,6 +75,10 @@ func lengthOfLIS(nums []int) int {
 
 > **The subtle point:** the answer is `max(dp[i])`, **not** `dp[n-1]` — the LIS may end at any index, exactly like the substring-reset DP in the strings note. Returning the last cell is a classic bug here.
 
+The recursion→tabulation translation is the usual checklist, with that gotcha baked into the last line — `f(i)` depends only on earlier indices, so one left-to-right pass fills the table, but the answer is the **max over the whole array**:
+
+![LIS index inversion: fill left to right, but the answer is the max cell, not the last](assets/dynamic-programming-lis/lis-index-inversion.svg)
+
 `O(n²)` time, `O(n)` space. To **reconstruct** the actual subsequence, store a `parent[i]` pointer (shown in the variants below — the same trick prints any LIS).
 
 ---

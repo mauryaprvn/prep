@@ -74,7 +74,7 @@
 
   <!-- MAPPING BOX -->
   <rect x="80" y="296" width="740" height="150" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-  <text class="panel" x="200" y="322" text-anchor="start">Translation checklist (square DP)</text>
+  <text class="panel" x="92" y="322" style="text-anchor:start">Translation checklist (square DP)</text>
 
   <text class="map" x="100" y="350">f(i,j)</text>
   <text class="ar"  x="392" y="350">&#8594;</text>

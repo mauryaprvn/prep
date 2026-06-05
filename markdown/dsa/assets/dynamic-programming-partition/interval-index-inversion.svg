@@ -21,70 +21,71 @@
     .map{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
     .ar{font:13px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
     .tag{font:600 12px system-ui,sans-serif;fill:#b45309}
-    .dl{font:11px ui-monospace,Menlo,monospace;fill:#16a34a;text-anchor:middle}
+    .dir{font:600 13px system-ui,sans-serif;fill:#b45309}
   </style>
-  <text class="h" x="24" y="30">Same diagonal, opposite direction — but the loop variable is the interval LENGTH</text>
+  <text class="h" x="24" y="28">Same diagonal, opposite direction — the loop variable is the interval LENGTH</text>
 
   <!-- LEFT grid: recursion (upper-triangular: i rows, j cols, i<=j) -->
-  <text class="panel" x="186" y="62">RECURSION (top-down)</text>
-  <!-- row i=1: j=1..4 ; i=2: j=2..4 ; i=3: j=3..4 ; i=4: j=4 -->
+  <text class="panel" x="206" y="62">RECURSION (top-down)</text>
   <g>
-    <rect class="org"  x="90"  y="80"  width="40" height="40" rx="5"/>
-    <rect class="cell" x="134" y="80"  width="40" height="40" rx="5"/>
-    <rect class="cell" x="178" y="80"  width="40" height="40" rx="5"/>
-    <rect class="tgt"  x="222" y="80"  width="40" height="40" rx="5"/>
-    <rect class="org"  x="134" y="124" width="40" height="40" rx="5"/>
-    <rect class="cell" x="178" y="124" width="40" height="40" rx="5"/>
-    <rect class="cell" x="222" y="124" width="40" height="40" rx="5"/>
-    <rect class="org"  x="178" y="168" width="40" height="40" rx="5"/>
-    <rect class="cell" x="222" y="168" width="40" height="40" rx="5"/>
-    <rect class="org"  x="222" y="212" width="40" height="40" rx="5"/>
+    <rect class="org"  x="160" y="80"  width="40" height="40" rx="5"/>
+    <rect class="cell" x="204" y="80"  width="40" height="40" rx="5"/>
+    <rect class="cell" x="248" y="80"  width="40" height="40" rx="5"/>
+    <rect class="tgt"  x="292" y="80"  width="40" height="40" rx="5"/>
+    <rect class="org"  x="204" y="124" width="40" height="40" rx="5"/>
+    <rect class="cell" x="248" y="124" width="40" height="40" rx="5"/>
+    <rect class="cell" x="292" y="124" width="40" height="40" rx="5"/>
+    <rect class="org"  x="248" y="168" width="40" height="40" rx="5"/>
+    <rect class="cell" x="292" y="168" width="40" height="40" rx="5"/>
+    <rect class="org"  x="292" y="212" width="40" height="40" rx="5"/>
   </g>
-  <text class="cn" x="242" y="105">(i,j)</text>
-  <text class="dl" x="110" y="105">len 1</text>
-  <text class="dl" x="242" y="237">len 1</text>
-  <!-- recursion arrow: full range pulls toward the diagonal (shorter ranges) -->
-  <path class="red" d="M236 122 L150 196"/>
+  <text class="cn" x="312" y="105">(i,j)</text>
+  <text class="cn" x="180" y="105" style="fill:#16a34a">len 1</text>
+  <!-- recursion arrow: full range pulls toward the len-1 diagonal; sits in the empty lower-left triangle -->
+  <path class="red" d="M300 132 L176 214"/>
+  <text class="dir" x="120" y="238">full range</text>
+  <text class="dir" x="120" y="256">→ len 1</text>
 
   <!-- RIGHT grid: tabulation -->
   <text class="panel" x="600" y="62">TABULATION (bottom-up)</text>
   <g>
-    <rect class="org"  x="504" y="80"  width="40" height="40" rx="5"/>
-    <rect class="cell" x="548" y="80"  width="40" height="40" rx="5"/>
-    <rect class="cell" x="592" y="80"  width="40" height="40" rx="5"/>
-    <rect class="tgt"  x="636" y="80"  width="40" height="40" rx="5"/>
-    <rect class="org"  x="548" y="124" width="40" height="40" rx="5"/>
-    <rect class="cell" x="592" y="124" width="40" height="40" rx="5"/>
-    <rect class="cell" x="636" y="124" width="40" height="40" rx="5"/>
-    <rect class="org"  x="592" y="168" width="40" height="40" rx="5"/>
-    <rect class="cell" x="636" y="168" width="40" height="40" rx="5"/>
-    <rect class="org"  x="636" y="212" width="40" height="40" rx="5"/>
+    <rect class="org"  x="554" y="80"  width="40" height="40" rx="5"/>
+    <rect class="cell" x="598" y="80"  width="40" height="40" rx="5"/>
+    <rect class="cell" x="642" y="80"  width="40" height="40" rx="5"/>
+    <rect class="tgt"  x="686" y="80"  width="40" height="40" rx="5"/>
+    <rect class="org"  x="598" y="124" width="40" height="40" rx="5"/>
+    <rect class="cell" x="642" y="124" width="40" height="40" rx="5"/>
+    <rect class="cell" x="686" y="124" width="40" height="40" rx="5"/>
+    <rect class="org"  x="642" y="168" width="40" height="40" rx="5"/>
+    <rect class="cell" x="686" y="168" width="40" height="40" rx="5"/>
+    <rect class="org"  x="686" y="212" width="40" height="40" rx="5"/>
   </g>
-  <text class="cn" x="656" y="105">(1,n-1)</text>
-  <text class="dl" x="524" y="105">len 1</text>
-  <!-- tabulation arrow: from diagonal outward to the full range -->
-  <path class="grn" d="M566 192 L650 122"/>
-  <text class="dl" x="590" y="280" style="fill:#16a34a">fill order: length 1 → 2 → 3 → 4</text>
+  <text class="cn" x="706" y="105">(1,n-1)</text>
+  <text class="cn" x="574" y="105" style="fill:#16a34a">len 1</text>
+  <!-- tabulation arrow: from the len-1 diagonal outward to the full range -->
+  <path class="grn" d="M576 214 L700 132"/>
+  <text class="dir" x="744" y="238" style="fill:#16a34a">len 1</text>
+  <text class="dir" x="744" y="256" style="fill:#16a34a">→ full</text>
 
   <!-- MAPPING BOX -->
-  <rect x="80" y="296" width="740" height="150" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-  <text class="panel" x="200" y="322" text-anchor="start">Translation checklist (interval DP)</text>
+  <rect x="70" y="296" width="760" height="150" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="panel" x="92" y="322" style="text-anchor:start">Translation checklist (interval DP)</text>
 
-  <text class="map" x="100" y="350">f(i,j)</text>
+  <text class="map" x="92"  y="350">f(i,j)</text>
   <text class="ar"  x="392" y="350">&#8594;</text>
   <text class="map" x="430" y="350">dp[i][j]</text>
 
-  <text class="map" x="100" y="378">base f(i,i)=0</text>
+  <text class="map" x="92"  y="378">base f(i,i)=0</text>
   <text class="ar"  x="392" y="378">&#8594;</text>
   <text class="map" x="430" y="378">dp[i][i]=0  (the diagonal)</text>
 
-  <rect x="90" y="392" width="720" height="26" rx="5" fill="#fff7ed" stroke="#f97316" stroke-width="1.5"/>
-  <text class="map" x="100" y="410">recursion splits at k → ranges shrink</text>
+  <rect x="80" y="392" width="740" height="26" rx="5" fill="#fff7ed" stroke="#f97316" stroke-width="1.5"/>
+  <text class="map" x="92"  y="410">recursion: split k, range shrinks</text>
   <text class="ar"  x="392" y="410">&#8594;</text>
-  <text class="map" x="430" y="410">for length = 2 .. n-1 (short → long)</text>
-  <text class="tag" x="660" y="410">&#8592; the clock is LENGTH</text>
+  <text class="map" x="430" y="410">loop length : 2 … n-1  (grows)</text>
+  <text class="tag" x="662" y="410">&#8592; clock is LENGTH</text>
 
-  <text class="map" x="100" y="438">return f(1,n-1)</text>
+  <text class="map" x="92"  y="438">return f(1,n-1)</text>
   <text class="ar"  x="392" y="438">&#8594;</text>
-  <text class="map" x="430" y="438">return dp[1][n-1]  (top-right corner)</text>
+  <text class="map" x="430" y="438">return dp[1][n-1]  (top-right)</text>
 </svg>
