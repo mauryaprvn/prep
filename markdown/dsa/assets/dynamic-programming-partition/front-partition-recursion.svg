@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="470" viewBox="0 0 900 470" role="img" aria-labelledby="t d">
+  <title id="t">Front partition recursion and its translation checklist</title>
+  <desc id="d">Front partition keeps a one dimensional state f of i for the prefix from 0 to i. The recursion peels the last chunk off the prefix and recurses only on the remaining shorter prefix, so there is a single recursive child plus a concrete last chunk whose value is computed directly. Tabulation fills the dp array left to right because every dependency lies to the left.</desc>
+  <defs>
+    <marker id="afp" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <marker id="afpr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 16px system-ui,sans-serif;fill:#0f172a}
+    .panel{font:600 14px system-ui,sans-serif;fill:#334155}
+    .box{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5}
+    .base{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .pre{fill:#dcfce7;stroke:#22c55e;stroke-width:1.8}
+    .chunk{fill:#ede9fe;stroke:#8b5cf6;stroke-width:2}
+    .nt{font:13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .idx{font:11px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .arrow{stroke:#334155;stroke-width:2.5;marker-end:url(#afp);fill:none}
+    .back{stroke:#7c3aed;stroke-width:2;stroke-dasharray:6 4;marker-end:url(#afpr);fill:none}
+    .dir{font:600 13px system-ui,sans-serif;fill:#b45309}
+    .map{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .ar{font:13px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .tag{font:600 12px system-ui,sans-serif;fill:#b45309}
+    .note{font:12px system-ui,sans-serif;fill:#475569}
+    .wall{stroke:#0f172a;stroke-width:2}
+  </style>
+  <text class="h" x="24" y="28">One recursive child: peel the last chunk, recurse on the prefix — a 1-D state</text>
+
+  <!-- LEFT: recursion -->
+  <text class="panel" x="70" y="60">RECURSION (top-down)</text>
+  <!-- prefix cells 0..5, i=6 boundary -->
+  <!-- back arcs: f(6) tries each last-chunk start k (chosen k=3 solid, others faint) -->
+  <path class="back" d="M338 96 C300 60 214 60 178 94" opacity="1"/>
+  <path class="back" d="M338 98 C320 74 256 74 224 96" opacity=".3"/>
+  <path class="back" d="M338 98 C328 80 300 80 270 96" opacity=".3"/>
+  <rect class="pre"   x="70"  y="98" width="44" height="40" rx="5"/><text class="nt" x="92"  y="118">a</text><text class="idx" x="92"  y="152">0</text>
+  <rect class="pre"   x="114" y="98" width="44" height="40" rx="5"/><text class="nt" x="136" y="118">b</text><text class="idx" x="136" y="152">1</text>
+  <rect class="pre"   x="158" y="98" width="44" height="40" rx="5"/><text class="nt" x="180" y="118">c</text><text class="idx" x="180" y="152">2</text>
+  <rect class="chunk" x="202" y="98" width="44" height="40" rx="5"/><text class="nt" x="224" y="118">d</text><text class="idx" x="224" y="152">3</text>
+  <rect class="chunk" x="246" y="98" width="44" height="40" rx="5"/><text class="nt" x="268" y="118">e</text><text class="idx" x="268" y="152">4</text>
+  <rect class="chunk" x="290" y="98" width="44" height="40" rx="5"/><text class="nt" x="312" y="118">f</text><text class="idx" x="312" y="152">5</text>
+  <line class="wall" x1="336" y1="94" x2="336" y2="142"/><text class="idx" x="342" y="152" style="fill:#0f172a">i=6</text>
+  <text class="note" x="70"  y="180" style="fill:#15803d">prefix [0..3) = f(3)  (recurse — green)</text>
+  <text class="note" x="70"  y="200" style="fill:#6d28d9">last chunk [3..6) = concrete (purple): just score it</text>
+  <text class="map"  x="70"  y="232">f(6) = best over k of  f(k) + value([k..6))</text>
+  <text class="note" x="70"  y="254">dashed arcs = the other candidate starts k that f(6) also tries</text>
+
+  <!-- RIGHT: tabulation -->
+  <text class="panel" x="500" y="60">TABULATION (bottom-up)</text>
+  <!-- dp[6] reads earlier dp[k] -->
+  <path class="back" d="M772 96 C720 64 644 64 624 94"/>
+  <rect class="base" x="480" y="98" width="42" height="40" rx="5"/><text class="nt" x="501" y="118">0</text><text class="idx" x="501" y="152">dp0</text>
+  <rect class="box"  x="522" y="98" width="42" height="40" rx="5"/><text class="idx" x="543" y="152">dp1</text>
+  <rect class="box"  x="564" y="98" width="42" height="40" rx="5"/><text class="idx" x="585" y="152">dp2</text>
+  <rect class="box"  x="606" y="98" width="42" height="40" rx="5"/><text class="idx" x="627" y="152">dp3</text>
+  <rect class="box"  x="648" y="98" width="42" height="40" rx="5"/><text class="idx" x="669" y="152">dp4</text>
+  <rect class="box"  x="690" y="98" width="42" height="40" rx="5"/><text class="idx" x="711" y="152">dp5</text>
+  <rect class="chunk" x="732" y="98" width="42" height="40" rx="5"/><text class="nt" x="753" y="118">?</text><text class="idx" x="753" y="152">dp6</text>
+  <path class="arrow" d="M482 178 L774 178"/>
+  <text class="dir" x="480" y="200">fill  0 &#8594; n</text>
+  <text class="note" x="560" y="200" style="fill:#6d28d9">dp[i] scans dp[k], k&lt;i — all to the LEFT</text>
+
+  <!-- MAPPING BOX -->
+  <rect x="70" y="296" width="760" height="150" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="panel" x="92" y="322" style="text-anchor:start">Translation checklist (front partition)</text>
+
+  <text class="map" x="92"  y="350">f(i) = best for prefix [0..i)</text>
+  <text class="ar"  x="392" y="350">&#8594;</text>
+  <text class="map" x="430" y="350">dp[i]</text>
+
+  <text class="map" x="92"  y="378">base: empty prefix f(0)=0</text>
+  <text class="ar"  x="392" y="378">&#8594;</text>
+  <text class="map" x="430" y="378">dp[0] = 0</text>
+
+  <rect x="80" y="392" width="740" height="26" rx="5" fill="#fff7ed" stroke="#f97316" stroke-width="1.5"/>
+  <text class="map" x="92"  y="410">recursion peels last chunk, recurses on f(k)</text>
+  <text class="ar"  x="392" y="410">&#8594;</text>
+  <text class="map" x="430" y="410">loop i : 1 … n  (forward)</text>
+  <text class="tag" x="630" y="410">&#8592; deps to the LEFT</text>
+
+  <text class="map" x="92"  y="438">return f(n)</text>
+  <text class="ar"  x="392" y="438">&#8594;</text>
+  <text class="map" x="430" y="438">return dp[n]</text>
+</svg>

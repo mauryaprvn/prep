@@ -223,9 +223,33 @@ func maxCoins(nums []int) int {
 
 ## Problem 4: Front partition (Palindrome Partitioning II, Max-Sum Partition)
 
-Not every "partition" problem is an interval. When you only ever split off the **last chunk** of a prefix, the state collapses to 1-D — `f(i)` for the prefix `[0..i]`.
+**How it differs from Problems 1–3.** The interval problems split a *floating* range `[i..j]` at an interior `k` into **two** subproblems that *both* recurse — so the state needs two indices, and the table is 2-D, triangular, filled by length. A front partition changes exactly one thing: the running answer always covers a **prefix** `[0..i)` of the input, and the only decision is **where the last chunk begins**. Peel that chunk off and what remains is *another prefix* `[0..k)` — a single subproblem named by one index. So there is exactly **one** recursive child, `f(k)`; the last chunk `[k..i)` is concrete, so you *score it on the spot* instead of recursing into it. One index ⇒ a **1-D** state filled left to right — the same shape as House Robber or Word Break, just with a *chunk value* on each transition.
 
-**Palindrome Partitioning II** (LeetCode 132) — minimum cuts so every piece is a palindrome. Precompute a palindrome table by length (interval DP!), then run a front partition:
+That single-vs-two children difference is the whole story (it's the side-by-side `front-vs-interval` picture near the top of this note):
+
+| | Interval (Problems 1–3) | Front (this problem) |
+| --- | --- | --- |
+| state | range `f(i,j)` — 2 indices | prefix `f(i)` — 1 index |
+| recursive children | **two** (`f(i,k)` *and* `f(k+1,j)`) | **one** (`f(k)`); last chunk is concrete |
+| table | 2-D triangle, fill by **length** | 1-D array, fill **left→right** |
+| `k` means | where to split the range | where the **last chunk** starts |
+
+**How to visualise it.** Recursion peels the last chunk off the prefix and recurses only on the green remainder; tabulation fills `dp[0..n]` left to right because every dependency `dp[k]` (with `k < i`) sits to the left. There is **no triangle and no "fill by length"** here — that machinery only existed to handle floating ranges with two recursive sides.
+
+![Front partition recursion and translation checklist](assets/dynamic-programming-partition/front-partition-recursion.svg)
+
+**State, recursion, base.**
+
+```text
+f(i) = best answer for the prefix [0..i)
+f(i) = best over the last-chunk start k of   f(k) + value(chunk [k..i))
+base:  f(0) = 0          (empty prefix)
+answer: f(n)
+```
+
+The inner scan over `k` is literally *"where does the final piece start?"* Each `k` fixes a concrete last chunk whose value you read off directly — *is `[k..i)` a palindrome? what is its `max × length`?* — then you add the already-solved prefix `f(k)`. The memo→table flip is the easy one (no index reversal, like the [1-D note](dynamic-programming-1d.md)): fill `dp[0..n]` forward.
+
+**Palindrome Partitioning II** (LeetCode 132) — minimum cuts so every piece is a palindrome. Here the chunk "value" is **`+1` cut when `[k..i-1]` is a palindrome, and forbidden otherwise**. Precompute a palindrome table by length (an interval DP!), then run the front partition:
 
 ```go
 func minCut(s string) int {
@@ -256,7 +280,7 @@ func minCut(s string) int {
 }
 ```
 
-**Partition Array for Maximum Sum** (LeetCode 1043) — partition into chunks of length ≤ `k`; each chunk's elements all become its maximum. Maximize the sum. The last chunk has length `1..k`:
+**Partition Array for Maximum Sum** (LeetCode 1043) — partition into chunks of length ≤ `k`; each chunk's elements all become its maximum. Maximize the sum. Same template, new chunk value: `value([k..i)) = max(chunk) × len(chunk)`, with the last chunk constrained to length `1..k`:
 
 ```go
 func maxSumAfterPartitioning(arr []int, k int) int {
