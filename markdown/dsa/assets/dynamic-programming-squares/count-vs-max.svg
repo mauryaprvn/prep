@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="430" viewBox="0 0 760 430" role="img" aria-labelledby="t d">
+  <title id="t">Same dp table, two readouts</title>
+  <desc id="d">From the binary matrix we fill the dp table of square sides. Maximal Square reads the single largest cell, value two, and squares it to area four. Count Square Submatrices instead sums every cell, because a cell holding the value two also certifies a one-by-one and a two-by-two square ending there, giving fifteen squares in total.</desc>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .sh{font:600 14px system-ui,sans-serif;fill:#334155}
+    .cell{fill:#fff;stroke:#cbd5e1;stroke-width:1.4}
+    .zero{fill:#f1f5f9;stroke:#cbd5e1;stroke-width:1.4}
+    .pos{fill:#dcfce7;stroke:#22c55e;stroke-width:1.4}
+    .max{fill:#fff7ed;stroke:#f97316;stroke-width:2.6}
+    .v{font:13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .z{font:13px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
+    .note{font:13px system-ui,sans-serif;fill:#334155}
+  </style>
+  <text class="h" x="24" y="30">One table, filled once — then read it two ways</text>
+
+  <!-- matrix -->
+  <text class="sh" x="30" y="70">matrix</text>
+  <!-- 4 rows x 5 cols, 34px cells starting x=30 y=82 -->
+  <!-- r0 -->
+  <rect class="cell" x="30" y="82" width="34" height="34"/><text class="v" x="47" y="104">1</text>
+  <rect class="zero" x="64" y="82" width="34" height="34"/><text class="z" x="81" y="104">0</text>
+  <rect class="cell" x="98" y="82" width="34" height="34"/><text class="v" x="115" y="104">1</text>
+  <rect class="zero" x="132" y="82" width="34" height="34"/><text class="z" x="149" y="104">0</text>
+  <rect class="zero" x="166" y="82" width="34" height="34"/><text class="z" x="183" y="104">0</text>
+  <!-- r1 -->
+  <rect class="cell" x="30" y="116" width="34" height="34"/><text class="v" x="47" y="138">1</text>
+  <rect class="zero" x="64" y="116" width="34" height="34"/><text class="z" x="81" y="138">0</text>
+  <rect class="cell" x="98" y="116" width="34" height="34"/><text class="v" x="115" y="138">1</text>
+  <rect class="cell" x="132" y="116" width="34" height="34"/><text class="v" x="149" y="138">1</text>
+  <rect class="cell" x="166" y="116" width="34" height="34"/><text class="v" x="183" y="138">1</text>
+  <!-- r2 -->
+  <rect class="cell" x="30" y="150" width="34" height="34"/><text class="v" x="47" y="172">1</text>
+  <rect class="cell" x="64" y="150" width="34" height="34"/><text class="v" x="81" y="172">1</text>
+  <rect class="cell" x="98" y="150" width="34" height="34"/><text class="v" x="115" y="172">1</text>
+  <rect class="cell" x="132" y="150" width="34" height="34"/><text class="v" x="149" y="172">1</text>
+  <rect class="cell" x="166" y="150" width="34" height="34"/><text class="v" x="183" y="172">1</text>
+  <!-- r3 -->
+  <rect class="cell" x="30" y="184" width="34" height="34"/><text class="v" x="47" y="206">1</text>
+  <rect class="zero" x="64" y="184" width="34" height="34"/><text class="z" x="81" y="206">0</text>
+  <rect class="zero" x="98" y="184" width="34" height="34"/><text class="z" x="115" y="206">0</text>
+  <rect class="cell" x="132" y="184" width="34" height="34"/><text class="v" x="149" y="206">1</text>
+  <rect class="zero" x="166" y="184" width="34" height="34"/><text class="z" x="183" y="206">0</text>
+
+  <!-- arrow -->
+  <text class="cap" x="300" y="155">fill dp</text>
+  <path d="M250 150 L350 150" stroke="#f97316" stroke-width="2.5" fill="none" marker-end="url(#a2)"/>
+  <defs><marker id="a2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#f97316"/></marker></defs>
+
+  <!-- dp table -->
+  <text class="sh" x="380" y="70">dp (square side)</text>
+  <!-- r0 -->
+  <rect class="pos"  x="380" y="82" width="34" height="34"/><text class="v" x="397" y="104">1</text>
+  <rect class="zero" x="414" y="82" width="34" height="34"/><text class="z" x="431" y="104">0</text>
+  <rect class="pos"  x="448" y="82" width="34" height="34"/><text class="v" x="465" y="104">1</text>
+  <rect class="zero" x="482" y="82" width="34" height="34"/><text class="z" x="499" y="104">0</text>
+  <rect class="zero" x="516" y="82" width="34" height="34"/><text class="z" x="533" y="104">0</text>
+  <!-- r1 -->
+  <rect class="pos"  x="380" y="116" width="34" height="34"/><text class="v" x="397" y="138">1</text>
+  <rect class="zero" x="414" y="116" width="34" height="34"/><text class="z" x="431" y="138">0</text>
+  <rect class="pos"  x="448" y="116" width="34" height="34"/><text class="v" x="465" y="138">1</text>
+  <rect class="pos"  x="482" y="116" width="34" height="34"/><text class="v" x="499" y="138">1</text>
+  <rect class="pos"  x="516" y="116" width="34" height="34"/><text class="v" x="533" y="138">1</text>
+  <!-- r2 -->
+  <rect class="pos"  x="380" y="150" width="34" height="34"/><text class="v" x="397" y="172">1</text>
+  <rect class="pos"  x="414" y="150" width="34" height="34"/><text class="v" x="431" y="172">1</text>
+  <rect class="pos"  x="448" y="150" width="34" height="34"/><text class="v" x="465" y="172">1</text>
+  <rect class="max"  x="482" y="150" width="34" height="34"/><text class="v" x="499" y="172">2</text>
+  <rect class="max"  x="516" y="150" width="34" height="34"/><text class="v" x="533" y="172">2</text>
+  <!-- r3 -->
+  <rect class="pos"  x="380" y="184" width="34" height="34"/><text class="v" x="397" y="206">1</text>
+  <rect class="zero" x="414" y="184" width="34" height="34"/><text class="z" x="431" y="206">0</text>
+  <rect class="zero" x="448" y="184" width="34" height="34"/><text class="z" x="465" y="206">0</text>
+  <rect class="pos"  x="482" y="184" width="34" height="34"/><text class="v" x="499" y="206">1</text>
+  <rect class="zero" x="516" y="184" width="34" height="34"/><text class="z" x="533" y="206">0</text>
+
+  <!-- readouts -->
+  <rect x="40" y="262" width="320" height="110" rx="10" fill="#fff7ed" stroke="#f97316" stroke-width="2"/>
+  <text class="sh" x="60" y="290">Maximal Square</text>
+  <text class="note" x="60" y="316">max cell = 2  (orange)</text>
+  <text class="cap" x="60" y="340">area = 2 ** 2 = 4</text>
+  <text class="note" x="60" y="362">one number wins; squaring gives area</text>
+
+  <rect x="400" y="262" width="320" height="110" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="2"/>
+  <text class="sh" x="420" y="290">Count Square Submatrices</text>
+  <text class="note" x="420" y="316">sum of every cell = 2+4+7+2</text>
+  <text class="cap" x="420" y="340" style="fill:#4338ca">= 15 squares</text>
+  <text class="note" x="420" y="362">a cell of 2 also holds a 1×1 inside it</text>
+</svg>

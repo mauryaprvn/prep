@@ -286,6 +286,6 @@ This note is the hub. Each family note below reuses the same four-step pipeline 
 | 6 | [Stocks](dynamic-programming-stocks.md) | Buy/Sell I–IV · Cooldown · Transaction Fee — DP on a state machine | ✅ |
 | 7 | [LIS family](dynamic-programming-lis.md) | Longest Increasing Subsequence (O(n²) + O(n log n)) · count of LIS · largest divisible subset · string chain · bitonic | ✅ |
 | 8 | [Partition DP / MCM](dynamic-programming-partition.md) | Matrix Chain Multiplication · Min Cost to Cut a Stick · Burst Balloons · Palindrome Partitioning II · Max-Sum Partition | ✅ |
-| 9 | DP on squares | Maximal Square · Count Square Submatrices | ⏳ |
+| 9 | [DP on squares](dynamic-programming-squares.md) | Maximal Square · Count Square Submatrices — corner-anchored 2-D recurrence | ✅ |
 
 Start with [1-D patterns](dynamic-programming-1d.md) next — it builds directly on Climbing Stairs.

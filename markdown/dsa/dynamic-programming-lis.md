@@ -277,4 +277,4 @@ PRINT      keep parent[i]; walk it back from the best index
 ## What's next
 
 - **Partition DP / MCM** — pick a split point `k` over an interval: Matrix Chain Multiplication, Burst Balloons, Min Cost to Cut a Stick, Palindrome Partitioning II.
-- **DP on squares** — Maximal Square, Count Square Submatrices.
+- **[DP on squares](dynamic-programming-squares.md)** — Maximal Square, Count Square Submatrices.

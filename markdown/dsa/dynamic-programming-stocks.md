@@ -235,4 +235,4 @@ VARIANTS    at most k  -> add cap dimension; sell does cap-1   O(n·k)
 
 - **LIS family** — Longest Increasing Subsequence (`O(n²)` DP and the `O(n log n)` patience-sorting sharpening), count of LIS, longest divisible subset, longest string chain.
 - **Partition DP / MCM** — choosing a split point `k` over an interval: Matrix Chain Multiplication, Burst Balloons, Min Cost to Cut a Stick.
-- **DP on squares** — Maximal Square, Count Square Submatrices.
+- **[DP on squares](dynamic-programming-squares.md)** — Maximal Square, Count Square Submatrices.

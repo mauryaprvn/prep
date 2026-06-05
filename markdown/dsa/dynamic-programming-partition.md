@@ -274,4 +274,4 @@ TRICK      if "do X first" couples subproblems, reason about the LAST action
 
 ## What's next
 
-The final note — **DP on squares** (Maximal Square, Count Square Submatrices) — closes the series: a grid DP where each cell extends squares from its up / left / diagonal neighbours.
+The final note — **[DP on squares](dynamic-programming-squares.md)** (Maximal Square, Count Square Submatrices) — closes the series: a grid DP where each cell extends squares from its up / left / diagonal neighbours.

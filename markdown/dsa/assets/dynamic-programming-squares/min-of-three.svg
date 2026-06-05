@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="380" viewBox="0 0 760 380" role="img" aria-labelledby="t d">
+  <title id="t">Why the side is 1 + min of three neighbours</title>
+  <desc id="d">A square of side s+1 with its corner at (i,j) must contain a square of side s ending at the up, left, and diagonal neighbours all at once. The smallest of those three is the binding constraint, so the new side is one plus their minimum, and only when the cell itself is a one.</desc>
+  <defs>
+    <marker id="af" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#7c3aed"/></marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#fff;stroke:#cbd5e1;stroke-width:1.5}
+    .one{fill:#dcfce7;stroke:#22c55e;stroke-width:1.6}
+    .tgt{fill:#fff7ed;stroke:#f97316;stroke-width:2.6}
+    .up{fill:#dbeafe;stroke:#60a5fa;stroke-width:2}
+    .left{fill:#fee2e2;stroke:#ef4444;stroke-width:2.4}
+    .diag{fill:#dbeafe;stroke:#60a5fa;stroke-width:2}
+    .v{font:600 14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .tag{font:12px ui-monospace,Menlo,monospace;fill:#475569;text-anchor:middle}
+    .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
+    .swp{stroke:#7c3aed;stroke-width:2.2;fill:none;marker-end:url(#af)}
+    .note{font:13px system-ui,sans-serif;fill:#334155}
+  </style>
+  <text class="h" x="24" y="30">A bigger square needs all three neighbour-squares to be big enough</text>
+
+  <!-- 3x3 grid of cells: rows i-1,i ; cols j-1,j -->
+  <!-- neighbours -->
+  <rect class="diag" x="120" y="120" width="60" height="60" rx="6"/><text class="v" x="150" y="156">2</text><text class="tag" x="150" y="110">diag</text>
+  <rect class="up"   x="180" y="120" width="60" height="60" rx="6"/><text class="v" x="210" y="156">2</text><text class="tag" x="210" y="110">up</text>
+  <rect class="left" x="120" y="180" width="60" height="60" rx="6"/><text class="v" x="150" y="216">1</text><text class="tag" x="92" y="216">left</text>
+  <rect class="tgt"  x="180" y="180" width="60" height="60" rx="6"/><text class="v" x="210" y="216">?</text><text class="tag" x="210" y="262">(i,j)=1</text>
+
+  <!-- min arrow -->
+  <path class="swp" d="M255 210 Q330 210 395 210"/>
+  <text class="cap" x="330" y="200">min = 1</text>
+
+  <!-- result -->
+  <rect class="tgt" x="410" y="150" width="120" height="120" rx="8"/>
+  <text class="v" x="470" y="206" style="font-size:18px">side 2</text>
+  <text class="cap" x="470" y="232">1 + min(2,2,1)</text>
+
+  <!-- explanation lines -->
+  <text class="note" x="560" y="170">left only supports a 1×1 square,</text>
+  <text class="note" x="560" y="190">so it caps the corner at side 2 —</text>
+  <text class="note" x="560" y="210">a 3×3 would poke past the left edge.</text>
+
+  <text class="cap" x="24" y="320">The smallest neighbour is the bottleneck: shrink any one of up / left / diag and the new square shrinks with it.</text>
+  <text class="cap" x="24" y="346" style="fill:#16a34a">Guard first: if the cell is a 0 there is no square here, so dp = 0 regardless of neighbours.</text>
+</svg>

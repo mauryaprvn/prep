@@ -447,4 +447,4 @@ After the string patterns, the broader DP roadmap drops the second string and va
 - **Stocks**: buy/sell with a `holding` flag, cooldown, transaction caps, fees (DP on a small state machine).
 - **Longest Increasing Subsequence**: `O(n²)` DP and the `O(n log n)` patience-sorting sharpening.
 - **Partition DP / MCM**: choose a split point `k` in an interval (Matrix Chain Multiplication, Burst Balloons, palindrome partitioning).
-- **DP on squares**: Maximal Square / counting square submatrices.
+- **[DP on squares](dynamic-programming-squares.md)**: Maximal Square / counting square submatrices.

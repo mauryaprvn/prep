@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="300" viewBox="0 0 760 300" role="img" aria-labelledby="t d">
+  <title id="t">The DP-on-squares family</title>
+  <desc id="d">One invariant — dp at a cell is the side of the largest all-ones square whose bottom-right corner is that cell — branches into two problems: Maximal Square takes the maximum cell and squares it for area, while Count Square Submatrices sums every cell because each dp value counts the squares ending there.</desc>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .box{fill:#fff;stroke:#cbd5e1;stroke-width:1.8;rx:8}
+    .core{fill:#eef2ff;stroke:#6366f1;stroke-width:2}
+    .leaf{fill:#fff7ed;stroke:#f97316;stroke-width:2}
+    .lbl{font:600 14px system-ui,sans-serif;fill:#0f172a;text-anchor:middle}
+    .sub{font:12px ui-monospace,Menlo,monospace;fill:#475569;text-anchor:middle}
+    .edge{stroke:#94a3b8;stroke-width:2;fill:none}
+    .mono{font:13px ui-monospace,Menlo,monospace;fill:#3730a3;text-anchor:middle}
+  </style>
+  <text class="h" x="24" y="30">One invariant, two readouts</text>
+
+  <!-- core box -->
+  <rect class="core" x="240" y="56" width="280" height="80" rx="10"/>
+  <text class="lbl" x="380" y="84">dp[i][j] = side of the largest</text>
+  <text class="lbl" x="380" y="104">all-ones square ending at (i,j)</text>
+  <text class="mono" x="380" y="125">1 + min(up, left, diag)</text>
+
+  <!-- edges -->
+  <path class="edge" d="M340 136 L200 196"/>
+  <path class="edge" d="M420 136 L560 196"/>
+
+  <!-- left leaf -->
+  <rect class="leaf" x="40" y="200" width="320" height="76" rx="10"/>
+  <text class="lbl" x="200" y="226">Maximal Square (LC 221)</text>
+  <text class="sub" x="200" y="247">answer = max(dp) ** 2   (area)</text>
+  <text class="sub" x="200" y="265">exact optimization — keep the best cell</text>
+
+  <!-- right leaf -->
+  <rect class="leaf" x="400" y="200" width="320" height="76" rx="10"/>
+  <text class="lbl" x="560" y="226">Count Square Submatrices (LC 1277)</text>
+  <text class="sub" x="560" y="247">answer = sum(dp)   (count)</text>
+  <text class="sub" x="560" y="265">contribution counting — each cell adds dp</text>
+</svg>
