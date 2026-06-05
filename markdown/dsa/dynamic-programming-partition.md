@@ -98,7 +98,7 @@ func mcm(p []int) int {
 
 The translation is the same move as every other note: the memo **expands** a range downward into shorter sub-ranges, so the table **builds up** from the shortest ranges first. For a linear DP that flip was "loop `0→n` instead of recursing `n→0`"; for interval DP the loop variable is the interval **length**.
 
-![Interval recursion expands down; the table fills shortest-first](assets/dynamic-programming-partition/interval-recursion-to-table.svg)
+![Interval-DP index inversion: recursion shrinks ranges, tabulation grows length](assets/dynamic-programming-partition/interval-index-inversion.svg)
 
 `f(i, j)` reads `f(i, k)` (same row, to the left) and `f(k+1, j)` (same column, below) — **both shorter intervals**. So the table fills diagonal by diagonal, in order of increasing length. This is the same translation rule as always ("fill so dependencies are ready"); for interval DP the clock is *length*.
 
