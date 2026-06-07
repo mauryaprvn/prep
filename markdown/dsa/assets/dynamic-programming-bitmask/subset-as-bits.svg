@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="430" viewBox="0 0 900 430" role="img" aria-labelledby="t d">
+  <title id="t">A subset is an integer</title>
+  <desc id="d">A binary number of n bits encodes a subset of n items: bit j set means item j is chosen. The population count of the mask is how many items are chosen, which doubles as how far along the assignment is. Removing a set bit yields a strictly smaller integer, so submasks are filled before their supersets.</desc>
+  <defs>
+    <marker id="sm1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker>
+    <marker id="sm2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#16a34a"/></marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .panel{font:600 14px system-ui,sans-serif;fill:#334155}
+    .one{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .zero{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .bit{font:600 18px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .pos{font:11px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .map{font:14px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .note{font:13px system-ui,sans-serif;fill:#475569}
+    .arrow{stroke:#334155;stroke-width:2.5;marker-end:url(#sm1);fill:none}
+    .grn{stroke:#16a34a;stroke-width:2.5;marker-end:url(#sm2);fill:none}
+    .lbl{font:600 13px system-ui,sans-serif;fill:#b45309}
+  </style>
+  <text class="h" x="24" y="32">Bit j set &#8594; item j chosen &#183; popcount = how many chosen &#183; drop a bit &#8594; a smaller integer</text>
+
+  <!-- the mask 13 = 01101 -->
+  <text class="panel" x="60" y="80">mask = 13</text>
+  <rect class="zero" x="60"  y="92" width="48" height="48" rx="6"/><text class="bit" x="84"  y="124">0</text><text class="pos" x="84"  y="158">bit 4</text>
+  <rect class="one"  x="112" y="92" width="48" height="48" rx="6"/><text class="bit" x="136" y="124">1</text><text class="pos" x="136" y="158">bit 3</text>
+  <rect class="one"  x="164" y="92" width="48" height="48" rx="6"/><text class="bit" x="188" y="124">1</text><text class="pos" x="188" y="158">bit 2</text>
+  <rect class="zero" x="216" y="92" width="48" height="48" rx="6"/><text class="bit" x="240" y="124">0</text><text class="pos" x="240" y="158">bit 1</text>
+  <rect class="one"  x="268" y="92" width="48" height="48" rx="6"/><text class="bit" x="292" y="124">1</text><text class="pos" x="292" y="158">bit 0</text>
+
+  <path class="arrow" d="M340 116 L408 116"/>
+  <text class="map" x="420" y="110">subset</text>
+  <text class="map" x="420" y="132">{ 0, 2, 3 }</text>
+
+  <text class="map"  x="60" y="196">popcount(13) = 3</text>
+  <text class="note" x="240" y="196">three items chosen &#8594; in assignment, worker #3 is up next</text>
+
+  <!-- remove a bit -->
+  <text class="panel" x="60" y="244">remove item 2:   mask ^ (1&lt;&lt;2)</text>
+  <rect class="zero" x="60"  y="258" width="44" height="44" rx="6"/><text class="bit" x="82"  y="287">0</text>
+  <rect class="one"  x="104" y="258" width="44" height="44" rx="6"/><text class="bit" x="126" y="287">1</text>
+  <rect class="zero" x="148" y="258" width="44" height="44" rx="6"/><text class="bit" x="170" y="287">0</text>
+  <rect class="zero" x="192" y="258" width="44" height="44" rx="6"/><text class="bit" x="214" y="287">0</text>
+  <rect class="one"  x="236" y="258" width="44" height="44" rx="6"/><text class="bit" x="258" y="287">1</text>
+  <path class="grn" d="M300 280 L372 280"/>
+  <text class="map" x="384" y="285">= 9</text>
+  <text class="lbl" x="446" y="285">&#8592; 9 &lt; 13 : the submask is always a smaller integer</text>
+
+  <!-- footer takeaway -->
+  <rect x="60" y="338" width="780" height="62" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="map"  x="80" y="368">So filling masks in order 0, 1, 2, &#8230;, 2&#8319;-1</text>
+  <text class="note" x="80" y="390">guarantees every dependency f(mask without a bit) is already computed &#8212; the bitmask "index inversion."</text>
+</svg>

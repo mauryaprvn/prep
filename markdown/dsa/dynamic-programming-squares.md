@@ -256,9 +256,9 @@ LESSON     anchor 2-D shapes at a corner -> a local 3-neighbour recurrence;
 
 ---
 
-## Series complete
+## The core series, complete
 
-That closes the dynamic-programming series. The arc, in one line each:
+That closes the **core** dynamic-programming series. The arc, in one line each:
 
 - **[Hub](dynamic-programming.md)** — the `recursion → memo → tabulation → space` pipeline and the index-inversion translation.
 - **[1-D](dynamic-programming-1d.md) · [Grids](dynamic-programming-grids.md)** — grow the state from one index to two.
@@ -268,3 +268,11 @@ That closes the dynamic-programming series. The arc, in one line each:
 - **DP on squares** (this note) — anchor a 2-D shape at its corner.
 
 Every note re-skinned the same four-step diagram; only *the state* changed shape. Once "what is the state, and what are the choices?" is reflexive, the pipeline writes the rest.
+
+## Going further — advanced state shapes
+
+Three more notes push the *shape of the state* past a plain index, while keeping the identical pipeline:
+
+- **[Bitmask DP](dynamic-programming-bitmask.md)** — the state is a **subset**, encoded as the bits of an integer (Assignment, Travelling Salesman).
+- **[Tree DP](dynamic-programming-tree.md)** — the state lives on the **nodes of a tree**; a post-order DFS *is* the tabulation (House Robber III, rerooting).
+- **[Digit DP](dynamic-programming-digit.md)** — the state is a **half-built number**, filled digit by digit (counting numbers in a range with a digit property).

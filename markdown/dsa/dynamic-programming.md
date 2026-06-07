@@ -57,7 +57,7 @@ Recursion (top-down)            Tabulation (bottom-up)
 
 Keep this picture in your head for the worked problem below — the "calculation" people mean when they say *"the indices get inverted"* is exactly this flip from `n..2` (recursion) to `2..n` (loop).
 
-> **Watch this diagram re-skin itself in every note.** The *state* changes shape: one index here, two in [grids](dynamic-programming-grids.md), `(item, capacity)` in [knapsack](dynamic-programming-subsequences.md), two string pointers in [LCS](dynamic-programming-strings.md), and several [string state shapes](dynamic-programming-string-state-shape.md). The translation move never changes: copy the base cases, flip the changing index from descending to ascending, copy the recurrence with `dp[...]` in place of `f(...)`. If you can memoize, you can always reach the table.
+> **Watch this diagram re-skin itself in every note.** The *state* changes shape: one index here, two in [grids](dynamic-programming-grids.md), `(item, capacity)` in [knapsack](dynamic-programming-subsequences.md), two string pointers in [LCS](dynamic-programming-strings.md), several [string state shapes](dynamic-programming-string-state-shape.md), a *subset* in [bitmask DP](dynamic-programming-bitmask.md), a *tree node* in [tree DP](dynamic-programming-tree.md), and a *half-built number* in [digit DP](dynamic-programming-digit.md). The translation move never changes: copy the base cases, flip the changing index from descending to ascending, copy the recurrence with `dp[...]` in place of `f(...)`. If you can memoize, you can always reach the table.
 
 ---
 
@@ -287,5 +287,13 @@ This note is the hub. Each family note below reuses the same four-step pipeline 
 | 7 | [LIS family](dynamic-programming-lis.md) | Longest Increasing Subsequence (O(n²) + O(n log n)) · count of LIS · largest divisible subset · string chain · bitonic | ✅ |
 | 8 | [Partition DP / MCM](dynamic-programming-partition.md) | Matrix Chain Multiplication · Min Cost to Cut a Stick · Burst Balloons · Palindrome Partitioning II · Max-Sum Partition | ✅ |
 | 9 | [DP on squares](dynamic-programming-squares.md) | Maximal Square · Count Square Submatrices — corner-anchored 2-D recurrence | ✅ |
+
+The notes below are **advanced state shapes** layered on the same pipeline — reach for them once the nine core families are reflexive.
+
+| # | Note | Problems | Status |
+| --- | --- | --- | --- |
+| 10 | [Bitmask DP](dynamic-programming-bitmask.md) | Assignment · Travelling Salesman · partition into groups — the state is a *subset*, encoded as the bits of an integer | ✅ |
+| 11 | [Tree DP](dynamic-programming-tree.md) | House Robber III · Max Path Sum · Diameter · rerooting (Sum of Distances) — the state lives on tree *nodes* | ✅ |
+| 12 | [Digit DP](dynamic-programming-digit.md) | Count Special Integers · numbers from a digit set · no consecutive ones · digit-one count — the state is a *half-built number* | ✅ |
 
 Start with [1-D patterns](dynamic-programming-1d.md) next — it builds directly on Climbing Stairs.

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="440" viewBox="0 0 900 440" role="img" aria-labelledby="t d">
+  <title id="t">Values flow up from the leaves</title>
+  <desc id="d">In a post-order DFS the leaves are the base cases and each node computes a summary from its children's summaries, here a pair of rob and skip values for House Robber III. The summaries flow upward to the root, whose pair gives the answer.</desc>
+  <defs>
+    <marker id="tpu" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#16a34a"/></marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .edge{stroke:#cbd5e1;stroke-width:2}
+    .up{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#tpu)}
+    .node{fill:#dbeafe;stroke:#3b82f6;stroke-width:2}
+    .leaf{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .root{fill:#fff7ed;stroke:#f97316;stroke-width:2.5}
+    .v{font:600 18px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .pair{font:13px ui-monospace,Menlo,monospace;fill:#1e293b}
+    .lbl{font:600 12px system-ui,sans-serif;fill:#64748b}
+    .note{font:13px system-ui,sans-serif;fill:#475569}
+    .key{font:13px ui-monospace,Menlo,monospace;fill:#0f172a}
+  </style>
+  <text class="h" x="24" y="30">Leaves are the base; each node returns (rob, skip) built from its children &#8212; flowing up</text>
+
+  <!-- edges -->
+  <line class="edge" x1="450" y1="96" x2="300" y2="190"/>
+  <line class="edge" x1="450" y1="96" x2="600" y2="190"/>
+  <line class="edge" x1="300" y1="200" x2="378" y2="300"/>
+  <line class="edge" x1="600" y1="200" x2="678" y2="300"/>
+
+  <!-- upward summary arrows -->
+  <path class="up" d="M372 296 C350 250 330 230 312 208"/>
+  <path class="up" d="M672 296 C650 250 630 230 612 208"/>
+  <path class="up" d="M306 184 C340 150 360 135 432 104"/>
+  <path class="up" d="M594 184 C560 150 540 135 468 104"/>
+
+  <!-- root A=3 -->
+  <circle class="root" cx="450" cy="84" r="26"/><text class="v" x="450" y="84">3</text>
+  <text class="pair" x="484" y="74">(rob 7, skip 6)</text>
+  <text class="lbl"  x="484" y="92">answer = max = 7</text>
+
+  <!-- B=2 -->
+  <circle class="node" cx="300" cy="200" r="26"/><text class="v" x="300" y="200">2</text>
+  <text class="pair" x="150" y="196">(2, 3)</text>
+  <text class="lbl"  x="150" y="214">rob=2+skip(D)</text>
+
+  <!-- C=3 -->
+  <circle class="node" cx="600" cy="200" r="26"/><text class="v" x="600" y="200">3</text>
+  <text class="pair" x="638" y="196">(3, 1)</text>
+
+  <!-- D=3 leaf -->
+  <circle class="leaf" cx="378" cy="320" r="24"/><text class="v" x="378" y="320">3</text>
+  <text class="pair" x="350" y="362">(3, 0)</text>
+  <text class="lbl"  x="338" y="380">base: leaf</text>
+
+  <!-- E=1 leaf -->
+  <circle class="leaf" cx="678" cy="320" r="24"/><text class="v" x="678" y="320">1</text>
+  <text class="pair" x="650" y="362">(1, 0)</text>
+  <text class="lbl"  x="640" y="380">base: leaf</text>
+
+  <!-- key box -->
+  <rect x="40" y="250" width="250" height="92" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="lbl" x="56" y="274" style="fill:#334155">per node, two states:</text>
+  <text class="key" x="56" y="298">rob  = val + skip(L) + skip(R)</text>
+  <text class="key" x="56" y="322">skip = max(rob,skip) over kids</text>
+</svg>

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="510" viewBox="0 0 900 510" role="img" aria-labelledby="t d">
+  <title id="t">The digit DP family</title>
+  <desc id="d">All digit DP problems reduce a range count to solve of R minus solve of L minus one, then build the number most significant digit first. The per-problem memory differs: a used-digit mask for distinct digits, nothing for a given digit set, the previous digit for no consecutive ones, and a running count for counting a digit.</desc>
+  <defs>
+    <marker id="dm1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker>
+  </defs>
+  <style>
+    .h{font:600 18px system-ui,sans-serif;fill:#0f172a}
+    .stage{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .name{font:600 16px system-ui,sans-serif;fill:#0f172a}
+    .rec{font:13px ui-monospace,Menlo,monospace;fill:#1e293b}
+    .tag{font:600 12px system-ui,sans-serif;fill:#7c3aed}
+    .step{font:700 16px system-ui,sans-serif;fill:#fff}
+    .arrow{stroke:#334155;stroke-width:2.5;marker-end:url(#dm1);fill:none}
+    .band{font:600 14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .bsub{font:12px system-ui,sans-serif;fill:#475569;text-anchor:middle}
+  </style>
+  <text class="h" x="36" y="36">Digit DP: count integers with a DIGIT property over a range too large to loop</text>
+
+  <!-- range reduction band -->
+  <rect x="110" y="56" width="650" height="56" rx="12" fill="#ede9fe" stroke="#8b5cf6" stroke-width="1.8"/>
+  <text class="band" x="435" y="82">count(L, R) = solve(R) &#8722; solve(L&#8722;1)</text>
+  <text class="bsub" x="435" y="102">solve(N) = count in [0, N], built digit by digit (MSB &#8594; LSB)</text>
+  <path class="arrow" d="M435 112 L435 138"/>
+
+  <rect class="stage" x="110" y="138" width="650" height="80" rx="12"/>
+  <circle cx="148" cy="178" r="19" fill="#0ea5e9"/><text class="step" x="148" y="184" text-anchor="middle">1</text>
+  <text class="name" x="186" y="168">Distinct digits (Count Special Integers)</text>
+  <text class="rec"  x="186" y="190">state (pos, mask, tight, started)</text>
+  <text class="tag"  x="186" y="208">memory = 10-bit used-digit mask</text>
+
+  <rect class="stage" x="110" y="230" width="650" height="80" rx="12"/>
+  <circle cx="148" cy="270" r="19" fill="#14b8a6"/><text class="step" x="148" y="276" text-anchor="middle">2</text>
+  <text class="name" x="186" y="260">Numbers from a digit set (At Most N Given Digit Set)</text>
+  <text class="rec"  x="186" y="282">state (pos, tight, started)</text>
+  <text class="tag"  x="186" y="300">no extra memory &#8212; showcases started / shorter numbers</text>
+
+  <rect class="stage" x="110" y="322" width="650" height="80" rx="12"/>
+  <circle cx="148" cy="362" r="19" fill="#6366f1"/><text class="step" x="148" y="368" text-anchor="middle">3</text>
+  <text class="name" x="186" y="352">No two consecutive ones (binary)</text>
+  <text class="rec"  x="186" y="374">state (pos, prev, tight)</text>
+  <text class="tag"  x="186" y="392">memory = the previous digit ; alphabet is base 2</text>
+
+  <rect class="stage" x="110" y="414" width="650" height="80" rx="12"/>
+  <circle cx="148" cy="454" r="19" fill="#a855f7"/><text class="step" x="148" y="460" text-anchor="middle">4</text>
+  <text class="name" x="186" y="444">Number of Digit One</text>
+  <text class="rec"  x="186" y="466">state (pos, count, tight)</text>
+  <text class="tag"  x="186" y="484">memory = running count of the target digit</text>
+</svg>

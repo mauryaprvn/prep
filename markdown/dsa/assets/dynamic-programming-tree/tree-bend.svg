@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420" role="img" aria-labelledby="t d">
+  <title id="t">Bend versus continue at a node</title>
+  <desc id="d">A path may bend at a node, descending into both children, which forms a complete candidate answer using the left gain plus the right gain. Or a path may continue upward to the parent, in which case it may use only one of the two child branches. The first updates the global best, the second is the value returned to the parent.</desc>
+  <defs>
+    <marker id="tb1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#16a34a"/></marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .panel{font:600 14px system-ui,sans-serif;fill:#334155;text-anchor:middle}
+    .edge{stroke:#cbd5e1;stroke-width:2}
+    .node{fill:#dbeafe;stroke:#3b82f6;stroke-width:2}
+    .stub{fill:#f1f5f9;stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:4 3}
+    .bend{stroke:#f97316;stroke-width:5;fill:none;stroke-linecap:round}
+    .up{stroke:#16a34a;stroke-width:5;fill:none;stroke-linecap:round;marker-end:url(#tb1)}
+    .v{font:600 16px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .cap{font:14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .sub{font:13px system-ui,sans-serif;fill:#475569;text-anchor:middle}
+    .div{stroke:#e2e8f0;stroke-width:1.5}
+  </style>
+  <text class="h" x="24" y="30">What a node RETURNS to its parent is not the answer it CONTRIBUTES</text>
+  <line class="div" x1="450" y1="56" x2="450" y2="400"/>
+
+  <!-- LEFT: bend -->
+  <text class="panel" x="225" y="78">a path can BEND here (a finished answer)</text>
+  <rect class="stub" x="200" y="96" width="50" height="34" rx="6"/><text class="sub" x="225" y="118">parent</text>
+  <line class="edge" x1="225" y1="150" x2="150" y2="240"/>
+  <line class="edge" x1="225" y1="150" x2="300" y2="240"/>
+  <path class="bend" d="M150 240 L225 150 L300 240"/>
+  <circle class="node" cx="225" cy="150" r="26"/><text class="v" x="225" y="150">N</text>
+  <circle class="node" cx="150" cy="252" r="22"/><text class="v" x="150" y="252">L</text>
+  <circle class="node" cx="300" cy="252" r="22"/><text class="v" x="300" y="252">R</text>
+  <text class="cap" x="225" y="318">best = val + leftGain + rightGain</text>
+  <text class="sub" x="225" y="342">uses BOTH sides &#8212; cannot extend up</text>
+  <text class="sub" x="225" y="366" style="fill:#b45309">clamp each gain to max(gain, 0)</text>
+
+  <!-- RIGHT: continue up -->
+  <text class="panel" x="675" y="78">or CONTINUE up (the return value)</text>
+  <rect class="stub" x="650" y="96" width="50" height="34" rx="6"/><text class="sub" x="675" y="118">parent</text>
+  <path class="up" d="M675 144 L675 132"/>
+  <line class="edge" x1="675" y1="150" x2="600" y2="240"/>
+  <line class="edge" x1="675" y1="150" x2="750" y2="240"/>
+  <path class="up" d="M600 240 L671 156"/>
+  <circle class="node" cx="675" cy="150" r="26"/><text class="v" x="675" y="150">N</text>
+  <circle class="node" cx="600" cy="252" r="22"/><text class="v" x="600" y="252">L</text>
+  <circle class="node" cx="750" cy="252" r="22"/><text class="v" x="750" y="252">R</text>
+  <text class="cap" x="675" y="318">return = val + max(leftGain, rightGain)</text>
+  <text class="sub" x="675" y="342">only ONE side may extend upward</text>
+</svg>
