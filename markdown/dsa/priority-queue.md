@@ -259,10 +259,10 @@ Examples:
 
 | Problem | What is not immediately eligible? | Heap root after unlock |
 |---------|------------------------------------|------------------------|
-| Meeting Rooms II | rooms occupied by meetings that have not ended | earliest ending active room |
-| IPO | projects requiring more capital than you currently have | max profit among affordable projects |
-| Single-Threaded CPU | tasks whose enqueue time is in the future | shortest available task |
-| Task Scheduler | task types still in cooldown | highest remaining available frequency |
+| Meeting Rooms II ([LC 253](https://leetcode.com/problems/meeting-rooms-ii/)) | rooms occupied by meetings that have not ended | earliest ending active room |
+| IPO ([LC 502](https://leetcode.com/problems/ipo/)) | projects requiring more capital than you currently have | max profit among affordable projects |
+| Single-Threaded CPU ([LC 1834](https://leetcode.com/problems/single-threaded-cpu/)) | tasks whose enqueue time is in the future | shortest available task |
+| Task Scheduler ([LC 621](https://leetcode.com/problems/task-scheduler/)) | task types still in cooldown | highest remaining available frequency |
 
 The staff-level proof is usually an exchange argument: once eligibility is respected, choosing a worse available candidate cannot improve the future compared with choosing the best available candidate.
 
@@ -388,7 +388,7 @@ This pattern appears in skyline, meeting rooms, calendar overlap, employee free 
 
 Each full solution below includes the problem statement, the pattern fit, and complete Go code for that problem. LeetCode usually supplies `package`, imports, and problem structs; when running locally, include the imports shown in each snippet comment.
 
-### LC 215: Kth Largest Element In An Array
+### [LC 215](https://leetcode.com/problems/kth-largest-element-in-an-array/): Kth Largest Element In An Array
 
 **Problem statement:** Given an integer array `nums` and integer `k`, return the kth largest element in the array. It is the kth largest in sorted order, not the kth distinct value.
 
@@ -425,7 +425,7 @@ func findKthLargest(nums []int, k int) int {
 
 Complexity: O(n log k) time, O(k) space. Quickselect is O(n) average time, but the heap version handles streams naturally.
 
-### LC 703: Kth Largest Element In A Stream
+### [LC 703](https://leetcode.com/problems/kth-largest-element-in-a-stream/): Kth Largest Element In A Stream
 
 **Problem statement:** Design a class that receives an initial stream and supports `Add(val)`, returning the kth largest element after each insertion.
 
@@ -470,7 +470,7 @@ func (kl *KthLargest) Add(val int) int {
 }
 ```
 
-### LC 347: Top K Frequent Elements
+### [LC 347](https://leetcode.com/problems/top-k-frequent-elements/): Top K Frequent Elements
 
 **Problem statement:** Given an integer array `nums` and integer `k`, return the `k` most frequent elements.
 
@@ -526,7 +526,7 @@ func topKFrequent(nums []int, k int) []int {
 
 Complexity: O(n log k) time, O(n + k) space. Bucket sort can reach O(n) time when you want to trade more direct frequency indexing for simpler asymptotics.
 
-### LC 295: Find Median From Data Stream
+### [LC 295](https://leetcode.com/problems/find-median-from-data-stream/): Find Median From Data Stream
 
 **Problem statement:** Design a data structure that supports adding integers from a stream and returning the median at any time.
 
@@ -593,7 +593,7 @@ func (mf *MedianFinder) FindMedian() float64 {
 
 Staff-level follow-up: sliding window median adds expiry. Use two heaps plus lazy deletion and logical sizes, or use an indexed heap / balanced tree if deletes dominate.
 
-### LC 480: Sliding Window Median
+### [LC 480](https://leetcode.com/problems/sliding-window-median/): Sliding Window Median
 
 **Problem statement:** Given an array `nums` and window size `k`, return the median for every contiguous window of size `k`.
 
@@ -737,7 +737,7 @@ func medianSlidingWindow(nums []int, k int) []float64 {
 
 The important detail is `loSize` and `hiSize`: they count logically valid elements. The physical heap lengths may be larger because stale values remain until they reach the root.
 
-### LC 23: Merge K Sorted Lists
+### [LC 23](https://leetcode.com/problems/merge-k-sorted-lists/): Merge K Sorted Lists
 
 **Problem statement:** Given `k` sorted linked lists, merge them into one sorted linked list.
 
@@ -802,7 +802,7 @@ func mergeKLists(lists []*ListNode) *ListNode {
 
 Complexity: O(N log k) time, O(k) heap space, where `N` is the total number of nodes.
 
-### LC 373: Find K Pairs With Smallest Sums
+### [LC 373](https://leetcode.com/problems/find-k-pairs-with-smallest-sums/): Find K Pairs With Smallest Sums
 
 **Problem statement:** Given two sorted arrays `nums1` and `nums2`, return the `k` pairs `(nums1[i], nums2[j])` with the smallest sums.
 
@@ -871,7 +871,7 @@ func kSmallestPairs(nums1 []int, nums2 []int, k int) [][]int {
 }
 ```
 
-### LC 621: Task Scheduler
+### [LC 621](https://leetcode.com/problems/task-scheduler/): Task Scheduler
 
 **Problem statement:** Given tasks represented by capital letters and a cooldown `n`, return the minimum units of time needed to finish all tasks.
 
@@ -929,7 +929,7 @@ func leastInterval(tasks []byte, n int) int {
 
 Interview shortcut: the formula `max(len(tasks), (maxFreq-1)*(n+1)+numMaxFreq)` is faster for the base problem. The heap solution is more flexible for variants.
 
-### LC 1834: Single-Threaded CPU
+### [LC 1834](https://leetcode.com/problems/single-threaded-cpu/): Single-Threaded CPU
 
 **Problem statement:** Given tasks with enqueue time and processing time, return the order in which a single-threaded CPU processes them. The CPU chooses the shortest processing time among available tasks, breaking ties by original index.
 
@@ -1002,7 +1002,7 @@ func getOrder(tasks [][]int) []int {
 }
 ```
 
-### LC 743: Network Delay Time
+### [LC 743](https://leetcode.com/problems/network-delay-time/): Network Delay Time
 
 **Problem statement:** Given directed weighted edges and a starting node `k`, return the time for a signal to reach all nodes, or `-1` if some node is unreachable.
 
@@ -1085,7 +1085,7 @@ func networkDelayTime(times [][]int, n int, k int) int {
 
 Lazy stale-state skipping replaces decrease-key. Complexity is commonly written as O(E log E), acceptable for this Go interview implementation.
 
-### LC 218: The Skyline Problem
+### [LC 218](https://leetcode.com/problems/the-skyline-problem/): The Skyline Problem
 
 **Problem statement:** Given buildings as `[left, right, height]`, return key points describing the outer skyline.
 
@@ -1214,10 +1214,10 @@ This version avoids same-coordinate event ordering bugs by evaluating deduplicat
 
 | Level | Problems | Drill |
 |-------|----------|-------|
-| Warm-up | LC 215, LC 703 | fixed-size heap boundary |
-| Top-k variants | LC 347, LC 973 | custom priority and evict root |
-| Two heaps | LC 295, LC 480 | partition invariant and lazy deletion |
-| K-way merge | LC 23, LC 373, LC 378, LC 632 | one active cursor per source |
-| Greedy heap | LC 621, LC 502, LC 1167, LC 1834 | eligible set and exchange argument |
-| Graph heap | LC 743, LC 1514, LC 1631, LC 778, LC 407 | monotonic pop proof |
-| Line sweep | LC 218, LC 253, LC 2402 | active interval heap and event ordering |
+| Warm-up | [LC 215](https://leetcode.com/problems/kth-largest-element-in-an-array/), [LC 703](https://leetcode.com/problems/kth-largest-element-in-a-stream/) | fixed-size heap boundary |
+| Top-k variants | [LC 347](https://leetcode.com/problems/top-k-frequent-elements/), [LC 973](https://leetcode.com/problems/k-closest-points-to-origin/) | custom priority and evict root |
+| Two heaps | [LC 295](https://leetcode.com/problems/find-median-from-data-stream/), [LC 480](https://leetcode.com/problems/sliding-window-median/) | partition invariant and lazy deletion |
+| K-way merge | [LC 23](https://leetcode.com/problems/merge-k-sorted-lists/), [LC 373](https://leetcode.com/problems/find-k-pairs-with-smallest-sums/), [LC 378](https://leetcode.com/problems/kth-smallest-element-in-a-sorted-matrix/), [LC 632](https://leetcode.com/problems/smallest-range-covering-elements-from-k-lists/) | one active cursor per source |
+| Greedy heap | [LC 621](https://leetcode.com/problems/task-scheduler/), [LC 502](https://leetcode.com/problems/ipo/), [LC 1167](https://leetcode.com/problems/minimum-cost-to-connect-sticks/), [LC 1834](https://leetcode.com/problems/single-threaded-cpu/) | eligible set and exchange argument |
+| Graph heap | [LC 743](https://leetcode.com/problems/network-delay-time/), [LC 1514](https://leetcode.com/problems/path-with-maximum-probability/), [LC 1631](https://leetcode.com/problems/path-with-minimum-effort/), [LC 778](https://leetcode.com/problems/swim-in-rising-water/), [LC 407](https://leetcode.com/problems/trapping-rain-water-ii/) | monotonic pop proof |
+| Line sweep | [LC 218](https://leetcode.com/problems/the-skyline-problem/), [LC 253](https://leetcode.com/problems/meeting-rooms-ii/), [LC 2402](https://leetcode.com/problems/meeting-rooms-iii/) | active interval heap and event ordering |

@@ -43,7 +43,7 @@ right = n - 1
 
 This represents the implicit decision: `nums[left]` is the smallest candidate still in play, and `nums[right]` is the largest. One comparison eliminates either the smallest-row or the largest-column of the `n x n` pair grid.
 
-### Two Sum II - Sorted Input
+### [Two Sum II - Input Array Is Sorted](https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/)
 
 Problem:
 
@@ -89,7 +89,7 @@ Interview details:
 - For "all pairs that sum to target", you need to skip duplicates after a match (see 3Sum).
 - For `closest pair` problems, track `bestDiff` instead of returning on the first match.
 
-### Valid Palindrome (Converging With A Skip)
+### [Valid Palindrome](https://leetcode.com/problems/valid-palindrome/) (Converging With A Skip)
 
 Same converging skeleton. The comparison rule changes: instead of "advance whichever side proves too small", we advance **both** when they match, and skip whichever side is a non-letter.
 
@@ -138,7 +138,7 @@ What changed conceptually: the decision is no longer asymmetric. A palindrome ch
 
 For some converging problems, the answer is not "compare against a target". The comparison itself decides movement, and getting it wrong silently returns a wrong answer.
 
-### Container With Most Water
+### [Container With Most Water](https://leetcode.com/problems/container-with-most-water/)
 
 Problem:
 
@@ -185,7 +185,7 @@ and binding height <= heights[i]. So (i, j) dominates the whole row i for j' < j
 
 So advancing `i` (the shorter side) is provably safe. The other choice loses the optimum.
 
-### Trapping Rain Water
+### [Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/)
 
 Same converging shape. State changes: track the running `leftMax` and `rightMax`.
 
@@ -247,7 +247,7 @@ Interview details:
 
 Once you internalize converging pointers, **kSum** problems collapse to: outer loop fixes elements, inner converging pointers do the rest.
 
-### 3Sum
+### [3Sum](https://leetcode.com/problems/3sum/)
 
 Problem:
 
@@ -314,9 +314,9 @@ Code diff from `twoSumSorted` for the inner kernel:
 
 Variants that fall out:
 
-- **3Sum Closest**: track `bestDiff = |sum - target|` instead of equality, never return early.
-- **3Sum Smaller (count)**: for each fixed `i` and `left`, all `right' in (left, right]` with `nums[i]+nums[left]+nums[right'] < target` are valid. Count is `right - left` per advance of `left`. This is a contribution trick layered on top.
-- **4Sum**: two outer loops, then converge. `O(n^3)` overall.
+- **[3Sum Closest](https://leetcode.com/problems/3sum-closest/)**: track `bestDiff = |sum - target|` instead of equality, never return early.
+- **[3Sum Smaller](https://leetcode.com/problems/3sum-smaller/) (count)**: for each fixed `i` and `left`, all `right' in (left, right]` with `nums[i]+nums[left]+nums[right'] < target` are valid. Count is `right - left` per advance of `left`. This is a contribution trick layered on top.
+- **[4Sum](https://leetcode.com/problems/4sum/)**: two outer loops, then converge. `O(n^3)` overall.
 
 ---
 
@@ -331,7 +331,7 @@ write = where the next kept element will be placed
 
 This is how two pointers becomes an **in-place rewrite** tool.
 
-### Remove Duplicates From Sorted Array
+### [Remove Duplicates from Sorted Array](https://leetcode.com/problems/remove-duplicates-from-sorted-array/)
 
 Problem:
 
@@ -370,7 +370,7 @@ Why this is `O(n)`:
 - `read` advances every iteration. `write` advances only on keep.
 - `write <= read` always, so writes never clobber unread input.
 
-### Move Zeroes
+### [Move Zeroes](https://leetcode.com/problems/move-zeroes/)
 
 Same skeleton. State: anything non-zero is kept, zeroes are deferred.
 
@@ -410,7 +410,7 @@ Note the **swap**, not the assignment. The original `removeDuplicates` does not 
 Interview details:
 
 - "Stable in-place filter" is the reusable mental model. Whenever the question says "in place, preserve order, remove/move some elements", reach for read/write pointers.
-- For removing **all** occurrences of a value (LeetCode "Remove Element"), the swap is unnecessary; plain assignment suffices because the question does not constrain the suffix.
+- For removing **all** occurrences of a value (LeetCode ["Remove Element"](https://leetcode.com/problems/remove-element/)), the swap is unnecessary; plain assignment suffices because the question does not constrain the suffix.
 
 ---
 
@@ -418,7 +418,7 @@ Interview details:
 
 Sometimes you need **three regions**, not two. Add a third pointer.
 
-### Sort Colors
+### [Sort Colors](https://leetcode.com/problems/sort-colors/)
 
 Problem:
 
@@ -466,7 +466,7 @@ This asymmetry is the most common interview slip in this problem.
 Variants:
 
 - **Partition around a pivot** (quicksort step): same idea with `< pivot`, `== pivot`, `> pivot`.
-- **Wiggle Sort I** (sort then interleave): a different problem shape; do not force this pattern.
+- **[Wiggle Sort](https://leetcode.com/problems/wiggle-sort/) I** (sort then interleave): a different problem shape; do not force this pattern.
 
 ---
 
@@ -474,7 +474,7 @@ Variants:
 
 Drop the "single array" assumption. Two pointers can also mean **one pointer per input**.
 
-### Merge Sorted Arrays (In Place, Into nums1)
+### [Merge Sorted Array](https://leetcode.com/problems/merge-sorted-array/) (In Place, Into nums1)
 
 Problem:
 
@@ -520,7 +520,7 @@ Why right-to-left:
 - The tail of `nums1` has reserved zero-padding. Writing largest-first into the back means `w` never points at an active value.
 - Left-to-right would require shifting, turning the algorithm into `O((m+n)^2)`.
 
-### Is Subsequence
+### [Is Subsequence](https://leetcode.com/problems/is-subsequence/)
 
 Problem:
 
@@ -548,8 +548,8 @@ Why this is two pointers and not "find":
 
 Variants:
 
-- **Backspace String Compare** (LeetCode 844): two pointers from the back, skipping `#` characters and the corresponding live letters.
-- **Intersection of Two Sorted Arrays**: same skeleton as `merge`, but you only output on equality and advance both.
+- **Backspace String Compare** ([LC 844](https://leetcode.com/problems/backspace-string-compare/)): two pointers from the back, skipping `#` characters and the corresponding live letters.
+- **[Intersection of Two Arrays](https://leetcode.com/problems/intersection-of-two-arrays/)**: same skeleton as `merge`, but you only output on equality and advance both.
 
 ---
 
@@ -559,7 +559,7 @@ Same direction, but the rule changes: one pointer moves twice as fast as the oth
 
 This is two pointers applied to a sequence where **random access is expensive** (linked lists), so the comparison-elimination idea is replaced by a **distance-based** trick.
 
-### Linked List Cycle Detection (Floyd's Tortoise And Hare)
+### [Linked List Cycle](https://leetcode.com/problems/linked-list-cycle/) Detection (Floyd's Tortoise And Hare)
 
 Problem:
 
@@ -631,7 +631,7 @@ After resetting slow to head and stepping both by 1:
     landing exactly at the entry (after n full laps minus k).
 ```
 
-### Find The Middle Of A Linked List
+### Find The [Middle of the Linked List](https://leetcode.com/problems/middle-of-the-linked-list/)
 
 ```go
 func middle(head *Node) *Node {
@@ -646,7 +646,7 @@ func middle(head *Node) *Node {
 
 Same skeleton. The relationship `fast = 2 * slow` makes `slow` land at `n/2` when `fast` finishes.
 
-### Remove The Nth Node From The End
+### [Remove Nth Node From End of List](https://leetcode.com/problems/remove-nth-node-from-end-of-list/)
 
 Use a **fixed gap** of `n` between the two pointers instead of a speed difference. When the leading pointer reaches the end, the trailing pointer is at the node to remove.
 

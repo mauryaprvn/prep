@@ -225,7 +225,7 @@ Reach for this when you keep flipping `mid + 1` vs `mid - 1` under pressure — 
 
 **What we tweak:** we collapse the predicate to equality. This is the textbook case (LeetCode 704), shown so the rest of the note can build on it.
 
-> **Problem (LC 704 — Binary Search).** Given a sorted array of distinct integers and a `target`, return its index, or `-1`.
+> **Problem ([LC 704](https://leetcode.com/problems/binary-search/) — Binary Search).** Given a sorted array of distinct integers and a `target`, return its index, or `-1`.
 
 ```go
 func search(nums []int, target int) int {
@@ -262,7 +262,7 @@ lower_bound(t) = first index with A[i] >= t     (predicate: A[i] >= t)
 upper_bound(t) = first index with A[i] >  t      (predicate: A[i] >  t)
 ```
 
-> **Problem (LC 34 — Find First and Last Position).** Return `[first, last]` indexes of `target` in a sorted array, or `[-1, -1]`.
+> **Problem ([LC 34](https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/) — Find First and Last Position).** Return `[first, last]` indexes of `target` in a sorted array, or `[-1, -1]`.
 
 ```go
 func searchRange(nums []int, target int) []int {
@@ -284,10 +284,10 @@ Only the predicate changed between the two calls — from `>= target` to `> targ
 
 The same boundary engine, with different predicates, also solves:
 
-- **LC 35 Search Insert Position** — `lowerBound(A[i] >= target)`; the answer *is* the insertion point.
-- **LC 278 First Bad Version** — `lowerBound(isBad(i))`; the array is the version line, the predicate is the API call.
-- **LC 744 Smallest Letter Greater Than Target** — `upper_bound`, then wrap around the alphabet.
-- **LC 1283 Smallest Divisor / LC 1539 Kth Missing Positive** — same lower_bound spine, different predicate.
+- **[LC 35](https://leetcode.com/problems/search-insert-position/) Search Insert Position** — `lowerBound(A[i] >= target)`; the answer *is* the insertion point.
+- **[LC 278](https://leetcode.com/problems/first-bad-version/) First Bad Version** — `lowerBound(isBad(i))`; the array is the version line, the predicate is the API call.
+- **[LC 744](https://leetcode.com/problems/find-smallest-letter-greater-than-target/) Smallest Letter Greater Than Target** — `upper_bound`, then wrap around the alphabet.
+- **[LC 1283](https://leetcode.com/problems/find-the-smallest-divisor-given-a-threshold/) Smallest Divisor / [LC 1539](https://leetcode.com/problems/kth-missing-positive-number/) Kth Missing Positive** — same lower_bound spine, different predicate.
 
 This is the heart of the user's own note: *"We have often seen problems where we need to find the first / last occurrence of a target."* Both are lower_bound with a one-character difference in the question.
 
@@ -307,7 +307,7 @@ hi + 1 == lo == the insertion point == count of elements < target
 
 That single fact lets you avoid the `ans` variable entirely if you prefer:
 
-> **Problem (LC 35 — Search Insert Position).** Return the target's index, or the index where it would be inserted.
+> **Problem ([LC 35](https://leetcode.com/problems/search-insert-position/) — Search Insert Position).** Return the target's index, or the index where it would be inserted.
 
 ```go
 func searchInsert(nums []int, target int) int {
@@ -338,7 +338,7 @@ The user's note nails the takeaway: *"If you do not use `ans`, then you have to 
 
 A rotated array like `[4,5,6,7,0,1,2]` has exactly one place where it drops. The minimum sits at the bottom of that cliff, and it is the only element smaller than its predecessor.
 
-> **Problem (LC 153 — Find Minimum in Rotated Sorted Array).** Distinct values, return the minimum.
+> **Problem ([LC 153](https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/) — Find Minimum in Rotated Sorted Array).** Distinct values, return the minimum.
 
 The predicate compares `mid` to the **right endpoint** `hi`, because `A[hi]` always belongs to the low run (or the array is unrotated):
 
@@ -357,7 +357,7 @@ func findMin(nums []int) int {
 }
 ```
 
-Searching for a target in the same structure (LC 33) reuses the "which half is sorted" idea, then does an ordinary range check inside the sorted half:
+Searching for a target in the same structure ([LC 33](https://leetcode.com/problems/search-in-rotated-sorted-array/)) reuses the "which half is sorted" idea, then does an ordinary range check inside the sorted half:
 
 > **Problem (LC 33 — Search in Rotated Sorted Array).** Distinct values, return the index of `target` or `-1`.
 
@@ -387,7 +387,7 @@ func searchRotated(nums []int, target int) int {
 }
 ```
 
-**Duplicates break the predicate.** When `nums[lo] == nums[mid] == nums[hi]` you cannot tell which side is sorted, so LC 81 / LC 154 add one line — `hi--` (or `lo++`) to shrink the ambiguity — degrading the worst case to `O(n)`:
+**Duplicates break the predicate.** When `nums[lo] == nums[mid] == nums[hi]` you cannot tell which side is sorted, so [LC 81](https://leetcode.com/problems/search-in-rotated-sorted-array-ii/) / [LC 154](https://leetcode.com/problems/find-minimum-in-rotated-sorted-array-ii/) add one line — `hi--` (or `lo++`) to shrink the ambiguity — degrading the worst case to `O(n)`:
 
 ```diff
   if nums[lo] <= nums[mid] {
@@ -407,7 +407,7 @@ func searchRotated(nums []int, target int) int {
 
 ![Peak finding by comparing a midpoint to its neighbour](assets/binary-search/mountain-peak.svg)
 
-> **Problem (LC 852 — Peak Index in a Mountain Array).** The array strictly rises then strictly falls; return the peak's index.
+> **Problem ([LC 852](https://leetcode.com/problems/peak-index-in-a-mountain-array/) — Peak Index in a Mountain Array).** The array strictly rises then strictly falls; return the peak's index.
 
 The slope is the predicate: `P(x) = A[x] > A[x+1]`. It is false on the climbing prefix and true from the summit onward — a clean `F F F T T T`. The first true index is the peak.
 
@@ -426,13 +426,13 @@ func peakIndexInMountainArray(a []int) int {
 }
 ```
 
-The remarkable part: **this works on arrays that are not sorted at all** (LC 162 Find Peak Element, where `nums[i] != nums[i+1]` is the only guarantee and `nums[-1] = nums[n] = -inf`). Monotonicity of the *predicate* is all binary search needs; the *array* can be arbitrary. That is the whole point of the main theorem in section 2.
+The remarkable part: **this works on arrays that are not sorted at all** ([LC 162](https://leetcode.com/problems/find-peak-element/) Find Peak Element, where `nums[i] != nums[i+1]` is the only guarantee and `nums[-1] = nums[n] = -inf`). Monotonicity of the *predicate* is all binary search needs; the *array* can be arbitrary. That is the whole point of the main theorem in section 2.
 
 This generalizes upward:
 
-- **LC 1095 Find in Mountain Array** — first binary search for the peak, then binary search the ascending half and the descending half separately.
-- **LC 1901 Find a Peak Element II** — binary search on *columns*; in each midpoint column take the row-max, then move toward the larger neighbour column. `O(m log n)`.
-- **LC 540 Single Element in a Sorted Array** — pair up indexes; the predicate "is the first half intact?" uses `mid XOR 1` to find the broken pair in `O(log n)`.
+- **[LC 1095](https://leetcode.com/problems/find-in-mountain-array/) Find in Mountain Array** — first binary search for the peak, then binary search the ascending half and the descending half separately.
+- **[LC 1901](https://leetcode.com/problems/find-a-peak-element-ii/) Find a Peak Element II** — binary search on *columns*; in each midpoint column take the row-max, then move toward the larger neighbour column. `O(m log n)`.
+- **[LC 540](https://leetcode.com/problems/single-element-in-a-sorted-array/) Single Element in a Sorted Array** — pair up indexes; the predicate "is the first half intact?" uses `mid XOR 1` to find the broken pair in `O(log n)`.
 
 ---
 
@@ -465,7 +465,7 @@ The staff-level habit this teaches: **when the raw input is not monotone for you
 
 ![Binary search on the answer using a feasibility predicate](assets/binary-search/answer-space-feasibility.svg)
 
-> **Problem (LC 1011 — Capacity To Ship Packages Within D Days).** Ship packages in order; choose the **smallest** ship capacity so everything ships within `days`.
+> **Problem ([LC 1011](https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/) — Capacity To Ship Packages Within D Days).** Ship packages in order; choose the **smallest** ship capacity so everything ships within `days`.
 
 The data (`weights`) is not sorted and never gets searched. Instead we search the *capacity*: `feasible(cap)` = "can we finish within `days` at this capacity?" A bigger ship is never harder, so `feasible` is monotone `F F F T T T`. The bounds are forced by the problem, not the data order:
 

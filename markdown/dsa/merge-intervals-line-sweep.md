@@ -137,9 +137,9 @@ For meeting rooms:
 
 Problem set created:
 
-- Merge Intervals: merge `[1,4]` and `[4,5]` into `[1,5]` because closed intervals share endpoint `4`.
-- Meeting Rooms: decide whether a person can attend all meetings, where `[1,4)` and `[4,5)` do not conflict.
-- Divide Intervals Into Minimum Number of Groups: place inclusive intervals into the fewest groups, so `[1,4]` conflicts with `[4,6]`.
+- Merge Intervals ([LeetCode 56](https://leetcode.com/problems/merge-intervals/)): merge `[1,4]` and `[4,5]` into `[1,5]` because closed intervals share endpoint `4`.
+- Meeting Rooms ([LeetCode 252](https://leetcode.com/problems/meeting-rooms/)): decide whether a person can attend all meetings, where `[1,4)` and `[4,5)` do not conflict.
+- Divide Intervals Into Minimum Number of Groups ([LeetCode 2406](https://leetcode.com/problems/divide-intervals-into-minimum-number-of-groups/)): place inclusive intervals into the fewest groups, so `[1,4]` conflicts with `[4,6]`.
 
 Problem this creates: given intervals that touch at one endpoint, decide whether they should be treated as connected or separate.
 
@@ -175,8 +175,8 @@ Code delta:
 
 Problem set created:
 
-- Merge Intervals by line sweep: return the union of all input intervals.
-- Summary Ranges: continuously report disjoint ranges after numbers arrive from a stream.
+- Merge Intervals by line sweep ([LeetCode 56](https://leetcode.com/problems/merge-intervals/)): return the union of all input intervals.
+- Summary Ranges ([LeetCode 228](https://leetcode.com/problems/summary-ranges/)): continuously report disjoint ranges after numbers arrive from a stream.
 - Covered ranges in a bounded domain: return the portions of a fixed range covered by at least one interval.
 
 Problem this creates: given closed intervals, return the smallest sorted list of intervals that covers every input point.
@@ -223,11 +223,11 @@ Code delta from event sweep:
 
 Problem set created:
 
-- Merge Intervals: sort intervals and merge every overlapping/touching block.
-- Insert Interval: insert one new interval into an already sorted disjoint list.
-- Count Ways to Group Overlapping Ranges: first merge overlapping ranges, then count independent merged blocks.
-- Count Days Without Meetings: merge meeting days, then count days outside the merged busy blocks.
-- Minimize Connected Groups by Inserting Interval: find how one inserted interval can connect existing merged groups.
+- Merge Intervals ([LeetCode 56](https://leetcode.com/problems/merge-intervals/)): sort intervals and merge every overlapping/touching block.
+- Insert Interval ([LeetCode 57](https://leetcode.com/problems/insert-interval/)): insert one new interval into an already sorted disjoint list.
+- Count Ways to Group Overlapping Ranges ([LeetCode 2580](https://leetcode.com/problems/count-ways-to-group-overlapping-ranges/)): first merge overlapping ranges, then count independent merged blocks.
+- Count Days Without Meetings ([LeetCode 3169](https://leetcode.com/problems/count-days-without-meetings/)): merge meeting days, then count days outside the merged busy blocks.
+- Minimize Connected Groups by Inserting Interval ([LeetCode 3323](https://leetcode.com/problems/minimize-connected-groups-by-inserting-interval/)): find how one inserted interval can connect existing merged groups.
 
 Problem this creates: given unsorted intervals, merge all overlapping intervals and return sorted disjoint intervals.
 
@@ -269,9 +269,9 @@ Code delta from Merge Intervals:
 
 Problem set created:
 
-- Insert Interval: insert one interval into a clean list and merge only the intervals it touches.
+- Insert Interval ([LeetCode 57](https://leetcode.com/problems/insert-interval/)): insert one interval into a clean list and merge only the intervals it touches.
 - One-off calendar insertion: place a new appointment into an already clean schedule.
-- Minimize Connected Groups by Inserting Interval: use one new interval to connect as many existing groups as possible.
+- Minimize Connected Groups by Inserting Interval ([LeetCode 3323](https://leetcode.com/problems/minimize-connected-groups-by-inserting-interval/)): use one new interval to connect as many existing groups as possible.
 
 Problem this creates: given a sorted disjoint list and one new interval, insert it so the result remains sorted and disjoint.
 
@@ -308,11 +308,11 @@ Code delta from covered component:
 
 Problem set created:
 
-- Meeting Rooms II: return how many rooms are needed at the busiest moment.
-- Divide Intervals Into Minimum Number of Groups: return the maximum number of inclusive intervals that overlap.
-- My Calendar III: after each booking, return the maximum booking depth seen so far.
-- Maximum Population Year: find the year with the largest active population.
-- Maximum Team Size with Overlapping Intervals: find the largest set of intervals sharing a common time.
+- Meeting Rooms II ([LeetCode 253](https://leetcode.com/problems/meeting-rooms-ii/)): return how many rooms are needed at the busiest moment.
+- Divide Intervals Into Minimum Number of Groups ([LeetCode 2406](https://leetcode.com/problems/divide-intervals-into-minimum-number-of-groups/)): return the maximum number of inclusive intervals that overlap.
+- My Calendar III ([LeetCode 732](https://leetcode.com/problems/my-calendar-iii/)): after each booking, return the maximum booking depth seen so far.
+- Maximum Population Year ([LeetCode 1854](https://leetcode.com/problems/maximum-population-year/)): find the year with the largest active population.
+- Maximum Team Size with Overlapping Intervals ([LeetCode 3893](https://leetcode.com/problems/maximum-team-size-with-overlapping-intervals/)): find the largest set of intervals sharing a common time.
 
 Problem this creates: given intervals, return the maximum number of intervals active at the same time.
 
@@ -351,11 +351,11 @@ Code delta from event sweep:
 
 Problem set created:
 
-- Car Pooling: add passengers at pickup stops, remove them at drop-off stops, and check capacity.
-- Corporate Flight Bookings: add seats to every flight in an inclusive booking range.
-- Range Addition: apply many range increments and return the final array.
-- Points That Intersect With Cars: count integer points covered by at least one car interval.
-- Check if All Integers in a Range Are Covered: verify every integer in a target range has positive coverage.
+- Car Pooling ([LeetCode 1094](https://leetcode.com/problems/car-pooling/)): add passengers at pickup stops, remove them at drop-off stops, and check capacity.
+- Corporate Flight Bookings ([LeetCode 1109](https://leetcode.com/problems/corporate-flight-bookings/)): add seats to every flight in an inclusive booking range.
+- Range Addition ([LeetCode 370](https://leetcode.com/problems/range-addition/)): apply many range increments and return the final array.
+- Points That Intersect With Cars ([LeetCode 2848](https://leetcode.com/problems/points-that-intersect-with-cars/)): count integer points covered by at least one car interval.
+- Check if All Integers in a Range Are Covered ([LeetCode 1893](https://leetcode.com/problems/check-if-all-the-integers-in-a-range-are-covered/)): verify every integer in a target range has positive coverage.
 
 Problem this creates: given range updates on a small integer axis, compute the active load or final value at each point.
 
@@ -397,8 +397,8 @@ But this section is changing the output from "append merged busy blocks" to "app
 
 Problem set created:
 
-- Employee Free Time: merge everyone's busy time, then return the finite gaps between busy blocks.
-- Count Days Without Meetings: merge meeting days, then count days not covered by any meeting.
+- Employee Free Time ([LeetCode 759](https://leetcode.com/problems/employee-free-time/)): merge everyone's busy time, then return the finite gaps between busy blocks.
+- Count Days Without Meetings ([LeetCode 3169](https://leetcode.com/problems/count-days-without-meetings/)): merge meeting days, then count days not covered by any meeting.
 - Available working windows: inside a fixed workday boundary, return the gaps between occupied intervals.
 
 Problem this creates: given busy intervals, return finite intervals where nobody is busy.
@@ -444,8 +444,8 @@ Code delta from one last-block scan:
 
 Problem set created:
 
-- Interval List Intersections: return every overlap between two sorted disjoint interval lists.
-- Meeting Scheduler: return the earliest overlap long enough for a requested duration.
+- Interval List Intersections ([LeetCode 986](https://leetcode.com/problems/interval-list-intersections/)): return every overlap between two sorted disjoint interval lists.
+- Meeting Scheduler ([LeetCode 1229](https://leetcode.com/problems/meeting-scheduler/)): return the earliest overlap long enough for a requested duration.
 - Multiple sorted availability streams: generalize the same idea to find common available time.
 
 Problem this creates: given two sorted disjoint interval lists, return every interval where both lists are active.
@@ -494,9 +494,9 @@ Code delta from peak counter:
 
 Problem set created:
 
-- Minimum Interval to Include Each Query: for each query point, return the smallest interval covering it.
-- Smallest Range Covering Elements from K Lists: keep one active candidate from each list and minimize the covered range.
-- Skyline Problem: sweep building edges while a heap tells you the tallest active building.
+- Minimum Interval to Include Each Query ([LeetCode 1851](https://leetcode.com/problems/minimum-interval-to-include-each-query/)): for each query point, return the smallest interval covering it.
+- Smallest Range Covering Elements from K Lists ([LeetCode 632](https://leetcode.com/problems/smallest-range-covering-elements-from-k-lists/)): keep one active candidate from each list and minimize the covered range.
+- Skyline Problem ([LeetCode 218](https://leetcode.com/problems/the-skyline-problem/)): sweep building edges while a heap tells you the tallest active building.
 
 Problem this creates: for each query point, return the size of the smallest interval containing that point.
 
@@ -535,9 +535,9 @@ Code delta from heap query sweep:
 
 Problem set created:
 
-- Number of Flowers in Full Bloom: for each person time, count flowers whose inclusive bloom interval contains it.
+- Number of Flowers in Full Bloom ([LeetCode 2251](https://leetcode.com/problems/number-of-flowers-in-full-bloom/)): for each person time, count flowers whose inclusive bloom interval contains it.
 - Active interval counts at query times: return how many intervals cover each query point.
-- Find Right Interval: for each interval, binary-search the smallest start that is at least its end.
+- Find Right Interval ([LeetCode 436](https://leetcode.com/problems/find-right-interval/)): for each interval, binary-search the smallest start that is at least its end.
 
 Problem this creates: for each query time, return how many closed intervals contain it.
 
@@ -577,10 +577,10 @@ Code delta from start-sorted merge:
 
 Problem set created:
 
-- Non-overlapping Intervals: remove the fewest intervals so the remaining intervals do not overlap.
-- Minimum Number of Arrows to Burst Balloons: choose the fewest points that hit all interval balloons.
-- Set Intersection Size At Least Two: choose points so every interval contains at least two chosen points.
-- Maximum Number of Events That Can Be Attended: each day, attend the available event ending soonest.
+- Non-overlapping Intervals ([LeetCode 435](https://leetcode.com/problems/non-overlapping-intervals/)): remove the fewest intervals so the remaining intervals do not overlap.
+- Minimum Number of Arrows to Burst Balloons ([LeetCode 452](https://leetcode.com/problems/minimum-number-of-arrows-to-burst-balloons/)): choose the fewest points that hit all interval balloons.
+- Set Intersection Size At Least Two ([LeetCode 757](https://leetcode.com/problems/set-intersection-size-at-least-two/)): choose points so every interval contains at least two chosen points.
+- Maximum Number of Events That Can Be Attended ([LeetCode 1353](https://leetcode.com/problems/maximum-number-of-events-that-can-be-attended/)): each day, attend the available event ending soonest.
 
 Problem this creates: given intervals, remove the minimum number so the rest are non-overlapping.
 
@@ -787,18 +787,18 @@ The scrape was noisy because `searchKeywords: "interval"` returns both true inte
 
 | Pattern | LeetCode problems |
 |---|---|
-| Start-sort union | 56 Merge Intervals, 57 Insert Interval, 2580 Count Ways to Group Overlapping Ranges, 3169 Count Days Without Meetings, 3323 Minimize Connected Groups by Inserting Interval |
-| Interval subtraction / coverage | 1272 Remove Interval, 1288 Remove Covered Intervals, 2848 Points That Intersect With Cars |
-| Two sorted streams | 986 Interval List Intersections, 1229 Meeting Scheduler |
-| Peak overlap | 252 Meeting Rooms, 253 Meeting Rooms II, 2406 Divide Intervals Into Minimum Number of Groups, 3893 Maximum Team Size with Overlapping Intervals |
-| Difference array / prefix sweep | 370 Range Addition, 1094 Car Pooling, 1109 Corporate Flight Bookings, 2021 Brightest Position on Street |
-| Free gaps | 759 Employee Free Time, 3169 Count Days Without Meetings |
-| Query sweep with heap | 1851 Minimum Interval to Include Each Query |
-| 2D sweep (sweep x, measure y) | 218 The Skyline Problem, 850 Rectangle Area II, 391 Perfect Rectangle |
-| Endpoint binary search | 2251 Number of Flowers in Full Bloom, 436 Find Right Interval |
-| Greedy selection | 435 Non-overlapping Intervals, 452 Minimum Number of Arrows to Burst Balloons, 757 Set Intersection Size At Least Two, 1353 Maximum Number of Events That Can Be Attended |
-| Online ordered intervals | 729 My Calendar I, 731 My Calendar II, 732 My Calendar III, 715 Range Module, 352 Data Stream as Disjoint Intervals, 2276 Count Integers in Intervals, 2158 Amount of New Area Painted Each Day |
-| Weighted selection | 1235 Maximum Profit in Job Scheduling, 3414 Maximum Score of Non-overlapping Intervals |
+| Start-sort union | [56 Merge Intervals](https://leetcode.com/problems/merge-intervals/), [57 Insert Interval](https://leetcode.com/problems/insert-interval/), [2580 Count Ways to Group Overlapping Ranges](https://leetcode.com/problems/count-ways-to-group-overlapping-ranges/), [3169 Count Days Without Meetings](https://leetcode.com/problems/count-days-without-meetings/), [3323 Minimize Connected Groups by Inserting Interval](https://leetcode.com/problems/minimize-connected-groups-by-inserting-interval/) |
+| Interval subtraction / coverage | [1272 Remove Interval](https://leetcode.com/problems/remove-interval/), [1288 Remove Covered Intervals](https://leetcode.com/problems/remove-covered-intervals/), [2848 Points That Intersect With Cars](https://leetcode.com/problems/points-that-intersect-with-cars/) |
+| Two sorted streams | [986 Interval List Intersections](https://leetcode.com/problems/interval-list-intersections/), [1229 Meeting Scheduler](https://leetcode.com/problems/meeting-scheduler/) |
+| Peak overlap | [252 Meeting Rooms](https://leetcode.com/problems/meeting-rooms/), [253 Meeting Rooms II](https://leetcode.com/problems/meeting-rooms-ii/), [2406 Divide Intervals Into Minimum Number of Groups](https://leetcode.com/problems/divide-intervals-into-minimum-number-of-groups/), [3893 Maximum Team Size with Overlapping Intervals](https://leetcode.com/problems/maximum-team-size-with-overlapping-intervals/) |
+| Difference array / prefix sweep | [370 Range Addition](https://leetcode.com/problems/range-addition/), [1094 Car Pooling](https://leetcode.com/problems/car-pooling/), [1109 Corporate Flight Bookings](https://leetcode.com/problems/corporate-flight-bookings/), [2021 Brightest Position on Street](https://leetcode.com/problems/brightest-position-on-street/) |
+| Free gaps | [759 Employee Free Time](https://leetcode.com/problems/employee-free-time/), [3169 Count Days Without Meetings](https://leetcode.com/problems/count-days-without-meetings/) |
+| Query sweep with heap | [1851 Minimum Interval to Include Each Query](https://leetcode.com/problems/minimum-interval-to-include-each-query/) |
+| 2D sweep (sweep x, measure y) | [218 The Skyline Problem](https://leetcode.com/problems/the-skyline-problem/), [850 Rectangle Area II](https://leetcode.com/problems/rectangle-area-ii/), [391 Perfect Rectangle](https://leetcode.com/problems/perfect-rectangle/) |
+| Endpoint binary search | [2251 Number of Flowers in Full Bloom](https://leetcode.com/problems/number-of-flowers-in-full-bloom/), [436 Find Right Interval](https://leetcode.com/problems/find-right-interval/) |
+| Greedy selection | [435 Non-overlapping Intervals](https://leetcode.com/problems/non-overlapping-intervals/), [452 Minimum Number of Arrows to Burst Balloons](https://leetcode.com/problems/minimum-number-of-arrows-to-burst-balloons/), [757 Set Intersection Size At Least Two](https://leetcode.com/problems/set-intersection-size-at-least-two/), [1353 Maximum Number of Events That Can Be Attended](https://leetcode.com/problems/maximum-number-of-events-that-can-be-attended/) |
+| Online ordered intervals | [729 My Calendar I](https://leetcode.com/problems/my-calendar-i/), [731 My Calendar II](https://leetcode.com/problems/my-calendar-ii/), [732 My Calendar III](https://leetcode.com/problems/my-calendar-iii/), [715 Range Module](https://leetcode.com/problems/range-module/), [352 Data Stream as Disjoint Intervals](https://leetcode.com/problems/data-stream-as-disjoint-intervals/), [2276 Count Integers in Intervals](https://leetcode.com/problems/count-integers-in-intervals/), [2158 Amount of New Area Painted Each Day](https://leetcode.com/problems/amount-of-new-area-painted-each-day/) |
+| Weighted selection | [1235 Maximum Profit in Job Scheduling](https://leetcode.com/problems/maximum-profit-in-job-scheduling/), [3414 Maximum Score of Non-overlapping Intervals](https://leetcode.com/problems/maximum-score-of-non-overlapping-intervals/) |
 
 ## 17. Full Go Code
 

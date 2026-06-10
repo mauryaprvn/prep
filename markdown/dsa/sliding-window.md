@@ -1338,23 +1338,23 @@ Use this order while reading the problem:
 | Level | Problem | Pattern created |
 | --- | --- | --- |
 | 1 | Maximum Sum Subarray of Size K | fixed window, implicit left |
-| 2 | Max Consecutive Ones III | longest valid under budget |
-| 2 | Permutation in String | fixed window plus frequency debt |
-| 2 | Minimum Size Subarray Sum | shortest valid positive-sum window |
-| 2 | Subarray Product Less Than K | count all valid suffixes |
-| 3 | Longest Substring Without Repeating Characters | last-seen jump map |
-| 3 | Fruit Into Baskets | at most two distinct with map |
-| 3 | Longest Repeating Character Replacement | frequency array plus derived max |
-| 3 | Number of Substrings Containing All Three Characters | count all valid right extensions |
-| 4 | Minimum Window Substring | shortest window plus frequency debt |
-| 4 | Subarrays With K Different Integers | exactly K via two at-most counts |
-| 4 | Count Number of Nice Subarrays | exactly K via at-most scalar count |
-| 4 | Sliding Window Maximum | fixed window plus monotonic deque |
-| 4 | Longest Nice Subarray | bitmask membership window |
-| 4 | Maximum Points You Can Obtain from Cards | complement fixed window |
-| 4 | Replace the Substring for Balanced String | outside-window validity |
-| 4 | Count Subarrays Where Max Element Appears at Least K Times | count all valid right extensions |
-| 5 | Shortest Subarray With Sum At Least K | prefix sums plus monotonic deque |
+| 2 | [Max Consecutive Ones III](https://leetcode.com/problems/max-consecutive-ones-iii/) | longest valid under budget |
+| 2 | [Permutation in String](https://leetcode.com/problems/permutation-in-string/) | fixed window plus frequency debt |
+| 2 | [Minimum Size Subarray Sum](https://leetcode.com/problems/minimum-size-subarray-sum/) | shortest valid positive-sum window |
+| 2 | [Subarray Product Less Than K](https://leetcode.com/problems/subarray-product-less-than-k/) | count all valid suffixes |
+| 3 | [Longest Substring Without Repeating Characters](https://leetcode.com/problems/longest-substring-without-repeating-characters/) | last-seen jump map |
+| 3 | [Fruit Into Baskets](https://leetcode.com/problems/fruit-into-baskets/) | at most two distinct with map |
+| 3 | [Longest Repeating Character Replacement](https://leetcode.com/problems/longest-repeating-character-replacement/) | frequency array plus derived max |
+| 3 | [Number of Substrings Containing All Three Characters](https://leetcode.com/problems/number-of-substrings-containing-all-three-characters/) | count all valid right extensions |
+| 4 | [Minimum Window Substring](https://leetcode.com/problems/minimum-window-substring/) | shortest window plus frequency debt |
+| 4 | [Subarrays with K Different Integers](https://leetcode.com/problems/subarrays-with-k-different-integers/) | exactly K via two at-most counts |
+| 4 | [Count Number of Nice Subarrays](https://leetcode.com/problems/count-number-of-nice-subarrays/) | exactly K via at-most scalar count |
+| 4 | [Sliding Window Maximum](https://leetcode.com/problems/sliding-window-maximum/) | fixed window plus monotonic deque |
+| 4 | [Longest Nice Subarray](https://leetcode.com/problems/longest-nice-subarray/) | bitmask membership window |
+| 4 | [Maximum Points You Can Obtain from Cards](https://leetcode.com/problems/maximum-points-you-can-obtain-from-cards/) | complement fixed window |
+| 4 | [Replace the Substring for Balanced String](https://leetcode.com/problems/replace-the-substring-for-balanced-string/) | outside-window validity |
+| 4 | [Count Subarrays Where Max Element Appears at Least K Times](https://leetcode.com/problems/count-subarrays-where-max-element-appears-at-least-k-times/) | count all valid right extensions |
+| 5 | [Shortest Subarray with Sum at Least K](https://leetcode.com/problems/shortest-subarray-with-sum-at-least-k/) | prefix sums plus monotonic deque |
 
 ## What To Say In A Strong Interview Explanation
 

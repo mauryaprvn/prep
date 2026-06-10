@@ -4,7 +4,7 @@ Audience: senior and staff interviews
 Language: Go 1.22+
 Goal: learn binary search tree problems as a small set of problem families built from BST ordering.
 
-This note is split from the broader binary-tree tutorial. Keep the general DFS/BFS/LCA patterns in [binary-tree-staff-interview-prep-go.md](binary-tree-staff-interview-prep-go.md); use this note when the tree has the BST ordering guarantee.
+This note is split from the broader binary-tree tutorial. Keep the general DFS/BFS/LCA patterns in [binary-tree-recreated.md](binary-tree-recreated.md); use this note when the tree has the BST ordering guarantee.
 
 ---
 
@@ -48,9 +48,9 @@ Common problems:
 
 | Problem | What it asks | Why BST order fits |
 | --- | --- | --- |
-| Kth Smallest In BST | return the `k`th emitted value in sorted order | inorder emits sorted values |
-| BST Iterator | support repeated `Next()` and `HasNext()` in sorted order | iterative inorder exposes one value at a time |
-| Validate BST | decide whether the tree obeys BST ordering | inorder stream must be strictly increasing |
+| [Kth Smallest Element in a BST](https://leetcode.com/problems/kth-smallest-element-in-a-bst/) | return the `k`th emitted value in sorted order | inorder emits sorted values |
+| [Binary Search Tree Iterator](https://leetcode.com/problems/binary-search-tree-iterator/) | support repeated `Next()` and `HasNext()` in sorted order | iterative inorder exposes one value at a time |
+| [Validate Binary Search Tree](https://leetcode.com/problems/validate-binary-search-tree/) | decide whether the tree obeys BST ordering | inorder stream must be strictly increasing |
 
 ### Kth Smallest In BST
 
@@ -184,10 +184,10 @@ Common problems:
 
 | Problem | What it asks | Why one path fits |
 | --- | --- | --- |
-| Search In BST | find the node whose value equals `target` | each comparison discards half the remaining tree shape |
-| Insert Into BST | add a value while preserving BST order | the nil slot on the search path is the insertion point |
-| Delete Node In BST | remove a value while preserving BST order | search is one path; only the found node needs repair |
-| LCA In BST | return the lowest ancestor that contains both targets | when values split around a node, that node is the LCA |
+| [Search in a Binary Search Tree](https://leetcode.com/problems/search-in-a-binary-search-tree/) | find the node whose value equals `target` | each comparison discards half the remaining tree shape |
+| [Insert into a Binary Search Tree](https://leetcode.com/problems/insert-into-a-binary-search-tree/) | add a value while preserving BST order | the nil slot on the search path is the insertion point |
+| [Delete Node in a BST](https://leetcode.com/problems/delete-node-in-a-bst/) | remove a value while preserving BST order | search is one path; only the found node needs repair |
+| [Lowest Common Ancestor of a Binary Search Tree](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-search-tree/) | return the lowest ancestor that contains both targets | when values split around a node, that node is the LCA |
 
 ![BST search path family](assets/bst-staff-interview-prep-go/03-search-path-tweaks.svg)
 
@@ -245,9 +245,9 @@ Delete has one extra step: after finding the node, repair the tree. The clean re
 deleteNode(root, key) returns the new root of this subtree after deletion.
 ```
 
-- this is the template
+This is the template:
 
-```java
+```go
 func deleteNode(root *TreeNode, key int) *TreeNode {
 	if root == nil {
 		return nil
@@ -680,8 +680,8 @@ Common problems:
 
 | Problem | What it asks | Why BST order fits |
 | --- | --- | --- |
-| Range Sum BST | sum values between `low` and `high` | if a node is too small or too large, one whole side is irrelevant |
-| Trim BST | remove every node outside `[low, high]` and return the new root | skipped sides can be replaced by the only side that may still be valid |
+| [Range Sum of BST](https://leetcode.com/problems/range-sum-of-bst/) | sum values between `low` and `high` | if a node is too small or too large, one whole side is irrelevant |
+| [Trim a Binary Search Tree](https://leetcode.com/problems/trim-a-binary-search-tree/) | remove every node outside `[low, high]` and return the new root | skipped sides can be replaced by the only side that may still be valid |
 
 ![BST range pruning family](assets/bst-staff-interview-prep-go/04-range-pruning.svg)
 
@@ -744,9 +744,9 @@ Common problems:
 
 | Problem | What it asks | Why BST order fits |
 | --- | --- | --- |
-| Closest BST Value | return the value closest to a numeric target | one search path gives increasingly tight candidates |
-| Inorder Predecessor / Successor | return the nearest smaller or larger node | BST order defines sorted neighbors |
-| Two Sum IV | decide whether two BST values sum to `k` | sorted traversal enables set lookup, array two pointers, or two iterators |
+| [Closest Binary Search Tree Value](https://leetcode.com/problems/closest-binary-search-tree-value/) | return the value closest to a numeric target | one search path gives increasingly tight candidates |
+| [Inorder Successor in BST](https://leetcode.com/problems/inorder-successor-in-bst/) | return the nearest smaller or larger node | BST order defines sorted neighbors |
+| [Two Sum IV - Input is a BST](https://leetcode.com/problems/two-sum-iv-input-is-a-bst/) | decide whether two BST values sum to `k` | sorted traversal enables set lookup, array two pointers, or two iterators |
 
 ![BST predecessor and successor family](assets/bst-staff-interview-prep-go/05-predecessor-successor.svg)
 
@@ -797,8 +797,8 @@ Common problems:
 
 | Problem | What it asks | Why postorder fits |
 | --- | --- | --- |
-| Largest BST Subtree | find the largest node-count subtree that is a valid BST | parent validity depends on child validity and child min/max |
-| Maximum Sum BST | find the maximum-sum subtree that is a valid BST | same BST proof, but return subtree sum |
+| [Largest BST Subtree](https://leetcode.com/problems/largest-bst-subtree/) | find the largest node-count subtree that is a valid BST | parent validity depends on child validity and child min/max |
+| [Maximum Sum BST in Binary Tree](https://leetcode.com/problems/maximum-sum-bst-in-binary-tree/) | find the maximum-sum subtree that is a valid BST | same BST proof, but return subtree sum |
 
 Now the answer is not a single search path or stream position. Every subtree must prove whether it is a BST and report the facts the parent needs.
 
@@ -899,9 +899,9 @@ Common problems:
 
 | Problem | What it asks | Why sorted order fits |
 | --- | --- | --- |
-| Convert Sorted Array To BST | build a height-balanced BST from sorted array values | middle value becomes root, halves become subtrees |
-| Convert Sorted List To BST | build a height-balanced BST from a sorted linked list | same shape, but access to middle is harder |
-| Balance A BST | rebuild an unbalanced BST into a balanced one | inorder gives sorted values, then middle-as-root rebuilds |
+| [Convert Sorted Array to Binary Search Tree](https://leetcode.com/problems/convert-sorted-array-to-binary-search-tree/) | build a height-balanced BST from sorted array values | middle value becomes root, halves become subtrees |
+| [Convert Sorted List to Binary Search Tree](https://leetcode.com/problems/convert-sorted-list-to-binary-search-tree/) | build a height-balanced BST from a sorted linked list | same shape, but access to middle is harder |
+| [Balance a Binary Search Tree](https://leetcode.com/problems/balance-a-binary-search-tree/) | rebuild an unbalanced BST into a balanced one | inorder gives sorted values, then middle-as-root rebuilds |
 
 ![Build balanced BST from sorted data](assets/bst-staff-interview-prep-go/07-sorted-rebuild.svg)
 
