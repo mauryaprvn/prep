@@ -50,7 +50,7 @@ There are two base stack shapes:
 
 **Problem sets created**
 
-- Next Greater Element
+- [Next Greater Element](https://leetcode.com/problems/next-greater-element-i/)
 - Next Smaller Element
 
 The stack-order SVG uses a stable visual vocabulary:
@@ -87,7 +87,7 @@ To create the increasing version, only the comparison flips:
 
 | Timing | Meaning | Problem sets created |
 | --- | --- | --- |
-| Answer while popping | Current value resolves older indexes | Next Greater, Daily Temperatures |
+| Answer while popping | Current value resolves older indexes | Next Greater, [Daily Temperatures](https://leetcode.com/problems/daily-temperatures/) |
 | Answer before pushing | After cleanup, top is nearest previous boundary | Previous Greater, Previous Smaller |
 | Answer from front | This is no longer a stack; it is a deque | Sliding Window Maximum |
 

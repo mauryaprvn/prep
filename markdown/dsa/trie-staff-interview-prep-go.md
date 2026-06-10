@@ -229,7 +229,7 @@ Walk-and-act lets us *change when to stop*. So far we walked the full query and 
 
 ![Replace Words: stop at the first terminal along the walk](assets/trie-staff-interview-prep-go/06-replace-words-stop-first.svg)
 
-**Problem (LC 648, Replace Words).** Given a dictionary of "roots" and a sentence, replace each word with the shortest root that is a prefix of it. If none, keep the word.
+**Problem ([LC 648](https://leetcode.com/problems/replace-words/), Replace Words).** Given a dictionary of "roots" and a sentence, replace each word with the shortest root that is a prefix of it. If none, keep the word.
 
 The shape:
 
@@ -286,7 +286,7 @@ Up to now the trie has been the only data structure in motion. The next class of
 
 ![Word Search II: grid DFS pruned by trie](assets/trie-staff-interview-prep-go/07-word-search-ii.svg)
 
-**Problem (LC 212, Word Search II).** Given a `m x n` board and a list of words, return all words that can be formed by adjacent (4-directional) paths on the board with no cell reused per word.
+**Problem ([LC 212](https://leetcode.com/problems/word-search-ii/), Word Search II).** Given a `m x n` board and a list of words, return all words that can be formed by adjacent (4-directional) paths on the board with no cell reused per word.
 
 Naive: for each word, run grid DFS. Cost `O(words * cells * 4^L)`.
 
@@ -368,7 +368,7 @@ Until now the alphabet has been a-z. The trie machinery does not care. Change th
 
 ![Binary trie: greedy walk maximises XOR bit by bit](assets/trie-staff-interview-prep-go/08-binary-trie-xor.svg)
 
-**Problem (LC 421, Maximum XOR of Two Numbers).** Given an array of integers, find the maximum value of `a XOR b` for any pair.
+**Problem ([LC 421](https://leetcode.com/problems/maximum-xor-of-two-numbers-in-an-array/), Maximum XOR of Two Numbers).** Given an array of integers, find the maximum value of `a XOR b` for any pair.
 
 The trick: insert each number bit-by-bit into a binary trie, MSB first. For a query `x`, greedily pick the **opposite-bit** child at each level when it exists. Each opposite step contributes `1 << i` to the XOR; falling back contributes `0`.
 
@@ -434,7 +434,7 @@ So far we have inserted forward and walked forward. **What if the *query* arrive
 
 ![Stream of characters: reverse-insert + walk backwards](assets/trie-staff-interview-prep-go/09-stream-reverse-insert.svg)
 
-**Problem (LC 1032, Stream of Characters).** Build a structure that supports `query(c)`: returns true if any dictionary word equals some suffix of the characters seen so far.
+**Problem ([LC 1032](https://leetcode.com/problems/stream-of-characters/), Stream of Characters).** Build a structure that supports `query(c)`: returns true if any dictionary word equals some suffix of the characters seen so far.
 
 The mental flip: rather than maintain a moving set of partial matches forward (Aho-Corasick territory), **insert every dictionary word reversed** into a trie. Now on each `query(c)`, append `c` to a buffer and walk the trie starting from root, consuming the buffer backwards (newest character first). The first terminal you hit confirms a match.
 
@@ -578,16 +578,16 @@ The named problems below are grouped by which dimension of the invariant they va
 
 | Variation dimension                                | Named problems                                                                                                       |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Walk-and-terminal-check                            | LC 208 Implement Trie, LC 14 Longest Common Prefix (multi-trie)                                                       |
+| Walk-and-terminal-check                            | [LC 208](https://leetcode.com/problems/implement-trie-prefix-tree/) Implement Trie, [LC 14](https://leetcode.com/problems/longest-common-prefix/) Longest Common Prefix (multi-trie)                                                       |
 | Walk-then-DFS subtree                              | LC 1268 Suggest Products, design autocomplete, top-K completions                                                      |
-| Branching on wildcard                              | LC 211 Add and Search Word, LC 720 Longest Word in Dictionary                                                          |
-| Stop at first terminal / track best terminal       | LC 648 Replace Words, LC 139 Word Break (trie variant), LC 140 Word Break II                                          |
-| Trie as rule book for outer DFS                    | LC 212 Word Search II, LC 425 Word Squares                                                                            |
-| Alphabet = bits                                    | LC 421 Maximum XOR, persistent binary trie for range XOR, LC 1707 Maximum XOR with element from array                  |
-| Reversed insert, suffix matching                   | LC 1032 Stream of Characters, suffix-aware tokenisers                                                                   |
-| Payload propagated up/down                         | LC 677 Map Sum Pairs, weighted autocompletes, type-ahead with frequency                                                |
+| Branching on wildcard                              | [LC 211](https://leetcode.com/problems/design-add-and-search-words-data-structure/) Add and Search Word, [LC 720](https://leetcode.com/problems/longest-word-in-dictionary/) Longest Word in Dictionary                                                          |
+| Stop at first terminal / track best terminal       | [LC 648](https://leetcode.com/problems/replace-words/) Replace Words, [LC 139](https://leetcode.com/problems/word-break/) Word Break (trie variant), [LC 140](https://leetcode.com/problems/word-break-ii/) Word Break II                                          |
+| Trie as rule book for outer DFS                    | [LC 212](https://leetcode.com/problems/word-search-ii/) Word Search II, [LC 425](https://leetcode.com/problems/word-squares/) Word Squares                                                                            |
+| Alphabet = bits                                    | [LC 421](https://leetcode.com/problems/maximum-xor-of-two-numbers-in-an-array/) Maximum XOR, persistent binary trie for range XOR, [LC 1707](https://leetcode.com/problems/maximum-xor-with-an-element-from-array/) Maximum XOR with element from array                  |
+| Reversed insert, suffix matching                   | [LC 1032](https://leetcode.com/problems/stream-of-characters/) Stream of Characters, suffix-aware tokenisers                                                                   |
+| Payload propagated up/down                         | [LC 677](https://leetcode.com/problems/map-sum-pairs/) Map Sum Pairs, weighted autocompletes, type-ahead with frequency                                                |
 | Compression / radix                                | IP prefix routing, file-system path indexes, certain CDN routing                                                       |
-| Delete + ref counting                              | LRU-style auto-completion eviction, LC 472 Concatenated Words (trie + DP)                                              |
+| Delete + ref counting                              | LRU-style auto-completion eviction, [LC 472](https://leetcode.com/problems/concatenated-words/) Concatenated Words (trie + DP)                                              |
 
 Practice strategy: instead of grinding the list, pick **one problem per variation dimension**. The trie part of each is small; the interesting part is recognising which dimension you are being asked about.
 
@@ -597,7 +597,7 @@ Practice strategy: instead of grinding the list, pick **one problem per variatio
 
 A short capstone variation that combines two ideas: walk-the-prefix from Section 5, and store payload at every node visited.
 
-**Problem (LC 677, Map Sum Pairs).** Support `insert(key, val)` and `sum(prefix)` returning the sum of all values for keys starting with `prefix`. Re-inserting a key overrides the previous value.
+**Problem ([LC 677](https://leetcode.com/problems/map-sum-pairs/), Map Sum Pairs).** Support `insert(key, val)` and `sum(prefix)` returning the sum of all values for keys starting with `prefix`. Re-inserting a key overrides the previous value.
 
 The trick: store the **delta** of each insert along the path. Then `sum(prefix)` is `walk(prefix).total`. Each insert is `O(|key|)`, each sum is `O(|prefix|)`.
 

@@ -77,10 +77,10 @@ This is the simplest possible stack problem family. The frame holds nothing exce
 
 **Problem set created**
 
-- LC 20 Valid Parentheses
-- LC 921 Minimum Add to Make Parentheses Valid (counting variant)
-- LC 1249 Minimum Remove to Make Valid Parentheses (index variant)
-- LC 1614 Maximum Nesting Depth of the Parentheses (depth-only variant)
+- [LC 20](https://leetcode.com/problems/valid-parentheses/) Valid Parentheses
+- [LC 921](https://leetcode.com/problems/minimum-add-to-make-parentheses-valid/) Minimum Add to Make Parentheses Valid (counting variant)
+- [LC 1249](https://leetcode.com/problems/minimum-remove-to-make-valid-parentheses/) Minimum Remove to Make Valid Parentheses (index variant)
+- [LC 1614](https://leetcode.com/problems/maximum-nesting-depth-of-the-parentheses/) Maximum Nesting Depth of the Parentheses (depth-only variant)
 
 The single decision in this family is *what the stack stores*. The choice falls out of what you must report:
 
@@ -150,9 +150,9 @@ S1 frames were inert. We extend them with one number — usually a count or a sc
 
 **Problem set created**
 
-- LC 856 Score of Parentheses
-- LC 1021 Remove Outermost Parentheses
-- LC 1190 Reverse Substrings Between Each Pair of Parentheses (frame is a `[]byte` partial)
+- [LC 856](https://leetcode.com/problems/score-of-parentheses/) Score of Parentheses
+- [LC 1021](https://leetcode.com/problems/remove-outermost-parentheses/) Remove Outermost Parentheses
+- [LC 1190](https://leetcode.com/problems/reverse-substrings-between-each-pair-of-parentheses/) Reverse Substrings Between Each Pair of Parentheses (frame is a `[]byte` partial)
 
 For LC 856, the merge rule is:
 
@@ -213,11 +213,11 @@ This is where stack problems jump in difficulty. The interview signal is whether
 
 **Problem set created**
 
-- LC 394 Decode String
-- LC 224 Basic Calculator (only `+`, `-`, parens)
-- LC 227 Basic Calculator II (`+ - * /`, no parens)
-- LC 772 Basic Calculator III (`+ - * /` and parens)
-- LC 736 Parse Lisp Expression (frame is a scope environment)
+- [LC 394](https://leetcode.com/problems/decode-string/) Decode String
+- [LC 224](https://leetcode.com/problems/basic-calculator/) Basic Calculator (only `+`, `-`, parens)
+- [LC 227](https://leetcode.com/problems/basic-calculator-ii/) Basic Calculator II (`+ - * /`, no parens)
+- [LC 772](https://leetcode.com/problems/basic-calculator-iii/) Basic Calculator III (`+ - * /` and parens)
+- [LC 736](https://leetcode.com/problems/parse-lisp-expression/) Parse Lisp Expression (frame is a scope environment)
 
 For LC 394 the merge rule is "repeat the closed frame's text `k` times and append to the parent":
 
@@ -333,10 +333,10 @@ This creates a small loop *inside* the per-element step. Watch out: this is not 
 
 **Problem set created**
 
-- LC 735 Asteroid Collision
-- LC 2390 Removing Stars from a String (degenerate case: every star pops one)
-- LC 1209 Remove All Adjacent Duplicates in String II (counter on the top frame)
-- LC 1047 Remove All Adjacent Duplicates In String (degenerate of LC 1209 with k=2)
+- [LC 735](https://leetcode.com/problems/asteroid-collision/) Asteroid Collision
+- [LC 2390](https://leetcode.com/problems/removing-stars-from-a-string/) Removing Stars from a String (degenerate case: every star pops one)
+- [LC 1209](https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string-ii/) Remove All Adjacent Duplicates in String II (counter on the top frame)
+- [LC 1047](https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string/) Remove All Adjacent Duplicates In String (degenerate of LC 1209 with k=2)
 
 For LC 735, the rule is: a positive asteroid moves right, a negative one moves left. They only collide when a negative meets a positive *at the top of the stack*. The smaller one explodes; equal magnitudes explode both.
 
@@ -395,9 +395,9 @@ Same engine, but now the pop trigger is in-band. The interview check: did you re
 
 **Problem set created**
 
-- LC 71 Simplify Path
-- LC 844 Backspace String Compare (two-pointer is faster, but stack is the canonical first answer)
-- LC 1003 Check If Word Is Valid After Substitutions (`abc` is the closing event)
+- [LC 71](https://leetcode.com/problems/simplify-path/) Simplify Path
+- [LC 844](https://leetcode.com/problems/backspace-string-compare/) Backspace String Compare (two-pointer is faster, but stack is the canonical first answer)
+- [LC 1003](https://leetcode.com/problems/check-if-word-is-valid-after-substitutions/) Check If Word Is Valid After Substitutions (`abc` is the closing event)
 
 LC 71:
 
@@ -434,9 +434,9 @@ This pattern is the answer to "design a stack with `getMin` in O(1)" and its cou
 
 **Problem set created**
 
-- LC 155 Min Stack (and the "Max Stack" mirror, LC 716)
-- LC 1381 Design a Stack With Increment Operation (lazy increment trick)
-- LC 895 Maximum Frequency Stack (parallel stack *per frequency*)
+- [LC 155](https://leetcode.com/problems/min-stack/) Min Stack (and the "Max Stack" mirror, [LC 716](https://leetcode.com/problems/max-stack/))
+- [LC 1381](https://leetcode.com/problems/design-a-stack-with-increment-operation/) Design a Stack With Increment Operation (lazy increment trick)
+- [LC 895](https://leetcode.com/problems/maximum-frequency-stack/) Maximum Frequency Stack (parallel stack *per frequency*)
 
 The Min Stack invariant:
 
@@ -506,9 +506,9 @@ Why does this work? Because each occurrence of an element is pushed onto a *diff
 
 **Problem set created**
 
-- LC 232 Implement Queue using Stacks
-- LC 1472 Design Browser History (two stacks: back history and forward history)
-- LC 173 BST Iterator (one stack — covered in S8 — but the "amortized O(1)" pitch is the same idea)
+- [LC 232](https://leetcode.com/problems/implement-queue-using-stacks/) Implement Queue using Stacks
+- [LC 1472](https://leetcode.com/problems/design-browser-history/) Design Browser History (two stacks: back history and forward history)
+- [LC 173](https://leetcode.com/problems/binary-search-tree-iterator/) BST Iterator (one stack — covered in S8 — but the "amortized O(1)" pitch is the same idea)
 
 LC 232: `in` accepts pushes; `out` serves pops. When `out` is empty, **drain** `in` into `out` once. Because each element moves at most twice (in→out), every operation is amortized O(1).
 
@@ -587,11 +587,11 @@ This family is the bridge from "stack as data structure" to "stack as control fl
 
 **Problem set created**
 
-- LC 94 Binary Tree Inorder Traversal (iterative)
-- LC 144 / 145 Preorder / Postorder Iterative
-- LC 173 Binary Search Tree Iterator (the streaming version of inorder)
-- LC 341 Flatten Nested List Iterator
-- LC 590 / 589 N-ary Tree Iterative Traversals
+- [LC 94](https://leetcode.com/problems/binary-tree-inorder-traversal/) Binary Tree Inorder Traversal (iterative)
+- [LC 144](https://leetcode.com/problems/binary-tree-preorder-traversal/) / [145](https://leetcode.com/problems/binary-tree-postorder-traversal/) Preorder / Postorder Iterative
+- [LC 173](https://leetcode.com/problems/binary-search-tree-iterator/) Binary Search Tree Iterator (the streaming version of inorder)
+- [LC 341](https://leetcode.com/problems/flatten-nested-list-iterator/) Flatten Nested List Iterator
+- [LC 590](https://leetcode.com/problems/n-ary-tree-postorder-traversal/) / [589](https://leetcode.com/problems/n-ary-tree-preorder-traversal/) N-ary Tree Iterative Traversals
 
 For LC 173, the "frame" is a *partially explored ancestor*. A frame on the stack means: "I have already emitted everything in your left subtree, but not you yet."
 
