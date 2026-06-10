@@ -22,7 +22,7 @@ This note continues [`dynamic-programming.md`](dynamic-programming.md), which es
 
 ## Problem 2: Frog Jump
 
-> **Problem.** `heights[i]` is the height of stair `i`. A frog starts on stair `0` and wants to reach stair `n-1`. From stair `i` it may jump to `i+1` or `i+2`, spending `|heights[i] - heights[j]|` energy. Return the **minimum total energy**. (Striver's classic; [LeetCode 1137](https://leetcode.com/problems/n-th-tribonacci-number/)-style.)
+> **Problem.** `heights[i]` is the height of stair `i`. A frog starts on stair `0` and wants to reach stair `n-1`. From stair `i` it may jump to `i+1` or `i+2`, spending `|heights[i] - heights[j]|` energy. Return the **minimum total energy**. (Striver's classic; no exact LeetCode counterpart, but it is the optimization twin of [Min Cost Climbing Stairs](https://leetcode.com/problems/min-cost-climbing-stairs/).)
 
 **The only change from Climbing Stairs:** we are no longer *counting* paths, we are *optimizing* one. So the combine step becomes **`min`** instead of **`+`**, and each edge now carries a cost.
 
