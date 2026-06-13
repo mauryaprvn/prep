@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 480" font-family="monospace, sans-serif">
+  <rect width="940" height="480" fill="#f8fafc" rx="12"/>
+  <text x="470" y="32" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Hard links need the inode/dentry split</text>
+  <text x="470" y="54" text-anchor="middle" fill="#475569" font-size="12">a dentry maps name → inode; two dentries can point at ONE inode — the core "one name per node" model forbids that</text>
+
+  <!-- ── Left: two directories with dentries ── -->
+  <text x="200" y="92" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="bold">dentries (name → inode), in two directories</text>
+
+  <rect x="60" y="110" width="280" height="74" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8" rx="8"/>
+  <text x="78" y="132" fill="#1d4ed8" font-size="11" font-weight="bold">/docs  (Directory)</text>
+  <rect x="80" y="142" width="240" height="30" fill="#ffffff" stroke="#3b82f6"/>
+  <text x="92" y="162" fill="#1e3a8a" font-size="11">"report.txt"   →  inode #7</text>
+
+  <rect x="60" y="250" width="280" height="74" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8" rx="8"/>
+  <text x="78" y="272" fill="#1d4ed8" font-size="11" font-weight="bold">/backup  (Directory)</text>
+  <rect x="80" y="282" width="240" height="30" fill="#ffffff" stroke="#3b82f6"/>
+  <text x="92" y="302" fill="#1e3a8a" font-size="11">"report-copy.txt"  →  inode #7</text>
+
+  <!-- arrows to the inode -->
+  <line x1="320" y1="157" x2="500" y2="210" stroke="#16a34a" stroke-width="2"/>
+  <polygon points="496,205 506,211 495,215" fill="#16a34a"/>
+  <line x1="320" y1="297" x2="500" y2="244" stroke="#16a34a" stroke-width="2"/>
+  <polygon points="496,249 506,243 495,239" fill="#16a34a"/>
+
+  <!-- ── Center: the inode ── -->
+  <text x="585" y="92" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="bold">one inode (the object)</text>
+  <rect x="495" y="180" width="180" height="94" fill="#f0fdf4" stroke="#16a34a" stroke-width="2" rx="8"/>
+  <text x="585" y="204" text-anchor="middle" fill="#15803d" font-size="13" font-weight="bold">inode #7</text>
+  <text x="513" y="226" fill="#14532d" font-size="11">type   = File</text>
+  <text x="513" y="246" fill="#991b1b" font-size="12" font-weight="bold">links  = 2</text>
+  <text x="513" y="266" fill="#14532d" font-size="11">content → Storage</text>
+
+  <!-- arrow inode -> storage -->
+  <line x1="675" y1="227" x2="735" y2="227" stroke="#16a34a" stroke-width="2"/>
+  <polygon points="731,223 741,227 731,231" fill="#16a34a"/>
+  <rect x="745" y="200" width="150" height="54" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4" rx="6"/>
+  <text x="820" y="222" text-anchor="middle" fill="#14532d" font-size="11" font-weight="bold">Storage</text>
+  <text x="820" y="240" text-anchor="middle" fill="#14532d" font-size="10">the bytes (shared)</text>
+
+  <!-- refcount callout -->
+  <rect x="60" y="350" width="500" height="100" fill="#fff7ed" stroke="#f59e0b" stroke-width="1.4" rx="10"/>
+  <text x="80" y="374" fill="#9a3412" font-size="12" font-weight="bold">Lifecycle by reference count:</text>
+  <text x="80" y="396" fill="#7c2d12" font-size="11">• ln creates a 2nd dentry → links++  (now 2)</text>
+  <text x="80" y="416" fill="#7c2d12" font-size="11">• rm removes a dentry → links--  ; free Storage only at 0</text>
+  <text x="80" y="436" fill="#7c2d12" font-size="11">• edits through either name are seen through both</text>
+
+  <!-- forbidden callout -->
+  <rect x="580" y="350" width="300" height="100" fill="#fef2f2" stroke="#dc2626" stroke-width="1.4" rx="10"/>
+  <text x="600" y="374" fill="#991b1b" font-size="12" font-weight="bold">Directories: NOT hard-linkable</text>
+  <text x="600" y="396" fill="#7f1d1d" font-size="10.5">two parents for a directory would</text>
+  <text x="600" y="414" fill="#7f1d1d" font-size="10.5">create a cycle and make ".." ambiguous.</text>
+  <text x="600" y="436" fill="#7f1d1d" font-size="10.5" font-style="italic">POSIX forbids it; the tree stays a tree.</text>
+</svg>
