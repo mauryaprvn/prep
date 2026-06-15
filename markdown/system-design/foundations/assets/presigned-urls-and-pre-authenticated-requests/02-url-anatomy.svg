@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 540" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <style>
+      .title{fill:#0f172a;font-size:20px;font-weight:800}
+      .subtitle{fill:#475569;font-size:13px}
+      .key{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;font-weight:700;fill:#0f172a}
+      .keyl{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;fill:#e2e8f0}
+      .lead{fill:#0f172a;font-size:13px;font-weight:800}
+      .mean{fill:#475569;font-size:13px}
+      .foot{fill:#b91c1c;font-size:12px;font-weight:700}
+    </style>
+  </defs>
+  <rect width="1080" height="540" rx="16" fill="#f8fafc"/>
+  <text x="540" y="34" text-anchor="middle" class="title">Anatomy Of A Pre-Signed URL</text>
+  <text x="540" y="56" text-anchor="middle" class="subtitle">Everything the store needs to verify the request lives in the URL. There is no lookup.</text>
+
+  <rect x="40" y="74" width="1000" height="64" rx="8" fill="#0f172a"/>
+  <text x="56" y="100" class="keyl">https://my-bucket.s3.us-east-1.amazonaws.com/reports/q2.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256</text>
+  <text x="56" y="122" class="keyl">&amp;X-Amz-Credential=...&amp;X-Amz-Date=...&amp;X-Amz-Expires=900&amp;X-Amz-SignedHeaders=host&amp;X-Amz-Signature=8f2c...e1</text>
+
+  <g transform="translate(40,156)">
+    <rect width="470" height="44" rx="7" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+    <text x="14" y="28" class="key">host + /reports/q2.pdf</text>
+    <text x="500" y="20" class="lead">WHAT and WHERE</text>
+    <text x="500" y="38" class="mean">which bucket and object key the request targets</text>
+  </g>
+  <g transform="translate(40,208)">
+    <rect width="470" height="44" rx="7" fill="#eef6f6" stroke="#1f618d" stroke-width="1.5"/>
+    <text x="14" y="28" class="key">X-Amz-Credential=AKIA.../date/region/s3/...</text>
+    <text x="500" y="20" class="lead">WHO signed + scope</text>
+    <text x="500" y="38" class="mean">access key id, and the date / region / service it is scoped to</text>
+  </g>
+  <g transform="translate(40,260)">
+    <rect width="470" height="44" rx="7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+    <text x="14" y="28" class="key">X-Amz-Date=20260615T140913Z</text>
+    <text x="500" y="20" class="lead">WHEN it was signed</text>
+    <text x="500" y="38" class="mean">the anchor the expiry window is measured from</text>
+  </g>
+  <g transform="translate(40,312)">
+    <rect width="470" height="44" rx="7" fill="#fff4d6" stroke="#b8860b" stroke-width="2"/>
+    <text x="14" y="28" class="key">X-Amz-Expires=900</text>
+    <text x="500" y="20" class="lead">HOW LONG it is valid</text>
+    <text x="500" y="38" class="mean">seconds, max 604800 (7 days). Signed in, so a holder cannot extend it.</text>
+  </g>
+  <g transform="translate(40,364)">
+    <rect width="470" height="44" rx="7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+    <text x="14" y="28" class="key">X-Amz-SignedHeaders=host</text>
+    <text x="500" y="20" class="lead">WHICH headers are locked</text>
+    <text x="500" y="38" class="mean">headers folded into the signature; anything else stays mutable</text>
+  </g>
+  <g transform="translate(40,416)">
+    <rect width="470" height="44" rx="7" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
+    <text x="14" y="28" class="key">X-Amz-Signature=8f2c...e1</text>
+    <text x="500" y="20" class="lead" fill="#15803d">THE PROOF</text>
+    <text x="500" y="38" class="mean">the HMAC the store recomputes and compares against</text>
+  </g>
+
+  <text x="40" y="498" class="foot">Change any signed part — key, method, region, or expiry — and the recomputed signature no longer matches.</text>
+</svg>

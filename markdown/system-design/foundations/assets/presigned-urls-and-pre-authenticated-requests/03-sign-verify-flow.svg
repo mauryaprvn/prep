@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 560" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker>
+    <marker id="ag" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#15803d"/></marker>
+    <style>
+      .title{fill:#0f172a;font-size:20px;font-weight:800}
+      .subtitle{fill:#475569;font-size:13px}
+      .lane{fill:#0f172a;font-size:14px;font-weight:800}
+      .laneSub{fill:#475569;font-size:11px}
+      .msg{fill:#0f172a;font-size:12px;font-weight:600}
+      .proc{fill:#0f172a;font-size:11.5px}
+      .procT{fill:#0f172a;font-size:12px;font-weight:800}
+      .ok{fill:#15803d;font-size:12px;font-weight:700}
+    </style>
+  </defs>
+  <rect width="1100" height="560" rx="16" fill="#f8fafc"/>
+  <text x="550" y="34" text-anchor="middle" class="title">Sign Offline, Verify By Recompute</text>
+  <text x="550" y="56" text-anchor="middle" class="subtitle">The signer never calls AWS. The store keeps no record of the URL — it recomputes the same HMAC and compares.</text>
+
+  <rect x="100" y="86" width="160" height="50" rx="8" fill="#dbeafe" stroke="#60a5fa"/>
+  <text x="180" y="108" text-anchor="middle" class="lane">App / Signer</text>
+  <text x="180" y="126" text-anchor="middle" class="laneSub">holds the secret key</text>
+  <line x1="180" y1="136" x2="180" y2="500" stroke="#94a3b8" stroke-width="2"/>
+
+  <rect x="470" y="86" width="160" height="50" rx="8" fill="#fef3c7" stroke="#d97706"/>
+  <text x="550" y="108" text-anchor="middle" class="lane">Client</text>
+  <text x="550" y="126" text-anchor="middle" class="laneSub">no AWS credentials</text>
+  <line x1="550" y1="136" x2="550" y2="500" stroke="#94a3b8" stroke-width="2"/>
+
+  <rect x="840" y="86" width="160" height="50" rx="8" fill="#bbf7d0" stroke="#16a34a"/>
+  <text x="920" y="108" text-anchor="middle" class="lane">S3</text>
+  <text x="920" y="126" text-anchor="middle" class="laneSub">also holds the secret key</text>
+  <line x1="920" y1="136" x2="920" y2="500" stroke="#94a3b8" stroke-width="2"/>
+
+  <rect x="70" y="160" width="220" height="64" rx="8" fill="#fff" stroke="#60a5fa"/>
+  <text x="84" y="182" class="procT">Sign (offline, no network)</text>
+  <text x="84" y="200" class="proc">canonicalize request, derive key,</text>
+  <text x="84" y="216" class="proc">HMAC -&gt; signature</text>
+
+  <line x1="180" y1="252" x2="548" y2="252" stroke="#334155" stroke-width="1.8" marker-end="url(#a)"/>
+  <text x="364" y="244" text-anchor="middle" class="msg">pre-signed URL (signature in query string)</text>
+
+  <line x1="550" y1="312" x2="918" y2="312" stroke="#334155" stroke-width="1.8" marker-end="url(#a)"/>
+  <text x="734" y="304" text-anchor="middle" class="msg">GET / PUT object + X-Amz-Signature</text>
+
+  <rect x="700" y="338" width="300" height="92" rx="8" fill="#fff" stroke="#16a34a"/>
+  <text x="714" y="360" class="procT">Verify (recompute, no lookup)</text>
+  <text x="714" y="378" class="proc">1. rebuild canonical request</text>
+  <text x="714" y="394" class="proc">2. recompute HMAC, compare to signature</text>
+  <text x="714" y="410" class="proc">3. check expiry, then signer IAM + bucket policy</text>
+
+  <line x1="920" y1="458" x2="552" y2="458" stroke="#15803d" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#ag)"/>
+  <text x="736" y="450" text-anchor="middle" class="ok">200 + object bytes (or 403)</text>
+
+  <rect x="70" y="498" width="960" height="44" rx="8" fill="#eff6ff" stroke="#3b82f6"/>
+  <text x="550" y="525" text-anchor="middle" class="msg">Same secret on both ends, so S3 can recompute. The match IS the authorization — and nothing about the URL is ever stored.</text>
+</svg>
