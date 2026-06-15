@@ -30,7 +30,7 @@ Use the map as a recall index: a problem gives you a **signal** (left), the sign
 
 Before any pattern, internalize the contract. A greedy algorithm builds the answer one irreversible choice at a time. It is correct **only if** making the locally best choice can always be extended to a globally optimal solution. There are exactly two ways to prove that, and you should be able to say which one you are using.
 
-**Proof tool 1 — the exchange argument.** Take *any* optimal solution `O`. Find the first place it disagrees with greedy `G`. Show you can edit `O` at that spot toward greedy's choice without making it worse or infeasible. Induct: `O` becomes `G`, so `G` is optimal.
+**Proof tool 1 — the exchange argument.** Take *any* optimal solution `O`. Find the first place it disagrees with greedy `G`. Show you can edit `O` at that spot toward greedy's choice without making it worse or infeasible — that single edit is called a **swap**. Then **induct**, which just means: if you can always fix the *first* disagreement, repeat the fix until every disagreement is gone and `O` has turned into `G` — so `G` is optimal. (If "swap" and "induct" feel abstract, Beat 2 walks both through concrete intervals.)
 
 ![The exchange argument](assets/greedy-staff-interview-prep-go/exchange-argument.svg)
 
@@ -102,7 +102,19 @@ func eraseOverlapIntervals(intervals [][]int) int {
 }
 ```
 
-**Why end, not start (exchange argument):** consider any optimal set of non-overlapping intervals, ordered by finish. Replace its first interval with the globally earliest-finishing interval. The replacement ends no later, so it cannot conflict with anything the optimum kept after it — the set stays valid and the same size. Induct: greedy's earliest-finish-first set is optimal. Sorting by start fails this swap, because an early-starting interval can finish late and block the rest.
+**Why end, not start — the swap, step by step.** A greedy proof never inspects "the best answer" directly (we don't know it). Instead it takes *some* optimal set `O` and rewrites it into greedy's set `G` one swap at a time, never losing an interval. If `O` can be turned into `G` for free, then `G` is at least as good as `O` — so `G` is optimal too.
+
+With everything sorted by finish time:
+
+1. Greedy's first pick `g` is the globally earliest-finishing interval, so `finish(g) ≤ finish(x)` for every interval `x`. Let `o` be the first interval that `O` keeps.
+2. **The swap:** delete `o` from `O`, insert `g`. Every other interval `O` kept started *after* `o` finished; since `g` finishes no later than `o`, those intervals start after `g` finishes too — no new overlap. The set is still valid, and still the same size (one out, one in).
+3. So there exists an optimal set that agrees with greedy on the very first pick.
+
+**What "induct" means here: repeat the swap on what's left.** After the first interval is fixed, the remaining task — choose a max set among intervals that start after `g` ends — is *the same problem, one size smaller*. Run steps 1–2 again to make the second pick match greedy, then the third, and so on. Each round costs nothing and lines up one more pick with greedy. When every greedy pick is matched, `O` has become `G` with its size unchanged ⇒ `G` is optimal. (That "fix the first difference, then the rest is a smaller copy of the same problem" structure is all proof by induction is.)
+
+![The swap on real intervals](assets/greedy-staff-interview-prep-go/exchange-swap-intervals.svg)
+
+**Why start-time sort breaks the swap.** Take `[0,10], [1,2], [3,4]`. Sorted by *start*, greedy grabs `[0,10]` first — and that one interval overlaps both others, so greedy keeps just 1, while the optimum keeps `[1,2]` and `[3,4]` = 2. The swap step fails because inserting an early-*starting* interval can overlap things the optimum kept later: a late finish is exactly what an early start fails to control. End time is the property that makes the swap safe, which is why it is the sort key.
 
 Notice `end` is doing double duty: it is both the sort key *and* the single piece of state carried through the pass. That is the activity-selection frontier — hold onto it, Beat 5 generalizes "carry one number through the pass" into its own family.
 
