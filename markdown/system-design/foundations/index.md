@@ -7,7 +7,7 @@ Foundation notes are created one node at a time. Existing notes are linked besid
 - [F1] Data contracts - [Data Modeling and Key Design](data-modeling-and-key-design.md), [Designing A New REST Service](api-service-design-tutorial.md)
 - [F2] Key and index design - depends: F1 - [Data Modeling and Key Design](data-modeling-and-key-design.md)
 - [F3] Storage families - depends: F1 - [Database Storage Engines](database-storage-engines.md), [Redis As A Distributed System HLD](redis-distributed-systems-hld.md)
-- [F4] Networking and connection patterns - [Single-Threaded Servers](single-threaded-servers-staff-interview.md), [Public-Key Cryptography, API Keys, Sessions, JWTs, And SSO](public-key-cryptography-api-keys-session-auth.md)
+- [F4] Networking and connection patterns - [Single-Threaded Servers](single-threaded-servers-staff-interview.md), [Public-Key Cryptography, API Keys, Sessions, JWTs, And SSO](public-key-cryptography-api-keys-session-auth.md), [Pre-Signed URLs And Pre-Authenticated Requests](presigned-urls-and-pre-authenticated-requests.md)
 - [F5] Storage internals - depends: F2, F3 - [Database Storage Engines](database-storage-engines.md)
 - [F6] Replication and partitioning - depends: F2, F3 - [Partitioning and Sharding](partitioning-and-sharding.md), [Redis As A Distributed System HLD](redis-distributed-systems-hld.md), [Multi-Region Design and Disaster Recovery](multi-region-and-disaster-recovery.md)
 - [F7] Consistency and transactions - depends: F6 - [Distributed Transactions](distributed-transactions.md), [Transaction Isolation and MVCC](../transaction-isolation-and-mvcc.md), [Multi-Region Design and Disaster Recovery](multi-region-and-disaster-recovery.md)

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 470" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker>
+    <marker id="ag" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#15803d"/></marker>
+    <style>
+      .title{fill:#0f172a;font-size:20px;font-weight:800}
+      .subtitle{fill:#475569;font-size:13px}
+      .panel{fill:#0f172a;font-size:16px;font-weight:800}
+      .panelSub{fill:#475569;font-size:12px}
+      .box{fill:#0f172a;font-size:14px;font-weight:700}
+      .warn{fill:#b91c1c;font-size:12px;font-weight:700}
+      .ok{fill:#15803d;font-size:12px;font-weight:700}
+      .lbl{fill:#334155;font-size:11px;font-weight:600}
+    </style>
+  </defs>
+  <rect width="1100" height="470" rx="16" fill="#f8fafc"/>
+  <text x="550" y="34" text-anchor="middle" class="title">Two Ways To Give A Client One Object</text>
+  <text x="550" y="56" text-anchor="middle" class="subtitle">Proxy every byte through your service, or hand out a pre-authorized URL and step out of the data path.</text>
+
+  <rect x="30" y="80" width="510" height="360" rx="12" fill="#fff7ed" stroke="#fdba74" stroke-width="2"/>
+  <text x="285" y="112" text-anchor="middle" class="panel">Proxy everything</text>
+  <text x="285" y="132" text-anchor="middle" class="panelSub">Every byte crosses your service — upload and download.</text>
+
+  <rect x="55" y="210" width="120" height="60" rx="8" fill="#dbeafe" stroke="#60a5fa"/>
+  <text x="115" y="246" text-anchor="middle" class="box">Client</text>
+  <rect x="225" y="210" width="120" height="60" rx="8" fill="#fde68a" stroke="#d97706" stroke-width="2.5"/>
+  <text x="285" y="238" text-anchor="middle" class="box">Your API</text>
+  <text x="285" y="258" text-anchor="middle" class="warn">bottleneck</text>
+  <rect x="395" y="210" width="120" height="60" rx="8" fill="#bbf7d0" stroke="#16a34a"/>
+  <text x="455" y="246" text-anchor="middle" class="box">S3 store</text>
+
+  <line x1="175" y1="230" x2="223" y2="230" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="345" y1="230" x2="393" y2="230" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="199" y="222" text-anchor="middle" class="lbl">bytes</text>
+  <text x="369" y="222" text-anchor="middle" class="lbl">bytes</text>
+  <line x1="393" y1="252" x2="345" y2="252" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#a)"/>
+  <line x1="223" y1="252" x2="175" y2="252" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#a)"/>
+
+  <text x="285" y="340" text-anchor="middle" class="warn">Pays bandwidth twice, adds latency, caps throughput at your fleet size.</text>
+
+  <rect x="560" y="80" width="510" height="360" rx="12" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="2"/>
+  <text x="815" y="112" text-anchor="middle" class="panel">Hand out a pre-signed URL</text>
+  <text x="815" y="132" text-anchor="middle" class="panelSub">Your API only signs. Bytes flow straight between client and store.</text>
+
+  <rect x="755" y="165" width="120" height="56" rx="8" fill="#fde68a" stroke="#d97706"/>
+  <text x="815" y="198" text-anchor="middle" class="box">Your API</text>
+  <rect x="585" y="320" width="120" height="60" rx="8" fill="#dbeafe" stroke="#60a5fa"/>
+  <text x="645" y="356" text-anchor="middle" class="box">Client</text>
+  <rect x="925" y="320" width="120" height="60" rx="8" fill="#bbf7d0" stroke="#16a34a"/>
+  <text x="985" y="356" text-anchor="middle" class="box">S3 store</text>
+
+  <line x1="648" y1="320" x2="772" y2="222" stroke="#334155" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="648" y="278" class="lbl">1. ask</text>
+  <line x1="800" y1="222" x2="694" y2="318" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#a)"/>
+  <text x="742" y="300" class="lbl">2. pre-signed URL</text>
+  <line x1="705" y1="350" x2="923" y2="350" stroke="#15803d" stroke-width="3" marker-end="url(#ag)"/>
+  <text x="815" y="342" text-anchor="middle" class="ok">3. bytes go direct</text>
+
+  <text x="815" y="412" text-anchor="middle" class="ok">Your API is out of the data path — it is just the signer.</text>
+</svg>
