@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 360" width="820" height="360">
+  <rect width="820" height="360" fill="#fafcfe" rx="10"/>
+  <text x="410" y="26" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="14" fill="#5b667a" text-anchor="middle" font-weight="700">Carry one scalar: the farthest you can reach so far</text>
+
+  <text x="40" y="64" font-family="-apple-system,sans-serif" font-size="11" fill="#475569" font-weight="700">Jump Game</text>
+  <text x="40" y="80" font-family="monospace" font-size="10.5" fill="#94a3b8">nums =</text>
+
+  <!-- array boxes nums=[2,3,1,1,4], x=130+i*110, w=84 -->
+  <g font-family="monospace" font-weight="700">
+    <rect x="130" y="58" width="84" height="40" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+    <text x="172" y="84" font-size="15" fill="#075985" text-anchor="middle">2</text>
+    <rect x="240" y="58" width="84" height="40" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+    <text x="282" y="84" font-size="15" fill="#075985" text-anchor="middle">3</text>
+    <rect x="350" y="58" width="84" height="40" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/>
+    <text x="392" y="84" font-size="15" fill="#64748b" text-anchor="middle">1</text>
+    <rect x="460" y="58" width="84" height="40" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/>
+    <text x="502" y="84" font-size="15" fill="#64748b" text-anchor="middle">1</text>
+    <rect x="570" y="58" width="84" height="40" rx="6" fill="#bbf7d0" stroke="#16a34a" stroke-width="2"/>
+    <text x="612" y="84" font-size="15" fill="#14532d" text-anchor="middle">4</text>
+  </g>
+  <g font-family="monospace" font-size="10" fill="#94a3b8" text-anchor="middle">
+    <text x="172" y="112">i0</text>
+    <text x="282" y="112">i1</text>
+    <text x="392" y="112">i2</text>
+    <text x="502" y="112">i3</text>
+    <text x="612" y="112">i4 (goal)</text>
+  </g>
+
+  <!-- reach progression -->
+  <g font-family="monospace" font-size="10.5" fill="#16a34a" text-anchor="middle" font-weight="700">
+    <text x="172" y="138">reach=2</text>
+    <text x="282" y="138">reach=4</text>
+    <text x="392" y="138">4</text>
+    <text x="502" y="138">4</text>
+    <text x="612" y="138">&#10003;</text>
+  </g>
+
+  <!-- frontier arrow -->
+  <path d="M172 158 L612 158" stroke="#16a34a" stroke-width="3" fill="none" marker-end="url(#aG)"/>
+  <text x="392" y="176" font-family="-apple-system,sans-serif" font-size="10.5" fill="#16a34a" text-anchor="middle" font-weight="700">reach = max(reach, i + nums[i]) &#8212; once reach &#8805; last index, you are done</text>
+
+  <!-- stuck rule -->
+  <rect x="130" y="192" width="560" height="30" rx="6" fill="#fff1f2" stroke="#e11d48" stroke-width="1.3"/>
+  <text x="410" y="211" font-family="-apple-system,sans-serif" font-size="11" fill="#9f1239" text-anchor="middle" font-weight="700">Stays-ahead invariant: if i &gt; reach you can never get here &#8594; return false (e.g. [3,2,1,0,4]).</text>
+
+  <!-- gas station band -->
+  <rect x="40" y="244" width="740" height="76" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="56" y="266" font-family="-apple-system,sans-serif" font-size="11.5" fill="#78350f" font-weight="700">Same family &#8212; Gas Station (#134): one scalar tank, one reset</text>
+  <text x="56" y="286" font-family="monospace" font-size="10.5" fill="#92600e">tank += gas[i] - cost[i]</text>
+  <text x="56" y="304" font-family="-apple-system,sans-serif" font-size="10.5" fill="#92600e">if tank &lt; 0 at i: no start in [start..i] can work &#8594; set start = i+1, tank = 0. Total &#8805; 0 guarantees a unique answer.</text>
+
+  <text x="410" y="344" font-family="-apple-system,sans-serif" font-size="11" fill="#64748b" text-anchor="middle" font-style="italic">Proof style flips here: not an exchange but &#8220;greedy stays ahead&#8221; &#8212; the frontier is always &#8805; any other strategy's frontier.</text>
+
+  <defs>
+    <marker id="aG" markerWidth="9" markerHeight="9" refX="5" refY="4.5" orient="auto">
+      <path d="M0 0 L9 4.5 L0 9 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+</svg>
