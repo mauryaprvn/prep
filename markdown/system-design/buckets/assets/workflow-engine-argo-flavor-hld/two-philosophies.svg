@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="868" viewBox="0 0 1200 868" role="img" aria-labelledby="title desc">
+  <title id="title">Two philosophies for a workflow engine: event-sourced tape recorder versus level-triggered thermostat</title>
+  <desc id="desc">Left lane shows the Temporal/WFASS model: an append-only event history as source of truth, a sharded history service, a task queue, and a long-lived polling worker, with recovery by replay. Right lane shows the Argo model: a Workflow custom resource status in etcd as source of truth, a single leader controller reconcile loop, Pod creation by deterministic name, and an ephemeral Pod per node, with recovery by reconcile.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#1f2937"/>
+    </marker>
+    <style>
+      .bg { fill: #ffffff; }
+      .title { font: 700 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .subtitle { font: 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .banner { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 1.4; rx: 14; }
+      .bannerText { font: 700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .bannerSub { font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .lane { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.5; rx: 16; }
+      .laneTitle { font: 700 19px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .laneSub { font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #64748b; }
+      .blue { fill: #eff6ff; stroke: #60a5fa; stroke-width: 1.7; rx: 10; }
+      .green { fill: #ecfdf5; stroke: #34d399; stroke-width: 1.7; rx: 10; }
+      .amber { fill: #fffbeb; stroke: #f59e0b; stroke-width: 1.7; rx: 10; }
+      .purple { fill: #f5f3ff; stroke: #8b5cf6; stroke-width: 1.7; rx: 10; }
+      .label { font: 700 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
+      .small { font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #334155; }
+      .tiny { font: 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .code { font: 12.5px "SFMono-Regular", Consolas, monospace; fill: #0f172a; }
+      .arrow { stroke: #1f2937; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .divider { stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 7 7; }
+      .vs { fill: #0f172a; }
+      .vsText { font: 700 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #ffffff; }
+      .tagPast { fill: #ede9fe; stroke: #8b5cf6; stroke-width: 1.6; rx: 20; }
+      .tagPresent { fill: #d1fae5; stroke: #10b981; stroke-width: 1.6; rx: 20; }
+      .tagText { font: 700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .recover { fill: #fefce8; stroke: #eab308; stroke-width: 1.4; rx: 10; }
+      .recoverText { font: 700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #713f12; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1200" height="868"/>
+  <text class="title" x="40" y="46">Two Philosophies, One Problem</text>
+  <text class="subtitle" x="40" y="72">A workflow engine must durably advance a DAG across failures. Temporal and Argo answer one question in opposite ways.</text>
+
+  <rect class="banner" x="40" y="92" width="1120" height="60"/>
+  <text class="bannerText" x="600" y="118" text-anchor="middle">Same problem: durably advance a DAG of steps across crashes.</text>
+  <text class="bannerSub" x="600" y="140" text-anchor="middle">Opposite answer to: how do you remember what a workflow has already done?</text>
+
+  <!-- Left lane: Temporal / WFASS -->
+  <rect class="lane" x="40" y="172" width="540" height="600"/>
+  <text class="laneTitle" x="68" y="206">Temporal / WFASS — Tape recorder</text>
+  <text class="laneSub" x="68" y="228">Remembers the PAST. Edge-triggered.</text>
+
+  <rect class="purple" x="72" y="244" width="476" height="84"/>
+  <text class="label" x="96" y="270">Source of truth: event history</text>
+  <text class="code" x="96" y="292">WorkflowStarted · ActivityScheduled · …</text>
+  <text class="tiny" x="96" y="312">append-only log; never overwritten</text>
+
+  <path class="arrow" d="M310 328 L310 356"/>
+
+  <rect class="amber" x="72" y="356" width="476" height="76"/>
+  <text class="label" x="96" y="382">Brain: history service</text>
+  <text class="small" x="96" y="406">sharded by execution; lease per shard</text>
+
+  <path class="arrow" d="M310 432 L310 460"/>
+
+  <rect class="blue" x="72" y="460" width="476" height="76"/>
+  <text class="label" x="96" y="486">Dispatch: task queue</text>
+  <text class="small" x="96" y="510">work waits for a worker to pull it</text>
+
+  <path class="arrow" d="M310 536 L310 564"/>
+
+  <rect class="green" x="72" y="564" width="476" height="84"/>
+  <text class="label" x="96" y="590">Worker: long-lived process</text>
+  <text class="small" x="96" y="614">polls + leases + heartbeats the task</text>
+  <text class="tiny" x="96" y="634">the worker comes to the work</text>
+
+  <rect class="recover" x="72" y="676" width="476" height="64"/>
+  <text class="recoverText" x="96" y="704">Recovery = REPLAY the event log</text>
+  <text class="tiny" x="96" y="724">rebuild state by re-reading every recorded fact</text>
+
+  <!-- Right lane: Argo -->
+  <rect class="lane" x="620" y="172" width="540" height="600"/>
+  <text class="laneTitle" x="648" y="206">Argo — Thermostat</text>
+  <text class="laneSub" x="648" y="228">Reconciles the PRESENT. Level-triggered.</text>
+
+  <rect class="purple" x="652" y="244" width="476" height="84"/>
+  <text class="label" x="676" y="270">Source of truth: Workflow CR</text>
+  <text class="code" x="676" y="292">status.nodes   (stored in etcd)</text>
+  <text class="tiny" x="676" y="312">overwritten in place every reconcile</text>
+
+  <path class="arrow" d="M890 328 L890 356"/>
+
+  <rect class="amber" x="652" y="356" width="476" height="76"/>
+  <text class="label" x="676" y="382">Brain: workflow-controller</text>
+  <text class="small" x="676" y="406">one leader; level-triggered reconcile loop</text>
+
+  <path class="arrow" d="M890 432 L890 460"/>
+
+  <rect class="blue" x="652" y="460" width="476" height="76"/>
+  <text class="label" x="676" y="486">Dispatch: create a Pod</text>
+  <text class="small" x="676" y="510">deterministic name → kube-scheduler places it</text>
+
+  <path class="arrow" d="M890 536 L890 564"/>
+
+  <rect class="green" x="652" y="564" width="476" height="84"/>
+  <text class="label" x="676" y="590">Worker = an ephemeral Pod</text>
+  <text class="small" x="676" y="614">born to run one node, then dies</text>
+  <text class="tiny" x="676" y="634">the work is born as a worker</text>
+
+  <rect class="recover" x="652" y="676" width="476" height="64"/>
+  <text class="recoverText" x="676" y="704">Recovery = RECONCILE (re-list reality)</text>
+  <text class="tiny" x="676" y="724">re-observe live Pods; no log to replay</text>
+
+  <!-- divider + vs badge -->
+  <line class="divider" x1="600" y1="186" x2="600" y2="758"/>
+  <circle class="vs" cx="600" cy="472" r="22"/>
+  <text class="vsText" x="600" y="477" text-anchor="middle">vs</text>
+
+  <!-- bottom tags -->
+  <rect class="tagPast" x="120" y="796" width="380" height="46"/>
+  <text class="tagText" x="310" y="824" text-anchor="middle">Edge-triggered · past-as-truth</text>
+
+  <rect class="tagPresent" x="700" y="796" width="380" height="46"/>
+  <text class="tagText" x="890" y="824" text-anchor="middle">Level-triggered · present-as-truth</text>
+</svg>

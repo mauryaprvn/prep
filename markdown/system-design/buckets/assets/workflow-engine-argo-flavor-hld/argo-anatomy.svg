@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="612" viewBox="0 0 1180 612" role="img" aria-labelledby="title desc">
+  <title id="title">Anatomy of an Argo node: the controller creates one Pod with init, main, and emissary wait containers</title>
+  <desc id="desc">The workflow-controller reconcile loop creates a Pod with a deterministic name. The Pod has an init container that loads input artifacts and injects the argoexec binary, a main container running your image wrapped by the emissary executor as PID 1, and a wait sidecar that captures outputs. Output artifacts go to the artifact repository and node phase is reconciled back into the Workflow status in etcd. The deterministic Pod name acts as the idempotency key.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#1f2937"/>
+    </marker>
+    <marker id="blueArrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .bg { fill: #ffffff; }
+      .title { font: 700 25px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .subtitle { font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .lane { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.5; rx: 16; }
+      .laneTitle { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .blue { fill: #eff6ff; stroke: #60a5fa; stroke-width: 1.7; rx: 10; }
+      .green { fill: #ecfdf5; stroke: #34d399; stroke-width: 1.7; rx: 10; }
+      .amber { fill: #fffbeb; stroke: #f59e0b; stroke-width: 1.7; rx: 10; }
+      .purple { fill: #f5f3ff; stroke: #8b5cf6; stroke-width: 1.7; rx: 10; }
+      .label { font: 700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
+      .small { font: 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #334155; }
+      .tiny { font: 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .code { font: 12px "SFMono-Regular", Consolas, monospace; fill: #0f172a; }
+      .arrow { stroke: #1f2937; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .blueArrow { stroke: #2563eb; stroke-width: 2.2; fill: none; marker-end: url(#blueArrow); }
+      .alabel { font: 700 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1d4ed8; }
+      .note { fill: #fefce8; stroke: #eab308; stroke-width: 1.3; rx: 10; }
+      .noteText { font: 700 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #713f12; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1180" height="612"/>
+  <text class="title" x="38" y="44">Anatomy of a Node: One Pod, Three Containers</text>
+  <text class="subtitle" x="38" y="68">There is no worker SDK and no lease. The controller creates a Pod; the emissary executor does the plumbing inside it.</text>
+
+  <!-- Controller -->
+  <rect class="amber" x="40" y="150" width="262" height="270"/>
+  <text class="label" x="64" y="180">workflow-controller</text>
+  <text class="tiny" x="64" y="200">one leader · level-triggered</text>
+  <text class="small" x="64" y="232">1. LIST Pods (observe reality)</text>
+  <text class="small" x="64" y="258">2. create missing Pods</text>
+  <text class="small" x="64" y="284">3. copy Pod phase → status</text>
+  <text class="small" x="64" y="310">4. persist status.nodes</text>
+  <text class="small" x="64" y="336">5. requeue (retry / suspend)</text>
+  <text class="tiny" x="64" y="372">reconcile = the durable engine</text>
+  <text class="tiny" x="64" y="394">no event log to replay</text>
+
+  <!-- Pod lane -->
+  <rect class="lane" x="360" y="120" width="468" height="392"/>
+  <text class="laneTitle" x="386" y="150">One node = one Pod</text>
+  <text class="tiny" x="386" y="170">deterministic name from (workflow, node)</text>
+
+  <rect class="blue" x="388" y="188" width="412" height="84"/>
+  <text class="label" x="412" y="214">init container</text>
+  <text class="small" x="412" y="238">load input artifacts + parameters</text>
+  <text class="small" x="412" y="260">inject the argoexec binary</text>
+
+  <path class="arrow" d="M594 272 L594 296"/>
+
+  <rect class="green" x="388" y="296" width="412" height="84"/>
+  <text class="label" x="412" y="322">main container — your image</text>
+  <text class="small" x="412" y="346">your business logic runs here</text>
+  <text class="small" x="412" y="368">emissary wraps your command as PID 1</text>
+
+  <path class="arrow" d="M594 380 L594 404"/>
+
+  <rect class="amber" x="388" y="404" width="412" height="84"/>
+  <text class="label" x="412" y="430">wait: emissary executor</text>
+  <text class="small" x="412" y="454">capture exit code + stdout + outputs</text>
+  <text class="small" x="412" y="476">save output artifacts</text>
+
+  <!-- Controller creates pod -->
+  <path class="blueArrow" d="M302 230 C336 230, 350 226, 386 226"/>
+  <text class="alabel" x="306" y="214">create Pod</text>
+
+  <!-- Right side stores -->
+  <rect class="purple" x="888" y="186" width="252" height="92"/>
+  <text class="label" x="912" y="214">Artifact repository</text>
+  <text class="code" x="912" y="236">S3 / GCS / MinIO</text>
+  <text class="tiny" x="912" y="258">input + output artifacts (out-of-band)</text>
+
+  <rect class="green" x="888" y="320" width="252" height="92"/>
+  <text class="label" x="912" y="348">etcd: Workflow status</text>
+  <text class="code" x="912" y="370">status.nodes[node] = phase</text>
+  <text class="tiny" x="912" y="392">compress → offload to SQL if large</text>
+
+  <!-- wait -> artifact -->
+  <path class="blueArrow" d="M800 428 C850 420, 858 300, 886 270"/>
+  <text class="alabel" x="806" y="372">save / load</text>
+
+  <!-- wait -> controller status (via pod status) -->
+  <path class="blueArrow" d="M800 462 C852 470, 862 392, 886 372"/>
+  <text class="alabel" x="806" y="486">report result</text>
+
+  <!-- controller persists status to etcd (curved under) -->
+  <path class="arrow" d="M302 360 C520 560, 760 560, 980 416"/>
+  <text class="tiny" x="560" y="556">controller persists status.nodes to etcd</text>
+
+  <!-- bottom note -->
+  <rect class="note" x="40" y="446" width="262" height="58"/>
+  <text class="noteText" x="60" y="472">Pod name = idempotency key</text>
+  <text class="tiny" x="60" y="492">duplicate create → AlreadyExists</text>
+</svg>
