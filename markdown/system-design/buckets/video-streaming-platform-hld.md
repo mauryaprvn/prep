@@ -14,6 +14,8 @@ Every architectural choice below follows from those three claims. The interview 
 
 **Recognition signal (Beat 3):** you are in this bucket whenever the payload is *large immutable media* (video, audio, large images/files), reads dwarf writes, and the right answer is "serve the bytes from the edge, store metadata in a DB, and do the heavy work in an async pipeline." If the prompt is really about a clever data structure, it is a different bucket. If it is about *low-latency live ingest*, that is realtime (B2), not this.
 
+> **Foundations this leans on:** [Storage families](../foundations/storage-families.md) (F3 — object vs block vs DB), [Pre-signed URLs](../foundations/presigned-urls-and-pre-authenticated-requests.md) (F4 — direct-to-store upload), [Caching & read scaling / CDNs](../foundations/caching-and-read-scaling-hld.md) (F8), [Messaging & streams](../foundations/messaging-and-streams.md) (F9 — the transcode queue + event bus), and [Partitioning & sharding](../foundations/partitioning-and-sharding.md) (F6 — metadata sharding).
+
 ---
 
 ## 0. The Trap: Treating The Video As One File That Flows Through Your Servers
@@ -155,6 +157,31 @@ Two things are durable and authoritative; the rest are derived:
 
 The discipline that earns staff signal: **say out loud which entities you would happily delete and rebuild, and which would page someone at 3am if lost.** Lose a rendition → re-transcode from the master. Lose a manifest → re-package. Lose the **master** → unrecoverable data loss. That asymmetry is why the master is replicated to the most durable tier and kept forever, while renditions can live on cheaper storage and even be deleted for the cold tail.
 
+### 4.1 API Sketch (Control Plane Only)
+
+Every endpoint is small and returns *references*, never bytes — the API tier is a pure control plane. Upload uses a **pre-signed, resumable** flow so even the upload bytes skip the app servers.
+
+```http
+# --- Upload (creator) ---
+POST  /videos                      # reserve video_id, open an UploadSession
+   → { video_id, upload_url, upload_id }    # upload_url is a pre-signed, resumable target
+PUT   {upload_url}?part=N          # client uploads chunks DIRECTLY to object store (resumable)
+POST  /videos/{video_id}/complete  # verify checksum → status=UPLOADED → enqueue TranscodeJob
+   → { video_id, status: "PROCESSING" }
+PATCH /videos/{video_id}           # title, description, visibility, thumbnail (metadata only)
+
+# --- Playback (viewer) ---
+GET   /videos/{video_id}/playback  # authz + visibility + DRM/geo gate
+   → { manifest_url (signed, short-TTL), license_url? }   # NO bytes; one tiny call
+#   …player then fetches manifest_url + segments straight from the CDN edge
+
+# --- Engagement / metadata ---
+POST  /videos/{video_id}/heartbeat # lightweight watch beacon → ViewEvent stream (async counts)
+GET   /videos/{video_id}           # watch-page metadata (cacheable)
+```
+
+Two API decisions carry the whole design: (1) **`complete` is the publish trigger but only flips to `PROCESSING`** — `READY` is set later by the pipeline, so the contract never promises a playable video before the ladder exists; (2) **`/playback` returns a signed URL, not a stream** — the single line that keeps petabytes of egress off your services.
+
 ---
 
 ## 5. Access Patterns
@@ -251,6 +278,17 @@ Partition the `Video` catalog by `video_id` (hash). The watch-page read is a sin
 
 `views:{video_id}` is **not** a column you `UPDATE … +1`. A single viral video would be a multi-million-QPS hot row. Instead: emit a `ViewEvent` to a partitioned stream, aggregate asynchronously (sharded counters / probabilistic counting), and store an **approximate** rollup. This is the counters/analytics bucket (B8); the only thing this design owns is *emitting the event off the playback heartbeat*, never blocking playback on a count write.
 
+### 7.5 Metadata Sharding — By `video_id`, Not `channel_id`
+
+A classic interview sub-question: shard the metadata DB by `channel_id` or by `video_id`?
+
+| Shard key | Upside | Downside |
+| --- | --- | --- |
+| `channel_id` | a channel's video list is one partition | **hot/celebrity skew** — a mega-channel or one viral video overloads a single shard; uneven shard sizes |
+| **`video_id`** (chosen) | watch-page read is a single-key lookup; load spreads evenly; no celebrity-channel hotspot | a channel's video list spans shards → needs a secondary index |
+
+Shard by **`video_id`** (hash). The dominant read — *open a watch page* — is a single-key get, exactly what you want to spread uniformly. The rarer "list a channel's videos" query is served by a secondary index `channel_id → [video_id]` (its own partition) or the search/browse system. Same lesson as the celebrity tail in read-heavy feeds: **don't shard by the high-skew entity.**
+
 ---
 
 ## 8. Write Path — Upload + Transcode (Deep Dive)
@@ -283,8 +321,24 @@ Key decisions on this path:
 - **Resumable, direct-to-store upload.** Large files over flaky networks must resume from the last part. Where possible the client uploads *directly* to object storage via signed URLs, so even the upload bytes skip the app tier (the upload-side mirror of "keep bytes off your services").
 - **The queue is durable and partitioned by priority.** A worker crash must not lose a video's processing. Separate lanes (e.g. short videos / Premium creators fast lane; very long 4K throttled lane) so one 10-hour 8K upload can't head-of-line-block everyone else.
 - **Transcode is idempotent and checkpointed.** Jobs retry; re-encoding a segment overwrites deterministically. Segment-level parallelism + checkpointing means a worker death re-does one segment, not the whole film.
+- **The pipeline is a DAG; stages pass references, not bytes.** A lightweight scheduler expands the job into a DAG (probe → split → encode-per-profile → package) and assigns stage tasks to an elastic worker pool (CPU for cheap profiles, GPU for heavy 4K/AV1). Intermediate artifacts (split segments, per-rendition encodes) are written to object storage and referenced by key between stages — workers never ship media to each other.
 - **Atomic publish is the invariant.** A video is **never** marked READY until enough renditions + a valid manifest exist. This designs out the "manifest references a segment that isn't there" failure. Publish flips one catalog field; readers gate on it.
 - **Validate/scan before publish.** UGC is untrusted: probe for "is this a real video", run abuse/CSAM/copyright scanning, quarantine poison inputs to the DLQ. (Licensed-catalog ingest replaces this with QC + per-title encode.)
+
+### 8.1 Deduplication & Content-ID
+
+Two different problems interviewers often conflate:
+
+- **Exact-duplicate dedup (cost saving).** Hash the uploaded master (content hash). If the bytes already exist, store one copy and point the new `video_id` at it — skipping a re-upload *and* a re-transcode. Meaningful at UGC scale where the same clip is re-uploaded constantly. The catalog row is per-`video_id`; the object reference is shared.
+- **Near-duplicate / copyright matching (Content-ID).** Compute a perceptual **fingerprint** (audio + video) and match against a reference database of claimed content. This is fuzzy matching — resilient to re-encoding, cropping, pitch-shift — not a byte hash, and it runs as an async stage in the pipeline. The *match policy* (block / monetize / track) is a separate business system; we only own producing the fingerprint and emitting the match event.
+
+Keep them distinct: exact dedup is an optimization on the storage key; Content-ID is a fuzzy-matching pipeline feeding a policy engine.
+
+### 8.2 Thumbnails — The Small-Object Problem
+
+The pipeline also samples thumbnails and storyboard sprites (the preview strip you see scrubbing the timeline). These are **huge in count but tiny in size** — billions of ~10–40 KB images, the opposite profile from video segments. Storing each as its own object wastes metadata/inode overhead and per-request cost.
+
+The standard fix is a **small-object blob store that packs many images into large append-only files** (Facebook's Haystack is the canonical design; an object store with packed blobs works too), fronted by the CDN like everything else. Thumbnails are derived, so they inherit the rule: re-sample from the master if lost. (The same store suits avatars and other small media.)
 
 ---
 
@@ -516,7 +570,33 @@ All share the bucket's invariant. The differences are knobs: **UGC vs licensed**
 
 ---
 
-## 18. References And Further Reading
+## 18. Coverage Cross-Check vs Standard Prep Platforms
+
+Benchmarked against the canonical "Design YouTube" treatments (Design Gurus / *Grokking the System Design Interview*, Educative, Hello Interview, ByteByteGo, AlgoMaster/AlgoMonster). Their standard beats and where each lives here:
+
+| Standard beat (their framing) | Where it is here |
+| --- | --- |
+| Requirements (functional / non-functional) | §1 |
+| Capacity estimation & constraints | §3 |
+| **System APIs** | §4.1 |
+| Database schema / core entities | §4, §7 |
+| High-level design — upload flow + streaming flow | §6, §8, §9 |
+| Transcoding pipeline — **DAG scheduler + workers + temp storage** | §8 (+ pipeline SVG) |
+| **GOP-aligned segments**, parallel encode | §8 |
+| Adaptive bitrate streaming (HLS/DASH) | §9 (+ ABR SVG) |
+| **Pre-signed URLs + resumable/multipart upload** | §4.1, §8 |
+| CDN, caching, "80-20 / only popular on CDN" | §10 (tiering + power-law) |
+| **Metadata sharding** (video_id vs channel_id) | §7.5 |
+| **Video deduplication / Content-ID** | §8.1 |
+| **Thumbnail storage at scale (Haystack)** | §8.2 |
+| Cost optimization (codecs, CDN, tiering) | §10, §14.1–14.3 |
+| Fault tolerance / failure handling | §13 |
+
+Where this note deliberately goes **beyond** the course treatments (the staff bar): the explicit **control-plane / data-plane invariant** as the organizing idea (§0, §6), **eager-vs-lazy transcode economics** tied to the power-law (§10, §14.2), a **per-subsystem consistency model** (§11), a **no-downtime migration playbook** (§12), **failure modes with recovery** rather than a checklist (§13), and the **S1–S5 staff signals** (cost model, team boundaries, what-not-to-build, clarifying questions) that most course treatments omit.
+
+---
+
+## 19. References And Further Reading
 
 - Netflix Technology Blog: "Per-Title Encode Optimization" and "Dynamic Optimizer" — the canonical per-title encoding case.
 - Netflix Open Connect — owning the CDN / edge appliances + ISP peering to control egress cost.
@@ -526,3 +606,4 @@ All share the bucket's invariant. The differences are knobs: **UGC vs licensed**
 - AWS reference architectures for VOD (MediaConvert + S3 + CloudFront) — a clean control/data-plane reference.
 - *Designing Data-Intensive Applications* (Kleppmann) — derived data and the "source of truth vs derived views" framing used throughout this note.
 - Facebook/Meta "Everstore" / haystack-style blob storage — small-object media storage at scale (adjacent for thumbnails/images).
+- Prep-platform treatments benchmarked for coverage (§18): Design Gurus / *Grokking the System Design Interview*; Educative; Hello Interview, *System Design in a Hurry*; ByteByteGo / Alex Xu, *System Design Interview* Vol. 1–2; AlgoMaster / AlgoMonster "Design YouTube".
