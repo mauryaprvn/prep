@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="820" viewBox="0 0 1180 820" role="img" aria-labelledby="title desc">
+  <title id="title">Argo Workflows architecture: entry sources funnel into the Kubernetes API, etcd stores the Workflow custom resource, one leader controller reconciles, Pods run the steps, artifacts and offloaded status live in external stores</title>
+  <desc id="desc">Three layers. Top layer shows entry sources: kubectl, argo CLI, argo-server, and Argo Events Sensor, all writing to the Kubernetes API. Middle layer shows the Kubernetes substrate: API server, etcd holding the Workflow custom resource and its status, and the workflow-controller with informers, workqueue, and operate reconcile loop, running as a single leader. Bottom layer shows what gets created: a Pod with init, main, and emissary wait containers, the artifact repository for inputs and outputs, and the Postgres or MySQL database for node-status offload and workflow archive.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#1f2937"/>
+    </marker>
+    <marker id="blueArrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .bg { fill: #ffffff; }
+      .title { font: 700 25px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .subtitle { font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .lane { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.5; rx: 16; }
+      .laneTitle { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .laneTag { font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #64748b; }
+      .box { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.4; rx: 10; }
+      .blue { fill: #eff6ff; stroke: #60a5fa; stroke-width: 1.7; rx: 10; }
+      .green { fill: #ecfdf5; stroke: #34d399; stroke-width: 1.7; rx: 10; }
+      .amber { fill: #fffbeb; stroke: #f59e0b; stroke-width: 1.7; rx: 10; }
+      .purple { fill: #f5f3ff; stroke: #8b5cf6; stroke-width: 1.7; rx: 10; }
+      .innerBox { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.2; rx: 8; }
+      .label { font: 700 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
+      .small { font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #334155; }
+      .tiny { font: 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .code { font: 12.5px "SFMono-Regular", Consolas, monospace; fill: #0f172a; }
+      .arrow { stroke: #1f2937; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .blueArrow { stroke: #2563eb; stroke-width: 2.2; fill: none; marker-end: url(#blueArrow); }
+      .alabel { font: 700 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1d4ed8; }
+      .step { font: 700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1e3a8a; }
+      .stepCircle { fill: #dbeafe; stroke: #1e40af; stroke-width: 1.5; }
+      .note { fill: #fefce8; stroke: #eab308; stroke-width: 1.3; rx: 10; }
+      .noteText { font: 700 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #713f12; }
+      .dashed { stroke-dasharray: 7 6; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1180" height="820"/>
+  <text class="title" x="40" y="44">Argo Workflows — Architecture</text>
+  <text class="subtitle" x="40" y="68">The API server is the bus. etcd is the store. One controller is the decider. A Pod is the worker.</text>
+
+  <!-- =================== TIER 1: ENTRY =================== -->
+  <rect class="lane" x="40" y="96" width="1100" height="138"/>
+  <text class="laneTitle" x="64" y="124">1. Entry</text>
+  <text class="laneTag" x="64" y="142">all paths write or patch a Workflow object</text>
+
+  <circle class="stepCircle" cx="60" cy="118" r="14"/>
+  <text class="step" x="60" y="123" text-anchor="middle">1</text>
+
+  <rect class="blue" x="96" y="156" width="234" height="62"/>
+  <text class="label" x="116" y="184">kubectl apply</text>
+  <text class="tiny" x="116" y="204">a developer or CI submits YAML</text>
+
+  <rect class="blue" x="346" y="156" width="234" height="62"/>
+  <text class="label" x="366" y="184">argo CLI</text>
+  <text class="tiny" x="366" y="204">argo submit / list / logs</text>
+
+  <rect class="blue" x="596" y="156" width="234" height="62"/>
+  <text class="label" x="616" y="184">argo-server (API + UI)</text>
+  <text class="tiny" x="616" y="204">REST + browser UI</text>
+
+  <rect class="blue" x="846" y="156" width="234" height="62"/>
+  <text class="label" x="866" y="184">Argo Events Sensor</text>
+  <text class="tiny" x="866" y="204">event-triggered start</text>
+
+  <!-- arrow from entry to API server -->
+  <path class="arrow" d="M590 220 C 590 252, 360 252, 360 296"/>
+  <text class="tiny" x="416" y="246">create / patch Workflow</text>
+
+  <!-- =================== TIER 2: KUBERNETES =================== -->
+  <rect class="lane" x="40" y="272" width="1100" height="250"/>
+  <text class="laneTitle" x="64" y="300">2. Kubernetes substrate</text>
+  <text class="laneTag" x="64" y="318">durable front door + source of truth + decider</text>
+
+  <circle class="stepCircle" cx="60" cy="294" r="14"/>
+  <text class="step" x="60" y="299" text-anchor="middle">2</text>
+
+  <!-- API server -->
+  <rect class="amber" x="96" y="334" width="220" height="160"/>
+  <text class="label" x="116" y="362">Kubernetes API Server</text>
+  <text class="small" x="116" y="386">create / get / list / watch</text>
+  <text class="small" x="116" y="406">CAS via resourceVersion</text>
+  <text class="tiny" x="116" y="428">no separate Start API</text>
+  <text class="tiny" x="116" y="447">the API server IS the bus</text>
+
+  <!-- controller -->
+  <rect class="amber" x="396" y="334" width="380" height="160"/>
+  <text class="label" x="416" y="362">workflow-controller (leader)</text>
+  <text class="tiny" x="416" y="380">one active; standbys wait for the lease</text>
+
+  <rect class="innerBox" x="416" y="394" width="160" height="40"/>
+  <text class="small" x="426" y="419">Informers (Workflow + Pod)</text>
+
+  <rect class="innerBox" x="416" y="442" width="160" height="40"/>
+  <text class="small" x="426" y="466">Rate-limited workqueue</text>
+
+  <rect class="innerBox" x="592" y="394" width="170" height="88"/>
+  <text class="label" x="602" y="418">operate(wf)</text>
+  <text class="tiny" x="602" y="438">list Pods → reconcile</text>
+  <text class="tiny" x="602" y="456">create missing Pods</text>
+  <text class="tiny" x="602" y="474">persist status (CAS)</text>
+
+  <!-- etcd -->
+  <rect class="purple" x="856" y="334" width="224" height="160"/>
+  <text class="label" x="876" y="362">etcd</text>
+  <text class="tiny" x="876" y="380">source of truth</text>
+
+  <rect class="innerBox" x="876" y="394" width="184" height="84"/>
+  <text class="code" x="886" y="416">Workflow (CR)</text>
+  <text class="code" x="886" y="436">  spec.templates ...</text>
+  <text class="code" x="886" y="456">  status.phase</text>
+  <text class="code" x="886" y="474">  status.nodes[]</text>
+
+  <!-- arrows inside tier 2 -->
+  <path class="arrow" d="M316 414 L 392 414"/>
+  <text class="tiny" x="320" y="406">watch / write</text>
+
+  <path class="arrow" d="M780 414 L 852 414"/>
+  <text class="tiny" x="788" y="406">read / patch</text>
+
+  <path class="arrow dashed" d="M852 462 L 780 462"/>
+  <text class="tiny" x="784" y="478">watch events</text>
+
+  <!-- =================== TIER 3: EXECUTION =================== -->
+  <rect class="lane" x="40" y="560" width="1100" height="232"/>
+  <text class="laneTitle" x="64" y="588">3. Execution + storage</text>
+  <text class="laneTag" x="64" y="606">one Pod per node; bulky data goes out-of-band</text>
+
+  <circle class="stepCircle" cx="60" cy="582" r="14"/>
+  <text class="step" x="60" y="587" text-anchor="middle">3</text>
+
+  <!-- Pod -->
+  <rect class="green" x="96" y="624" width="500" height="148"/>
+  <text class="label" x="116" y="652">Pod (deterministic name)</text>
+  <text class="tiny" x="116" y="670">name = hash(workflow, node) — duplicate CREATE → AlreadyExists</text>
+
+  <rect class="innerBox" x="116" y="682" width="148" height="74"/>
+  <text class="label" x="128" y="704">init</text>
+  <text class="tiny" x="128" y="722">load inputs</text>
+  <text class="tiny" x="128" y="738">inject argoexec</text>
+
+  <rect class="innerBox" x="280" y="682" width="148" height="74"/>
+  <text class="label" x="292" y="704">main</text>
+  <text class="tiny" x="292" y="722">your image</text>
+  <text class="tiny" x="292" y="738">PID 1 wrapped</text>
+
+  <rect class="innerBox" x="444" y="682" width="140" height="74"/>
+  <text class="label" x="456" y="704">wait (emissary)</text>
+  <text class="tiny" x="456" y="722">capture exit</text>
+  <text class="tiny" x="456" y="738">save outputs</text>
+
+  <!-- Artifact repo -->
+  <rect class="purple" x="630" y="624" width="226" height="68"/>
+  <text class="label" x="650" y="652">Artifact repository</text>
+  <text class="code" x="650" y="676">S3 / GCS / MinIO</text>
+
+  <!-- Offload DB -->
+  <rect class="purple" x="630" y="704" width="226" height="68"/>
+  <text class="label" x="650" y="732">Offload + Archive DB</text>
+  <text class="code" x="650" y="756">Postgres / MySQL</text>
+
+  <!-- Note -->
+  <rect class="note" x="880" y="624" width="200" height="148"/>
+  <text class="noteText" x="900" y="650">etcd ceiling</text>
+  <text class="tiny" x="900" y="672">objects capped at ~1.5 MiB</text>
+  <text class="tiny" x="900" y="690">→ compress status</text>
+  <text class="tiny" x="900" y="706">→ offload to SQL</text>
+  <text class="tiny" x="900" y="724">→ archive when done</text>
+  <text class="tiny" x="900" y="752">SQL is overflow, not</text>
+  <text class="tiny" x="900" y="766">primary truth</text>
+
+  <!-- Arrows from controller to Pod -->
+  <path class="blueArrow" d="M206 494 C 206 530, 206 562, 206 622"/>
+  <text class="alabel" x="216" y="572">create Pod</text>
+
+  <!-- Arrows from Pod wait back up -->
+  <path class="blueArrow" d="M514 622 C 514 540, 514 510, 514 494"/>
+  <text class="alabel" x="522" y="540">report result</text>
+
+  <!-- Pod to artifact -->
+  <path class="arrow" d="M596 658 L 626 658"/>
+  <text class="tiny" x="586" y="650">save / load</text>
+
+  <!-- Controller to offload DB -->
+  <path class="blueArrow" d="M776 494 C 776 580, 700 700, 626 736"/>
+  <text class="alabel" x="700" y="586">offload (if big)</text>
+</svg>
