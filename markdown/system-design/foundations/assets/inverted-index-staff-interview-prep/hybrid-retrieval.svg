@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="620" viewBox="0 0 1120 620" role="img" aria-labelledby="title desc">
+  <title id="title">Hybrid retrieval and reranking</title>
+  <desc id="desc">A query runs lexical retrieval over the inverted index and dense ANN retrieval in parallel, each returning about a hundred candidates. Reciprocal Rank Fusion merges them by rank, and a cross-encoder reranks the shortlist into the final top results.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .q { fill: #eef2ff; stroke: #4f46e5; stroke-width: 2; rx: 14; }
+      .lex { fill: #ecfdf5; stroke: #059669; stroke-width: 2; rx: 14; }
+      .den { fill: #f5f3ff; stroke: #7c3aed; stroke-width: 2; rx: 14; }
+      .list { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 12; }
+      .rrf { fill: #fff7ed; stroke: #ea580c; stroke-width: 2; rx: 14; }
+      .rer { fill: #eef2ff; stroke: #4f46e5; stroke-width: 2; rx: 14; }
+      .final { fill: #ecfdf5; stroke: #059669; stroke-width: 3; rx: 14; }
+      .label { font: 700 24px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .text { font: 600 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #1e293b; }
+      .small { font: 500 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .mono { font: 600 16px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #1e293b; }
+      .arrow { stroke: #475569; stroke-width: 3; fill: none; marker-end: url(#ah); }
+    </style>
+    <marker id="ah" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#475569"/></marker>
+  </defs>
+
+  <rect class="bg" width="1120" height="620"/>
+  <text class="label" x="48" y="50">Hybrid retrieval — lexical + dense, fused by rank, then reranked</text>
+
+  <g text-anchor="middle">
+    <rect class="q" x="460" y="78" width="200" height="56"/><text class="text" x="560" y="113">query</text>
+
+    <!-- two retrievers -->
+    <rect class="lex" x="120" y="180" width="330" height="92"/><text class="text" x="285" y="216">Lexical: BM25 / SPLADE</text><text class="small" x="285" y="242">over the inverted index</text><text class="small" x="285" y="262">exact terms, cheap, zero-shot</text>
+
+    <rect class="den" x="670" y="180" width="330" height="92"/><text class="text" x="835" y="216">Dense: HNSW ANN</text><text class="small" x="835" y="242">over learned embeddings</text><text class="small" x="835" y="262">meaning, paraphrase, cross-lingual</text>
+
+    <!-- candidate lists -->
+    <rect class="list" x="165" y="312" width="240" height="52"/><text class="text" x="285" y="344">ranked list A (top ~100)</text>
+    <rect class="list" x="715" y="312" width="240" height="52"/><text class="text" x="835" y="344">ranked list B (top ~100)</text>
+
+    <!-- RRF -->
+    <rect class="rrf" x="380" y="404" width="360" height="84"/><text class="text" x="560" y="438">Reciprocal Rank Fusion</text><text class="mono" x="560" y="466">score = &#931; 1 / (k + rank),  k&#8776;60</text>
+
+    <!-- rerank -->
+    <rect class="rer" x="380" y="512" width="360" height="58"/><text class="text" x="560" y="548">cross-encoder rerank (top ~100)</text>
+
+    <!-- final -->
+    <rect class="final" x="820" y="515" width="220" height="52"/><text class="text" x="930" y="547">top 10</text>
+  </g>
+
+  <!-- arrows -->
+  <path class="arrow" d="M510 134 C400 150, 320 158, 290 178"/>
+  <path class="arrow" d="M610 134 C720 150, 800 158, 830 178"/>
+  <path class="arrow" d="M285 272 L285 310"/>
+  <path class="arrow" d="M835 272 L835 310"/>
+  <path class="arrow" d="M300 364 C360 386, 420 396, 470 402"/>
+  <path class="arrow" d="M820 364 C760 386, 700 396, 650 402"/>
+  <path class="arrow" d="M560 488 L560 510"/>
+  <path class="arrow" d="M740 541 L818 541"/>
+
+  <text class="small" x="48" y="556">RRF uses only ranks,</text>
+  <text class="small" x="48" y="576">so incompatible score</text>
+  <text class="small" x="48" y="596">scales (BM25 vs cosine)</text>
+  <text class="small" x="252" y="596">don't matter.</text>
+  <text class="small" x="760" y="596">Rerank = precision, only on the shortlist (expensive: no precomputed doc vectors).</text>
+</svg>
