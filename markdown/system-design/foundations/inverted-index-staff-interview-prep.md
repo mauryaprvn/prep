@@ -240,6 +240,8 @@ next-GEQ(10_000_000):
   decode only that one 128-doc block.
 ```
 
+![Posting list layout: sorted doc IDs become gaps, bit-packed into blocks, with a skip list for next-GEQ jumps](assets/inverted-index-staff-interview-prep/compression-layout.svg)
+
 The classic textbook version (Manning et al.) uses `~sqrt(P)` evenly spaced skip pointers for a list of length `P`, and notes skips help conjunctive (`AND`) queries, not `OR`. Lucene generalizes this to the per-block, multi-level scheme above, and Block-Max WAND (Beat 9) piggybacks a per-block **max score** onto the same skip structure so the ranker can skip blocks that cannot beat the current top-k.
 
 The unspoken truth: when someone describes a posting list as "a list of doc IDs," ask what it costs and how you skip it. If the answer has no gap encoding and no skip structure, they are describing a structure that is both 4–8× too large and linear to traverse — i.e., not shippable.
@@ -418,6 +420,8 @@ index request
   -> [MERGE] background compaction folds small segments together (Beat 6)
 ```
 
+![Indexing lifecycle: a write is durable in the translog before a refresh makes it searchable; commit fsyncs later](assets/inverted-index-staff-interview-prep/indexing-lifecycle.svg)
+
 Three independent moments, three different costs (Elasticsearch terms; the shape generalizes to any Lucene-based engine):
 
 | Event | What it does | Cost | Default cadence |
@@ -564,6 +568,8 @@ for each docID d in failover (the short list):     # 3 entries
     if redis.current == d: emit d
 ```
 
+![Skip-pointer intersection: for each doc in the short list, advance the long list with next-GEQ jumps](assets/inverted-index-staff-interview-prep/skip-intersection.svg)
+
 `failover` has 3 postings; `redis` may have millions. Skipping turns the cost from "length of the long list" into "short list × log(long list)." This is why posting lists carry skip data, and why the IR-textbook note that *skips help AND, not OR* matters.
 
 ### The trap: "intersect everything, then score everything"
@@ -594,6 +600,8 @@ WAND (Weak-AND / Weighted-AND):
 ```
 
 As the heap fills, `θ` rises, the upper-bound sum needed to qualify gets harder to reach, and **more of the index gets skipped** — the query gets *faster* the deeper it runs. **Block-Max WAND** tightens this by using each block's stored max score instead of the global per-term `UB_t`, so it can skip entire 128-doc blocks; **MaxScore** is a related strategy that splits terms into "essential" and "non-essential" sets. All of them return the **exact** top-k — pruning skips only provably non-competitive documents.
+
+![Block-Max WAND skips any block whose stored max score is below the current top-k threshold](assets/inverted-index-staff-interview-prep/blockmax-wand.svg)
 
 This is not academic trivia: Lucene's move from MAXSCORE to Block-Max WAND was a landmark, order-of-magnitude query-evaluation speedup ([overview](https://www.researchgate.net/publication/340573292_From_MAXSCORE_to_Block-Max_Wand_The_Story_of_How_Lucene_Significantly_Improved_Query_Evaluation_Performance); [Mallia et al., faster BMW](https://www.antoniomallia.it/uploads/ECIR19a.pdf)). Knowing it is the clearest signal that you understand how search actually runs.
 
@@ -782,6 +790,8 @@ query
   │                                                   ├─ RRF fuse ─> top ~100 ─> cross-encoder rerank ─> top 10
   └─ dense (HNSW ANN) ────────────────────────────────┘
 ```
+
+![Hybrid retrieval: lexical and dense candidates fused by Reciprocal Rank Fusion, then reranked by a cross-encoder](assets/inverted-index-staff-interview-prep/hybrid-retrieval.svg)
 
 The unspoken truth: vectors are not a replacement for the inverted index; they are a complementary recall path with their own failure modes (filtered-ANN recall cliff, opacity, domain-dependence, and a vector analog of the reindex problem — **upgrading the embedding model means re-embedding the entire corpus**, exactly the Beat 15 rebuild story in a new costume). Know when *not* to add vectors: small corpora, exact-match domains, hard latency/cost budgets, or no evaluation harness to prove the embedding model helps on *your* data.
 
@@ -1150,6 +1160,69 @@ The unspoken truth: the data structure alone is never the staff-level answer. Th
 
 ---
 
+## Interview Drills — Questions, And The Shape Of A Good Answer
+
+A staff interviewer probes three things: that you know the *physical* index (layout, compression, term dictionary), that you separate candidate generation from ranking (skips, BM25, dynamic pruning), and that you can name the contract that keeps it correct (freshness, global scoring, recovery).
+
+| Question | What's being tested | Shape of a strong answer |
+|---|---|---|
+| Why are posting lists sorted by docID? | the read path's foundation | Three payoffs, not one: skip-walk intersection, gap (delta) encoding for compression, and next-GEQ skipping for top-k pruning. A hash set gives none of these. |
+| The posting list for `error` is 40 MB of raw 32-bit ints. Shrink it. | compression | Gap-encode, then bit-pack in 128-doc blocks (FOR / PForDelta) → ~1–2 bytes/posting. Denser terms have smaller gaps, so common terms compress best. Goal: keep the index in page cache. |
+| Find a posting list among 100M terms without a disk seek per term. | term dictionary | Sorted term dictionary + a compact in-RAM term index (an FST in Lucene) mapping term → on-disk offset; lookup is O(term length) in memory. Disk I/O is for the list, not for finding it. |
+| `redis OR error OR timeout` over a billion docs — don't score a billion candidates. | dynamic pruning | Keep a top-k heap with threshold θ; use per-term and per-block max scores (WAND / Block-Max WAND) to skip any doc or block that cannot reach θ. θ rises as the heap fills, so skipping grows. Exact top-k. |
+| Walk the phrase query `"redis failover"` end to end. | query + positions | Analyze; look up both terms; doc-level intersection driven off the rarer term with next-GEQ skips; positional intersection requiring pos(failover)=pos(redis)+1; score with BM25 + proximity; return top-k. |
+| tf-idf vs BM25 — why BM25? | ranking math | BM25 adds TF saturation (k1) so repetition has diminishing returns, and length normalization (b) so long docs don't win by accident; IDF still rewards rare terms. tf-idf is linear and length-naive. |
+| You shard by document and relevance flips between runs. Why, and fix it. | distributed scoring | IDF uses N and document-frequency computed per shard, so scores aren't comparable; round-robin replicas with different delete counts reorder results. Fix with `dfs_query_then_fetch` (global stats, +1 round trip) or a single shard for small data. |
+| "We index in near real time." Define it precisely. | indexing lifecycle | A write is durable in the fsynced translog before it is searchable. Refresh (~1s) publishes an in-memory segment so it becomes searchable in page cache; flush/commit fsyncs segments later. "Near" = refresh_interval. |
+| How does delete work in immutable segments, and what does it cost? | segments + recovery | A live-docs bitmap masks the doc immediately; a later merge drops it physically. Until merged, dead docs waste CPU and skew BM25 statistics — so merges keep both cost and scoring honest. |
+| The indexer was down for an hour. Recover without data loss. | recovery | Replay from a durable change log / CDC offset, or scan the source of truth by timestamp or primary-key range. Never rely on dual writes; use an outbox so the handoff is replayable. |
+| When do you add vector search — and when not? | modern retrieval | Add dense ANN (HNSW) + hybrid fusion (RRF) + a cross-encoder reranker when vocabulary mismatch hurts. Skip it for exact-match domains, small corpora, tight latency/cost, or with no eval harness; mind the filtered-ANN recall cliff and re-embed-on-model-change cost. |
+| A filter `tenant=acme AND status=open` runs on every query. Make it cheap. | filters | Filters are membership, not relevance: compute cached, segment-scoped Roaring bitsets and AND them in — no scoring. Sorting and facets read doc-values. Don't cache per-user or unique filters. |
+| Segment vs shard? | vocabulary | Segment = a local, immutable storage/compaction unit (≈ an SSTable); shard = a distributed ownership/partition unit. One shard holds many segments. Conflating them is the classic tell. |
+| Force-merge a live index to one segment for query speed — what breaks? | merge policy | It creates a segment so large it never merges again, so deleted docs inside are never reclaimed and it can't be rebalanced. Force-merge only read-only / cold indices. |
+
+For the open-ended "design search" prompt, the Beat 17 skeleton is the talk track. Per `../rubric.md`, a full drill is timed to 45 minutes, narrated aloud, and written up afterward.
+
+---
+
+## Glossary
+
+| Term | Definition |
+|---|---|
+| **Analyzer** | The per-field pipeline turning text into normalized terms (tokenize, lowercase, stem, synonyms). Changing it forces a reindex. |
+| **Posting** | One entry in a posting list: a docID plus payload (frequency, positions, field, offsets). |
+| **Posting list** | The sorted list of postings for a term — the unit of retrieval. |
+| **Term dictionary** | The sorted map from term to its posting-list location. |
+| **Term index** | The compact in-RAM structure (often an FST) that locates a term within the on-disk term dictionary. |
+| **FST** | Finite State Transducer; a minimized automaton mapping term → output, sharing prefixes and suffixes. Backs the term index and autocomplete. |
+| **Segment** | A self-contained, immutable mini-index; the local storage and compaction unit (≈ an SSTable). |
+| **Shard** | A partition of the index owned by a machine/replica set; the distributed ownership unit. Holds many segments. |
+| **Merge / Compaction** | Background folding of small segments into larger ones to bound query fanout; pays write amplification. |
+| **Live-docs bitmap** | A per-segment bitset of which docs are still live; how deletes are masked until a merge reclaims them. |
+| **Gap (delta) encoding** | Storing differences between sorted docIDs instead of the values, so numbers are small and compressible. |
+| **FOR / PForDelta** | Block codecs that bit-pack the small gaps at a fixed width (with exceptions for outliers). |
+| **Elias-Fano** | A succinct codec for monotone sequences with native next-GEQ support. |
+| **Roaring bitmap** | A compressed bitmap (array/bitmap/run containers) with fast AND/OR; used for cached filters and live-docs. |
+| **Skip list / skip pointer** | Multi-level shortcuts stored with a posting list so a reader can jump rather than scan. |
+| **next-GEQ** | "Advance to the first doc ≥ d" — the skip primitive behind intersection and pruning. |
+| **BM25** | The default lexical ranking function: IDF × saturating TF (k1) with length normalization (b). |
+| **IDF** | Inverse document frequency; rewards rare terms. Depends on corpus-wide N and document-frequency — the quantity that breaks under sharding. |
+| **Doc-values** | A columnar forward store (doc → value) for sorting, aggregations/facets, and range filters; complements the inverted index. |
+| **WAND / Block-Max WAND / MaxScore** | Dynamic-pruning algorithms that skip candidates/blocks that cannot reach the top-k threshold, using score upper bounds. Exact top-k. |
+| **Translog** | A write-ahead log of operations not yet committed to a segment; makes a write durable (replayable) before it is searchable. |
+| **Refresh** | Publishing a new in-memory segment so recent docs become searchable; does not fsync. |
+| **Flush / commit** | A Lucene commit: fsync segments to disk and truncate the translog. |
+| **dfs_query_then_fetch** | A search mode that pre-gathers global term statistics so scores compare across shards, at the cost of one extra round trip. |
+| **Scatter-gather** | Coordinator fans a query to one replica per shard, gathers local top-k, merges a global top-k. |
+| **Shingle / n-gram** | Indexing word or character n-grams (e.g., the bigram "redis failover") so phrases or substrings become single-term lookups. |
+| **Positions** | Per-occurrence token offsets in the posting list; required for phrase/proximity queries; often the largest part of the index. |
+| **HNSW / ANN** | Approximate nearest-neighbor search over embedding vectors via a navigable small-world graph (params M, efConstruction, efSearch). |
+| **SPLADE (learned sparse)** | A model that predicts term weights and expansions which still drop into an inverted index. |
+| **RRF** | Reciprocal Rank Fusion; merges ranked lists by Σ 1/(k+rank), sidestepping incompatible score scales. |
+| **Cross-encoder reranker** | A model that jointly scores (query, document) pairs for precision; run only on the retrieved shortlist. |
+
+---
+
 ## References
 
 Core text and concepts:
@@ -1179,4 +1252,4 @@ Vector & hybrid retrieval:
 
 Related notes in this repo: `database-storage-engines.md` (LSM/SSTables ≈ segments/merges, WAL ≈ translog), `partitioning-and-sharding.md` (scatter-gather, hot shards, salting), `index-design.md` (B-tree vs specialized indexes).
 
-> Remaining follow-ups (Tier 3, not in this pass): interview drills with timed Q&A, a glossary, and dedicated SVG diagrams for compression layout, skip-list intersection, Block-Max WAND skipping, the refresh/commit/merge lifecycle, and hybrid-retrieval fusion.
+> This note now spans Tiers 1–3: production-depth mechanics, modern hybrid retrieval, interview drills, a glossary, and five custom diagrams (compression layout, skip-pointer intersection, Block-Max WAND, indexing lifecycle, hybrid retrieval). Natural next extensions: timed 45-minute drill write-ups per the `../rubric.md` drill standard, and per-language analyzer deep dives.
