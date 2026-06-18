@@ -19,7 +19,7 @@ Each bucket note must use the 13 writing beats from [../adr.md](../adr.md) and i
 - [B11] Distributed coordination - depends: F7, F16 - [Distributed Rate Limiter HLD](distributed-rate-limiter-hld.md)
 - [B12] Authorization / multi-tenancy - depends: F1, F2, F7, F8
 - [B13] Web crawler / batch pipeline - depends: F8, F9, F11
-- [B14] Notification / scheduler - depends: F9, F10 - [Workflow Engine As A Service HLD](workflow-engine-as-a-service-hld.md)
+- [B14] Notification / scheduler - depends: F9, F10 - [Workflow Engine As A Service HLD](workflow-engine-as-a-service-hld.md) · [Argo Flavor (Kubernetes-Native)](workflow-engine-argo-flavor-hld.md)
 - [B15] Observability platforms - depends: F9, F11, B8
 - [B16] Recommendations / ML serving - depends: F1, F8, F9, B5, B8
 
