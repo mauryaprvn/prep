@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1040" viewBox="0 0 1600 1040" role="img" aria-labelledby="title desc">
+  <title id="title">Anatomy of an X.509 certificate</title>
+  <desc id="desc">A labelled breakdown of a leaf certificate's fields (the signed tbsCertificate body plus the issuer's signature), and the public-versus-secret split showing the subject key pair and the issuer key pair.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .panel { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.6; rx: 16; }
+      .tbs { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 1.4; rx: 12; }
+      .sig { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.5; rx: 12; }
+      .pub { fill: #ecfdf5; stroke: #059669; stroke-width: 1.6; rx: 12; }
+      .secret { fill: #fee2e2; stroke: #dc2626; stroke-width: 1.6; rx: 12; }
+      .title { font: 700 30px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .section { font: 700 21px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .h { font: 700 17px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .lbl { font: 700 14px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .small { font: 500 13px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .code { font: 600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #334155; }
+      .codeg { font: 600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #047857; }
+      .coder { font: 600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #b91c1c; }
+      .arrow { stroke: #334155; stroke-width: 2.1; fill: none; marker-end: url(#arrow); }
+      .dashg { stroke: #059669; stroke-width: 2; stroke-dasharray: 7 6; fill: none; marker-end: url(#arrow); }
+      .dashr { stroke: #dc2626; stroke-width: 2; stroke-dasharray: 7 6; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1600" height="1040"/>
+  <text class="title" x="56" y="56">Anatomy of a certificate: all public, signed by the issuer</text>
+
+  <!-- LEFT: the certificate file -->
+  <rect class="panel" x="56" y="92" width="760" height="892"/>
+  <text class="section" x="84" y="132">leaf.crt — 100% public, ships on the wire</text>
+
+  <!-- tbsCertificate body -->
+  <rect class="tbs" x="80" y="152" width="712" height="606"/>
+  <text class="h" x="100" y="180">tbsCertificate — "to be signed" body</text>
+
+  <text class="lbl" x="100" y="212">Version</text>
+  <text class="code" x="240" y="212">3 (0x2)</text>
+
+  <text class="lbl" x="100" y="246">Serial Number</text>
+  <text class="code" x="240" y="246">77:34:95:9d:…:64:28:2c</text>
+
+  <text class="lbl" x="100" y="280">Signature Alg</text>
+  <text class="code" x="240" y="280">sha256WithRSAEncryption</text>
+
+  <text class="lbl" x="100" y="314">Issuer</text>
+  <text class="code" x="240" y="314">CN = Example Intermediate CA E1</text>
+
+  <text class="lbl" x="100" y="348">Validity</text>
+  <text class="code" x="240" y="348">Jun 18 2026 → Sep 16 2026</text>
+
+  <text class="lbl" x="100" y="382">Subject</text>
+  <text class="code" x="240" y="382">CN = api.example.com</text>
+
+  <rect class="pub" x="92" y="400" width="688" height="70"/>
+  <text class="h" x="108" y="425">Subject Public Key Info  ← the subject's PUBLIC key</text>
+  <text class="codeg" x="108" y="452">EC P-256  pub: 04:2a:1d:32:42:7b:1e:73:ec:3c:4c:…</text>
+
+  <text class="h" x="100" y="502">X509v3 extensions</text>
+  <text class="code" x="108" y="528">subjectAltName: api.example.com, www.example.com</text>
+  <text class="code" x="108" y="552">keyUsage (critical): digitalSignature</text>
+  <text class="code" x="108" y="576">extKeyUsage: serverAuth, clientAuth</text>
+  <text class="code" x="108" y="600">basicConstraints (critical): CA:FALSE</text>
+  <text class="code" x="108" y="624">subjectKeyIdentifier: C6:A3:44:4E:…</text>
+  <text class="code" x="108" y="648">authorityKeyIdentifier: AF:FF:60:51:… (→ issuer)</text>
+  <text class="small" x="100" y="690">Every byte above is what the issuer ran through the hash.</text>
+  <text class="small" x="100" y="712">Change one byte and the signature below stops verifying.</text>
+  <text class="small" x="100" y="734">"critical" = a verifier that doesn't understand it must reject.</text>
+
+  <!-- signature block -->
+  <rect class="sig" x="80" y="772" width="712" height="186"/>
+  <text class="h" x="100" y="800">Issuer's signature over the body above</text>
+  <text class="small" x="100" y="826">Added by the Intermediate CA, not by the subject.</text>
+  <text class="code" x="100" y="858">Signature Algorithm: sha256WithRSAEncryption</text>
+  <text class="code" x="100" y="886">Signature Value:</text>
+  <text class="code" x="100" y="910">  84:c6:f8:34:d6:9f:eb:e3:44:9b:47:c8:03:cb:db:66:</text>
+  <text class="code" x="100" y="932">  50:a3:0e:de:…:e9:f8:c9:c8   (2048-bit RSA signature)</text>
+
+  <!-- RIGHT: the public/secret split -->
+  <text class="section" x="860" y="132">The split: what is public, what is secret</text>
+
+  <!-- subject key pair -->
+  <rect class="panel" x="856" y="152" width="688" height="304"/>
+  <text class="h" x="884" y="184">Subject key pair  (openssl genpkey → leaf.key)</text>
+
+  <rect class="pub" x="880" y="204" width="312" height="226"/>
+  <text class="h" x="900" y="232">Public key</text>
+  <text class="codeg" x="900" y="262">04:2a:1d:32:42:7b:…</text>
+  <text class="small" x="900" y="292">Copied INTO the certificate</text>
+  <text class="small" x="900" y="313">as Subject Public Key Info.</text>
+  <text class="small" x="900" y="343">Safe to publish anywhere.</text>
+  <text class="small" x="900" y="373">Verifiers use it to check</text>
+  <text class="small" x="900" y="394">things the subject signs.</text>
+
+  <rect class="secret" x="1208" y="204" width="312" height="226"/>
+  <text class="h" x="1228" y="232">Private key — the secret</text>
+  <text class="coder" x="1228" y="262">-----BEGIN PRIVATE KEY-----</text>
+  <text class="small" x="1228" y="292">NEVER appears in the cert.</text>
+  <text class="small" x="1228" y="313">Stays on the server only.</text>
+  <text class="small" x="1228" y="343">Proves possession in the</text>
+  <text class="small" x="1228" y="364">TLS handshake (CertificateVerify).</text>
+  <text class="small" x="1228" y="394">Leak this = impersonation.</text>
+
+  <!-- issuer key pair -->
+  <rect class="panel" x="856" y="476" width="688" height="304"/>
+  <text class="h" x="884" y="508">Issuer key pair  (the Intermediate CA)</text>
+
+  <rect class="secret" x="880" y="528" width="312" height="226"/>
+  <text class="h" x="900" y="556">Issuer private key</text>
+  <text class="small" x="900" y="586">Lives only at the CA.</text>
+  <text class="small" x="900" y="616">Signs the tbs body to</text>
+  <text class="small" x="900" y="637">produce the Signature Value.</text>
+  <text class="small" x="900" y="667">This is the act of</text>
+  <text class="coder" x="900" y="690">"signing" a certificate.</text>
+
+  <rect class="pub" x="1208" y="528" width="312" height="226"/>
+  <text class="h" x="1228" y="556">Issuer public key</text>
+  <text class="small" x="1228" y="586">Ships inside intermediate.crt</text>
+  <text class="small" x="1228" y="607">(the next cert up the chain).</text>
+  <text class="small" x="1228" y="637">A verifier uses it to check</text>
+  <text class="small" x="1228" y="658">this leaf's signature.</text>
+  <text class="small" x="1228" y="688">Recursion → next beat.</text>
+
+  <!-- connectors -->
+  <path class="dashg" d="M 878 290 C 838 300 820 408 800 420"/>
+  <text class="codeg" x="806" y="468">embed →</text>
+
+  <!-- caption -->
+  <rect class="sig" x="856" y="800" width="688" height="158"/>
+  <text class="h" x="884" y="832">The one-sentence takeaway</text>
+  <text class="small" x="884" y="864">Everything in a certificate is public and meant to be handed out.</text>
+  <text class="small" x="884" y="890">The only secret is the matching private key — it is never in any cert.</text>
+  <text class="small" x="884" y="916">A certificate is a public claim; the private key is the power to back it up.</text>
+  <text class="small" x="884" y="942">Seeing a cert tells you the claim, not the authority. That gap is the whole topic.</text>
+</svg>

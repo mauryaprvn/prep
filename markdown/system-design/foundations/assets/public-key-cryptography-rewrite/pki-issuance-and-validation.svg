@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1060" viewBox="0 0 1600 1060" role="img" aria-labelledby="title desc">
+  <title id="title">Certificate issuance and chain validation, end to end</title>
+  <desc id="desc">Top row shows issuance: generating a key pair, building a CSR, a CA signing it into a leaf certificate, and assembling a chain. Bottom shows validation: a client with only the root in its trust store peels the chain leaf to intermediate to root, and the failure when the intermediate is missing.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .panel { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.6; rx: 16; }
+      .root { fill: #fef3c7; stroke: #d97706; stroke-width: 1.6; rx: 12; }
+      .intermediate { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.6; rx: 12; }
+      .leaf { fill: #ecfdf5; stroke: #059669; stroke-width: 1.6; rx: 12; }
+      .client { fill: #ecfeff; stroke: #0891b2; stroke-width: 1.6; rx: 12; }
+      .danger { fill: #fee2e2; stroke: #dc2626; stroke-width: 1.6; rx: 12; }
+      .ok { fill: #dcfce7; stroke: #16a34a; stroke-width: 1.8; rx: 12; }
+      .step { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.3; rx: 12; }
+      .title { font: 700 30px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .section { font: 700 22px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .h { font: 700 16px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .small { font: 500 13px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .code { font: 600 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #334155; }
+      .okt { font: 700 18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #15803d; }
+      .errt { font: 700 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #b91c1c; }
+      .arrow { stroke: #334155; stroke-width: 2.2; fill: none; marker-end: url(#arrow); }
+      .dash { stroke: #64748b; stroke-width: 1.8; stroke-dasharray: 7 6; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1600" height="1060"/>
+  <text class="title" x="56" y="54">From key pair to trusted certificate, and back again</text>
+
+  <!-- ============ TOP: ISSUANCE ============ -->
+  <rect class="panel" x="40" y="84" width="1520" height="392"/>
+  <text class="section" x="68" y="124">1. Issuance — a key pair becomes a signed certificate</text>
+
+  <rect class="leaf" x="56" y="148" width="256" height="300"/>
+  <text class="h" x="76" y="178">openssl genpkey</text>
+  <text class="code" x="76" y="204">→ leaf.key</text>
+  <text class="small" x="76" y="236">Creates the subject's</text>
+  <text class="small" x="76" y="257">key pair.</text>
+  <text class="code" x="76" y="291">public key  (sharable)</text>
+  <text class="code" x="76" y="315">private key (secret)</text>
+  <text class="small" x="76" y="349">The private key never</text>
+  <text class="small" x="76" y="370">leaves this machine.</text>
+  <text class="small" x="76" y="404">Only the public key will</text>
+  <text class="small" x="76" y="425">travel onward.</text>
+
+  <line class="arrow" x1="312" y1="298" x2="362" y2="298"/>
+
+  <rect class="step" x="364" y="148" width="256" height="300"/>
+  <text class="h" x="384" y="178">openssl req -new</text>
+  <text class="code" x="384" y="204">→ leaf.csr (CSR)</text>
+  <text class="small" x="384" y="236">A request to be signed.</text>
+  <text class="h" x="384" y="270">Contains</text>
+  <text class="code" x="384" y="294">subject CN=api.example.com</text>
+  <text class="code" x="384" y="316">the public key</text>
+  <text class="code" x="384" y="338">self-signature (proof of</text>
+  <text class="code" x="384" y="356">  private-key possession)</text>
+  <text class="h" x="384" y="390">Does NOT contain</text>
+  <text class="code" x="384" y="414">issuer · serial · validity</text>
+  <text class="code" x="384" y="436">the CA fills those in</text>
+
+  <line class="arrow" x1="620" y1="298" x2="670" y2="298"/>
+
+  <rect class="intermediate" x="672" y="148" width="256" height="300"/>
+  <text class="h" x="692" y="178">openssl x509 -req</text>
+  <text class="code" x="692" y="204">-CA intermediate.crt</text>
+  <text class="code" x="692" y="226">-CAkey intermediate.key</text>
+  <text class="small" x="692" y="258">The Intermediate CA:</text>
+  <text class="small" x="692" y="288">• keeps the subject's</text>
+  <text class="small" x="692" y="308">  public key + name</text>
+  <text class="small" x="692" y="332">• adds issuer, serial,</text>
+  <text class="small" x="692" y="352">  validity, extensions</text>
+  <text class="small" x="692" y="376">• signs the body with</text>
+  <text class="small" x="692" y="396">  its PRIVATE key</text>
+  <text class="small" x="692" y="430">That signature = trust.</text>
+
+  <line class="arrow" x1="928" y1="298" x2="978" y2="298"/>
+
+  <rect class="leaf" x="980" y="148" width="256" height="300"/>
+  <text class="h" x="1000" y="178">leaf.crt</text>
+  <text class="small" x="1000" y="210">CSR fields</text>
+  <text class="small" x="1000" y="231">+ CA additions</text>
+  <text class="small" x="1000" y="252">+ CA signature</text>
+  <text class="code" x="1000" y="286">Subject: api.example.com</text>
+  <text class="code" x="1000" y="308">Issuer:  Intermediate E1</text>
+  <text class="code" x="1000" y="330">Valid:   90 days</text>
+  <text class="small" x="1000" y="364">Anyone can read it.</text>
+  <text class="small" x="1000" y="385">It is a public claim,</text>
+  <text class="small" x="1000" y="406">verifiable by the issuer's</text>
+  <text class="small" x="1000" y="427">public key.</text>
+
+  <line class="arrow" x1="1236" y1="298" x2="1286" y2="298"/>
+
+  <rect class="client" x="1288" y="148" width="256" height="300"/>
+  <text class="h" x="1308" y="178">fullchain.crt</text>
+  <text class="code" x="1308" y="206">cat leaf.crt \</text>
+  <text class="code" x="1308" y="226">    intermediate.crt</text>
+  <text class="small" x="1308" y="258">What the server sends</text>
+  <text class="small" x="1308" y="279">on every connection.</text>
+  <text class="code" x="1308" y="313">[0] leaf  (api.example…)</text>
+  <text class="code" x="1308" y="335">[1] intermediate E1</text>
+  <text class="small" x="1308" y="369">Leaf first, then issuers.</text>
+  <text class="small" x="1308" y="403">The root is deliberately</text>
+  <text class="small" x="1308" y="424">left out.</text>
+
+  <!-- ============ BOTTOM: VALIDATION ============ -->
+  <rect class="panel" x="40" y="496" width="1520" height="544"/>
+  <text class="section" x="68" y="536">2. Validation — peeling the onion when you only have the root</text>
+
+  <rect class="root" x="64" y="560" width="316" height="186"/>
+  <text class="h" x="84" y="590">Local trust store</text>
+  <text class="code" x="84" y="618">root.crt (pre-installed)</text>
+  <text class="small" x="84" y="648">subject == issuer</text>
+  <text class="small" x="84" y="669">(self-signed)</text>
+  <text class="small" x="84" y="699">The only thing trusted</text>
+  <text class="small" x="84" y="720">before the connection.</text>
+
+  <rect class="leaf" x="64" y="762" width="316" height="160"/>
+  <text class="h" x="84" y="792">Server presents</text>
+  <text class="code" x="84" y="820">leaf.crt + intermediate.crt</text>
+  <text class="small" x="84" y="850">Not the root — a server</text>
+  <text class="small" x="84" y="871">cannot make a root</text>
+  <text class="small" x="84" y="892">trustworthy by sending it.</text>
+
+  <!-- onion steps -->
+  <rect class="step" x="420" y="560" width="744" height="110"/>
+  <text class="h" x="444" y="590">depth 0 — leaf: api.example.com</text>
+  <text class="small" x="444" y="618">Its Issuer field says "Intermediate CA E1". The verifier needs that issuer's</text>
+  <text class="small" x="444" y="639">public key to check the leaf's signature → look for it among the sent certs.</text>
+
+  <line class="arrow" x1="792" y1="670" x2="792" y2="694"/>
+
+  <rect class="step" x="420" y="696" width="744" height="110"/>
+  <text class="h" x="444" y="726">depth 1 — intermediate: Example Intermediate CA E1</text>
+  <text class="small" x="444" y="754">verify(leaf.sig, intermediate.public_key) ✓. Now its Issuer says "Root CA R1",</text>
+  <text class="small" x="444" y="775">and it is a CA (basicConstraints CA:TRUE) → look up that root.</text>
+
+  <line class="arrow" x1="792" y1="806" x2="792" y2="830"/>
+
+  <rect class="ok" x="420" y="832" width="744" height="110"/>
+  <text class="h" x="444" y="862">depth 2 — root: Example Root CA R1  (found in trust store)</text>
+  <text class="small" x="444" y="890">verify(intermediate.sig, root.public_key) ✓. The chain terminates at a locally</text>
+  <text class="small" x="444" y="911">trusted anchor. Now check names, validity, key usage, revocation…</text>
+
+  <path class="dash" d="M 380 653 C 408 700 408 870 416 884"/>
+  <text class="small" x="384" y="800">root found here</text>
+
+  <rect class="ok" x="1186" y="560" width="358" height="160"/>
+  <text class="h" x="1208" y="590">Success</text>
+  <text class="code" x="1208" y="620">verify -CAfile root.crt \</text>
+  <text class="code" x="1208" y="641">  -untrusted intermediate.crt \</text>
+  <text class="code" x="1208" y="662">  leaf.crt</text>
+  <text class="okt" x="1208" y="698">leaf.crt: OK</text>
+
+  <rect class="danger" x="1186" y="742" width="358" height="214"/>
+  <text class="h" x="1208" y="772">Break the chain</text>
+  <text class="small" x="1208" y="800">Omit the intermediate and</text>
+  <text class="small" x="1208" y="821">the verifier cannot bridge</text>
+  <text class="small" x="1208" y="842">leaf → root:</text>
+  <text class="code" x="1208" y="874">verify -CAfile root.crt \</text>
+  <text class="code" x="1208" y="895">  leaf.crt</text>
+  <text class="errt" x="1208" y="925">error 20: unable to get</text>
+  <text class="errt" x="1208" y="943" font-size="13">local issuer certificate</text>
+</svg>

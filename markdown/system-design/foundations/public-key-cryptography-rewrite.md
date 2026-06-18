@@ -340,6 +340,357 @@ But "the signatures verify" is only part of what a serious client checks. The fu
 
 The point of those checks, taken together, is to make sure that a normal-website certificate cannot be turned into an attacker's CA, and that issuance authority does not leak sideways across the ecosystem.
 
+## What Signing A Certificate Actually Means
+
+We've described certificate signing several times now in the abstract. Let's make it mechanical, because once you've watched the bytes move, every later "the signature verifies" stops being magic.
+
+Take a leaf certificate and split it in two:
+
+- The **`tbsCertificate`** — literally "to be signed." This is the structured body: version, serial number, issuer name, validity window, subject name, the subject's public key, and the extensions (SAN, key usage, and so on).
+- The **signature** — a separate field appended *after* the body.
+
+Signing is exactly three steps, run by the **issuer** (the CA):
+
+```text
+1. Serialize the tbsCertificate to its exact bytes.
+2. digest = SHA-256(tbsCertificate bytes)
+3. signature = sign(issuer_private_key, digest)
+```
+
+Verifying is the mirror, run by anyone holding the issuer's public key:
+
+```text
+1. Read the tbsCertificate bytes actually present in the cert.
+2. digest = SHA-256(those bytes)
+3. verify(issuer_public_key, digest, signature) -> valid / invalid
+```
+
+That's it. "Signing a certificate" is not encrypting it, not locking it, not hiding it. It is producing one number — the signature — that only the holder of the issuer's private key could have produced over *those exact body bytes*. You can see it at the bottom of any real certificate:
+
+```text
+Signature Algorithm: sha256WithRSAEncryption
+Signature Value:
+    84:c6:f8:34:d6:9f:eb:e3:44:9b:47:c8:03:cb:db:66:...:c9:c8
+```
+
+The algorithm line tells the verifier *how* to check; the value is the number itself. Now look at *what got signed*: the issuer's name, the subject's name, the validity window, and the subject's public key are **all inside the signed body**. That is the whole trick — the signature binds the subject's public key to the subject's name, under the issuer's authority, for a fixed window. It is the same `sign`/`verify` primitive from the hashes-and-signatures beat, applied to a small structured document. Nothing more.
+
+## If The Certificate Is Public, Where Is The Secret?
+
+Here is the question that trips up almost everyone the first time: if I can `cat` the certificate, paste it into a website, and read every field — where is the security? What stops me from *being* `api.example.com`?
+
+The answer is the cleanest idea in this whole arc: **the certificate is public on purpose. The secret is the private key, and the private key is never in the certificate.**
+
+A certificate is a *claim*: "this public key belongs to `api.example.com`, vouched for by this issuer." Claims are meant to be shown to everyone — that's how clients learn what to check. The *power* behind the claim is the matching private key, which lives in a separate file the server never sends:
+
+```text
+leaf.crt   ->  public.  Sent on every connection. Contains the public key.
+leaf.key   ->  secret.  Never leaves the server. Contains the private key.
+```
+
+The private-key file looks nothing like the certificate; it's the thing you guard:
+
+```text
+-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQggi2mvaa2feYP575b
+ozalytArYVIalVgzqgs2Xy+cDEyhRANCAAQqHTJCex5z7DxM7/hun9MCsfTdotP6
+...
+-----END PRIVATE KEY-----
+```
+
+So why can't you impersonate the site by copying its public certificate? Because at connection time the server has to *prove possession of the private key* — it signs part of the TLS handshake (the `CertificateVerify` message) with `leaf.key`. You have the public certificate; you do not have `leaf.key`; you cannot produce that signature. **The public claim is copyable. The proof behind it is not.**
+
+This is the first beat's frame, made concrete:
+
+- The **public certificate** carries the *claim* and the *public key*. Copy it all you like.
+- The **private key** is the *authority*. Hold it and you can act as the subject. Leak it and so can anyone else.
+- The **session keys** (negotiated fresh per connection) are what actually encrypt your traffic — and they're never written down at all.
+
+"I can see the certificate" and "there is still a secret" are both true, and they don't conflict. You are looking at the claim. The secret is the key that backs it, plus the ephemeral keys that protect the bytes. The next beat lays out exactly which parts of a certificate are public and which are secret.
+
+## What's Actually Inside A Certificate
+
+![Anatomy of a certificate: all public, signed by the issuer](assets/public-key-cryptography-rewrite/anatomy-of-a-certificate.svg)
+
+Enough description — here is a real leaf certificate, printed with `openssl x509 -in leaf.crt -text -noout` (hex trimmed for length):
+
+```text
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number:
+            77:34:95:9d:a0:da:7e:c4:e4:39:e7:ce:b6:0d:a8:8b:6f:64:28:2c
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: C = US, O = Example Trust Services, CN = Example Intermediate CA E1
+        Validity
+            Not Before: Jun 18 18:39:26 2026 GMT
+            Not After : Sep 16 18:39:26 2026 GMT
+        Subject: C = US, O = Example Corp, CN = api.example.com
+        Subject Public Key Info:
+            Public Key Algorithm: id-ecPublicKey
+                Public-Key: (256 bit)
+                pub:
+                    04:2a:1d:32:42:7b:1e:73:ec:3c:4c:ef:f8:6e:9f:...
+                ASN1 OID: prime256v1
+                NIST CURVE: P-256
+        X509v3 extensions:
+            X509v3 Basic Constraints: critical
+                CA:FALSE
+            X509v3 Key Usage: critical
+                Digital Signature
+            X509v3 Extended Key Usage:
+                TLS Web Server Authentication, TLS Web Client Authentication
+            X509v3 Subject Alternative Name:
+                DNS:api.example.com, DNS:www.example.com
+            X509v3 Subject Key Identifier:
+                C6:A3:44:4E:F9:2C:E2:F7:F0:B3:29:D8:75:57:C7:3B:A4:16:B2:E3
+            X509v3 Authority Key Identifier:
+                AF:FF:60:51:A9:34:AD:DA:A9:F5:72:2C:D8:CB:51:86:85:05:F2:03
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        84:c6:f8:34:d6:9f:eb:e3:44:9b:47:c8:03:cb:db:66:...:c9:c8
+```
+
+Field by field, what each line is doing:
+
+| Field | Value here | What it's for |
+| --- | --- | --- |
+| `Version` | `3` | X.509 v3 — the version that supports extensions. Effectively always 3 today. |
+| `Serial Number` | `77:34:…:2c` | A unique-per-issuer id for this certificate. Used in revocation lists, logs, and CT. Should be unpredictable. |
+| `Signature Algorithm` | `sha256WithRSAEncryption` | How the *issuer* signed the body (the issuer's key here is RSA). Tells the verifier how to check. |
+| `Issuer` | `CN = Example Intermediate CA E1` | The name of the CA that signed this cert. The next certificate up the chain must carry this as its `Subject`. |
+| `Validity` | `Jun 18 → Sep 16 2026` | The window the cert is good for. Outside it, reject. Short here (90 days) on purpose. |
+| `Subject` | `CN = api.example.com` | Who the cert is about. Historically the identity; today the SAN is authoritative for hostnames. |
+| `Subject Public Key Info` | `EC P-256, pub 04:2a:…` | **The subject's public key** — the thing being bound to the name. The matching private key is *not* here. |
+| `Basic Constraints` | `CA:FALSE` (critical) | A leaf; it may *not* sign other certificates. Critical, so a verifier must enforce it. |
+| `Key Usage` | `Digital Signature` (critical) | The narrow set of cryptographic operations this key is allowed to perform. |
+| `Extended Key Usage` | `serverAuth, clientAuth` | The high-level purposes — here, TLS server (and client) authentication. |
+| `Subject Alternative Name` | `api.example.com, www.example.com` | The DNS names the cert is actually valid for. **This is what hostname matching checks.** |
+| `Subject Key Identifier` | `C6:A3:…` | A fingerprint of *this* cert's public key. |
+| `Authority Key Identifier` | `AF:FF:…` | A pointer to the *issuer's* key — how a verifier quickly finds the right parent certificate. |
+| `Signature Value` | `84:c6:…:c9:c8` | The issuer's signature over everything above it. The whole point. |
+
+The single most important row is `Subject Public Key Info`: a certificate exists to bind *that* public key to *that* subject name. Everything else — issuer, validity, usage, SAN — is metadata describing the terms of that binding. And, as the diagram shows, every field here is public; the only secret in the whole system is the private key that matches the public key in this one row.
+
+## A CSR Is A Request To Be Signed, Not A Certificate
+
+Before a CA will sign anything, it has to be *asked*. The ask is a **Certificate Signing Request** (CSR): a small document the subject generates, containing the subject's name and public key, signed by the subject's *own* private key to prove they hold it.
+
+Here is the leaf's CSR, via `openssl req -in leaf.csr -text -noout -verify`:
+
+```text
+Certificate request self-signature verify OK
+Certificate Request:
+    Data:
+        Version: 1 (0x0)
+        Subject: C = US, O = Example Corp, CN = api.example.com
+        Subject Public Key Info:
+            Public Key Algorithm: id-ecPublicKey
+                Public-Key: (256 bit)
+                pub:
+                    04:2a:1d:32:42:7b:1e:73:ec:3c:4c:ef:f8:6e:9f:...
+                ASN1 OID: prime256v1
+                NIST CURVE: P-256
+        Attributes:
+            Requested Extensions:
+                X509v3 Subject Alternative Name:
+                    DNS:api.example.com, DNS:www.example.com
+    Signature Algorithm: ecdsa-with-SHA256
+    Signature Value:
+        30:45:02:21:00:eb:8b:15:a4:a5:21:fc:b2:...:4f:97
+```
+
+Notice the first line: `Certificate request self-signature verify OK`. The `-verify` flag checked that the CSR was signed by the private key matching the public key *inside* it. That is the CSR's one cryptographic job — prove the requester actually holds the private key for the public key they're asking the CA to certify.
+
+Now read it next to the finished certificate. The difference is the whole point:
+
+| In the CSR (the subject provides) | NOT in the CSR (the CA decides) |
+| --- | --- |
+| Subject name (`CN`, `O`, …) | Issuer name |
+| The subject's public key | Serial number |
+| Requested extensions (e.g., SAN) | Validity window (`notBefore` / `notAfter`) |
+| A self-signature proving key possession | The final extensions the CA chooses to grant |
+| | The CA's signature |
+
+The asymmetry is deliberate. The requester says "here is who I am, here is my public key, and I can prove I hold the matching private key." The CA decides "…and here is how long I'll vouch for that, under what serial, with what powers, signed by me." A CSR is an *application*; the certificate is the approved, countersigned *result*. (And the private key? It never appears in the CSR either — only the public key does.)
+
+## Your First Certificate Is Self-Signed
+
+The fastest way to get a working certificate is to skip the CA entirely and sign your own. Two commands — generate a key, then wrap it in a self-signed certificate:
+
+```bash
+# 1. Generate a key pair (an EC P-256 private key; the public key derives from it)
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out selfsigned.key
+
+# 2. Create a certificate signed by that same key
+openssl req -x509 -key selfsigned.key -days 365 -out selfsigned.crt \
+  -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+```
+
+(`-x509` is what makes the output a certificate rather than a CSR. To generate the key inline in one shot, pass `-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes`. If you have ever run `ssh-keygen`, note that it produces SSH keys, a different format — `openssl` is the tool for the X.509 / TLS world.)
+
+Inspect it and the defining property jumps out:
+
+```text
+subject = CN = localhost
+issuer  = CN = localhost
+```
+
+`subject == issuer`. That *is* the definition of self-signed: the certificate's issuer is itself, signed by its own private key. A root CA certificate has exactly this shape — a root is just a self-signed certificate that other parties have *chosen* to trust.
+
+And that word — *chosen* — is why your browser rejects this cert with a scary warning. The crypto is fine; the signature verifies perfectly. What's missing is the trust binding: no trust store on Earth lists `CN=localhost` as an anchor. The cert is a claim that vouches for itself, and a claim that vouches for itself is exactly the "here is the bank's public key" problem from the first beat. Self-signed certs are perfect for `localhost` development, internal tools where you control both ends, or as the root of *your own* CA. They are useless for the public web, whose entire job is to *not* trust claims that vouch for themselves.
+
+So how do you get a certificate that *isn't* self-vouching? You get someone already trusted to sign it. Let's be that someone.
+
+## Running A Tiny CA: Root, Intermediate, Leaf
+
+![Certificate issuance and chain validation, end to end](assets/public-key-cryptography-rewrite/pki-issuance-and-validation.svg)
+
+A real chain has three links: a **root** (self-signed, trusted by clients), an **intermediate** (signed by the root, kept online to do the day-to-day issuing so the root key can stay offline), and the **leaf** (signed by the intermediate, served by the website). Let's build all three with `openssl`.
+
+**Step 1 — the root CA.** Generate its key, then a self-signed root certificate marked as a CA:
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out root.key
+openssl req -x509 -new -key root.key -sha256 -days 3650 \
+  -subj "/C=US/O=Example Trust Services/CN=Example Root CA R1" \
+  -addext "basicConstraints=critical,CA:TRUE" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign" \
+  -out root.crt
+```
+
+`CA:TRUE` and `keyCertSign` are what make this key *allowed to sign other certificates*. Without them, a verifier rejects it as an issuer.
+
+**Step 2 — the intermediate.** Generate its key, make a CSR, and have the root sign it. The `pathlen:0` says this intermediate may issue leaves but no further sub-CAs:
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out intermediate.key
+openssl req -new -key intermediate.key \
+  -subj "/C=US/O=Example Trust Services/CN=Example Intermediate CA E1" \
+  -out intermediate.csr
+
+openssl x509 -req -in intermediate.csr -CA root.crt -CAkey root.key \
+  -CAcreateserial -days 1825 -sha256 \
+  -extfile <(printf "basicConstraints=critical,CA:TRUE,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign") \
+  -out intermediate.crt
+```
+
+**Step 3 — the leaf.** Generate the server's key, make a CSR carrying the hostnames, and have the *intermediate* sign it:
+
+```bash
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out leaf.key
+openssl req -new -key leaf.key \
+  -subj "/C=US/O=Example Corp/CN=api.example.com" \
+  -addext "subjectAltName=DNS:api.example.com,DNS:www.example.com" \
+  -out leaf.csr
+
+openssl x509 -req -in leaf.csr -CA intermediate.crt -CAkey intermediate.key \
+  -CAcreateserial -days 90 -sha256 \
+  -extfile <(printf "basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:api.example.com,DNS:www.example.com") \
+  -out leaf.crt
+```
+
+Now ask each certificate who it's about and who signed it:
+
+```text
+leaf.crt          subject = CN = api.example.com
+                  issuer  = CN = Example Intermediate CA E1
+intermediate.crt  subject = CN = Example Intermediate CA E1
+                  issuer  = CN = Example Root CA R1
+root.crt          subject = CN = Example Root CA R1
+                  issuer  = CN = Example Root CA R1     <- self-signed
+```
+
+That's the chain, and it is a simple linked list: **each certificate's `issuer` is the next certificate's `subject`, until you reach a root whose subject equals its own issuer.** A "certificate chain" is nothing more exotic than that ladder.
+
+What the server actually serves is the leaf plus the intermediate, concatenated, leaf first — never the root:
+
+```bash
+cat leaf.crt intermediate.crt > fullchain.crt
+```
+
+```text
+[0] subject = CN = api.example.com            issuer = CN = Example Intermediate CA E1
+[1] subject = CN = Example Intermediate CA E1  issuer = CN = Example Root CA R1
+```
+
+The root is missing on purpose. The client already has the root — or it doesn't, in which case nothing the server sends can fix that. Which is exactly the next question: how does the client get from this two-cert bundle to "yes, trusted"?
+
+## Peeling The Trust Onion: How Validation Walks The Chain
+
+We have a leaf signed by an intermediate signed by a root, and a client that holds *only* the root. Watch the client turn that into a verdict. Its trust store has one relevant entry:
+
+```text
+root.crt   (Example Root CA R1, self-signed, pre-installed)
+```
+
+The server sends two certificates (`leaf`, `intermediate`). Validation peels them from the outside in:
+
+```text
+depth 0  leaf: api.example.com
+         Its issuer is "Example Intermediate CA E1". I don't trust that yet —
+         find that issuer's certificate among the ones sent. Found it (depth 1).
+         verify(leaf.signature, intermediate.public_key)  -> OK
+
+depth 1  intermediate: Example Intermediate CA E1
+         Its issuer is "Example Root CA R1". Is that in my trust store? Yes.
+         It is also marked CA:TRUE, so it was allowed to sign the leaf.
+         verify(intermediate.signature, root.public_key)  -> OK
+
+depth 2  root: Example Root CA R1
+         This is a trust anchor I already hold. Stop. The chain terminates
+         at something I trusted before this connection began.
+```
+
+`openssl` does exactly this. Give it the trust anchor (`-CAfile root.crt`) and the intermediate (`-untrusted`), and it confirms the path:
+
+```text
+$ openssl verify -CAfile root.crt -untrusted intermediate.crt leaf.crt
+leaf.crt: OK
+
+$ openssl verify -show_chain -CAfile root.crt -untrusted intermediate.crt leaf.crt
+leaf.crt: OK
+Chain:
+depth=0: CN = api.example.com (untrusted)
+depth=1: CN = Example Intermediate CA E1 (untrusted)
+depth=2: CN = Example Root CA R1
+```
+
+Look closely at that printout: depths 0 and 1 are marked `(untrusted)` — they arrived on the wire and prove nothing by themselves. Depth 2 has no such mark, because it came from the trust store. **Trust enters at exactly one place: the anchor the client already had.** Every signature above it is just the `verify` primitive walking down from that anchor, one layer of the onion at a time.
+
+Now break it. Drop the intermediate and the client can't bridge the gap from leaf to root:
+
+```text
+$ openssl verify -CAfile root.crt leaf.crt
+CN = api.example.com
+error 20 at 0 depth lookup: unable to get local issuer certificate
+error leaf.crt: verification failed
+```
+
+`error 20: unable to get local issuer certificate` is one of the most common TLS misconfigurations in production, and now you can read it precisely: the client found the leaf, read its issuer (`Intermediate CA E1`), and had no certificate with that subject — not in the trust store, not sent by the server. The chain had a missing link, so the onion couldn't be peeled down to a trusted core. The fix is almost always "the server forgot to send the intermediate" — serve `fullchain.crt`, not bare `leaf.crt`.
+
+This is why the earlier rule held: a server **cannot** make itself trusted by sending a root. If it did, the client would just ask "and why should I trust *that* root?" — and the only honest answer is "you don't, unless it was already in your trust store." Trust is anchored locally, ahead of time, or not at all.
+
+## Identity, Trust Binding, Authentication, Confidentiality — Which Step Proves Which
+
+We now have every moving part on the table, so let's answer the question head-on: when a browser connects to `https://api.example.com`, *which* concrete step establishes *which* property? These four get blurred together constantly, and keeping them apart is the whole skill.
+
+| Property | The question it answers | What actually establishes it | What it does NOT do |
+| --- | --- | --- | --- |
+| **Trust binding** | "Why should I believe this public key belongs to this name?" | The chain validates to a **locally trusted root** (the onion peel). | Doesn't check the *name* yet, or that the server holds the key. |
+| **Identity** | "Is this certificate valid for the name I typed?" | The leaf's **SAN matches the hostname** the client intended to reach. | Doesn't prove the server holds the matching private key. |
+| **Authentication** | "Is the server actually the holder of this certificate's key?" | The server **signs the handshake transcript** with `leaf.key` (`CertificateVerify`) — proof of private-key possession. | Doesn't, by itself, say the key belongs to `api.example.com`; that's binding + identity. |
+| **Confidentiality** | "Can anyone on the wire read my bytes?" | Fresh **symmetric session keys** from the ephemeral key agreement, used with AEAD. | Doesn't authenticate anyone — which is why it's paired with the three above. |
+
+Read top to bottom, that's the entire TLS promise — and notice the certificate's role in each row. The certificate provides the *material* for trust binding (the chain) and identity (the SAN), and the *public key* against which authentication is checked. It does **not** provide confidentiality; that comes from session keys the certificate only helped authenticate. The popular "TLS encrypts with the certificate" line collapses all four rows into one and gets three of them wrong.
+
+The staff-level habit is to be able to say, for any "secure connection," which row you're leaning on at a given moment:
+
+> The chain gives me binding. The SAN gives me identity. The handshake signature gives me authentication. The session keys give me confidentiality. Drop any one and name what an attacker can now do.
+
+That four-row table is the same crypto-proof / trust-binding / policy frame from the first beat, specialized to the transport layer. It is the exact shape we will meet again at the application layer, where the artifact changes from a certificate to a token but the four questions don't.
+
 ## Name Matching Is The Real Point Of Web PKI
 
 Here is a subtle but central point. The browser is not asking the question:
@@ -2250,6 +2601,110 @@ None of this is a contradiction in the JWT model. It is what we might call the *
 
 The honest design question is therefore not "stateful or stateless?" but: *which state do we keep, where does it live, what is its freshness window, and how much of the JWT's local-verification benefit are we keeping?* Different answers fit different systems. Pretending the answer is "no state" is what gets people in trouble.
 
+## Implementing JWT Auth, Step By Step
+
+The beats above are the *why*. Here is the *how* — a concrete build for issuing and verifying JWTs, with the decisions called out where they bite. We'll use asymmetric signing (`RS256` / `ES256`), because that's the shape that lets many services verify without being able to mint.
+
+![A JWT: signed, readable, and only trustworthy after the gates](assets/public-key-cryptography-rewrite/jwt-anatomy-and-verification.svg)
+
+**Step 0 — pick a library, never hand-roll.** Use a maintained JOSE library: `jose` (Node), `PyJWT` or `authlib` (Python), `golang-jwt/jwt` or `go-jose` (Go), `jjwt` or `nimbus-jose-jwt` (Java). Hand-written base64url-and-signature code is where algorithm-confusion bugs are born.
+
+**Step 1 — issuer: generate a signing key pair and name it with a `kid`.**
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out idp-2026-06.key
+openssl rsa -in idp-2026-06.key -pubout -out idp-2026-06.pub
+# kid = "2026-06-key-a"  — name the key now; you will rotate it later
+```
+
+The private key stays in the issuer's KMS/HSM. The public key goes into the JWKS (step 4).
+
+**Step 2 — issuer: mint a token.** Set the standard claims deliberately; do not dump your whole user object in:
+
+```text
+header  = { "alg": "RS256", "typ": "JWT", "kid": "2026-06-key-a" }
+payload = {
+  "iss":   "https://idp.example.com",    # who signed it
+  "sub":   "user_8f3a",                  # who it is about
+  "aud":   "api://billing",              # who may accept it
+  "iat":   now,
+  "exp":   now + 900,                    # 15 minutes — keep it short
+  "scope": "invoices:read invoices:write"
+}
+token = sign(header, payload, idp_private_key)   # the library does base64url + signature
+```
+
+That produces the three-dot string in the diagram. Here is the real token from minting the payload above, split into its three segments (it is one line with no spaces on the wire). The header and payload are exact and decode in the clear for anyone — which is why nothing secret goes inside; the signature is truncated for length:
+
+```text
+header  .  eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IjIwMjYtMDYta2V5LWEifQ
+payload .  eyJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlLmNvbSIsInN1YiI6InVzZXJfOGYz
+           YSIsImF1ZCI6ImFwaTovL2JpbGxpbmciLCJpYXQiOjE3ODEyMDAwMDAsImV4cCI6
+           MTc4MTIwMzYwMCwic2NvcGUiOiJpbnZvaWNlczpyZWFkIGludm9pY2VzOndyaXRl
+           In0
+sig     .  nB0jWrbpaCUntvcMpc2ZPBNlvUPpOr4619zEYuzZTIf4d1LmPZSYqYxdLlIIFsB1G…
+```
+
+Decode that payload (base64url) and you get exactly the claims from Step 2, `scope` included — confirming the point that a signed JWT hides nothing:
+
+```text
+$ echo '<payload-segment>' | base64 -d
+{"iss":"https://idp.example.com","sub":"user_8f3a","aud":"api://billing",
+ "iat":1781200000,"exp":1781203600,"scope":"invoices:read invoices:write"}
+```
+
+**Step 3 — verifier: run the gate pipeline.** This is the diagram's right column, in code shape. The order matters and the allowlists are non-negotiable:
+
+```text
+verify(token):
+  parts  = split(token, ".")                  # parse gate: reject if not 3 parts / too big
+  header = decode(parts[0])
+
+  assert header.alg in {"RS256","ES256"}      # ALG GATE: you decide, not the token
+  key = jwks_cache.get(iss="https://idp.example.com", kid=header.kid)   # KEY GATE
+  assert verify_sig(key, parts[0]+"."+parts[1], parts[2])               # SIG GATE
+
+  claims = decode(parts[1])
+  assert claims.iss == "https://idp.example.com"   # ISSUER GATE
+  assert "api://billing" in claims.aud             # AUDIENCE GATE
+  assert now < claims.exp + skew                   # TIME GATE
+  assert claims.typ_is_access_token                # PURPOSE GATE
+  enforce_scopes(claims.scope, requested_action)   # CLAIM GATE
+  return build_context(claims)                      # sub, tenant, scope, ...
+```
+
+Two failures cause most real incidents, and both are visible here:
+
+- **Algorithm confusion.** If you pass `header.alg` straight into the library instead of pinning an allowlist, an attacker sets `alg: HS256` and signs with your *public* key (which is public). Pin the algorithm.
+- **Audience confusion.** If you skip the audience gate, a token minted for `api://billing` gets accepted by `api://payments`. Always require `aud` to name *this* API.
+
+**Step 4 — issuer: publish a JWKS endpoint.** Verifiers fetch public keys from a URL you control, never from the token:
+
+```text
+GET https://idp.example.com/.well-known/jwks.json
+{
+  "keys": [
+    { "kid": "2026-06-key-a", "kty": "RSA", "use": "sig", "alg": "RS256", "n": "...", "e": "AQAB" }
+  ]
+}
+```
+
+Verifiers cache this (minutes, with a one-shot refetch on an unknown `kid`). The trust direction is the whole game: the verifier is *configured* to trust `https://idp.example.com`, fetches *that* issuer's JWKS, and lets the token's `kid` only *select* a key from within it. It never follows a `jku` / `x5u` / `x5c` hint from the token.
+
+**Step 5 — plan rotation and revocation before you ship.** Add the new key to the JWKS, wait for caches to refresh, *then* start signing with it; keep the old public key until the last token it signed has expired. And decide your revocation story up front: keep `exp` short, use refresh-token rotation, and add a `jti` or `session_version` check if you must kill specific tokens early.
+
+A minimal but honest checklist for "we use JWTs":
+
+| Item | Done means |
+| --- | --- |
+| Asymmetric signing (`RS256` / `ES256`) | Verifiers can verify, not mint. |
+| Algorithm allowlist on the verifier | No algorithm confusion. |
+| `iss` + `aud` + `exp` + purpose checked | No issuer / audience / expiry / type confusion. |
+| JWKS served, keys selected by `kid` from config | Trust flows from configuration, not the token. |
+| Short lifetimes + a revocation plan | A leaked token dies soon, or can be killed. |
+
+That's the practical core. Everything else in this arc — opaque vs JWT, DPoP binding, and especially *where a browser keeps the token* — is a refinement of these five steps.
+
 ## Browser Token Storage Is Usually The Trap
 
 When a browser becomes the holder of a token — an OAuth access token, an ID token, a refresh token — *where in the browser to put it* becomes a decision with major security consequences. Every option is a tradeoff; no option is "obviously right." The trap is choosing by convenience.
@@ -2814,6 +3269,92 @@ Use sender-constrained tokens when:
 
 The recurring trade is the same one as Beat 21: **bearer is the default because it's ergonomic; sender-constrained is the upgrade when bearer replay becomes an unacceptable blast radius.** Federation just adds new ways to apply the same principle.
 
+## Implementing OAuth And OIDC Login, Step By Step
+
+The flow diagram earlier showed the choreography. Here is the build, split by the two cases people actually implement: a **user logging in** (OIDC) and a **service calling an API with no user** (OAuth client credentials).
+
+**Case A — OIDC login (Authorization Code + PKCE).** You are the *relying party* (RP). Register the app with the IdP first to get a `client_id`, a `client_secret` (only if you're a confidential client with a backend), and to allowlist your exact `redirect_uri`.
+
+Step 1 — start the login. Generate and stash three per-attempt values, then redirect the browser to the IdP:
+
+```text
+state          = random()                      # CSRF defense for the redirect
+nonce          = random()                      # replay defense for the ID token
+code_verifier  = random(high-entropy)          # PKCE secret, kept server-side
+code_challenge = base64url(SHA-256(code_verifier))
+store {state, nonce, code_verifier} keyed by a temp login_attempt_id
+
+redirect -> https://idp.example.com/authorize
+              ?response_type=code
+              &client_id=...&redirect_uri=https://app.example.com/callback
+              &scope=openid%20profile%20email
+              &state=...&nonce=...
+              &code_challenge=...&code_challenge_method=S256
+```
+
+Step 2 — handle the callback. The IdP sends `?code=...&state=...`:
+
+```text
+assert state matches the stored login attempt          # else reject (CSRF)
+POST https://idp.example.com/token
+   grant_type=authorization_code
+   code=...&redirect_uri=...&client_id=...
+   code_verifier=...                                    # PKCE: proves we started this flow
+   (client_secret=...  only if confidential client)
+-> { id_token, access_token, refresh_token? }
+```
+
+Step 3 — validate the ID token (the login ceremony). This is the JWT gate pipeline plus OIDC specifics:
+
+```text
+verify id_token signature via the IdP's JWKS (kid from the configured issuer)
+assert iss   == "https://idp.example.com"
+assert aud   contains our client_id
+assert exp / iat within bounded skew
+assert nonce == the stored login attempt's nonce        # else reject (replay)
+(check auth_time / acr / amr if you required them)
+```
+
+Step 4 — turn the verified identity into *your* session. Map `(iss, sub)` to a local user (never by email), then issue a normal server-side session cookie:
+
+```text
+user = lookup_or_link(iss="https://idp.example.com", sub=id_token.sub)
+sid  = create_session(user)
+Set-Cookie: __Host-sid=<sid>; HttpOnly; Secure; SameSite=Lax
+```
+
+That last step is the one people skip, and it's the one that matters: federation *bootstraps* a session; it doesn't replace it. After step 4 you're back in ordinary session-land — logout, idle/absolute expiry, step-up, and authorization are all yours again.
+
+**Case B — OAuth client credentials (machine-to-machine, no user).** No browser, no redirect, no ID token. A backend service authenticates *as itself* to get an access token:
+
+```text
+POST https://idp.example.com/token
+   grant_type=client_credentials
+   scope=settlements:write
+   # client authentication, strongest available:
+   #   client_secret (basic)  |  private_key_jwt  |  mTLS client certificate
+-> { access_token, expires_in }
+
+# then call the API:
+GET https://api.example.com/v1/settlements
+Authorization: Bearer <access_token>
+```
+
+The resource server then runs the access-token validation pipeline from the JWT arc (issuer, audience, expiry, scope, then local policy). Note who validates what: the *client* never validates its own access token — only the *resource server* does, because the API is the audience.
+
+**The decisions that actually matter when you implement this:**
+
+| Decision | The right default |
+| --- | --- |
+| Flow for browser / native login | Authorization Code **with PKCE**. Never implicit, never password grant. |
+| Where browser tokens live | Backend-for-frontend: a server-side session cookie; tokens stay server-side. |
+| `redirect_uri` matching | Exact allowlist at the IdP. No wildcards. |
+| `state` and `nonce` | Both, always, validated against the pending attempt. They defend different layers. |
+| Client auth (Case B) | `private_key_jwt` or mTLS over a shared `client_secret` when the data is high-value. |
+| Which token does what | ID token = login result for the RP. Access token = API credential for the resource server. Don't cross them. |
+
+Use a certified OIDC RP library — `openid-client` (Node), `authlib` (Python), `coreos/go-oidc` (Go) — rather than assembling these HTTP calls by hand; it handles discovery, JWKS, and the validation gates correctly. The value of knowing the steps above is that when the library throws "nonce mismatch" or "audience invalid," you know exactly which gate fired and why.
+
 ## SAML SSO Is The Same Trust Shape In XML
 
 We've spent most of this arc inside OIDC's plumbing, because it's where most new design happens. SAML is still everywhere in enterprise SSO, though, and it deserves its own short pass — not on its syntax (which is well-documented elsewhere) but on the trust shape, because the shape turns out to be *identical* to OIDC's, just dressed in XML.
@@ -2910,6 +3451,53 @@ The XML shape can feel annoying compared to JSON, but the staff invariant is the
 > Never trust an identity assertion until the signature, issuer, audience, time window, recipient, and replay context all line up.
 
 Six lines on a checklist. Skipping any one of them is how SAML failures happen.
+
+## Implementing SAML SSO, Step By Step
+
+SAML feels heavier than OIDC, but if you've internalized the trust shape, the implementation is the same five moves in XML clothing. You are building the **Service Provider** (SP); the customer brings the **Identity Provider** (IdP).
+
+```mermaid
+sequenceDiagram
+    participant U as User (browser)
+    participant SP as Your app (SP)
+    participant IdP as Customer IdP
+    U->>SP: 1. Visit protected page
+    SP->>U: 2. Redirect with AuthnRequest + RelayState
+    U->>IdP: 3. Follow redirect to IdP SSO URL
+    IdP->>IdP: 4. Authenticate user (password, MFA)
+    IdP->>U: 5. Auto-POST signed SAMLResponse
+    U->>SP: 6. POST assertion to ACS URL
+    SP->>SP: 7. Validate sig, issuer, audience, recipient, time, InResponseTo, replay
+    SP->>U: 8. Set session cookie, logged in
+```
+
+**Step 1 — exchange metadata (the trust binding).** Before any login, you and the IdP swap metadata XML. From the IdP you must pin two things: its **entityID** (its issuer name) and its **signing certificate** (the public key you'll verify assertions with). You publish your own metadata: your entityID, your **ACS URL** (AssertionConsumerService — where the IdP POSTs the response), and whether you sign requests. This metadata exchange *is* the configured trust; treat the IdP signing certificate with the same discipline as a pinned JWKS.
+
+**Step 2 — send an AuthnRequest (SP-initiated).** When an unauthenticated user hits a protected page, redirect them to the IdP's SSO URL with a (usually signed) `AuthnRequest`. Generate and store its `ID` — you'll match it later — and carry a `RelayState` for "where to send the user after login."
+
+**Step 3 — receive the response at your ACS.** The IdP authenticates the user under its own policy and auto-POSTs a signed `SAMLResponse` (the assertion is too big for a redirect) to your ACS URL.
+
+**Step 4 — validate, in this exact order.** This is the SAML analogue of the ID-token ceremony, and skipping any line is a known CVE class:
+
+```text
+1. Verify the XML signature with the IdP's PINNED certificate.
+   Confirm what is signed is what you READ (defeats signature wrapping).
+2. issuer            == the configured IdP entityID
+3. audience          == your SP entityID             (AudienceRestriction)
+4. recipient / ACS   == your ACS URL                 (SubjectConfirmationData)
+5. time window       within NotBefore / NotOnOrAfter (bounded skew)
+6. InResponseTo      == the AuthnRequest ID you stored (SP-initiated)
+7. assertion ID      not seen before                  (replay protection)
+8. map attributes    (NameID / email / groups) to a local user, under explicit rules
+```
+
+The single most dangerous SAML bug is **trusting unsigned data**: reading attributes from the `<Response>` wrapper or from extension elements that fall *outside* what the signature covers. Anything you act on must be inside the signed scope — let a vetted library compute the canonicalized signed bytes and tell you exactly which nodes are covered.
+
+**Step 5 — create your local session.** Exactly as with OIDC: map the verified subject to a local account (use the IdP's stable `NameID`, not raw email), then issue your own session cookie. From here the application's identity model is the ordinary session model again.
+
+**Don't hand-roll any of this.** XML signature verification is a minefield — canonicalization, signature wrapping, entity-expansion attacks. Use a maintained SP library (`python3-saml`, `ruby-saml`, `passport-saml` for Node, `crewjam/saml` for Go) and keep it patched, because SAML CVEs land in exactly these libraries. Your job is to *configure* it correctly — pin the certificate, set the audience, require signed assertions, enforce `InResponseTo` — and to wire steps 1 and 5, which the library can't do for you.
+
+The takeaway that ties OIDC and SAML together: **both are "a configured-trusted issuer signs a login result; you validate it and start a local session."** OIDC validates a JWT against a JWKS; SAML validates an XML assertion against a pinned certificate. Same architecture, different serialization — which is exactly why this document keeps insisting the trust shape, not the protocol, is the thing worth memorizing.
 
 ## Enterprise SSO Is Also A Lifecycle Problem
 
@@ -3536,4 +4124,4 @@ The reading habit that pays back over time:
 - Then read the **Best Current Practice** documents (`OAuth 2.0 Security BCP`, `JWT Best Current Practices`) — those are where the *current* recommended posture lives, distilled from years of incidents.
 - Then revisit any of the above when you make a design change. Standards quietly evolve, and the right defaults today are not always the right defaults of five years ago.
 
-That closes the document. Eighty-five beats from "here is the bank's public key" to "what every verifier should already trust before any request arrives." The mechanics across the eight arcs differ enormously. The trust shape — **crypto proof, trust binding, policy decision** — is one shape, applied in every arc, at every layer, to every credential. Hold that frame, and the rest is plumbing you can learn one beat at a time.
+That closes the document. Ninety-six beats from "here is the bank's public key" to "what every verifier should already trust before any request arrives." The mechanics across the eight arcs differ enormously. The trust shape — **crypto proof, trust binding, policy decision** — is one shape, applied in every arc, at every layer, to every credential. Hold that frame, and the rest is plumbing you can learn one beat at a time.

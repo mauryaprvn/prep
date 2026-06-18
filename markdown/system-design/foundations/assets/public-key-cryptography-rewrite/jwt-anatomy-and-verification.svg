@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1040" viewBox="0 0 1600 1040" role="img" aria-labelledby="title desc">
+  <title id="title">JWT anatomy and verification gates</title>
+  <desc id="desc">Left side breaks a real RS256 JWT into its three base64url segments and their decoded header and payload, noting that encoding is not encryption. Right side lists the ordered verification gates and the rule that trust flows from configuration, not from the token.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .panel { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.6; rx: 16; }
+      .hdr { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.5; rx: 12; }
+      .pay { fill: #ecfdf5; stroke: #059669; stroke-width: 1.5; rx: 12; }
+      .sig { fill: #fef3c7; stroke: #d97706; stroke-width: 1.5; rx: 12; }
+      .gate { fill: #f8fafc; stroke: #0891b2; stroke-width: 1.5; rx: 10; }
+      .danger { fill: #fee2e2; stroke: #dc2626; stroke-width: 1.6; rx: 12; }
+      .ok { fill: #dcfce7; stroke: #16a34a; stroke-width: 1.8; rx: 12; }
+      .note { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 1.4; rx: 12; }
+      .title { font: 700 30px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .section { font: 700 20px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .h { font: 700 15px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+      .small { font: 500 13px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+      .code { font: 600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #334155; }
+      .num { font: 700 15px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #0891b2; }
+      .rej { font: 700 12px ui-sans-serif, system-ui, sans-serif; fill: #b91c1c; }
+      .arrow { stroke: #334155; stroke-width: 2.1; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1600" height="1040"/>
+  <text class="title" x="56" y="54">A JWT: signed, readable, and only trustworthy after the gates</text>
+
+  <!-- LEFT: anatomy -->
+  <rect class="panel" x="40" y="84" width="724" height="912"/>
+  <text class="section" x="68" y="124">Anatomy — header . payload . signature</text>
+
+  <rect class="hdr" x="64" y="144" width="676" height="80"/>
+  <text class="h" x="84" y="172">1 · HEADER  (base64url)</text>
+  <text class="code" x="84" y="202">eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6…</text>
+
+  <rect class="pay" x="64" y="232" width="676" height="80"/>
+  <text class="h" x="84" y="260">2 · PAYLOAD  (base64url)</text>
+  <text class="code" x="84" y="290">eyJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlLmNvbSIs…</text>
+
+  <rect class="sig" x="64" y="320" width="676" height="80"/>
+  <text class="h" x="84" y="348">3 · SIGNATURE  (base64url)</text>
+  <text class="code" x="84" y="378">nB0jWrbpaCUntvcMpc2ZPBNlvUPpOr4619zEYuzZTIf4…</text>
+
+  <text class="small" x="84" y="430">Decode the first two (anyone can):</text>
+
+  <rect class="hdr" x="64" y="444" width="328" height="170"/>
+  <text class="h" x="84" y="470">header decoded</text>
+  <text class="code" x="84" y="500">{</text>
+  <text class="code" x="84" y="524">  "alg": "RS256",</text>
+  <text class="code" x="84" y="548">  "typ": "JWT",</text>
+  <text class="code" x="84" y="572">  "kid": "2026-06-key-a"</text>
+  <text class="code" x="84" y="596">}</text>
+
+  <rect class="pay" x="408" y="444" width="332" height="222"/>
+  <text class="h" x="428" y="470">payload decoded</text>
+  <text class="code" x="428" y="500">{</text>
+  <text class="code" x="428" y="522">  "iss": "https://idp.example.com",</text>
+  <text class="code" x="428" y="544">  "sub": "user_8f3a",</text>
+  <text class="code" x="428" y="566">  "aud": "api://billing",</text>
+  <text class="code" x="428" y="588">  "iat": 1781200000,</text>
+  <text class="code" x="428" y="610">  "exp": 1781203600,</text>
+  <text class="code" x="428" y="632">  "scope": "invoices:read …"</text>
+  <text class="code" x="428" y="654">}</text>
+
+  <rect class="note" x="64" y="686" width="676" height="74"/>
+  <text class="h" x="84" y="714">signing input  =  base64url(header) + "." + base64url(payload)</text>
+  <text class="small" x="84" y="742">The signature covers exactly those bytes — change one and it fails.</text>
+
+  <rect class="danger" x="64" y="780" width="676" height="192"/>
+  <text class="h" x="84" y="810">base64url is ENCODING, not encryption</text>
+  <text class="small" x="84" y="840">Anyone holding the token can read the header and payload.</text>
+  <text class="small" x="84" y="866">The signature protects integrity, not secrecy.</text>
+  <text class="small" x="84" y="900">Put nothing confidential in a signed-only JWT. If claims must be</text>
+  <text class="small" x="84" y="922">private, encrypt them (JWE) or keep them server-side behind an id.</text>
+  <text class="code" x="84" y="954">$ echo "$payload" | base64 -d   # works for everyone</text>
+
+  <!-- RIGHT: verification gates -->
+  <rect class="panel" x="792" y="84" width="768" height="912"/>
+  <text class="section" x="820" y="124">Verification — signature first, claims second, purpose always</text>
+
+  <rect class="gate" x="816" y="144" width="720" height="56"/>
+  <text class="num" x="836" y="178">1</text>
+  <text class="h" x="868" y="170">Parse &amp; size limits</text>
+  <text class="small" x="868" y="190">reject malformed or oversized tokens before any crypto</text>
+
+  <rect class="gate" x="816" y="208" width="720" height="56"/>
+  <text class="num" x="836" y="242">2</text>
+  <text class="h" x="868" y="234">Algorithm gate</text>
+  <text class="small" x="868" y="254">accept only the algs YOU configured — never the token's alg</text>
+  <text class="rej" x="1486" y="242">reject ✗</text>
+
+  <rect class="gate" x="816" y="272" width="720" height="56"/>
+  <text class="num" x="836" y="306">3</text>
+  <text class="h" x="868" y="298">Key gate</text>
+  <text class="small" x="868" y="318">pick key by kid from the configured issuer's JWKS</text>
+
+  <rect class="gate" x="816" y="336" width="720" height="56"/>
+  <text class="num" x="836" y="370">4</text>
+  <text class="h" x="868" y="362">Signature verify</text>
+  <text class="small" x="868" y="382">verify(public_key, signing_input, signature)</text>
+  <text class="rej" x="1486" y="370">reject ✗</text>
+
+  <rect class="gate" x="816" y="400" width="720" height="56"/>
+  <text class="num" x="836" y="434">5</text>
+  <text class="h" x="868" y="426">Issuer gate</text>
+  <text class="small" x="868" y="446">iss == the exact configured issuer</text>
+
+  <rect class="gate" x="816" y="464" width="720" height="56"/>
+  <text class="num" x="836" y="498">6</text>
+  <text class="h" x="868" y="490">Audience gate</text>
+  <text class="small" x="868" y="510">aud names THIS api (stops audience confusion)</text>
+  <text class="rej" x="1486" y="498">reject ✗</text>
+
+  <rect class="gate" x="816" y="528" width="720" height="56"/>
+  <text class="num" x="836" y="562">7</text>
+  <text class="h" x="868" y="554">Time gate</text>
+  <text class="small" x="868" y="574">exp / nbf within bounded clock skew</text>
+
+  <rect class="gate" x="816" y="592" width="720" height="56"/>
+  <text class="num" x="836" y="626">8</text>
+  <text class="h" x="868" y="618">Purpose gate</text>
+  <text class="small" x="868" y="638">token type fits — don't accept an ID token as an access token</text>
+  <text class="rej" x="1486" y="626">reject ✗</text>
+
+  <rect class="gate" x="816" y="656" width="720" height="56"/>
+  <text class="num" x="836" y="690">9</text>
+  <text class="h" x="868" y="682">Claim gate</text>
+  <text class="small" x="868" y="702">scope / roles evaluated under your local policy</text>
+
+  <rect class="danger" x="816" y="730" width="720" height="116"/>
+  <text class="h" x="836" y="758">Trust direction — the bank-key trap, in JWT clothing</text>
+  <text class="small" x="836" y="786">kid only SELECTS a key inside a JWKS you already trust for this issuer.</text>
+  <text class="small" x="836" y="812">A valid signature under an attacker's key proves only that the attacker</text>
+  <text class="code" x="836" y="836">holds a key. Ignore jku / x5u / x5c hints pointing elsewhere.</text>
+
+  <rect class="ok" x="816" y="862" width="352" height="116"/>
+  <text class="h" x="836" y="892">ACCEPT — all gates pass</text>
+  <text class="small" x="836" y="920">Build the authenticated context:</text>
+  <text class="code" x="836" y="946">sub, iss, aud, scope, exp</text>
+  <text class="small" x="836" y="968">then authorize the action separately.</text>
+
+  <rect class="danger" x="1184" y="862" width="352" height="116"/>
+  <text class="h" x="1204" y="892">REJECT — any gate fails</text>
+  <text class="small" x="1204" y="920">No partial credit. A perfect</text>
+  <text class="small" x="1204" y="942">signature under the wrong key,</text>
+  <text class="small" x="1204" y="964">issuer, or audience is still a reject.</text>
+</svg>
