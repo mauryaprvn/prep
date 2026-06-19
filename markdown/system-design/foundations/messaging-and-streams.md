@@ -16,16 +16,14 @@ The goal is not to memorize Kafka configs. It is to build a mental model where, 
 | 6 | Consumer groups, offsets, rebalancing | How readers share work without coordinating |
 | 7 | Delivery semantics | At-most-once, at-least-once, exactly-once |
 | 8 | Idempotency | The actual way exactly-once is built in practice |
-| 9 | Event contracts and schema evolution | How events stay safe when many teams depend on them |
-| 10 | Backpressure, retries, DLQs, poison pills | Surviving slow and broken consumers |
-| 11 | Ordering pitfalls | Head-of-line blocking and key-level parallelism |
-| 12 | The landscape | Kafka, RabbitMQ, SQS, Kinesis, Pulsar — when to pick what |
-| 13 | Retention cost and tiered storage | Why replay history is powerful but not free |
-| 14 | Stream processing primitives | Stateless, stateful, windows, watermarks |
-| 15 | Production patterns | Outbox, CDC, event sourcing, dual-write |
-| 16 | Failure modes and operational gotchas | What breaks in production, and how to spot it |
-| 17 | Interview framing | When to introduce messaging, staff signals, sizing math |
-| 18 | Quick reference | One page to revisit before an interview |
+| 9 | Backpressure, retries, DLQs, poison pills | Surviving slow and broken consumers |
+| 10 | Ordering pitfalls | Head-of-line blocking and key-level parallelism |
+| 11 | The landscape | Kafka, RabbitMQ, SQS, Kinesis, Pulsar — when to pick what |
+| 12 | Stream processing primitives | Stateless, stateful, windows, watermarks |
+| 13 | Production patterns | Outbox, CDC, event sourcing, dual-write |
+| 14 | Failure modes and operational gotchas | What breaks in production, and how to spot it |
+| 15 | Interview framing | When to introduce messaging, staff signals, sizing math |
+| 16 | Quick reference | One page to revisit before an interview |
 
 ---
 
@@ -35,7 +33,17 @@ Picture the smallest possible distributed system: two services, `Checkout` and `
 
 This works beautifully on a whiteboard. It works less beautifully on a Tuesday afternoon when `Inventory` is doing a long GC pause.
 
-![Sync coupling: a slow downstream call holds the upstream thread, DB txn, and load-balancer slot for the full duration](assets/messaging-and-streams/01-sync-coupling.svg)
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant C as Checkout
+    participant I as Inventory (slow)
+    U->>C: POST /buy
+    C->>I: POST /decrement
+    Note over I: GC pause...<br/>800ms
+    I-->>C: 200 OK
+    C-->>U: 200 OK (1.1s)
+```
 
 One slow call is fine. The problem is what happens *to `Checkout`* while it waits.
 
@@ -43,7 +51,13 @@ Every request to `Checkout` holds a thread, a connection, a database transaction
 
 This is the cascading failure pattern. A single slow dependency drags every upstream caller down with it.
 
-![Cascade failure: a healthy Checkout is marked unhealthy by the load balancer because its threads piled up waiting for Inventory](assets/messaging-and-streams/02-cascade-failure.svg)
+```mermaid
+flowchart LR
+    A[User traffic<br/>steady] --> B[Checkout<br/>threads pile up]
+    B --> C[Inventory<br/>slow]
+    B -. health checks fail .-> D[Load balancer<br/>marks Checkout unhealthy]
+    D --> E[Users see 503<br/>on a healthy service]
+```
 
 Notice the perverse outcome: the user sees an error from `Checkout`, even though `Checkout`'s own code, database, and machines are healthy. Synchronous calls couple **availability**, **latency**, and **throughput** between independently-owned services. If `Inventory`'s SLO is 99.9% and `Checkout`'s SLO is 99.9%, the composite is at best 99.8%. Add a third hop and you are at 99.7%. Microservice architectures with synchronous fan-out are how you build a system that is *less* reliable than its components.
 
@@ -60,7 +74,22 @@ The first is fire-and-forget. The second is a *message broker*. Both share a dee
 
 Drop a box between `Checkout` and `Inventory`. Call it a broker. `Checkout` writes a message to the broker and returns to the user immediately. `Inventory` reads the message from the broker when it is ready, at its own pace.
 
-![Broker as a seam: phase 1 is synchronous and fast for the user; phase 2 is independent and runs at Inventory's own pace](assets/messaging-and-streams/03-broker-as-seam.svg)
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant C as Checkout
+    participant B as Broker
+    participant I as Inventory
+    U->>C: POST /buy
+    C->>B: enqueue(decrement, sku=42)
+    B-->>C: ack (durable)
+    C-->>U: 200 OK (30ms)
+    Note over I: independent loop
+    I->>B: poll
+    B-->>I: decrement, sku=42
+    I->>I: process
+    I->>B: ack (offset commit)
+```
 
 Look at what this seam quietly buys you.
 
@@ -272,7 +301,22 @@ If you commit *before* processing, a crash loses the message (at-most-once). If 
 
 **Rebalancing** is what happens when group membership changes — a consumer joined, a consumer crashed, a consumer's heartbeat stopped. The group coordinator (a broker) reassigns partitions to surviving members. During the rebalance, the *entire group* pauses consumption (in classic Kafka rebalance protocol; newer "cooperative" protocols only pause the affected partitions). For a few seconds, no one is reading.
 
-![Consumer group rebalance: one consumer crashes, the coordinator revokes everyone's partitions, pauses the group, then reassigns](assets/messaging-and-streams/04-consumer-rebalance.svg)
+```mermaid
+sequenceDiagram
+    participant C1 as consumer-1<br/>owns p0,p1,p2
+    participant C2 as consumer-2<br/>owns p3,p4
+    participant C3 as consumer-3<br/>owns p5
+    participant GC as group<br/>coordinator
+    C3-xGC: heartbeat stops (crash)
+    Note over GC: detects session timeout
+    GC->>C1: revoke p0,p1,p2 — stop consuming
+    GC->>C2: revoke p3,p4 — stop consuming
+    Note over C1,C2: pause (the "stop the world" rebalance)
+    GC->>C1: assign p0,p1,p2,p3
+    GC->>C2: assign p4,p5
+    C1->>C1: resume from committed offsets
+    C2->>C2: resume from committed offsets
+```
 
 Rebalances are the most common source of production weirdness:
 
@@ -314,7 +358,15 @@ implementation:   ack before processing   ack after processing      processing +
 
 Kafka's "exactly-once semantics" (EOS) is the cleanest real example. It works because Kafka brokers offer transactions: producer writes, offset commits, and other Kafka writes can be wrapped in one atomic transaction. So a stream processor that reads from topic A and writes to topic B can do `{read offset, write to B, commit offset}` atomically. Exactly-once, *but only when the side effect lives in the same Kafka cluster*. The moment you also send an email or write to MySQL, you are back in at-least-once territory for that side effect.
 
-![Delivery semantics: ack-before-work loses messages, ack-after-work duplicates them, transactional ack-with-side-effect is exactly-once only within a shared transactional boundary](assets/messaging-and-streams/05-delivery-semantics.svg)
+```mermaid
+flowchart TB
+    A[Message arrives] --> B{What ack timing?}
+    B -- before processing --> C[at-most-once<br/>crash loses message]
+    B -- after processing --> D[at-least-once<br/>crash duplicates message]
+    B -- transactionally with side effect --> E[exactly-once<br/>only within a shared txn boundary]
+
+    style E stroke-dasharray:5 5
+```
 
 The dotted box is doing a lot of work. Exactly-once across two unrelated systems requires two-phase commit, which has its own availability and complexity costs that almost no production system pays. So in practice, the playbook is:
 
@@ -366,7 +418,14 @@ The dedup table grows forever, so you also need a retention policy on it (TTL by
 
 **3. Idempotency keys at the API edge.** When the producer is doing a side effect against an external API (a payment, an email send), the *external API* needs to be idempotent too. Standard pattern: the producer attaches an `Idempotency-Key` HTTP header (Stripe popularized this). The external service stores `{key → result}` and returns the same result on retries. This pushes the dedup all the way to the system of record for the side effect.
 
-![Idempotency loop: the consumer checks a dedup store, skips on hit, and records event_id + work atomically on miss](assets/messaging-and-streams/06-idempotency-loop.svg)
+```mermaid
+flowchart LR
+    A[Broker re-delivers<br/>same event] --> B[Consumer]
+    B --> C{event_id seen?}
+    C -- yes --> D[skip]
+    C -- no --> E[record event_id +<br/>do work atomically]
+    E --> F[Side effect:<br/>idempotent by key]
+```
 
 The single most important question to ask of a producer is **"what does the `event_id` mean?"** The answer determines what counts as a duplicate.
 
@@ -375,81 +434,9 @@ The single most important question to ask of a producer is **"what does the `eve
 
 > **Interview gotcha.** Whenever an interviewer pushes on "what happens if the network blips between processing and ack-ing", the answer is *not* "we use transactions everywhere." The answer is: "the broker re-delivers, the consumer sees a duplicate `event_id`, the dedup table rejects it, observable behavior is unchanged." Staff signal is naming the dedup table, its retention, and the choice of stable `event_id`.
 
-Idempotency closes the loop on delivery semantics. Before we ask whether consumers can keep up, one more contract problem appears: can every consumer safely understand the event in the first place?
+Idempotency closes the loop on delivery semantics. But we have been assuming so far that *consumers can keep up*. In reality, a consumer is often the slowest part of the pipeline, and what happens when it falls behind is the next interesting story.
 
-## 9. Event Contracts And Schema Evolution
-
-Idempotency makes retries safe. It does not make events understandable.
-
-That sounds like a small distinction until the system has twenty producers, eighty consumers, three languages, two mobile apps, and a warehouse pipeline that replays last month's data every morning. At that point, the event is no longer just a blob in Kafka. It is an API contract with worse failure modes than a normal API, because old events remain in the log and new consumers may read them years later.
-
-Every durable event has two contracts:
-
-| Layer | What it defines | Why it matters |
-|-------|-----------------|----------------|
-| **Envelope** | Metadata around the event | Lets infrastructure route, dedupe, trace, authorize, and replay safely |
-| **Payload** | Domain fact carried by the event | Lets consumers understand the business meaning without depending on producer internals |
-
-A good envelope is boring and consistent:
-
-```json
-{
-  "event_id": "order-123:paid:v1",
-  "event_type": "OrderPaid",
-  "schema_version": 3,
-  "producer": "payments-service",
-  "occurred_at": "2026-05-22T10:15:30Z",
-  "partition_key": "order-123",
-  "trace_id": "8f2c...",
-  "tenant_id": "tenant-a"
-}
-```
-
-Each field earns its place. `event_id` supports idempotency. `event_type` tells the consumer what happened. `schema_version` tells the decoder how to read it. `occurred_at` supports event-time processing. `partition_key` explains the ordering domain. `producer` and `trace_id` make incidents debuggable. `tenant_id` matters for authorization, quotas, and blast-radius analysis.
-
-The payload should describe a domain fact, not a database row mutation, unless this is explicitly a CDC topic. Compare the two:
-
-```text
-// leaky physical event
-{"table":"orders","op":"u","columns":{"status":"PAID","updated_at":"..."}}
-
-// domain event
-{"order_id":"order-123","payment_id":"pay-789","amount_cents":4999,"currency":"USD"}
-```
-
-The first is useful for replication and analytics, but it exposes the producer's storage shape. The second is better as an inter-service contract because it says what happened in the business. This is the same reason CDC is powerful but dangerous as a service boundary: it gives consumers facts cheaply, but the facts are physical unless you deliberately publish a domain event.
-
-For a small system, JSON plus discipline is fine. For a large system, discipline is not enough. You need a schema registry.
-
-A **schema registry** stores named, versioned schemas for events and enforces compatibility rules before producers can publish incompatible data. Avro and Protobuf are the common formats; the format matters less than the enforcement. The registry prevents a producer from casually changing `amount_cents` from integer to string and turning every downstream consumer into a poison-pill generator.
-
-The compatibility modes are the practical vocabulary:
-
-| Mode | What it protects | Typical use |
-|------|------------------|-------------|
-| **Backward compatible** | New consumers can read old events | Add optional fields, keep old data readable |
-| **Forward compatible** | Old consumers can read new events | Avoid breaking consumers during producer rollout |
-| **Full compatible** | Both old and new consumers can read both shapes | Inter-service topics with many independent teams |
-| **None** | Nothing | Private scratch topics, never shared contracts |
-
-The safest default for shared business events is full compatibility, or backward compatibility with a deliberate rollout plan. Required-field additions, type changes, field renames, and semantic changes should be treated as breaking changes. The trap is thinking "the schema still parses" means "the event means the same thing." It does not. Changing `OrderPaid` from "payment authorized" to "money captured" can break consumers even if every field name stays identical.
-
-A staff-level event contract names ownership, not just shape:
-
-| Contract question | Staff answer |
-|-------------------|--------------|
-| Who owns this topic? | One team owns schema, compatibility, retention, and deprecation |
-| What is the source of truth? | Event log, outbox table, business database, or external system |
-| Is replay safe? | Consumers are idempotent and side effects have dedup keys |
-| What is retained? | Hot retention, cold retention, deletion policy, compliance constraints |
-| What data is forbidden? | Raw credentials, high-risk PII, large blobs, and secrets |
-| How is it deprecated? | New version published, consumers migrated, old topic frozen, then removed |
-
-> **Staff signal.** When a system has many producers and consumers, say: "The topic is an API. I would define an envelope, publish Avro or Protobuf schemas through a registry, enforce full or backward compatibility, assign topic ownership, and make replay safety part of the contract." That sentence is more useful than naming Kafka one more time.
-
-Now the next failure mode becomes obvious. If the event contract is wrong, the consumer may not merely lag. It may crash on the same record forever. That takes us to backpressure, retries, and poison messages.
-
-## 10. Backpressure, Retries, DLQs, and Poison Pills
+## 9. Backpressure, Retries, DLQs, and Poison Pills
 
 A broker accepts messages at the rate the producer writes. A consumer drains messages at the rate the consumer can process. When the producer rate exceeds the consumer rate for any sustained period, the gap between "latest offset" and "consumer's committed offset" grows. That gap has a name: **lag**.
 
@@ -499,7 +486,17 @@ There are three retry shapes you will see:
 
 **3. Visibility timeout (SQS-style).** The broker hands the message to a consumer with a visibility timeout (say, 30s). If the consumer does not ack in 30s, the broker re-makes the message visible to *some* consumer. After N failed deliveries, SQS automatically moves the message to a configured DLQ. This is cleaner than the retry-topic dance, and it is one of the reasons SQS is so pleasant for plain task queues.
 
-![SQS-style visibility timeout: each failed delivery bumps receiveCount; past maxReceiveCount the message routes to the DLQ](assets/messaging-and-streams/07-sqs-visibility-timeout.svg)
+```mermaid
+flowchart TB
+    subgraph SQS["SQS-style queue (visibility timeout)"]
+        M["message<br/>receiveCount=0"] -->|deliver| C1[consumer A]
+        C1 -. crash, no ack .-> M2["message back to queue<br/>receiveCount=1"]
+        M2 -->|deliver| C2[consumer B]
+        C2 -. fails .-> M3["receiveCount=2"]
+        M3 -->|deliver| C3[consumer C]
+        C3 -. fails, hits max .-> DLQ[DLQ]
+    end
+```
 
 **Poison pills hide in surprising places.** The most common ones in practice:
 
@@ -511,7 +508,7 @@ There are three retry shapes you will see:
 
 DLQ design also exposes a subtle ordering question: when you DLQ message `o42` and process `o43`, you have committed offset 43 *without* having truly handled `o42`. For a downstream system that depends on per-key order, this might be wrong. For most domains it is fine — the bad record is parked, the rest of the stream flows. But it is worth naming the trade-off explicitly. Which is the perfect bridge to the next gotcha.
 
-## 11. Ordering Pitfalls: Head-of-Line Blocking
+## 10. Ordering Pitfalls: Head-of-Line Blocking
 
 Order is the most-promised, least-understood property in messaging. We have already met one form of it: per-partition order. Now meet the dark side: one slow record in one partition stalls every record behind it.
 
@@ -559,7 +556,7 @@ A third pitfall lives at the producer: **producer retries can reorder**. If a pr
 
 We have now talked enough about the abstractions that we can tell vendor stories without confusion. Time to put the major systems on one table and explain when each one is the right tool.
 
-## 12. The Landscape: Kafka, RabbitMQ, SQS, Kinesis, Pulsar
+## 11. The Landscape: Kafka, RabbitMQ, SQS, Kinesis, Pulsar
 
 You have built enough mental scaffolding to read this table without it being a dump of trivia. Each row is a system; each column is a property; the differences are explained by the choices each system made on the primitives we just walked through.
 
@@ -608,52 +605,9 @@ A few opinionated heuristics that age well:
 
 > **Interview gotcha.** "Why did you pick Kafka here?" The bad answer: "It is the industry standard." The good answer: "We needed three downstream services to consume the same stream independently, with the ability to replay a year of history for analytics. That points to the log family. Within the log family, we picked Kafka over Kinesis because we wanted retention beyond 365 days and exactly-once semantics for the stream-processing topology." Staff signal is naming the *property* that forced the choice, not the brand.
 
-## 13. Retention Cost And Tiered Storage
-
-Replay sounds free because the API is simple: reset the offset and read again. The bytes are not free.
-
-This is the cost model that should run in your head any time someone asks for long retention:
-
-```text
-storage = ingest_rate * retention_window * replication_factor
-```
-
-At 10 MB/s, seven days of retention is:
-
-```text
-10 MB/s * 604800 seconds = about 6 TB raw
-with replication factor 3 = about 18 TB of cluster disk
-```
-
-At the same ingest rate, thirty days is about 26 TB raw, or about 78 TB with replication factor 3. That is before index overhead, compaction overhead, spare capacity, cross-region replication, backups, and the fact that brokers need free disk to survive spikes. "Keep 30 days in Kafka" is not a line item. It is an infrastructure decision.
-
-The design move is to separate retention by temperature:
-
-| Tier | Where it lives | Optimized for | Trade-off |
-|------|----------------|---------------|-----------|
-| **Hot** | Broker local disk | Low-latency consumers and recent replay | Expensive, capacity-sensitive |
-| **Warm** | Broker-managed remote/object storage | Long replay window at lower cost | Slower reads, more network dependency |
-| **Cold** | Data lake or archive storage | Compliance, offline backfill, analytics | Not a normal consumer replay path |
-
-Tiered storage keeps recent segments on broker disks and moves older segments to cheaper object storage such as S3 or an equivalent blob store. Kafka tiered storage, Pulsar's separated storage model, and managed cloud stream retention features are all versions of the same idea: keep brokers small enough to serve live traffic, but keep history somewhere cheaper.
-
-Tiered storage changes the trade-off, not the invariant. You still need to answer:
-
-| Question | Why it matters |
-|----------|----------------|
-| How far back can consumers replay from the broker API? | Determines whether backfills are self-service or require data engineering help |
-| How slow is old replay allowed to be? | Remote storage reads can be much slower than hot partition reads |
-| Who pays for replay storms? | A new consumer reprocessing 30 days can saturate brokers, object storage, and downstream databases |
-| What is the deletion policy? | Retention may be constrained by compliance, PII, or customer deletion requests |
-| Is the log the source of truth? | Replayable history is not the same thing as event sourcing |
-
-That last line is a common interview trap. If you can replay seven days of Kafka events, you have replayable event history. You do **not** automatically have event sourcing. In event sourcing, the event log is the source of truth for business state, and current state is a projection. Many Kafka pipelines are not event-sourced at all; the source of truth is still Postgres, and Kafka is a distribution log.
-
-> **Staff signal.** When asked about replay, add the cost sentence: "Replay is bounded by retention, and retention is a storage bill. I would keep recent data hot on brokers, push older segments to tiered object storage if long backfills matter, and protect the cluster from replay storms with quotas or isolated backfill consumers." That is the difference between saying "Kafka can replay" and designing a system that survives replay.
-
 So far the consumer has been "a process that reads a message and does a thing." That is fine for queues. But once you have a log, a much richer style of computing becomes possible — *stream processing*, where the consumer treats the stream as a never-ending input table and continuously produces outputs. That world has its own primitives.
 
-## 14. Stream Processing Primitives
+## 12. Stream Processing Primitives
 
 A consumer that reads a record, calls an API, and commits is a **stateless** consumer. It treats each record in isolation. A consumer that counts events per minute, joins two streams, or maintains a leaderboard is **stateful** — it has to remember things between records. Stream processing is the discipline of building stateful consumers that are correct under retries, lateness, and failures.
 
@@ -719,7 +673,7 @@ This is the same idea CDC uses (table → stream of row changes) and the same id
 
 The primitives are abstract. They show up in real production patterns that have names — outbox, CDC, event sourcing, CQRS — and those patterns are what an interviewer will want you to draw on a whiteboard. That is the next beat.
 
-## 15. Production Patterns: Outbox, CDC, Event Sourcing, CQRS
+## 13. Production Patterns: Outbox, CDC, Event Sourcing, CQRS
 
 Four patterns come up in essentially every staff-level system-design interview that touches messaging. They are all answers to one underlying problem: **how do I atomically update my database and emit an event?**
 
@@ -738,11 +692,18 @@ def place_order(order):
 
 You cannot atomically write to two different systems. They have no shared transaction. Reversing the order does not help — you might publish an event for an order that never persisted. The bug is structural, not a coding mistake. The patterns below are the four well-known ways out.
 
-### 15.1 Transactional Outbox
+### 13.1 Transactional Outbox
 
 The cleanest, most common, most "boring" solution. **Write the event to the same database, in the same transaction, as the business data.** Then a separate process tails that table and publishes the events to the broker.
 
-![Outbox pattern: the service commits the business row and the event row in one DB transaction; a publisher reads new outbox rows and forwards them to the broker](assets/messaging-and-streams/08-outbox-pattern.svg)
+```mermaid
+flowchart LR
+    A[Service] -- one DB transaction --> B[(DB)]
+    B -- "orders table<br/>outbox table" --> B
+    P[Outbox poller<br/>or CDC reader] -- reads new outbox rows --> B
+    P --> K[Broker / Kafka]
+    K --> C[Consumers]
+```
 
 ```sql
 BEGIN;
@@ -756,7 +717,7 @@ The transaction guarantees: order and outbox row are persisted together, or neit
 
 The trade-off: the outbox table is hot — every transactional write touches it. Index `status` carefully, batch the polling, archive old rows. Some teams skip the polling and use **CDC** (next pattern) to tail the outbox table directly, which removes the need for a custom poller.
 
-### 15.2 Change Data Capture (CDC)
+### 13.2 Change Data Capture (CDC)
 
 Instead of writing events explicitly, *let the database itself be the event source*. Most modern databases write a transaction log (Postgres WAL, MySQL binlog, MongoDB oplog, DynamoDB streams). A CDC tool — Debezium is the canonical one — reads that log and publishes each row change as an event to Kafka.
 
@@ -774,7 +735,7 @@ Cost: the events you emit reflect the *physical schema*, not the *domain*. A con
 
 The combo move: **CDC the outbox table.** Application writes business event into the outbox in a transaction. Debezium tails the outbox table from the WAL. You get atomic write semantics from the transaction *and* you avoid running a polling worker. This is the dominant production pattern for "I have a relational DB and need to emit events reliably."
 
-### 15.3 Event Sourcing
+### 13.3 Event Sourcing
 
 Step further: **do not store current state. Store the events that led to it.** The system of record becomes an append-only log of facts; current state is a *projection* you can rebuild at any time by replaying.
 
@@ -801,7 +762,7 @@ Costs:
 
 Event sourcing pairs naturally with Kafka (especially with compacted topics, which can also store latest-value materializations) and with stream processors that maintain projections continuously.
 
-### 15.4 CQRS (Command Query Responsibility Segregation)
+### 13.4 CQRS (Command Query Responsibility Segregation)
 
 **Reads and writes use different models.** Writes go to a normalized, transactional write store (often event-sourced, often relational). Reads go to one or more denormalized, query-optimized read stores (Elasticsearch for search, a read-replica for browsing, a cache for hot data, a graph DB for relationships). A stream — usually CDC or the event log — keeps the read models in sync with the write store.
 
@@ -809,7 +770,7 @@ Event sourcing pairs naturally with Kafka (especially with compacted topics, whi
 flowchart LR
     U[User] -- command/write --> S[Service]
     S -- writes --> W[(Write store /<br/>event log)]
-    W -- stream / CDC --> P["Projector(s)"]
+    W -- stream / CDC --> P[Projector(s)]
     P --> R1[(Search index)]
     P --> R2[(Read replica)]
     P --> R3[(Cache)]
@@ -822,7 +783,7 @@ The bet is: read models are eventually consistent with the write model (typicall
 
 CQRS is rarely an application-wide architecture. It is usually applied to one bounded context where reads heavily outnumber writes and query patterns are diverse — a product catalog, a search-heavy listing page, a complex dashboard.
 
-### 15.5 The Four-In-A-Row
+### 13.5 The Four-In-A-Row
 
 These patterns are not alternatives. A real system uses several at once:
 
@@ -843,11 +804,11 @@ This is the "modern boring backend": Postgres for transactional truth, an outbox
 
 The patterns are clean on a whiteboard. Production is not. The next beat is a tour of how these systems actually fail, because half of staff-level signal in this domain is naming failure modes by the time the interviewer is done drawing the happy path.
 
-## 16. Failure Modes And Operational Gotchas
+## 14. Failure Modes And Operational Gotchas
 
 Production messaging fails in patterns. You have seen most of them already in pieces; this beat consolidates them as a reference you can scan before a system-design round.
 
-### 16.1 Broker-Side Failures
+### 14.1 Broker-Side Failures
 
 **Replication and ISR (Kafka).** Each partition has a leader and N followers. Followers that are caught up are in the **In-Sync Replica set (ISR)**. A write is "committed" only when the ISR has acked it. The producer config `acks` controls how strict this is:
 
@@ -863,7 +824,7 @@ The trap: `acks=all` with `min.insync.replicas=1` is *equivalent to `acks=1`* �
 
 **Cluster split brain.** Two brokers both think they are leader for a partition during a network partition. Modern Kafka (KRaft) and Kinesis avoid this through Raft-like consensus, but older ZooKeeper-coordinated setups had famous incidents. Pulsar pushes coordination into BookKeeper and pays for it with operational depth.
 
-### 16.2 Producer-Side Failures
+### 14.2 Producer-Side Failures
 
 **Lost in flight.** Producer crashes after computing the message but before the broker acks. With `acks=all` and a retry-on-failure setup, the producer retries when it restarts — but if the application crashed mid-business-logic, the event may never be re-emitted. The transactional outbox pattern fixes this by making the event part of the same database transaction as the business write.
 
@@ -880,7 +841,7 @@ The trap: `acks=all` with `min.insync.replicas=1` is *equivalent to `acks=1`* �
 
 The default for inter-service topics should be FULL or BACKWARD. NONE-mode topics produce middle-of-the-night pages with high reliability.
 
-### 16.3 Consumer-Side Failures
+### 14.3 Consumer-Side Failures
 
 **Lag spikes during deploys.** Every consumer rebalance pauses consumption. A rolling deploy of 10 pods triggers 10 rebalances. Mitigations:
 
@@ -893,7 +854,7 @@ The default for inter-service topics should be FULL or BACKWARD. NONE-mode topic
 
 **Cross-partition state divergence.** Stateful consumer maintains a count per user. User's partition assignment changes during a rebalance. The new owner reads from the committed offset — but the in-memory state was on the *old* owner, not transferred. State stores (Kafka Streams, Flink) solve this by backing state with a changelog topic; the new owner replays the changelog to rebuild state before resuming. If you build a custom stateful consumer, this rebuild is your responsibility, and it is easy to forget.
 
-### 16.4 The Lurking Capacity Failures
+### 14.4 The Lurking Capacity Failures
 
 **Hot partitions.** Already covered. Worth re-naming because they cause 30% of "Kafka is slow" pages.
 
@@ -903,7 +864,7 @@ The default for inter-service topics should be FULL or BACKWARD. NONE-mode topic
 
 **Cross-region replication lag.** Multi-region Kafka (MirrorMaker 2, Confluent Cluster Linking, Kinesis cross-region) introduces replication lag that is *not* the same as consumer lag. A failover to the secondary region may reveal that the secondary is 30 minutes behind on certain partitions. Always monitor replication lag separately and define an RPO you have actually measured.
 
-### 16.5 The Silent DLQ
+### 14.5 The Silent DLQ
 
 A growing DLQ that nobody reads is the equivalent of a UNIX log file with errors going to it for years. The DLQ is not a fix — it is a *deferral*. Every DLQ needs:
 
@@ -918,11 +879,11 @@ Half of "Kafka in production is hard" is that DLQs accumulate uninvestigated jun
 
 With the failure modes in hand, we can put the whole thing into the shape an interviewer sees: a few sentences during a 45-minute system design round.
 
-## 17. Interview Framing
+## 15. Interview Framing
 
 A system design interview rarely says "design Kafka." It says "design a notification system," "design a ride-matching pipeline," "design a fraud detection service," "design a billing system." Messaging shows up because most non-trivial systems need a seam. The skill is knowing *when* to introduce it, *what* to say, and *which* signals to flash.
 
-### 17.1 When To Introduce Messaging
+### 15.1 When To Introduce Messaging
 
 In any HLD discussion, listen for these phrases — they are messaging triggers:
 
@@ -932,13 +893,11 @@ In any HLD discussion, listen for these phrases — they are messaging triggers:
 - "We need to replay history." → log with retention.
 - "We need to process the stream continuously." → stream processor.
 - "We need to keep two systems in sync." → CDC or outbox.
-- "Many teams publish or consume this event." → schema registry and topic ownership.
-- "We need long backfills." → retention cost, tiered storage, and replay quotas.
 - "Best-effort, fire and forget" → SQS-style queue, or fire-and-forget broker.
 
 If the interviewer hands you a problem with any of these, you should be drawing a broker on the board within the first 10 minutes. Conversely — if the problem is *just* "API in, response out," and there is genuinely no second consumer or async work, do not contrive messaging. Forcing Kafka into a CRUD service is a negative signal.
 
-### 17.2 The Five-Sentence Framing
+### 15.2 The Five-Sentence Framing
 
 When you reach for messaging in an interview, frame it in this order. Each sentence flashes a different staff signal.
 
@@ -950,12 +909,7 @@ When you reach for messaging in an interview, frame it in this order. Each sente
 
 Five sentences. Cover all five and you have produced a staff-quality messaging slice in any interview. Add a CDC/outbox sentence if the problem involves a database write that has to emit events.
 
-For heavier staff-level rounds, add two more sentences when the interviewer keeps pressing:
-
-6. **Contract.** "This topic is an API, so we will publish Avro or Protobuf schemas through a registry, enforce backward/full compatibility, and assign a topic owner." (You know producer-consumer evolution is a design problem.)
-7. **Retention.** "Replay is bounded by retention; 30 days at this ingest rate costs X TB with replication, so older segments move to tiered object storage and backfills run under quota." (You know replay is not free.)
-
-### 17.3 Sizing Math For Streams
+### 15.3 Sizing Math For Streams
 
 A staff interviewer often pushes on capacity. Two numbers anchor everything:
 
@@ -991,21 +945,21 @@ Failure modes called out:
 
 You will rarely need more math than this in an interview. Three numbers — peak rate, record size, retention — produce partition count, storage, and consumer count.
 
-### 17.4 The S1–S5 Staff Signals For Messaging
+### 15.4 The S1–S5 Staff Signals For Messaging
 
 A condensed version of what to flash during the discussion:
 
 | Signal | What it looks like in messaging |
 |--------|----------------------------------|
 | **S1 — Scope** | Bounded the problem: which events, which consumers, what SLAs |
-| **S2 — Invariants** | Named per-partition ordering, at-least-once delivery, idempotency requirement, and event contract |
-| **S3 — Trade-offs** | Picked log vs queue *consciously*, named the cost of retention and replay |
+| **S2 — Invariants** | Named per-partition ordering, at-least-once delivery, idempotency requirement |
+| **S3 — Trade-offs** | Picked log vs queue *consciously*, named the cost of each |
 | **S4 — Failure modes** | Listed broker, producer, consumer failures; named operational signal for each |
-| **S5 — Evolution** | Named partition count limits, schema compatibility, topic deprecation, replay procedure, capacity for recovery |
+| **S5 — Evolution** | Named partition count limits, schema compatibility, replay procedure, capacity for recovery |
 
 Hitting four of these in 30 minutes is a strong staff-grade discussion. Hitting all five with a working back-of-envelope and a hand-drawn outbox+CDC pattern puts you firmly above the bar.
 
-### 17.5 Common Interview Problems And Their Shape
+### 15.5 Common Interview Problems And Their Shape
 
 | Problem | Messaging shape | Key insight |
 |---------|-----------------|-------------|
@@ -1017,7 +971,7 @@ Hitting four of these in 30 minutes is a strong staff-grade discussion. Hitting 
 | Payment processing | Outbox in payments DB → Kafka → ledger and downstream consumers | Idempotency on `payment_id`, exactly-once is a lie — make consumers idempotent |
 | Order workflow | State machine driven by topic events; saga pattern | Long-running workflow as a sequence of events; compensating actions |
 
-### 17.6 The Three Things To Never Do In An Interview
+### 15.6 The Three Things To Never Do In An Interview
 
 1. **Do not claim exactly-once without explaining what bounds it.** The instant you say "we'll just use exactly-once," a staff interviewer mentally docks you a point. Always say "at-least-once with idempotent consumers" or "transactional within the Kafka cluster boundary."
 
@@ -1027,7 +981,7 @@ Hitting four of these in 30 minutes is a strong staff-grade discussion. Hitting 
 
 Ready for the final piece: a one-page reference you can re-scan before a round.
 
-## 18. Quick Reference
+## 16. Quick Reference
 
 A condensed page to revisit when the rest of this guide is too long.
 
@@ -1037,11 +991,6 @@ A condensed page to revisit when the rest of this guide is too long.
                                           ┌─────────────────────────┐
                                           │  STREAM PROCESSING      │
                                           │  windows, state, joins  │
-                                          └────────────┬────────────┘
-                                                       │
-                                          ┌────────────▼────────────┐
-                                          │  EVENT CONTRACTS         │
-                                          │  schema, ownership       │
                                           └────────────┬────────────┘
                                                        │
                                           ┌────────────▼────────────┐
@@ -1079,10 +1028,6 @@ A condensed page to revisit when the rest of this guide is too long.
 - **Consumer group** — a set of consumers that collectively read a topic, with each partition owned by exactly one member.
 - **At-least-once** — a delivered message may be re-delivered after a crash; consumers must be idempotent.
 - **Idempotency** — processing the same message twice has the same effect as processing it once.
-- **Event contract** — the shared API of a topic: envelope, payload schema, semantics, owner, retention, and replay rules.
-- **Schema registry** — a system that stores versioned event schemas and enforces compatibility between producers and consumers.
-- **Tiered storage** — keeping recent log segments on broker disks and older segments in cheaper object storage.
-- **Replay** — resetting or starting offsets so a consumer can re-read retained history.
 - **Outbox** — a database table written in the same transaction as business data, drained by a separate publisher.
 - **CDC** — change data capture; turning a database's transaction log into a stream of row-change events.
 - **DLQ** — dead-letter queue; a side-channel for messages a consumer cannot process.
@@ -1099,19 +1044,6 @@ exactly-once   = transactional commit         (only within one boundary)
 real-world rule: at-least-once + idempotent consumers = effective exactly-once
 ```
 
-### Event Contract Cheat Box
-
-```text
-shared topic = API contract, not just bytes
-
-must name:
-  owner, event_id meaning, partition_key, schema version,
-  compatibility mode, PII policy, retention, replay safety
-
-large system default:
-  Avro/Protobuf + schema registry + backward/full compatibility
-```
-
 ### Ordering Cheat Box
 
 ```text
@@ -1121,21 +1053,6 @@ per-key ordering       → you achieve it by partitioning on the key
 
 head-of-line blocking  → one slow record stalls its partition behind it
 fix: smaller keys, sub-key parallelism, or DLQ-and-skip
-```
-
-### Retention Cheat Box
-
-```text
-storage = ingest_rate * retention_window * replication_factor
-
-7 days at 10 MB/s, RF=3  -> about 18 TB cluster disk
-30 days at 10 MB/s, RF=3 -> about 78 TB cluster disk
-
-hot retention  -> broker disk, fast replay, expensive
-cold retention -> object storage/data lake, slower replay, cheaper
-
-replayable history != event sourcing
-event sourcing means the event log is the source of truth
 ```
 
 ### Family Decision Cheat Box
@@ -1164,10 +1081,6 @@ Default for "I have an event others care about":
 4. **Keys and ordering:** partition key + partition count + parallelism.
 5. **Semantics:** at-least-once + idempotency + DLQ.
 
-Staff add-ons:
-6. **Contract:** schema registry + compatibility + owner.
-7. **Retention:** replay window + storage cost + tiered strategy.
-
 ### Numbers To Remember
 
 | Property | Ballpark |
@@ -1177,8 +1090,6 @@ Staff add-ons:
 | SQS end-to-end latency | tens of ms |
 | Consumer thread throughput | a few k records/s (depends on work) |
 | Reasonable rebalance pause | seconds (cooperative) to tens of seconds (eager) |
-| 7 days at 10 MB/s, RF=3 | about 18 TB cluster disk |
-| 30 days at 10 MB/s, RF=3 | about 78 TB cluster disk |
 | Default Kafka retention | 7 days |
 | Default SQS visibility timeout | 30 s |
 | Default SQS message retention | 4 days (max 14) |
