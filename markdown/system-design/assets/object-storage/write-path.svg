@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 470" font-family="monospace, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fb923c"/></marker>
+  </defs>
+  <rect width="920" height="470" fill="#f8fafc" rx="12"/>
+  <text x="460" y="26" text-anchor="middle" fill="#0f172a" font-size="15" font-weight="bold">The Write Path — Durable On Shards First, Then One Atomic Index Commit</text>
+
+  <text x="460" y="50" text-anchor="middle" fill="#64748b" font-size="9.5">Multipart upload: large object split into parts, uploaded in parallel and resumable; each part is independently erasure-coded</text>
+
+  <!-- stage boxes -->
+  <rect x="22" y="70" width="160" height="98" fill="#eef2ff" stroke="#6366f1" rx="7"/>
+  <text x="102" y="92" text-anchor="middle" fill="#3730a3" font-size="10.5" font-weight="bold">1 · Client PUT</text>
+  <text x="102" y="110" text-anchor="middle" fill="#3730a3" font-size="8.5">CreateMultipartUpload</text>
+  <text x="102" y="124" text-anchor="middle" fill="#3730a3" font-size="8.5">UploadPart ×N (parallel)</text>
+  <text x="102" y="138" text-anchor="middle" fill="#3730a3" font-size="8.5">sends bytes + Content-MD5</text>
+  <text x="102" y="156" text-anchor="middle" fill="#3730a3" font-size="8.5">resumable on failure</text>
+
+  <rect x="206" y="70" width="160" height="98" fill="#dbeafe" stroke="#3b82f6" rx="7"/>
+  <text x="286" y="92" text-anchor="middle" fill="#1e3a8a" font-size="10.5" font-weight="bold">2 · Front-End</text>
+  <text x="286" y="110" text-anchor="middle" fill="#1e3a8a" font-size="8.5">verify checksum</text>
+  <text x="286" y="124" text-anchor="middle" fill="#1e3a8a" font-size="8.5">split into fixed chunks</text>
+  <text x="286" y="138" text-anchor="middle" fill="#1e3a8a" font-size="8.5">encrypt (SSE)</text>
+  <text x="286" y="156" text-anchor="middle" fill="#1e3a8a" font-size="8.5">pick placement group</text>
+
+  <rect x="390" y="70" width="160" height="98" fill="#fae8ff" stroke="#a21caf" rx="7"/>
+  <text x="470" y="92" text-anchor="middle" fill="#86198f" font-size="10.5" font-weight="bold">3 · Erasure Code</text>
+  <text x="470" y="110" text-anchor="middle" fill="#86198f" font-size="8.5">chunk → k data + m parity</text>
+  <text x="470" y="124" text-anchor="middle" fill="#86198f" font-size="8.5">Reed–Solomon</text>
+  <text x="470" y="138" text-anchor="middle" fill="#86198f" font-size="8.5">e.g. EC(10,4)</text>
+  <text x="470" y="156" text-anchor="middle" fill="#86198f" font-size="8.5">1.4× overhead</text>
+
+  <rect x="574" y="70" width="160" height="98" fill="#fae8ff" stroke="#a21caf" rx="7"/>
+  <text x="654" y="92" text-anchor="middle" fill="#86198f" font-size="10.5" font-weight="bold">4 · Place Shards</text>
+  <text x="654" y="110" text-anchor="middle" fill="#86198f" font-size="8.5">≤1 shard per node</text>
+  <text x="654" y="124" text-anchor="middle" fill="#86198f" font-size="8.5">spread across AZs/racks</text>
+  <text x="654" y="138" text-anchor="middle" fill="#86198f" font-size="8.5">write + fsync</text>
+  <text x="654" y="156" text-anchor="middle" fill="#86198f" font-size="8.5">wait durable quorum</text>
+
+  <rect x="758" y="70" width="140" height="98" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" rx="7"/>
+  <text x="828" y="92" text-anchor="middle" fill="#4c1d95" font-size="10.5" font-weight="bold">5 · Commit</text>
+  <text x="828" y="110" text-anchor="middle" fill="#4c1d95" font-size="8.5">write manifest</text>
+  <text x="828" y="124" text-anchor="middle" fill="#4c1d95" font-size="8.5">to index (PENDING)</text>
+  <text x="828" y="140" text-anchor="middle" fill="#4c1d95" font-size="8.5" font-weight="bold">atomic flip → current</text>
+  <text x="828" y="156" text-anchor="middle" fill="#4c1d95" font-size="8.5">version = new</text>
+
+  <!-- arrows -->
+  <line x1="182" y1="119" x2="204" y2="119" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#a)"/>
+  <line x1="366" y1="119" x2="388" y2="119" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#a)"/>
+  <line x1="550" y1="119" x2="572" y2="119" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#a)"/>
+  <line x1="734" y1="119" x2="756" y2="119" stroke="#fb923c" stroke-width="1.6" marker-end="url(#ao)"/>
+
+  <!-- ack back -->
+  <line x1="828" y1="168" x2="828" y2="196" stroke="#94a3b8" stroke-width="1.2"/>
+  <line x1="828" y1="196" x2="102" y2="196" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="5 4"/>
+  <line x1="102" y1="196" x2="102" y2="170" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#a)"/>
+  <text x="465" y="190" text-anchor="middle" fill="#64748b" font-size="9">6 · only now: 200 OK + ETag + version-id  (read-after-write holds)</text>
+
+  <!-- ordering invariant band -->
+  <rect x="22" y="216" width="876" height="74" fill="#fff7ed" stroke="#fb923c" stroke-width="1.5" rx="9"/>
+  <text x="40" y="238" fill="#9a3412" font-size="11.5" font-weight="bold">The ordering invariant — the whole correctness story</text>
+  <text x="40" y="258" fill="#9a3412" font-size="10">Bytes are durable on k+m shards BEFORE the index commit. The commit is the SINGLE atomic step that makes the new version visible.</text>
+  <text x="40" y="276" fill="#9a3412" font-size="10">A reader sees the old version or the new version, never a half-written one. PUT-overwrite is a new immutable version + a pointer flip — never an in-place edit.</text>
+
+  <!-- failure notes -->
+  <rect x="22" y="300" width="432" height="150" fill="#f0fdf4" stroke="#bbf7d0" rx="9"/>
+  <text x="38" y="322" fill="#15803d" font-size="11" font-weight="bold">If a step fails BEFORE commit</text>
+  <text x="38" y="343" fill="#166534" font-size="9.5">· Shard write fails → write to another node, or</text>
+  <text x="52" y="357" fill="#166534" font-size="9.5">re-encode; never commit below the durability floor.</text>
+  <text x="38" y="376" fill="#166534" font-size="9.5">· Client disconnects → parts sit as an open</text>
+  <text x="52" y="390" fill="#166534" font-size="9.5">multipart upload; abort/GC after a TTL.</text>
+  <text x="38" y="409" fill="#166534" font-size="9.5">· The object simply never becomes visible.</text>
+  <text x="38" y="432" fill="#15803d" font-size="9.5" font-style="italic">Nothing half-written is ever readable.</text>
+
+  <rect x="466" y="300" width="432" height="150" fill="#fef2f2" stroke="#fecaca" rx="9"/>
+  <text x="482" y="322" fill="#b91c1c" font-size="11" font-weight="bold">If the commit lands but a shard later dies</text>
+  <text x="482" y="343" fill="#991b1b" font-size="9.5">· Scrubber detects a missing/corrupt shard via</text>
+  <text x="496" y="357" fill="#991b1b" font-size="9.5">per-shard checksum mismatch.</text>
+  <text x="482" y="376" fill="#991b1b" font-size="9.5">· Repair reconstructs it from any k surviving</text>
+  <text x="496" y="390" fill="#991b1b" font-size="9.5">shards and re-places it in a fresh failure domain.</text>
+  <text x="482" y="409" fill="#991b1b" font-size="9.5">· Durability is maintained continuously, not just</text>
+  <text x="496" y="423" fill="#991b1b" font-size="9.5">at write time.</text>
+  <text x="482" y="443" fill="#b91c1c" font-size="9.5" font-style="italic">MTTR (repair speed) is the durability lever.</text>
+</svg>

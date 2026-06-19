@@ -65,6 +65,7 @@ The article's "core infrastructure primitives" mostly live in **foundations and 
 | Distributed cache (Redis) | [F8] caching + [redis-internals](foundations/redis-internals-production.md) | Eviction, write policy, stampede, hot keys |
 | Key-value store (DynamoDB) | [F3]/[F6] + [storage engines](foundations/database-storage-engines.md) | Quorum, anti-entropy, tunable consistency |
 | API gateway | [F4] networking & connection patterns | Auth, routing, throttling, request shaping |
+| Object store (S3 / OCI / blob) | [Object Storage HLD](object-storage-hld.md) — worked HLD (F3/F5) | Durable blob substrate; B4 media & B9 sync build on it |
 
 ## Case studies (read as papers)
 
@@ -93,7 +94,6 @@ Prompts the article treats as standalone that have **no node in the DAG yet**. L
 | Sandboxed code execution (LeetCode judge) | Absent | New bucket: untrusted-code isolation + result queueing |
 | Facebook PYMK / LinkedIn degrees | B16 is ML serving, not graph traversal | New bucket: social-graph BFS + offline precompute |
 | Google Calendar | No home (B6 is reservation, not this) | New foundation/drill: recurrence + timezone + invite data model |
-| Amazon S3 (object store, first-class) | Only implied by F3 + B9 | Promote to a drill or worked HLD: erasure coding, 11 nines |
 | Stock exchange / matching engine | Only implied by B7 | New bucket or B7 extension: strict ordering, microsecond latency |
 
 ## Fast alphabetical lookup
@@ -103,7 +103,7 @@ Prompts the article treats as standalone that have **no node in the DAG yet**. L
 | Ad click aggregator | B8 |
 | Airbnb | B6 (+ B1) |
 | Amazon Lambda / serverless | ⛔ gap |
-| Amazon S3 | ⛔ gap (F3 / B9 partial) |
+| Amazon S3 / object store | [Object Storage HLD](object-storage-hld.md) |
 | Amazon shopping cart | B7 (Dynamo: F3 / F6) |
 | API gateway | F4 |
 | API rate limiter | D2 |
