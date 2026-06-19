@@ -6,6 +6,7 @@ Start here:
 
 - [ADR: Staff System Design Curriculum DAG](adr.md)
 - [Rubric](rubric.md)
+- [Prompt Index](prompt-index.md) - route a "design X" prompt to the bucket that owns the invariant
 - [Foundations](foundations/)
 - [Buckets](buckets/)
 - [Drills](drills/)
