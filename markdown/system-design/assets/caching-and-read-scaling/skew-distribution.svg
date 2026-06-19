@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="13">
+  <style>
+    .lbl { fill:#222; font-weight:600; }
+    .sub { fill:#555; font-size:11px; }
+    .axis { stroke:#333; stroke-width:1.4; fill:none; }
+    .grid { stroke:#eee; stroke-width:1; }
+    .bar { fill:#3a6db0; }
+    .bar-hot { fill:#b03a36; }
+    .header { font-weight:700; fill:#222; font-size:14px; }
+    .anno { fill:#333; font-size:12px; }
+  </style>
+
+  <text x="20" y="26" class="header">Read traffic by key — power-law / Zipfian</text>
+  <text x="20" y="44" class="sub">A handful of keys carry most QPS. Tune cache policy to the head; eviction policy to the tail.</text>
+
+  <!-- axes -->
+  <line x1="80" y1="270" x2="730" y2="270" class="axis"/>
+  <line x1="80" y1="270" x2="80" y2="80" class="axis"/>
+  <text x="48" y="86" class="sub">QPS</text>
+  <text x="730" y="290" class="sub" text-anchor="end">keys (ranked by traffic)</text>
+
+  <!-- gridlines -->
+  <line x1="80" y1="180" x2="730" y2="180" class="grid"/>
+  <line x1="80" y1="225" x2="730" y2="225" class="grid"/>
+
+  <!-- Power-law bars: heights decay quickly -->
+  <!-- group 1: hot 10 keys (red) -->
+  <rect x="86"  y="86"  width="14" height="184" class="bar-hot"/>
+  <rect x="102" y="100" width="14" height="170" class="bar-hot"/>
+  <rect x="118" y="120" width="14" height="150" class="bar-hot"/>
+  <rect x="134" y="140" width="14" height="130" class="bar-hot"/>
+  <rect x="150" y="160" width="14" height="110" class="bar-hot"/>
+  <rect x="166" y="175" width="14" height="95"  class="bar-hot"/>
+  <rect x="182" y="188" width="14" height="82"  class="bar-hot"/>
+  <rect x="198" y="200" width="14" height="70"  class="bar-hot"/>
+  <rect x="214" y="210" width="14" height="60"  class="bar-hot"/>
+  <rect x="230" y="218" width="14" height="52"  class="bar-hot"/>
+
+  <!-- long tail (blue) -->
+  <rect x="248" y="228" width="10" height="42" class="bar"/>
+  <rect x="262" y="234" width="10" height="36" class="bar"/>
+  <rect x="276" y="238" width="10" height="32" class="bar"/>
+  <rect x="290" y="242" width="10" height="28" class="bar"/>
+  <rect x="304" y="246" width="10" height="24" class="bar"/>
+  <rect x="318" y="248" width="10" height="22" class="bar"/>
+  <rect x="332" y="250" width="10" height="20" class="bar"/>
+  <rect x="346" y="252" width="10" height="18" class="bar"/>
+  <rect x="360" y="254" width="10" height="16" class="bar"/>
+  <rect x="374" y="256" width="8"  height="14" class="bar"/>
+  <rect x="386" y="258" width="8"  height="12" class="bar"/>
+  <rect x="398" y="260" width="8"  height="10" class="bar"/>
+  <rect x="410" y="261" width="8"  height="9"  class="bar"/>
+  <rect x="422" y="262" width="8"  height="8"  class="bar"/>
+  <rect x="434" y="263" width="8"  height="7"  class="bar"/>
+  <rect x="446" y="263" width="6"  height="7"  class="bar"/>
+  <rect x="456" y="264" width="6"  height="6"  class="bar"/>
+  <rect x="466" y="265" width="6"  height="5"  class="bar"/>
+  <rect x="476" y="265" width="6"  height="5"  class="bar"/>
+  <rect x="486" y="266" width="6"  height="4"  class="bar"/>
+  <rect x="496" y="266" width="6"  height="4"  class="bar"/>
+  <rect x="506" y="267" width="6"  height="3"  class="bar"/>
+  <rect x="516" y="267" width="6"  height="3"  class="bar"/>
+  <rect x="526" y="268" width="6"  height="2"  class="bar"/>
+  <rect x="536" y="268" width="6"  height="2"  class="bar"/>
+  <rect x="546" y="268" width="6"  height="2"  class="bar"/>
+  <rect x="556" y="269" width="6"  height="1"  class="bar"/>
+  <rect x="566" y="269" width="6"  height="1"  class="bar"/>
+  <rect x="576" y="269" width="6"  height="1"  class="bar"/>
+  <rect x="586" y="269" width="6"  height="1"  class="bar"/>
+  <rect x="596" y="269" width="6"  height="1"  class="bar"/>
+
+  <!-- callouts -->
+  <line x1="86" y1="80" x2="250" y2="80" stroke="#b03a36" stroke-width="1.4"/>
+  <line x1="86" y1="76" x2="86" y2="84" stroke="#b03a36" stroke-width="1.4"/>
+  <line x1="250" y1="76" x2="250" y2="84" stroke="#b03a36" stroke-width="1.4"/>
+  <text x="168" y="70" class="anno" fill="#b03a36" text-anchor="middle">top 10 keys → &gt; 50% of QPS</text>
+
+  <line x1="260" y1="240" x2="720" y2="240" stroke="#3a6db0" stroke-width="1.4"/>
+  <text x="490" y="232" class="anno" fill="#3a6db0" text-anchor="middle">long tail — cold keys, low collective QPS</text>
+</svg>

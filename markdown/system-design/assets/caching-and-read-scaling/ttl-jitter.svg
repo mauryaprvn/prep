@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 360" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="13">
+  <style>
+    .lbl { fill:#222; font-weight:600; }
+    .sub { fill:#555; font-size:11px; }
+    .axis { stroke:#333; stroke-width:1.4; fill:none; }
+    .grid { stroke:#eee; stroke-width:1; }
+    .spike { stroke:#b03a36; stroke-width:1.6; }
+    .smooth { stroke:#3a8f3a; stroke-width:1.4; }
+    .header { font-weight:700; fill:#222; font-size:14px; }
+    .panel { fill:#fafafa; stroke:#ddd; rx:8; ry:8; }
+    .anno { fill:#333; font-size:12px; }
+  </style>
+
+  <text x="20" y="26" class="header">TTL jitter: spread expiry so keys do not die together</text>
+
+  <!-- LEFT: no jitter -->
+  <rect x="20" y="50" width="380" height="290" class="panel"/>
+  <text x="32" y="72" class="lbl">Without jitter (all set at t=0, ttl=300s)</text>
+  <text x="32" y="88" class="sub">Mass expiry → simultaneous stampede across many keys</text>
+
+  <line x1="60"  y1="290" x2="380" y2="290" class="axis"/>
+  <line x1="60"  y1="290" x2="60"  y2="110" class="axis"/>
+  <text x="48" y="116" class="sub" text-anchor="end">expirations</text>
+  <text x="380" y="306" class="sub" text-anchor="end">t →</text>
+
+  <!-- big cliff -->
+  <line x1="280" y1="290" x2="280" y2="120" class="spike"/>
+  <line x1="284" y1="290" x2="284" y2="118" class="spike"/>
+  <line x1="288" y1="290" x2="288" y2="122" class="spike"/>
+  <line x1="292" y1="290" x2="292" y2="115" class="spike"/>
+  <line x1="296" y1="290" x2="296" y2="120" class="spike"/>
+  <line x1="300" y1="290" x2="300" y2="124" class="spike"/>
+  <line x1="304" y1="290" x2="304" y2="118" class="spike"/>
+
+  <text x="290" y="108" class="anno" fill="#b03a36" text-anchor="middle">cliff at t=300</text>
+
+  <!-- RIGHT: jitter -->
+  <rect x="420" y="50" width="380" height="290" class="panel"/>
+  <text x="432" y="72" class="lbl">With jitter (ttl = 300s ± 60s)</text>
+  <text x="432" y="88" class="sub">Smoothed expiry curve; origin load is bounded</text>
+
+  <line x1="460" y1="290" x2="780" y2="290" class="axis"/>
+  <line x1="460" y1="290" x2="460" y2="110" class="axis"/>
+  <text x="448" y="116" class="sub" text-anchor="end">expirations</text>
+  <text x="780" y="306" class="sub" text-anchor="end">t →</text>
+
+  <!-- bell-ish distribution from t=240 to t=360 -->
+  <line x1="620" y1="290" x2="620" y2="270" class="smooth"/>
+  <line x1="630" y1="290" x2="630" y2="252" class="smooth"/>
+  <line x1="640" y1="290" x2="640" y2="232" class="smooth"/>
+  <line x1="650" y1="290" x2="650" y2="208" class="smooth"/>
+  <line x1="660" y1="290" x2="660" y2="186" class="smooth"/>
+  <line x1="670" y1="290" x2="670" y2="170" class="smooth"/>
+  <line x1="680" y1="290" x2="680" y2="158" class="smooth"/>
+  <line x1="690" y1="290" x2="690" y2="170" class="smooth"/>
+  <line x1="700" y1="290" x2="700" y2="186" class="smooth"/>
+  <line x1="710" y1="290" x2="710" y2="208" class="smooth"/>
+  <line x1="720" y1="290" x2="720" y2="232" class="smooth"/>
+  <line x1="730" y1="290" x2="730" y2="252" class="smooth"/>
+  <line x1="740" y1="290" x2="740" y2="270" class="smooth"/>
+
+  <text x="620" y="306" class="sub" text-anchor="middle">240</text>
+  <text x="680" y="306" class="sub" text-anchor="middle">300</text>
+  <text x="740" y="306" class="sub" text-anchor="middle">360</text>
+  <text x="680" y="148" class="anno" fill="#3a8f3a" text-anchor="middle">smoothed</text>
+</svg>
