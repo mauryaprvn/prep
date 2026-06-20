@@ -31,7 +31,7 @@ This page aggregates every bucket's **Canonical Prompts** (Beat 12 in [adr.md](a
 | **[B7] Money / ledger** | Payment system, Stripe, Amazon shopping cart | Double-entry invariant; idempotency; "exactly once" approximated, never assumed | 🟡 defined |
 | **[B8] Counters / analytics** | YouTube likes counter, ad click aggregator | Hot-key counting and dedup at firehose scale; sketches instead of exact rows | 🟡 defined |
 | **[B9] File sync / cloud storage** | Dropbox | Chunk, dedup, conflict-resolve; Merkle diff of client vs. server state | 🟡 defined |
-| **[B10] Collaborative editing** | Google Docs, collaborative whiteboard (Miro) | Concurrent mutations must converge; OT / CRDT under low latency | 🟡 defined |
+| **[B10] Collaborative editing** | Google Docs, collaborative whiteboard (Miro) | Concurrent mutations must converge; OT / CRDT under low latency | ✅ [HLD](buckets/collaborative-editing-hld.md) |
 | **[B11] Distributed coordination** | Distributed lock manager (Chubby), distributed rate limiter | Agreement on shared state; leases and fencing over consensus | ✅ [HLD](buckets/distributed-rate-limiter-hld.md) |
 | **[B12] Authorization / multi-tenancy** | Zanzibar-style IAM (repo drill D13; not in the article list) | Relation-based access checks at scale; tenant isolation | 🟡 defined |
 | **[B13] Web crawler / batch pipeline** | Web crawler, Google News aggregator | Frontier management and politeness; stream/batch dedup and clustering | 🟡 defined |

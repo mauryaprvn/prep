@@ -13,7 +13,7 @@
 | Layer | State | Detail |
 | --- | --- | --- |
 | **Foundations (F4, F9, F10, F12, F14)** | ✅ **Built, staff-depth** | The realtime, messaging, CRDT/OT, and trie/inverted-index notes already pre-stage ~70% of the raw material for these products. |
-| **Bucket worked HLDs (B2, B5, B10)** | 🟡 **B2 shipped; B5, B10 pending** | [B2 Realtime Messaging](buckets/realtime-messaging-hld.md) is now written (covers WhatsApp/Discord/Twitch/Messenger, 3 of 8 prompts). B5 and B10 remain. |
+| **Bucket worked HLDs (B2, B5, B10)** | 🟡 **B2 + B10 shipped; B5 + B14 pending** | [B2 Realtime Messaging](buckets/realtime-messaging-hld.md) (WhatsApp/Discord/Twitch/Messenger) and [B10 Collaborative Editing](buckets/collaborative-editing-hld.md) (Google Docs/Miro) are written — 5 of 8 prompts. B5 (typeahead ×2) and B14 (notifications) remain. |
 | **Notification system (B14)** | ⚠️ **Mis-routed** | B14 is flagged ✅, but it points at the **scheduler/timing-wheel** engine ("fire at time T"), *not* the **multi-channel delivery** problem ("push/email/SMS/in-app with different semantics") the prompt actually asks for. |
 
 **Bottom line:** the hard primitives exist. What is missing is the assembly —
@@ -33,8 +33,8 @@ The eight Pattern-3 prompts collapse onto **three invariants** (plus a notificat
 | 2 | **Discord** | B2 Realtime messaging | F4, F9, F10 | ✅ [built](buckets/realtime-messaging-hld.md) |
 | 3 | **Twitch chat** (live comment stream) | B2 Realtime messaging (massive lossy fan-out) | F4, F9 | ✅ [built](buckets/realtime-messaging-hld.md) |
 | 4 | **Notification system** (push/email/SMS/in-app) | B14 **delivery** flavor | F9, F10 | ⚠️ mis-routed |
-| 5 | **Google Docs** | B10 Collaborative editing | F4, F9, F10, F14 | ⛔ 🟡 |
-| 6 | **Collaborative whiteboard (Miro)** | B10 Collaborative editing (spatial) | F4, F9, F10, F14 | ⛔ 🟡 |
+| 5 | **Google Docs** | B10 Collaborative editing | F4, F9, F10, F14 | ✅ [built](buckets/collaborative-editing-hld.md) |
+| 6 | **Collaborative whiteboard (Miro)** | B10 Collaborative editing (spatial) | F4, F9, F10, F14 | ✅ [built](buckets/collaborative-editing-hld.md) |
 | 7 | **Typeahead suggestion** (classic) | B5 Search / autocomplete | F2, F8, F12 | ⛔ 🟡 |
 | 8 | **Typeahead / autocomplete** (modern) | B5 Search / autocomplete | F2, F8, F12 | ⛔ 🟡 |
 
@@ -213,8 +213,8 @@ So the output is "visual, intuitive, in-depth, high recall," not a wall of text:
 **Sequence** (highest leverage first — most prompts covered, richest gotchas, foundations most ready):
 
 1. ✅ **B2 Realtime messaging** — **DONE** → [buckets/realtime-messaging-hld.md](buckets/realtime-messaging-hld.md) (WhatsApp/Discord/Twitch/Messenger, 8 SVGs, 13 beats + S1–S5).
-2. **B10 Collaborative editing** — F14 is essentially the engine, already written. ← *next*
-3. **B5 Search/autocomplete** — F12 Beat 16 is a running start.
+2. ✅ **B10 Collaborative editing** — **DONE** → [buckets/collaborative-editing-hld.md](buckets/collaborative-editing-hld.md) (Google Docs/Miro, 7 SVGs, leans on F14, 13 beats + S1–S5).
+3. **B5 Search/autocomplete** — F12 Beat 16 is a running start. ← *next*
 4. **B14 Notification system** — also corrects the prompt-index mis-routing.
 
 **Done = each note satisfies:**

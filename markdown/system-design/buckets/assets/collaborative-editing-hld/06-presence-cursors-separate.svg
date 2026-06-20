@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 400" font-family="monospace, sans-serif">
+  <rect width="880" height="400" fill="#f8fafc" rx="12"/>
+  <text x="440" y="30" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Cursors &amp; Presence Are NOT the Document</text>
+  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">Running selections through the durable op log would bloat history with data nobody will ever replay. Split the channels.</text>
+
+  <!-- client -->
+  <rect x="30" y="160" width="120" height="80" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5" rx="8"/>
+  <text x="90" y="196" text-anchor="middle" fill="#5b21b6" font-size="11" font-weight="bold">Client</text>
+  <text x="90" y="214" text-anchor="middle" fill="#6d28d9" font-size="9">edits + cursor</text>
+
+  <!-- DOC channel -->
+  <rect x="220" y="90" width="600" height="110" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" rx="8"/>
+  <text x="520" y="114" text-anchor="middle" fill="#15803d" font-size="12" font-weight="bold">Document channel — durable, ordered, converged</text>
+  <text x="520" y="138" text-anchor="middle" fill="#166534" font-size="9.5">every op → coordinator → op log (persisted) → snapshot → version history</text>
+  <text x="520" y="158" text-anchor="middle" fill="#166534" font-size="9.5">lossless · in-order · this is the source of truth</text>
+  <text x="520" y="180" text-anchor="middle" fill="#166534" font-size="9.5">latency: must converge correctly, every op matters</text>
+
+  <!-- PRESENCE channel -->
+  <rect x="220" y="220" width="600" height="120" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.5" rx="8"/>
+  <text x="520" y="244" text-anchor="middle" fill="#92400e" font-size="12" font-weight="bold">Presence channel — ephemeral, last-write-wins, lossy</text>
+  <text x="520" y="268" text-anchor="middle" fill="#854d0e" font-size="9.5">cursor position, selection, "Bob is here", who's viewing → bus pub/sub, NOT persisted</text>
+  <text x="520" y="288" text-anchor="middle" fill="#854d0e" font-size="9.5">only the latest matters (drop intermediate) · TTL expiry = user left · throttle to ~10–20 Hz</text>
+  <text x="520" y="308" text-anchor="middle" fill="#854d0e" font-size="9.5">if a cursor update is dropped, the next one fixes it — no resume, no history</text>
+  <text x="520" y="328" text-anchor="middle" fill="#b91c1c" font-size="9.5">anti-pattern: cursor moves written into the doc CRDT/oplog → unbounded tombstones for nothing</text>
+
+  <!-- arrows -->
+  <line x1="150" y1="180" x2="218" y2="145" stroke="#16a34a" stroke-width="1.8"/><polygon points="212,140 220,143 213,150" fill="#16a34a"/>
+  <line x1="150" y1="210" x2="218" y2="270" stroke="#ca8a04" stroke-width="1.8"/><polygon points="213,264 220,271 211,275" fill="#ca8a04"/>
+
+  <text x="440" y="372" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="bold">Same socket, two logical streams, opposite contracts: the doc is lossless+durable, presence is lossy+ephemeral (echoes B2's lossless vs lossy split).</text>
+</svg>
