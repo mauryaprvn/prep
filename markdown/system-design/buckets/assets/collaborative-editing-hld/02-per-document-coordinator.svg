@@ -61,5 +61,6 @@
   <text x="770" y="306" text-anchor="middle" fill="#166534" font-size="8.5">can't corrupt the log</text>
 
   <text x="440" y="392" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="bold">The doc is the shard. One coordinator per active doc = a stateful, single-writer actor placed by lease.</text>
-  <text x="440" y="416" text-anchor="middle" fill="#475569" font-size="10">This is why "design Google Docs" is secretly a placement + lease + fencing problem (F16), not just an OT problem (F14). Most docs are idle; spin coordinators up on first edit, evict when quiet.</text>
+  <text x="440" y="410" text-anchor="middle" fill="#475569" font-size="10">This is why "design Google Docs" is secretly a placement + lease + fencing problem (F16), not just an OT problem (F14).</text>
+  <text x="440" y="426" text-anchor="middle" fill="#475569" font-size="10">Most docs are idle; spin coordinators up on first edit, evict when quiet.</text>
 </svg>

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 420" font-family="monospace, sans-serif">
   <rect width="880" height="420" fill="#f8fafc" rx="12"/>
   <text x="440" y="30" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Personalization — Generate Global Candidates, Re-Rank Per Request</text>
-  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">You can't precompute top-K for a billion users. So precompute a GLOBAL candidate set, then re-rank it with user/context signals at query time.</text>
+  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">Can't precompute top-K per user — so precompute a GLOBAL candidate set, then re-rank with user/context signals at query time.</text>
 
   <!-- prefix -->
   <rect x="30" y="160" width="120" height="60" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5" rx="8"/>

@@ -46,6 +46,7 @@
   <line x1="440" y1="110" x2="440" y2="138" stroke="#94a3b8" stroke-width="1.1"/>
   <line x1="480" y1="110" x2="680" y2="138" stroke="#94a3b8" stroke-width="1.1"/>
 
-  <text x="440" y="372" text-anchor="middle" fill="#0f172a" font-size="10.5" font-weight="bold">Production stack often layers them: exact-prefix first → distance-1 → distance-2 → n-gram, returning as soon as enough good results appear.</text>
-  <text x="440" y="394" text-anchor="middle" fill="#475569" font-size="9.5">Cap edit distance by input length (short words = stricter) and bias corrections toward popular terms, so "recieve"→"receive" beats a rare exact-but-wrong match.</text>
+  <text x="440" y="366" text-anchor="middle" fill="#0f172a" font-size="10.5" font-weight="bold">Production stacks layer them: exact-prefix → distance-1 → distance-2 → n-gram, returning when enough hits appear.</text>
+  <text x="440" y="388" text-anchor="middle" fill="#475569" font-size="9.5">Cap edit distance by input length (short words = stricter), and bias corrections toward popular terms —</text>
+  <text x="440" y="404" text-anchor="middle" fill="#475569" font-size="9.5">so "recieve" → "receive" beats a rare exact-but-wrong match.</text>
 </svg>

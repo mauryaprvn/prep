@@ -48,7 +48,8 @@
   <text x="725" y="346" text-anchor="middle" fill="#15803d" font-size="8.5" font-weight="bold">high-QPS systems pick B</text>
 
   <!-- bottom -->
-  <rect x="60" y="378" width="760" height="56" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5" rx="8"/>
-  <text x="440" y="400" text-anchor="middle" fill="#92400e" font-size="10" font-weight="bold">What ships is an FST (compressed trie), not a pointer-per-node trie</text>
-  <text x="440" y="420" text-anchor="middle" fill="#854d0e" font-size="9.5">A Finite State Transducer encodes a sorted vocabulary of millions of terms compactly enough to keep prefix lookup in RAM — often the SAME FST as the term dictionary (F12, Beat 16).</text>
+  <rect x="60" y="372" width="760" height="72" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5" rx="8"/>
+  <text x="440" y="392" text-anchor="middle" fill="#92400e" font-size="10" font-weight="bold">What ships is an FST (compressed trie), not a pointer-per-node trie</text>
+  <text x="440" y="412" text-anchor="middle" fill="#854d0e" font-size="9.5">A Finite State Transducer encodes a sorted vocabulary of millions of terms compactly enough to keep</text>
+  <text x="440" y="428" text-anchor="middle" fill="#854d0e" font-size="9.5">prefix lookup in RAM — often the SAME FST as the term dictionary used for full-text search (F12, Beat 16).</text>
 </svg>

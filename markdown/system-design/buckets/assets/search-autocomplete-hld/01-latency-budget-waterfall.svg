@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 430" font-family="monospace, sans-serif">
   <rect width="880" height="430" fill="#f8fafc" rx="12"/>
   <text x="440" y="30" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">The ~100 ms Budget — Where Every Millisecond Goes</text>
-  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">You get ~100 ms from keystroke to suggestions on screen. Debounce and network eat most of it, so the lookup itself must be single-digit ms.</text>
+  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">~100 ms from keystroke to suggestions, and debounce + network eat most of it — so the lookup itself gets single-digit ms.</text>
 
   <!-- axis -->
   <line x1="60" y1="320" x2="820" y2="320" stroke="#94a3b8" stroke-width="2"/>

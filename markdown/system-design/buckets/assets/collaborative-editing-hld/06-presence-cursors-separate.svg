@@ -27,5 +27,6 @@
   <line x1="150" y1="180" x2="218" y2="145" stroke="#16a34a" stroke-width="1.8"/><polygon points="212,140 220,143 213,150" fill="#16a34a"/>
   <line x1="150" y1="210" x2="218" y2="270" stroke="#ca8a04" stroke-width="1.8"/><polygon points="213,264 220,271 211,275" fill="#ca8a04"/>
 
-  <text x="440" y="372" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="bold">Same socket, two logical streams, opposite contracts: the doc is lossless+durable, presence is lossy+ephemeral (echoes B2's lossless vs lossy split).</text>
+  <text x="440" y="366" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="bold">Same socket, two logical streams, opposite contracts:</text>
+  <text x="440" y="384" text-anchor="middle" fill="#334155" font-size="9.5">the doc is lossless + durable, presence is lossy + ephemeral (echoes B2's lossless vs lossy split).</text>
 </svg>
