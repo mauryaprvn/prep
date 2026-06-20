@@ -342,6 +342,41 @@ TP2.
 
 ![Jupiter exchange timeline: Alice and Bob edit "abc" locally and instantly; the server linearizes a (rev 1) then b'=T(b,a) (rev 2); each client transforms the incoming op against its own pending ops and converges on "XaYbc" using only pairwise (TP1) transforms.](assets/crdts-and-operational-transformation/08-jupiter-exchange.svg)
 
+**What if Alice and Bob edit the same spot?** The walkthrough above was the easy
+case: the two inserts were at different indices (0 and 1), so the transform was a
+plain shift and nothing had to decide an order. The interesting case is when both
+target the *same* index, because then the transform has to decide *whose character
+goes first* — and the server's ordering alone does not answer that. This is where
+the deterministic tie-break from Section 4 earns its keep.
+
+Run it. Shared `"abc"` at revision 0. Both insert at index 1, concurrently: Alice
+`a = insert(1,'X')`, Bob `b = insert(1,'Y')`. Fix the tie-break exactly as in
+Section 4 — "lower site id keeps the position, higher one shifts right" — with
+Alice < Bob.
+
+1. **Local, instant.** Alice → `"aXbc"`, pending `[a]`. Bob → `"aYbc"`, pending `[b]`.
+2. **Server.** `a` arrives first → apply, revision 1, state `"aXbc"`. Then `b`
+   arrives based on revision 0, so it is transformed against `a`. Same position, and
+   Bob > Alice, so `b` shifts: `T(b, a) = insert(2,'Y')`. Apply → `"aXYbc"`,
+   revision 2.
+3. **Bob receives `a` (revision 1)** with `b` still pending. He transforms the
+   incoming op against his pending op using the *same* rule: same position, Alice <
+   Bob, so `a` keeps the spot — `T(a, b) = insert(1,'X')`. Apply to his `"aYbc"` →
+   `"aXYbc"`. (His pending `b` rebases to `insert(2,'Y')`, which the revision-2 ack
+   then matches.)
+4. **Alice receives `b'` (revision 2)** after her `a` is acked: apply
+   `insert(2,'Y')` to `"aXbc"` → `"aXYbc"`.
+
+Both converge on `"aXYbc"` — Alice's `X` before Bob's `Y`. What made them agree is
+*not* the server's order by itself; it is that **the server and every client apply
+the same deterministic tie-break.** Drop it and they diverge: a replica that naively
+"puts the other person's character after mine" would leave Bob at `"aYXbc"` while
+Alice sits at `"aXYbc"` — identical edits, two different documents. So the division
+of labor is: the server linearizes *which* op is transformed against which, and the
+tie-break decides the *order at a tie*. You need both. (CRDTs solve this exact
+sub-problem in Section 10 by baking a site id into each character's position id —
+same tie-break, different machinery.)
+
 The conceptual contrast — one client/server channel versus an all-pairs mesh — is
 the earlier picture:
 
@@ -381,39 +416,89 @@ server and *without* TP2.
 
 ## 7. CRDTs: make operations commute
 
-CRDTs take exit #2 from Section 3. Instead of transforming operations to fit a
-moving state, **redesign the data type so that concurrent operations commute** —
-applying them in any order, any number of times, yields the same result. If order
-never matters, you never transform anything, and "same set of updates" trivially
-implies "same state." That is SEC by construction.
+Take exit #2 from Section 3, and start from the exact race Jupiter just solved with
+a server. Shared `"abc"`; Alice inserts `X` and Bob inserts `Y` at the **same spot**
+(index 1), concurrently. OT needed a central server to linearize them and a
+tie-break to order them. CRDTs need neither. Here is the same race, solved the CRDT
+way, in three moves.
 
-There are two ways to build a CRDT, and telling them apart is one of the most
-testable things in this whole topic.
+**Move 1 — give every character a stable identity.** Stop addressing characters by
+index. Store the document as a *set of elements*, each a pair `(id, char)`, where
+the `id` sorts the character into reading order *and never changes*. Picture `"abc"`
+as three elements whose ids sort `a < b < c`. Reading the document means: sort the
+elements by id, emit the characters. (How you mint these ids — so you can always
+squeeze a new one strictly between two existing ones — is the real machinery, and it
+is Section 10. For now just assume such ids exist, and that each carries the site id
+of whoever created it, to break ties.)
 
-**State-based — Convergent Replicated Data Type (CvRDT).** Replicas exchange
-their *entire state*. On receipt, a replica **merges** the incoming state into its
-own with a `merge` function. For convergence, `merge` must form a
-**join-semilattice** — it must be:
+**Move 2 — make each edit create an element, addressed by id, not index.**
+
+- Alice's insert is "add element `(idX, 'X')`," where `idX` sorts strictly between
+  `id(a)` and `id(b)` and carries Alice's site id.
+- Bob's insert is "add element `(idY, 'Y')`," where `idY` also sorts between
+  `id(a)` and `id(b)` and carries Bob's site id.
+
+Both new ids land between `a` and `b`. They would tie — except the site id inside
+each breaks it: Alice < Bob, so `idX < idY`.
+
+**Move 3 — watch it converge with no server and no transform.**
+
+- Alice applies her own insert → `{a, X, b, c}`. Bob's element `(idY,'Y')` arrives;
+  she adds it to the set → `{a, X, Y, b, c}`. Sort by id → `"aXYbc"`.
+- Bob applies his own insert → `{a, Y, b, c}`. Alice's element `(idX,'X')` arrives;
+  he adds it → `{a, X, Y, b, c}`. Sort by id → `"aXYbc"`.
+
+Both reach `"aXYbc"` — the *same* answer Jupiter computed — but notice what is gone.
+No server, no revision numbers, no pending list, no transform function. Each replica
+just **added an element to a set and sorted.** And because the result is a set
+ordered by stable ids:
+
+- **Order does not matter.** Whether Alice's element or Bob's arrives first, set
+  membership is identical.
+- **Duplicates do not matter.** Adding `(idX,'X')` twice is the same as adding it
+  once; a set already ignores repeats.
+
+That is the whole idea: **design the operation so that concurrent operations
+commute,** and "same set of updates" trivially implies "same state" — SEC by
+construction. No transform is needed because the stable id removed the moving target
+that made transforms necessary in the first place (Section 3).
+
+The tie-break did not disappear; it *moved*. In OT, a function decided order at
+merge time; in a CRDT, the order is frozen into each element's id the moment it is
+created. That single move — **identity instead of position** — is what makes the
+rest of CRDTs work. It is exactly the sub-problem from Section 6's punchline, now
+solved by putting the tie-break inside the identity rather than computing it in a
+transform.
+
+Now, two ways to package this idea. Telling them apart is one of the most testable
+things in the whole topic — and the same `"abc"` example shows both.
+
+**State-based — Convergent Replicated Data Type (CvRDT).** Replicas exchange their
+*entire state* and **merge**. For our example the state is the element set, and
+`merge` is **set union**: Alice ships `{a, X, b, c}`, Bob ships `{a, Y, b, c}`, and
+either side unions them into `{a, X, Y, b, c}` → `"aXYbc"`. For convergence, `merge`
+must form a **join-semilattice** — it must be:
 
 - **commutative:** `merge(a, b) == merge(b, a)`
 - **associative:** `merge(a, merge(b, c)) == merge(merge(a, b), c)`
 - **idempotent:** `merge(a, a) == a`
 
-and state must only ever move "up" the lattice (it evolves **monotonically**).
-Under those three laws it does not matter what order states arrive in, whether
-they arrive twice, or whether the network reorders or duplicates them. Merge is
-the **least upper bound** of the two states. This is why CvRDTs survive the
-flakiest possible transport — gossip, anti-entropy, "resend everything
-periodically": duplication and reordering are *free*, because merge is idempotent
-and commutative.
+Set union satisfies all three, and the state only ever grows (it evolves
+**monotonically** "up" the lattice). Under those laws it does not matter what order
+states arrive in, whether they arrive twice, or whether the network reorders or
+duplicates them. Merge is the **least upper bound** of the two states. This is why
+CvRDTs survive the flakiest possible transport — gossip, anti-entropy, "resend
+everything periodically": duplication and reordering are *free*, because merge is
+idempotent and commutative.
 
-**Operation-based — Commutative Replicated Data Type (CmRDT).** Replicas ship
-*operations* instead of whole state. For convergence, all **concurrent**
-operations must commute. In exchange for smaller messages, op-based CRDTs demand
-more from the network: operations must be delivered **reliably, exactly once, in
-causal order** (an operation's causal predecessors arrive before it). That
-delivery guarantee is exactly **causal broadcast** — which is where this note
-plugs into **F9 (Messaging and streams)**.
+**Operation-based — Commutative Replicated Data Type (CmRDT).** Instead of shipping
+the whole set, ship the *operation* — "add element `(idX,'X')`" — and let each
+replica apply it. Smaller messages, but the network now owes you more: operations
+must be delivered **reliably, exactly once, in causal order** (an operation's causal
+predecessors arrive before it). In our example, "delete the element `(idX,'X')`"
+must never arrive before the add that created it, or the replica has nothing to
+delete. That delivery guarantee is exactly **causal broadcast** — which is where
+this note plugs into **F9 (Messaging and streams)**.
 
 ![The CvRDT join-semilattice: merge is the least upper bound. Whatever order replica states arrive in, and however many times, merge climbs to the same top state — the algebraic reason state-based CRDTs converge.](assets/crdts-and-operational-transformation/04-semilattice.svg)
 
@@ -424,6 +509,11 @@ plugs into **F9 (Messaging and streams)**.
 > exactly-once, causal delivery. The two are provably equivalent in
 > expressiveness; you choose based on whether your bottleneck is bandwidth or
 > delivery guarantees.
+
+We took the laws on faith here using set union. The next section makes them
+concrete on the two simplest types — counters and sets — so you can see the
+semilattice in your hands, and Section 10 returns to the hard part this section
+waved at: actually minting those dense, always-squeezable character ids.
 
 ---
 
