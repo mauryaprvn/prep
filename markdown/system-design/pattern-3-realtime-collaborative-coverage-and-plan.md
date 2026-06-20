@@ -103,6 +103,22 @@ staff signals** ([rubric.md](rubric.md)) + a set of hand-authored **SVGs** under
 realtime foundation. Each "skin" (product) is shown as a *delta* on the shared
 core, not a from-scratch design.
 
+### Decision: one doc per *invariant*, not one per product
+
+Group by invariant (4 docs), **not** one HLD per product (8 docs). Rationale:
+
+| Force | One doc per invariant ✅ | One doc per product |
+| --- | --- | --- |
+| **Repo precedent** | Matches [read-heavy-feeds-hld.md](buckets/read-heavy-feeds-hld.md) (Twitter/FB/IG/LinkedIn in one note) and `video-streaming` (YouTube+Netflix) | Fights the invariant-keyed DAG |
+| **Recall** | Each product becomes a memorable *delta* ("Discord = base + lazy presence + voice plane") | Re-derives the shared core 3×; loses the unifying lesson |
+| **Drift** | Shared core written once | 3 copies that drift |
+| **Interview realism** | Trains "name the invariant, then the product-specific delta" | Encourages product memorization — the trap [prompt-index.md](prompt-index.md) warns against |
+
+**Exception watch:** B10 holds Google Docs (text/OT) and Miro (spatial CRDT) —
+genuinely different data models. Keep them in one note to preserve the
+*convergence* throughline; split **only** if that single note grows past the
+other buckets while writing. Everything else is unambiguously one doc.
+
 ---
 
 ## 5. Per-note build spec
