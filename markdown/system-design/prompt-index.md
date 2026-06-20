@@ -23,7 +23,7 @@ This page aggregates every bucket's **Canonical Prompts** (Beat 12 in [adr.md](a
 | Invariant (bucket) | If the prompt is… | Why it is this invariant | Status |
 | --- | --- | --- | --- |
 | **[B1] Read-heavy feeds** | Twitter, Twitter timeline, Instagram, Facebook newsfeed, Reddit, Gmail | Fan-out on write vs. fan-in on read; the timeline is a derived view over a firehose | ✅ [HLD](buckets/read-heavy-feeds-hld.md) |
-| **[B2] Realtime messaging / presence** | WhatsApp, Discord, Facebook Messenger, Twitch chat | Ordered low-latency delivery to live connections; presence and room fan-out | 🟡 defined |
+| **[B2] Realtime messaging / presence** | WhatsApp, Discord, Facebook Messenger, Twitch chat | Ordered low-latency delivery to live connections; presence and room fan-out | ✅ [HLD](buckets/realtime-messaging-hld.md) |
 | **[B3] Geo-spatial / proximity** | Uber, Lyft, Yelp, Nearby Friends | "What is near here, right now" over moving points; cell index then exact geometry | ✅ [HLD](buckets/ride-matching-hld.md) |
 | **[B4] Media storage / streaming** | YouTube, Netflix | Bytes dominate compute; transcode pipeline, adaptive bitrate, CDN tiering | ✅ [HLD](buckets/video-streaming-platform-hld.md) |
 | **[B5] Search / autocomplete** | Twitter search, Google Search, typeahead, autocomplete | Inverted index / trie with near-real-time indexing under a tight latency budget | 🟡 defined |
