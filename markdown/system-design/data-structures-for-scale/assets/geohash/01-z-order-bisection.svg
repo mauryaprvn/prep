@@ -1,82 +1,142 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" width="720" height="400" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
-  <rect width="720" height="400" fill="#fafcfe" rx="10"/>
-  <title>Recursive bisection and Z-order (Morton) curve</title>
-  <text x="360" y="26" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Recursive bisection: each bit halves a range, bits interleaved lng/lat</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 540" width="760" height="540" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <defs>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#dc2626"/>
+    </marker>
+    <marker id="ahp" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" refX="4" refY="3.5" orient="auto">
+      <path d="M0,0 L7,3.5 L0,7 Z" fill="#db2777"/>
+    </marker>
+  </defs>
 
-  <!-- Level 0: whole world -->
-  <text x="60" y="58" font-size="11.5" fill="#475569" font-weight="700">Level 0 — whole world</text>
-  <rect x="60" y="64" width="260" height="80" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8" rx="4"/>
-  <text x="190" y="108" font-size="11" fill="#1e3a8a" text-anchor="middle">lng [-180, 180]  lat [-90, 90]</text>
-  <text x="190" y="125" font-size="10.5" fill="#3b82f6" text-anchor="middle">0 bits — 1 cell</text>
+  <rect width="760" height="540" fill="#fafcfe" rx="10"/>
+  <text x="380" y="26" font-size="14.5" fill="#1f2937" text-anchor="middle" font-weight="700">The Z-order (Morton) curve: four quadrants → one number</text>
+  <text x="380" y="44" font-size="11" fill="#64748b" text-anchor="middle">Recursive bisection labels each cell; sorting the labels connects them into a locality-preserving curve.</text>
 
-  <!-- arrow down -->
-  <line x1="190" y1="144" x2="190" y2="164" stroke="#94a3b8" stroke-width="1.5"/>
-  <polygon points="190,170 186,160 194,160" fill="#94a3b8"/>
-  <text x="210" y="158" font-size="10" fill="#64748b">bit 0 → lng</text>
+  <!-- ============ PANEL 1: bisection → codes ============ -->
+  <text x="180" y="68" font-size="11.5" fill="#475569" text-anchor="middle" font-weight="700">1 — Bisect: each quadrant gets a 2-bit code</text>
+  <text x="180" y="83" font-size="10" fill="#64748b" text-anchor="middle">code = ⟨lng bit⟩⟨lat bit⟩  ·  lng: W=0 E=1  ·  lat: S=0 N=1</text>
 
-  <!-- Level 1: split on longitude -->
-  <text x="60" y="185" font-size="11.5" fill="#475569" font-weight="700">Level 1 — first bit bisects longitude</text>
-  <rect x="60" y="191" width="120" height="60" fill="#dbeafe" stroke="#0284c7" stroke-width="1.8" rx="4"/>
-  <text x="120" y="218" font-size="10.5" fill="#075985" text-anchor="middle">bit=0</text>
-  <text x="120" y="233" font-size="10" fill="#075985" text-anchor="middle">lng [-180, 0)</text>
-  <rect x="200" y="191" width="120" height="60" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.8" rx="4"/>
-  <text x="260" y="218" font-size="10.5" fill="#075985" text-anchor="middle">bit=1</text>
-  <text x="260" y="233" font-size="10" fill="#075985" text-anchor="middle">lng [0, 180]</text>
+  <!-- north/south hint -->
+  <text x="58" y="100" font-size="10" fill="#94a3b8" text-anchor="middle" font-weight="700">N ↑</text>
+  <text x="58" y="266" font-size="10" fill="#94a3b8" text-anchor="middle" font-weight="700">S ↓</text>
 
-  <!-- arrow down -->
-  <line x1="260" y1="251" x2="260" y2="270" stroke="#94a3b8" stroke-width="1.5"/>
-  <polygon points="260,276 256,266 264,266" fill="#94a3b8"/>
-  <text x="282" y="265" font-size="10" fill="#64748b">bit 1 → lat</text>
+  <!-- quadrants (north up): TL=NW=01, TR=NE=11, BL=SW=00, BR=SE=10 -->
+  <rect x="70"  y="92"  width="110" height="90" fill="#dbeafe" stroke="#64748b" stroke-width="1.4"/>
+  <rect x="180" y="92"  width="110" height="90" fill="#93c5fd" stroke="#64748b" stroke-width="1.4"/>
+  <rect x="70"  y="182" width="110" height="90" fill="#eff6ff" stroke="#64748b" stroke-width="1.4"/>
+  <rect x="180" y="182" width="110" height="90" fill="#bfdbfe" stroke="#64748b" stroke-width="1.4"/>
 
-  <!-- Level 2: split on latitude (right half only shown) -->
-  <text x="60" y="291" font-size="11.5" fill="#475569" font-weight="700">Level 2 — second bit bisects latitude (within lng [0,180])</text>
-  <rect x="140" y="296" width="115" height="58" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" rx="4"/>
-  <text x="197" y="321" font-size="10.5" fill="#78350f" text-anchor="middle">bits 10</text>
-  <text x="197" y="337" font-size="10" fill="#78350f" text-anchor="middle">lat [-90, 0)</text>
-  <rect x="265" y="296" width="115" height="58" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" rx="4"/>
-  <text x="322" y="321" font-size="10.5" fill="#78350f" text-anchor="middle">bits 11</text>
-  <text x="322" y="337" font-size="10" fill="#78350f" text-anchor="middle">lat [0, 90]</text>
+  <text x="125" y="132" font-size="17" fill="#1e3a8a" text-anchor="middle" font-weight="700">01</text>
+  <text x="125" y="150" font-size="9.5" fill="#475569" text-anchor="middle">NW · W,N</text>
+  <text x="235" y="132" font-size="17" fill="#1e3a8a" text-anchor="middle" font-weight="700">11</text>
+  <text x="235" y="150" font-size="9.5" fill="#475569" text-anchor="middle">NE · E,N</text>
+  <text x="125" y="222" font-size="17" fill="#1e3a8a" text-anchor="middle" font-weight="700">00</text>
+  <text x="125" y="240" font-size="9.5" fill="#475569" text-anchor="middle">SW · W,S</text>
+  <text x="235" y="222" font-size="17" fill="#1e3a8a" text-anchor="middle" font-weight="700">10</text>
+  <text x="235" y="240" font-size="9.5" fill="#475569" text-anchor="middle">SE · E,S</text>
 
-  <!-- Z-order curve panel on the right -->
-  <text x="430" y="58" font-size="11.5" fill="#475569" font-weight="700">Z-order (Morton) curve — 4 cells after 2 bits</text>
+  <!-- split-line label -->
+  <text x="180" y="289" font-size="9.5" fill="#0369a1" text-anchor="middle">vertical split = 1st bit (lng) · horizontal split = 2nd bit (lat)</text>
 
-  <!-- 2x2 grid showing Z-order -->
-  <rect x="430" y="66" width="110" height="80" fill="#dbeafe" stroke="#0284c7" stroke-width="1.5" rx="3"/>
-  <text x="485" y="98" font-size="12" fill="#1e3a8a" text-anchor="middle" font-weight="700">00</text>
-  <text x="485" y="115" font-size="9.5" fill="#075985" text-anchor="middle">W hemisphere</text>
-  <text x="485" y="127" font-size="9.5" fill="#075985" text-anchor="middle">south</text>
+  <!-- ============ PANEL 2: sort the codes → the curve ============ -->
+  <text x="580" y="68" font-size="11.5" fill="#475569" text-anchor="middle" font-weight="700">2 — Sort 00→01→10→11 and connect = the curve</text>
+  <text x="580" y="83" font-size="10" fill="#64748b" text-anchor="middle">this is exactly the order a sorted store emits the keys</text>
 
-  <rect x="550" y="66" width="110" height="80" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5" rx="3"/>
-  <text x="605" y="98" font-size="12" fill="#1e3a8a" text-anchor="middle" font-weight="700">10</text>
-  <text x="605" y="115" font-size="9.5" fill="#075985" text-anchor="middle">E hemisphere</text>
-  <text x="605" y="127" font-size="9.5" fill="#075985" text-anchor="middle">south</text>
+  <rect x="470" y="92"  width="110" height="90" fill="#dbeafe" stroke="#cbd5e1" stroke-width="1.2"/>
+  <rect x="580" y="92"  width="110" height="90" fill="#93c5fd" stroke="#cbd5e1" stroke-width="1.2"/>
+  <rect x="470" y="182" width="110" height="90" fill="#eff6ff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <rect x="580" y="182" width="110" height="90" fill="#bfdbfe" stroke="#cbd5e1" stroke-width="1.2"/>
 
-  <rect x="430" y="156" width="110" height="80" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" rx="3"/>
-  <text x="485" y="188" font-size="12" fill="#78350f" text-anchor="middle" font-weight="700">01</text>
-  <text x="485" y="205" font-size="9.5" fill="#78350f" text-anchor="middle">W hemisphere</text>
-  <text x="485" y="217" font-size="9.5" fill="#78350f" text-anchor="middle">north</text>
+  <!-- traversal path: SW(00) -> NW(01) -> SE(10) -> NE(11)  : up, diagonal, up = N -->
+  <line x1="525" y1="198" x2="525" y2="142" stroke="#dc2626" stroke-width="2.6" marker-end="url(#ah)"/>
+  <line x1="538.2" y1="135.8" x2="621.8" y2="204.2" stroke="#dc2626" stroke-width="2.6" marker-end="url(#ah)"/>
+  <line x1="635" y1="198" x2="635" y2="142" stroke="#dc2626" stroke-width="2.6" marker-end="url(#ah)"/>
 
-  <rect x="550" y="156" width="110" height="80" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" rx="3"/>
-  <text x="605" y="188" font-size="12" fill="#78350f" text-anchor="middle" font-weight="700">11</text>
-  <text x="605" y="205" font-size="9.5" fill="#78350f" text-anchor="middle">E hemisphere</text>
-  <text x="605" y="217" font-size="9.5" fill="#78350f" text-anchor="middle">north</text>
+  <!-- order nodes -->
+  <circle cx="525" cy="215" r="16" fill="#1e40af"/>
+  <circle cx="525" cy="125" r="16" fill="#1e40af"/>
+  <circle cx="635" cy="215" r="16" fill="#1e40af"/>
+  <circle cx="635" cy="125" r="16" fill="#1e40af"/>
+  <text x="525" y="220" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">1</text>
+  <text x="525" y="130" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">2</text>
+  <text x="635" y="220" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">3</text>
+  <text x="635" y="130" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">4</text>
+  <text x="525" y="248" font-size="10" fill="#475569" text-anchor="middle" font-weight="700">00</text>
+  <text x="497" y="105" font-size="10" fill="#475569" text-anchor="middle" font-weight="700">01</text>
+  <text x="663" y="105" font-size="10" fill="#475569" text-anchor="middle" font-weight="700">11</text>
+  <text x="635" y="248" font-size="10" fill="#475569" text-anchor="middle" font-weight="700">10</text>
 
-  <!-- Z-curve path -->
-  <polyline points="485,106 485,150 550,150 605,106" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3"/>
-  <polyline points="485,196 485,240 550,240 605,196" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3"/>
-  <line x1="485" y1="150" x2="485" y2="156" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3"/>
-  <line x1="605" y1="106" x2="605" y2="156" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3"/>
+  <text x="580" y="289" font-size="9.5" fill="#b91c1c" text-anchor="middle" font-weight="700">↑ then ↘ then ↑  =  a reflected Z (an “N”) — see note</text>
 
-  <!-- bit pattern label -->
-  <text x="430" y="258" font-size="10.5" fill="#64748b">Bit layout: lng bit, lat bit, lng bit, lat bit …</text>
-  <text x="430" y="272" font-size="10.5" fill="#64748b">Reading top-to-bottom in a sorted store follows the Z.</text>
+  <!-- ============ PANEL 3: recurse to 4x4 (self-similar / space-filling) ============ -->
+  <text x="370" y="314" font-size="11.5" fill="#475569" text-anchor="middle" font-weight="700">3 — Recurse: the same shape nests inside each quadrant</text>
 
-  <!-- bottom caption -->
-  <text x="360" y="310" font-size="11" fill="#64748b" text-anchor="middle">After 5 pairs of bits (10 bits per character) → 1 base32 char. Shared prefix = shared region.</text>
+  <!-- 16 cells, tinted by 2x2 block -->
+  <!-- SW block (#eff6ff): x{0,1} y{0,1} -->
+  <rect x="270" y="448" width="50" height="42" fill="#eff6ff" stroke="#e2e8f0"/>
+  <rect x="270" y="406" width="50" height="42" fill="#eff6ff" stroke="#e2e8f0"/>
+  <rect x="320" y="448" width="50" height="42" fill="#eff6ff" stroke="#e2e8f0"/>
+  <rect x="320" y="406" width="50" height="42" fill="#eff6ff" stroke="#e2e8f0"/>
+  <!-- NW block (#dbeafe): x{0,1} y{2,3} -->
+  <rect x="270" y="364" width="50" height="42" fill="#dbeafe" stroke="#e2e8f0"/>
+  <rect x="270" y="322" width="50" height="42" fill="#dbeafe" stroke="#e2e8f0"/>
+  <rect x="320" y="364" width="50" height="42" fill="#dbeafe" stroke="#e2e8f0"/>
+  <rect x="320" y="322" width="50" height="42" fill="#dbeafe" stroke="#e2e8f0"/>
+  <!-- SE block (#bfdbfe): x{2,3} y{0,1} -->
+  <rect x="370" y="448" width="50" height="42" fill="#bfdbfe" stroke="#e2e8f0"/>
+  <rect x="370" y="406" width="50" height="42" fill="#bfdbfe" stroke="#e2e8f0"/>
+  <rect x="420" y="448" width="50" height="42" fill="#bfdbfe" stroke="#e2e8f0"/>
+  <rect x="420" y="406" width="50" height="42" fill="#bfdbfe" stroke="#e2e8f0"/>
+  <!-- NE block (#93c5fd): x{2,3} y{2,3} -->
+  <rect x="370" y="364" width="50" height="42" fill="#93c5fd" stroke="#e2e8f0"/>
+  <rect x="370" y="322" width="50" height="42" fill="#93c5fd" stroke="#e2e8f0"/>
+  <rect x="420" y="364" width="50" height="42" fill="#93c5fd" stroke="#e2e8f0"/>
+  <rect x="420" y="322" width="50" height="42" fill="#93c5fd" stroke="#e2e8f0"/>
 
-  <!-- precision ladder reminder at bottom -->
-  <rect x="60" y="328" width="600" height="58" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.3" rx="6"/>
-  <text x="360" y="347" font-size="11" fill="#14532d" text-anchor="middle" font-weight="700">Each character = 5 bits → halves both lat and lng range 2–3 times</text>
-  <text x="360" y="363" font-size="10.5" fill="#14532d" text-anchor="middle">1 char ≈ ±2500 km  ·  4 chars ≈ ±20 km  ·  6 chars ≈ ±610 m  ·  9 chars ≈ ±2.4 m</text>
-  <text x="360" y="378" font-size="10.5" fill="#14532d" text-anchor="middle">Longer geohash = smaller cell = more precise location.</text>
+  <!-- block outlines to show the nesting -->
+  <rect x="270" y="406" width="100" height="84" fill="none" stroke="#475569" stroke-width="1.6"/>
+  <rect x="270" y="322" width="100" height="84" fill="none" stroke="#475569" stroke-width="1.6"/>
+  <rect x="370" y="406" width="100" height="84" fill="none" stroke="#475569" stroke-width="1.6"/>
+  <rect x="370" y="322" width="100" height="84" fill="none" stroke="#475569" stroke-width="1.6"/>
+
+  <!-- continuous Morton path through all 16 centers (order 0..15) -->
+  <polyline points="295,469 295,427 345,469 345,427 295,385 295,343 345,385 345,343 395,469 395,427 445,469 445,427 395,385 395,343 445,385 445,343"
+            fill="none" stroke="#db2777" stroke-width="2" opacity="0.9" marker-mid="url(#ahp)"/>
+
+  <!-- visit-order numbers (white halo for readability) -->
+  <g font-size="9.5" fill="#0f172a" text-anchor="middle" font-weight="700" style="paint-order:stroke" stroke="#fff" stroke-width="2.6" stroke-linejoin="round">
+    <text x="295" y="473">0</text>
+    <text x="295" y="431">1</text>
+    <text x="345" y="473">2</text>
+    <text x="345" y="431">3</text>
+    <text x="295" y="389">4</text>
+    <text x="295" y="347">5</text>
+    <text x="345" y="389">6</text>
+    <text x="345" y="347">7</text>
+    <text x="395" y="473">8</text>
+    <text x="395" y="431">9</text>
+    <text x="445" y="473">10</text>
+    <text x="445" y="431">11</text>
+    <text x="395" y="389">12</text>
+    <text x="395" y="347">13</text>
+    <text x="445" y="389">14</text>
+    <text x="445" y="347">15</text>
+  </g>
+
+  <text x="370" y="508" font-size="9.5" fill="#64748b" text-anchor="middle">Each bold block is one cell from panel 2, now bisected again — the “N” repeats at every scale.</text>
+
+  <!-- ============ legend ============ -->
+  <rect x="500" y="322" width="244" height="168" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2" rx="8"/>
+  <text x="512" y="342" font-size="11" fill="#0f172a" font-weight="700">Reading the curve</text>
+  <g font-size="10" fill="#334155">
+    <text x="512" y="361">● Numbers 0→15 are the sort order of the</text>
+    <text x="524" y="374">interleaved bits — the 1-D key.</text>
+    <text x="512" y="392">● Consecutive numbers stay in the same</text>
+    <text x="524" y="405">block ⇒ near in key = near in space.</text>
+    <text x="512" y="423">● The long jumps (e.g. 7→8) are Z-order’s</text>
+    <text x="524" y="436">flaw; Hilbert (S2) avoids them.</text>
+    <text x="512" y="454" fill="#b91c1c" font-weight="700">● lng is the high bit ⇒ vertical-first</text>
+    <text x="524" y="467" fill="#b91c1c" font-weight="700">sweep ⇒ a reflected Z (an “N”).</text>
+    <text x="524" y="482" fill="#64748b">“Z-order” = the family name, not the letter.</text>
+  </g>
 </svg>

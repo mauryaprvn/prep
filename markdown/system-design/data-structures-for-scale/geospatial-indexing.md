@@ -84,7 +84,7 @@ The answer is a **space-filling curve**: a single line that visits every cell of
 
 The fix is a curve that **recursively visits one quadrant fully before moving on**, so spatial neighbors usually stay close in the 1-D order. Geohash uses the **Z-order (Morton) curve**; S2 uses the smoother **Hilbert curve**.
 
-![Recursive bisection of the world into quadrants, with bits interleaved from longitude and latitude to form a Z-order curve](assets/geohash/01-z-order-bisection.svg)
+![Three panels: bisecting the world into four quadrants labeled with 2-bit codes; sorting those codes and connecting them with numbered arrows to trace the Z-order curve (a reflected-Z N shape); and the same shape nesting recursively into a 4x4 grid](assets/geohash/01-z-order-bisection.svg)
 
 ### The recursion, unrolled
 
@@ -112,6 +112,8 @@ Bit 4 (longitude):  same.
 Every bit halves one axis. After `n` bits, the surviving rectangle is `360 / 2^⌈n/2⌉` degrees wide and `180 / 2^⌊n/2⌋` degrees tall — that rectangle **is** the cell. At 30 bits (6 base32 characters), the cell is roughly 1 km × 1 km.
 
 **Why longitude is bit 0 — the interleaving convention.** Geohash always alternates `lng, lat, lng, lat, …` starting with longitude. **Even-position bits (0, 2, 4, …) encode longitude; odd-position bits (1, 3, 5, …) encode latitude.** There is no deep geometric reason the standard couldn't be lat-first — locality is preserved equally well either way. What matters is that every encoder agrees, because swapping the order produces a completely different, incompatible hash for the same point. The Go code in §13 hardcodes this as `evenBitIsLng = true` at the top of the loop.
+
+That choice also fixes the curve's **shape** — and it's worth being precise here, because the picture is named after a letter it doesn't quite draw. With four quadrants, a sorted store emits the 2-bit prefixes in the order `00 → 01 → 10 → 11`, i.e. **SW → NW → SE → NE**. On a north-up map that path goes *up the west column, diagonally across, then up the east column* — it traces an **N, a reflected Z**, not a literal Z. The reason is that **latitude is the low-order bit**, so each step moves vertically first; you'd only get a textbook "Z" if the *horizontal* axis were the low bit. "Z-order" is the family name (Morton order); the locality property — consecutive keys are spatial neighbors — is identical whichever letter it happens to draw. The diagram below traces this explicitly: panel 2 shows the four-quadrant N with numbered steps, and panel 3 shows the same N nesting inside every quadrant as you recurse.
 
 ### Concrete trace: San Francisco through 5 bits
 
