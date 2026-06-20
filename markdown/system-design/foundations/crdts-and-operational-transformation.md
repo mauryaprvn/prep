@@ -519,13 +519,21 @@ waved at: actually minting those dense, always-squeezable character ids.
 
 ## 8. State-based CRDTs, concretely
 
-Make the algebra real with the canonical types. Internalize the counter and the
-sets — everything richer is a composition of these moves.
+Section 7's merge was set union — add `(idX,'X')` to the element set, merge by
+unioning two sets, done. Any operation that only *grows* a set fits this shape
+perfectly. The moment you want something that *accumulates* — a **counter** —
+set union breaks down, and you need to see why before you can see the fix.
 
-**G-Counter (grow-only counter).** A counter that only increments, replicated
-across `N` replicas. The trick: do not store a single integer (you could never
-merge two integers without losing increments). Store a **vector**, one slot per
-replica:
+Alice increments once from `0`; her counter is `1`. Bob increments once; his
+counter is also `1`. You merge by... what? `max(1, 1) = 1` (wrong, you lost an
+increment), or `sum(1, 1) = 2` (right here, but if both were gossiping the same
+replica's state you just doubled it). The root issue: **a single integer does
+not record who contributed each increment**, so you cannot tell two separate
+increments from the same one seen twice.
+
+**G-Counter (grow-only counter).** Stop sharing one number; start sharing
+*attribution*. Store a vector, one slot per replica. Replica `i` is the *only*
+writer of its own slot:
 
 ```
 state:  P = [p_0, p_1, ..., p_{N-1}]   # p_i = increments made by replica i
@@ -534,11 +542,11 @@ inc()   on replica i:  P[i] += 1
 merge(P, Q):  for each i: R[i] = max(P[i], Q[i])   # elementwise max
 ```
 
-Elementwise `max` is commutative, associative, and idempotent — a clean
-semilattice. Replica `i` is the *only* writer of slot `i`, so no one ever
-overwrites anyone else's count; merge just takes the furthest-along value each
-replica has seen for every slot. Two replicas that each incremented twice merge
-to a total of four, no matter the order, even if the same state arrives ten times.
+Alice increments → `P = [1, 0]`. Bob increments → `Q = [0, 1]`. Merge →
+`[max(1,0), max(0,1)] = [1, 1]`, value = 2. Receive the same gossip ten times?
+`max(1,1) = 1` per slot — idempotent, still 2. Because each replica owns one
+slot and no one overwrites anyone else's count, elementwise `max` is
+commutative, associative, and idempotent — a clean semilattice by construction.
 
 ![G-Counter merge: each replica owns one slot of the vector; merge takes the elementwise maximum, so concurrent increments on different replicas both survive and the totals converge.](assets/crdts-and-operational-transformation/05-gcounter.svg)
 
@@ -593,6 +601,14 @@ But look at what correctness now requires:
   delete arrives before the add, the replica has nothing to delete. So operations
   must arrive after their causal predecessors.
 
+Concrete failure without causal order: Alice inserts `(idX,'X')` into the
+sequence CRDT from Section 7 (op A1, timestamped first). She then deletes it
+(op A2, referencing `idX`). Bob's network layer delivers A2 first. Bob has no
+`(idX,'X')` in his element set, so the delete is silently a no-op. Then A1
+arrives — Bob now has `(idX,'X')` permanently inserted, undeleted. Alice has
+deleted it. Two replicas, different documents. Causal ordering (A1 must arrive
+before A2 at every replica) is the only thing that prevents this.
+
 Both requirements are exactly the contract of **reliable causal broadcast**, the
 messaging primitive from F9. That seam is worth naming out loud: *an op-based CRDT
 is only as correct as the delivery layer beneath it. It assumes exactly-once
@@ -635,6 +651,33 @@ mint a new one that sorts strictly between them. Then:
 Because ids are unique and totally ordered, two replicas that have seen the same
 set of inserts and deletes sort to the same string. No transformation. SEC by
 construction.
+
+**What does "mint an id between two others" actually look like?** Step through
+the same `"abc"` example to make it concrete. Say the three elements already
+have integer position ids: `id(a) = 10`, `id(b) = 20`, `id(c) = 30` (picked at
+doc creation, arbitrary as long as they are ordered).
+
+Alice wants to insert `X` between `a` and `b`. She picks any integer strictly
+between 10 and 20 — say `15`. Her insert op is: add element `(15@Alice, 'X')`.
+Reading order: `10 < 15 < 20 < 30` → characters `a, X, b, c` → `"aXbc"`.
+
+Bob, concurrently, also inserts between `a` and `b` and also picks `15`.
+His insert op: `(15@Bob, 'Y')`. Same integer, different site id — but both
+replicas carry the compound key `(integer, site_id)` as the position id. Alice
+< Bob by site id, so `(15@Alice) < (15@Bob)`. Reading order: `a (10), X (15@Alice),
+Y (15@Bob), b (20), c (30)` → `"aXYbc"`. No server, no transform — same
+answer as Jupiter's same-position case in Section 6.
+
+Now the long-term problem. Keep inserting between `a` and `b`. Someone inserts
+at 12, then between 12 and 15, then between 13 and 14. Eventually there is no
+integer left between two neighbors: the gap is exhausted. Real systems solve this
+by making ids *variable-length* (Logoot/LSEQ use lists of integers, so you can
+always append another level: `[15, 7]` sits between `[15]` and `[16]`), or by
+abandoning global position entirely and recording only *which element you inserted
+after* (WOOT, RGA). The trade-off: variable-length ids stay unique and dense, but
+grow with the depth of insertions; neighbor-reference ids stay small, but require
+walking a linked structure to read order. Each of the algorithm families below
+picks a different point on that trade-off.
 
 ![Sequence CRDT: every character gets a unique, densely-ordered position identifier. Inserting between two characters mints a new id strictly between their ids, so concurrent inserts never shift existing positions and all replicas sort to the same string.](assets/crdts-and-operational-transformation/06-sequence-crdt.svg)
 
@@ -742,6 +785,52 @@ The machinery is the logical clocks from F7:
   comes back (a phone thrown in a drawer) **blocks compaction forever**. It is a
   real operational headache, and systems bound it with replica expiry / eviction
   policies.
+
+**Worked trace — watch the watermark.** Three replicas: Alice (A), Bob (B),
+Carol (C). A version vector `{A:n, B:m, C:k}` means "I have seen `n` ops from
+Alice, `m` from Bob, `k` from Carol."
+
+```
+Start: all VVs = {A:0, B:0, C:0}
+
+T1: Alice inserts (idX,'X').  op = (A, seq=1)
+    Alice's VV → {A:1, B:0, C:0}
+
+T2: Alice's op arrives at Bob and Carol.
+    Bob's VV   → {A:1, B:0, C:0}
+    Carol's VV → {A:1, B:0, C:0}
+
+T3: Alice tombstones (idX,'X').  op = (A, seq=2)
+    Alice's VV → {A:2, B:0, C:0}
+    (Bob and Carol have not received this yet.)
+
+Alice wants to GC the tombstone — can she?
+  Stability watermark = elementwise min of all VVs:
+    min({A:2,B:0,C:0}, {A:1,B:0,C:0}, {A:1,B:0,C:0})
+    = {A:1, B:0, C:0}
+
+  Ops up to A:1 are stable. The delete (A:2) is NOT yet stable —
+  Bob and Carol have not confirmed they have seen it. Alice must wait.
+
+T4: Alice's delete arrives at Bob and Carol.
+    Bob's VV   → {A:2, B:0, C:0}
+    Carol's VV → {A:2, B:0, C:0}
+
+  New watermark = min({A:2,...}, {A:2,...}, {A:2,...}) = {A:2, B:0, C:0}
+
+  Now the delete (A:2) is stable. Alice's tombstone is safe to GC.
+```
+
+Now imagine Carol's device goes offline after T2 and never syncs T3/T4:
+
+```
+  Carol's VV stays at {A:1, B:0, C:0}
+  Watermark for A = min(2, 2, 1) = 1   ← pinned at 1 forever.
+  The delete (A:2) is never stable. GC is blocked until Carol returns
+  or is evicted from the replica set.
+```
+
+This is the dark-replica problem in concrete numbers.
 
 > **In an interview**, when asked "how does a CRDT garbage-collect," don't say "it
 > deletes old data." Say: it can only reclaim state once an operation is *causally
