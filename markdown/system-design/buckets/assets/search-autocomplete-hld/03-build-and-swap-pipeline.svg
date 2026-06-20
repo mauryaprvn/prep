@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 410" font-family="monospace, sans-serif">
+  <rect width="880" height="410" fill="#f8fafc" rx="12"/>
+  <text x="440" y="30" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Build Offline, Serve From an Immutable Snapshot, Swap Atomically</text>
+  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">Reads never wait on a build. The suggestion index is rebuilt periodically and hot-swapped; serving is read-only against RAM.</text>
+
+  <!-- pipeline boxes -->
+  <rect x="30" y="100" width="140" height="70" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5" rx="8"/>
+  <text x="100" y="128" text-anchor="middle" fill="#5b21b6" font-size="10" font-weight="bold">Query logs</text>
+  <text x="100" y="148" text-anchor="middle" fill="#6d28d9" font-size="8.5">what people typed</text>
+  <text x="100" y="160" text-anchor="middle" fill="#6d28d9" font-size="8.5">+ clicked</text>
+
+  <rect x="200" y="100" width="150" height="70" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" rx="8"/>
+  <text x="275" y="124" text-anchor="middle" fill="#1d4ed8" font-size="10" font-weight="bold">Aggregate</text>
+  <text x="275" y="144" text-anchor="middle" fill="#1e3a8a" font-size="8.5">count + weight by</text>
+  <text x="275" y="156" text-anchor="middle" fill="#1e3a8a" font-size="8.5">recency, CTR, dedup</text>
+
+  <rect x="380" y="100" width="160" height="70" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5" rx="8"/>
+  <text x="460" y="124" text-anchor="middle" fill="#92400e" font-size="10" font-weight="bold">Build FST + top-K</text>
+  <text x="460" y="144" text-anchor="middle" fill="#854d0e" font-size="8.5">compile sorted terms,</text>
+  <text x="460" y="156" text-anchor="middle" fill="#854d0e" font-size="8.5">attach top-K per node</text>
+
+  <rect x="570" y="100" width="150" height="70" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" rx="8"/>
+  <text x="645" y="124" text-anchor="middle" fill="#15803d" font-size="10" font-weight="bold">Publish snapshot</text>
+  <text x="645" y="144" text-anchor="middle" fill="#166534" font-size="8.5">immutable, versioned</text>
+  <text x="645" y="156" text-anchor="middle" fill="#166534" font-size="8.5">artifact v42</text>
+
+  <!-- arrows -->
+  <line x1="170" y1="135" x2="198" y2="135" stroke="#64748b" stroke-width="1.5"/><polygon points="198,131 198,139 206,135" fill="#64748b"/>
+  <line x1="350" y1="135" x2="378" y2="135" stroke="#64748b" stroke-width="1.5"/><polygon points="378,131 378,139 386,135" fill="#64748b"/>
+  <line x1="540" y1="135" x2="568" y2="135" stroke="#64748b" stroke-width="1.5"/><polygon points="568,131 568,139 576,135" fill="#64748b"/>
+
+  <text x="375" y="90" text-anchor="middle" fill="#475569" font-size="9" font-style="italic">OFFLINE (minutes–hours), the data flywheel: more usage → better suggestions</text>
+  <line x1="30" y1="190" x2="720" y2="190" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="6 4"/>
+
+  <!-- serving -->
+  <rect x="570" y="230" width="150" height="70" fill="#f0fdf4" stroke="#16a34a" stroke-width="2" rx="8"/>
+  <text x="645" y="254" text-anchor="middle" fill="#15803d" font-size="10" font-weight="bold">Serving nodes</text>
+  <text x="645" y="274" text-anchor="middle" fill="#166534" font-size="8.5">mmap snapshot in RAM</text>
+  <text x="645" y="286" text-anchor="middle" fill="#166534" font-size="8.5">read-only, replicated</text>
+  <line x1="645" y1="170" x2="645" y2="228" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4 3"/><polygon points="641,228 649,228 645,236" fill="#16a34a"/>
+  <text x="700" y="206" fill="#15803d" font-size="8.5">atomic swap v41→v42</text>
+
+  <rect x="380" y="240" width="150" height="50" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" rx="8"/>
+  <text x="455" y="262" text-anchor="middle" fill="#1d4ed8" font-size="10" font-weight="bold">Edge cache</text>
+  <text x="455" y="280" text-anchor="middle" fill="#1e3a8a" font-size="8.5">hot prefixes</text>
+
+  <rect x="200" y="240" width="150" height="50" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5" rx="8"/>
+  <text x="275" y="262" text-anchor="middle" fill="#5b21b6" font-size="10" font-weight="bold">User keystroke</text>
+  <text x="275" y="280" text-anchor="middle" fill="#6d28d9" font-size="8.5">prefix query</text>
+
+  <line x1="350" y1="265" x2="378" y2="265" stroke="#64748b" stroke-width="1.5"/><polygon points="378,261 378,269 386,265" fill="#64748b"/>
+  <line x1="530" y1="265" x2="568" y2="265" stroke="#64748b" stroke-width="1.5"/><polygon points="568,261 568,269 576,265" fill="#64748b"/>
+  <text x="375" y="230" text-anchor="middle" fill="#475569" font-size="9" font-style="italic">ONLINE (read path, &lt;100 ms) — and feeds tomorrow's logs (the loop closes)</text>
+
+  <!-- sharding note -->
+  <rect x="30" y="320" width="690" height="70" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5" rx="8"/>
+  <text x="375" y="342" text-anchor="middle" fill="#92400e" font-size="10" font-weight="bold">Scaling the index: replicate, don't shard (usually)</text>
+  <text x="375" y="362" text-anchor="middle" fill="#854d0e" font-size="9">A few million terms as an FST ≈ low GBs — small enough to REPLICATE the whole index on every serving node (no scatter-gather).</text>
+  <text x="375" y="378" text-anchor="middle" fill="#854d0e" font-size="9">Shard by prefix-range only if a vertical (e.g. all of Maps) outgrows one node. Atomic swap keeps a half-built index from ever serving.</text>
+</svg>

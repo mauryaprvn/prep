@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 470" font-family="monospace, sans-serif">
+  <rect width="880" height="470" fill="#f8fafc" rx="12"/>
+  <text x="440" y="30" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Collaborative Editing — Baseline Architecture</text>
+  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">The document is the unit of ownership: every editor of doc X routes to ONE coordinator that linearizes its edits</text>
+
+  <!-- clients -->
+  <rect x="24" y="120" width="120" height="200" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5" rx="8"/>
+  <text x="84" y="144" text-anchor="middle" fill="#5b21b6" font-size="11" font-weight="bold">Editors of</text>
+  <text x="84" y="160" text-anchor="middle" fill="#5b21b6" font-size="11" font-weight="bold">doc X</text>
+  <rect x="44" y="176" width="80" height="26" fill="#ddd6fe" stroke="#7c3aed" rx="4"/><text x="84" y="193" text-anchor="middle" fill="#5b21b6" font-size="9">Alice</text>
+  <rect x="44" y="208" width="80" height="26" fill="#ddd6fe" stroke="#7c3aed" rx="4"/><text x="84" y="225" text-anchor="middle" fill="#5b21b6" font-size="9">Bob</text>
+  <rect x="44" y="240" width="80" height="26" fill="#ddd6fe" stroke="#7c3aed" rx="4"/><text x="84" y="257" text-anchor="middle" fill="#5b21b6" font-size="9">Carol</text>
+  <text x="84" y="290" text-anchor="middle" fill="#6d28d9" font-size="8.5">optimistic local</text>
+  <text x="84" y="302" text-anchor="middle" fill="#6d28d9" font-size="8.5">edit + pending tail</text>
+
+  <!-- edge -->
+  <rect x="180" y="150" width="110" height="140" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" rx="8"/>
+  <text x="235" y="174" text-anchor="middle" fill="#1d4ed8" font-size="11" font-weight="bold">Edge /</text>
+  <text x="235" y="190" text-anchor="middle" fill="#1d4ed8" font-size="11" font-weight="bold">Session</text>
+  <text x="235" y="214" text-anchor="middle" fill="#1e3a8a" font-size="9">holds WS sockets</text>
+  <text x="235" y="230" text-anchor="middle" fill="#1e3a8a" font-size="9">auth + access</text>
+  <text x="235" y="246" text-anchor="middle" fill="#1e3a8a" font-size="9">control check</text>
+  <text x="235" y="268" text-anchor="middle" fill="#475569" font-size="8.5">routes by doc_id</text>
+
+  <!-- coordinator -->
+  <rect x="330" y="120" width="180" height="200" fill="#fefce8" stroke="#ca8a04" stroke-width="2" rx="8"/>
+  <text x="420" y="144" text-anchor="middle" fill="#92400e" font-size="11" font-weight="bold">Doc X Coordinator</text>
+  <text x="420" y="160" text-anchor="middle" fill="#92400e" font-size="9.5">(single-writer actor)</text>
+  <text x="420" y="184" text-anchor="middle" fill="#854d0e" font-size="9">linearize ops →</text>
+  <text x="420" y="198" text-anchor="middle" fill="#854d0e" font-size="9">assign revision #</text>
+  <text x="420" y="212" text-anchor="middle" fill="#854d0e" font-size="9">transform / merge</text>
+  <text x="420" y="226" text-anchor="middle" fill="#854d0e" font-size="9">broadcast to editors</text>
+  <rect x="350" y="240" width="140" height="34" fill="#fde68a" stroke="#ca8a04" rx="4"/>
+  <text x="420" y="261" text-anchor="middle" fill="#854d0e" font-size="8.5">held under a LEASE (one owner,</text>
+  <text x="420" y="271" text-anchor="middle" fill="#854d0e" font-size="8.5">fencing token) — see F16</text>
+  <text x="420" y="298" text-anchor="middle" fill="#b91c1c" font-size="8.5">the Jupiter "referee" as a placed actor</text>
+
+  <!-- oplog + snapshot -->
+  <rect x="552" y="120" width="150" height="90" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" rx="8"/>
+  <text x="627" y="144" text-anchor="middle" fill="#15803d" font-size="10" font-weight="bold">Op log (durable)</text>
+  <text x="627" y="166" text-anchor="middle" fill="#166534" font-size="8.5">append-only ordered</text>
+  <text x="627" y="180" text-anchor="middle" fill="#166534" font-size="8.5">ops; source of truth</text>
+  <text x="627" y="196" text-anchor="middle" fill="#166534" font-size="8.5">+ version history</text>
+
+  <rect x="552" y="222" width="150" height="80" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" rx="8"/>
+  <text x="627" y="246" text-anchor="middle" fill="#15803d" font-size="10" font-weight="bold">Snapshots</text>
+  <text x="627" y="266" text-anchor="middle" fill="#166534" font-size="8.5">periodic compacted</text>
+  <text x="627" y="280" text-anchor="middle" fill="#166534" font-size="8.5">state; load = snap</text>
+  <text x="627" y="294" text-anchor="middle" fill="#166534" font-size="8.5">+ replay tail</text>
+
+  <!-- object store -->
+  <rect x="744" y="160" width="120" height="100" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5" rx="8"/>
+  <text x="804" y="184" text-anchor="middle" fill="#9a3412" font-size="10" font-weight="bold">Object store</text>
+  <text x="804" y="206" text-anchor="middle" fill="#9a3412" font-size="8.5">images, embeds,</text>
+  <text x="804" y="220" text-anchor="middle" fill="#9a3412" font-size="8.5">Miro assets</text>
+  <text x="804" y="240" text-anchor="middle" fill="#9a3412" font-size="8.5">presigned upload</text>
+  <text x="804" y="254" text-anchor="middle" fill="#9a3412" font-size="8.5">(B4 / F-presigned)</text>
+
+  <!-- arrows -->
+  <line x1="144" y1="210" x2="178" y2="210" stroke="#64748b" stroke-width="1.5"/><polygon points="178,206 178,214 186,210" fill="#64748b"/>
+  <line x1="290" y1="210" x2="328" y2="210" stroke="#64748b" stroke-width="1.5"/><polygon points="328,206 328,214 336,210" fill="#64748b"/>
+  <line x1="510" y1="180" x2="550" y2="170" stroke="#16a34a" stroke-width="1.5"/><polygon points="544,165 552,168 545,174" fill="#16a34a"/>
+  <line x1="510" y1="250" x2="550" y2="258" stroke="#16a34a" stroke-width="1.5"/><polygon points="545,252 552,258 544,263" fill="#16a34a"/>
+  <line x1="510" y1="210" x2="742" y2="210" stroke="#ea580c" stroke-width="1.2" stroke-dasharray="4 3"/><polygon points="742,206 742,214 750,210" fill="#ea580c"/>
+
+  <text x="440" y="338" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="bold">Invariant: concurrent edits must CONVERGE with no human resolving conflicts — and stay low-latency (local echo).</text>
+  <text x="440" y="356" text-anchor="middle" fill="#475569" font-size="10">The convergence ENGINE (server-OT for Docs · LWW-per-property + fractional index for Miro) lives inside</text>
+  <text x="440" y="372" text-anchor="middle" fill="#475569" font-size="10">the coordinator. Presence/cursors ride a SEPARATE channel.</text>
+</svg>

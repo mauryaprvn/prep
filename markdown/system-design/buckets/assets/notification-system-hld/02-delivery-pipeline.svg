@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 440" font-family="monospace, sans-serif">
+  <rect width="880" height="440" fill="#f8fafc" rx="12"/>
+  <text x="440" y="30" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Delivery Pipeline — One Event, Many Stages, Per-Channel Adapters</text>
+  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">An event is filtered, deduped, rendered, then fanned to per-channel adapters that speak each provider's protocol.</text>
+
+  <!-- event -->
+  <rect x="30" y="90" width="120" height="56" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5" rx="8"/>
+  <text x="90" y="114" text-anchor="middle" fill="#5b21b6" font-size="10" font-weight="bold">Event</text>
+  <text x="90" y="132" text-anchor="middle" fill="#6d28d9" font-size="8">"Alice liked your post"</text>
+
+  <!-- ingest queue -->
+  <rect x="180" y="90" width="110" height="56" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" rx="8"/>
+  <text x="235" y="112" text-anchor="middle" fill="#1d4ed8" font-size="10" font-weight="bold">Ingest</text>
+  <text x="235" y="130" text-anchor="middle" fill="#1e3a8a" font-size="8">durable queue (F9)</text>
+
+  <!-- eligibility -->
+  <rect x="320" y="80" width="150" height="76" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5" rx="8"/>
+  <text x="395" y="102" text-anchor="middle" fill="#92400e" font-size="10" font-weight="bold">Preferences /</text>
+  <text x="395" y="116" text-anchor="middle" fill="#92400e" font-size="10" font-weight="bold">eligibility</text>
+  <text x="395" y="134" text-anchor="middle" fill="#854d0e" font-size="8">opt-ins, quiet hours,</text>
+  <text x="395" y="147" text-anchor="middle" fill="#854d0e" font-size="8">frequency caps</text>
+
+  <!-- dedup -->
+  <rect x="500" y="80" width="120" height="76" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5" rx="8"/>
+  <text x="560" y="102" text-anchor="middle" fill="#b91c1c" font-size="10" font-weight="bold">Dedup +</text>
+  <text x="560" y="116" text-anchor="middle" fill="#b91c1c" font-size="10" font-weight="bold">batch</text>
+  <text x="560" y="134" text-anchor="middle" fill="#7f1d1d" font-size="8">collapse duplicates;</text>
+  <text x="560" y="147" text-anchor="middle" fill="#7f1d1d" font-size="8">digest if eligible</text>
+
+  <!-- template -->
+  <rect x="650" y="80" width="200" height="76" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" rx="8"/>
+  <text x="750" y="102" text-anchor="middle" fill="#15803d" font-size="10" font-weight="bold">Template + localize</text>
+  <text x="750" y="120" text-anchor="middle" fill="#166534" font-size="8">render per channel + locale,</text>
+  <text x="750" y="133" text-anchor="middle" fill="#166534" font-size="8">pick channel(s) by preference</text>
+  <text x="750" y="146" text-anchor="middle" fill="#166534" font-size="8">+ priority</text>
+
+  <!-- arrows top row -->
+  <line x1="150" y1="118" x2="178" y2="118" stroke="#64748b" stroke-width="1.4"/><polygon points="178,114 178,122 186,118" fill="#64748b"/>
+  <line x1="290" y1="118" x2="318" y2="118" stroke="#64748b" stroke-width="1.4"/><polygon points="318,114 318,122 326,118" fill="#64748b"/>
+  <line x1="470" y1="118" x2="498" y2="118" stroke="#64748b" stroke-width="1.4"/><polygon points="498,114 498,122 506,118" fill="#64748b"/>
+  <line x1="620" y1="118" x2="648" y2="118" stroke="#64748b" stroke-width="1.4"/><polygon points="648,114 648,122 656,118" fill="#64748b"/>
+
+  <!-- fan to adapters -->
+  <line x1="750" y1="156" x2="750" y2="180" stroke="#64748b" stroke-width="1.4"/>
+  <line x1="160" y1="200" x2="820" y2="200" stroke="#94a3b8" stroke-width="1"/>
+  <polygon points="746,180 754,180 750,188" fill="#64748b"/>
+
+  <!-- adapters -->
+  <g font-size="9">
+    <rect x="60" y="220" width="170" height="80" fill="#fff7ed" stroke="#ea580c" rx="8"/>
+    <text x="145" y="242" text-anchor="middle" fill="#9a3412" font-weight="bold">Push adapter</text>
+    <text x="145" y="262" text-anchor="middle" fill="#9a3412" font-size="8">APNs / FCM</text>
+    <text x="145" y="278" text-anchor="middle" fill="#9a3412" font-size="8">token mgmt + feedback</text>
+
+    <rect x="250" y="220" width="170" height="80" fill="#fff7ed" stroke="#ea580c" rx="8"/>
+    <text x="335" y="242" text-anchor="middle" fill="#9a3412" font-weight="bold">Email adapter</text>
+    <text x="335" y="262" text-anchor="middle" fill="#9a3412" font-size="8">SMTP / provider</text>
+    <text x="335" y="278" text-anchor="middle" fill="#9a3412" font-size="8">bounce/complaint handling</text>
+
+    <rect x="440" y="220" width="170" height="80" fill="#fff7ed" stroke="#ea580c" rx="8"/>
+    <text x="525" y="242" text-anchor="middle" fill="#9a3412" font-weight="bold">SMS adapter</text>
+    <text x="525" y="262" text-anchor="middle" fill="#9a3412" font-size="8">carrier / aggregator</text>
+    <text x="525" y="278" text-anchor="middle" fill="#9a3412" font-size="8">cost + opt-out (STOP)</text>
+
+    <rect x="630" y="220" width="170" height="80" fill="#fff7ed" stroke="#ea580c" rx="8"/>
+    <text x="715" y="242" text-anchor="middle" fill="#9a3412" font-weight="bold">In-app adapter</text>
+    <text x="715" y="262" text-anchor="middle" fill="#9a3412" font-size="8">write to inbox feed (B1)</text>
+    <text x="715" y="278" text-anchor="middle" fill="#9a3412" font-size="8">+ realtime push (B2)</text>
+  </g>
+  <line x1="145" y1="200" x2="145" y2="218" stroke="#94a3b8"/><line x1="335" y1="200" x2="335" y2="218" stroke="#94a3b8"/>
+  <line x1="525" y1="200" x2="525" y2="218" stroke="#94a3b8"/><line x1="715" y1="200" x2="715" y2="218" stroke="#94a3b8"/>
+
+  <!-- receipts -->
+  <rect x="160" y="330" width="560" height="86" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" rx="8"/>
+  <text x="440" y="352" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="bold">Provider → delivery receipt → retry / DLQ (per adapter)</text>
+  <text x="440" y="374" text-anchor="middle" fill="#334155" font-size="9">each adapter owns its provider protocol, rate limits, retry policy, and receipt parsing — a failure on SMS doesn't stall push.</text>
+  <text x="440" y="392" text-anchor="middle" fill="#334155" font-size="9">delivery is at-least-once with an idempotency key (§retry); receipts feed observability (per-channel delivery rate, latency, cost).</text>
+  <text x="440" y="408" text-anchor="middle" fill="#b91c1c" font-size="8.5">the stages before the fan-out are shared; everything channel-specific is isolated behind the adapter boundary</text>
+</svg>

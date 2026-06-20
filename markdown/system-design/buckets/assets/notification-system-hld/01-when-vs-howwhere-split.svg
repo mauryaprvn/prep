@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 400" font-family="monospace, sans-serif">
+  <rect width="880" height="400" fill="#f8fafc" rx="12"/>
+  <text x="440" y="30" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Two Different Invariants Hide Behind "Notifications"</text>
+  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">Say which half you are designing. They share a queue but solve opposite problems.</text>
+
+  <!-- WHEN -->
+  <rect x="40" y="80" width="360" height="260" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" rx="10"/>
+  <text x="220" y="106" text-anchor="middle" fill="#1d4ed8" font-size="13" font-weight="bold">WHEN — Scheduler</text>
+  <text x="220" y="126" text-anchor="middle" fill="#1e3a8a" font-size="10">"fire job J at time T"</text>
+  <rect x="64" y="142" width="312" height="80" fill="#dbeafe" stroke="#3b82f6" rx="6"/>
+  <text x="220" y="164" text-anchor="middle" fill="#1e3a8a" font-size="9.5">timing wheels / bucketed timers</text>
+  <text x="220" y="182" text-anchor="middle" fill="#1e3a8a" font-size="9.5">no scan-per-tick; fire N jobs at T</text>
+  <text x="220" y="200" text-anchor="middle" fill="#1e3a8a" font-size="9.5">exactly-once trigger, durable</text>
+  <text x="220" y="246" text-anchor="middle" fill="#475569" font-size="9">reminders, cron, "notify me in 3 days",</text>
+  <text x="220" y="262" text-anchor="middle" fill="#475569" font-size="9">digest send times, retries-at</text>
+  <rect x="64" y="284" width="312" height="40" fill="#eff6ff" stroke="#3b82f6" stroke-dasharray="4 3" rx="6"/>
+  <text x="220" y="300" text-anchor="middle" fill="#1d4ed8" font-size="9" font-weight="bold">already covered:</text>
+  <text x="220" y="316" text-anchor="middle" fill="#1d4ed8" font-size="9">Workflow Engine / scheduler HLD (B14)</text>
+
+  <!-- HOW/WHERE -->
+  <rect x="480" y="80" width="360" height="260" fill="#f0fdf4" stroke="#16a34a" stroke-width="2" rx="10"/>
+  <text x="660" y="106" text-anchor="middle" fill="#15803d" font-size="13" font-weight="bold">HOW / WHERE — Delivery</text>
+  <text x="660" y="126" text-anchor="middle" fill="#166534" font-size="10">"get this to the user, across channels"</text>
+  <rect x="504" y="142" width="312" height="80" fill="#dcfce7" stroke="#16a34a" rx="6"/>
+  <text x="660" y="164" text-anchor="middle" fill="#166534" font-size="9.5">push · email · SMS · in-app</text>
+  <text x="660" y="182" text-anchor="middle" fill="#166534" font-size="9.5">each channel = different semantics,</text>
+  <text x="660" y="200" text-anchor="middle" fill="#166534" font-size="9.5">failure modes, rate limits</text>
+  <text x="660" y="246" text-anchor="middle" fill="#475569" font-size="9">preferences, dedup, templating,</text>
+  <text x="660" y="262" text-anchor="middle" fill="#475569" font-size="9">retries, receipts, provider failover</text>
+  <rect x="504" y="284" width="312" height="40" fill="#f0fdf4" stroke="#16a34a" stroke-dasharray="4 3" rx="6"/>
+  <text x="660" y="300" text-anchor="middle" fill="#15803d" font-size="9" font-weight="bold">THIS note:</text>
+  <text x="660" y="316" text-anchor="middle" fill="#15803d" font-size="9">Notification Delivery HLD</text>
+
+  <!-- bridge -->
+  <line x1="400" y1="200" x2="478" y2="200" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5 3"/><polygon points="478,196 478,204 486,200" fill="#64748b"/>
+  <text x="440" y="192" text-anchor="middle" fill="#475569" font-size="8">scheduler fires →</text>
+  <text x="440" y="218" text-anchor="middle" fill="#475569" font-size="8">delivery sends</text>
+
+  <text x="440" y="372" text-anchor="middle" fill="#b91c1c" font-size="10" font-weight="bold">The interview trap: conflating the two. The scheduler decides WHEN; the delivery system decides HOW and WHERE and handles the channel mess.</text>
+</svg>
