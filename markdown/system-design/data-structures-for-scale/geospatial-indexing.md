@@ -86,15 +86,187 @@ The fix is a curve that **recursively visits one quadrant fully before moving on
 
 ![Recursive bisection of the world into quadrants, with bits interleaved from longitude and latitude to form a Z-order curve](assets/geohash/01-z-order-bisection.svg)
 
-The mechanism is just **recursive bisection**. Ask one yes/no question per bit:
+### The recursion, unrolled
 
-- *Is the point in the east or west half of the world?* → 1 bit of longitude.
-- *North or south half?* → 1 bit of latitude.
-- Subdivide the chosen quadrant and repeat.
+The mechanism is **recursive bisection**. You carry two live intervals — `lngRange` for east/west and `latRange` for north/south — and halve one of them per bit, emitting a 0 or 1 each time:
 
-Interleave those bits — `lng, lat, lng, lat, …` — and you get one binary number. Read it as a path and it traces the Z-order curve; sort by it and spatial neighbors mostly land next to each other. **That interleaved number is the cell id.** Geohash, S2, and H3 are all variations on "assign each cell its position along a locality-preserving curve, then treat that position as a sortable key."
+```text
+Start:
+  lngRange = [-180, 180]
+  latRange = [ -90,  90]
 
-That single move — *2-D coordinates → one sortable integer that preserves locality* — is what makes the rest possible: range scans, prefix matching, sharding by key, all the machinery a normal database already has.
+Bit 0 (longitude):  mid = 0
+  Point east  (lng ≥ 0)? → emit 1, lngRange = [0, 180]
+  Point west  (lng < 0)? → emit 0, lngRange = [-180, 0]
+
+Bit 1 (latitude):   mid = 0
+  Point north (lat ≥ 0)? → emit 1, latRange = [0, 90]
+  Point south (lat < 0)? → emit 0, latRange = [-90, 0]
+
+Bit 2 (longitude):  mid = midpoint of surviving lngRange. Same rule. Narrow again.
+Bit 3 (latitude):   same.
+Bit 4 (longitude):  same.
+...
+```
+
+Every bit halves one axis. After `n` bits, the surviving rectangle is `360 / 2^⌈n/2⌉` degrees wide and `180 / 2^⌊n/2⌋` degrees tall — that rectangle **is** the cell. At 30 bits (6 base32 characters), the cell is roughly 1 km × 1 km.
+
+**Why longitude is bit 0 — the interleaving convention.** Geohash always alternates `lng, lat, lng, lat, …` starting with longitude. **Even-position bits (0, 2, 4, …) encode longitude; odd-position bits (1, 3, 5, …) encode latitude.** There is no deep geometric reason the standard couldn't be lat-first — locality is preserved equally well either way. What matters is that every encoder agrees, because swapping the order produces a completely different, incompatible hash for the same point. The Go code in §13 hardcodes this as `evenBitIsLng = true` at the top of the loop.
+
+### Concrete trace: San Francisco through 5 bits
+
+Let's walk **San Francisco** (lat 37.7749° N, lng −122.4194° W) through the first **5 bits** — exactly enough to emit one base32 character:
+
+| Bit | Axis | Range before | Mid | Point vs mid | Bit emitted | Range after |
+|-----|------|-------------|-----|-------------|-------------|-------------|
+| 0 | lng | [−180, 180] | 0 | −122.4 < 0 → west | **0** | [−180, 0] |
+| 1 | lat | [−90, 90] | 0 | 37.8 ≥ 0 → north | **1** | [0, 90] |
+| 2 | lng | [−180, 0] | −90 | −122.4 < −90 → west | **0** | [−180, −90] |
+| 3 | lat | [0, 90] | 45 | 37.8 < 45 → south | **0** | [0, 45] |
+| 4 | lng | [−180, −90] | −135 | −122.4 ≥ −135 → east | **1** | [−135, −90] |
+
+5-bit accumulator: `0 1 0 0 1` = **9** decimal → `base32[9]` = **`'9'`**.
+
+Carry the two surviving ranges (`latRange = [0, 45]`, `lngRange = [−135, −90]`) forward into the next group of 5 bits for the second character, and so on. After 6 characters San Francisco is `9q8yy6`.
+
+```text
+World: lng[-180,180] × lat[-90,90]
+│
+├─ bit 0 (lng): −122 < 0    → 0  →  lng shrinks to [-180,   0]
+│  │
+│  └─ bit 1 (lat): 37.8 ≥ 0 → 1  →  lat shrinks to [   0,  90]
+│     │
+│     └─ bit 2 (lng): −122 < −90 → 0  →  lng shrinks to [-180, -90]
+│        │
+│        └─ bit 3 (lat): 37.8 < 45 → 0  →  lat shrinks to [   0,  45]
+│           │
+│           └─ bit 4 (lng): −122 ≥ −135 → 1  →  lng shrinks to [-135, -90]
+│
+└─ 5-bit group "01001" → decimal 9 → base32 character '9'
+   Surviving cell: lat[0,45] × lng[-135,-90]  (the western US + Pacific swath)
+```
+
+That one character `'9'` identifies a 45° × 45° region. Only after 6 characters does the cell shrink to ~1 km — each additional character multiplies the precision by ~√32 per axis.
+
+### One encoding per coordinate — independent
+
+For a table of a million restaurants or live drivers, you run this recursion **independently for every `(lat, lng)`**. There is no shared state between encodings — each coordinate produces its own string through the same deterministic bit-dance:
+
+```text
+SF restaurant    (37.7749, -122.4194)  →  "9q8yy6"
+Driver 3 blocks  (37.7762, -122.4205)  →  "9q8yym"
+NYC restaurant   (40.7128,  -73.9856)  →  "dp3wjz"
+Oakland store    (37.8044, -122.2712)  →  "9q9jfr"
+```
+
+Store each result as a plain column, index it:
+
+```sql
+CREATE TABLE places (
+  id      BIGINT PRIMARY KEY,
+  lat     DOUBLE PRECISION,
+  lng     DOUBLE PRECISION,
+  geohash VARCHAR(12)       -- e.g. '9q8yy6'
+);
+CREATE INDEX idx_geohash ON places (geohash);
+```
+
+That `CREATE INDEX` line is where everything lands. A B-tree on a string column sorts rows **lexicographically (prefix-first)**. All strings beginning with `9q8yy` end up in the same contiguous segment of the B-tree's leaf pages — which is the whole payoff.
+
+### How the B-tree stores geohash strings
+
+A B-tree index is a balanced tree whose leaf pages hold sorted `(key, rowid)` pairs. For geohash strings the sort order is alphabetical, so the SF neighborhood ends up adjacent on disk:
+
+```text
+B-tree leaf pages (excerpt, sorted left to right):
+  …  9q8yye  9q8yyg  9q8yyh  9q8yyj  9q8yyk  9q8yym  9q8yyn  9q8yyp  9q8yys  …
+                                          ↑                               ↑
+                                    your location                  driver 2 m away
+                                     ('9q8yyk')                   ('9q8yys') ← different cell!
+```
+
+Because `9q8yy*` sorts before `9q8yz*` and after `9q8yx*`, all hashes with the prefix `9q8yy` are **physically contiguous** in those leaf pages. This is not coincidence — the space-filling curve was chosen precisely so that nearby points *usually* produce nearby strings.
+
+### Range scan: O(log N) seek, then O(K) sequential read
+
+To fetch every indexed point inside cell `9q8yy`, the database executes:
+
+```sql
+SELECT * FROM places
+WHERE geohash >= '9q8yy0'    -- first lexicographic string with this prefix
+  AND geohash <  '9q8yyz';   -- one past the last possible string
+-- equivalently: WHERE geohash LIKE '9q8yy%'
+```
+
+The B-tree descends in **O(log N)** to the first leaf page that could hold `9q8yy0`, then walks pages rightward in **O(K)** sequential reads until it steps past `9q8yyz`. No full table scan, no per-row distance math — the index just steps through a contiguous slice of sorted strings.
+
+This is the mechanism that makes geohash work on any sorted store — Redis sorted sets, DynamoDB `begins_with`, PostgreSQL B-tree, Cassandra partition keys. None of them know anything about geography; they only know how to find a sorted range. The space-filling curve did the hard work upstream, by guaranteeing that the points you care about land close together in that sorted order.
+
+### The trie mental model: prefix = containment = subtree
+
+Visualise all geohash strings as leaves of a **trie** (prefix tree). Each character in the string is one level in the trie — and one level in the trie is exactly one round of 5-bit bisection:
+
+```text
+           (root)
+             │
+            "9"          ← 1 char: ~45°×45° swath  (western US + Pacific)
+           /   \
+        "9q"   ...       ← 2 chars: ~11°×5°
+         |
+       "9q8"             ← 3 chars: ~1.4°×1.4°  (~156 km)
+         |
+      "9q8y"             ← 4 chars: ~0.35°×0.17°  (~39 km)
+         |
+     "9q8yy"             ← 5 chars: ~0.044°  (~5 km cell)
+      /     \
+ "9q8yyk"  "9q8yym"      ← 6 chars: ~1 km cells — individual drivers
+```
+
+Three properties jump out:
+
+- **Deeper = smaller cell = more precision.** Every character added to the string cuts the cell area by ~32×.
+- **Prefix = containment.** Every point physically inside the `9q8yy` rectangle carries a hash that starts with `9q8yy`. Checking "is this point inside region `R`?" reduces to a **string prefix check** — no geometry needed.
+- **B-tree is a flattened trie.** The B-tree's sorted order is a depth-first left-to-right walk of this trie. A range scan `[9q8yy0, 9q8yyz)` visits exactly the `9q8yy` subtree. The two data structures are the same logical object; the B-tree just stores it without explicit pointers, so it fits on disk pages and supports O(log N) seeks.
+
+### Querying the 9-cell neighborhood via prefix
+
+The boundary fix (§6) requires fetching your cell and its 8 neighbors. You compute the 8 neighboring cell strings (§13 shows how) and issue a query with 9 lookup targets:
+
+```sql
+SELECT * FROM places
+WHERE geohash IN (
+  '9q8yyk',            -- home cell
+  '9q8yyh', '9q8yyj',  -- N, NE  (in cell-grid space)
+  '9q8yye', '9q8yyg',  -- NW, W
+  '9q8yys', '9q8yyu',  -- S, SE
+  '9q8yyt', '9q8yym'   -- SW, E
+);
+```
+
+Each string in the `IN` list is **one B-tree point lookup — O(log N)**. Because all nine cells share a common ancestor prefix (`9q8yy`), their leaf entries sit physically close in the B-tree; in practice the nine lookups often collapse to a handful of page reads. Some query planners fold the nine targets into a single wider range scan over `[9q8yy0, 9q8yyz)` and post-filter to the exact nine strings — which is cheaper whenever the parent cell is not too crowded.
+
+In Redis the same query is nine `SMEMBERS geohash:9q8yyk` calls (one per cell) or a single `GEORADIUS` over a pre-encoded sorted set. In DynamoDB it is a `begins_with` condition repeated for each neighbor. The storage layer doesn't matter; what matters is that every lookup is a **key range operation on a sorted structure**, never a sequential scan.
+
+**The complete pipeline:**
+
+```text
+  (lat, lng)
+      │
+      │  Encode(precision=6)
+      ▼
+  "9q8yyk"  ──►  compute 8 neighbor strings
+                          │
+                          ▼
+           9 B-tree range/point scans  (O(log N) each, ~handful of pages)
+                          │
+                  ~100s candidate rows
+                          │
+               exact haversine distance filter
+                          │
+                      top-K answer
+```
+
+That is the full arc: the bisection recursion builds the key, the B-tree stores keys sorted, a range scan fetches the contiguous matching segment, and the exact filter picks the winners. Every structure in the rest of this document is a different flavour of that same idea — different cell shapes, different key formats, different neighbor rules — but the arc never changes.
 
 ---
 
