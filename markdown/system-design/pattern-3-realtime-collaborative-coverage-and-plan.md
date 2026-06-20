@@ -13,12 +13,13 @@
 | Layer | State | Detail |
 | --- | --- | --- |
 | **Foundations (F4, F9, F10, F12, F14)** | ✅ **Built, staff-depth** | The realtime, messaging, CRDT/OT, and trie/inverted-index notes already pre-stage ~70% of the raw material for these products. |
-| **Bucket worked HLDs (B2, B5, B10)** | 🟡 **B2 + B10 shipped; B5 + B14 pending** | [B2 Realtime Messaging](buckets/realtime-messaging-hld.md) (WhatsApp/Discord/Twitch/Messenger) and [B10 Collaborative Editing](buckets/collaborative-editing-hld.md) (Google Docs/Miro) are written — 5 of 8 prompts. B5 (typeahead ×2) and B14 (notifications) remain. |
-| **Notification system (B14)** | ⚠️ **Mis-routed** | B14 is flagged ✅, but it points at the **scheduler/timing-wheel** engine ("fire at time T"), *not* the **multi-channel delivery** problem ("push/email/SMS/in-app with different semantics") the prompt actually asks for. |
+| **Bucket worked HLDs (B2, B5, B10)** | ✅ **All 4 shipped — 8 of 8 prompts** | [B2 Realtime Messaging](buckets/realtime-messaging-hld.md) (WhatsApp/Discord/Twitch/Messenger), [B10 Collaborative Editing](buckets/collaborative-editing-hld.md) (Google Docs/Miro), [B5 Search/Autocomplete](buckets/search-autocomplete-hld.md) (typeahead ×2), and [B14 Notification Delivery](buckets/notification-system-hld.md) are all written. |
+| **Notification system (B14)** | ✅ **Resolved** | The mis-routing is fixed: [B14 now has a dedicated **delivery** HLD](buckets/notification-system-hld.md) (push/email/SMS/in-app), kept distinct from the [scheduler/timing-wheel HLD](buckets/workflow-engine-as-a-service-hld.md) (*when*). prompt-index and buckets index updated to show both. |
 
-**Bottom line:** the hard primitives exist. What is missing is the assembly —
-four worked bucket HLDs that compose the foundations into product designs and
-land the production gotchas. **Plan below: 4 notes cover all 8 prompts.**
+**Bottom line:** ✅ **COMPLETE.** All four worked bucket HLDs are written — 26
+hand-authored SVGs across them — covering all eight Pattern-3 prompts, each with
+the 13 writing beats + S1–S5 and production-gotcha tables. The sections below are
+the original audit/plan, preserved as the build record.
 
 ---
 
@@ -32,11 +33,11 @@ The eight Pattern-3 prompts collapse onto **three invariants** (plus a notificat
 | 1 | **WhatsApp** | B2 Realtime messaging | F4, F9, F10 | ✅ [built](buckets/realtime-messaging-hld.md) |
 | 2 | **Discord** | B2 Realtime messaging | F4, F9, F10 | ✅ [built](buckets/realtime-messaging-hld.md) |
 | 3 | **Twitch chat** (live comment stream) | B2 Realtime messaging (massive lossy fan-out) | F4, F9 | ✅ [built](buckets/realtime-messaging-hld.md) |
-| 4 | **Notification system** (push/email/SMS/in-app) | B14 **delivery** flavor | F9, F10 | ⚠️ mis-routed |
+| 4 | **Notification system** (push/email/SMS/in-app) | B14 **delivery** flavor | F9, F10 | ✅ [built](buckets/notification-system-hld.md) |
 | 5 | **Google Docs** | B10 Collaborative editing | F4, F9, F10, F14 | ✅ [built](buckets/collaborative-editing-hld.md) |
 | 6 | **Collaborative whiteboard (Miro)** | B10 Collaborative editing (spatial) | F4, F9, F10, F14 | ✅ [built](buckets/collaborative-editing-hld.md) |
-| 7 | **Typeahead suggestion** (classic) | B5 Search / autocomplete | F2, F8, F12 | ⛔ 🟡 |
-| 8 | **Typeahead / autocomplete** (modern) | B5 Search / autocomplete | F2, F8, F12 | ⛔ 🟡 |
+| 7 | **Typeahead suggestion** (classic) | B5 Search / autocomplete | F2, F8, F12 | ✅ [built](buckets/search-autocomplete-hld.md) |
+| 8 | **Typeahead / autocomplete** (modern) | B5 Search / autocomplete | F2, F8, F12 | ✅ [built](buckets/search-autocomplete-hld.md) |
 
 Legend: ✅ written · 🟡 defined, not written · ⛔ gap · ⚠️ partially/incorrectly covered.
 
@@ -214,8 +215,10 @@ So the output is "visual, intuitive, in-depth, high recall," not a wall of text:
 
 1. ✅ **B2 Realtime messaging** — **DONE** → [buckets/realtime-messaging-hld.md](buckets/realtime-messaging-hld.md) (WhatsApp/Discord/Twitch/Messenger, 8 SVGs, 13 beats + S1–S5).
 2. ✅ **B10 Collaborative editing** — **DONE** → [buckets/collaborative-editing-hld.md](buckets/collaborative-editing-hld.md) (Google Docs/Miro, 7 SVGs, leans on F14, 13 beats + S1–S5).
-3. **B5 Search/autocomplete** — F12 Beat 16 is a running start. ← *next*
-4. **B14 Notification system** — also corrects the prompt-index mis-routing.
+3. ✅ **B5 Search/autocomplete** — **DONE** → [buckets/search-autocomplete-hld.md](buckets/search-autocomplete-hld.md) (typeahead classic + modern, 6 SVGs, leans on F12).
+4. ✅ **B14 Notification system** — **DONE** → [buckets/notification-system-hld.md](buckets/notification-system-hld.md) (push/email/SMS/in-app, 5 SVGs; also corrects the prompt-index mis-routing).
+
+**All four shipped. Pattern 3 coverage is complete (8/8 prompts).**
 
 **Done = each note satisfies:**
 
