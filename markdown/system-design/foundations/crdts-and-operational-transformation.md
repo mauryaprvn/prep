@@ -230,45 +230,69 @@ first generation of real collaborative editors. The pain shows up next.
 
 ## 5. Why peer-to-peer OT is hard: TP1 and TP2
 
-OT's correctness rests on two properties of the transform function. They look
-harmless, and they generated two decades of buggy papers.
+OT lives or dies by one function, `T`. For it to converge, `T` has to satisfy two
+properties. They look harmless written down, and getting the second one right has
+defeated a string of published papers.
 
-**TP1 — convergence.** For two concurrent operations `a` and `b` on the same
-starting state, transforming each against the other must give the same final
-state regardless of which you apply first:
+**TP1 — convergence (transform against one concurrent op).** Two replicas start
+from the same state, each applies its own op, then each receives and transforms
+the other's op. TP1 says both must end up identical:
 
 ```
 apply(apply(s, a), T(b, a)) == apply(apply(s, b), T(a, b))
 ```
 
-This is the "diamond" property: two divergent paths must rejoin. Every OT system
-needs TP1.
+Walk it with a concrete pair. Shared state `s = "abc"`. Alice does
+`a = insert(0, 'X')`; Bob concurrently does `b = insert(1, 'Y')`.
 
-**TP2 — transformation order independence.** When you transform one operation
-against *two* other concurrent operations, the result must not depend on the
-order you transform in:
+- **Alice's path.** She applied `a` → `"Xabc"`. Bob's `b` arrives. The `X` she
+  inserted at index 0 sits to the left of Bob's index 1, so his op has to shift
+  right by one: `T(b, a) = insert(2, 'Y')`. Apply to `"Xabc"` → **`"XaYbc"`**.
+- **Bob's path.** He applied `b` → `"aYbc"`. Alice's `a` arrives. Her insert at 0
+  is left of his at 1, so it is unaffected: `T(a, b) = insert(0, 'X')`. Apply to
+  `"aYbc"` → **`"XaYbc"`**.
+
+Both land on `"XaYbc"`. The two divergent paths rejoined — that is the "diamond,"
+and every OT system needs it. (Same shape as the worked example in Section 4, now
+stated as a law.)
+
+**TP2 — order independence (transform against two).** Now add a third site. Carol,
+concurrently, does `c = insert(2, 'Z')`. Carol's op has to be folded in *after*
+both `a` and `b` — and here is the problem: different replicas may have folded `a`
+and `b` in different orders before `c` shows up. A replica that integrated `a`
+then `b` computes `T(T(c, a), T(b, a))`; one that integrated `b` then `a` computes
+`T(T(c, b), T(a, b))`. TP2 is the demand that both land `c` in the *same* place:
 
 ```
 T(T(c, a), T(b, a)) == T(T(c, b), T(a, b))
 ```
 
-TP2 only matters when **three or more** sites edit concurrently in a peer-to-peer
-mesh, because then an operation can get transformed against different concurrent
-operations in different orders on different replicas.
+![TP1 closes a diamond after one transform: "abc" with insert(0,X) and insert(1,Y) converges to "XaYbc" by either path. TP2 asks a third op c=insert(2,Z) to land in the same place whether a replica folded a-then-b or b-then-a.](assets/crdts-and-operational-transformation/07-tp1-tp2.svg)
 
-Here is the catch, and it is the staff-level point:
+Two things make TP2 the hard one:
 
-> **TP1 is tractable. TP2 is brutally hard to satisfy.** Writing a transform
-> function that provably satisfies TP2 for a non-trivial data type is so error
-> prone that a series of *published, peer-reviewed* OT algorithms were later shown
-> to be wrong. Imine, Rusinowitch, Oster, and Molli (2003) used automated theorem
-> proving to show that several well-known transform functions — including ones
-> from widely cited papers — **violate TP2** and can diverge. The original dOPT
-> algorithm (1989) had a known counterexample. The field spent years patching,
-> re-patching, and re-discovering the same class of bug.
+- **It only appears peer-to-peer, with three or more sites.** With two sites there
+  is never "two other ops to fold against." And with a central server (next
+  section) every replica integrates in the *server's* order, so the two sides of
+  the equation never both occur. TP2 is precisely the tax for having no referee.
+- **A position is a lossy fingerprint of intent.** Once you transform `c` past
+  `a`, you overwrite `c`'s stored position with a new integer and throw away the
+  record of where it began. Folding it past `b` next can need exactly the
+  information you just discarded. For inserts alone, a careful and globally agreed
+  tie-break survives this; the moment you add deletes and overlapping ranges, the
+  cases multiply and the "right" transform stops being obvious.
 
-So if peer-to-peer OT with three or more sites is a correctness minefield, how did
-real products ship on OT at all? They arranged never to need TP2.
+How bad is it in practice? Bad enough that you cannot verify it by eye:
+
+> **TP1 is tractable. TP2 is brutally hard to satisfy.** Imine, Rusinowitch,
+> Oster, and Molli (2003) fed several *published, peer-reviewed* transform
+> functions to an automated theorem prover and found that they **violate TP2** and
+> can diverge — the bugs were subtle enough to pass both human review and peer
+> review. The original dOPT algorithm (1989) shipped with a known counterexample.
+> Correct peer-to-peer OT for real text is a research problem, not an afternoon's
+> work.
+
+So how did real products ship on OT at all? They arranged never to need TP2.
 
 ---
 
@@ -276,31 +300,78 @@ real products ship on OT at all? They arranged never to need TP2.
 
 The Jupiter system (Xerox PARC, 1995) made the observation that rescued OT for
 production: **if every client only ever synchronizes with one central server, you
-never need TP2.**
+never need TP2.** The server imposes a single total order, every client integrates
+ops in that one order, so the two sides of the TP2 equation never both occur. Each
+client only ever transforms against *one* other party — the server — which is just
+TP1.
 
-The reasoning: TP2 is required only because an operation can be transformed
-against concurrent operations in different orders. Put a single server in the
-middle that imposes a **total order** on all operations, and every client is now
-doing OT against exactly one other party — the server. The server linearizes
-everyone's operations into one sequence. Each client keeps a small buffer of
-"operations I've sent but the server hasn't acknowledged yet" and transforms each
-incoming server operation against that pending tail. You only ever need TP1.
+But "transform against the server" hides the actual mechanism, and the mechanism
+is the whole point. Here it is concretely, reusing the edits from Section 5.
+
+**Setup.** Shared document `"abc"` at revision 0. Alice will insert `X` at index 0;
+Bob will insert `Y` at index 1; they type at the same instant. Each client keeps a
+**pending list** — ops it has applied locally and sent, but that the server has not
+yet acknowledged.
+
+1. **Local edit, instant.** Alice applies `a = insert(0,'X')` to her own screen →
+   `"Xabc"`, and sends `a` to the server tagged *"based on revision 0."* Her
+   pending list is `[a]`. Bob, at the same moment, applies `b = insert(1,'Y')` →
+   `"aYbc"`, sends it *"based on revision 0,"* pending `[b]`. Neither waited for a
+   round trip — that is the product requirement from Section 1.
+2. **The server linearizes.** Say `a` reaches the server first. The server applies
+   it to `"abc"` → `"Xabc"` and stamps it **revision 1**. Then `b` arrives, still
+   tagged *"based on revision 0"* — but the server has already moved to revision 1.
+   So it transforms `b` against everything that landed since revision 0 (just `a`):
+   `T(b, a) = insert(2,'Y')`. It applies that → `"XaYbc"` and stamps it
+   **revision 2**. The server's order is now fixed: `a`, then `b'`.
+3. **Bob receives `a` (revision 1).** Bob still has `b` pending, so he cannot apply
+   `a` blindly — his local text already contains `b`. He transforms the incoming op
+   against his pending list, *and* his pending list against the incoming op:
+   - `T(a, b) = insert(0,'X')` (index 0 is left of 1, unaffected) → apply to
+     `"aYbc"` → **`"XaYbc"`**.
+   - His pending `b` is rebased onto the new reality: `T(b, a) = insert(2,'Y')`.
+     When the server later acks it as revision 2, it matches and pending empties.
+4. **Alice receives `b'` (revision 2)** plus the ack for `a`. The ack clears `a`
+   from her pending list, so there is nothing left to transform against; she
+   applies `b' = insert(2,'Y')` to `"Xabc"` → **`"XaYbc"`**.
+
+Everyone ends at `"XaYbc"`, and **no step ever transformed against more than one op
+at a time.** That is the whole trick: the server's total order means each client
+only reconciles its own small pending tail against one incoming op — TP1, never
+TP2.
+
+![Jupiter exchange timeline: Alice and Bob edit "abc" locally and instantly; the server linearizes a (rev 1) then b'=T(b,a) (rev 2); each client transforms the incoming op against its own pending ops and converges on "XaYbc" using only pairwise (TP1) transforms.](assets/crdts-and-operational-transformation/08-jupiter-exchange.svg)
+
+The conceptual contrast — one client/server channel versus an all-pairs mesh — is
+the earlier picture:
 
 ![Jupiter / central-server OT: each client transforms only against the server's linearized op stream, reducing the problem to a two-party transform that needs only TP1. Peer-to-peer OT (right) requires every pair to transform, needing the hard TP2 property.](assets/crdts-and-operational-transformation/03-jupiter-vs-p2p.svg)
 
 This is the model behind the products you have actually used:
 
-- **Google Wave**, then **Google Docs**, use server-mediated OT. The editor holds
-  a pending tail of local operations; the server linearizes; clients transform
-  incoming operations against their pending tail. TP2 never enters the picture.
+- **Google Wave**, then **Google Docs**, use server-mediated OT exactly as above:
+  the editor holds a pending tail of unacknowledged local ops, the server
+  linearizes, and clients transform incoming ops against that tail. TP2 never
+  enters the picture.
 - **Apache Wave**, **ShareDB / ot.js**, and **Etherpad** (whose changeset model
-  is a close cousin of OT) all rely on a single authoritative server.
+  is a close cousin of OT) all rely on a single authoritative server running this
+  loop.
+
+What does the server cost you, and what does it buy? It buys away the entire TP2
+problem, and it gives you a canonical state for free — snapshots, history, and
+access control all live in one place. It costs you the very thing CRDTs are about
+to give back: **you cannot edit while partitioned from the server for long.** A
+client can buffer a few seconds of pending ops and transform them on reconnect,
+but a three-hour offline session produces a pending tail the server's linear
+history has no clean way to fold back in. The server that makes OT easy is the same
+server that makes OT bad at offline.
 
 > **The key point.** Production OT is almost never the peer-to-peer OT of the
 > textbook. It is Jupiter-model OT: a central server linearizes operations so
 > each client needs only the easy convergence property (TP1). The hard property
 > (TP2) is the price of true serverless, peer-to-peer editing — and that
-> difficulty is a big part of why CRDTs were invented.
+> difficulty, together with the offline limitation above, is a big part of why
+> CRDTs were invented.
 
 That last clause is the bridge. CRDTs were created to make peer-to-peer,
 multi-master, offline-capable collaboration tractable *without* a linearizing
