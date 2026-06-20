@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 420" font-family="monospace, sans-serif">
+  <rect width="880" height="420" fill="#f8fafc" rx="12"/>
+  <text x="440" y="30" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Typo Tolerance — "recieve" Should Still Find "receive"</text>
+  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">A raw trie only does exact prefixes. Three ways to add fuzziness, each trading build cost, memory, and recall.</text>
+
+  <!-- input -->
+  <rect x="360" y="70" width="160" height="40" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5" rx="8"/>
+  <text x="440" y="88" text-anchor="middle" fill="#b91c1c" font-size="11" font-weight="bold">typed: "recieve"</text>
+  <text x="440" y="103" text-anchor="middle" fill="#7f1d1d" font-size="8.5">should match "receive"</text>
+
+  <!-- three columns -->
+  <rect x="30" y="140" width="260" height="200" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" rx="8"/>
+  <text x="160" y="164" text-anchor="middle" fill="#1d4ed8" font-size="11" font-weight="bold">A · Deletion neighborhood</text>
+  <text x="160" y="180" text-anchor="middle" fill="#1e3a8a" font-size="9">(SymSpell)</text>
+  <text x="160" y="202" text-anchor="middle" fill="#1e3a8a" font-size="8.5">precompute all strings reachable</text>
+  <text x="160" y="215" text-anchor="middle" fill="#1e3a8a" font-size="8.5">by ≤k DELETIONS from each term</text>
+  <text x="160" y="234" text-anchor="middle" fill="#1e3a8a" font-size="8.5">lookup = delete-variants of input,</text>
+  <text x="160" y="247" text-anchor="middle" fill="#1e3a8a" font-size="8.5">hash-match against the table</text>
+  <text x="160" y="272" text-anchor="middle" fill="#15803d" font-size="8.5">+ very fast lookups</text>
+  <text x="160" y="288" text-anchor="middle" fill="#dc2626" font-size="8.5">- big precomputed dictionary</text>
+  <text x="160" y="312" text-anchor="middle" fill="#475569" font-size="8.5">best when latency &gt;&gt; memory</text>
+
+  <rect x="310" y="140" width="260" height="200" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5" rx="8"/>
+  <text x="440" y="164" text-anchor="middle" fill="#92400e" font-size="11" font-weight="bold">B · Edit-distance automaton</text>
+  <text x="440" y="180" text-anchor="middle" fill="#854d0e" font-size="9">(Levenshtein DFA over the FST)</text>
+  <text x="440" y="202" text-anchor="middle" fill="#854d0e" font-size="8.5">build a Levenshtein automaton for</text>
+  <text x="440" y="215" text-anchor="middle" fill="#854d0e" font-size="8.5">the input at distance k, intersect</text>
+  <text x="440" y="228" text-anchor="middle" fill="#854d0e" font-size="8.5">it with the term FST</text>
+  <text x="440" y="250" text-anchor="middle" fill="#854d0e" font-size="8.5">handles ins/del/sub/transpose</text>
+  <text x="440" y="274" text-anchor="middle" fill="#15803d" font-size="8.5">+ no extra dictionary, exact recall</text>
+  <text x="440" y="290" text-anchor="middle" fill="#dc2626" font-size="8.5">- more CPU per query</text>
+  <text x="440" y="314" text-anchor="middle" fill="#475569" font-size="8.5">what Lucene/ES fuzzy uses</text>
+
+  <rect x="590" y="140" width="260" height="200" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" rx="8"/>
+  <text x="720" y="164" text-anchor="middle" fill="#15803d" font-size="11" font-weight="bold">C · N-gram fallback</text>
+  <text x="720" y="180" text-anchor="middle" fill="#166534" font-size="9">(character n-grams)</text>
+  <text x="720" y="202" text-anchor="middle" fill="#166534" font-size="8.5">index 2-3 char grams; a typo</text>
+  <text x="720" y="215" text-anchor="middle" fill="#166534" font-size="8.5">still shares most grams</text>
+  <text x="720" y="228" text-anchor="middle" fill="#166534" font-size="8.5">("recieve"/"receive" overlap)</text>
+  <text x="720" y="250" text-anchor="middle" fill="#166534" font-size="8.5">rank by gram overlap</text>
+  <text x="720" y="274" text-anchor="middle" fill="#15803d" font-size="8.5">+ robust to messy input</text>
+  <text x="720" y="290" text-anchor="middle" fill="#dc2626" font-size="8.5">- fuzzier, needs re-ranking</text>
+  <text x="720" y="314" text-anchor="middle" fill="#475569" font-size="8.5">good last-resort / recall net</text>
+
+  <line x1="400" y1="110" x2="200" y2="138" stroke="#94a3b8" stroke-width="1.1"/>
+  <line x1="440" y1="110" x2="440" y2="138" stroke="#94a3b8" stroke-width="1.1"/>
+  <line x1="480" y1="110" x2="680" y2="138" stroke="#94a3b8" stroke-width="1.1"/>
+
+  <text x="440" y="372" text-anchor="middle" fill="#0f172a" font-size="10.5" font-weight="bold">Production stack often layers them: exact-prefix first → distance-1 → distance-2 → n-gram, returning as soon as enough good results appear.</text>
+  <text x="440" y="394" text-anchor="middle" fill="#475569" font-size="9.5">Cap edit distance by input length (short words = stricter) and bias corrections toward popular terms, so "recieve"→"receive" beats a rare exact-but-wrong match.</text>
+</svg>
