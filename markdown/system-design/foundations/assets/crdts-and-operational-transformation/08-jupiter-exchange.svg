@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 470" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+  </defs>
+  <rect width="760" height="470" fill="#fafafa"/>
+  <text x="380" y="24" text-anchor="middle" font-weight="700" font-size="15">Jupiter: the server picks one order; each client transforms against its own pending ops</text>
+
+  <!-- lane headers -->
+  <text x="130" y="52" text-anchor="middle" font-weight="700" fill="#2c7be5">Alice (client)</text>
+  <text x="380" y="52" text-anchor="middle" font-weight="700" fill="#6c757d">Server (total order)</text>
+  <text x="630" y="52" text-anchor="middle" font-weight="700" fill="#e0a800">Bob (client)</text>
+  <!-- lanes -->
+  <line x1="130" y1="60" x2="130" y2="404" stroke="#ccc" stroke-dasharray="4 4"/>
+  <line x1="380" y1="60" x2="380" y2="404" stroke="#ccc" stroke-dasharray="4 4"/>
+  <line x1="630" y1="60" x2="630" y2="404" stroke="#ccc" stroke-dasharray="4 4"/>
+
+  <!-- step 1: local edits -->
+  <rect x="30" y="70" width="200" height="44" rx="6" fill="#e8f4fd" stroke="#2c7be5"/>
+  <text x="130" y="89" text-anchor="middle">type X at 0 → "Xabc" (instant)</text>
+  <text x="130" y="106" text-anchor="middle" fill="#555">pending: [a = ins(0,X)]</text>
+
+  <rect x="530" y="70" width="200" height="44" rx="6" fill="#fff7e6" stroke="#e0a800"/>
+  <text x="630" y="89" text-anchor="middle">type Y at 1 → "aYbc" (instant)</text>
+  <text x="630" y="106" text-anchor="middle" fill="#555">pending: [b = ins(1,Y)]</text>
+
+  <!-- send to server -->
+  <line x1="230" y1="100" x2="300" y2="150" stroke="#2c7be5" marker-end="url(#arrow)"/>
+  <text x="244" y="132" font-size="11" fill="#2c7be5">send a</text>
+  <line x1="530" y1="100" x2="460" y2="150" stroke="#e0a800" marker-end="url(#arrow)"/>
+  <text x="476" y="132" font-size="11" fill="#e0a800" text-anchor="end">send b</text>
+
+  <!-- server linearize -->
+  <rect x="270" y="152" width="220" height="60" rx="6" fill="#eef2f7" stroke="#6c757d"/>
+  <text x="380" y="171" text-anchor="middle" font-weight="700">linearize (a arrived first)</text>
+  <text x="380" y="189" text-anchor="middle">rev 1:  a  = ins(0,X)</text>
+  <text x="380" y="206" text-anchor="middle">rev 2:  b' = T(b,a) = ins(2,Y)</text>
+
+  <!-- server to clients -->
+  <line x1="300" y1="212" x2="230" y2="300" stroke="#6c757d" marker-end="url(#arrow)"/>
+  <text x="232" y="262" font-size="11" fill="#6c757d" text-anchor="end">send b' (rev2) + ack a</text>
+  <line x1="460" y1="212" x2="600" y2="250" stroke="#6c757d" marker-end="url(#arrow)"/>
+  <text x="556" y="238" font-size="11" fill="#6c757d" text-anchor="end">send a (rev1)</text>
+
+  <!-- Bob integrates incoming a against pending b -->
+  <rect x="510" y="252" width="230" height="78" rx="6" fill="#fff" stroke="#e0a800"/>
+  <text x="625" y="271" text-anchor="middle" font-weight="700">incoming a vs pending b</text>
+  <text x="625" y="289" text-anchor="middle">T(a,b)=ins(0,X) → apply "XaYbc"</text>
+  <text x="625" y="307" text-anchor="middle">T(b,a): pending b → ins(2,Y)</text>
+  <text x="625" y="324" text-anchor="middle" fill="#555">(then server acks b → pending empty)</text>
+
+  <!-- Alice integrates b' (pending already acked) -->
+  <rect x="20" y="300" width="220" height="60" rx="6" fill="#fff" stroke="#2c7be5"/>
+  <text x="130" y="319" text-anchor="middle" font-weight="700">ack clears pending [a]</text>
+  <text x="130" y="337" text-anchor="middle">incoming b' = ins(2,Y)</text>
+  <text x="130" y="354" text-anchor="middle">apply → "XaYbc"</text>
+
+  <!-- converge -->
+  <rect x="150" y="416" width="460" height="40" rx="8" fill="#eafaf1" stroke="#27ae60"/>
+  <text x="380" y="441" text-anchor="middle" font-weight="700" fill="#1e8449">both converge → "XaYbc"  ·  every step is a 2-way transform (TP1 only, never TP2)</text>
+</svg>
