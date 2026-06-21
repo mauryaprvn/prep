@@ -23,19 +23,19 @@ This page aggregates every bucket's **Canonical Prompts** (Beat 12 in [adr.md](a
 | Invariant (bucket) | If the prompt is… | Why it is this invariant | Status |
 | --- | --- | --- | --- |
 | **[B1] Read-heavy feeds** | Twitter, Twitter timeline, Instagram, Facebook newsfeed, Reddit, Gmail | Fan-out on write vs. fan-in on read; the timeline is a derived view over a firehose | ✅ [HLD](buckets/read-heavy-feeds-hld.md) |
-| **[B2] Realtime messaging / presence** | WhatsApp, Discord, Facebook Messenger, Twitch chat | Ordered low-latency delivery to live connections; presence and room fan-out | 🟡 defined |
+| **[B2] Realtime messaging / presence** | WhatsApp, Discord, Facebook Messenger, Twitch chat | Ordered low-latency delivery to live connections; presence and room fan-out | ✅ [HLD](buckets/realtime-messaging-hld.md) |
 | **[B3] Geo-spatial / proximity** | Uber, Lyft, Yelp, Nearby Friends | "What is near here, right now" over moving points; cell index then exact geometry | ✅ [HLD](buckets/ride-matching-hld.md) |
 | **[B4] Media storage / streaming** | YouTube, Netflix | Bytes dominate compute; transcode pipeline, adaptive bitrate, CDN tiering | ✅ [HLD](buckets/video-streaming-platform-hld.md) |
-| **[B5] Search / autocomplete** | Twitter search, Google Search, typeahead, autocomplete | Inverted index / trie with near-real-time indexing under a tight latency budget | 🟡 defined |
+| **[B5] Search / autocomplete** | Twitter search, Google Search, typeahead, autocomplete | Inverted index / trie with near-real-time indexing under a tight latency budget | ✅ [HLD](buckets/search-autocomplete-hld.md) |
 | **[B6] Scarce-resource reservation** | Ticketmaster, Airbnb booking, flash sale | One unit, many claimants; hold then commit under contention without overselling | 🟡 defined |
 | **[B7] Money / ledger** | Payment system, Stripe, Amazon shopping cart | Double-entry invariant; idempotency; "exactly once" approximated, never assumed | 🟡 defined |
 | **[B8] Counters / analytics** | YouTube likes counter, ad click aggregator | Hot-key counting and dedup at firehose scale; sketches instead of exact rows | 🟡 defined |
 | **[B9] File sync / cloud storage** | Dropbox | Chunk, dedup, conflict-resolve; Merkle diff of client vs. server state | 🟡 defined |
-| **[B10] Collaborative editing** | Google Docs, collaborative whiteboard (Miro) | Concurrent mutations must converge; OT / CRDT under low latency | 🟡 defined |
+| **[B10] Collaborative editing** | Google Docs, collaborative whiteboard (Miro) | Concurrent mutations must converge; OT / CRDT under low latency | ✅ [HLD](buckets/collaborative-editing-hld.md) |
 | **[B11] Distributed coordination** | Distributed lock manager (Chubby), distributed rate limiter | Agreement on shared state; leases and fencing over consensus | ✅ [HLD](buckets/distributed-rate-limiter-hld.md) |
 | **[B12] Authorization / multi-tenancy** | Zanzibar-style IAM (repo drill D13; not in the article list) | Relation-based access checks at scale; tenant isolation | 🟡 defined |
 | **[B13] Web crawler / batch pipeline** | Web crawler, Google News aggregator | Frontier management and politeness; stream/batch dedup and clustering | 🟡 defined |
-| **[B14] Notification / scheduler** | Distributed cron, reminder system, notification system | Fire N jobs at time T, exactly once, with no scan-per-tick; timing wheels | ✅ [HLD](buckets/workflow-engine-as-a-service-hld.md) |
+| **[B14] Notification / scheduler** | Distributed cron, reminder system, notification system | **Two invariants:** *when* (fire N jobs at T, exactly once, timing wheels) and *how/where* (multi-channel delivery semantics per push/email/SMS/in-app) | ✅ [Scheduler HLD](buckets/workflow-engine-as-a-service-hld.md) · [Notification Delivery HLD](buckets/notification-system-hld.md) |
 | **[B15] Observability platforms** | Metrics & monitoring (Datadog) | Time-series ingest and rollups; cardinality control | 🟡 defined |
 | **[B16] Recommendations / ML serving** | Netflix recommendation, Facebook newsfeed ranking, Google Ads | Offline features plus online serving; ranking at request time | 🟡 defined |
 

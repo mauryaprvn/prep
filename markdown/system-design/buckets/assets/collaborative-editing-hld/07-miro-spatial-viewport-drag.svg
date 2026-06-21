@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 470" font-family="monospace, sans-serif">
+  <rect width="880" height="470" fill="#f8fafc" rx="12"/>
+  <text x="440" y="30" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Miro Skin — Spatial Set of Objects, Viewport-Scoped, Drag-Coalesced</text>
+  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">"Google Docs with a canvas instead of text." Data model is a SET of objects on an infinite plane, not a sequence of characters.</text>
+
+  <!-- infinite canvas -->
+  <rect x="30" y="76" width="380" height="240" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" rx="8"/>
+  <text x="220" y="96" text-anchor="middle" fill="#64748b" font-size="10" font-weight="bold">infinite canvas (board)</text>
+  <!-- scattered objects -->
+  <rect x="60" y="110" width="40" height="28" fill="#dbeafe" stroke="#3b82f6" rx="3"/>
+  <rect x="330" y="120" width="44" height="30" fill="#fde68a" stroke="#ca8a04" rx="3"/>
+  <circle cx="90" cy="280" r="16" fill="#fecaca" stroke="#dc2626"/>
+  <rect x="350" y="270" width="40" height="28" fill="#ddd6fe" stroke="#7c3aed" rx="3"/>
+  <!-- viewport -->
+  <rect x="150" y="150" width="150" height="110" fill="#16a34a" fill-opacity="0.08" stroke="#16a34a" stroke-width="2" stroke-dasharray="5 3" rx="4"/>
+  <text x="225" y="168" text-anchor="middle" fill="#15803d" font-size="9" font-weight="bold">my viewport</text>
+  <rect x="170" y="178" width="44" height="30" fill="#dcfce7" stroke="#16a34a" rx="3"/><text x="192" y="197" text-anchor="middle" fill="#15803d" font-size="8">obj A</text>
+  <rect x="240" y="200" width="44" height="30" fill="#dcfce7" stroke="#16a34a" rx="3"/><text x="262" y="219" text-anchor="middle" fill="#15803d" font-size="8">obj B</text>
+  <text x="220" y="304" text-anchor="middle" fill="#166534" font-size="9">subscribe only to objects in / near the viewport — never the whole board</text>
+
+  <!-- object model -->
+  <rect x="440" y="76" width="410" height="120" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" rx="8"/>
+  <text x="645" y="98" text-anchor="middle" fill="#15803d" font-size="11" font-weight="bold">Object = a map of LWW property registers</text>
+  <text x="455" y="120" fill="#166534" font-size="9">obj A { x: LWW(120), y: LWW(80), color: LWW(blue),</text>
+  <text x="455" y="135" fill="#166534" font-size="9">        z: fractional_index("a3"), text: LWW("hi") }</text>
+  <text x="455" y="158" fill="#166534" font-size="9">concurrent move of same obj → LWW on (x,y): one wins,</text>
+  <text x="455" y="172" fill="#166534" font-size="9">nothing duplicates or is lost (vs text, where LWW would drop content)</text>
+  <text x="455" y="188" fill="#854d0e" font-size="9">z-order via fractional index = the dense-order idea, minus tombstones</text>
+
+  <!-- drag coalescing -->
+  <rect x="440" y="212" width="410" height="170" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5" rx="8"/>
+  <text x="645" y="234" text-anchor="middle" fill="#9a3412" font-size="11" font-weight="bold">Dragging emits a high-frequency op stream</text>
+  <!-- drag frames -->
+  <g font-size="8">
+    <circle cx="470" cy="262" r="6" fill="#fdba74" stroke="#ea580c"/>
+    <circle cx="500" cy="266" r="6" fill="#fdba74" stroke="#ea580c"/>
+    <circle cx="530" cy="270" r="6" fill="#fdba74" stroke="#ea580c"/>
+    <circle cx="560" cy="272" r="6" fill="#fdba74" stroke="#ea580c"/>
+    <circle cx="590" cy="270" r="6" fill="#fdba74" stroke="#ea580c"/>
+    <rect x="612" y="262" width="16" height="16" fill="#16a34a" stroke="#15803d"/>
+    <text x="470" y="290" text-anchor="middle" fill="#9a3412">intermediate frames (lossy — throttle/drop)</text>
+    <text x="650" y="256" fill="#15803d" font-weight="bold">final</text>
+  </g>
+  <text x="645" y="312" text-anchor="middle" fill="#9a3412" font-size="9">stream 60+ positions/sec while dragging → coalesce: send a throttled</text>
+  <text x="645" y="326" text-anchor="middle" fill="#9a3412" font-size="9">sample so others see smooth motion, but those frames are DROPPABLE</text>
+  <text x="645" y="346" text-anchor="middle" fill="#b91c1c" font-size="9" font-weight="bold">commit the FINAL position losslessly (it's the real state)</text>
+  <text x="645" y="364" text-anchor="middle" fill="#166534" font-size="9">latency pressure is higher than text: a laggy drag feels broken</text>
+
+  <text x="220" y="344" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="bold">Why not a text/sequence CRDT?</text>
+  <text x="220" y="362" text-anchor="middle" fill="#475569" font-size="9">no ordered sequence + no character interleaving problem.</text>
+  <text x="220" y="378" text-anchor="middle" fill="#475569" font-size="9">A map-of-objects + LWW-per-property is lighter and fits the model.</text>
+</svg>
