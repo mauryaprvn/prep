@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 470" font-family="monospace, sans-serif">
+  <rect width="880" height="470" fill="#f8fafc" rx="12"/>
+  <text x="440" y="26" text-anchor="middle" fill="#0f172a" font-size="15" font-weight="bold">Flash-Sale Write Pipeline — Flatten the Spike, Never Oversell</text>
+  <text x="440" y="45" text-anchor="middle" fill="#475569" font-size="10.5">1M buyers, 1000 units. Layer cheap rejections so only ~1000 writes reach the durable store; each stage sheds load earlier.</text>
+
+  <!-- column headers -->
+  <text x="120" y="66" text-anchor="middle" fill="#64748b" font-size="9" font-weight="bold">running count</text>
+  <text x="440" y="66" text-anchor="middle" fill="#64748b" font-size="9" font-weight="bold">stage</text>
+  <text x="762" y="66" text-anchor="middle" fill="#64748b" font-size="9" font-weight="bold">what it sheds / guarantees</text>
+
+  <!-- Stage 1 CDN -->
+  <rect x="230" y="74" width="420" height="38" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4" rx="6"/>
+  <text x="440" y="92" text-anchor="middle" fill="#334155" font-size="10" font-weight="bold">1 &#183; CDN static page + edge rate-limit</text>
+  <text x="440" y="105" text-anchor="middle" fill="#475569" font-size="8">absorb the read flood; serve the product page from the edge</text>
+  <text x="120" y="97" text-anchor="middle" fill="#1e3a8a" font-size="9" font-weight="bold">1,000,000 hit</text>
+  <text x="762" y="97" text-anchor="middle" fill="#475569" font-size="8">bots / dupes rate-limited; reads never hit origin</text>
+
+  <!-- Stage 2 waiting room -->
+  <rect x="245" y="120" width="390" height="38" fill="#fff7ed" stroke="#ea580c" stroke-width="1.4" rx="6"/>
+  <text x="440" y="138" text-anchor="middle" fill="#9a3412" font-size="10" font-weight="bold">2 &#183; Waiting room (Redis ZSET, FIFO)</text>
+  <text x="440" y="151" text-anchor="middle" fill="#c2410c" font-size="8">admit in controlled batches by join-timestamp score</text>
+  <text x="120" y="143" text-anchor="middle" fill="#c2410c" font-size="9" font-weight="bold">admit ~5k/s</text>
+  <text x="762" y="143" text-anchor="middle" fill="#475569" font-size="8">the rest wait in fair FIFO order, not bots</text>
+
+  <!-- Stage 3 token gate -->
+  <rect x="260" y="166" width="360" height="38" fill="#ffedd5" stroke="#ea580c" stroke-width="1.4" rx="6"/>
+  <text x="440" y="184" text-anchor="middle" fill="#9a3412" font-size="10" font-weight="bold">3 &#183; Token gate &#183; mint exactly 1000 tokens</text>
+  <text x="440" y="197" text-anchor="middle" fill="#c2410c" font-size="8">no token &#8594; instant "sold out", no DB touch</text>
+  <text x="120" y="189" text-anchor="middle" fill="#c2410c" font-size="9" font-weight="bold">1,000 pass</text>
+  <text x="762" y="189" text-anchor="middle" fill="#b91c1c" font-size="8">~999,000 shed cheaply, right here</text>
+
+  <!-- Stage 4 redis lua -->
+  <rect x="275" y="212" width="330" height="38" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6" rx="6"/>
+  <text x="440" y="230" text-anchor="middle" fill="#5b21b6" font-size="10" font-weight="bold">4 &#183; Redis Lua atomic DECR (the claim)</text>
+  <text x="440" y="243" text-anchor="middle" fill="#6d28d9" font-size="8">single indivisible op: if stock&gt;0 then stock-- &#8594; oversell-proof</text>
+  <text x="120" y="235" text-anchor="middle" fill="#6d28d9" font-size="9" font-weight="bold">~1,000 win</text>
+  <text x="762" y="235" text-anchor="middle" fill="#475569" font-size="8">no race window; the hot-path source of truth</text>
+
+  <!-- Stage 5 kafka -->
+  <rect x="290" y="258" width="300" height="38" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.4" rx="6"/>
+  <text x="440" y="276" text-anchor="middle" fill="#854d0e" font-size="10" font-weight="bold">5 &#183; Kafka / queue &#183; enqueue order</text>
+  <text x="440" y="289" text-anchor="middle" fill="#a16207" font-size="8">decouple checkout from payment + fulfillment</text>
+  <text x="120" y="281" text-anchor="middle" fill="#a16207" font-size="9" font-weight="bold">1,000 events</text>
+  <text x="762" y="281" text-anchor="middle" fill="#475569" font-size="8">flattens the write spike; DB pressure smoothed</text>
+
+  <!-- Stage 6 order worker -->
+  <rect x="305" y="304" width="270" height="38" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.4" rx="6"/>
+  <text x="440" y="322" text-anchor="middle" fill="#1e3a8a" font-size="10" font-weight="bold">6 &#183; Order worker (async)</text>
+  <text x="440" y="335" text-anchor="middle" fill="#1e40af" font-size="8">create durable order + idempotency key</text>
+  <text x="120" y="327" text-anchor="middle" fill="#1e40af" font-size="9" font-weight="bold">1,000 orders</text>
+  <text x="762" y="327" text-anchor="middle" fill="#475569" font-size="8">create-once; retries are no-ops</text>
+
+  <!-- Stage 7 db -->
+  <rect x="320" y="350" width="240" height="38" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6" rx="6"/>
+  <text x="440" y="368" text-anchor="middle" fill="#15803d" font-size="10" font-weight="bold">7 &#183; DB + unique constraint</text>
+  <text x="440" y="381" text-anchor="middle" fill="#166534" font-size="8">durable record; reject any duplicate</text>
+  <text x="120" y="373" text-anchor="middle" fill="#166534" font-size="9" font-weight="bold">1,000 rows</text>
+  <text x="762" y="373" text-anchor="middle" fill="#b91c1c" font-size="8">last line of defense vs oversell</text>
+
+  <!-- connecting arrows -->
+  <line x1="440" y1="112" x2="440" y2="119" stroke="#94a3b8" stroke-width="1.1"/>
+  <line x1="440" y1="158" x2="440" y2="165" stroke="#94a3b8" stroke-width="1.1"/>
+  <line x1="440" y1="204" x2="440" y2="211" stroke="#94a3b8" stroke-width="1.1"/>
+  <line x1="440" y1="250" x2="440" y2="257" stroke="#94a3b8" stroke-width="1.1"/>
+  <line x1="440" y1="296" x2="440" y2="303" stroke="#94a3b8" stroke-width="1.1"/>
+  <line x1="440" y1="342" x2="440" y2="349" stroke="#94a3b8" stroke-width="1.1"/>
+
+  <!-- result -->
+  <rect x="230" y="404" width="420" height="32" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" rx="6"/>
+  <text x="440" y="424" text-anchor="middle" fill="#15803d" font-size="10" font-weight="bold">Result: 1000 sold &#183; 0 oversold &#183; the DB never saw the herd</text>
+  <text x="440" y="452" text-anchor="middle" fill="#64748b" font-size="8.5">This is the fungible/seckill path. For assigned seats, swap stages 3-4 for per-seat CAS + the real-time seat map (diagram 08).</text>
+</svg>
