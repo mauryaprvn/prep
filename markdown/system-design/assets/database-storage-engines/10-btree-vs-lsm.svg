@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 580" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .label { fill: #111827; font-weight: 600; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .btree { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+    .lsm   { fill: #fef3c7; stroke: #b45309; stroke-width: 2; }
+    .good  { fill: #047857; font-weight: 700; }
+    .bad   { fill: #b91c1c; font-weight: 700; }
+    .neut  { fill: #6b7280; font-weight: 600; }
+    .bar-btree { fill: #93c5fd; stroke: #1d4ed8; }
+    .bar-lsm   { fill: #fcd34d; stroke: #b45309; }
+  </style>
+
+  <text x="500" y="28" text-anchor="middle" class="title">B+Tree vs LSM — the same problem, two amplification budgets</text>
+  <text x="500" y="48" text-anchor="middle" class="muted">B+Tree minimizes read amp · LSM minimizes write amp · neither is free</text>
+
+  <!-- Header row -->
+  <g transform="translate(40, 80)">
+    <rect x="280" y="0" width="320" height="48" rx="8" class="btree"/>
+    <text x="440" y="22" text-anchor="middle" class="label">B+Tree</text>
+    <text x="440" y="40" text-anchor="middle" class="muted">PostgreSQL · InnoDB · SQL Server · Oracle</text>
+
+    <rect x="610" y="0" width="320" height="48" rx="8" class="lsm"/>
+    <text x="770" y="22" text-anchor="middle" class="label">LSM</text>
+    <text x="770" y="40" text-anchor="middle" class="muted">RocksDB · Cassandra · ScyllaDB · DynamoDB</text>
+  </g>
+
+  <!-- Comparison rows -->
+  <g transform="translate(40, 140)">
+
+    <!-- Row 1: Write amplification (bars) -->
+    <text x="0" y="20" class="label">Write amplification</text>
+    <text x="0" y="38" class="muted">disk bytes / logical byte</text>
+    <rect x="280" y="14" width="60"  height="20" class="bar-btree"/>
+    <text x="350" y="28" class="good">2–10×</text>
+
+    <rect x="610" y="14" width="160" height="20" class="bar-lsm"/>
+    <text x="780" y="28" class="bad">10–30× (leveled)</text>
+
+    <!-- Row 2: Read amplification -->
+    <text x="0" y="80" class="label">Read amplification</text>
+    <text x="0" y="98" class="muted">I/Os per logical read</text>
+    <rect x="280" y="74" width="40"  height="20" class="bar-btree"/>
+    <text x="330" y="88" class="good">1–4 (cached: ~1)</text>
+
+    <rect x="610" y="74" width="80"  height="20" class="bar-lsm"/>
+    <text x="700" y="88" class="neut">1–2 (bloom-aided)</text>
+
+    <!-- Row 3: Space amplification -->
+    <text x="0" y="140" class="label">Space amplification</text>
+    <text x="0" y="158" class="muted">disk / logical size</text>
+    <rect x="280" y="134" width="40" height="20" class="bar-btree"/>
+    <text x="330" y="148" class="good">1.1–1.5×</text>
+
+    <rect x="610" y="134" width="50" height="20" class="bar-lsm"/>
+    <text x="670" y="148" class="good">1.1× (leveled) · 2× (tiered)</text>
+
+    <!-- Row 4: Random write throughput -->
+    <text x="0" y="200" class="label">Random write throughput</text>
+    <text x="0" y="218" class="muted">on commodity SSD</text>
+    <rect x="280" y="194" width="80" height="20" class="bar-btree"/>
+    <text x="370" y="208" class="neut">~50K ops/s</text>
+
+    <rect x="610" y="194" width="200" height="20" class="bar-lsm"/>
+    <text x="820" y="208" class="good">~500K ops/s</text>
+
+    <!-- Row 5: Point read latency -->
+    <text x="0" y="260" class="label">Point read latency (cold)</text>
+    <text x="0" y="278" class="muted">95th percentile</text>
+    <rect x="280" y="254" width="60" height="20" class="bar-btree"/>
+    <text x="350" y="268" class="good">~200 µs (1 SSD read)</text>
+
+    <rect x="610" y="254" width="100" height="20" class="bar-lsm"/>
+    <text x="720" y="268" class="neut">~300 µs (bloom + 1–2 reads)</text>
+
+    <!-- Row 6: Range scan -->
+    <text x="0" y="320" class="label">Range scan throughput</text>
+    <text x="0" y="338" class="muted">sequential reads</text>
+    <rect x="280" y="314" width="120" height="20" class="bar-btree"/>
+    <text x="410" y="328" class="good">very fast (linked leaves)</text>
+
+    <rect x="610" y="314" width="80" height="20" class="bar-lsm"/>
+    <text x="700" y="328" class="neut">slower (merge across levels)</text>
+  </g>
+
+  <!-- Decision panel -->
+  <g transform="translate(40, 500)">
+    <rect x="0" y="0" width="450" height="76" rx="8" class="btree" stroke-width="1"/>
+    <text x="20" y="24" class="label">Pick B+Tree when…</text>
+    <text x="20" y="44" class="muted">• read-heavy or read-after-write OLTP</text>
+    <text x="20" y="62" class="muted">• rich SQL, joins, ACID, snapshot isolation</text>
+
+    <rect x="470" y="0" width="450" height="76" rx="8" class="lsm" stroke-width="1"/>
+    <text x="490" y="24" class="label">Pick LSM when…</text>
+    <text x="490" y="44" class="muted">• write-heavy (events, logs, time-series, metrics)</text>
+    <text x="490" y="62" class="muted">• large dataset on slow disk · need horizontal scale</text>
+  </g>
+</svg>
