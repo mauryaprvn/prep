@@ -27,7 +27,7 @@ This page aggregates every bucket's **Canonical Prompts** (Beat 12 in [adr.md](a
 | **[B3] Geo-spatial / proximity** | Uber, Lyft, Yelp, Nearby Friends | "What is near here, right now" over moving points; cell index then exact geometry | ✅ [HLD](buckets/ride-matching-hld.md) |
 | **[B4] Media storage / streaming** | YouTube, Netflix | Bytes dominate compute; transcode pipeline, adaptive bitrate, CDN tiering | ✅ [HLD](buckets/video-streaming-platform-hld.md) |
 | **[B5] Search / autocomplete** | Twitter search, Google Search, typeahead, autocomplete | Inverted index / trie with near-real-time indexing under a tight latency budget | ✅ [HLD](buckets/search-autocomplete-hld.md) |
-| **[B6] Scarce-resource reservation** | Ticketmaster, Airbnb booking, flash sale | One unit, many claimants; hold then commit under contention without overselling | 🟡 defined |
+| **[B6] Scarce-resource reservation** | Ticketmaster, Airbnb booking, flash sale / limited drop, airline seat booking, OpenTable / appointments, parking / EV-charging / GPU-quota reservation | One unit, many claimants; hold then commit under contention without overselling | ✅ [HLD](buckets/scarce-resource-reservation-hld.md) |
 | **[B7] Money / ledger** | Payment system, Stripe, Amazon shopping cart | Double-entry invariant; idempotency; "exactly once" approximated, never assumed | 🟡 defined |
 | **[B8] Counters / analytics** | YouTube likes counter, ad click aggregator | Hot-key counting and dedup at firehose scale; sketches instead of exact rows | 🟡 defined |
 | **[B9] File sync / cloud storage** | Dropbox | Chunk, dedup, conflict-resolve; Merkle diff of client vs. server state | 🟡 defined |
@@ -102,6 +102,7 @@ Prompts the article treats as standalone that have **no node in the DAG yet**. L
 | --- | --- |
 | Ad click aggregator | B8 |
 | Airbnb | B6 (+ B1) |
+| Airline seat booking | B6 |
 | Amazon Lambda / serverless | ⛔ gap |
 | Amazon S3 / object store | [Object Storage HLD](object-storage-hld.md) |
 | Amazon shopping cart | B7 (Dynamo: F3 / F6) |
@@ -135,6 +136,7 @@ Prompts the article treats as standalone that have **no node in the DAG yet**. L
 | Netflix | B4 |
 | Netflix recommendation | B16 |
 | Notification system | B14 |
+| OpenTable / restaurant reservation | B6 |
 | Pastebin | D1 / F3 / B8 |
 | Payment system | B7 |
 | Reddit | B1 |

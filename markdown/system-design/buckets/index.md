@@ -13,7 +13,7 @@ Each bucket note must use the 13 writing beats from [../adr.md](../adr.md) and i
 - [B3] Geo-spatial / proximity - depends: F2, F9, F13 - [Ride Matching HLD](ride-matching-hld.md)
 - [B4] Media storage / streaming - depends: F3, F4, F8, F9 - [Media Storage & Streaming HLD (YouTube)](video-streaming-platform-hld.md)
 - [B5] Search / autocomplete - depends: F2, F8, F12 - [Search Autocomplete / Typeahead HLD](search-autocomplete-hld.md)
-- [B6] Scarce-resource reservation - depends: F2, F7, F10
+- [B6] Scarce-resource reservation - depends: F2, F7, F10 - [Scarce-Resource Reservation HLD](scarce-resource-reservation-hld.md)
 - [B7] Money / ledger - depends: F1, F2, F7, F10
 - [B8] Counters / analytics - depends: F9, F11
 - [B9] File sync / cloud storage - depends: F2, F3, F10, F15

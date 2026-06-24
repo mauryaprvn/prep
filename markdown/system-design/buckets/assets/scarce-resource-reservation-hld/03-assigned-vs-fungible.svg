@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 472" font-family="monospace, sans-serif">
+  <rect width="880" height="472" fill="#f8fafc" rx="12"/>
+  <text x="440" y="28" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Key Design Fork (F2): Assigned Units vs Fungible Count</text>
+  <text x="440" y="48" text-anchor="middle" fill="#475569" font-size="10.5">The biggest decision: do claimants want a specific unit, or just any one of N? It changes the key, the claim, and the bottleneck.</text>
+
+  <!-- ===== LEFT: assigned ===== -->
+  <rect x="20" y="64" width="410" height="388" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" rx="10"/>
+  <text x="225" y="88" text-anchor="middle" fill="#1d4ed8" font-size="12" font-weight="bold">ASSIGNED — one row per identifiable unit</text>
+  <text x="225" y="106" text-anchor="middle" fill="#475569" font-size="9">seat 14C &#183; hotel room #237 &#183; flight seat &#183; Jan-3 room-night</text>
+
+  <!-- mini table -->
+  <rect x="44" y="120" width="362" height="26" fill="#ede9fe" stroke="#a78bfa" rx="4"/>
+  <text x="60" y="137" fill="#5b21b6" font-size="9">seat 14A</text>
+  <text x="250" y="137" fill="#5b21b6" font-size="9">state = confirmed (holder=Y)</text>
+  <rect x="44" y="148" width="362" height="26" fill="#fef9c3" stroke="#facc15" rx="4"/>
+  <text x="60" y="165" fill="#854d0e" font-size="9">seat 14B</text>
+  <text x="250" y="165" fill="#854d0e" font-size="9">state = held (X, exp T)</text>
+  <rect x="44" y="176" width="362" height="26" fill="#dcfce7" stroke="#4ade80" rx="4"/>
+  <text x="60" y="193" fill="#15803d" font-size="9">seat 14C</text>
+  <text x="250" y="193" fill="#15803d" font-size="9">state = available</text>
+  <rect x="44" y="204" width="362" height="26" fill="#dcfce7" stroke="#4ade80" rx="4"/>
+  <text x="60" y="221" fill="#15803d" font-size="9">seat 14D</text>
+  <text x="250" y="221" fill="#15803d" font-size="9">state = available</text>
+
+  <!-- claim -->
+  <rect x="44" y="244" width="362" height="58" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5" rx="6"/>
+  <text x="225" y="263" text-anchor="middle" fill="#1e3a8a" font-size="9" font-weight="bold">CLAIM = conditional UPDATE on that one row</text>
+  <text x="225" y="280" text-anchor="middle" fill="#1e40af" font-size="8">UPDATE seat SET state='held',holder=X</text>
+  <text x="225" y="293" text-anchor="middle" fill="#1e40af" font-size="8">WHERE id=14C AND state='available'</text>
+
+  <rect x="44" y="316" width="362" height="40" fill="#f0fdf4" stroke="#86efac" rx="6"/>
+  <text x="225" y="333" text-anchor="middle" fill="#166534" font-size="9" font-weight="bold">&#9989; contention spread across many rows</text>
+  <text x="225" y="348" text-anchor="middle" fill="#166534" font-size="8.5">key = (event_id, seat_id) &#183; composite, sortable for seat-map reads</text>
+
+  <rect x="44" y="362" width="362" height="74" fill="#fef2f2" stroke="#f87171" rx="6"/>
+  <text x="225" y="380" text-anchor="middle" fill="#b91c1c" font-size="9" font-weight="bold">&#9888; bottleneck: a hot EVENT</text>
+  <text x="225" y="396" text-anchor="middle" fill="#7f1d1d" font-size="8.5">all seats for one on-sale colocate on one partition</text>
+  <text x="225" y="410" text-anchor="middle" fill="#7f1d1d" font-size="8.5">&#8594; partition is hot even though rows differ</text>
+  <text x="225" y="426" text-anchor="middle" fill="#7f1d1d" font-size="8.5">fix: sub-partition seats / sections; waiting room</text>
+
+  <!-- ===== RIGHT: fungible ===== -->
+  <rect x="450" y="64" width="410" height="388" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" rx="10"/>
+  <text x="655" y="88" text-anchor="middle" fill="#b45309" font-size="12" font-weight="bold">FUNGIBLE — one counter, any unit will do</text>
+  <text x="655" y="106" text-anchor="middle" fill="#475569" font-size="9">100 flash-sale units &#183; 180 economy seats &#183; 50 GPU slots</text>
+
+  <!-- counter -->
+  <rect x="474" y="120" width="362" height="40" fill="#fde68a" stroke="#d97706" stroke-width="1.5" rx="6"/>
+  <text x="655" y="145" text-anchor="middle" fill="#92400e" font-size="13" font-weight="bold">stock(PS5):  available = 100</text>
+
+  <!-- claim -->
+  <rect x="474" y="172" width="362" height="58" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" rx="6"/>
+  <text x="655" y="191" text-anchor="middle" fill="#92400e" font-size="9" font-weight="bold">CLAIM = atomic decrement with a floor</text>
+  <text x="655" y="208" text-anchor="middle" fill="#a16207" font-size="8">UPDATE stock SET available=available-1</text>
+  <text x="655" y="221" text-anchor="middle" fill="#a16207" font-size="8">WHERE sku=X AND available &gt; 0</text>
+
+  <rect x="474" y="240" width="362" height="34" fill="#f0fdf4" stroke="#86efac" rx="6"/>
+  <text x="655" y="261" text-anchor="middle" fill="#166534" font-size="8.5" font-weight="bold">available &gt; 0 guard = never negative = never oversell</text>
+
+  <rect x="474" y="282" width="362" height="30" fill="#fef2f2" stroke="#f87171" rx="6"/>
+  <text x="655" y="301" text-anchor="middle" fill="#b91c1c" font-size="9" font-weight="bold">&#9888; bottleneck: ONE hot row — every buyer hits it</text>
+
+  <!-- sharded counter fix -->
+  <rect x="474" y="320" width="362" height="118" fill="#ecfeff" stroke="#06b6d4" stroke-width="1.5" rx="6"/>
+  <text x="655" y="338" text-anchor="middle" fill="#0e7490" font-size="9" font-weight="bold">FIX: shard the counter (100 &#8594; 10 buckets &#215; 10)</text>
+  <rect x="492" y="348" width="60" height="30" fill="#cffafe" stroke="#0891b2" rx="4"/>
+  <text x="522" y="367" text-anchor="middle" fill="#155e75" font-size="9">b0=10</text>
+  <rect x="560" y="348" width="60" height="30" fill="#cffafe" stroke="#0891b2" rx="4"/>
+  <text x="590" y="367" text-anchor="middle" fill="#155e75" font-size="9">b1=10</text>
+  <rect x="628" y="348" width="60" height="30" fill="#cffafe" stroke="#0891b2" rx="4"/>
+  <text x="658" y="367" text-anchor="middle" fill="#155e75" font-size="9">b2=10</text>
+  <text x="730" y="367" fill="#0e7490" font-size="11">&#183;&#183;&#183; b9=10</text>
+  <text x="655" y="398" text-anchor="middle" fill="#155e75" font-size="8.5">route buyer by hash(user) &#8594; decrement one bucket</text>
+  <text x="655" y="413" text-anchor="middle" fill="#155e75" font-size="8.5">display = sum(buckets) (eventually consistent)</text>
+  <text x="655" y="428" text-anchor="middle" fill="#0e7490" font-size="8.5" font-weight="bold">empty bucket &#8594; steal from a sibling, or fail fast</text>
+</svg>
