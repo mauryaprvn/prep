@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title { font-size: 16px; font-weight: 700; fill: #111827; }
+    .label { fill: #111827; font-weight: 600; font-size: 13px; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .fast { fill: #d1fae5; stroke: #047857; }
+    .med  { fill: #fef3c7; stroke: #b45309; }
+    .slow { fill: #fee2e2; stroke: #b91c1c; }
+    .verylow{fill:#e0e7ff; stroke:#3730a3; }
+    .gap-label { fill: #b91c1c; font-weight: 700; font-size: 12px; }
+  </style>
+
+  <text x="480" y="28" text-anchor="middle" class="title">The storage hierarchy: six orders of magnitude define every design decision</text>
+
+  <!-- Pyramid tiers as horizontal bars, narrowest at top -->
+  <!-- Each row: tier name | bar | latency | bandwidth | size | comment -->
+
+  <g transform="translate(40, 60)">
+    <!-- Column headers -->
+    <text x="0"   y="0" class="muted">Tier</text>
+    <text x="180" y="0" class="muted">Relative latency (log scale, base 10)</text>
+    <text x="640" y="0" class="muted">Typical latency</text>
+    <text x="780" y="0" class="muted">Capacity</text>
+    <line x1="0" y1="6" x2="880" y2="6" stroke="#e5e7eb"/>
+  </g>
+
+  <!-- Tiers (y, label, color class, bar width, latency-text, size-text) -->
+  <g transform="translate(40, 78)">
+    <!-- CPU register -->
+    <g transform="translate(0, 0)">
+      <text x="0"  y="22" class="label">CPU register</text>
+      <rect x="180" y="8" width="20"   height="22" class="fast"/>
+      <text x="640" y="22" class="label">0.3 ns</text>
+      <text x="780" y="22" class="muted">bytes</text>
+    </g>
+
+    <!-- L1 cache -->
+    <g transform="translate(0, 36)">
+      <text x="0"  y="22" class="label">L1 cache</text>
+      <rect x="180" y="8" width="35"   height="22" class="fast"/>
+      <text x="640" y="22" class="label">1 ns</text>
+      <text x="780" y="22" class="muted">32 KB</text>
+    </g>
+
+    <!-- L2 cache -->
+    <g transform="translate(0, 72)">
+      <text x="0"  y="22" class="label">L2 cache</text>
+      <rect x="180" y="8" width="55"   height="22" class="fast"/>
+      <text x="640" y="22" class="label">4 ns</text>
+      <text x="780" y="22" class="muted">1 MB</text>
+    </g>
+
+    <!-- L3 cache -->
+    <g transform="translate(0, 108)">
+      <text x="0"  y="22" class="label">L3 cache</text>
+      <rect x="180" y="8" width="80"   height="22" class="fast"/>
+      <text x="640" y="22" class="label">12 ns</text>
+      <text x="780" y="22" class="muted">32 MB</text>
+    </g>
+
+    <!-- DRAM -->
+    <g transform="translate(0, 144)">
+      <text x="0"  y="22" class="label">DRAM</text>
+      <rect x="180" y="8" width="130"  height="22" class="med"/>
+      <text x="640" y="22" class="label">100 ns</text>
+      <text x="780" y="22" class="muted">256 GB</text>
+    </g>
+
+    <!-- Big gap arrow -->
+    <g transform="translate(180, 178)">
+      <line x1="0" y1="0" x2="0" y2="36" stroke="#b91c1c" stroke-width="2" stroke-dasharray="3 3"/>
+      <text x="10" y="22" class="gap-label">~1000× latency cliff (DRAM → SSD)</text>
+    </g>
+
+    <!-- NVMe SSD -->
+    <g transform="translate(0, 218)">
+      <text x="0"  y="22" class="label">NVMe SSD (random read)</text>
+      <rect x="180" y="8" width="290"  height="22" class="slow"/>
+      <text x="640" y="22" class="label">100 µs</text>
+      <text x="780" y="22" class="muted">8 TB</text>
+    </g>
+
+    <!-- SATA SSD -->
+    <g transform="translate(0, 254)">
+      <text x="0"  y="22" class="label">SATA SSD (random read)</text>
+      <rect x="180" y="8" width="320"  height="22" class="slow"/>
+      <text x="640" y="22" class="label">200 µs</text>
+      <text x="780" y="22" class="muted">4 TB</text>
+    </g>
+
+    <!-- HDD -->
+    <g transform="translate(0, 290)">
+      <text x="0"  y="22" class="label">HDD (random seek)</text>
+      <rect x="180" y="8" width="450"  height="22" class="slow"/>
+      <text x="640" y="22" class="label">5–10 ms</text>
+      <text x="780" y="22" class="muted">20 TB</text>
+    </g>
+
+    <!-- Cloud object store -->
+    <g transform="translate(0, 326)">
+      <text x="0"  y="22" class="label">S3 / object store</text>
+      <rect x="180" y="8" width="540"  height="22" class="verylow"/>
+      <text x="640" y="22" class="label">50–100 ms</text>
+      <text x="780" y="22" class="muted">exabytes</text>
+    </g>
+  </g>
+
+  <!-- Takeaways panel -->
+  <g transform="translate(40, 460)">
+    <rect x="0" y="0" width="880" height="84" rx="8" fill="#f9fafb" stroke="#d1d5db"/>
+    <text x="20" y="22" class="label">Three consequences that drive every storage-engine choice</text>
+    <text x="20" y="44" class="muted">1. A buffer-pool miss costs ~1000× a buffer-pool hit → maximize cache hit rate (LRU/clock, working-set sizing).</text>
+    <text x="20" y="62" class="muted">2. Sequential I/O is 10–100× faster than random I/O → WALs, SSTables, append-only logs.</text>
+    <text x="20" y="80" class="muted">3. The unit is the page, not the byte → pack pages densely; touching one byte costs the whole page.</text>
+  </g>
+</svg>
