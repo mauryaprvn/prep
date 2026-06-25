@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 472" font-family="monospace, sans-serif">
+  <rect width="880" height="472" fill="#f8fafc" rx="12"/>
+  <text x="440" y="26" text-anchor="middle" fill="#0f172a" font-size="15" font-weight="bold">Confirm = a Saga, not a Transaction (F7) + Idempotency Keys (F10)</text>
+  <text x="440" y="45" text-anchor="middle" fill="#475569" font-size="10.5">You cannot 2PC an external card charge. Orchestrate forward steps with compensations; key every step so retries are no-ops.</text>
+
+  <!-- idempotency band -->
+  <rect x="30" y="62" width="810" height="26" fill="#ecfeff" stroke="#22d3ee" rx="6"/>
+  <text x="435" y="79" text-anchor="middle" fill="#0e7490" font-size="9.5">idempotency key = hash(order_id, step)  &#8594;  a replayed step that already ran is a no-op (at-least-once delivery, exactly-once effect)</text>
+
+  <text x="40" y="112" fill="#15803d" font-size="10" font-weight="bold">FORWARD (commit) &#8594;</text>
+
+  <!-- forward steps -->
+  <rect x="36" y="120" width="180" height="58" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5" rx="7"/>
+  <text x="126" y="142" text-anchor="middle" fill="#1e3a8a" font-size="10" font-weight="bold">S1 &#183; Reserve</text>
+  <text x="126" y="158" text-anchor="middle" fill="#1e40af" font-size="8.5">hold &#8594; pending_confirm</text>
+  <text x="126" y="171" text-anchor="middle" fill="#1e40af" font-size="8">Reservation Service</text>
+
+  <rect x="246" y="120" width="180" height="58" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5" rx="7"/>
+  <text x="336" y="142" text-anchor="middle" fill="#991b1b" font-size="10" font-weight="bold">S2 &#183; Charge</text>
+  <text x="336" y="158" text-anchor="middle" fill="#b91c1c" font-size="8.5">auth + capture card</text>
+  <text x="336" y="171" text-anchor="middle" fill="#b91c1c" font-size="8">Payment (external)</text>
+
+  <rect x="456" y="120" width="180" height="58" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" rx="7"/>
+  <text x="546" y="142" text-anchor="middle" fill="#92400e" font-size="10" font-weight="bold">S3 &#183; Issue</text>
+  <text x="546" y="158" text-anchor="middle" fill="#a16207" font-size="8.5">allocate / print ticket</text>
+  <text x="546" y="171" text-anchor="middle" fill="#a16207" font-size="8">Fulfillment</text>
+
+  <rect x="666" y="120" width="178" height="58" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" rx="7"/>
+  <text x="755" y="142" text-anchor="middle" fill="#5b21b6" font-size="10" font-weight="bold">S4 &#183; Confirm</text>
+  <text x="755" y="158" text-anchor="middle" fill="#6d28d9" font-size="8.5">state = CONFIRMED</text>
+  <text x="755" y="171" text-anchor="middle" fill="#6d28d9" font-size="8">Inventory (SoT)</text>
+
+  <line x1="216" y1="149" x2="244" y2="149" stroke="#16a34a" stroke-width="1.6"/><polygon points="244,144 252,149 244,154" fill="#16a34a"/>
+  <line x1="426" y1="149" x2="454" y2="149" stroke="#16a34a" stroke-width="1.6"/><polygon points="454,144 462,149 454,154" fill="#16a34a"/>
+  <line x1="636" y1="149" x2="664" y2="149" stroke="#16a34a" stroke-width="1.6"/><polygon points="664,144 672,149 664,154" fill="#16a34a"/>
+
+  <!-- failure marker on S3 -->
+  <text x="546" y="196" text-anchor="middle" fill="#b91c1c" font-size="9" font-weight="bold">&#10007; S3 fails (sold out upstream / printer down)</text>
+
+  <!-- compensation lane -->
+  <text x="40" y="244" fill="#b91c1c" font-size="10" font-weight="bold">&#8592; COMPENSATE (roll back, right to left)</text>
+
+  <rect x="36" y="252" width="180" height="50" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5" rx="7"/>
+  <text x="126" y="272" text-anchor="middle" fill="#991b1b" font-size="9.5" font-weight="bold">C1 &#183; Release hold</text>
+  <text x="126" y="289" text-anchor="middle" fill="#b91c1c" font-size="8.5">unit &#8594; AVAILABLE</text>
+
+  <rect x="246" y="252" width="180" height="50" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5" rx="7"/>
+  <text x="336" y="272" text-anchor="middle" fill="#991b1b" font-size="9.5" font-weight="bold">C2 &#183; Refund / void</text>
+  <text x="336" y="289" text-anchor="middle" fill="#b91c1c" font-size="8.5">reverse the charge</text>
+
+  <rect x="456" y="252" width="180" height="50" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" rx="7"/>
+  <text x="546" y="272" text-anchor="middle" fill="#64748b" font-size="9.5" font-weight="bold">C3 &#183; (n/a — S3 failed)</text>
+  <text x="546" y="289" text-anchor="middle" fill="#94a3b8" font-size="8.5">nothing to undo here</text>
+
+  <!-- vertical pairing arrows -->
+  <line x1="126" y1="178" x2="126" y2="250" stroke="#ef4444" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="336" y1="178" x2="336" y2="250" stroke="#ef4444" stroke-width="1" stroke-dasharray="3 3"/>
+  <!-- rollback flow right to left -->
+  <path d="M 500 230 C 470 240, 440 245, 426 268" fill="none" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="5 3"/><polygon points="430,261 424,270 434,272" fill="#dc2626"/>
+  <line x1="246" y1="277" x2="218" y2="277" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="5 3"/><polygon points="222,272 214,277 222,282" fill="#dc2626"/>
+  <text x="430" y="320" text-anchor="middle" fill="#b91c1c" font-size="8.5">failure triggers compensations in reverse: C2 (refund) then C1 (release) &#8594; no charge stranded, no unit stranded</text>
+
+  <!-- reconciliation callout -->
+  <rect x="30" y="346" width="810" height="104" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" rx="8"/>
+  <text x="48" y="368" fill="#b45309" font-size="10.5" font-weight="bold">The nightmare: crash between S2 (charged) and S4 (confirmed) — money taken, no ticket.</text>
+  <text x="48" y="388" fill="#92400e" font-size="9.5">&#8226;  Durable <tspan font-weight="bold">saga log + transactional outbox</tspan>: the charge and the "I charged" record commit together, so a recovery worker can resume.</text>
+  <text x="48" y="406" fill="#92400e" font-size="9.5">&#8226;  On restart, replay from the last committed step. Idempotency keys make the replay safe: re-charge is a no-op, re-confirm is a no-op.</text>
+  <text x="48" y="424" fill="#92400e" font-size="9.5">&#8226;  "Charged but unissued" is a <tspan font-weight="bold">reconcilable</tspan> state a job sweeps up &#8212; never a silent double-charge and never an oversell.</text>
+  <text x="48" y="442" fill="#b45309" font-size="9.5" font-weight="bold">Exactly-once is an <tspan font-style="italic">effect</tspan> you engineer (idempotency + reconciliation), never a delivery guarantee you assume.</text>
+</svg>

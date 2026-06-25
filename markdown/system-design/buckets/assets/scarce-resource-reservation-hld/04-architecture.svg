@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 582" font-family="monospace, sans-serif">
+  <rect width="880" height="582" fill="#f8fafc" rx="12"/>
+  <text x="440" y="28" text-anchor="middle" fill="#0f172a" font-size="15" font-weight="bold">Scarce-Resource Reservation — Baseline Architecture</text>
+
+  <!-- top band -->
+  <rect x="40" y="64" width="120" height="36" fill="#eef2ff" stroke="#6366f1" rx="6"/>
+  <text x="100" y="86" text-anchor="middle" fill="#3730a3" font-size="10">Buyer client</text>
+  <rect x="210" y="64" width="170" height="36" fill="#f1f5f9" stroke="#64748b" rx="6"/>
+  <text x="295" y="80" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="bold">Virtual Waiting Room</text>
+  <text x="295" y="93" text-anchor="middle" fill="#475569" font-size="8">admit at a controlled rate</text>
+  <rect x="430" y="64" width="160" height="36" fill="#f1f5f9" stroke="#64748b" rx="6"/>
+  <text x="510" y="86" text-anchor="middle" fill="#334155" font-size="10">API Gateway / Edge</text>
+
+  <line x1="160" y1="82" x2="208" y2="82" stroke="#94a3b8" stroke-width="1.3"/><polygon points="208,78 216,82 208,86" fill="#94a3b8"/>
+  <line x1="380" y1="82" x2="428" y2="82" stroke="#94a3b8" stroke-width="1.3"/><polygon points="428,78 436,82 428,86" fill="#94a3b8"/>
+
+  <!-- zone labels -->
+  <text x="130" y="132" text-anchor="middle" fill="#15803d" font-size="11" font-weight="bold">READ / BROWSE</text>
+  <text x="445" y="132" text-anchor="middle" fill="#6d28d9" font-size="11" font-weight="bold">CLAIM — strong + durable</text>
+  <text x="710" y="132" text-anchor="middle" fill="#c2410c" font-size="11" font-weight="bold">CONFIRM — saga</text>
+
+  <!-- gateway branches -->
+  <line x1="470" y1="100" x2="160" y2="148" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4 3"/><polygon points="160,144 152,149 162,153" fill="#94a3b8"/>
+  <line x1="510" y1="100" x2="450" y2="148" stroke="#94a3b8" stroke-width="1.2"/><polygon points="450,143 446,152 456,150" fill="#94a3b8"/>
+
+  <!-- READ zone -->
+  <rect x="40" y="150" width="180" height="44" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5" rx="6"/>
+  <text x="130" y="169" text-anchor="middle" fill="#15803d" font-size="10" font-weight="bold">Availability Service</text>
+  <text x="130" y="184" text-anchor="middle" fill="#166534" font-size="8.5">browse &#183; seat map &#183; "N left"</text>
+
+  <rect x="40" y="226" width="180" height="62" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5" rx="6"/>
+  <text x="130" y="246" text-anchor="middle" fill="#15803d" font-size="10" font-weight="bold">Availability View</text>
+  <text x="130" y="261" text-anchor="middle" fill="#166534" font-size="8.5">cached seat map / counts</text>
+  <text x="130" y="277" text-anchor="middle" fill="#166534" font-size="8" font-weight="bold">DERIVED &#183; eventually consistent</text>
+  <line x1="130" y1="194" x2="130" y2="224" stroke="#16a34a" stroke-width="1.3"/><polygon points="126,224 134,224 130,232" fill="#16a34a"/>
+
+  <!-- CLAIM zone -->
+  <rect x="350" y="150" width="200" height="44" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5" rx="6"/>
+  <text x="450" y="168" text-anchor="middle" fill="#1e3a8a" font-size="10" font-weight="bold">Reservation Service</text>
+  <text x="450" y="183" text-anchor="middle" fill="#1e40af" font-size="8.5">hold / confirm / release &#8212; owns the claim</text>
+
+  <rect x="350" y="226" width="200" height="62" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" rx="6"/>
+  <text x="450" y="246" text-anchor="middle" fill="#5b21b6" font-size="10" font-weight="bold">Inventory Store</text>
+  <text x="450" y="261" text-anchor="middle" fill="#5b21b6" font-size="8.5">per-unit rows / sharded counter</text>
+  <text x="450" y="277" text-anchor="middle" fill="#6d28d9" font-size="8" font-weight="bold">SOURCE OF TRUTH (strong, durable)</text>
+  <line x1="450" y1="194" x2="450" y2="224" stroke="#7c3aed" stroke-width="1.4"/><polygon points="446,224 454,224 450,232" fill="#7c3aed"/>
+  <text x="540" y="214" text-anchor="middle" fill="#6d28d9" font-size="8">atomic CAS</text>
+
+  <!-- Hold store -->
+  <rect x="350" y="320" width="200" height="54" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.5" rx="6"/>
+  <text x="450" y="340" text-anchor="middle" fill="#854d0e" font-size="10" font-weight="bold">Hold / Lease Store</text>
+  <text x="450" y="355" text-anchor="middle" fill="#a16207" font-size="8.5">Redis TTL &#183; soft-state leases</text>
+  <text x="450" y="368" text-anchor="middle" fill="#a16207" font-size="8">hot-path hold; DB is the backstop</text>
+  <line x1="450" y1="288" x2="450" y2="318" stroke="#ca8a04" stroke-width="1.3" stroke-dasharray="4 3"/><polygon points="446,318 454,318 450,326" fill="#ca8a04"/>
+
+  <!-- CDC inventory -> availability view -->
+  <line x1="348" y1="258" x2="222" y2="258" stroke="#7c3aed" stroke-width="1.2" stroke-dasharray="5 4"/><polygon points="226,254 218,258 226,262" fill="#7c3aed"/>
+  <text x="285" y="250" text-anchor="middle" fill="#6d28d9" font-size="8">CDC / read-replica</text>
+
+  <!-- CONFIRM zone -->
+  <rect x="610" y="150" width="200" height="48" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5" rx="6"/>
+  <text x="710" y="170" text-anchor="middle" fill="#9a3412" font-size="10" font-weight="bold">Checkout Orchestrator</text>
+  <text x="710" y="186" text-anchor="middle" fill="#c2410c" font-size="8.5">saga: reserve &#8594; charge &#8594; issue</text>
+  <line x1="550" y1="172" x2="608" y2="172" stroke="#ea580c" stroke-width="1.3"/><polygon points="608,168 616,172 608,176" fill="#ea580c"/>
+  <text x="579" y="164" text-anchor="middle" fill="#c2410c" font-size="8">confirm()</text>
+
+  <!-- orchestrator -> mark confirmed in inventory -->
+  <path d="M 610 192 C 560 210, 560 218, 552 234" fill="none" stroke="#7c3aed" stroke-width="1.2" stroke-dasharray="4 3"/><polygon points="548,228 553,238 557,229" fill="#7c3aed"/>
+  <text x="600" y="224" text-anchor="middle" fill="#6d28d9" font-size="7.5">mark CONFIRMED</text>
+
+  <!-- payment + fulfillment -->
+  <rect x="610" y="320" width="96" height="54" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5" rx="6"/>
+  <text x="658" y="343" text-anchor="middle" fill="#991b1b" font-size="9.5" font-weight="bold">Payment</text>
+  <text x="658" y="358" text-anchor="middle" fill="#b91c1c" font-size="7.5">external &#183; idempotent</text>
+  <rect x="714" y="320" width="96" height="54" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" rx="6"/>
+  <text x="762" y="343" text-anchor="middle" fill="#92400e" font-size="9.5" font-weight="bold">Fulfillment</text>
+  <text x="762" y="358" text-anchor="middle" fill="#a16207" font-size="7.5">issue ticket</text>
+  <line x1="690" y1="198" x2="664" y2="318" stroke="#ea580c" stroke-width="1.2"/><polygon points="660,310 663,320 668,311" fill="#ea580c"/>
+  <line x1="730" y1="198" x2="760" y2="318" stroke="#ea580c" stroke-width="1.2"/><polygon points="756,310 761,320 765,310" fill="#ea580c"/>
+
+  <!-- Sweeper -->
+  <rect x="350" y="398" width="200" height="48" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.5" rx="6"/>
+  <text x="450" y="418" text-anchor="middle" fill="#854d0e" font-size="10" font-weight="bold">Sweeper / timing wheel</text>
+  <text x="450" y="433" text-anchor="middle" fill="#a16207" font-size="8.5">reclaim expired holds (idempotent)</text>
+  <line x1="450" y1="398" x2="450" y2="376" stroke="#ca8a04" stroke-width="1.2"/><polygon points="446,382 450,374 454,382" fill="#ca8a04"/>
+  <path d="M 408 398 C 360 360, 360 320, 392 292" fill="none" stroke="#ea580c" stroke-width="1.2" stroke-dasharray="4 3"/><polygon points="388,298 393,288 397,297" fill="#ea580c"/>
+  <text x="332" y="346" text-anchor="middle" fill="#c2410c" font-size="7.5">expire &#8594;</text>
+  <text x="332" y="356" text-anchor="middle" fill="#c2410c" font-size="7.5">AVAILABLE</text>
+
+  <!-- Legend -->
+  <rect x="40" y="468" width="800" height="96" fill="#fafafa" stroke="#e2e8f0" rx="8"/>
+  <rect x="56" y="482" width="14" height="14" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="78" y="493" fill="#5b21b6" font-size="9.5">Source of truth — strong + durable; the ONLY writer of inventory state. The atomic claim lives here.</text>
+  <rect x="56" y="504" width="14" height="14" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="78" y="515" fill="#15803d" font-size="9.5">Derived view — availability is eventually consistent &amp; cacheable; it is re-validated against truth at claim time.</text>
+  <rect x="56" y="526" width="14" height="14" fill="#fef9c3" stroke="#ca8a04"/>
+  <text x="78" y="537" fill="#854d0e" font-size="9.5">Soft state / async — leases (TTL) and the sweeper; safe to lose and rebuild, never the record of a CONFIRMED sale.</text>
+  <rect x="56" y="548" width="14" height="14" fill="#ffedd5" stroke="#ea580c"/>
+  <text x="78" y="559" fill="#c2410c" font-size="9.5">Saga — confirm spans Reservation + Payment + Fulfillment with idempotency keys and compensations (F7 + F10).</text>
+</svg>
