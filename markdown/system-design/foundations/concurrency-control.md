@@ -271,15 +271,15 @@ Detection is what relational engines use because it makes the common (no-deadloc
 
 ---
 
-## 4. MVCC: Snapshot Reads For The Cost Of Storage
+## 4. MVCC: Snapshot Reads Without Blocking
 
-The trick in one sentence: **never destroy the old value when a write happens; let the old value linger until no one needs it any more**. The writer creates a new version. The reader sees whichever version belonged to its world. They stop fighting because they are no longer touching the same bytes.
+Under strict 2PL, a reader and a writer on the same row block each other: the writer holds the X-lock, the reader's S-lock conflicts, and one of them waits. MVCC removes that wait with a single idea: **a write does not overwrite the old value, it adds a new version next to it.** The old version stays until no transaction can still need it. A reader and a writer on the same row now touch *different versions*, so neither waits for the other.
 
-The mechanism that says "which version belonged to your world" is the **snapshot**: the state of committed data at the instant your transaction began. Every read inside your transaction returns data as of that instant, no matter how many other transactions commit in between:
+That immediately raises a question: if a row has several versions, which one does a given query read? The answer is the query's **snapshot** — the set of data that was already committed at the instant the query's transaction began. A reader returns the newest version that was committed as of its snapshot and ignores anything committed later, no matter how many writers commit while it runs.
 
 ![Snapshot isolation: two readers, two snapshots, one row, different answers](./assets/concurrency-control/06-snapshot-timeline.svg)
 
-Writer W begins at t=100, commits at t=120. Reader A took its snapshot at t=110 and sees the old value forever. Reader B took its snapshot at t=125 and sees the new value. Both readers can be running at exactly the same wall-clock instant. The snapshot decides, not the wall clock.
+Writer W begins at t=100 and commits at t=120. Reader A took its snapshot at t=110, before W committed, so it reads the old value for its whole life. Reader B took its snapshot at t=125, after W committed, so it reads the new value. Both can be running at the same wall-clock instant; the snapshot decides what each one sees, not the wall clock.
 
 In SQL, the snapshot is pinned by the isolation level. Under `REPEATABLE READ`, a reader keeps the same snapshot for its whole transaction even as writers commit underneath it:
 
@@ -303,41 +303,46 @@ SELECT balance FROM accounts WHERE id = 1;    -- now a fresh snapshot => 2000
 
 Reader A never waited and never took a lock; it simply kept reading the old row version that was current when its snapshot was taken. Under `READ COMMITTED` (PostgreSQL's default) each *statement* takes a fresh snapshot, so the second `SELECT` would have returned 2000 — the same MVCC machinery, a different snapshot lifetime.
 
-### 4.1 The visibility rule, stated once
+### 4.1 Why each version stores xmin and xmax
 
-Every MVCC engine evaluates the same predicate per tuple version:
+For the snapshot rule to work, the engine has to look at a version and decide whether that version belongs in this reader's snapshot. To decide that, every version has to answer two questions about itself: **when did I start existing, and when did I stop?** A version is the right one to read only if it already existed when the snapshot was taken *and* had not yet been replaced as of that snapshot.
 
-```
-Tuple version V is visible to snapshot S iff
-    V.created_by  committed before S    AND
-    (V.deleted_by  is 0
-        OR V.deleted_by  was committed AFTER S
-        OR V.deleted_by  aborted)
-```
+So the engine stamps two transaction ids into every version's header:
 
-In English: "this version was there when I started, and nobody has yet deleted it from my point of view." In PostgreSQL, `created_by` is `xmin` and `deleted_by` is `xmax`. In InnoDB, both are reachable through `DB_TRX_ID` on the row and the undo chain via `DB_ROLL_PTR`. In RocksDB, they are the sequence number on the key entry and the sequence number on a tombstone.
+- **xmin** — the id of the transaction that *created* this version (an `INSERT`, or the new half of an `UPDATE`). Meaning: "I started existing when xmin committed."
+- **xmax** — the id of the transaction that *deleted or replaced* this version (a `DELETE`, or the old half of an `UPDATE`). It is `0` while the version is still current. Meaning: "I stopped existing when xmax committed."
 
-PostgreSQL exposes these header columns directly, so you can watch a version chain form. `xmin`/`xmax` are normally hidden system columns:
+An `UPDATE` is internally a delete-plus-insert: it stamps `xmax` on the old version (marking it superseded) and writes a new version with a fresh `xmin`. A row's history is therefore a chain of versions where each version's `xmax` equals the next version's `xmin`. PostgreSQL exposes both stamps as hidden system columns, so you can watch the chain directly:
 
 ```sql
--- after INSERT then UPDATE of the same logical row
+-- one row that was INSERTed (balance 1000), then UPDATEd to 2000
 SELECT xmin, xmax, ctid, balance FROM accounts WHERE id = 1;
 
 --  xmin | xmax | ctid  | balance
 -- ------+------+-------+---------
---  4011 |    0 | (0,2) |    2000     -- live version: created by txn 4011, not deleted
-
--- the OLD version is still in the heap until VACUUM; xmax marks who superseded it:
---  xmin | xmax | ctid  | balance
--- ------+------+-------+---------
---  4007 | 4011 | (0,1) |    1000     -- created by 4007, deleted-by 4011, ctid -> (0,2)
+--  4007 | 4011 | (0,1) |    1000   -- old version: born in txn 4007, replaced by txn 4011
+--  4011 |    0 | (0,2) |    2000   -- new version: born in txn 4011, still current
 ```
 
-A reader whose snapshot was taken before txn 4011 committed evaluates the predicate against both tuples: the `(0,1)` tuple (`xmin=4007` committed, `xmax=4011` *not yet* committed for me) is **visible**, and the `(0,2)` tuple (`xmin=4011` not committed for me) is **not** — so it reads `1000`. A reader after 4011 sees the reverse and reads `2000`. Same heap, same instant, different answer — exactly the rule above, executed per tuple.
+Both versions are physically in the heap (the old one lingers until `VACUUM` removes it). To pick which one to return, the engine asks the two questions of each version, *relative to the reader's snapshot*:
 
-As a decision tree the engine applies on every visit:
+- A reader whose snapshot predates txn 4011 — for whom 4011 has not committed — sees the old version as `xmin=4007` (committed, in my past) and `xmax=4011` (not committed for me, so not yet replaced) → **visible**. The new version is `xmin=4011` (not committed for me) → **invisible**. It reads `1000`.
+- A reader whose snapshot postdates 4011 sees the reverse and reads `2000`.
 
-![Visibility predicate as a decision tree](./assets/concurrency-control/08-visibility-rule.svg)
+Same heap, same instant, different answer — entirely because the two readers answer "did this version's creator commit before me?" and "did its replacer commit before me?" differently.
+
+Written out, that is the visibility rule every MVCC engine evaluates per version on every read:
+
+```
+Version V is visible to my snapshot iff
+    xmin committed before my snapshot         -- its creator is in my past
+  AND
+    ( xmax is 0                               -- nothing has replaced it, or
+      OR xmax committed after my snapshot     -- it was replaced, but after my time, or
+      OR xmax was aborted )                   -- the replacer rolled back, so V still counts
+```
+
+The only thing that changes between engines is the names of the two stamps. PostgreSQL calls them `xmin`/`xmax`. InnoDB reaches them through `DB_TRX_ID` on the row plus the undo chain via `DB_ROLL_PTR`. RocksDB uses the sequence number on the key entry and on its tombstone. The rule above is the same in all of them.
 
 ### 4.2 Three places to keep the old version
 
@@ -361,9 +366,9 @@ An index entry is a pointer. It says "row id=42 may live at `(page, slot)`." It 
 
 This is also where covering indexes get tricky in PostgreSQL. A covering index can carry the *returned column values* in its leaves (`INCLUDE`), but it does not carry per-version visibility state for every concurrent transaction. PostgreSQL closes that gap with a **visibility map**, one bit per heap page meaning "every tuple here is visible to everyone." Index-only scans are only truly heap-free when the page bit is set, and the bit is maintained by `VACUUM`. The chain "write-heavy table → vacuum behind → bit unset → index-only scan degrades to heap fetches" is the canonical PostgreSQL performance mystery.
 
-### 4.4 The bill comes due
+### 4.4 The cost: old versions must be stored, then cleaned up
 
-MVCC trades storage and a cleanup process for non-blocking reads and writes. Every engine pays the bill in a different currency:
+MVCC trades storage and a cleanup process for non-blocking reads and writes. Every engine pays for that in a different way:
 
 | Symptom | Engine | Underlying cost |
 |---|---|---|
