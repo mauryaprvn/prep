@@ -23,7 +23,7 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 | # | File | State | Branch | Last updated | Notes |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `markdown/system-design/distributed-rate-limiter-hld.md` | merged | `claude/serene-pasteur-7n3e6n` → `main` | 2026-06-26 | PR #185 merged (squash). Open questions still pending owner decision — see Round 1 below |
-| 2 | `markdown/system-design/foundations/partitioning-and-sharding.md` | posted-for-review | `claude/laughing-ramanujan-ekejut` | 2026-06-26 | Pushed (commit `df9c92f`). Acme Orders Phase 1–4 walkthrough + §10.5 mental models + bridges. Owner notified; awaiting Round 1 comments. See per-file thread below |
+| 2 | `markdown/system-design/foundations/partitioning-and-sharding.md` | revised | `claude/laughing-ramanujan-ekejut` | 2026-06-26 | Round 1 comment from owner: Phase 2 diagram not rendering. Fixed: quoted all Mermaid labels, repaired Phase 4 `USE` node/subgraph collision, replaced unicode `×` with ASCII. New patterns promoted to standing list. See per-file thread |
 
 ## Per-file Review Threads
 
@@ -67,7 +67,15 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 - §10.5 introduces a third numbering style (§10.5 rather than a fresh §11) to slot before the existing Closing. Acceptable, or rename §11 → §12 and call this §11?
 - Phase 4's regional partitioning paragraph touches multi-region in a sentence — should it cross-link more aggressively to `multi-region-and-disaster-recovery.md`, or stay terse to avoid duplicating that note?
 
-**Round 1 comments received:** _(awaiting)_
+**Round 1 comments received:**
+- Owner (2026-06-26): "Phase 2 — Medium Scale is not rendering."
+
+**Round 1 fixes (2026-06-26):**
+- Root cause: Phase 2 Mermaid edge label `|hash(customer_id)% 16|` contained unquoted parentheses; Mermaid's flowchart parser reads `(` as the start of a node shape inside an edge label and fails the whole diagram. Replaced with the quoted form `|"hash(customer_id) % 16"|` and quoted all sibling node labels too.
+- Defensive sweep: applied the same quoted-label treatment to Phase 3's diagram (cylinder nodes and edge labels) and renamed Phase 4's `Shard 3 (zoom)` subgraph title to drop parens.
+- Phase 4 had a second latent bug: a node `USE[us-east cluster]` and a `subgraph USE` shared the same id, making the subgraph wrap the node ambiguously. Removed the standalone node and let the subgraph itself be USE with a quoted title `["us-east cluster"]`. Also replaced the unicode `×3` with ASCII `x3` to avoid any font-rendering surprises in the inline preview.
+
+**Standing pattern to apply on future files:** Always quote Mermaid node labels (`X["label"]`) and edge labels (`-->|"label"|`) when they contain any of `( ) % , : ; / -` — even when the current renderer tolerates it, the next one may not. Promoted to the Standing patterns table below.
 
 ## Standing reviewer-feedback patterns to apply on future files
 
@@ -75,7 +83,9 @@ _Empty until first round of reviews comes back. Once patterns repeat across file
 
 | Pattern | Source file | Decision date | Apply to |
 | --- | --- | --- | --- |
-| _none yet_ | — | — | — |
+| Always quote Mermaid node and edge labels (`X["..."]`, `-->\|"..."\|`) when they contain `( ) % , : ; / -`. Unquoted parens in edge labels break the parser silently. | `partitioning-and-sharding.md` Round 1 | 2026-06-26 | every future Mermaid diagram |
+| Never give a Mermaid node and a `subgraph` the same identifier — the parser treats it ambiguously and the diagram may render with phantom edges. | `partitioning-and-sharding.md` Round 1 (Phase 4 `USE` collision) | 2026-06-26 | every future Mermaid diagram |
+| Prefer ASCII (`x3`) over unicode (`×3`) in diagram labels when the inline renderer's font coverage is unknown. | `partitioning-and-sharding.md` Round 1 | 2026-06-26 | diagram labels |
 
 ## Open follow-ups across the prep folder
 

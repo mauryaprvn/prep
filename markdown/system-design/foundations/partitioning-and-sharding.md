@@ -122,11 +122,11 @@ the cluster map.
 ```mermaid
 flowchart TB
     C[Client] --> R[Router / vtgate]
-    R -->|hash(customer_id)% 16| S0[(Shard 0<br/>~3.1M orders)]
-    R --> S1[(Shard 1)]
-    R --> S2[(Shard 2)]
+    R -->|"hash(customer_id) % 16"| S0[("Shard 0<br/>~3.1M orders")]
+    R --> S1[("Shard 1")]
+    R --> S2[("Shard 2")]
     R --> SDots[...]
-    R --> S15[(Shard 15)]
+    R --> S15[("Shard 15")]
 ```
 
 Each shard is **its own complete storage engine**: its own heap, its own B+ trees, its
@@ -173,12 +173,12 @@ its shard. Survive any single node loss with < 1 s of unavailability.
 ```mermaid
 flowchart TB
     C[Client] --> R[Router]
-    R -->|customer_id query| BSH[Base shards 0..15<br/>each primary + 2 replicas]
-    R -->|status query| GSI[GSI on status<br/>own shard set]
-    BSH -.->|dual-write| GSI
-    subgraph Shard3["Shard 3 (zoom)"]
-      P[(Primary)] -- WAL --> RA[(Replica A)]
-      P -- WAL --> RB[(Replica B)]
+    R -->|"customer_id query"| BSH["Base shards 0..15<br/>each primary + 2 replicas"]
+    R -->|"status query"| GSI["GSI on status<br/>own shard set"]
+    BSH -.->|"dual-write"| GSI
+    subgraph Shard3["Shard 3 zoom"]
+      P[("Primary")] -- WAL --> RA[("Replica A")]
+      P -- WAL --> RB[("Replica B")]
     end
     BSH -.- Shard3
 ```
@@ -218,12 +218,12 @@ Vitess all converge to:
 
 ```mermaid
 flowchart TB
-    GC[Global Client] --> GR[Geo Router]
-    GR -->|home=us-east| USE[us-east cluster]
-    GR -->|home=eu-west| EUW[eu-west cluster]
-    GR -->|home=ap-south| APS[ap-south cluster]
-    subgraph USE
-      SM[Slot Map<br/>16,384 slots] --> N1[Shard 0..N<br/>each replicated ×3]
+    GC["Global Client"] --> GR["Geo Router"]
+    GR -->|"home=us-east"| USE
+    GR -->|"home=eu-west"| EUW["eu-west cluster"]
+    GR -->|"home=ap-south"| APS["ap-south cluster"]
+    subgraph USE["us-east cluster"]
+      SM["Slot Map<br/>16,384 slots"] --> N1["Shard 0..N<br/>each replicated x3"]
     end
 ```
 
