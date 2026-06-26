@@ -22,7 +22,7 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 
 | # | File | State | Branch | Last updated | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `markdown/system-design/distributed-rate-limiter-hld.md` | posted-for-review | `claude/serene-pasteur-7n3e6n` | 2026-06-26 | Initial layered walkthrough added; see Round 1 below |
+| 1 | `markdown/system-design/distributed-rate-limiter-hld.md` | merged | `claude/serene-pasteur-7n3e6n` → `main` | 2026-06-26 | PR #185 merged (squash). Open questions still pending owner decision — see Round 1 below |
 
 ## Per-file Review Threads
 
@@ -42,11 +42,11 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 - Should Phase 4's diagram replace the existing static SVG, or sit alongside it?
 - Mermaid renders inline in GitHub but not in the PDF export pipeline — confirm whether to also commit static SVG fallbacks for the four new diagrams under `assets/distributed-rate-limiter-hld/`.
 
-**Round 1 comments received:** _(awaiting reviewer)_
+**Round 1 comments received:** Owner accepted without inline comments and asked for merge directly (2026-06-26).
 
-**Round 2 changes:** _(pending)_
+**Round 2 changes:** _(none required for merge)_
 
-**Final approval:** _(pending)_
+**Final approval:** Merged via PR #185 (squash) into `main` on 2026-06-26. Open questions above remain pending — answer them on the next file's first pass and backfill any retroactive edits here if a decision contradicts what shipped.
 
 ## Standing reviewer-feedback patterns to apply on future files
 
