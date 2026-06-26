@@ -14,9 +14,9 @@ Read scaling is the art of choosing **how many layers**, **how stale each may be
 
 ### The Layered Read Path
 
-![Layered read path: client → CDN → gateway → app cache → distributed cache → replica → SoT, with materialized view fed by SoT events](assets/caching-and-read-scaling/layered-read-path.svg)
+![Layered read path: client → client cache → CDN → gateway → app-local cache → distributed cache → replica → SoT, with a materialized view fed by SoT events](assets/caching-and-read-scaling/layered-read-path.svg)
 
-Reads flow top to bottom on miss; writes flow into the SoT first; invalidations and events fan out from there. Latency grows by roughly an order of magnitude per layer, so most QPS should die in the top three rows.
+Reads flow left to right on miss; writes land in the SoT first; invalidations and events fan out from there. Latency grows by roughly an order of magnitude the deeper a miss falls, so most QPS should die in the first three or four boxes.
 
 Every layer must answer: **what is cached, under what key, who writes it, who invalidates it, and what happens on miss or failure?**
 
@@ -80,7 +80,27 @@ Cache design starts with **what the application asks for**, not with what storag
 | **Leaderboard / top-K** | `topPlayersToday()` | Sorted-set in Redis, periodic materialization | Full scan on every request |
 | **Session / profile read** | `session(token)`, `me()` | Distributed cache keyed by session token | Read replica (cold and slow) |
 
-**Interview signal:** name the pattern first ("this is a fanout-on-write feed read"), then choose the layer. Candidates who jump to "Redis" before naming the pattern get marked down.
+### Why each fit works — and why the bad fit fails
+
+The "natural shape" is never arbitrary. Four properties of the access pattern decide it. Name the property out loud and the layer chooses itself:
+
+1. **Shape match** — does the read's shape (point, range, ranked, text, fold) match what the structure is *good* at? A `GET` is great at point lookups, terrible at "ranked top 100."
+2. **Cardinality / reuse** — how many distinct keys exist, and is the same key read often enough to earn its slot? Caches pay off only when reuse is high; high-cardinality reads get a near-zero hit rate.
+3. **Mutation rate vs invalidation cost** — how often does the value change, and how expensive is each change to apply to the cached form? Cheap if one write touches one entry; ruinous if one write rewrites a whole blob.
+4. **Consistency / cost** — freshness and security needs, plus value size. Security-sensitive or large values change the answer regardless of latency.
+
+- **Point lookup by ID** — one key → one value is *exactly* a hash map: O(1), and the same `user:123` is read constantly (high reuse). A materialized view is overkill because there is no shape mismatch to bridge — you would build a pipeline to reproduce what a single `GET` already does.
+- **List by owner/parent** — reads want "items under X"; writes append or remove one item. Caching a **list of IDs** lets a one-item change touch the list cheaply (push/remove one element) and hydrate bodies from the object cache. A single serialized blob forces deserialize → mutate → rewrite the *entire* list on every insert: write amplification that grows with list length.
+- **Timeline / feed** — the read shape (merged, ranked, per-viewer) does not match the write shape (one author posts once). That mismatch is the whole reason a precomputed view exists. A query-result cache fails because every viewer at every cursor is a distinct query — cardinality explodes and hit rate collapses.
+- **Search query** — results depend on tokenization, ranking, and filters that a key-value `GET` cannot express; you need an inverted index. An object cache has no shape match at all. A result cache helps only for the *popular head* of queries (Zipfian), so it sits **in front of** the index, not in place of it.
+- **Aggregate read** — the value is a fold over many rows that changes continuously. A counter / sharded-counter store makes the increment O(1) and the read cheap. Live `SUM()` on the transactions table per request rescans rows the SoT was never shaped to serve at read QPS.
+- **Blob / media read** — values are large (KB–MB) and immutable once published, so the win is serving bytes close to the user with a long TTL behind a versioned URL — a CDN. Redis is wrong on **size** (RAM cost per MB) and **shape** (a byte stream, not a small keyed value).
+- **Permission check** — correctness, not latency, dominates: a stale *allow* after a revoke is a security incident. A short-TTL cache with revoke-driven invalidation bounds that exposure to seconds; a long-TTL cache turns a revoke into an hours-long hole.
+- **Configuration / feature flag** — tiny dataset, read on nearly every request, identical across replicas, rarely changes. A local in-process cache removes the network hop entirely; a per-request DB read adds a round-trip to almost every request for data that almost never changes.
+- **Leaderboard / top-K** — the read is "ordered top N," which is exactly a sorted set's strength (`ZREVRANGE` is O(log n + k)). A full scan + sort per request is O(n log n) over the whole population for a result that barely moves between reads.
+- **Session / profile read** — looked up by an opaque token on every authenticated request, must be sub-ms, and is shared across all app instances — a distributed cache keyed by token. A read replica is *cold* for this (a random token is unlikely to be in its working set) and adds SQL latency to the hottest path in the system.
+
+**Interview signal:** name the pattern first ("this is a fanout-on-write feed read"), then say which of the four properties forces the layer ("the read shape doesn't match the write shape, so a precomputed view"). Candidates who jump to "Redis" before naming the pattern get marked down.
 
 ---
 
@@ -124,21 +144,90 @@ Each layer below has a precise role. Mixing them up is the most common staff-lev
 - **Bad at:** Complex multi-row queries; anything that depends on global ordering.
 - **Consistency:** Whatever you build — depends on invalidation.
 - **Common mistake:** Assuming the cache is a system of record.
+- **Implementation:** A single string key holding a serialized struct. The choice that actually matters at high QPS is the **serialization format**: JSON is debuggable but fat and slow to parse; `msgpack`/protobuf are 2–5× smaller and faster, which directly cuts network bytes and CPU on the hot path. The version segment in the key (`user:v3:`) is what lets you change that struct shape without ever deserializing an old blob into new code.
+
+```go
+// Cache-aside object read with explicit serialization + TTL-as-safety-net.
+func GetUser(ctx context.Context, id int64) (*User, error) {
+	key := fmt.Sprintf("user:v3:%d", id)
+	if b, err := rdb.Get(ctx, key).Bytes(); err == nil {
+		var u User
+		if err := msgpack.Unmarshal(b, &u); err == nil {
+			return &u, nil // hit
+		}
+		// decode failure (old shape) → treat as miss, reload, overwrite
+	}
+	u, err := db.LoadUser(ctx, id) // miss → source of truth
+	if err != nil {
+		return nil, err
+	}
+	b, _ := msgpack.Marshal(u)
+	rdb.Set(ctx, key, b, 10*time.Minute) // TTL bounds staleness; it is not the freshness plan
+	return u, nil
+}
+```
 
 ### 4.5 List Cache
 
-- **Definition:** A cached collection (often list of IDs) for a parent/owner query.
+- **Definition:** A cached collection (often a list of IDs) for a parent/owner query.
 - **Use when:** `getCommentsForPost(post_id)`, `getFollowers(user_id)`.
 - **Good at:** Pre-paginated reads when invalidation is rare.
-- **Bad at:** High-churn lists with random inserts.
+- **Bad at:** High-churn lists with random inserts in the middle.
 - **Common mistake:** Caching the entire list blob and rewriting it on every insert.
+- **Implementation — what the simple data structure actually is:** Do **not** store the rendered list. Store a **list of IDs** in a structure that supports cheap single-element edits, and keep the item bodies in the object cache (§4.4). One write then touches one element instead of rewriting the world, and many lists can reference the same body without duplicating it.
+
+Pick the structure by how the list is ordered:
+
+| Structure | Order | Page by | Single-write cost | Use when |
+| --- | --- | --- | --- | --- |
+| Redis **LIST** (`LPUSH`/`LRANGE`) | insertion | index range | O(1) prepend | append-only tail (chat, activity) |
+| Redis **ZSET** (`ZADD`/`ZREVRANGEBYSCORE`) | a score (ts, rank) | cursor = last score | O(log n) | timelines, dedup, cursor paging |
+| Plain JSON array of IDs under one key | any | client-side | O(n) rewrite | small, rarely-changing lists only |
+
+```text
+Anti-pattern (one blob — write amplification grows with list length):
+  SET post:42:comments  <JSON of all 5,000 comments>
+  new comment ⇒ GET(deserialize 5,000) → append → SET(reserialize 5,000)
+
+Better (IDs in a ZSET + bodies in the object cache):
+  write a new comment c on post 42:
+    SET   comment:v1:{c.id}  <body>                       # body stored once
+    ZADD  post:42:comments:ids  {c.ts}  {c.id}            # O(log n): touches ONE element
+    ZREMRANGEBYRANK post:42:comments:ids 0 -(N+1)         # cap to newest N (bound memory)
+
+  read a page (newest first, cursor = last timestamp seen):
+    ids   = ZREVRANGEBYSCORE post:42:comments:ids  (cursor  -inf  LIMIT 0 n)
+    bodies= MGET comment:v1:{id1} comment:v1:{id2} ...    # one round-trip hydrates the page
+```
+
+- **One write touches one element** (`ZADD` is O(log n)), never the whole list.
+- **Bodies live once** in the object cache; the list holds only IDs, so a comment shared across views is stored once.
+- **Cap the length** (`ZREMRANGEBYRANK`/`LTRIM`) so a hot list can't grow unbounded; deep pages fall back to a DB index scan.
+- **Invalidation:** append/remove the single ID, or bump a generational key `post:42:comments:gen` to drop the whole cached index in one move (see §8).
 
 ### 4.6 Query-Result Cache
 
-- **Definition:** Key is a hash of the query and parameters; value is the result set.
+- **Definition:** Key is a hash of the (normalized) query and parameters; value is the result set.
 - **Use when:** A small number of expensive, repeated queries dominate (homepage, dashboard).
 - **Bad at:** High-cardinality queries (every search is different).
 - **Common mistake:** Caching every query and ending up with a 2% hit rate and a wasted cache tier.
+- **Implementation — what it concretely is:** A key/value entry where the **key is a deterministic hash of the query plus its parameters** and the value is the serialized result (prefer a list of row IDs + hydrate, same as the list cache, so you don't duplicate entity bodies). The entire correctness of this cache rests on **normalization**: two requests that *mean* the same thing must hash to the same key, or you get cache misses for queries that are logically identical.
+
+```go
+// Equivalent queries must collide to ONE key, or the hit rate is near zero.
+func queryKey(sql string, params map[string]any) string {
+	h := sha1.New()
+	io.WriteString(h, normalizeSQL(sql))     // lowercase + collapse whitespace
+	io.WriteString(h, "|")
+	io.WriteString(h, canonicalJSON(params)) // SORTED keys + sorted array values
+	return "q:v7:" + hex.EncodeToString(h.Sum(nil))
+}
+// normalize so these map to the same key:
+//   filters={color:[red,blue]}  ==  filters={color:[blue,red]}
+//   "SELECT *  FROM p"          ==  "select * from p"
+```
+
+Why high cardinality kills it: `hitRate ≈ repeatedQueries / totalQueries`. If `search?q=…&filters=…` is unique per user, the hit rate is ≈ 0 and you've paid RAM plus a network hop for nothing. The fix is to **cache only the head**: count query frequency (a plain counter or a Count-Min sketch), cache the top-K hot queries with a short TTL (30–60s), and let the long tail bypass the cache straight to the search index or replica.
 
 ### 4.7 Materialized View
 
@@ -176,12 +265,27 @@ Each layer below has a precise role. Mixing them up is the most common staff-lev
 - **Good at:** Near-zero latency, no network hop.
 - **Bad at:** Coordinated invalidation across many replicas; capacity.
 - **Common mistake:** Caching mutable per-user data locally and watching N replicas serve N different answers.
+- **Implementation:** The classic structure is an **LRU = hash map + doubly linked list**: the map gives O(1) lookup; the list orders entries by recency so eviction pops the tail in O(1). Each `get`/`set` moves the touched node to the head. In practice you reach for a library (`hashicorp/golang-lru`, Caffeine on the JVM) rather than hand-rolling it, and add a per-entry TTL so even hot entries refresh. The hard part is never the data structure — it's that each replica holds its *own* copy, so use it only for values that are identical across replicas (config, flags) or where a few seconds of per-replica drift is acceptable.
 
 ---
 
 ## 5. Cache Taxonomy
 
-The pattern decides who reads, who writes, and who invalidates. These are the names interviewers expect you to use precisely.
+The pattern decides who reads, who writes, and who invalidates. These are the names interviewers expect you to use precisely. The whole taxonomy fits on one map: **strategy** (who reads/writes through the cache, and when) is one axis; **topology** (where the cache physically lives) is an orthogonal axis. Most candidates blur the two — keep them separate.
+
+![Cache pattern taxonomy map: read strategies (cache-aside, read-through), write strategies (write-through, write-around, write-behind), freshness add-ons (refresh-ahead, SWR), and a suffix decoder; topology shown as an orthogonal axis](assets/caching-and-read-scaling/cache-patterns-map.svg)
+
+### How to recall which is which (interview mnemonics)
+
+The names are not arbitrary — the **suffix encodes the behavior**, so you can re-derive any pattern under pressure instead of memorizing a table:
+
+- **`-aside`** → the cache sits *beside* the path. The **app** does the work: checks the cache, loads from the DB on a miss, and fills the cache. (Cache-**aside**.)
+- **`-through`** → the cache sits *in* the path. The **cache** talks to the DB. On reads that's **read-through** (cache loads on miss); on writes that's **write-through** (cache writes to DB synchronously).
+- **`-around`** → the write goes *around* the cache, straight to the DB. The cache only catches up on the next read. (Write-**around**.)
+- **`-behind` / `-back`** → the cache **acks first**, and the DB is written *behind* it, asynchronously. Fastest writes, but a crash before flush loses data. (Write-**behind**.)
+- **Freshness add-ons** layer on top of any of the above: **refresh-ahead** = refresh hot keys *before* TTL expiry (kills the expiry stampede); **SWR** = serve *stale now*, refresh in the background within a grace window.
+
+Two questions disambiguate every pattern in an interview: **(1) On a read miss, who loads the DB — the app (`-aside`) or the cache (`-through`)? (2) On a write, does it go through the cache (write-through), around it (write-around), or get acked before the DB (write-behind)?** Topology (local / distributed / CDN) is a separate decision you make *after* picking the strategy.
 
 ### 5.1 Cache-Aside (Lazy Loading)
 
@@ -476,7 +580,102 @@ With singleflight + soft TTL:
   DB sees ~1 query instead of 50,000
 ```
 
-**Interview signal:** when discussing any hot read, proactively name stampede protection. Don't wait to be asked.
+### Implementations
+
+**1. In-process singleflight (one origin call per process).** This collapses all concurrent misses for the same key *within one process* into a single loader call; everyone else blocks and shares the result.
+
+```go
+var g singleflight.Group // golang.org/x/sync/singleflight
+
+func GetProduct(ctx context.Context, id string) (*Product, error) {
+	key := "product:v2:" + id
+	if b, err := rdb.Get(ctx, key).Bytes(); err == nil {
+		return decode(b), nil // hit
+	}
+	// Only one goroutine per key runs the loader; duplicates wait on it.
+	v, err, _ := g.Do(key, func() (any, error) {
+		p, err := db.LoadProduct(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		rdb.Set(ctx, key, encode(p), ttlJitter(5*time.Minute))
+		return p, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v.(*Product), nil
+}
+```
+
+Limitation: singleflight is per-process. With N app servers you can still get up to N concurrent origin calls. For fleet-wide coalescing you need a shared lock.
+
+**2. Fleet-wide coalescing with a Redis lock.** One rebuilder across the whole fleet via `SET NX PX`; everyone else serves last-known-good (or briefly waits).
+
+```go
+func rebuildOnce(ctx context.Context, key string, load func() ([]byte, error)) ([]byte, error) {
+	lockKey, token := "lock:"+key, randToken()
+	ok, _ := rdb.SetNX(ctx, lockKey, token, 5*time.Second).Result() // PX 5s lease
+	if !ok {
+		// someone else is rebuilding → return stale if we have it, else brief retry
+		if b, err := rdb.Get(ctx, key).Bytes(); err == nil {
+			return b, nil
+		}
+		time.Sleep(50 * time.Millisecond)
+		return rdb.Get(ctx, key).Bytes()
+	}
+	defer releaseLock(ctx, lockKey, token) // Lua: GET==token then DEL (free only our own lock)
+	b, err := load()
+	if err != nil {
+		return nil, err
+	}
+	rdb.Set(ctx, key, b, ttlJitter(5*time.Minute))
+	return b, nil
+}
+```
+
+The two subtle details: the **`PX` lease** auto-frees the lock if the holder crashes mid-rebuild, and the **compare-and-delete release** (a Lua script checking the token before `DEL`) stops a slow holder whose lease already expired from deleting a *newer* holder's lock.
+
+**3. Soft TTL vs hard TTL (serve-stale, refresh-async).** Embed a logical freshness deadline inside the value, shorter than the Redis key's TTL. Past the soft deadline you return the stale value *immediately* and kick off one background rebuild (guarded by the lock above). The hard TTL is only the eviction backstop.
+
+```go
+type Entry struct {
+	Val     []byte
+	SoftTTL time.Time // logical freshness deadline, e.g. now+60s; hard TTL on the key is longer
+}
+
+func Get(ctx context.Context, key string) []byte {
+	e := load(key) // hard TTL >> soft TTL, so the key is still present when soft-expired
+	if time.Now().Before(e.SoftTTL) {
+		return e.Val // fresh
+	}
+	go refreshAsync(ctx, key) // stale: serve now, ONE rebuilder rebuilds in the background
+	return e.Val
+}
+```
+
+**4. Probabilistic early refresh (XFetch).** Instead of every reader refreshing at the exact expiry (a cliff), each reader refreshes *early* with a probability that climbs as expiry approaches — so one unlucky reader re-warms the key ahead of the herd, with **no lock or coordination**. Store `delta` (how long the last recompute took) and the absolute `expiry`; refresh when `now − delta·β·ln(rand) ≥ expiry`.
+
+```go
+func shouldRefresh(delta time.Duration, expiry time.Time, beta float64) bool {
+	// ln(rand()) is negative; the gap grows as now → expiry, so refresh probability rises.
+	gap := time.Duration(float64(delta) * beta * -math.Log(rand.Float64()))
+	return time.Now().Add(gap).After(expiry)
+}
+```
+
+`delta` makes expensive-to-recompute keys refresh earlier (the gap is riskier); `β ≈ 1`, raise it above 1 to refresh more eagerly.
+
+**5. TTL jitter.** The cheapest mitigation of all: never set a fixed TTL on keys written together (a deploy that warms a million keys, a bulk import). Spread expiry across a window so they don't all fall off the cliff in the same second.
+
+```go
+func ttlJitter(base time.Duration) time.Duration {
+	// ±10% jitter → keys set together expire spread over a ~20%-of-TTL window.
+	return base + time.Duration(rand.Int63n(int64(base/5))) - base/10
+}
+```
+
+**Interview signal:** when discussing any hot read, proactively name stampede protection. Don't wait to be asked. Reach for singleflight first (cheapest), add a distributed lock when N processes each miss, and combine soft TTL + jitter so the key never expires in lockstep across the fleet.
 
 ---
 
@@ -595,6 +794,84 @@ A **materialized view** is a durable read model precomputed from the SoT. Unlike
 
 The cache equivalent of this picture would have ephemeral nodes that can be wiped at any moment. Here, the projections are durable, so the read path is independent of the SoT's availability for the views it serves.
 
+### Building a Projection (Practically)
+
+A projection is a small, stateful stream consumer: read events in order, fold each into a read-optimized store, and record how far you've consumed. The skeleton is always the same.
+
+```go
+// Consume tweet-created events; fold each into per-follower timeline rows.
+func (p *TimelineProjection) Run(ctx context.Context) error {
+	for {
+		batch := p.consumer.Poll(ctx, 500)             // ordered within a partition
+		for _, ev := range batch.Events {
+			if err := p.apply(ctx, ev); err != nil {   // idempotent (see below)
+				return err                             // crash → reprocess from last commit
+			}
+		}
+		p.consumer.Commit(batch.LastOffset())          // commit AFTER applying (at-least-once)
+	}
+}
+```
+
+Two non-negotiable rules sit behind that loop:
+
+1. **Commit the offset only after the write succeeds.** Commit-then-apply loses events on a crash. Apply-then-commit means a crash *reprocesses* the last batch — which is safe *because applies are idempotent* (next rule).
+2. **`apply` must be idempotent and tolerate out-of-order and duplicate events.** At-least-once delivery and partition rebalances guarantee you will see the same event twice. The fix is a **version-checked (conditional) upsert**: every event carries a monotonic `version` (a log offset, an `updated_at`, or a per-aggregate sequence), and the write only lands if it is newer than what the row already holds.
+
+```sql
+-- The read-model row carries the version it was last written from.
+-- Older/duplicate events become no-ops; newer ones win. This makes replays safe.
+INSERT INTO timeline (user_id, tweet_id, author, ts, version)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (user_id, tweet_id) DO UPDATE
+  SET author = EXCLUDED.author, ts = EXCLUDED.ts, version = EXCLUDED.version
+  WHERE timeline.version < EXCLUDED.version;   -- last-write-wins by version
+```
+
+The Redis equivalent for a ZSET-backed timeline is the same idea: keep the applied `version` in a parallel hash and skip the `ZADD` unless the incoming version is greater (a small Lua script makes the check-and-write atomic).
+
+### The Read-Model Schema
+
+The whole point is that the **read model is shaped like the read**, not like the writes. For a home timeline the read is "user U's most recent N tweets, paged by cursor," so the projection writes one row per `(follower, tweet)` — fanning a single tweet-created event out to thousands of follower rows on the *write* side so each *read* is one indexed range scan:
+
+```sql
+CREATE TABLE timeline (
+  user_id  BIGINT,        -- the follower; the read is always "by user_id"
+  tweet_id BIGINT,
+  author   BIGINT,
+  ts       TIMESTAMPTZ,
+  version  BIGINT,
+  PRIMARY KEY (user_id, ts DESC, tweet_id)   -- read = WHERE user_id=? AND ts<cursor LIMIT n
+);
+```
+
+That denormalization is the trade: writes get expensive (fanout), reads get trivial and predictable. For celebrities the fanout is too costly, so fall back to pull-and-merge at read time (§19.3).
+
+### Backfill and Rebuild
+
+Because the view is *derived*, you must be able to rebuild it from zero — for a brand-new view, a projection bug fix, or a schema change. Two mechanisms:
+
+- **Replay from the log.** If the event log retains full history, reset the consumer to offset 0 and re-fold every event. Idempotent applies make this safe to run even while the live view keeps serving.
+- **Snapshot + catch-up.** When the log doesn't retain full history, dump a consistent snapshot of the SoT into the new view, record the log offset *as of* the snapshot, then replay events from that offset to close the gap.
+
+### Schema Evolution (blue-green projections)
+
+You cannot mutate a live multi-terabyte view in place. The pattern is **build the new version alongside the old one**:
+
+```text
+1. Stand up timeline_v5 (new schema) as a second projection off the same event stream.
+2. Backfill it (replay or snapshot+catch-up) while timeline_v4 keeps serving reads.
+3. Wait until v5's consumer lag ≈ 0 (it has caught up to the live tail).
+4. Flip reads from v4 → v5 by bumping the version in the key / table name (§6).
+5. Keep v4 for a rollback window, then drop it.
+```
+
+This is exactly why the **version segment in keys and table names matters** (§6): it lets you run two read models concurrently and cut over atomically.
+
+### Lag and Observability
+
+A projection's defining failure mode is **falling behind**, so the signal that matters is **consumer lag** = `latest log offset − committed offset`, ideally also expressed in wall-clock time (event timestamp vs now). Surface a per-view watermark ("data as of T") so the UI can render `last_updated`, alert when lag exceeds the freshness SLA, and parallelize the consumer (partition by `user_id`) when a single partition can't keep up with write volume.
+
 ### When Caches Are Too Fragile
 
 - The read path **must** stay up even when the cache is cold.
@@ -602,12 +879,6 @@ The cache equivalent of this picture would have ephemeral nodes that can be wipe
 - Cold start latency would be unacceptable (e.g., feed rebuild from scratch on every cache loss).
 
 In these cases, a durable read model is the right answer. The cache may still sit in front of the view for sub-millisecond reads.
-
-### Idempotency in Projections
-
-- Every event should carry a monotonic offset or version.
-- Consumers must be idempotent: replays produce the same view.
-- Out-of-order delivery must be tolerated (last-write-wins or version-checked writes).
 
 ---
 
