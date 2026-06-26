@@ -23,6 +23,7 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 | # | File | State | Branch | Last updated | Notes |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `markdown/system-design/distributed-rate-limiter-hld.md` | merged | `claude/serene-pasteur-7n3e6n` → `main` | 2026-06-26 | PR #185 merged (squash). Open questions still pending owner decision — see Round 1 below |
+| 2 | `markdown/system-design/foundations/partitioning-and-sharding.md` | in-progress | `claude/laughing-ramanujan-ekejut` | 2026-06-26 | Drafting Phase 1–4 walkthrough using "Acme Orders" running example. Notify owner once pushed |
 
 ## Per-file Review Threads
 
