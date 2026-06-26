@@ -101,7 +101,25 @@ Three variants of 2PL exist in textbooks. Production engines basically use one o
 - **Strict 2PL**. All X-locks held until COMMIT (S-locks may be released earlier in some implementations). Eliminates cascading aborts entirely, because nobody can read uncommitted writes. **This is what PostgreSQL, InnoDB, SQL Server, Oracle all use in practice.**
 - **Conservative 2PL**. All locks declared at BEGIN, before any work is done. Eliminates deadlock entirely (no transaction ever waits for a lock it didn't pre-declare), but requires you to know every lock you'll need up front. Useful for batch loaders and stored procedures that touch a predictable set of rows; rare in interactive workloads.
 
-The rest of this section is about strict 2PL.
+The cascading-abort problem is concrete. Imagine basic 2PL released T1's X-lock on the row right after the `UPDATE`, before commit:
+
+```
+-- T1 (basic 2PL: releases X-lock early, BEFORE commit)
+BEGIN;
+UPDATE accounts SET balance = 500 WHERE id = 1;   -- writes 500, then releases lock
+-- ... still doing other work, not committed ...
+
+-- T2 reads the released row
+BEGIN;
+SELECT balance FROM accounts WHERE id = 1;          -- reads 500 (uncommitted!)
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;  -- writes 400 based on 500
+
+-- T1 now hits an error and rolls back
+ROLLBACK;   -- balance 500 never existed; T2's 400 is built on a phantom value
+            -- => T2 MUST also abort. The abort cascades.
+```
+
+Strict 2PL forbids this by construction: T1's X-lock survives until `COMMIT`/`ROLLBACK`, so T2's `SELECT` *blocks* until T1 finishes. T2 can only ever read committed data, so there is nothing to cascade. The cost is reduced concurrency (T2 waits); the benefit is recoverability. Every production engine pays that price. The rest of this section is about strict 2PL.
 
 ### 3.2 Lock modes: more than just shared and exclusive
 
@@ -127,6 +145,36 @@ The compatibility matrix (does mode in column conflict with mode in row?):
 
 The reason intention locks exist: without them, taking an S-lock on a whole table would require scanning every row to confirm no X-lock is held. With them, the table-level IS conflicts directly with a table-level X, so the check is one comparison instead of a million.
 
+In practice you rarely name these modes; the engine takes them for you. A plain `SELECT` under MVCC takes none on the rows (it reads a snapshot). To take an explicit S or X lock you ask for it:
+
+```sql
+-- S-lock the row (other readers OK, writers block)
+SELECT * FROM accounts WHERE id = 1 FOR SHARE;
+
+-- X-lock the row (everyone else blocks until you commit) -- the classic
+-- "read-modify-write" pattern that prevents lost updates
+BEGIN;
+SELECT balance FROM accounts WHERE id = 1 FOR UPDATE;   -- X-lock acquired here
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;
+COMMIT;                                                  -- X-lock released here
+```
+
+You can watch the modes the engine actually picked. In PostgreSQL, the `UPDATE` above takes a row-level X lock *and* a table-level `RowExclusiveLock` (the IX-equivalent):
+
+```sql
+SELECT locktype, relation::regclass, mode, granted
+FROM   pg_locks
+WHERE  pid = pg_backend_pid();
+
+--  locktype  | relation |       mode       | granted
+-- -----------+----------+------------------+---------
+--  relation  | accounts | RowExclusiveLock | t        <- IX on the table
+--  transactionid |      | ExclusiveLock    | t        <- the txn's own id lock
+--  tuple     | accounts | ExclusiveLock    | t        <- X on the specific row
+```
+
+The table-level `RowExclusiveLock` is exactly the intention (IX) lock from the matrix: it conflicts with anyone trying to take a full-table `AccessExclusiveLock` (e.g. `ALTER TABLE`), so DDL waits behind your row write without the engine scanning every row to discover the conflict.
+
 ### 3.3 Granularity and predicate locks
 
 Locks can sit at row, page, or table level. The trade-off is the usual one:
@@ -137,19 +185,76 @@ Locks can sit at row, page, or table level. The trade-off is the usual one:
 
 Most engines auto-escalate: hold too many row locks on the same table and the lock manager promotes to a table lock. SQL Server escalates around 5000 row locks per object. PostgreSQL does not escalate; it can lock millions of rows individually.
 
-A subtler problem: a `SELECT * FROM users WHERE age BETWEEN 30 AND 40` returns rows that exist *now*. If the same query, run twice in one transaction under `SERIALIZABLE`, must return the same rows, no concurrent transaction may insert a new row matching the predicate in between. Row locks cannot prevent this because the row does not exist yet. The fix is **predicate locks** or their practical approximation:
+A subtler problem: a `SELECT * FROM users WHERE age BETWEEN 30 AND 40` returns rows that exist *now*. If the same query, run twice in one transaction under `SERIALIZABLE`, must return the same rows, no concurrent transaction may insert a new row matching the predicate in between. Row locks cannot prevent this because the row does not exist yet. This is the **phantom read**, and you can reproduce it under weaker isolation:
+
+```
+-- T1 (REPEATABLE READ on InnoDB, or any engine without predicate locks)
+BEGIN;
+SELECT count(*) FROM users WHERE age BETWEEN 30 AND 40;   -- returns 5
+
+                          -- T2 (concurrent)
+                          BEGIN;
+                          INSERT INTO users(name, age) VALUES ('Mallory', 35);
+                          COMMIT;   -- a NEW row appears in the predicate's range
+
+-- T1 again
+SELECT count(*) FROM users WHERE age BETWEEN 30 AND 40;   -- returns 6 -- a phantom!
+COMMIT;
+```
+
+The row-level X-locks T1 might hold cover the 5 rows it saw — but they cannot cover a row that did not exist when T1 read. The fix is **predicate locks** or their practical approximation:
 
 - **Predicate locks**: lock the search condition. Theoretically clean, expensive to implement.
 - **Gap locks**: lock the index *gaps* between existing keys. InnoDB does this with **next-key locks** (gap + the next index entry, taken together).
 - **Range locks**: SQL Server's key-range locks for SERIALIZABLE isolation.
 
-This is also the cause of a lot of mysterious InnoDB deadlocks: two transactions inserting "non-overlapping" rows that happen to fall in the same gap.
+This is also the cause of a lot of mysterious InnoDB deadlocks: two transactions inserting "non-overlapping" rows that happen to fall in the same gap. Concretely, with an index on `users(age)` and existing keys `age = 20` and `age = 50`:
+
+```
+-- T1 (InnoDB, REPEATABLE READ)              -- T2
+BEGIN;                                       BEGIN;
+SELECT * FROM users WHERE age = 30           SELECT * FROM users WHERE age = 40
+  FOR UPDATE;  -- next-key locks gap (20,50]   FOR UPDATE;  -- SAME gap (20,50]
+-- both succeed: gap S-intention locks are    -- shared, so neither blocks yet
+
+INSERT INTO users(age) VALUES (30);          INSERT INTO users(age) VALUES (40);
+-- needs an insert-intention lock in the      -- needs insert-intention in the same
+-- gap, but T2 holds the gap -> T1 waits      -- gap, but T1 holds it -> T2 waits
+--                          DEADLOCK: ERROR 1213 — InnoDB aborts one transaction
+```
+
+Neither row overlaps — `30` and `40` are distinct keys — yet both inserts target the same index gap `(20, 50]`, and the gap locks they each hold block the other's insert-intention lock. InnoDB's deadlock detector picks a victim and returns `ERROR 1213 (40001): Deadlock found`. The lesson: under InnoDB's default `REPEATABLE READ`, locking reads (`FOR UPDATE`/`FOR SHARE`) lock *ranges*, not just rows, and ranges collide far more often than rows do.
 
 ### 3.4 Deadlock: definition, detection, prevention
 
 Two transactions hold locks each wants. Neither can progress. That is a **deadlock**, and it is structurally a cycle in the wait-for graph:
 
 ![Deadlock: cycle in wait-for graph, with detection and prevention strategies](./assets/concurrency-control/04-deadlock.svg)
+
+The textbook trigger is two transactions grabbing the same two rows in opposite order — the money-transfer bug that ships in real code:
+
+```
+-- T1: transfer from account 1 -> 2       -- T2: transfer from account 2 -> 1
+BEGIN;                                     BEGIN;
+UPDATE accounts SET balance = balance-100  UPDATE accounts SET balance = balance-50
+  WHERE id = 1;   -- X-locks row 1           WHERE id = 2;   -- X-locks row 2
+
+UPDATE accounts SET balance = balance+100  UPDATE accounts SET balance = balance+50
+  WHERE id = 2;   -- wants row 2,            WHERE id = 1;   -- wants row 1,
+                  -- held by T2 -> WAITS                     -- held by T1 -> WAITS
+--                          CYCLE: T1 -> row2(T2) -> row1(T1). Deadlock.
+```
+
+PostgreSQL's detector runs ~1 s after T2 blocks, finds the cycle, and aborts one side:
+
+```
+ERROR:  deadlock detected
+DETAIL: Process 18874 waits for ShareLock on transaction 4012; blocked by process 18901.
+        Process 18901 waits for ShareLock on transaction 4011; blocked by process 18874.
+HINT:   See server log for query details.
+```
+
+The fix is not a database setting — it's **acquire locks in a consistent order**. If both transactions always touch the lower `id` first, the cycle cannot form: whoever grabs row 1 wins, the other waits cleanly for row 1 and never holds row 2 ahead of it. This is conservative-2PL-by-convention applied at the application layer.
 
 Two strategies live in the field:
 
@@ -176,6 +281,28 @@ The mechanism that says "which version belonged to your world" is the **snapshot
 
 Writer W begins at t=100, commits at t=120. Reader A took its snapshot at t=110 and sees the old value forever. Reader B took its snapshot at t=125 and sees the new value. Both readers can be running at exactly the same wall-clock instant. The snapshot decides, not the wall clock.
 
+In SQL, the snapshot is pinned by the isolation level. Under `REPEATABLE READ`, a reader keeps the same snapshot for its whole transaction even as writers commit underneath it:
+
+```
+-- Reader A (REPEATABLE READ)                 -- Writer W
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+SELECT balance FROM accounts WHERE id = 1;    -- A's snapshot is fixed here
+-- => 1000
+
+                                              BEGIN;
+                                              UPDATE accounts SET balance = 2000
+                                                WHERE id = 1;
+                                              COMMIT;   -- new version committed
+
+SELECT balance FROM accounts WHERE id = 1;    -- STILL 1000 -- A reads its snapshot,
+-- => 1000  (not 2000!)                       -- never blocked, never saw a lock
+COMMIT;
+
+SELECT balance FROM accounts WHERE id = 1;    -- now a fresh snapshot => 2000
+```
+
+Reader A never waited and never took a lock; it simply kept reading the old row version that was current when its snapshot was taken. Under `READ COMMITTED` (PostgreSQL's default) each *statement* takes a fresh snapshot, so the second `SELECT` would have returned 2000 — the same MVCC machinery, a different snapshot lifetime.
+
 ### 4.1 The visibility rule, stated once
 
 Every MVCC engine evaluates the same predicate per tuple version:
@@ -189,6 +316,24 @@ Tuple version V is visible to snapshot S iff
 ```
 
 In English: "this version was there when I started, and nobody has yet deleted it from my point of view." In PostgreSQL, `created_by` is `xmin` and `deleted_by` is `xmax`. In InnoDB, both are reachable through `DB_TRX_ID` on the row and the undo chain via `DB_ROLL_PTR`. In RocksDB, they are the sequence number on the key entry and the sequence number on a tombstone.
+
+PostgreSQL exposes these header columns directly, so you can watch a version chain form. `xmin`/`xmax` are normally hidden system columns:
+
+```sql
+-- after INSERT then UPDATE of the same logical row
+SELECT xmin, xmax, ctid, balance FROM accounts WHERE id = 1;
+
+--  xmin | xmax | ctid  | balance
+-- ------+------+-------+---------
+--  4011 |    0 | (0,2) |    2000     -- live version: created by txn 4011, not deleted
+
+-- the OLD version is still in the heap until VACUUM; xmax marks who superseded it:
+--  xmin | xmax | ctid  | balance
+-- ------+------+-------+---------
+--  4007 | 4011 | (0,1) |    1000     -- created by 4007, deleted-by 4011, ctid -> (0,2)
+```
+
+A reader whose snapshot was taken before txn 4011 committed evaluates the predicate against both tuples: the `(0,1)` tuple (`xmin=4007` committed, `xmax=4011` *not yet* committed for me) is **visible**, and the `(0,2)` tuple (`xmin=4011` not committed for me) is **not** — so it reads `1000`. A reader after 4011 sees the reverse and reads `2000`. Same heap, same instant, different answer — exactly the rule above, executed per tuple.
 
 As a decision tree the engine applies on every visit:
 
@@ -254,7 +399,22 @@ The skill is not memorizing which engine does what. The skill is recognizing tha
 
 A taxonomy is incomplete without the alternatives that exist but did not win the OLTP design debate. Brief, because none of them dominates production:
 
-- **Optimistic Concurrency Control (OCC)**. No locks during execution; record reads and writes in a private workspace; at commit, validate that nothing the transaction read has changed; abort and retry on conflict. SQL Server Hekaton, FoundationDB, Datomic, and many application patterns (`WHERE version = ?` updates) use this. Cheap when conflicts are rare, terrible when they are common.
+- **Optimistic Concurrency Control (OCC)**. No locks during execution; record reads and writes in a private workspace; at commit, validate that nothing the transaction read has changed; abort and retry on conflict. SQL Server Hekaton, FoundationDB, Datomic, and many application patterns (`WHERE version = ?` updates) use this. Cheap when conflicts are rare, terrible when they are common. The application-level version is the compare-and-swap update:
+
+  ```sql
+  -- read, including the version column
+  SELECT balance, version FROM accounts WHERE id = 1;   -- balance=1000, version=7
+
+  -- ... compute new balance in app code, no lock held ...
+
+  -- write ONLY if nobody else changed the row since we read it
+  UPDATE accounts SET balance = 900, version = 8
+  WHERE id = 1 AND version = 7;
+  -- if rows-affected = 1: success. if rows-affected = 0: someone else won the
+  -- race (version is no longer 7) -> re-read and retry the whole operation.
+  ```
+
+  The `version = 7` predicate is the validation step: it fails atomically when a concurrent writer has bumped the version, turning a lost-update bug into a cheap retry — with zero locks held during the user's think-time.
 - **Serializable Snapshot Isolation (SSI)**. MVCC plus a runtime dependency graph that detects dangerous read-write cycles and aborts one transaction. PostgreSQL `SERIALIZABLE` since 9.1. Cheaper than full predicate locking, conservative (some aborts are false positives).
 - **Timestamp Ordering (T/O)**. Every operation gets a timestamp; an operation that would execute "out of order" relative to an existing read or write timestamp aborts. Used as a building block in distributed systems (Spanner's commit-wait, CockroachDB's HLC ordering).
 - **Deterministic execution**. Pre-decide a global order; execute every transaction in that order without conflicts. Calvin, FaunaDB, VoltDB (single-thread per partition). Sidesteps locks entirely, at the cost of needing all reads/writes known up front.
