@@ -135,6 +135,204 @@ If a candidate keeps three full copies of an exabyte "for durability," push back
 
 ---
 
+## 3.5 Progressive Walkthrough — From 1K Photos to 100B Photos
+
+The previous two sections name the staff invariants and the headline numbers. Before diving into the formal entity model in §4, walk one product — **Pixie**, a photo-sharing service — from a Friday-night launch to an exabyte fleet. The same product, four scales. Each phase states what we want, the simplest correct design at that scale, and the *single thing that breaks* and forces the next phase. Every staff-level construct in §4–§14 first appears here as the answer to a concrete pain.
+
+> **Why Pixie?** Same running example as [distributed-rate-limiter-hld.md](distributed-rate-limiter-hld.md). Photos are the canonical object-storage workload — immutable opaque blobs, addressed by a `bucket/key`, mostly written once and read many times, with a long tail of cold data. If you can defend Pixie's storage backend at 100B photos, you can defend Amazon S3.
+
+| Phase | Scale | Photos | RPS | New Problem | New Move |
+| --- | --- | --- | --- | --- | --- |
+| **1 — Garage MVP** | 1K users | 10K | ~10 | "store and retrieve a photo" | one server, disk + SQLite |
+| **2 — First Outage** | 100K users | 10M | ~500 | disk dies, photos lost | replicate bytes, split metadata |
+| **3 — Black Friday** | 10M users | 1B | ~20K | timestamp keys melt one server; app tier saturates on byte transfer | range-sharded index, erasure coding, presigned URLs, multipart |
+| **4 — Global Scale** | 1B users | 100B | ~1M | 11-nines SLO, region loss, exabyte cost, accidental deletes | declustered repair, fenced GC, lifecycle/tiering, async cross-region, Object Lock |
+
+### Phase 1 — Garage MVP (1K users, 10K photos)
+
+**What we want.** A user uploads a photo; their followers can `GET` it back. That is the entire product surface. P50 latency under a second; if we lose a photo overnight, two users complain on Twitter and we recover from a manual backup.
+
+**Simplest correct design.** One app server (Go). Bytes hit a local SSD under `/var/pixie/{user}/{photo_id}.jpg`. Metadata (size, content-type, owner, upload time) lives in a SQLite file next to it. PUT writes the file then inserts a row; GET reads the row then streams the file.
+
+```mermaid
+flowchart LR
+    Client["Pixie app"] -->|"PUT /u/42/sunset.jpg"| App["App server (Go)"]
+    Client -->|"GET /u/42/sunset.jpg"| App
+    App -->|"write bytes"| Disk[("Local SSD")]
+    App -->|"INSERT row"| Meta[("SQLite metadata")]
+    App -->|"read row"| Meta
+    App -->|"read bytes"| Disk
+```
+
+**Why this is fine for now.** 10K photos × 2 MB ≈ 20 GB — fits on one disk. ~10 RPS fits one CPU. SQLite gives us transactional metadata for free. Read-after-write is trivial because there is one server.
+
+**What breaks.** A power supply fails. The disk is the photos, the SQLite file is the index of the photos, and both die together — *every customer's irreplaceable wedding photo is gone*. Even before the disk dies, we have nowhere to grow: one disk caps both bytes and IOPS.
+
+> **The lesson Phase 1 teaches.** "Bytes on disk + a row in a DB" is not wrong — it is the *kernel* of every object store. What's missing is **durability** (more than one copy of the bytes) and **the split between truth and bytes** (the row that says "the photo exists" must not die with the disk that holds it). Phase 2 fixes both.
+
+### Phase 2 — First Outage (100K users, 10M photos, 500 RPS)
+
+**What we want.** Survive a disk failure without losing a photo. Handle 100K users (~10 TB of photos, 500 RPS). Keep the API unchanged.
+
+**New moves.**
+
+1. **Two physical roles, not one.** Promote SQLite to a managed Postgres cluster (RF=3 with a synchronous replica). The metadata is small (~10 GB even at 10M photos × 1 KB/row) — it fits one beefy primary. Now the *truth about which photos exist* survives a node loss.
+2. **Three full copies of every byte.** A storage fleet of three nodes per AZ; PUT writes the photo to *all three* before acking. Reads pick any one. This is plain replication — wasteful, but correct and obvious.
+3. **Stateless front-end.** The app tier becomes a thin coordinator: authenticate, fan out the byte writes, commit the metadata row.
+
+```mermaid
+flowchart TB
+    Client["Pixie client"] -->|"PUT/GET"| FE["Stateless API tier (x4)"]
+    FE -->|"replicate bytes x3"| N1["Storage node A"]
+    FE -->|"replicate bytes x3"| N2["Storage node B"]
+    FE -->|"replicate bytes x3"| N3["Storage node C"]
+    FE -->|"INSERT key,version,nodes"| PG[("Postgres metadata (primary)")]
+    PG -->|"sync replicate"| PG2[("Postgres replica")]
+    PG2 -.->|"async"| PG3[("Postgres standby")]
+```
+
+**The atomic-commit ordering already appears.** A junior design writes the metadata row *first* — but then a crash between INSERT and the byte writes leaves a row that points at nothing (a "dangling pointer"). The staff move, even at this scale, is: **write all three byte copies first, then commit the row.** If we crash before the commit, the bytes are orphaned (cheap to GC later) but no reader ever sees a torn photo. This is the seed of **commit-last** that §8 makes rigorous.
+
+**Why this works for 10M photos.** Storage is 10 TB × 3 = 30 TB — boring. Postgres holds 10M rows easily. P50 GET = one Postgres lookup + one disk read.
+
+**What breaks.** Three things, in order of how loud they yell:
+
+1. **3× cost.** At 10 TB we shrug at the storage bill. At a petabyte we will not. Replication is durability paid in raw bytes.
+2. **One Postgres primary caps writes.** 500 RPS is fine; 20K RPS at Black Friday will saturate the WAL.
+3. **Sequential keys melt one node.** Pixie's mobile client names photos `2026-06-27T18:00:01-<uuid>.jpg` — timestamps first. Postgres routing happens to be range-aware, and *every PUT this minute targets one B-tree leaf, then one rangeshard.* The fleet idles while one node burns.
+
+> **The lesson Phase 2 teaches.** Replication buys you durability cheaply *when bytes are small*, and the split between the metadata row (truth) and the byte copies (bytes) is the right cleavage — but the metadata-DB-as-a-single-node and the storage-cost-as-N-copies stories both end the moment Pixie goes viral. Phase 3 attacks both with the same idea: **split the index horizontally, and stop paying 3× for cold bytes.**
+
+### Phase 3 — Black Friday (10M users, 1B photos, 20K RPS)
+
+**What we want.** Sustain 20K writes/s and 200K reads/s. Cut the storage bill in half without losing durability. Stop melting on monotonic keys. Stop sending every photo's bytes through our app tier.
+
+**New moves — four of them, each pointed at one symptom of Phase 2.**
+
+| Symptom | Move | Section that proves it |
+| --- | --- | --- |
+| Postgres primary at write ceiling | **Range-partition the index** into N Raft groups (key → version → manifest); each group is an LSM under the hood; auto-split hot ranges online | §6, §7 |
+| Timestamp keys all hit the tail shard | **High-entropy key prefix** (reverse-uuid or hash-prefix); the platform also auto-splits hot ranges as a safety net | §7.3 |
+| 3× replication cost on 1 PB | **Erasure coding** EC(10,4) — 14 shards per chunk, any 10 reconstruct; 1.4× overhead instead of 3× (~2.1× cheaper at constant durability) | §9.1 |
+| 4 KB Bloom-style "does this exist?" probes flood the index | **Per-shard Bloom filter** out front; "definitely absent / maybe present" | §7.5 |
+| App tier saturates streaming 50 MB photos | **Presigned URLs**: front-end signs a time-boxed URL; client PUT/GETs the bytes *directly* to a storage node | §4.1 |
+| One 5 GB upload over a flaky LTE link | **Multipart upload**: split into parts, each part durable on arrival, `CompleteMultipartUpload` is the atomic publish | §4.1, §8 |
+
+```mermaid
+flowchart TB
+    Client["Pixie client"] -->|"1: PUT request"| FE["Front-end fleet (stateless)"]
+    FE -->|"2: signed URL + manifest plan"| Client
+    Client -->|"3: PUT bytes direct (multipart parts in parallel)"| D1
+    FE -->|"lookup range [a-h)"| IDX1["Index shard 1 (Raft, LSM)"]
+    FE -->|"lookup range [h-p)"| IDX2["Index shard 2 (Raft, LSM)"]
+    FE -->|"lookup range [p-z)"| IDX3["Index shard 3 (Raft, LSM)"]
+    Bloom["Per-shard Bloom filter"] -.->|"absent? skip index"| FE
+    subgraph FLEET["Storage fleet -- EC(10,4) across nodes"]
+      direction LR
+      D1["node a1"]
+      D2["node a2"]
+      D3["node b1"]
+      D4["node b2"]
+      D5["node c1"]
+      D6["node c2"]
+      D7["node ..."]
+    end
+    D1 -->|"4: shards durable"| FE
+    FE -->|"5: ATOMIC index commit (flip current_version)"| IDX2
+```
+
+**The PUT, step by step at this phase:**
+
+1. Client `POST /pixie/{key}?uploads` → `upload_id`.
+2. Client uploads parts in parallel to presigned URLs; each part is encrypted, chunked, erasure-coded into 14 shards, written to ≤1-shard-per-node placement, fsynced.
+3. Client `POST /pixie/{key}?uploadId=...` to complete.
+4. Front-end stitches the part manifests into one object manifest, writes a `PENDING` row, then **atomically flips `current_version`** in the index shard owning the key range.
+5. 200 OK + ETag + version-id returns. Read-after-write begins at the instant of step 4.
+
+**Why this holds at 1B photos.** The index is now ~1 TB of metadata spread over (say) 64 range shards — each one ~16 GB on an LSM, comfortable for Raft replication. Storage is 1 PB raw × 1.4 = 1.4 PB after EC instead of 3 PB — a seven-figure saving even at 2026 disk prices. The app tier stops being the bottleneck because *the bytes never touch it*.
+
+**What breaks.** EC's math gives us many nines *on paper*. The two unwritten assumptions behind that math have not been engineered yet:
+
+1. **Independent failure domains.** If we placed 14 shards on 14 nodes in *one rack*, a rack PDU failure correlates them and the durability number is fiction.
+2. **Repair speed.** A node dying starts a *race*: we must reconstruct its shards before enough peers die to fall below `k`. With one repair worker streaming to one replacement disk, MTTR is hours and the nines collapse.
+3. **The control plane.** A bad lifecycle rule, a buggy delete client, or a GC race can erase petabytes the disks would have preserved forever. In practice this is the dominant failure mode — and we have not designed for it.
+4. **Region loss.** A whole AZ goes dark and reads degrade; a whole region goes dark and Pixie is offline globally.
+
+> **The lesson Phase 3 teaches.** Sharding moves the throughput ceiling, EC moves the cost floor, and presigned URLs move the byte transfer off our hot path — but the *durability number itself* is still a slide. Phase 4 is where we engineer it for real.
+
+### Phase 4 — Global Scale (1B users, 100B photos, exabytes, 1M RPS)
+
+**What we want.** 11 nines of durability. Survive an AZ loss with no data loss and minimal availability impact. Survive a region loss with bounded RPO. Cut storage cost on the cold 80% of photos. Survive operator error and bad lifecycle rules. And do it without ever taking the system offline.
+
+**New moves — each engineered against a Phase 3 break.**
+
+| Break | Engineered Response | Section |
+| --- | --- | --- |
+| Failure domains too narrow | **Failure-domain-aware placement**: ≤1 shard per object per rack, ≤1 per AZ for sensitive EC schemes; staggered firmware rollouts | §9.2, §14.3 |
+| Slow repair → vulnerable window too wide | **Declustered repair**: shards of one object spread across hundreds of nodes; reconstruction reads parallelize; minutes-scale MTTR. LRC (Azure-style) for cheaper local repair | §9.1, §9.2 |
+| Silent corruption | **Continuous scrubber** reads every shard, verifies checksum; mismatch triggers reconstruction | §14.2 |
+| GC races a commit and deletes live bytes | **Fenced GC**: a shard is reclaimable only after the index confirms no manifest references it AND a grace period has passed; generation tokens so stale workers can't act | §14.6 |
+| Accidental delete / lifecycle misfire | **Versioning on by default**, **Object Lock / WORM** + retention for critical buckets, MFA-delete, audited + rate-limited delete paths | §7.4, §14.7 |
+| Cold photos paid at hot $/GB | **Lifecycle tiering**: Standard → Standard-IA → Archive → Deep Archive by age/access. Internally: write new shards in the target tier (often wider EC like EC(20,4)), update manifest, drop old shards | §12 |
+| Region loss | **Async cross-region replication** of committed versions; per-bucket configurable; bounded RPO; route-around on failover | §14.8 |
+
+```mermaid
+flowchart TB
+    subgraph EAST["us-east-1 region (primary)"]
+      direction TB
+      FE_E["Front-end fleet + presigned URLs"]
+      IDX_E["Range-sharded index -- Raft per shard, LSM engine"]
+      DATA_E["Data plane -- EC(10,4) standard, EC(20,4) cold, across 3 AZs"]
+      DURE["Durability daemons: scrub + declustered repair + fenced GC"]
+      LIFE["Lifecycle engine: Std -> IA -> Archive -> Deep Archive"]
+      LOCK["Object Lock + versioning + MFA-delete"]
+      FE_E --> IDX_E
+      IDX_E --> DATA_E
+      DURE -.->|"reconstruct from any k of n"| DATA_E
+      LIFE -.->|"re-encode to wider EC + cheaper media"| DATA_E
+      LOCK -.->|"audit + retain"| IDX_E
+    end
+    subgraph WEST["us-west-2 region (async replica)"]
+      direction TB
+      FE_W["Front-end (read failover)"]
+      IDX_W["Index replica (async)"]
+      DATA_W["Data replica (async)"]
+      FE_W --> IDX_W
+      IDX_W --> DATA_W
+    end
+    IDX_E -->|"async ship committed versions"| IDX_W
+    DATA_E -->|"async ship shards"| DATA_W
+    Client["Pixie client"] -->|"PUT/GET"| FE_E
+    Client -.->|"failover read"| FE_W
+```
+
+**Where the 11 nines come from, written out.** With EC(10,4) and three AZs of independent power/network:
+
+- Tolerate any 4 simultaneous shard losses.
+- Independent domains mean failures don't correlate — losing rack A doesn't make rack B more likely to die.
+- Declustered repair restores redundancy in *minutes*, not hours; the "race against repair" window stays small.
+- Continuous scrubbing catches bit rot before it stacks on top of a real failure.
+
+`P(lose an object in a year) ≈ P(>4 of 14 shards die inside ONE repair window, in INDEPENDENT domains)`. With AFR ~2% and minutes-scale MTTR, that probability lands around **10^-11** — i.e., **11 nines**. The number is the engineering, not a slogan.
+
+**The two nuances staff candidates name.** First, **durability is not availability**: an AZ loss may force degraded reads (more cross-AZ fan-out, higher P99) without ever losing a byte. Design both, separately. Second, **strong consistency is bounded to one place** — the index commit at step 4 of the PUT — and *every* derived view (Bloom, read cache, cross-region replica, metering) heals from it. Modern S3 (post-2020) made overwrite and LIST strongly consistent precisely by funneling everything through that one commit; the "eventually consistent" caveat is gone.
+
+> **The lesson Phase 4 teaches.** What turned Phase 3's "EC math" into *actual* 11 nines is not bigger numbers — it's **independence + MTTR + scrubbing + a control-plane discipline that can't accidentally erase the bytes the disks would have preserved.** Everything in §9–§14 is one of those four words.
+
+### Carrying it forward
+
+If you take only one picture from §3.5 into the rest of the note, take this:
+
+```text
+Phase 1: bytes + row, one node                 -> Phase 2: 3 copies + split metadata
+Phase 2: 3-copy replication, monolithic index  -> Phase 3: EC(10,4) + range-sharded index + presigned URLs
+Phase 3: EC math on a slide                    -> Phase 4: independent domains + declustered MTTR + fenced GC + lifecycle + multi-region
+```
+
+Each arrow is one section in §4–§14. The progression also gives you a clean answer to "where do you start?" in an interview: **start at Phase 1, justify each move by what broke at the previous one, and you arrive at the right design without having memorized it.**
+
+---
+
 ## 4. Core Entities & API
 
 ```text
@@ -211,6 +409,8 @@ The two patterns that dominate capacity planning are **GET small object** (index
 
 ## 6. Two Planes — Index (Source Of Truth) vs Data (Immutable Bytes)
 
+> **From the walkthrough:** Phase 2 already separated the metadata row from the byte copies. This section is what that separation *is*, made rigorous — the index is the only thing that needs to be strongly consistent; the data plane only needs to be durable and immutable. Every Phase 3 and Phase 4 move (sharded index, EC, repair, GC) lives on one side of this line.
+
 This is the spine. A thin, strongly-consistent index over a vast, immutable, self-healing data plane.
 
 ![Object store architecture: front-end fleet, range-partitioned index plane (source of truth), erasure-coded data plane across AZs, and background scrub/repair/GC/replication services](assets/object-storage/architecture.svg)
@@ -240,6 +440,8 @@ The one sentence to internalize: **the front-end coordinates bytes, but only the
 ---
 
 ## 7. Key & Index Design — The Flat Keyspace Is The Unit Of Scale
+
+> **From the walkthrough:** Phase 3 is where Pixie's `2026-06-27T...` keys all sorted into one range shard and melted it. This section explains why range partitioning (not hash) is the right choice for an ordered LIST workload, and why writes scale with *key entropy* — the second of the standing patterns from [partitioning-and-sharding.md](foundations/partitioning-and-sharding.md).
 
 ![Flat sorted keyspace, range-partitioned index, the sequential-prefix hotspot vs high-entropy spread, LIST as range scan, and online auto-split of a hot range](assets/object-storage/keyspace-partitioning.svg)
 
@@ -273,6 +475,8 @@ Most `GET`s on a missing key, and most "does this exist?" probes, should not pay
 
 ## 8. The Write Path — Durable On Shards First, Then One Atomic Commit
 
+> **From the walkthrough:** the ordering rule that first appeared in Phase 2 ("bytes durable on three nodes *then* the metadata row") is the same rule here, scaled up: *bytes durable on `k+m` EC shards across failure domains, then one atomic index commit.* This single ordering is what gives you read-after-write, what makes overwrite safe, and what lets background re-encode / re-tier / repair run without ever touching live bytes.
+
 ![Write path: client PUT/multipart, front-end checksum and chunk, erasure-code each chunk, place shards across failure domains, then a single atomic index commit; with failure handling before and after commit](assets/object-storage/write-path.svg)
 
 ```text
@@ -295,6 +499,8 @@ Key decisions on this path:
 ---
 
 ## 9. The Durability Engine — Erasure Coding, Failure Domains, Scrub & Repair
+
+> **From the walkthrough:** Phase 3 introduced EC and got *paper* nines. Phase 4 got *actual* 11 nines by engineering independence, declustered repair, and continuous scrubbing. This section is the math, the levers, and the failure modes that subtract nines if you skip any of them.
 
 This is the section the whole interview is really about. Durability is a *number you build*.
 
