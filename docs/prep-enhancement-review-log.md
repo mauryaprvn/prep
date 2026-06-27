@@ -23,6 +23,7 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 | # | File | State | Branch | Last updated | Notes |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `markdown/system-design/distributed-rate-limiter-hld.md` | merged | `claude/serene-pasteur-7n3e6n` → `main` | 2026-06-26 | PR #185 merged (squash). Open questions still pending owner decision — see Round 1 below |
+| 2 | `markdown/system-design/foundations/partitioning-and-sharding.md` | revised | `claude/laughing-ramanujan-ekejut` | 2026-06-26 | Round 1 comment from owner: Phase 2 diagram not rendering. Fixed: quoted all Mermaid labels, repaired Phase 4 `USE` node/subgraph collision, replaced unicode `×` with ASCII. New patterns promoted to standing list. See per-file thread |
 
 ## Per-file Review Threads
 
@@ -48,13 +49,43 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 
 **Final approval:** Merged via PR #185 (squash) into `main` on 2026-06-26. Open questions above remain pending — answer them on the next file's first pass and backfill any retroactive edits here if a decision contradicts what shipped.
 
+### `markdown/system-design/foundations/partitioning-and-sharding.md`
+
+**Improvements made (Round 1, 2026-06-26):**
+- Inserted a new "§1.5 Progressive Walkthrough — From 1 Node to 100M Customers" section between *§1 Why One Node Stops Being Enough* and *§2 Partition vs Shard*. Four labeled phases using a single running example (Acme Orders e-commerce backend) — 1 K → 100 K → 10 M → 100 M customers.
+- Each phase states: (a) what we want, (b) the simplest correct solution, (c) what breaks at the next scale step, (d) a Mermaid diagram showing the architecture for that phase.
+- Phase 2 includes a decision table (partition key, strategy, shard count, routing) so the trade-offs are visible up front.
+- Phase 3 stacks four moves explicitly — composite key, GSI, salting, per-shard replication — and shows them as one zoomed Mermaid view.
+- Added a four-phase summary table at the top of §1.5 so a reader can locate themselves before diving in.
+- Wrote one-sentence bridges into *§3 Hash vs Range*, *§5 Single-Shard vs Scatter-Gather*, *§6 Hot Partitions*, *§8 Resharding*, *§10 Local vs Global Indexes* — each ties the next abstract section back to the phase the reader just lived through.
+- Added a "§10.5 Mental Models to Carry Away" block (three compressed pictures: per-shard storage engines, single-shard-vs-scatter-gather decision tree, dual-write-backfill-validate-cutover migration shape) before *§11 Closing*.
+- Did NOT delete or rewrite any existing content. The progressive narrative is additive scaffolding.
+
+**Open questions for reviewer:**
+- Is "Acme Orders" the right running example, or should we standardize on Pixie (used in distributed-rate-limiter) so the prep folder feels like one consistent universe? (Open follow-up #1 from prior round.)
+- The four new Mermaid diagrams render inline on GitHub. Should we also commit static SVG twins under `assets/partitioning-and-sharding/` for the PDF export pipeline, as raised in Round 1 of the rate-limiter file? (Open follow-up #2.)
+- §10.5 introduces a third numbering style (§10.5 rather than a fresh §11) to slot before the existing Closing. Acceptable, or rename §11 → §12 and call this §11?
+- Phase 4's regional partitioning paragraph touches multi-region in a sentence — should it cross-link more aggressively to `multi-region-and-disaster-recovery.md`, or stay terse to avoid duplicating that note?
+
+**Round 1 comments received:**
+- Owner (2026-06-26): "Phase 2 — Medium Scale is not rendering."
+
+**Round 1 fixes (2026-06-26):**
+- Root cause: Phase 2 Mermaid edge label `|hash(customer_id)% 16|` contained unquoted parentheses; Mermaid's flowchart parser reads `(` as the start of a node shape inside an edge label and fails the whole diagram. Replaced with the quoted form `|"hash(customer_id) % 16"|` and quoted all sibling node labels too.
+- Defensive sweep: applied the same quoted-label treatment to Phase 3's diagram (cylinder nodes and edge labels) and renamed Phase 4's `Shard 3 (zoom)` subgraph title to drop parens.
+- Phase 4 had a second latent bug: a node `USE[us-east cluster]` and a `subgraph USE` shared the same id, making the subgraph wrap the node ambiguously. Removed the standalone node and let the subgraph itself be USE with a quoted title `["us-east cluster"]`. Also replaced the unicode `×3` with ASCII `x3` to avoid any font-rendering surprises in the inline preview.
+
+**Standing pattern to apply on future files:** Always quote Mermaid node labels (`X["label"]`) and edge labels (`-->|"label"|`) when they contain any of `( ) % , : ; / -` — even when the current renderer tolerates it, the next one may not. Promoted to the Standing patterns table below.
+
 ## Standing reviewer-feedback patterns to apply on future files
 
 _Empty until first round of reviews comes back. Once patterns repeat across files (e.g., "always commit static SVG alongside Mermaid"), promote them here so the next file's first pass already incorporates them._
 
 | Pattern | Source file | Decision date | Apply to |
 | --- | --- | --- | --- |
-| _none yet_ | — | — | — |
+| Always quote Mermaid node and edge labels (`X["..."]`, `-->\|"..."\|`) when they contain `( ) % , : ; / -`. Unquoted parens in edge labels break the parser silently. | `partitioning-and-sharding.md` Round 1 | 2026-06-26 | every future Mermaid diagram |
+| Never give a Mermaid node and a `subgraph` the same identifier — the parser treats it ambiguously and the diagram may render with phantom edges. | `partitioning-and-sharding.md` Round 1 (Phase 4 `USE` collision) | 2026-06-26 | every future Mermaid diagram |
+| Prefer ASCII (`x3`) over unicode (`×3`) in diagram labels when the inline renderer's font coverage is unknown. | `partitioning-and-sharding.md` Round 1 | 2026-06-26 | diagram labels |
 
 ## Open follow-ups across the prep folder
 

@@ -56,6 +56,192 @@ fragments, and is sometimes replaced by something stranger.
 
 ---
 
+## 1.5. Progressive Walkthrough — From 1 Node to 100M Customers
+
+The rest of this note is a tour through partitioning concepts in the abstract. Before
+we get there, it helps to walk the same system through four scale steps so the abstract
+ideas land on something concrete. We'll use **Acme Orders**, a fictional e-commerce
+backend that owns one table: `orders(order_id, customer_id, status, created_at, ...)`.
+Every later section refers back to one of these phases by name.
+
+### The map of the next four phases
+
+| Phase | Customers | Rows | Shape | Walls being hit | What changes |
+|---|---|---|---|---|---|
+| **Phase 1 — Small Scale** | 1 K | 10 K | 1 Postgres node | none | nothing to shard |
+| **Phase 2 — Medium Scale** | 100 K | 50 M (1.5 TB) | hash-shard ×16 by `customer_id` | capacity, write throughput, blast radius (§1) | introduce partition key + router |
+| **Phase 3 — High Scale** | 10 M | 5 B (50 TB) + celebrities | composite `(customer_id, created_at)` + GSI on `status` + salted megatenants + replication ×3 | scatter-gather, hot partitions, missing cross-cutting query path | composite key, global index, salting, per-shard replicas |
+| **Phase 4 — Production / Global** | 100 M | 50 B, multi-region | slot-based routing (16,384 slots) + online resharding + per-(shard,replica) ops | growth → reshard, geographic latency, ops blind spots | slot map, dual-write playbook, regional partitioning |
+
+Read the phases linearly the first time. Each one (a) names what we want, (b) writes
+down the simplest design that works, (c) names the wall the next phase will hit, and
+(d) gives a diagram of the shape.
+
+---
+
+### Phase 1 — Small Scale (1 K customers, 10 K orders)
+
+**(a) What we want.** Store orders, look one up by `order_id`, list a customer's orders
+by `customer_id`. Maybe a daily "open orders" admin view.
+
+**(b) Simplest correct solution.** One Postgres node. Primary-key B+ tree on `order_id`.
+Secondary index on `(customer_id, created_at DESC)` for "this customer's recent orders."
+Total dataset: ~10 MB. Working set fits in shared buffers. Writes are well under 100/s.
+
+```mermaid
+flowchart LR
+    A[Acme API] --> B[(Postgres single node<br/>orders table)]
+    B -.->|nightly backup| S3[(S3 / object store)]
+```
+
+**(c) What will break next.** Capacity scales linearly with customers. At 100 K
+customers the working set still fits — but writes start crowding the single primary's
+WAL, replicas only help reads, and one node failure = 100% outage. Three walls are
+about to appear.
+
+---
+
+### Phase 2 — Medium Scale (100 K customers, 50 M orders, 1.5 TB)
+
+**(a) What we want.** Sustain ~30 K writes/s, keep p99 latency on "this customer's
+recent orders" under 50 ms, survive a single-node failure without a 100% outage. The
+table no longer fits on the biggest reasonable single SSD.
+
+**(b) Simplest correct solution.** Shard on `hash(customer_id)` across **16 shards**.
+Single-shard queries (carrying `customer_id`) stay fast — one network hop, one shard's
+B+ tree descent. Routing is a thin proxy (Vitess `vtgate` or equivalent) that holds
+the cluster map.
+
+| Decision | Value | Why |
+|---|---|---|
+| Partition key | `customer_id` | high cardinality, low skew (in Phase 2), carried by every hot-path query |
+| Strategy | hash | uniform distribution; we don't need cross-customer range scans on the hot path |
+| Shard count | 16 | absorbs ~16× the per-node write ceiling; fits in one rack |
+| Routing | proxy (`vtgate`-style) | clients stay dumb; cluster map lives in one place |
+
+```mermaid
+flowchart TB
+    C[Client] --> R[Router / vtgate]
+    R -->|"hash(customer_id) % 16"| S0[("Shard 0<br/>~3.1M orders")]
+    R --> S1[("Shard 1")]
+    R --> S2[("Shard 2")]
+    R --> SDots[...]
+    R --> S15[("Shard 15")]
+```
+
+Each shard is **its own complete storage engine**: its own heap, its own B+ trees, its
+own WAL, its own buffer pool, its own autovacuum (§7). There is no cluster-wide B+ tree.
+
+**(c) What will break next.** Two problems start emerging as we approach 10 M customers:
+
+1. **Scatter-gather.** The admin view "list all open orders" doesn't carry
+   `customer_id`. The router has to ask all 16 shards and merge — 16× the cluster work
+   per query, p99 = the slowest shard's latency (§5).
+2. **Hot partitions.** A wholesale customer accounts for 40 % of order volume. Its
+   `hash(customer_id)` is one shard. That shard pegs at 100 % while the other 15 sit
+   at 20 % (§6).
+3. **Blast radius isn't gone yet.** A shard with no replica is still a single point of
+   failure for 1/16 of users — better than 100 %, but not durable.
+
+---
+
+### Phase 3 — High Scale (10 M customers, 5 B orders, 50 TB; celebrities + admin views)
+
+**(a) What we want.** Per-customer queries still sub-50 ms p99. Admin "open orders"
+view answerable in < 200 ms without burning the cluster. Megatenant doesn't take down
+its shard. Survive any single node loss with < 1 s of unavailability.
+
+**(b) Simplest correct solution.** Four moves stack on top of Phase 2:
+
+1. **Composite key** `PRIMARY KEY ((customer_id), created_at DESC)`. `customer_id` is
+   hashed across shards; rows within one customer are stored sorted by `created_at`.
+   "Last 50 orders for customer 42" is a single-shard contiguous range scan (§3 hybrid
+   pattern).
+2. **Global Secondary Index (GSI) on `status`**, sharded *by status* on its own shard
+   set. Cross-cutting "open orders" query becomes a single-shard read on the GSI
+   shards. Trade: every base write is now a base write **plus** a cross-shard index
+   write (§10).
+3. **Salting for celebrities/megatenants.** The wholesale customer gets a virtual
+   bucket prefix: `PK = ((customer_id, bucket), created_at)` with
+   `bucket = hash(order_id) % 16`. The hot-write shard is replaced by 16 cool ones; the
+   per-customer read becomes a 16-way scatter-gather *within the tenant* (§6).
+4. **Per-shard replication ×3.** Each shard has 1 primary + 2 replicas. WAL streams
+   per shard, failover is per shard, "shard 3, replica A is lagging" is now the
+   operational unit (§9). 16 shards × 3 replicas = **48 storage engines** in the
+   cluster.
+
+```mermaid
+flowchart TB
+    C[Client] --> R[Router]
+    R -->|"customer_id query"| BSH["Base shards 0..15<br/>each primary + 2 replicas"]
+    R -->|"status query"| GSI["GSI on status<br/>own shard set"]
+    BSH -.->|"dual-write"| GSI
+    subgraph Shard3["Shard 3 zoom"]
+      P[("Primary")] -- WAL --> RA[("Replica A")]
+      P -- WAL --> RB[("Replica B")]
+    end
+    BSH -.- Shard3
+```
+
+**(c) What will break next.** Even with 16 shards, growth keeps coming. Naive
+`hash % 16 → hash % 17` would move 16/17 of the data. We need a routing function whose
+*topology* can be changed without re-routing the whole keyspace. We also need an actual
+*playbook* for moving data live, and we need to start thinking about geographic
+latency for global customers.
+
+---
+
+### Phase 4 — Production / Global Scale (100 M customers, 50 B orders, multi-region)
+
+**(a) What we want.** Add capacity in increments (one shard at a time) without
+re-routing the world. Cap the bandwidth cost of a reshard. Run in three regions so a
+US-East outage doesn't cost the EU and APAC fleets. Monitor every (shard, replica) pair
+independently because a single bad replica is now an "incident with a queue forming."
+
+**(b) Production-grade refinements.** This is the shape Redis Cluster, Cassandra, and
+Vitess all converge to:
+
+1. **Slot-based routing.** Fix the slot count at 16,384 (Redis Cluster style). Routing
+   becomes `slot = hash(key) % 16384` plus a separate `slot → node` map. Adding a
+   shard moves *slots*, not arbitrary key ranges. Easy to throttle, resumable, the
+   client just learns a new map (§8).
+2. **Online resharding playbook.** PLAN → DUAL-WRITE → BACKFILL → VALIDATE → CUT OVER
+   → CLEAN UP (§8). The fragile phase is dual-write; idempotent writes are
+   non-negotiable.
+3. **Regional partitioning.** A second axis: `customer_id` decides the *shard within a
+   region*; an external "home region" attribute decides the *region*. Hot-path reads
+   stay in-region. (Cross-region transactions are F7's problem.)
+4. **Per-(shard, replica) ops.** Dashboards key on `(shard_id, replica_id)`. "Shard 12,
+   replica B is 800 ms behind on WAL apply" is a tractable alert; "the database is
+   slow" is not. Autovacuum, compaction, bloom-filter false-positive rate — all
+   per-shard.
+
+```mermaid
+flowchart TB
+    GC["Global Client"] --> GR["Geo Router"]
+    GR -->|"home=us-east"| USE
+    GR -->|"home=eu-west"| EUW["eu-west cluster"]
+    GR -->|"home=ap-south"| APS["ap-south cluster"]
+    subgraph USE["us-east cluster"]
+      SM["Slot Map<br/>16,384 slots"] --> N1["Shard 0..N<br/>each replicated x3"]
+    end
+```
+
+**(d) Mental check at end of Phase 4.** Acme now runs ~100+ shards per region, ~300+
+replicas per region, three regions, two index families (LSIs co-located with base data,
+GSIs on cross-cutting attributes), salted megatenants, a slot-aware client, and an
+on-call rotation that thinks in `(region, shard, replica)`. Every concept named in §2
+through §10 is somewhere in this picture.
+
+> **Why these four phases, in this order.** Phase 1 sets the un-sharded baseline so
+> the §1 walls are visceral. Phase 2 introduces the partition key, the router, and the
+> per-shard storage engine — the §2–§4 / §7 ideas. Phase 3 stresses the design with
+> scatter-gather and hot partitions — §5, §6, §9, §10. Phase 4 forces the topology to
+> *change*, which is what §8 is about. Each abstract section the rest of this note
+> covers maps to a wall you just felt.
+
+---
+
 ## 2. Partition vs Shard — Name the Vocabulary First
 
 The words *partition* and *shard* are used interchangeably in casual conversation and
@@ -114,7 +300,9 @@ distributed-systems interviews that is the meaning that matters.
 
 There are two top-level strategies for choosing which partition holds a key. Every routing
 scheme you will meet in practice is one of these, a variation of one of these, or a hybrid
-of both.
+of both. *In the Phase 2 → Phase 3 jump above, we used hash for `customer_id` and range
+(via the in-partition sort key) for `created_at` — the hybrid pattern this section ends
+on.*
 
 ### Hash partitioning — destroy locality on purpose
 
@@ -302,7 +490,10 @@ distinction is sharp enough to deserve its own beat.
 ## 5. Single-Shard Query vs Scatter-Gather
 
 Once data is sharded, every query falls into one of two topologies, and the difference is
-the difference between "fast" and "p99 disaster".
+the difference between "fast" and "p99 disaster". *This is the Phase 2 wall — "list all
+open orders" had no `customer_id`, so the router had to ask every shard. The Phase 3 fix
+(a Global Secondary Index on `status`) is named at the end of this section and unpacked in
+§10.*
 
 ### Single-shard — the query carries the partition key
 
@@ -409,7 +600,9 @@ That is the next beat.
 A hot partition is a single shard receiving disproportionate traffic. The cluster has 16
 shards. Fifteen are at 20% CPU. One is pegged at 100% with a queue growing. p99 on the
 whole service goes vertical, and the only fix during the incident is to throttle the
-offending key.
+offending key. *Phase 3's wholesale customer was exactly this — one `customer_id` whose
+hash collapsed 40 % of write traffic onto one shard. The salting move below is the fix we
+applied there.*
 
 The reason hot partitions are uniquely painful is that **they defeat the entire point of
 sharding**. You went from one machine to sixteen specifically so no single key would bottle
@@ -650,7 +843,9 @@ Capacity grows. The 16-shard cluster you sized last year now wants 32 shards. Or
 is hotter than the others and needs to be split. Or a node failed permanently and its data
 has to be re-spread. All of these are versions of **resharding** — moving data across the
 sharding boundary — and the choice of partitioning strategy back in §3 decides how
-expensive it is.
+expensive it is. *This is the Phase 3 → Phase 4 transition: Acme outgrew 16 shards, and
+naive `hash % N → hash % (N+1)` would have moved almost every row. Slot-based routing
+below is exactly why Phase 4 starts with 16,384 slots.*
 
 ### The naive plan that almost everyone tries once
 
@@ -888,7 +1083,9 @@ question, which deserves its own beat and connects directly to index-design.md.
 Sharding by `hash(customer_id)` makes `WHERE customer_id = 42` a single-shard query (§5).
 It also leaves "show me everything with `status = 'open'`" — a query on an attribute that
 isn't the partition key — without a single-shard answer. There are exactly two physical
-options, and they are mirror images of each other.
+options, and they are mirror images of each other. *Phase 3 introduced both: a per-shard
+sort key on `created_at` (a local index pattern) and a GSI on `status` (a global index).
+This section is the principled treatment of the choice.*
 
 ### Local secondary index — index per shard, scatter-gather on queries
 
@@ -1003,6 +1200,71 @@ cheap writes with scatter-gather reads, *or* cheap reads with a write fan-out �
 Bridge: every system above expects the same staff move — name the partition key, name the
 cross-cutting query, name whether you're paying for scatter-gather or for fan-out. The
 final beat compresses the whole note into the interview line.
+
+---
+
+## 10.5. Mental Models to Carry Away
+
+Three compressed pictures cover almost every interview moment you'll have on this topic.
+If you walk away from this note with these three, you'll reconstruct the rest.
+
+### Mental Model 1 — "The cluster is N storage engines that refuse to talk"
+
+```
+   Before sharding                  After sharding (N=16)
+
+   ┌─────────────────────┐         ┌──────┐ ┌──────┐      ┌──────┐
+   │ one heap            │         │heap 0│ │heap 1│ ...  │heap15│
+   │ one B+ tree         │         │ BT 0 │ │ BT 1 │      │ BT15 │
+   │ one WAL             │   →     │ WAL0 │ │ WAL1 │      │ WAL15│
+   │ one buffer pool     │         │ BP 0 │ │ BP 1 │      │ BP15 │
+   └─────────────────────┘         └──────┘ └──────┘      └──────┘
+                                   no cross-shard B+ tree, no global TID,
+                                   no joining without scatter-gather
+```
+
+Every property you knew about one storage engine is now true *per shard* and false
+across shards. This is why a global secondary index has to be a *second sharded table*
+(§7, §10).
+
+### Mental Model 2 — "Every query is single-shard or scatter-gather; the partition key picks which"
+
+```
+   query carries customer_id?
+        │
+        ├─ YES  →  router → 1 shard → answer        (single-shard, fast)
+        │
+        └─ NO   →  router → ALL shards → merge       (scatter-gather, p99 = slowest shard,
+                                                       cluster work × fanout)
+```
+
+"Which queries will be single-shard?" is the only question that matters when picking a
+partition key. Everything else — cardinality, skew, stability — is in service of keeping
+the hot path on the YES branch.
+
+### Mental Model 3 — "Adding a shard is a migration, not a setting"
+
+```
+   PLAN  →  DUAL-WRITE  →  BACKFILL  →  VALIDATE  →  CUT-OVER  →  CLEAN-UP
+   ┌──┐    ┌──────────┐   ┌────────┐   ┌────────┐   ┌────────┐   ┌──────┐
+   │  │    │ writes go│   │ copy   │   │ row    │   │ flip   │   │ stop │
+   │  │    │ to BOTH  │   │ history│   │ counts │   │ cluster│   │ dual │
+   │  │    │ old + new│   │  src→  │   │ match? │   │ map    │   │ write│
+   │  │    │          │   │  dest  │   │        │   │        │   │      │
+   └──┘    └──────────┘   └────────┘   └────────┘   └────────┘   └──────┘
+            fragile        slow, throt-  reconcile   atomic,     reclaim
+            phase          tled, idem-   drift        client     space
+                           potent, re-                map flip
+                           sumable
+```
+
+This shape — dual-write, backfill, validate, cut over — repeats for resharding (§8),
+building an online index ([index-design.md §10](index-design.md)), and standing up a GSI
+on a populated table (§10). When an interviewer says "add a shard" or "add a global
+index" or "change the partition key," they are asking for some version of this loop.
+
+> If you can sketch these three pictures on a whiteboard and label the operations on
+> them, you are at the Staff bar for partitioning.
 
 ---
 
