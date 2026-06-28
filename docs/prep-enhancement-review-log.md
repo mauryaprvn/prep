@@ -25,6 +25,7 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 | 1 | `markdown/system-design/distributed-rate-limiter-hld.md` | merged | `claude/serene-pasteur-7n3e6n` → `main` | 2026-06-26 | PR #185 merged (squash). Open questions still pending owner decision — see Round 1 below |
 | 2 | `markdown/system-design/foundations/partitioning-and-sharding.md` | revised | `claude/laughing-ramanujan-ekejut` | 2026-06-26 | Round 1 comment from owner: Phase 2 diagram not rendering. Fixed: quoted all Mermaid labels, repaired Phase 4 `USE` node/subgraph collision, replaced unicode `×` with ASCII. New patterns promoted to standing list. See per-file thread |
 | 3 | `markdown/system-design/object-storage-hld.md` | posted-for-review | `claude/laughing-ramanujan-gyj2g9` | 2026-06-27 | New §3.5 Progressive Walkthrough (Pixie photo storage, 4 phases: 10K → 10M → 1B → 100B photos). Standing Mermaid patterns applied pre-emptively: every node + edge label quoted, ASCII-only inside diagrams, no node/subgraph id collisions (renamed Phase 3 subgraph `Place` → `FLEET` after first draft caught the same hazard as the partitioning file). Bridges added into §6, §7, §8, §9 |
+| 4 | `markdown/system-design/buckets/notification-system-hld.md` | in-progress | `claude/laughing-ramanujan-s0cj0n` | 2026-06-28 | New §3.5 Progressive Walkthrough (Pixie notifications, 4 phases: 10K users / 1 channel → 1M / multi-channel → 100M / dedup+priority lanes → 1B / multi-region + provider failover). Pixie reused as the running example (extending the answer to follow-up #1). Standing Mermaid patterns applied pre-emptively. Bridges added into §8, §9, §11, §13 |
 
 ## Per-file Review Threads
 
@@ -102,6 +103,33 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 - §3.5 slots between §3 and §4. Acceptable, or rename §4 → §4 unchanged and call this §3.5 (current choice), or renumber everything from §4 onward? Current choice mirrors the §1.5/§10.5 pattern used in `partitioning-and-sharding.md`.
 - Phase 4 talks about cross-region in a paragraph plus diagram — should it cross-link more aggressively to `multi-region-and-disaster-recovery.md`, or stay terse to avoid duplicating that note? (Same open question as the prior file's regional partitioning paragraph.)
 - Is the `~10^-11` durability arithmetic clear enough as a one-paragraph derivation in Phase 4, or should it cross-link to a dedicated worked example?
+
+**Round 1 comments received:** _(pending — awaiting owner)_
+
+### `markdown/system-design/buckets/notification-system-hld.md`
+
+**Improvements made (Round 1, 2026-06-28):**
+- Inserted a new "§3.5 Progressive Walkthrough — From 10K Users to 1B Notifications/Day" section between §3 Sizing and §4 Core Entities. Four labeled phases using a single running example (Pixie notifications, extending the Pixie product universe from prior HLDs) — 10K users / 1 channel → 1M / multi-channel → 100M / billions of notifications + priority lanes → 1B / multi-region + provider failover.
+- Each phase states: (a) what we want at this scale, (b) the simplest correct solution, (c) why it works for the current size, (d) the *single* thing that breaks and forces the next phase. Each phase has a Mermaid diagram of the architecture for that phase.
+- Phase 3 includes a "symptom → move → section that proves it" table that links each Phase-3 mechanism (dedup, priority lanes, idempotency, eligibility, hygiene) back to the §-number that owns it — so the abstract sections read as deep dives on a mechanism the reader already lived through.
+- Phase 3 traces a single LIKE event through the whole pipeline (eligibility, dedup, lane routing, render, idempotency check, send, receipt, hygiene) and contrasts it with a critical OTP in the same window — making the priority-lane invariant concrete.
+- Phase 4 enumerates the 11 hygiene jobs that earn the production SLO, each row linked to the §-number that owns it.
+- Added a four-phase summary table at the top of §3.5 (scale, what we add, what we keep, what breaks next) so a reader can locate themselves.
+- Added a "Carrying it forward" recap at the bottom of §3.5 — a three-arrow ASCII picture compressing the whole progression plus three principles (decoupled producers, isolated adapters, fail-closed islands) that survive every transition.
+- Wrote one-sentence bridges into §8 (Baseline Architecture), §9 (Eligibility), §11 (Dedup + Priority Lanes), §13 (Reliability) — each ties the abstract section back to the phase the reader just lived through.
+- Did NOT delete or rewrite any existing content. The progressive narrative is additive scaffolding. §18 (Mental Models) was already present and is now reinforced by the §3.5 narrative, not duplicated.
+
+**Standing patterns applied pre-emptively:**
+- Every Mermaid node label and edge label quoted (`X["..."]`, `-->|"..."|`) — labels contain `(`, `)`, `,`, `:`, `/`, `-`, `%`.
+- ASCII only inside diagram labels: replaced `—`, `→`, unicode arrows with `--`, `->`. Phase 4's "x3" pattern would have been `×3`; kept as plain text in the prose only.
+- No node/subgraph identifier collisions: Phase 4 multi-region diagram uses `US`, `EU`, `AP` as subgraph ids and `PUS`, `PEU`, `PAP` as the per-region producer nodes — no id reuse between a node and a subgraph (same hazard as the partitioning file's `USE` collision and the object-storage file's `Place` collision).
+
+**Open questions for reviewer:**
+- Pixie is now the running example for the rate-limiter, object-storage, and notification-system HLDs. Per the standing open follow-up #1, recommend promoting this to a top-level `prep/README` callout: "Pixie photo-sharing is the canonical running example for the HLD Progressive Walkthrough sections; assume it across files unless a file overrides." Owner decision needed.
+- Mermaid renders inline on GitHub but not in the PDF pipeline (still the same open follow-up #2 from prior files). The four new Phase diagrams currently only have Mermaid; the existing §7, §8, §10, §11, §13 already have SVG assets. Commit static SVG twins under `assets/notification-system-hld/phase-1.svg` … `phase-4.svg`?
+- §3.5 slots between §3 and §4 — mirrors the §1.5/§3.5/§10.5 pattern used in the prior three files. Acceptable, or renumber from §4 onward?
+- Phase 4's "async replication of preferences and suppression" paragraph touches multi-region briefly. Should it cross-link more aggressively to `multi-region-and-disaster-recovery.md`, or stay terse to avoid duplicating that note? (Same open question as the prior two files.)
+- Phase 3's worked LIKE-event trace runs ~6 steps. Acceptable density, or factor into a numbered diagram with callouts?
 
 **Round 1 comments received:** _(pending — awaiting owner)_
 
