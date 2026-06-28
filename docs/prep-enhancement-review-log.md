@@ -24,6 +24,7 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 | --- | --- | --- | --- | --- | --- |
 | 1 | `markdown/system-design/distributed-rate-limiter-hld.md` | merged | `claude/serene-pasteur-7n3e6n` → `main` | 2026-06-26 | PR #185 merged (squash). Open questions still pending owner decision — see Round 1 below |
 | 2 | `markdown/system-design/foundations/partitioning-and-sharding.md` | revised | `claude/laughing-ramanujan-ekejut` | 2026-06-26 | Round 1 comment from owner: Phase 2 diagram not rendering. Fixed: quoted all Mermaid labels, repaired Phase 4 `USE` node/subgraph collision, replaced unicode `×` with ASCII. New patterns promoted to standing list. See per-file thread |
+| 3 | `markdown/system-design/object-storage-hld.md` | posted-for-review | `claude/laughing-ramanujan-gyj2g9` | 2026-06-27 | New §3.5 Progressive Walkthrough (Pixie photo storage, 4 phases: 10K → 10M → 1B → 100B photos). Standing Mermaid patterns applied pre-emptively: every node + edge label quoted, ASCII-only inside diagrams, no node/subgraph id collisions (renamed Phase 3 subgraph `Place` → `FLEET` after first draft caught the same hazard as the partitioning file). Bridges added into §6, §7, §8, §9 |
 
 ## Per-file Review Threads
 
@@ -76,6 +77,33 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 - Phase 4 had a second latent bug: a node `USE[us-east cluster]` and a `subgraph USE` shared the same id, making the subgraph wrap the node ambiguously. Removed the standalone node and let the subgraph itself be USE with a quoted title `["us-east cluster"]`. Also replaced the unicode `×3` with ASCII `x3` to avoid any font-rendering surprises in the inline preview.
 
 **Standing pattern to apply on future files:** Always quote Mermaid node labels (`X["label"]`) and edge labels (`-->|"label"|`) when they contain any of `( ) % , : ; / -` — even when the current renderer tolerates it, the next one may not. Promoted to the Standing patterns table below.
+
+### `markdown/system-design/object-storage-hld.md`
+
+**Improvements made (Round 1, 2026-06-27):**
+- Inserted a new "§3.5 Progressive Walkthrough — From 1K Photos to 100B Photos" section between §3 Sizing and §4 Core Entities & API. Four labeled phases using a single running example (Pixie photo-sharing storage backend) — 10K photos / 1K users → 10M / 100K → 1B / 10M → 100B / 1B.
+- Each phase states: (a) what we want at this scale, (b) the simplest correct design, (c) why this works for the current size, (d) the *single* thing that breaks and forces the next phase, plus a Mermaid diagram of the architecture for that phase.
+- Phase 2 explicitly seeds the commit-last ordering ("bytes durable on three nodes *then* the metadata row") so §8's full version is the same idea scaled up — not a surprise.
+- Phase 3 stacks four moves explicitly in a "symptom -> move -> section that proves it" table — range-sharded index, EC(10,4), Bloom filters, presigned URLs, multipart — then shows them as one zoomed Mermaid view with a numbered PUT walk-through.
+- Phase 4 enumerates the engineering that turns "EC math on a slide" into actual 11 nines (declustered repair, failure-domain placement, scrubbing, fenced GC, lifecycle tiering, async cross-region) — each row links to the §9–§14 section that owns it.
+- Added a four-phase summary table at the top of §3.5 so a reader can locate themselves.
+- Added a "Carrying it forward" recap at the bottom of §3.5 with a three-arrow ASCII picture compressing the whole progression.
+- Wrote one-sentence bridges into §6 (Two Planes), §7 (Key & Index Design), §8 (Write Path), §9 (Durability Engine) — each ties the abstract section back to the phase the reader just lived through.
+- Did NOT delete or rewrite any existing content. The progressive narrative is additive scaffolding. §16 already has the Mental Models block, so no duplicate added.
+
+**Standing patterns applied pre-emptively:**
+- Every Mermaid node label and edge label quoted (`X["..."]`, `-->|"..."|`) — labels contain `(`, `)`, `,`, `:`, `/`, `-`, `%`.
+- ASCII only inside diagram labels: replaced `—` (em-dash) with `--`, `→` arrows with `->`, no unicode `×` or `≤`.
+- No node/subgraph identifier collisions: first draft of the Phase 3 diagram had `Place` used as both an edge target and the `subgraph Place["..."]` id — caught by re-reading against the standing list (same hazard as the partitioning file's `USE` collision). Renamed subgraph to `FLEET` and routed the byte-transfer edge to a specific inside node (`D1`).
+
+**Open questions for reviewer:**
+- Pixie is now the running example for both the rate-limiter and this file. Confirm we want to extend it to *every* HLD pass (open follow-up #1 from the prior round). Worth a top-level `prep/README` callout?
+- Mermaid renders inline on GitHub but not in the PDF pipeline — same open question as the prior two files: commit static SVG twins under `assets/object-storage/` for the four new diagrams? The existing §6, §7, §8, §9, §12 already have SVG assets; the four new Phase diagrams currently only have Mermaid.
+- §3.5 slots between §3 and §4. Acceptable, or rename §4 → §4 unchanged and call this §3.5 (current choice), or renumber everything from §4 onward? Current choice mirrors the §1.5/§10.5 pattern used in `partitioning-and-sharding.md`.
+- Phase 4 talks about cross-region in a paragraph plus diagram — should it cross-link more aggressively to `multi-region-and-disaster-recovery.md`, or stay terse to avoid duplicating that note? (Same open question as the prior file's regional partitioning paragraph.)
+- Is the `~10^-11` durability arithmetic clear enough as a one-paragraph derivation in Phase 4, or should it cross-link to a dedicated worked example?
+
+**Round 1 comments received:** _(pending — awaiting owner)_
 
 ## Standing reviewer-feedback patterns to apply on future files
 
