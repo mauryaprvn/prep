@@ -24,7 +24,7 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 | --- | --- | --- | --- | --- | --- |
 | 1 | `markdown/system-design/distributed-rate-limiter-hld.md` | merged | `claude/serene-pasteur-7n3e6n` → `main` | 2026-06-26 | PR #185 merged (squash). Open questions still pending owner decision — see Round 1 below |
 | 2 | `markdown/system-design/foundations/partitioning-and-sharding.md` | revised | `claude/laughing-ramanujan-ekejut` | 2026-06-26 | Round 1 comment from owner: Phase 2 diagram not rendering. Fixed: quoted all Mermaid labels, repaired Phase 4 `USE` node/subgraph collision, replaced unicode `×` with ASCII. New patterns promoted to standing list. See per-file thread |
-| 3 | `markdown/system-design/object-storage-hld.md` | posted-for-review | `claude/laughing-ramanujan-gyj2g9` | 2026-06-27 | New §3.5 Progressive Walkthrough (Pixie photo storage, 4 phases: 10K → 10M → 1B → 100B photos). Standing Mermaid patterns applied pre-emptively: every node + edge label quoted, ASCII-only inside diagrams, no node/subgraph id collisions (renamed Phase 3 subgraph `Place` → `FLEET` after first draft caught the same hazard as the partitioning file). Bridges added into §6, §7, §8, §9 |
+| 3 | `markdown/system-design/object-storage-hld.md` | merged | `claude/laughing-ramanujan-gyj2g9` → `main` | 2026-06-27 | PR #188 merged. New §3.5 Progressive Walkthrough (Pixie photo storage, 4 phases: 10K → 10M → 1B → 100B photos). Standing Mermaid patterns applied pre-emptively: every node + edge label quoted, ASCII-only inside diagrams, no node/subgraph id collisions (renamed Phase 3 subgraph `Place` → `FLEET` after first draft caught the same hazard as the partitioning file). Bridges added into §6, §7, §8, §9. Owner merged without inline comments — open questions still pending |
 | 4 | `markdown/system-design/buckets/notification-system-hld.md` | in-progress | `claude/laughing-ramanujan-s0cj0n` | 2026-06-28 | New §3.5 Progressive Walkthrough (Pixie notifications, 4 phases: 10K users / 1 channel → 1M / multi-channel → 100M / dedup+priority lanes → 1B / multi-region + provider failover). Pixie reused as the running example (extending the answer to follow-up #1). Standing Mermaid patterns applied pre-emptively. Bridges added into §8, §9, §11, §13 |
 
 ## Per-file Review Threads
@@ -104,7 +104,11 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 - Phase 4 talks about cross-region in a paragraph plus diagram — should it cross-link more aggressively to `multi-region-and-disaster-recovery.md`, or stay terse to avoid duplicating that note? (Same open question as the prior file's regional partitioning paragraph.)
 - Is the `~10^-11` durability arithmetic clear enough as a one-paragraph derivation in Phase 4, or should it cross-link to a dedicated worked example?
 
-**Round 1 comments received:** _(pending — awaiting owner)_
+**Round 1 comments received:** Owner merged PR #188 without inline comments (2026-06-27).
+
+**Round 2 changes:** _(none required for merge)_
+
+**Final approval:** Merged via PR #188 into `main` on 2026-06-27. The five open questions above remain pending; answer them on the next file's first pass and backfill any retroactive edits here if a decision contradicts what shipped (same approach as the rate-limiter file).
 
 ### `markdown/system-design/buckets/notification-system-hld.md`
 
