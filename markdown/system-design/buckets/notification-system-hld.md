@@ -115,6 +115,250 @@ Two headline insights:
 
 ---
 
+## 3.5 Progressive Walkthrough — From 10K Users to 1B Notifications/Day
+
+> The rest of this HLD presents the finished design. To build intuition, we first grow that design step by step using one running example. Each phase introduces one new constraint, shows what breaks in the previous solution, then evolves the architecture. Skim this section linearly; the deep dives later will then read as elaborations rather than new ideas.
+
+We continue with **Pixie**, the photo-sharing product we used in the [object-storage](../object-storage-hld.md) and [distributed-rate-limiter](../distributed-rate-limiter-hld.md) HLDs. Pixie needs to tell users that someone liked their photo, that a friend joined, that a 2FA code is waiting, and that a marketing campaign is live. We grow the notification system through four phases — each one keeps everything that worked and only changes what the next constraint forces us to change.
+
+### Phase summary
+
+| Phase | Scale | What we add | What we keep from the previous phase | What breaks next |
+| --- | --- | --- | --- | --- |
+| **1 — Small Scale** | 10K users, push only, low volume | Inline `sendPush()` from the app server | — (greenfield) | The app blocks on the provider; one bad provider call stalls product code |
+| **2 — Medium Scale** | 1M users, multi-channel (push + email + SMS + in-app) | Durable ingest queue, worker pool, **per-channel adapters**, basic retry | Phase 1's single-channel send becomes one of four adapters | A marketing blast spams users; OTPs get stuck behind 50M "X liked your post" sends; failed retries double-send SMS |
+| **3 — High Scale** | 100M users, billions/day | Eligibility (prefs + quiet hours + suppression + frequency caps), dedup + digest, **priority lanes** (critical vs bulk), **idempotency ledger**, receipts + token hygiene | The same pipeline shape; adapters now have first-class retry/DLQ rules | One provider's outage takes a whole channel down; the idempotency store becomes a hot key under a viral event; regional users complain about latency |
+| **4 — Hyperscale** | 1B users, multi-region, regulated | **Per-region** pipelines, **provider failover + circuit breakers**, dedicated **critical-lane capacity**, async cross-region replication of preferences/suppression, full hygiene (token cleanup, reputation monitoring) | Everything from Phase 3, sharded by region | (We're now at staff-level depth; further scale is sizing, not structure) |
+
+---
+
+### Phase 1 — Small Scale: 10K users, one channel
+
+**What we want.** Pixie has 10K beta users on iOS. When a user gets a like, ping their phone. That's it — no email, no SMS, no in-app inbox, no marketing campaigns.
+
+**Simplest correct solution.** The app server, after writing the `Like` row, calls a `sendPush(user, message)` helper that hits APNs synchronously. One process, one channel, one provider, no queue.
+
+```mermaid
+flowchart LR
+  U["User likes a photo"] --> API["Pixie API server"]
+  API --> DB[("Photos DB")]
+  API --> PUSH["sendPush(user, msg)"]
+  PUSH --> APNS["APNs (Apple)"]
+  APNS --> DEV["Recipient device"]
+```
+
+**Why this works at 10K users.** Daily volume is in the thousands — well within the API server's spare cycles. The product team ships fast, no infra to operate.
+
+**What breaks at the next scale step.**
+
+- A slow APNs response **blocks the API request** that triggered it — user's `Like` POST hangs for 2 seconds.
+- The instant Pixie ships Android, that synchronous call becomes "if iOS call APNs, else call FCM" — and now your product code branches on platform.
+- Marketing wants to send an email digest. You can't squeeze SMTP into the `Like` handler.
+- A 5xx from APNs **loses the notification entirely** — no retry, no queue, gone.
+
+The forcing function: **anything beyond one channel, or any volume above a trickle, requires decoupling.** That's Phase 2.
+
+---
+
+### Phase 2 — Medium Scale: 1M users, multi-channel
+
+**What we want.** Pixie now runs on iOS + Android + email + SMS. Producers — the Likes service, the Auth service (for OTPs), Marketing — all emit "notify user U about X" events. Volume is ~50M notifications/day, spiky around marketing pushes.
+
+**Simplest correct solution.** Producers fire-and-forget into a **durable queue**. A pool of **worker** processes pulls events and dispatches to one of four **channel adapters** — push (APNs+FCM), email (SES/SendGrid), SMS (Twilio), in-app (a feed write into B1). Each adapter owns its provider's protocol, retries on transient errors, and respects per-provider rate limits.
+
+```mermaid
+flowchart LR
+  P1["Likes service"] --> Q[("Ingest queue (durable)")]
+  P2["Auth (OTP)"]   --> Q
+  P3["Marketing"]    --> Q
+  Q --> W["Worker pool"]
+  W --> ADAPT["Channel routing"]
+  ADAPT --> AP["Push adapter"]
+  ADAPT --> AE["Email adapter"]
+  ADAPT --> AS["SMS adapter"]
+  ADAPT --> AI["In-app adapter"]
+  AP --> APNS["APNs / FCM"]
+  AE --> SMTP["Email provider"]
+  AS --> CARR["SMS carrier"]
+  AI --> INBOX[("Per-user inbox (B1)")]
+```
+
+**What changed vs Phase 1, and why.**
+
+- **Decoupling** — the producer no longer waits on a provider. The `Like` handler returns in milliseconds even when APNs is slow.
+- **Per-channel adapters** — adding email/SMS is a new adapter, not a branch inside product code. Failure isolation is automatic: a Twilio outage backs up the SMS adapter only.
+- **Basic retry** — each adapter retries transient errors (5xx, throttling) with exponential backoff. A permanent error (bad token) gets dropped from this naive design.
+
+**Why this works at 1M users.** ~50M notifications/day ÷ 86,400s ≈ 600/sec average. A modest worker pool handles it. The queue absorbs marketing-blast spikes.
+
+**What breaks at the next scale step.**
+
+- **Notification fatigue.** When a viral photo gets 10K likes, the photo's owner gets 10K push notifications. The user uninstalls.
+- **Bulk floods critical.** A marketing blast piles 5M emails into the queue. An OTP fired one second later sits behind all of them — login latency goes from 2 seconds to 10 minutes.
+- **Retries double-send.** The queue redelivers a half-acked SMS; the carrier sends the OTP twice; the user's account gets charged twice for the OTP gate.
+- **No respect for users (or the law).** No opt-outs, no quiet hours, no suppression — sending to a user who replied STOP is a TCPA violation.
+- **Tokens accumulate.** Reinstalled-app tokens stay in the registry forever; push throughput is wasted on dead devices.
+
+The forcing function: **the moment you mix critical with bulk, and start respecting users, you need eligibility + dedup + priority lanes + idempotency.** That's Phase 3.
+
+---
+
+### Phase 3 — High Scale: 100M users, billions of notifications/day
+
+**What we want.** Pixie at 100M users, ~10B notifications/day, mix of marketing blasts, OTPs, social activity, fraud alerts. Quiet hours respected per timezone. No double-send on OTP. A viral event must not delay a login code.
+
+**Simplest correct solution.** Layer four mechanisms onto the Phase 2 pipeline — none of them change the producer contract.
+
+| Symptom (Phase 2) | Move (Phase 3) | Section that proves it |
+| --- | --- | --- |
+| Fatigue from 10K likes on a viral post | Dedup + digest: collapse same `(user, type)` into "X and 49 others" over a rolling window | §11 |
+| Marketing blast blocks OTP | **Priority lanes**: critical and bulk on separate queues with separate worker capacity; bulk is sheddable | §11 |
+| User receives OTP twice on retry | **Idempotency ledger** keyed by `hash(event_id, user_id, channel)`; seen → no-op | §13 |
+| Marketing email goes to opted-out user | **Eligibility check** reads strongly-consistent preferences + fail-closed suppression list before render | §9 |
+| Push at 3am Tokyo because the worker is in Virginia | **Timezone-aware quiet hours** in eligibility; defer or drop unless critical | §9 |
+| Wasted sends to dead tokens | Provider feedback feeds **token hygiene** job; receipts feed **delivery analytics** | §10.1, §13 |
+
+```mermaid
+flowchart LR
+  IN["Ingest queue (durable)"] --> ELIG["Eligibility: prefs / quiet hours / caps / suppression"]
+  ELIG -->|"drop if opted-out or in quiet hours"| X["Discard / digest later"]
+  ELIG --> DEDUP["Dedup + digest (rolling window)"]
+  DEDUP --> SPLIT{"Priority?"}
+  SPLIT -->|"critical (OTP, 2FA, security)"| LC[("Critical lane queue")]
+  SPLIT -->|"bulk (marketing, social)"| LB[("Bulk lane queue")]
+  LC --> WC["Critical worker pool (dedicated capacity)"]
+  LB --> WB["Bulk worker pool (sheddable)"]
+  WC --> RENDER["Template + localize"]
+  WB --> RENDER
+  RENDER --> IDEMP{"Idempotency ledger: seen key?"}
+  IDEMP -->|"yes"| NOOP["No-op"]
+  IDEMP -->|"no, mark + send"| FAN["Per-channel adapters"]
+  FAN --> APUSH["Push (APNs/FCM)"]
+  FAN --> AEM["Email"]
+  FAN --> ASM["SMS"]
+  FAN --> AIN["In-app inbox (B1)"]
+  APUSH --> REC["Receipt webhook ingest"]
+  AEM --> REC
+  ASM --> REC
+  REC --> LEDG[("Delivery ledger + analytics")]
+  REC --> HYG["Token + suppression hygiene"]
+```
+
+**A single event traced through Phase 3:**
+
+1. Likes service publishes `{event_id, user_id=U42, type=LIKE, dedup_key=photo:9821, priority=bulk}`.
+2. Eligibility loads U42's prefs: opted into LIKE on push + in-app, opted out of LIKE on email. It's 11pm in Tokyo where U42 lives — *defer push to the morning, write the in-app inbox now*.
+3. Dedup sees `(U42, LIKE, photo:9821)` already has 48 likes pending in the rolling window — it merges this into the digest, doesn't fire a new push.
+4. At the digest's flush time, the priority lane is **bulk**; the bulk worker pulls the event, renders the "X and 48 others liked your photo" template in U42's locale.
+5. The idempotency check on `hash(event_id, U42, push)` is new → mark + send. The push adapter ships to APNs/FCM with an idempotency token; the receipt comes back delivered; the delivery ledger records it.
+6. If APNs responds 410 `Unregistered`, the hygiene job prunes U42's stale token. No retry.
+
+**A critical event in the same window:** an OTP for U42 takes the **critical lane**, bypasses dedup + quiet hours + frequency caps, goes through immediately on dedicated capacity. A 5M-message marketing blast running on the bulk lane cannot delay it.
+
+**Why this works at 100M users.** Critical SLO is protected by isolated capacity; bulk is allowed to back up. Idempotency turns at-least-once retries into a safe pattern. Eligibility-before-render means wasted work is capped. Token + suppression hygiene keeps provider reputation healthy and per-send cost down.
+
+**What breaks at the next scale step.**
+
+- **Single provider, single region.** Email provider degrades worldwide → email channel goes dark. SMS carrier hits a regional cap → OTPs to that region fail.
+- **Cross-region latency.** Eligibility reads from a single-region prefs DB; users in APAC see seconds of added latency on every send.
+- **Compliance variance.** GDPR in EU, TCPA in US, country-specific SMS routing — one global pipeline can't satisfy them all.
+- **The idempotency store becomes a hot region.** A viral global event funnels through one cluster.
+
+The forcing function: **operating at 1B users + regulatory variance + always-on provider hedging needs regional pipelines and active provider failover.** That's Phase 4.
+
+---
+
+### Phase 4 — Hyperscale: 1B users, multi-region, regulated
+
+**What we want.** Pixie at 1B users across regions. No single provider failure can blank a channel. Critical-lane SLO is regional. Suppression and preferences are honored everywhere, not just in the home region.
+
+**Simplest correct solution.** Run the Phase 3 pipeline **once per region**, with three additions:
+
+1. **Provider failover + circuit breakers** inside each channel adapter — primary + secondary providers, health-checked, with the idempotency key spanning providers so failover never double-sends.
+2. **Per-region capacity** for the critical lane — OTPs handled by workers nearest the user; bulk can spill cross-region when local capacity saturates.
+3. **Async cross-region replication** of the two fail-closed islands — UserPrefs and Suppression/opt-out — so a user who opts out in EU is honored when a campaign runs from US.
+
+```mermaid
+flowchart LR
+  subgraph US["us-east region"]
+    PUS["Producers (US)"] --> QUS[("Ingest queue (US)")]
+    QUS --> PIPEUS["Eligibility -> Dedup -> Lanes -> Adapters"]
+    PIPEUS --> PRUS["Primary providers (US)"]
+    PIPEUS --> SCUS["Secondary providers (US)"]
+  end
+  subgraph EU["eu-west region"]
+    PEU["Producers (EU)"] --> QEU[("Ingest queue (EU)")]
+    QEU --> PIPEEU["Eligibility -> Dedup -> Lanes -> Adapters"]
+    PIPEEU --> PREU["Primary providers (EU)"]
+    PIPEEU --> SCEU["Secondary providers (EU)"]
+  end
+  subgraph AP["ap-south region"]
+    PAP["Producers (APAC)"] --> QAP[("Ingest queue (APAC)")]
+    QAP --> PIPEAP["Eligibility -> Dedup -> Lanes -> Adapters"]
+    PIPEAP --> PRAP["Primary providers (APAC)"]
+    PIPEAP --> SCAP["Secondary providers (APAC)"]
+  end
+  PREFS[("UserPrefs + Suppression (global, async-replicated)")]
+  PIPEUS -. "read strong (regional copy)" .-> PREFS
+  PIPEEU -. "read strong (regional copy)" .-> PREFS
+  PIPEAP -. "read strong (regional copy)" .-> PREFS
+  LEDG[("Delivery ledger (per-region)")]
+  PIPEUS --> LEDG
+  PIPEEU --> LEDG
+  PIPEAP --> LEDG
+```
+
+**What changed vs Phase 3, and why.**
+
+- **Provider hedging is per-adapter, not global.** Each channel adapter has a primary and at least one secondary; a circuit breaker trips on health-check failure and routes new sends to the secondary. The idempotency key is provider-independent — failover during retry cannot double-send.
+- **Critical lane has dedicated regional capacity.** OTPs do not share workers with marketing; bulk can be sheddable while critical stays flat.
+- **Prefs + suppression are globally replicated, asynchronously.** Reads are strong against the regional copy; writes propagate within seconds. Brief replication lag tolerates the rare "user opted out in EU, US campaign sent one extra email" case — and the idempotency + suppression invariant ensures we **never double-send**, only ever "send one more before propagation catches up." For ironclad compliance flows (e.g. unsubscribe-confirmation), the write fans out synchronously.
+- **Regulatory routing.** EU producers' queue routes to EU adapters with EU providers (GDPR data-residency). SMS routing per country. The shape of the pipeline doesn't change — only the configuration per region.
+
+**The 11 hygiene jobs that earn the SLO** (linked back to the relevant section):
+
+| Job | What it does | Owns |
+| --- | --- | --- |
+| Token cleanup (§10.1) | Prune dead push tokens from feedback channel | Push adapter |
+| Bounce + complaint ingest (§10.2) | Auto-add to suppression on hard bounce / complaint | Email adapter |
+| Reputation monitor (§10.2) | Track per-domain bounce + complaint rates; throttle if creeping | Email adapter |
+| STOP/opt-out ingest (§10.3) | Receive inbound carrier messages; add to suppression | SMS adapter |
+| Provider health check (§13, §16.1) | Circuit-breaker state per provider | Adapter |
+| Receipt ingestion (§13) | Webhook → delivery ledger | Per-adapter |
+| Idempotency GC (§13) | Expire old keys at a TTL longer than max retry window | Ledger |
+| DLQ replay (§16.7) | Manual reprocess of poison messages after fix | Operator |
+| Suppression replication (§14) | Async cross-region propagation | Platform |
+| Quiet-hours scheduler (§9, §11) | Wake deferred bulk at user-timezone morning | Pipeline |
+| Cost dashboard (§17.1) | Per-channel-per-region spend; alert on SMS spike | Ops |
+
+**Why this works at 1B users.** No single provider failure can blank a channel. No single region failure can blank a service. Critical SLO is regional; bulk is sheddable globally. The two fail-closed islands remain authoritative, and the idempotency invariant survives failover and replication.
+
+---
+
+### Carrying it forward
+
+```text
+Phase 1 (10K)      ──>  Phase 2 (1M)        ──>  Phase 3 (100M)        ──>  Phase 4 (1B)
+inline sendPush         queue + adapters         eligibility + dedup        regional pipelines
+                                                 + priority lanes           + provider failover
+                                                 + idempotency              + global prefs/suppression
+                                                 + hygiene                  + critical-lane dedicated capacity
+
+                  decouple        respect users               regional + redundant
+                  & isolate       + protect critical          + reputation/cost-managed
+                  channels        + idempotent
+```
+
+Three principles survive every transition:
+
+1. **Producers are decoupled by a durable queue.** Phase 1's synchronous call is the only thing that ever changed — every later phase grows the consumer side, not the producer contract.
+2. **Channels are isolated behind adapters.** From Phase 2 onward, every channel's quirk (token churn, reputation, opt-out, feed write) is owned by that channel's adapter and nothing else.
+3. **Fail-closed islands are sacred.** Preferences + suppression + idempotency are strongly consistent (or replicated with explicit semantics); everything else is at-least-once and heals.
+
+Read the rest of this HLD as the deep dives that justify each move you just lived through.
+
+---
+
 ## 4. Core Entities
 
 ```text
@@ -195,6 +439,8 @@ They connect — a fired schedule *produces* a delivery event — but they solve
 
 ## 8. Baseline Architecture — Shared Pipeline, Isolated Adapters (Beat 8)
 
+> This is the Phase 2 pipeline from §3.5, drawn in its grown-up form. The "queue + workers + per-channel adapters" shape you saw the moment Pixie added a second channel is the same shape it stays at 1B users — every later phase only changes what each stage owns, not the topology.
+
 ![Delivery pipeline with per-channel adapters](assets/notification-system-hld/02-delivery-pipeline.svg)
 
 ```text
@@ -218,6 +464,8 @@ Producers **fire-and-forget** into the durable ingest queue, so a slow downstrea
 ---
 
 ## 9. Eligibility — Preferences, Quiet Hours, Caps, Suppression (Beat 8)
+
+> This is the layer Phase 3 added the moment Pixie tried to respect users (and the law). The two fail-closed islands you saw in §3.5 — UserPrefs and Suppression — both live here, ahead of the render so the cheap drop happens before the expensive template.
 
 Before rendering anything, decide **whether and where** to send. Do it early — it's cheaper to drop than to render-then-suppress.
 
@@ -268,6 +516,8 @@ The point of the matrix: a notification system is "one pipeline, four channels,"
 
 ## 11. Dedup, Digest, and Priority Lanes (Beat 8)
 
+> Phase 3's twin pain points were *fatigue* (10K likes on a viral post → uninstall) and *bulk blocking critical* (a marketing blast → delayed OTPs). Dedup + digest fixes the first; priority lanes fix the second. They are independent levers, but you almost always need both at the same scale.
+
 ![Dedup, digest, frequency caps, and priority lanes](assets/notification-system-hld/04-dedup-batch-priority-lanes.svg)
 
 This is the difference between "helpful" and "uninstalled."
@@ -295,6 +545,8 @@ Separate queues/lanes ensure a marketing blast can never delay a login code. Und
 ---
 
 ## 13. Reliability — At-Least-Once + Idempotency + Retry/DLQ (Beat 8, S-signal)
+
+> The "OTP arrived twice" incident from Phase 3 is the one this section prevents — and Phase 4's provider failover only stays safe because the idempotency key here is provider-independent. If you remember one thing from this whole HLD, it's the idempotency key.
 
 ![At-least-once delivery with idempotency key, retry, DLQ, failover](assets/notification-system-hld/05-retry-dlq-idempotency.svg)
 
