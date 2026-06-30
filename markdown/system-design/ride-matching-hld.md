@@ -133,13 +133,11 @@ The backend picks that one driver, writes an `offers` row, pushes a notification
 
 ```mermaid
 flowchart LR
-    Rider["Rider app"] -->|"POST /request"| API["Pixie API server (one Go process)"]
-    Driver["Driver app (1K live)"] -->|"long-poll ping every 4s"| API
-    API -->|"UPDATE drivers SET geom"| PG[("Postgres + PostGIS")]
-    API -->|"nearest-driver SELECT (GiST)"| PG
-    API -->|"INSERT offer row, push notif"| PG
-    API -->|"push offer (long-poll resp)"| Driver
-    Driver -->|"POST /accept"| API
+    Rider["Rider"] -->|"POST /request"| API["API (one Go process)"]
+    Driver["Driver (1K live)"] -->|"long-poll, 4s pings"| API
+    API -->|"UPDATE geom + k-NN SELECT + INSERT offer"| PG[("Postgres + PostGIS")]
+    API -.->|"long-poll response"| Driver
+    Driver -.->|"POST /accept"| API
 ```
 
 **Why this works.** 1K drivers × 1 ping every 4s = ~250 writes/sec; PostGIS handles that on a single primary without breaking sweat. The GiST k-NN query at this row count is sub-millisecond. The "greedy by nearest distance" match is correct enough at 5 req/min — the bipartite graph is almost always 1 request × 1 driver, so there is no assignment ambiguity to optimize. A single Go binary handles the long-poll connections for 1K drivers easily.
@@ -164,30 +162,29 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    Rider["Rider app"] -->|"POST /request"| GW["API Gateway -- pickup -> city"]
-    Driver["Driver app (100K total, ~5K/city)"] -->|"WebSocket ping every 4s"| GW
+    Apps["Rider + Driver apps (100K drivers, ~5K/city)"] -->|"requests + pings + accept"| GW["API Gateway (pickup -> city)"]
+    GW -->|"route by city"| MATCH_L
+    GW -.-> MATCH_A
+    GW -.-> OTHER
     subgraph LAG["Lagos city stack (one of 20)"]
-      direction TB
-      MATCH_L["Matcher pods (1s batch window)"]
-      OFFER_L[("Offer ledger -- Redis SET NX EX")]
-      SUPPLY_L[("Supply -- Redis GEO + driver hash")]
-      TRIPS_L[("Postgres -- trips, accounting")]
-      MATCH_L -->|"GEOSEARCH BYRADIUS 1km"| SUPPLY_L
-      MATCH_L -->|"SET offer:driverId NX EX 15"| OFFER_L
-      MATCH_L -->|"INSERT trip on accept"| TRIPS_L
+      direction LR
+      MATCH_L["Matcher (1s batch)"]
+      SUPPLY_L[("Redis GEO")]
+      OFFER_L[("Redis SET NX EX")]
+      TRIPS_L[("Postgres trips")]
+      MATCH_L -->|"GEOSEARCH"| SUPPLY_L
+      MATCH_L -->|"SET NX EX 15"| OFFER_L
+      MATCH_L -->|"INSERT trip"| TRIPS_L
     end
     subgraph ACC["Accra city stack"]
-      direction TB
-      MATCH_A["Matcher pods"]
+      direction LR
+      MATCH_A["Matcher"]
+      SUPPLY_A[("Redis GEO")]
       OFFER_A[("Offer ledger")]
-      SUPPLY_A[("Supply -- Redis GEO")]
+      MATCH_A --> SUPPLY_A
+      MATCH_A --> OFFER_A
     end
-    OTHER["... 18 more isolated city stacks"]
-    GW -->|"route by city"| MATCH_L
-    GW -->|"route by city"| MATCH_A
-    GW -.->|"route by city"| OTHER
-    Driver -->|"GEOADD live position"| SUPPLY_L
-    MATCH_L -->|"push offer via WS"| Driver
+    OTHER["...18 more city stacks (identical)"]
 ```
 
 **Why this works.** 100K drivers across 20 cities ≈ 25K pings/sec; a single Redis primary per city handles that with room to spare. The 1 s batch window keeps the matcher simple — most cities have ≤2 requests in a batch, so greedy in batch order is fine. CAS on `offer:{driverId}` collapses the racing-matchers problem to one atomic Redis op. Postgres no longer touches the hot path; it only sees trips and accept events.
@@ -218,21 +215,23 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    Rider["Rider app"] -->|"POST /request"| GW["API Gateway"]
-    Driver["Driver app (1M live)"] -->|"gRPC streaming ping every 4s"| EDGE["Driver Edge (pure I/O)"]
-    GW -->|"city + product"| DEMAND["Demand Service (idempotent TripRequest)"]
-    DEMAND -->|"enqueue per-city"| DISCO["DISCO pods (stateless, 1.5s batch window)"]
-    EDGE -->|"hash(h3 r=5) routing"| SUPPLY1["Supply node 1 -- in-mem index"]
-    EDGE -->|"hash(h3 r=5) routing"| SUPPLY2["Supply node 2 -- in-mem index"]
-    EDGE -.->|"Ringpop ring of N nodes"| SUPPLYN["Supply node N"]
-    DISCO -->|"kRing candidates RPC"| SUPPLY1
-    DISCO -->|"kRing candidates RPC"| SUPPLY2
-    DISCO -->|"many-to-many ETA (one batched RPC)"| MAPS["Maps -- CH/CRP graph + traffic"]
-    DISCO -->|"Hungarian assign in O(n^3)"| DISCO
-    DISCO -->|"PUT offer:driverId IF NOT EXISTS, TTL=15s"| OFFER[("Offer Store -- per-key linearizable CAS")]
-    DISCO -->|"push offer via Edge"| EDGE
-    SUPPLY1 -->|"sampled snapshot every 10-30s"| COLD[("Cassandra / Schemaless -- cold-start oracle")]
-    SUPPLY2 -->|"sampled snapshot every 10-30s"| COLD
+    Rider["Rider"] -->|"POST /request"| GW["API Gateway"]
+    Driver["Driver (1M live)"] -->|"gRPC streaming, 4s pings"| EDGE["Driver Edge (I/O only)"]
+    GW -->|"city + product"| DEMAND["Demand (idempotent TripRequest)"]
+    DEMAND -->|"enqueue per-city"| DISCO["DISCO (stateless, 1.5s batch, Hungarian/LAP-JV)"]
+    EDGE -->|"Ringpop hash(h3 r=5)"| RING["Supply ring (~100 nodes)"]
+    DISCO -->|"kRing candidates"| RING
+    subgraph SHARDS["Supply fleet"]
+      direction LR
+      RING --> SUPPLY1["node 1"]
+      RING --> SUPPLY2["node 2"]
+      RING -.-> SUPPLYN["...node N"]
+    end
+    DISCO -->|"many-to-many ETA (one batched RPC)"| MAPS["Maps (CH/CRP + traffic)"]
+    DISCO -->|"PUT offer:driverId IF NOT EXISTS, TTL 15s"| OFFER[("Offer Store (per-key linearizable CAS)")]
+    DISCO -->|"push offer"| EDGE
+    SUPPLY1 -.->|"sampled snapshot 10-30s"| COLD[("Cassandra / Schemaless (cold-start oracle)")]
+    SUPPLY2 -.-> COLD
 ```
 
 **The MATCH, step by step at this phase:**
@@ -275,46 +274,34 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    subgraph US_EAST["us-east-1 region (independent control plane)"]
-      direction TB
-      EDGE_E["Edge fleet (thousands of pods)"]
-      DISCO_E["DISCO -- per-city batch, adaptive window, Hungarian/LAP-JV"]
-      SUPPLY_E["Supply -- H3 r=5 sharded, hot-cell sub-shards"]
-      OFFER_E[("Offer Store -- linearizable CAS per driverId")]
-      MAPS_E["Maps -- CH/CRP + live traffic"]
-      SURGE_E["Surge -- PID controller per r=7 cell"]
-      SHADOW_E["Shadow matcher (logs choices, no commit)"]
-      REPLAY_E["Dispatch replay sandbox"]
-      KILL_E["Per-city kill switches"]
-      DISCO_E --> SUPPLY_E
-      DISCO_E --> MAPS_E
-      DISCO_E --> OFFER_E
-      DISCO_E --> SURGE_E
-      SHADOW_E -.->|"compare ETA, accept, completion"| DISCO_E
-      KILL_E -.->|"halt city matching on incident"| DISCO_E
-      EDGE_E -->|"pings"| SUPPLY_E
-      EDGE_E -->|"offer push / accept-decline"| DISCO_E
+    Client["Rider + Driver apps"] -->|"pickup -> region"| GW["Global Edge / GeoDNS"]
+    GW --> EDGE_E
+    GW --> EDGE_W
+    GW --> EDGE_EU
+    subgraph US_EAST["us-east-1 (primary region)"]
+      direction LR
+      EDGE_E["Edge"] --> DISCO_E["DISCO"]
+      DISCO_E --> SUPPLY_E["Supply (H3 + sub-shards)"]
+      DISCO_E --> MAPS_E["Maps (CH/CRP)"]
+      DISCO_E --> OFFER_E[("Offer CAS")]
+      SURGE_E["Surge (PID)"] -.-> DISCO_E
+      OPS_E["Ops: Shadow / Replay / Kill"] -.-> DISCO_E
     end
-    subgraph US_WEST["us-west-2 region (mirror, isolated)"]
-      direction TB
-      EDGE_W["Edge fleet"]
-      DISCO_W["DISCO"]
-      SUPPLY_W["Supply"]
-      OFFER_W[("Offer Store")]
+    subgraph US_WEST["us-west-2 (isolated mirror)"]
+      direction LR
+      EDGE_W["Edge"] --> DISCO_W["DISCO"]
+      DISCO_W --> SUPPLY_W["Supply"]
+      DISCO_W --> OFFER_W[("Offer CAS")]
     end
-    subgraph EU["eu-west-1 region (mirror, isolated)"]
-      direction TB
-      EDGE_EU["Edge fleet"]
-      DISCO_EU["DISCO"]
-      SUPPLY_EU["Supply"]
-      OFFER_EU[("Offer Store")]
+    subgraph EU["eu-west-1 (isolated mirror)"]
+      direction LR
+      EDGE_EU["Edge"] --> DISCO_EU["DISCO"]
+      DISCO_EU --> SUPPLY_EU["Supply"]
+      DISCO_EU --> OFFER_EU[("Offer CAS")]
     end
-    GW["Global Edge / GeoDNS"] -->|"pickup -> region -> city"| EDGE_E
-    GW -->|"pickup -> region -> city"| EDGE_W
-    GW -->|"pickup -> region -> city"| EDGE_EU
-    DISCO_E -.->|"telemetry only, never matching"| ANALYTICS[("Global analytics rollup")]
-    DISCO_W -.->|"telemetry only"| ANALYTICS
-    DISCO_EU -.->|"telemetry only"| ANALYTICS
+    DISCO_E -.->|"async telemetry only"| ANALYTICS[("Global analytics rollup")]
+    DISCO_W -.-> ANALYTICS
+    DISCO_EU -.-> ANALYTICS
 ```
 
 **Where the latency and quality numbers come from, written out.**
