@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="380" viewBox="0 0 720 380" role="img" aria-labelledby="title desc">
+  <title id="title">DFS dives deep; the frontier is the call stack</title>
+  <desc id="desc">DFS expands the most recently discovered node, so the frontier is a single path from the source to the current node, which is exactly the recursion stack.</desc>
+  <style>
+    .bg { fill: #fbfaf7; }
+    .node { fill: #edf1f5; stroke: #8097ac; stroke-width: 1.6; }
+    .path { fill: #d9ebff; stroke: #2f73b7; stroke-width: 2; }
+    .cur { fill: #fff1dc; stroke: #c47b24; stroke-width: 2.2; }
+    .edge { stroke: #9aa7b4; stroke-width: 1.6; }
+    .pedge { stroke: #2f73b7; stroke-width: 2.4; }
+    .panel { fill: #fff; stroke: #d8d3c7; stroke-width: 1.3; }
+    .stk { fill: #d9ebff; stroke: #2f73b7; stroke-width: 1.6; }
+    .txt { font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif; fill: #27313b; }
+    .title { font-size: 18px; font-weight: 720; }
+    .small { font-size: 13px; fill: #66717d; }
+    .num { font-size: 16px; font-weight: 720; }
+    .lab { font-size: 13px; font-weight: 700; }
+  </style>
+  <rect class="bg" width="720" height="380"/>
+  <text class="txt title" x="36" y="42">DFS: newest-first, so the frontier is one deep path</text>
+  <text class="txt small" x="36" y="66">The blue path s→a→d→g is the active recursion stack. g is being expanded now.</text>
+
+  <!-- tree edges -->
+  <line class="pedge" x1="120" y1="110" x2="120" y2="180"/>
+  <line class="pedge" x1="120" y1="180" x2="120" y2="250"/>
+  <line class="pedge" x1="120" y1="250" x2="120" y2="320"/>
+  <line class="edge" x1="120" y1="180" x2="230" y2="250"/>
+  <line class="edge" x1="120" y1="110" x2="250" y2="180"/>
+
+  <!-- nodes -->
+  <circle class="path" cx="120" cy="110" r="22"/><text class="txt num" x="120" y="116" text-anchor="middle">s</text>
+  <circle class="path" cx="120" cy="180" r="22"/><text class="txt num" x="120" y="186" text-anchor="middle">a</text>
+  <circle class="path" cx="120" cy="250" r="22"/><text class="txt num" x="120" y="256" text-anchor="middle">d</text>
+  <circle class="cur"  cx="120" cy="320" r="22"/><text class="txt num" x="120" y="326" text-anchor="middle">g</text>
+  <circle class="node" cx="230" cy="250" r="20"/><text class="txt num" x="230" y="256" text-anchor="middle">e</text>
+  <circle class="node" cx="250" cy="180" r="20"/><text class="txt num" x="250" y="186" text-anchor="middle">b</text>
+
+  <!-- stack panel -->
+  <rect class="panel" x="430" y="92" width="240" height="252" rx="14"/>
+  <text class="txt lab" x="454" y="122">call stack = frontier</text>
+  <rect class="stk" x="470" y="300" width="160" height="34" rx="8"/><text class="txt num" x="550" y="323" text-anchor="middle">s</text>
+  <rect class="stk" x="470" y="262" width="160" height="34" rx="8"/><text class="txt num" x="550" y="285" text-anchor="middle">a</text>
+  <rect class="stk" x="470" y="224" width="160" height="34" rx="8"/><text class="txt num" x="550" y="247" text-anchor="middle">d</text>
+  <rect class="cur" x="470" y="186" width="160" height="34" rx="8"/><text class="txt num" x="550" y="209" text-anchor="middle">g ← top</text>
+  <text class="txt small" x="454" y="165">push on enter, pop on return</text>
+</svg>

@@ -126,14 +126,22 @@ A few clarifying questions change the design enough that you should ask them bef
 
 ## 3. Sizing: Where the Load Actually Is
 
-A quick back-of-the-envelope pass shows that the difficulty is concentrated in one narrow place, which is what justifies the architecture later.
+Size one hot on-sale, because that is where the entire difficulty lives: **10K seats, 1M interested buyers, doors open at 10:00:00.**
 
 ```text
-Browse / availability QPS    very high, cacheable, can be stale   -> cheap; scale with replicas and cache
-Hold (claim) QPS             spiky; an on-sale concentrates on ONE event or SKU at one instant -> the bottleneck
-Confirm QPS                  much lower than holds (only winners pay) -> modest volume, but it spans payment
-Inventory size               seats: ~10^4-10^5 rows per event; hotels: rooms x nights; SKUs: a single counter
-Hold / lease store           one short-lived key per active hold; sized to peak concurrent holds, not total demand
+Browse:  1 M buyers polling the seat map every ~5 s ≈ 200 K reads/s
+         cacheable, seconds-stale is fine ⇒ replicas + cache; routine
+
+Claims:  most of the 1 M click within the first minute ⇒ ~16 K holds/s,
+         ALL aimed at the same 10 K rows of ONE event
+         supply : demand = 10 K : 1 M = 1% ⇒ 99% of claims MUST fail
+         ⇒ the work is arbitration, not throughput: admit, order, reject early
+
+Confirm: only winners pay ⇒ ~10 K confirms spread over minutes — tiny volume,
+         but each spans a minutes-long payment ⇒ holds must expire on a lease
+
+State:   hold store ≤ peak concurrent holds ≈ tens of K keys — trivially small
+         inventory 10^4–10^5 rows/event ⇒ a whole event fits in ONE shard
 ```
 
 Two conclusions matter. First, the cost and the difficulty live in the **contended write**, not in read volume. Browsing is an ordinary caching problem; the hard part is the claim on one popular unit. Serving a million reads per second is routine, while a thousand claims per second against a single row is the genuine challenge. Second, **supply is small and fixed while demand is huge and bursty** — a thousand tickets against a million buyers. You are not scaling storage; you are arbitrating access to a tiny contended resource. That reframing, toward admission control and serialization rather than sharding for capacity, is the key insight to lead with.

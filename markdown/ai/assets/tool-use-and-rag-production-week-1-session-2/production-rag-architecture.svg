@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" role="img" aria-labelledby="title desc">
+  <title id="title">Production RAG architecture over 10 million documents</title>
+  <desc id="desc">Architecture showing ingestion, indexing, query serving, retrieval, reranking, evidence gating, model answering, validation, observability, and evals.</desc>
+  <defs>
+    <style>
+      .bg { fill: #fbfbf8; }
+      .lane { fill: #ffffff; stroke: #d4d8df; stroke-width: 2; rx: 8; }
+      .ingest { fill: #eef6ff; stroke: #86a8cf; }
+      .serve { fill: #eef8f0; stroke: #82ad86; }
+      .risk { fill: #f9e9ed; stroke: #b66e7b; }
+      .store { fill: #fff2dc; stroke: #c7954c; }
+      .box { fill: #ffffff; stroke: #cfd5dc; stroke-width: 2; rx: 7; }
+      .text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #20242a; font-size: 16px; }
+      .small { font-size: 12px; fill: #4b5563; }
+      .title { font-size: 26px; font-weight: 700; fill: #171a1f; }
+      .label { font-size: 15px; font-weight: 700; fill: #20242a; }
+      .arrow { stroke: #313842; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .dash { stroke: #6d7480; stroke-width: 2; fill: none; marker-end: url(#arrowSoft); stroke-dasharray: 6 5; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#313842"/>
+    </marker>
+    <marker id="arrowSoft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6d7480"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1280" height="800"/>
+  <text class="title" x="44" y="48">Production RAG over 10M documents</text>
+  <text class="small" x="44" y="73">Separate indexing from serving. Keep policy, evidence gating, validation, observability, and evals visible as first-class systems.</text>
+
+  <rect class="lane ingest" x="40" y="105" width="1200" height="175"/>
+  <text class="label" x="62" y="137">Indexing plane</text>
+  <rect class="box" x="70" y="170" width="130" height="58"/>
+  <text class="text" x="105" y="204">Sources</text>
+  <rect class="box" x="230" y="170" width="135" height="58"/>
+  <text class="text" x="261" y="204">Queue</text>
+  <rect class="box" x="395" y="170" width="135" height="58"/>
+  <text class="text" x="426" y="204">Parse</text>
+  <rect class="box" x="560" y="170" width="145" height="58"/>
+  <text class="text" x="595" y="204">Chunk</text>
+  <rect class="box" x="735" y="135" width="150" height="58"/>
+  <text class="text" x="765" y="169">Embed</text>
+  <rect class="box store" x="735" y="218" width="150" height="46"/>
+  <text class="text" x="770" y="246">BM25</text>
+  <rect class="box store" x="925" y="135" width="150" height="58"/>
+  <text class="text" x="955" y="169">Vectors</text>
+  <rect class="box store" x="925" y="218" width="150" height="46"/>
+  <text class="text" x="952" y="246">Metadata</text>
+  <rect class="box store" x="1105" y="170" width="105" height="58"/>
+  <text class="text" x="1133" y="204">Text</text>
+
+  <path class="arrow" d="M 200 199 L 230 199"/>
+  <path class="arrow" d="M 365 199 L 395 199"/>
+  <path class="arrow" d="M 530 199 L 560 199"/>
+  <path class="arrow" d="M 705 199 L 735 164"/>
+  <path class="arrow" d="M 705 199 L 735 241"/>
+  <path class="arrow" d="M 885 164 L 925 164"/>
+  <path class="arrow" d="M 885 241 L 925 241"/>
+  <path class="arrow" d="M 1075 199 L 1105 199"/>
+
+  <rect class="lane serve" x="40" y="330" width="1200" height="230"/>
+  <text class="label" x="62" y="362">Serving plane</text>
+  <rect class="box" x="70" y="420" width="125" height="58"/>
+  <text class="text" x="104" y="454">User</text>
+  <rect class="box" x="225" y="420" width="150" height="58"/>
+  <text class="text" x="255" y="454">Auth policy</text>
+  <rect class="box" x="405" y="420" width="140" height="58"/>
+  <text class="text" x="432" y="454">Rewrite</text>
+  <rect class="box" x="575" y="420" width="150" height="58"/>
+  <text class="text" x="604" y="454">Hybrid</text>
+  <rect class="box" x="755" y="420" width="140" height="58"/>
+  <text class="text" x="788" y="454">Rerank</text>
+  <rect class="box risk" x="925" y="398" width="145" height="58"/>
+  <text class="text" x="956" y="432">Gate</text>
+  <rect class="box" x="925" y="480" width="145" height="46"/>
+  <text class="text" x="952" y="509">Prompt</text>
+  <rect class="box" x="1100" y="420" width="110" height="58"/>
+  <text class="text" x="1130" y="454">LLM</text>
+
+  <path class="arrow" d="M 195 449 L 225 449"/>
+  <path class="arrow" d="M 375 449 L 405 449"/>
+  <path class="arrow" d="M 545 449 L 575 449"/>
+  <path class="arrow" d="M 725 449 L 755 449"/>
+  <path class="arrow" d="M 895 449 L 925 427"/>
+  <path class="arrow" d="M 997 456 L 997 480"/>
+  <path class="arrow" d="M 1070 503 C 1110 503, 1110 478, 1100 449"/>
+
+  <path class="dash" d="M 1000 280 L 650 420"/>
+  <text class="small" x="715" y="324">serving reads index shards</text>
+
+  <rect class="lane risk" x="40" y="610" width="1200" height="130"/>
+  <text class="label" x="62" y="642">Control plane</text>
+  <rect class="box" x="75" y="670" width="170" height="46"/>
+  <text class="text" x="105" y="699">Claim checks</text>
+  <rect class="box" x="295" y="670" width="170" height="46"/>
+  <text class="text" x="335" y="699">Evals</text>
+  <rect class="box" x="515" y="670" width="170" height="46"/>
+  <text class="text" x="548" y="699">Tracing</text>
+  <rect class="box" x="735" y="670" width="180" height="46"/>
+  <text class="text" x="765" y="699">Semantic cache</text>
+  <rect class="box" x="965" y="670" width="200" height="46"/>
+  <text class="text" x="995" y="699">Freshness alerts</text>
+
+  <path class="dash" d="M 1155 478 C 1155 595, 160 595, 160 670"/>
+  <path class="dash" d="M 825 478 C 825 590, 380 590, 380 670"/>
+  <path class="dash" d="M 650 478 C 650 595, 600 595, 600 670"/>
+  <path class="dash" d="M 300 420 C 300 585, 825 585, 825 670"/>
+</svg>

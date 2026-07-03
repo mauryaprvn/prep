@@ -89,23 +89,33 @@ Ask three or four, then commit. These materially change the design:
 
 ## 3. Sizing — Spiky, Channel-Skewed, Cost-Asymmetric
 
+The anchor: 500M users × ~40 notifications/user/day ≈ **20B notifications/day**.
+
+**Traffic** (1 day ≈ 100K s):
+
 ```text
-Users                                 ≈ 100s of millions
-Notifications/day                     ≈ 10s of billions  ⇒ ~100k–1M/sec avg, multi-M spikes
-Channel mix (typical)                 in-app  >>  push  >  email  >>  SMS
-  (SMS is rare + expensive; reserve for high-value/critical)
+20 B/day ÷ 100 K ≈ 200 K/s average
+Spike shape: a marketing blast or viral event = 10–100× ⇒ multi-M/s bursts
+  workers drain ~200–500 K/s ⇒ a 10-min 2 M/s blast queues ~1 B events
+  ⇒ the queue is a shock absorber BY DESIGN: bulk waits, critical never does
+```
 
-Spike shape                           a marketing blast or viral event = 10–100× burst
-  ⇒ queue must absorb; critical lane must stay protected from bulk floods
+**Cost asymmetry** — the multiplication that makes routing a budget decision:
 
-Cost asymmetry (the staff lens)
-  in-app   ≈ free (a feed write)
-  push     ≈ ~free (APNs/FCM)
-  email    ≈ fractions of a cent
-  SMS      ≈ cents each — at billions, a routing/cap decision is a budget decision
+```text
+in-app ≈ free (a feed write)     push ≈ ~free (APNs/FCM)
+email  ≈ fractions of a cent     SMS  ≈ ~1¢ each
+If even 1% of 20 B/day routed to SMS: 200 M × $0.01 = $2 M/day
+⇒ "prefer push, fall back to email, SMS only for critical" is simultaneously
+  a UX rule and a spend cap
+```
 
-Device tokens                         ≈ users × devices; a chunk are STALE at any time
-  ⇒ token-cleanup (feedback) is a first-class job, not an afterthought
+**Device tokens:**
+
+```text
+500 M users × ~2 devices = 1 B tokens; several % go stale every month
+  = tens of millions of dead tokens/month
+⇒ token cleanup from provider feedback is a first-class job, not an afterthought
 ```
 
 Two headline insights:

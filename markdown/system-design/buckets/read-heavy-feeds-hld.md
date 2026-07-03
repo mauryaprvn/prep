@@ -90,22 +90,44 @@ Ask three or four, then commit. These materially change the design:
 
 ## 3. Sizing — Why "Read-Heavy" Is The Whole Game
 
+Everything derives from one anchor — 300M DAU — plus per-user behavior: ~1.5 posts/DAU/day (counting replies/retweets) → 500M posts/day; a few hundred timeline fetches/DAU/day (opens × pagination) → 100B reads/day; avg 200 followers.
+
+**Traffic** (1 day ≈ 100K s; peak ≈ 5× avg):
+
 ```text
-Daily active users (DAU)            ≈ 300 M
-Posts per day                       ≈ 500 M        ⇒ ~6 K posts/sec avg, ~30 K peak
-Home-timeline reads per day         ≈ 100 B        ⇒ ~1.2 M reads/sec avg, ~5 M peak
-Read : write ratio                  ≈ 200 : 1
-
-Average followers (normal user)     ≈ 200
-Fanout-on-write inserts/sec (avg)   ≈ 6 K posts/sec × 200 = 1.2 M timeline inserts/sec
-Celebrity (>1 M followers) accounts ≈ 10 K accounts, but ~0.1% of posts × huge fanout
-  one celeb post at 100 M followers = 100 M inserts — must NOT be fanout-on-write
-
-Timeline cache size (push model)
-  300 M users × 800 post-ids × 16 B ≈ 3.8 TB hot ⇒ sharded Redis, ~hundreds of GB/node
-Post store
-  500 M posts/day × 1 KB × 365 × years ⇒ petabytes ⇒ cold tier + hot cache
+Posts:  500 M/day ÷ 100 K ≈ 6 K/s avg,   ~30 K/s peak
+Reads:  100 B/day ÷ 100 K ≈ 1.2 M/s avg,  ~5 M/s peak
+Ratio:  100 B ÷ 500 M = 200 : 1
 ```
+
+200:1 fits the social-content norm (~100:1). If the assumptions produce anything near 1:1 for a feed, an assumption is wrong.
+
+**Write amplification** — fanout multiplies writes by followers:
+
+```text
+Push everything:  6 K posts/s × 200 followers = 1.2 M timeline inserts/s   — feasible
+One celeb post:   1 post × 100 M followers    = 100 M inserts
+                  ≈ 80 seconds of the entire global fanout budget          — not feasible
+```
+
+That last line is the fanout decision (§8).
+
+**Storage** — rate × size × retention × replication:
+
+```text
+Post store:  500 M/day × 1 KB = 500 GB/day → ×365 ≈ 180 TB/yr
+             × 3 replicas × years ⇒ petabytes ⇒ cold tier + hot cache
+```
+
+**Timeline cache** — hot items × size:
+
+```text
+300 M users × 800 ids × 16 B (post_id 8 B + score 8 B) ≈ 3.8 TB payload
+× 3–5 for ZSET structure overhead + replicas ⇒ 10–15 TB hot
+÷ ~100 GB per Redis node ⇒ 100+ nodes, sharded
+```
+
+**Bandwidth:** 1.2 M reads/s × ~10 KB hydrated page ≈ 12 GB/s egress — one reason hydration fetches only the final page, not the whole candidate set (§10).
 
 Two headline insights, repeated:
 
@@ -215,6 +237,25 @@ The single most common junior mistake here: storing the follow edge in only one 
 | `following:{user_id}` → set | "who do I follow?" | **fanout-on-read** (pull from these celeb logs) |
 
 You need both directions because push and pull traverse the graph in opposite directions. Forgetting `following` makes the celebrity pull impossible.
+
+### 7.5 Technology Choices — Requirements First, Then Names
+
+Never lead with a brand. For each store, state the requirements the design already derived, then name an engine and one alternative. The interviewer *will* ask "what is the post store, physically?" — this is the answer.
+
+| Store | Requirements (already on the board) | Choice | Alternative |
+| --- | --- | --- | --- |
+| **Post store** | 30 K writes/s peak, append-only + tombstones, petabytes, access = "one author's posts, newest first" (§7.2) | **Cassandra / ScyllaDB** — write-optimized LSM; partition key + clustering key is exactly the §7.2 layout | Sharded MySQL (Twitter ran this for years); DynamoDB |
+| **Social graph** | 1-hop adjacency both directions (§7.4), ~10 K writes/s, strong consistency for blocks/privacy (§12) | **Sharded MySQL/Postgres + cache tier** (the Facebook TAO shape) — edges table, two indexes | Any KV store with both directions materialized |
+| **Timeline cache** | Capped sorted set per user, ~TBs hot, idempotent insert, range read (§7.3, §9) | **Redis ZSET** — dedupe-by-member and sorted range reads are the exact operations the write and read paths need | Memcached + app-side ordering (weaker: loses the dedupe property idempotent fanout relies on) |
+| **Fanout queue** | Durable, partitioned, at-least-once, priority lanes (§9) | **Kafka** | SQS/PubSub-class queue |
+| **Counters / features** | Approximate, eventually consistent, fail-open (§12) | Redis counters + periodic flush; KV feature store | — |
+
+Two points here carry staff signal on their own:
+
+1. **The graph-database trap.** It is *called* a social graph, but every query in the design is 1-hop: `followers:{id}`, `following:{id}`, `canView(viewer, author)`. That is adjacency lists — key-value shaped. A graph database (Neo4j-class) buys multi-hop traversal we never do and costs operational maturity we would feel every day. Saying this out loud is requirements-before-technology in one sentence.
+2. **The key design already chose the database.** §7.2's `(partition key, clustering key)` layout *is* the Cassandra data model — the physical schema was derived before the engine was named. Connecting those makes the choice look inevitable rather than fashionable.
+
+The timeline-cache sizing in §3 already includes the 3–5× ZSET structure overhead.
 
 ---
 
