@@ -27,6 +27,7 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 | 3 | `markdown/system-design/object-storage-hld.md` | merged | `claude/laughing-ramanujan-gyj2g9` → `main` | 2026-06-27 | PR #188 merged. New §3.5 Progressive Walkthrough (Pixie photo storage, 4 phases: 10K → 10M → 1B → 100B photos). Standing Mermaid patterns applied pre-emptively: every node + edge label quoted, ASCII-only inside diagrams, no node/subgraph id collisions (renamed Phase 3 subgraph `Place` → `FLEET` after first draft caught the same hazard as the partitioning file). Bridges added into §6, §7, §8, §9. Owner merged without inline comments — open questions still pending |
 | 4 | `markdown/system-design/ride-matching-hld.md` | posted-for-review | `claude/laughing-ramanujan-bnrmw4` | 2026-06-29 | New §3.5 Progressive Walkthrough (Pixie Rides — same fictional company as the rate-limiter and object-storage files, now launching a rideshare product). 4 phases: 1 city / 1K drivers → 20 cities / 100K → 200 cities / 1M → 10K cities / 5M. Bridges added into §4, §5, §6, §9, §10, §11. Standing Mermaid patterns applied pre-emptively: all node + edge labels quoted, ASCII-only inside diagrams (`->` not `→`, `x3` not `×3`, `--` not em-dash), no node/subgraph id collisions (US_EAST/US_WEST/EU subgraphs disambiguated from inner node ids like DISCO_E/DISCO_W). Adopts Pixie as the cross-file universe — partial answer to open follow-up #1 |
 | 5 | `markdown/system-design/buckets/notification-system-hld.md` | in-progress | `claude/laughing-ramanujan-s0cj0n` | 2026-06-28 | New §3.5 Progressive Walkthrough (Pixie notifications, 4 phases: 10K users / 1 channel → 1M / multi-channel → 100M / dedup+priority lanes → 1B / multi-region + provider failover). Pixie reused as the running example (extending the answer to follow-up #1). Standing Mermaid patterns applied pre-emptively. Bridges added into §8, §9, §11, §13 |
+| 6 | `markdown/system-design/buckets/read-heavy-feeds-hld.md` | posted-for-review | `claude/laughing-ramanujan-f624o6` | 2026-07-03 | New §3.5 Progressive Walkthrough (Pixie Social — following-feed inside Pixie photo-sharing; sixth file in the Pixie universe). 4 phases: 1K DAU (Postgres JOIN) → 1M DAU (push + Redis ZSET) → 100M DAU (hybrid push+pull + ranking overlay + visibility-on-read) → 300M+ global (region-local caches, two strong-consistency islands, priority lanes, disaster rebuild). Bridges added into §6, §8, §10, §11, §13, §14. Standing Mermaid patterns applied pre-emptively — subgraph ids `WRITEPATH`, `READPATH`, `CORE`, `USREG`, `EUREG` deliberately distinct from any inner node id to avoid the same hazard as the partitioning file's `USE` and the ride-matching file's `US`/`EU` collisions |
 
 ## Per-file Review Threads
 
@@ -173,6 +174,41 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 
 **Round 1 comments received:** _(pending — awaiting owner)_
 
+### `markdown/system-design/buckets/read-heavy-feeds-hld.md`
+
+**Improvements made (Round 1, 2026-07-03):**
+- Inserted a new "§3.5 Progressive Walkthrough — From 1K Users to 1B Reads/Day" section between §3 Sizing and §4 Core Entities. Four labeled phases using a single running example (**Pixie Social** — the following-feed inside Pixie's photo-sharing product, sixth file in the Pixie universe alongside rate-limiter, object-storage, ride-matching, and notification-system).
+- Phase axes: DAU × posts/day × peak feed reads/s × read:write. Progression: **1K DAU / 1K posts-per-day / 30 rps / 30:1** → **1M / 100K / 30K rps / 300:1** → **100M / 500M / 1.2M rps / 200:1** → **300M+ global / 1B+ / 5M rps / 200:1**.
+- Each phase states: (a) what we want at this scale, (b) the simplest correct design, (c) why it works for the current size, (d) the *single thing* that breaks and forces the next phase. Each phase has a Mermaid diagram of the architecture for that phase.
+- Phase 1 introduces `GET /feed?cursor=…` as the kernel contract that survives all the way to Phase 4 — only the implementation under it changes. Makes the API/contract stability of every feed system visible up front, echoing the same move the ride-matching file makes with the PostGIS kernel.
+- Phase 2 seeds the three durable shape choices: **post store as source of truth**, **derived timeline cache as ZSET capped at 800**, **fanout queue + idempotent workers** — so §6, §7, §9 are recognized as the formal versions of decisions the reader has already lived.
+- Phase 3 stacks six moves explicitly in a "symptom → move → section that proves it" table — hybrid fanout + inactive-reader skip + ranking overlay + visibility-on-read + priority lanes + cursor pagination. The Phase 3 diagram uses two subgraphs (`WRITEPATH` and `READPATH`) so the read/write asymmetry that dominates the design is visible in one picture.
+- Phase 4 lists nine engineered responses, each linked back to the §12–§14 section that owns it, so the production-quality layer (regional isolation, sub-partitioned celeb log, GDPR delete, feature-store degradation, cache-region loss fallback) is anchored before the reader meets each one in isolation.
+- Added a four-phase summary table at the top of §3.5 so a reader can locate themselves before diving in.
+- Added a "Carrying it forward" recap at the bottom of §3.5 with a four-arrow ASCII picture compressing the whole progression, plus the three principles (derived views vs source of truth, pay-at-write flipped at the tail, visibility on read) that survive every transition. The three principles are deliberately the same three claims from the Interview Positioning box at the top of the doc — the progressive walkthrough is what makes them *earned* rather than asserted.
+- Wrote one-sentence bridges into §6 (Source of Truth), §8 (Fanout Decision), §10 (Read Path), §11 (Ranking), §13 (Migration Playbook), §14 (Failure Modes) — each ties the abstract section back to the phase the reader just lived through. §16 (Mental Models) already exists and absorbs the same shape, so no duplicate added.
+- Did NOT delete or rewrite any existing content. The progressive narrative is additive scaffolding.
+
+**Standing patterns applied pre-emptively (from prior rounds):**
+- Every Mermaid node label and edge label quoted (`X["..."]`, `-->|"..."|`) — labels in this file contain `(`, `)`, `,`, `:`, `/`, `-`, `+`, `~`, `?`.
+- ASCII only inside diagram labels: `->` not `→`, `--` not em-dash, no unicode `×`/`≤`, `to` not arrow inside prose-in-label.
+- No node/subgraph identifier collisions. Phase 3 subgraphs are `WRITEPATH` and `READPATH` (deliberately verbose to avoid any parser confusion with reserved words). Phase 4 subgraphs are `CORE`, `USREG`, `EUREG` — explicitly *not* `US`/`EU`, because the standing rule burned in from the partitioning file's `USE` collision and the ride-matching file's `US_EAST`/`US_WEST`/`EU` disambiguation pattern is: give a regional subgraph a name that couldn't be a plausible node id anywhere.
+- Cylinder shape `[(...)]` used only with quoted inner label, so nested parens inside labels are safe.
+
+**Open questions for reviewer:**
+- Pixie is now the running example across six HLDs (rate-limiter, object-storage, notification-system, ride-matching, read-heavy-feeds; plus foundations/partitioning using Acme). This file adds "Pixie Social" as the *feed layer* of the Pixie photo-sharing product — the natural pairing with the object-storage file's photo bytes. Recommend promoting to a top-level `prep/README` callout naming Pixie as the canonical cross-file universe (still the same open follow-up #1, now with six data points).
+- Mermaid renders inline on GitHub but not in the PDF pipeline (still open follow-up #2 from all prior files). The four new Phase diagrams currently only have Mermaid; §6, §8, §10 already have SVG twins under `assets/read-heavy-feeds-hld/`. Commit static SVG twins under `assets/read-heavy-feeds-hld/phase-1.svg` … `phase-4.svg`?
+- §3.5 slots between §3 and §4 — mirrors the §1.5/§3.5/§10.5 pattern used in the prior five files. Acceptable, or renumber from §4 onward?
+- Phase 4's multi-region diagram uses `==>` (thick arrow) for the "synchronous strong-read for visibility" edges and `-. .->` (dotted) for "async replication". Intentional visual grammar (strong vs async), but requires the renderer to distinguish. Fallback would be to unify on `-->` and put the semantics only in the edge labels — currently trusting Mermaid's own visual differentiation.
+- Should Phase 3 include a numbered worked example (e.g. "Alice, who follows 200 users including 3 celebrities, opens the app: trace the read") the way the ride-matching Phase 3 traced a five-step MATCH? Currently left implicit in the split-subgraph diagram; explicit trace could add ~30 lines.
+- The four phases are picked at 3-order-of-magnitude steps (1K → 1M → 100M → 1B). Is the 1K → 1M jump too aggressive (100× at once), or should we insert a 100K intermediate phase (add caching but no fanout queue yet)? Current choice matches the "make breaks unmissable" intent from prior files.
+
+**Round 1 comments received:** _(awaiting review)_
+
+**Round 1 fixes:** _(none yet)_
+
+**Final approval:** _(pending)_
+
 ## Standing reviewer-feedback patterns to apply on future files
 
 _Empty until first round of reviews comes back. Once patterns repeat across files (e.g., "always commit static SVG alongside Mermaid"), promote them here so the next file's first pass already incorporates them._
@@ -185,7 +221,7 @@ _Empty until first round of reviews comes back. Once patterns repeat across file
 
 ## Open follow-ups across the prep folder
 
-- [~] **Partially answered (2026-06-29, ride-matching-hld.md Round 1):** Pixie is now the cross-file universe across rate-limiter, object-storage, and ride-matching. Ride-matching makes it explicit as "Pixie Rides". Still pending owner confirmation that this becomes the standing convention for the remaining HLDs, plus a possible one-paragraph callout in `markdown/system-design/index.md` introducing the universe.
+- [~] **Partially answered (2026-07-03, read-heavy-feeds-hld.md Round 1):** Pixie is now the cross-file universe across five HLDs — rate-limiter (Pixie API), object-storage (Pixie photos), notification-system (Pixie notifications), ride-matching (Pixie Rides), and read-heavy-feeds (Pixie Social, the follow-feed layer on top of Pixie photos). Ride-matching and read-heavy-feeds both make the cross-file link explicit in-line. Still pending owner confirmation that this becomes the standing convention for the remaining HLDs, plus a one-paragraph callout in `markdown/system-design/index.md` introducing the universe. Six data points now argue for promotion.
 - [ ] Confirm whether Mermaid is rendered in the PDF pipeline or whether each diagram needs a static SVG twin. (Now four files raising this; promote to a single owner decision rather than re-asking per file.)
 - [ ] Consider a top-level `prep/README` callout pointing readers to the four-phase structure as the canonical reading order for HLD files.
 - [ ] Document the §x.5 numbering convention for the progressive-walkthrough insertion so the next file's author doesn't have to re-decide (current pattern across all four files: insert immediately *before* the section that introduces the formal abstraction the walkthrough motivates).
