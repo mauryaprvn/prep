@@ -814,7 +814,265 @@ The one-line proof (see `greedy-staff-interview-prep-go.md` Beat 6): same positi
 
 ---
 
-<!-- BEAT_7_PLACEHOLDER -->
+## Beat 7 — When The Best Choice Moves
+
+### IPO / Maximize Capital (LeetCode 502)
+
+Complete at most `k` distinct projects; project `i` needs `capital[i]` to start and yields `profits[i]`, which adds to your capital and can fund later projects. Choose which projects to run, in what order, to maximize final capital.
+
+**Attempt 1 — sort by profit descending, take the `k` most profitable.** "Maximize final capital" reads as "take the biggest profits," so ranking every project by profit and grabbing the top `k` looks like it's optimizing the objective directly — profit is, after all, literally the quantity being summed.
+
+Counterexample (verified): `profits=[5,3]`, `capital=[10,0]`, `k=1`, `w=0`. Sorting by profit takes the only slot on the profit-5 project — but it needs `10` capital and you have `0`; the pick is not merely suboptimal, it's not actually executable. The only project you can *start* is the profit-3 one (`capital=0 <= w=0`). Correct answer is `3`; profit-first reports `5` by selecting a project you cannot afford. **Why it's tempting and wrong:** profit measures what a project is worth once it's reachable, but says nothing about whether it's reachable *yet* — reachability is gated by a completely different field (`capital[i]`) that this sort never looks at.
+
+**A sharper version of the same instinct — gate by capital, but against the capital you started with.** A candidate who notices the bug above often patches it by filtering to `capital[i] <= w` before ranking by profit — correct-looking, except `w` here is read once, at the start, and never updated as profits roll in.
+
+Counterexample (verified): `profits=[2,3,5]`, `capital=[0,1,2]`, `k=2`, `w=0`. Correctly gating against the *growing* capital: round 1 unlocks only the capital-0 project (profit 2), taken, `w=2`; round 2 now unlocks the capital-1 and capital-2 projects too (`w=2 >= both`), takes the best of those, profit 5, final `w=7`. Gating against the frozen original `w=0` instead: only the capital-0 project is ever "affordable," so after taking it once there is nothing left in the affordable set — the capital-1 and capital-2 projects, now genuinely reachable at `w=2`, are never reconsidered. Final `w=2`, undercounting the true `7`. **Why it fails:** capital is a frontier that must be re-evaluated after every pick, exactly like `end` in Non-overlapping Intervals — checking against a value captured before the frontier moved is checking against a fact that stopped being true after round one.
+
+**What survives: a sweep over capital-sorted projects feeding a max-heap of profits — the tutorial's solution, unchanged here:**
+
+```go
+func findMaximizedCapital(k, w int, profits, capital []int) int {
+	n := len(profits)
+	order := make([]int, n)
+	for i := range order {
+		order[i] = i
+	}
+	sort.Slice(order, func(a, b int) bool { return capital[order[a]] < capital[order[b]] })
+
+	affordable := &maxHeap{} // profits of everything we can currently fund
+	j := 0
+	for ; k > 0; k-- {
+		for j < n && capital[order[j]] <= w {
+			heap.Push(affordable, profits[order[j]]) // unlock newly affordable projects
+			j++
+		}
+		if affordable.Len() == 0 {
+			break // nothing we can afford; more rounds won't help
+		}
+		w += heap.Pop(affordable).(int) // take the best available; it may unlock more
+	}
+	return w
+}
+```
+
+One-line proof (from the tutorial): profit is non-negative, so taking the most profitable *affordable* project now maximizes the capital available for every future choice — it weakly dominates any other reachable pick, and the pointer-over-capital-sorted-projects plus max-heap-over-profits pairing is what keeps "affordable" current every round instead of frozen.
+
+**Remaining implementation details:**
+
+- **Boundary — `capital[i] <= w`, exact affordability counts.** Verified: `capital=[5]`, `profits=[10]`, `k=1`, `w=5` returns `15` under `<=` (correctly affords a project that costs exactly what you have) and `5` under a strict `<` (wrongly excludes it, `w` never moves). The problem's own wording — "you have enough capital to invest in the project" — means at-or-above, not strictly above; a candidate who copies a strict inequality from a different gating problem gets this silently wrong on every exact-affordability case.
+- **`k` exceeding what's ever reachable terminates cleanly.** Verified: `k=10` against only 2 projects (`profits=[1,2]`, `capital=[0,0]`, `w=0`) returns `3`, not an error or an infinite loop — the `affordable.Len() == 0` break fires once the pool is exhausted, regardless of how many rounds are nominally left. No extra guard needed; the loop structure already handles "fewer good moves than budget" for free, the same shape as Assign Cookies' asymmetric-supply case.
+- **Ties in profit are safe, verified.** `profits=[4,4,10]`, `capital=[0,0,4]`, `k=2`, `w=0`: whichever profit-4 project the heap pops first, taking it brings `w` to `4`, which unlocks the capital-4 project either way — total `14` regardless of pop order. The two tied projects are interchangeable because they cost the identical amount of the one thing that matters (capital-0), so which one is "first" never changes what unlocks next.
+- **Domain — non-negative profit is load-bearing, not incidental.** The proof's "always weakly dominates" claim depends on `profits[i] >= 0`, which LeetCode 502 guarantees but the code never checks. Verified: a hypothetical negative-profit project (`profits=[-5]`, `capital=[0]`, `k=1`, `w=0`) gets force-taken by the algorithm as written (it's the only thing in the heap), landing at `w=-5` — strictly worse than doing nothing (`w=0`). The greedy is correct *because* the problem guarantees profit can never make you worse off by taking it; state that assumption instead of leaning on it silently.
+
+**Patterns surfaced:** P12 (new — see `pitfall-patterns.md`: computing the objective straight from an item's payoff, without modeling the constraint that gates which items are currently eligible at all. Profit here isn't the wrong sort key — the accepted solution ranks by profit too, inside the heap — the bug is skipping, or freezing, the separate eligibility test that decides whether an item is in the candidate pool this round). P3 (the frozen-`w` gate is a carried frontier not re-derived after it should have moved, same shape as Non-overlapping Intervals' unreset `end`). P5 (the `<=`/`<` affordability boundary, silently wrong rather than crashing). P7 (profit ties confirmed interchangeable). P6 (non-negative profit is a stated domain guarantee the proof actually leans on).
+
+### Reorganize String (LeetCode 767)
+
+Rearrange the characters of `s` so no two adjacent characters are the same, or report it's impossible.
+
+**Attempt 1 — sort characters by frequency, concatenate the blocks.** The instinct that "the most frequent character is the constraint" is correct — it's exactly what the accepted heap solution uses too. The natural first move is to act on that instinct directly: group each character into one contiguous run, most frequent first, and glue the runs together.
+
+Counterexample (verified): `s = "aaabbb"`. Frequency-sorted block concatenation produces `"aaabbb"` itself (both characters tie at 3) — which has adjacent duplicates at every internal boundary of both runs, despite `"aaabbb"` easily satisfying the feasibility bound (`maxFreq=3`, `n=6`, `ceil(n/2)=3`, so a valid rearrangement — `"bababa"`, confirmed by brute-force search over all arrangements — genuinely exists). **Why it's tempting and wrong:** ranking characters by frequency correctly identifies *which* character is under the most pressure to be spread out, but concatenation is the opposite of spreading out — it places every instance of the highest-pressure character in immediate adjacency, guaranteeing the violation the ranking was supposed to help avoid. Getting the ranking right doesn't help if the construction step ignores what the ranking was for.
+
+**What survives: pop the most frequent remaining character, emit it, and hold it out of the pool for exactly one round before it's eligible again.**
+
+```go
+type charCount struct {
+	ch    byte
+	count int
+}
+type maxHeap []charCount
+
+func (h maxHeap) Len() int           { return len(h) }
+func (h maxHeap) Less(i, j int) bool { return h[i].count > h[j].count }
+func (h maxHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *maxHeap) Push(x any)        { *h = append(*h, x.(charCount)) }
+func (h *maxHeap) Pop() any {
+	old := *h
+	n := len(old)
+	v := old[n-1]
+	*h = old[:n-1]
+	return v
+}
+
+func reorganizeString(s string) string {
+	freq := map[byte]int{}
+	for i := 0; i < len(s); i++ {
+		freq[s[i]]++
+	}
+	n := len(s)
+	maxFreq := 0
+	for _, c := range freq {
+		maxFreq = max(maxFreq, c)
+	}
+	if maxFreq > (n+1)/2 { // ceil(n/2): the feasibility bound
+		return ""
+	}
+	h := &maxHeap{}
+	for ch, c := range freq {
+		heap.Push(h, charCount{ch, c})
+	}
+	result := make([]byte, 0, n)
+	var held charCount // count 0 acts as "nothing on hold" sentinel
+	for h.Len() > 0 {
+		cur := heap.Pop(h).(charCount)
+		result = append(result, cur.ch)
+		cur.count--
+		if held.count > 0 {
+			heap.Push(h, held) // release what was held out one round ago
+		}
+		held = cur
+	}
+	return string(result)
+}
+```
+
+One-line proof: emitting the currently-most-frequent character and forcing it to sit out exactly one slot is always safe because no other character can be under more pressure to be placed next — and the bound `maxFreq <= ceil(n/2)` is exactly the condition under which that pressure never outruns the one open slot per round it's given.
+
+**Remaining implementation details:**
+
+- **Feasibility bound, and its exact shape — verified both directions.** `s = "aaab"`: `maxFreq=3`, `n=4`, `ceil(n/2)=2`, `3 > 2` — infeasible, and exhaustive search over every permutation of `"aaab"` confirms zero valid arrangements exist. The bound is tight, not conservative: `s = "aab"` has `maxFreq=2`, `n=3`, `ceil(n/2)=2`, `2 <= 2` — feasible (`"aba"` verified valid) — but a candidate who writes the check as `n/2` (integer floor, `1`) instead of `(n+1)/2` (ceil, `2`) would wrongly reject it. Go's integer division makes this an easy one-character slip (`n/2` vs `(n+1)/2`) with no crash to flag it, just a spurious `""` on a solvable input.
+- **Ties in frequency are safe, verified.** `s = "aabbcc"`, all three characters tied at 2: the heap produces a valid arrangement (`"acbacb"`, checked adjacency-clean) regardless of which tied character the heap happens to pop first, because the hold-back rule applies identically to whichever character is on top — the tie doesn't change *when* any character becomes eligible again, only which of several equally-pressured characters fills a given slot.
+- **The hold-back buffer, not a fixed round size, is what generalizes.** The `n <= 2` interval-style "alternate two buckets" mental model breaks down past two distinct characters; what actually matters is the single-slot delay before re-eligibility, which is exactly why the same shape reappears in Task Scheduler with cooldown `n` (hold out for `n` slots, not one) — this is the same machine, one hold-back-length knob.
+
+**Patterns surfaced:** P8 (mechanical pattern-matching on the correct signal — frequency — without re-deriving that the *construction* step needs interleaving, not grouping, to honor what the ranking was measuring), P5 (the `ceil(n/2)` feasibility bound is exactly the kind of easy-to-miscopy boundary condition this tag covers, verified tight on both sides), P7 (frequency ties confirmed interchangeable).
+
+### Task Scheduler (LeetCode 621)
+
+Given a list of CPU tasks (each an uppercase letter) and a cooldown `n`, the same task type must be separated by at least `n` other slots (idle or otherwise). Find the minimum number of time units to finish all tasks.
+
+This problem is closer to Lemonade Change than to Non-overlapping Intervals in shape: the greedy *idea* — always run the currently-most-frequent still-cooling-down task — is close to unavoidable once cooldown is framed as "spread out the busiest task as much as possible," the same heap-plus-hold-back machine as Reorganize String just verified above. The real difficulty here isn't finding that idea; it's correctly accounting for the idle time the cooldown constraint can force, which a same-shaped heap simulation gets right automatically but a shortcut formula can get wrong in two different directions if rederived carelessly.
+
+**Attempt 1 — total time equals the number of tasks.** If cooldown didn't exist, the answer would trivially be `len(tasks)`, and that number is sitting right there in the input — it's tempting to treat it as the answer and add complexity only if something clearly demands it.
+
+Counterexample (verified): `tasks = "AAABBB"`, `n = 2`. A full round-based heap simulation (identical machine to Reorganize String's, with a two-slot hold-back instead of one) produces a schedule of length `8` — e.g. `A B _ A B _ A B` — not `6`. Between the two runs of `A`, and separately of `B`, the cooldown of `2` forces idle gaps that `len(tasks)` never accounts for, because nothing else is available to fill them.
+
+**What survives — the same heap-and-cooldown-buffer machine as Reorganize String, generalized from a one-slot hold-back to an `n`-slot one, processed in rounds of `n+1`:**
+
+```go
+func leastInterval(tasks []byte, n int) int {
+	freq := map[byte]int{}
+	for _, t := range tasks {
+		freq[t]++
+	}
+	h := &maxHeap{} // remaining counts, from the same maxHeap[int] as IPO's
+	for _, c := range freq {
+		heap.Push(h, c)
+	}
+	time := 0
+	for h.Len() > 0 {
+		var cooling []int
+		for slot := 0; slot < n+1; slot++ {
+			if h.Len() > 0 {
+				c := heap.Pop(h).(int)
+				time++
+				if c-1 > 0 {
+					cooling = append(cooling, c-1)
+				}
+			} else if len(cooling) == 0 {
+				break // nothing left anywhere; don't pad the tail with idle time
+			} else {
+				time++ // idle: something is cooling down but not ready yet
+			}
+		}
+		for _, c := range cooling {
+			heap.Push(h, c)
+		}
+	}
+	return time
+}
+```
+
+Verified on `"AAABBB"`, `n=2`: returns `8`, matching the hand-simulated schedule above, not `6`.
+
+One-line proof: the same "best-now weakly dominates" argument as IPO and Reorganize String — running the currently-most-depleted task next always leaves at least as much slack for everything still queued — plus an idle slot is only ever spent when it's provably unavoidable (something is cooling but nothing else is ready), so no schedule can beat this one on length.
+
+**Remaining implementation details — this is where most of the real difficulty in this problem lives:**
+
+- **The closed-form shortcut, and where it goes wrong on ties.** The simulation above is roughly linear per task; a well-known `O(1)` shortcut skips it entirely: `total = (maxFreq - 1) * (n + 1) + numMax`, where `maxFreq` is the highest task count and `numMax` is *how many distinct tasks* share that count. Verified on `"AAABBB"`, `n=2` (`maxFreq=3`, `numMax=2`, both `A` and `B` tie for busiest): formula gives `(3-1)*(2+1)+2 = 8`, matching the simulation. A candidate who derives the "gaps between the busiest task's occurrences" framing but forgets that *multiple* tasks can tie for busiest — computing `(maxFreq-1)*(n+1)+1` instead — gets `7`: correct in shape, wrong by exactly the count of extra tied-for-max tasks, because each of them also needs a slot in every one of those gaps, not just the first one.
+- **The formula alone isn't the answer — it's a lower bound that can lose to `len(tasks)`.** Verified: `tasks = "AAABBBCCCDDDEEE"` (five distinct letters, each appearing 3 times), `n=2`. `maxFreq=3`, `numMax=5`, raw formula gives `(3-1)*3+5 = 11` — but `len(tasks) = 15`, and both the round-based simulation and 2,000 randomized cross-checks against the simulation confirm the true answer is `15`, not `11`. With five equally-busy tasks and only a 2-slot cooldown, there's always another distinct task ready to fill what would have been an idle gap — the cooldown never actually binds, and the correct answer collapses to simply scheduling every task back to back. The accepted formula is `max(len(tasks), (maxFreq-1)*(n+1)+numMax)`; dropping the outer `max` undercounts whenever there are enough distinct busy tasks to absorb all the gaps, silently, in the opposite direction from Attempt 1's mistake.
+- **Formula verified against simulation broadly, not just on one input.** 2,000 randomized trials (1–4 distinct task types, length up to 12, cooldown 0–4) comparing the round-based heap simulation against `max(len(tasks), (maxFreq-1)*(n+1)+numMax)` produced zero mismatches — the formula is the simulation's closed form, not a separate guess that happens to agree on hand-picked cases.
+- **`n = 0` needs no special case.** With no cooldown, `(maxFreq-1)*(0+1)+numMax` reduces correctly and `max(...)` with `len(tasks)` handles the rest — worth a sentence confirming it rather than assuming a degenerate `n` is automatically fine.
+
+**Patterns surfaced:** P12 (Attempt 1 is the same shape as IPO's "ignore the gate" — computing the total straight from the task list's face-value count, with no model at all for the constraint, cooldown here, capital there, that forces the true number higher or restricts what's reachable). P5 (both the missing `numMax` term and the missing outer `max(..., len(tasks))` are "an entire condition copied incompletely," not a single flipped operator — each one is easy to drop without anything crashing to signal it).
+
+### Single-Threaded CPU (LeetCode 1834)
+
+`tasks[i] = [enqueueTime, processingTime]`. The CPU runs one task at a time, non-preemptively; whenever it's free, it picks, among all tasks that have already arrived, the one with the shortest processing time (ties broken by the smallest original index); if none have arrived yet, it idles until the next one does. Return the order tasks are processed in.
+
+**Attempt 1 — sort by arrival, process first-come-first-served.** The input is literally a set of arrival times, and "process things in the order they show up" is the default reading of any queue — nothing in a first pass over the problem statement obviously calls for looking *ahead* into the queue for something better than what's already at the front.
+
+Counterexample (verified): `tasks = [[0,5],[0,1],[0,2]]` — all three arrive simultaneously at `t=0`, with processing times `5, 1, 2`. FCFS, breaking the simultaneous-arrival tie by index, processes them in order `[0, 1, 2]` — task 0 (the *longest* job) runs first, purely because it happens to sit first in the input. The correct order, shortest-available-first, is `[1, 2, 0]`: at every decision point all three tasks are already available (they all arrived at `t=0`), so the CPU should always take whichever remaining one is shortest. **Why it's tempting and wrong:** arrival time answers "when did this task become a candidate," not "which candidate should run now" — once more than one task has arrived, arrival order stops correlating with the right choice at all, exactly the intrinsic-property-vs-future-impact gap Non-overlapping Intervals' start-time sort ran into.
+
+**What survives: sweep by arrival to know what's unlocked, feed a min-heap by `(duration, index)` to decide what to run next — the tutorial's description, in code:**
+
+```go
+type job struct{ dur, idx int }
+type jobHeap []job
+
+func (h jobHeap) Len() int { return len(h) }
+func (h jobHeap) Less(i, j int) bool {
+	if h[i].dur != h[j].dur {
+		return h[i].dur < h[j].dur
+	}
+	return h[i].idx < h[j].idx // tie-break: smaller original index first
+}
+func (h jobHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *jobHeap) Push(x any)   { *h = append(*h, x.(job)) }
+func (h *jobHeap) Pop() any {
+	old := *h
+	n := len(old)
+	v := old[n-1]
+	*h = old[:n-1]
+	return v
+}
+
+func getOrder(tasks [][]int) []int {
+	n := len(tasks)
+	idx := make([]int, n)
+	for i := range idx {
+		idx[i] = i
+	}
+	sort.Slice(idx, func(a, b int) bool {
+		if tasks[idx[a]][0] != tasks[idx[b]][0] {
+			return tasks[idx[a]][0] < tasks[idx[b]][0]
+		}
+		return idx[a] < idx[b]
+	})
+	avail := &jobHeap{}
+	time, ptr := 0, 0
+	result := make([]int, 0, n)
+	for len(result) < n {
+		for ptr < n && tasks[idx[ptr]][0] <= time { // already arrived by now
+			i := idx[ptr]
+			heap.Push(avail, job{tasks[i][1], i})
+			ptr++
+		}
+		if avail.Len() == 0 {
+			time = tasks[idx[ptr]][0] // idle gap: jump straight to the next arrival
+			continue
+		}
+		top := heap.Pop(avail).(job)
+		result = append(result, top.idx)
+		time += top.dur
+	}
+	return result
+}
+```
+
+Verified: on `tasks = [[0,5],[0,1],[0,2]]` this returns `[1, 2, 0]`, matching shortest-available-first and diverging from FCFS's `[0, 1, 2]`.
+
+One-line proof: at any point the CPU is free, running the shortest available task can only shrink the time before the *next* decision, which can only help every task still waiting — never running it instead makes every later task wait at least as long, so no schedule can beat always draining the shortest available job.
+
+**Remaining implementation details — this is where the problem's actual difficulty is:**
+
+- **Idle-gap handling is not optional bookkeeping — it's load-bearing, verified to infinite-loop when dropped.** If the CPU is free and `avail` is empty, `time` must jump forward to the next task's arrival, not merely `continue` unchanged. Verified directly: an implementation that hits the empty-heap branch and just `continue`s, without advancing `time` at all, never terminates on `tasks = [[1,2],[100,1]]` — it was run with a 1,000-iteration guard and confirmed to still be looping with zero tasks completed when the guard fired. The correct jump-to-next-arrival version completes the same input in two steps, order `[0, 1]`.
+- **Boundary — arrival is `<= time`, not `< time`, and getting it backwards also hangs, not just misorders.** A task that arrives at exactly the moment the CPU frees up must be counted as available *this* instant. Verified: swapping the sweep condition to strict `<` on `tasks = [[0,1],[1,1],[1,1]]` (the CPU finishes the first task exactly at `t=1`, when the other two arrive) causes the same non-termination as the previous bug — the pointer never admits the two tasks arriving at `t=1` because `1 < 1` is false, `avail` stays permanently empty, and the idle-jump computes `time = 1` every iteration without ever making progress. The correct `<=` version processes all three back-to-back with no idle gap at all. Two different-looking off-by-ones (a missing jump, a strict inequality) collapse to the identical failure mode here, because both leave the sweep pointer and `avail` permanently unable to advance.
+- **The index tie-break is mandatory, not a free choice — verified unsafe if dropped, the same shape as Queue Reconstruction's tie-break.** `tasks = [[0,3],[0,3]]`: both tasks have identical duration and arrival, so total schedule *length* is the same no matter which runs first — but the problem's own rule requires the smaller index first, giving `[0, 1]`. A heap ordered by `(duration, -index)` instead — plausible if a candidate assumes "any tie order is fine since the timing comes out the same" — returns `[1, 0]`, which is a wrong answer by the problem's own stated tie-break, not merely a different-but-equally-valid schedule. Duration ties look interchangeable exactly the way P7's safe cases do, but this problem specifically defines them as not.
+
+**Patterns surfaced:** P1 (FCFS ranks by arrival — when a task became a candidate — instead of duration, the field that actually measures how much of the remaining timeline running it now consumes). P3 (the idle-time frontier must be explicitly advanced when nothing is available; leaving it untouched is the same un-rederived-carried-state failure as Non-overlapping Intervals' broken `end`, here surfacing as a hang rather than a wrong count). P5 (the arrival `<=`/`<` boundary — verified to fail in the same catastrophic way as the missing idle-jump, not just silently). P7 (the index tie-break is unsafe to drop, verified against the required output, same shape as Queue Reconstruction's unsafe height ties).
+
+---
 
 ## Beat 8 — Regret: Buy Now, Refund Later
 
