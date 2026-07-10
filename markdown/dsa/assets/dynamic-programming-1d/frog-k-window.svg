@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300" role="img" aria-labelledby="t d">
-  <title id="t">Frog Jump with K: the look-back window widens from 2 to k</title>
-  <desc id="d">With jumps up to k stairs, reaching a stair takes the minimum over the last k stairs instead of just the last two, so the space optimization can no longer use only two variables.</desc>
+  <title id="t">Frog Jump with K: the live predecessor window has k DP cells</title>
+  <desc id="d">With jumps up to k stairs, reaching a stair takes the minimum over the last k stairs instead of just the last two. A ring buffer can keep those k DP values, but two variables are not enough.</desc>
   <defs>
     <marker id="mk" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
       <path d="M0,0 L0,6 L8,3 z" fill="#6366f1"/>
@@ -17,7 +17,7 @@
     .lab{font:600 13px system-ui,sans-serif;fill:#4338ca;text-anchor:middle}
     .cap{font:13px system-ui,sans-serif;fill:#475569}
   </style>
-  <text class="h" x="24" y="30">Frog Jump with K: reach i from any of the last k stairs (here k = 3)</text>
+  <text class="h" x="24" y="30">Frog Jump with K: reach i from any live predecessor in the last k stairs (here k = 3)</text>
 
   <!-- arcs from i-3,i-2,i-1 into i=6 -->
   <path class="arc" d="M344 120 Q470 60 592 116"/>
@@ -35,6 +35,6 @@
   <rect class="tgt"  x="564" y="120" width="64" height="50" rx="6"/><text class="ct" x="596" y="150">i</text><text class="ix" x="596" y="192">6</text>
   <rect class="cell" x="648" y="120" width="64" height="50" rx="6"/><text class="ix" x="680" y="192">7</text>
 
-  <text class="cap" x="24" y="236">Climbing Stairs and Frog Jump looked back exactly 2 cells; here the window is k wide, so an inner loop scans j = 1..k.</text>
-  <text class="cap" x="24" y="262">Because the transition reads k cells, the 2-variable trick fails — best space optimization keeps a window of size O(k).</text>
+  <text class="cap" x="24" y="236">Climbing Stairs and 2-step Frog Jump read exactly 2 DP cells; here the live predecessor set has up to k cells.</text>
+  <text class="cap" x="24" y="262">The full table can shrink to a ring buffer of those k DP values, but not to two variables for arbitrary k.</text>
 </svg>

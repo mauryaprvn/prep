@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="390" viewBox="0 0 900 390" role="img" aria-labelledby="t d">
+  <title id="t">Frog Jump tabulation fills DP left to right</title>
+  <desc id="d">The table starts with dp zero equals zero. Each later stair uses the already computed previous one or two DP cells plus the absolute height difference.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#475569"/>
+    </marker>
+    <marker id="good" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 18px system-ui,sans-serif;fill:#0f172a}
+    .sub{font:13px system-ui,sans-serif;fill:#475569}
+    .cell{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .done{fill:#ecfdf5;stroke:#22c55e;stroke-width:2}
+    .target{fill:#dbeafe;stroke:#3b82f6;stroke-width:2.5}
+    .text{font:600 14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .idx{font:12px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .arc{stroke:#475569;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    .arcGood{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#good)}
+    .lab{font:600 13px ui-monospace,Menlo,monospace;fill:#334155;text-anchor:middle}
+    .goodLab{font:600 13px ui-monospace,Menlo,monospace;fill:#15803d;text-anchor:middle}
+    .formula{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
+    .panel{fill:#fff7ed;stroke:#fed7aa;stroke-width:1.5}
+  </style>
+
+  <text class="h" x="24" y="30">Frog Jump tabulation: fill smaller states before the current stair</text>
+  <text class="sub" x="24" y="56">Example heights: [10, 30, 40, 20]. At i = 3, dp[1] and dp[2] are already known.</text>
+
+  <!-- DP row -->
+  <rect class="done"   x="80"  y="125" width="130" height="66" rx="8"/>
+  <text class="text" x="145" y="152">dp[0]=0</text>
+  <text class="idx" x="145" y="178">h[0]=10</text>
+
+  <rect class="done"   x="245" y="125" width="130" height="66" rx="8"/>
+  <text class="text" x="310" y="152">dp[1]=20</text>
+  <text class="idx" x="310" y="178">h[1]=30</text>
+
+  <rect class="done"   x="410" y="125" width="130" height="66" rx="8"/>
+  <text class="text" x="475" y="152">dp[2]=30</text>
+  <text class="idx" x="475" y="178">h[2]=40</text>
+
+  <rect class="target" x="575" y="125" width="130" height="66" rx="8"/>
+  <text class="text" x="640" y="152">dp[3]=?</text>
+  <text class="idx" x="640" y="178">h[3]=20</text>
+
+  <rect class="cell"   x="740" y="125" width="90" height="66" rx="8"/>
+  <text class="text" x="785" y="152">...</text>
+  <text class="idx" x="785" y="178">future</text>
+
+  <!-- Fill direction -->
+  <path d="M94 224 L690 224" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arrow)" fill="none"/>
+  <text class="sub" x="338" y="248">loop fills left to right: i = 1, 2, 3, ...</text>
+
+  <!-- arcs into target -->
+  <path class="arc" d="M476 125 Q548 70 636 120"/>
+  <text class="lab" x="545" y="82">from i-1: 30 + |20-40| = 50</text>
+
+  <path class="arcGood" d="M310 125 Q480 36 637 120"/>
+  <text class="goodLab" x="460" y="44">from i-2: 20 + |20-30| = 30</text>
+
+  <!-- formula panel -->
+  <rect class="panel" x="80" y="285" width="740" height="74" rx="10"/>
+  <text class="formula" x="105" y="315">dp[3] = min(dp[2] + |h[3]-h[2]|, dp[1] + |h[3]-h[1]|)</text>
+  <text class="formula" x="105" y="342">      = min(30 + 20, 20 + 10) = 30</text>
+</svg>

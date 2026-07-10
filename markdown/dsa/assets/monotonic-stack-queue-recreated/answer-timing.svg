@@ -1,51 +1,106 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="350" viewBox="0 0 960 350" role="img" aria-labelledby="title desc">
-  <title id="title">Three monotonic answer timings</title>
-  <desc id="desc">A monotonic structure can answer while popping, before pushing, or by reading the deque front.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="880" viewBox="0 0 1220 880" role="img" aria-labelledby="title desc">
+  <title id="title">Stack answer receiver by scan direction</title>
+  <desc id="desc">Four monotonic stack cases: left-to-right current resolves stack top, left-to-right stack top resolves current, and the same two choices while scanning right-to-left.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#476070"/>
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3d4a57"/>
     </marker>
     <style>
       .bg { fill: #fbfaf7; }
-      .card { fill: #fff; stroke: #d8d3c7; stroke-width: 1.3; rx: 16; }
-      .box { fill: #edf1f5; stroke: #8fa4b8; stroke-width: 1.3; rx: 7; }
-      .hot { fill: #dff0e8; stroke: #318060; stroke-width: 1.7; rx: 7; }
-      .pop { fill: #fff1dc; stroke: #c47b24; stroke-width: 1.7; rx: 7; }
-      .front { fill: #d9ebff; stroke: #3b7dbd; stroke-width: 1.7; rx: 7; }
-      .txt { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #27313b; }
-      .title { font-size: 17px; font-weight: 720; }
-      .small { font-size: 13px; fill: #66717d; }
-      .num { font-size: 18px; font-weight: 720; }
-      .arrow { stroke: #476070; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .panel { fill: #fff; stroke: #d8d3c7; stroke-width: 1.3; rx: 14; }
+      .band { fill: #f7f9fb; stroke: #d8e0e8; stroke-width: 1.1; rx: 10; }
+      .stack { fill: #edf1f5; stroke: #8fa4b8; stroke-width: 1.3; rx: 7; }
+      .answered { fill: #fff1dc; stroke: #c47b24; stroke-width: 1.7; rx: 7; }
+      .current { fill: #e2f1e8; stroke: #318060; stroke-width: 1.7; rx: 7; }
+      .top { fill: #d9ebff; stroke: #3b7dbd; stroke-width: 1.7; rx: 7; }
+      .discard { fill: #f8e1de; stroke: #b6534a; stroke-width: 1.4; rx: 7; }
+      .txt { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #26323d; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; fill: #26323d; }
+      .title { font-size: 22px; font-weight: 760; }
+      .h2 { font-size: 17px; font-weight: 740; }
+      .label { font-size: 14px; font-weight: 700; }
+      .small { font-size: 13px; fill: #647180; }
+      .tiny { font-size: 12px; fill: #647180; }
+      .num { font-size: 20px; font-weight: 740; }
+      .center { text-anchor: middle; dominant-baseline: middle; }
+      .arrow { stroke: #3d4a57; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .badArrow { stroke: #b6534a; stroke-width: 2; fill: none; marker-end: url(#arrow); }
     </style>
   </defs>
-  <rect class="bg" width="960" height="350"/>
 
-  <rect class="card" x="34" y="42" width="280" height="260"/>
-  <text class="txt title" x="60" y="76">1. Resolve while popping</text>
-  <text class="txt small" x="60" y="102">Current value answers older indexes</text>
-  <rect class="box" x="83" y="198" width="56" height="36"/><text class="txt num" x="105" y="222">7</text>
-  <rect class="pop" x="83" y="150" width="56" height="36"/><text class="txt num" x="105" y="174">2</text>
-  <rect class="hot" x="205" y="150" width="56" height="36"/><text class="txt num" x="227" y="174">5</text>
-  <path class="arrow" d="M 197 168 L 146 168"/>
-  <text class="txt small" x="60" y="258">Use for next greater, histogram, water.</text>
+  <rect class="bg" width="1220" height="880"/>
+  <text class="txt title" x="46" y="46">Variation 2: choose who receives the answer</text>
+  <text class="txt small" x="46" y="74">Same stack mechanics. Change the receiver and scan direction, and the problem changes.</text>
 
-  <rect class="card" x="340" y="42" width="280" height="260"/>
-  <text class="txt title" x="366" y="76">2. Peek before pushing</text>
-  <text class="txt small" x="366" y="102">After cleanup, top is previous answer</text>
-  <rect class="box" x="388" y="198" width="56" height="36"/><text class="txt num" x="410" y="222">7</text>
-  <rect class="front" x="388" y="150" width="56" height="36"/><text class="txt num" x="410" y="174">4</text>
-  <rect class="hot" x="510" y="150" width="56" height="36"/><text class="txt num" x="532" y="174">2</text>
-  <path class="arrow" d="M 502 168 L 452 168"/>
-  <text class="txt small" x="366" y="258">Use for previous greater or smaller.</text>
+  <rect class="band" x="46" y="105" width="1128" height="64"/>
+  <text class="txt label" x="72" y="131">Left to right</text>
+  <text class="mono" x="72" y="154">0 -> 1 -> 2 -> 3</text>
+  <text class="mono" x="325" y="154">stack = indexes before i</text>
+  <text class="mono" x="690" y="154">current = index i</text>
 
-  <rect class="card" x="646" y="42" width="280" height="260"/>
-  <text class="txt title" x="672" y="76">3. Read from front</text>
-  <text class="txt small" x="672" y="102">Deque front is best valid candidate</text>
-  <rect class="front" x="693" y="158" width="48" height="34"/><text class="txt num" x="710" y="181">8</text>
-  <rect class="box" x="749" y="158" width="48" height="34"/><text class="txt num" x="766" y="181">5</text>
-  <rect class="box" x="805" y="158" width="48" height="34"/><text class="txt num" x="822" y="181">3</text>
-  <path class="arrow" d="M 719 142 L 719 154"/>
-  <text class="txt small" x="682" y="132">window max</text>
-  <text class="txt small" x="672" y="258">Use for sliding window max or min.</text>
+  <rect class="panel" x="46" y="198" width="540" height="245"/>
+  <text class="txt h2" x="76" y="232">1. Resolve the stack top with current</text>
+  <text class="txt small" x="76" y="258">Current is on the right, so it becomes a next answer for old indexes.</text>
+
+  <text class="txt label" x="96" y="301">stack</text>
+  <rect class="stack" x="96" y="324" width="62" height="38"/><text class="txt num center" x="127" y="343">7</text>
+  <rect class="answered" x="172" y="324" width="62" height="38"/><text class="txt num center" x="203" y="343">2</text>
+  <text class="txt tiny center" x="203" y="384">old top</text>
+  <rect class="current" x="400" y="324" width="62" height="38"/><text class="txt num center" x="431" y="343">5</text>
+  <text class="txt tiny center" x="431" y="384">current</text>
+  <path class="arrow" d="M 392 343 L 244 343"/>
+  <text class="txt small" x="292" y="318">ans[old] = current</text>
+  <text class="txt small" x="76" y="420">Result: next greater / next smaller</text>
+
+  <rect class="panel" x="634" y="198" width="540" height="245"/>
+  <text class="txt h2" x="664" y="232">2. Resolve current with the stack top</text>
+  <text class="txt small" x="664" y="258">Current asks the left-side stack for its nearest useful boundary.</text>
+
+  <text class="txt label" x="684" y="301">stack</text>
+  <rect class="top" x="684" y="324" width="62" height="38"/><text class="txt num center" x="715" y="343">7</text>
+  <rect class="discard" x="760" y="324" width="62" height="38"/><text class="txt num center" x="791" y="343">4</text>
+  <text class="txt tiny center" x="791" y="384">discard</text>
+  <rect class="current" x="988" y="324" width="62" height="38"/><text class="txt num center" x="1019" y="343">5</text>
+  <text class="txt tiny center" x="1019" y="384">current</text>
+  <path class="badArrow" d="M 830 343 L 872 343"/>
+  <text class="txt tiny center" x="851" y="324">pop</text>
+  <path class="arrow" d="M 754 318 C 842 275, 960 275, 1000 318"/>
+  <text class="txt small" x="858" y="300">ans[current] = top</text>
+  <text class="txt small" x="664" y="420">Result: previous greater / previous smaller</text>
+
+  <rect class="band" x="46" y="485" width="1128" height="64"/>
+  <text class="txt label" x="72" y="511">Right to left</text>
+  <text class="mono" x="72" y="534">n-1 -> ... -> 2 -> 1 -> 0</text>
+  <text class="mono" x="360" y="534">stack = indexes after i</text>
+  <text class="mono" x="690" y="534">current = index i</text>
+
+  <rect class="panel" x="46" y="578" width="540" height="245"/>
+  <text class="txt h2" x="76" y="612">1. Resolve the stack top with current</text>
+  <text class="txt small" x="76" y="638">Current is on the left, so it becomes a previous answer for old right-side indexes.</text>
+
+  <text class="txt label" x="96" y="681">right-side stack</text>
+  <rect class="stack" x="96" y="704" width="62" height="38"/><text class="txt num center" x="127" y="723">1</text>
+  <rect class="answered" x="172" y="704" width="62" height="38"/><text class="txt num center" x="203" y="723">4</text>
+  <text class="txt tiny center" x="203" y="764">old top</text>
+  <rect class="current" x="400" y="704" width="62" height="38"/><text class="txt num center" x="431" y="723">7</text>
+  <text class="txt tiny center" x="431" y="764">current</text>
+  <path class="arrow" d="M 392 723 L 244 723"/>
+  <text class="txt small" x="292" y="698">ans[oldRight] = current</text>
+  <text class="txt small" x="76" y="800">Result: previous greater / previous smaller</text>
+
+  <rect class="panel" x="634" y="578" width="540" height="245"/>
+  <text class="txt h2" x="664" y="612">2. Resolve current with the stack top</text>
+  <text class="txt small" x="664" y="638">Current asks the right-side stack for its nearest useful boundary.</text>
+
+  <text class="txt label" x="684" y="681">right-side stack</text>
+  <rect class="top" x="684" y="704" width="62" height="38"/><text class="txt num center" x="715" y="723">8</text>
+  <rect class="discard" x="760" y="704" width="62" height="38"/><text class="txt num center" x="791" y="723">3</text>
+  <text class="txt tiny center" x="791" y="764">discard</text>
+  <rect class="current" x="988" y="704" width="62" height="38"/><text class="txt num center" x="1019" y="723">5</text>
+  <text class="txt tiny center" x="1019" y="764">current</text>
+  <path class="badArrow" d="M 830 723 L 872 723"/>
+  <text class="txt tiny center" x="851" y="704">pop</text>
+  <path class="arrow" d="M 754 698 C 842 655, 960 655, 1000 698"/>
+  <text class="txt small" x="858" y="680">ans[current] = top</text>
+  <text class="txt small" x="664" y="800">Result: next greater / next smaller</text>
 </svg>

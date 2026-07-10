@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="260" viewBox="0 0 660 260" role="img" aria-labelledby="t d">
+  <title id="t">The shorter wall caps the area, so only moving it can help</title>
+  <desc id="d">Two walls hold water up to the shorter wall's height. Moving the taller wall inward keeps the same cap with less width, so the only move worth making is abandoning the shorter wall.</desc>
+  <defs>
+    <marker id="wg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .water{fill:#e3edf2}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .cap{stroke:#d29a3d;stroke-width:1.6;stroke-dasharray:5 5}
+      .eg{stroke:#d29a3d;stroke-width:1.8;fill:none;marker-end:url(#wg)}
+    </style>
+  </defs>
+  <rect class="bg" width="660" height="260"/>
+  <rect class="card" x="8" y="8" width="644" height="244" rx="12"/>
+  <text class="t title" x="26" y="38">The shorter wall caps the area, so only moving it can help</text>
+
+  <rect class="water" x="116" y="120" width="396" height="76"/>
+  <rect class="cur" x="100" y="120" width="16" height="76" rx="3"/>
+  <rect class="b" x="512" y="76" width="16" height="120" rx="3"/>
+  <line class="cap" x1="100" y1="120" x2="528" y2="120"/>
+  <line x1="60" y1="196" x2="600" y2="196" stroke="#d8d2c4" stroke-width="1.4"/>
+
+  <text class="t lab c" x="314" y="158">area = width &#215; min(h[l], h[r])</text>
+  <text class="t lab" x="90" y="110" text-anchor="end">cap = h[l]</text>
+  <text class="t lab" x="536" y="90">taller wall: moving it keeps the cap, shrinks the width</text>
+
+  <path class="eg" d="M108 212 L160 212"/>
+  <text class="t lab" x="170" y="216">move the shorter wall: the only pointer step that can beat the recorded area</text>
+
+  <text class="t lab" x="26" y="242">Every pair that still uses the shorter wall has less width and no higher cap. All of them are already beaten.</text>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="260" viewBox="0 0 680 260" role="img" aria-labelledby="t d">
+  <title id="t">The frontier: scan a level, jump to the farthest it saw</title>
+  <desc id="d">nums equals 2 3 1 1 4. Level 0 is index 0, level 1 is indexes 1 and 2, level 2 is indexes 3 and 4. Arrows show reach 0 plus 2 equals 2 and 1 plus 3 equals 4. Two jumps reach the end.</desc>
+  <defs>
+    <marker id="fg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <marker id="fn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#479a74"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:17px;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .eg{stroke:#d29a3d;stroke-width:1.8;fill:none;marker-end:url(#fg)}
+      .en{stroke:#479a74;stroke-width:1.8;fill:none;marker-end:url(#fn)}
+    </style>
+  </defs>
+  <rect class="bg" width="680" height="260"/>
+  <rect class="card" x="8" y="8" width="664" height="244" rx="12"/>
+  <text class="t title" x="26" y="38">Jump Game II: scan a level, jump to the farthest it saw</text>
+
+  <path class="eg" d="M104 130 C 150 84, 220 84, 262 126"/>
+  <text class="t lab c" x="183" y="80">0 + nums[0] = 2</text>
+  <path class="en" d="M184 130 C 270 66, 356 66, 420 126"/>
+  <text class="t lab c" x="302" y="62">1 + nums[1] = 4 = farthest</text>
+
+  <rect class="cur" x="70" y="132" width="64" height="40" rx="6"/><text class="t val c" x="102" y="153">2</text>
+  <rect class="b" x="150" y="132" width="64" height="40" rx="6"/><text class="t val c" x="182" y="153">3</text>
+  <rect class="b" x="230" y="132" width="64" height="40" rx="6"/><text class="t val c" x="262" y="153">1</text>
+  <rect class="ans" x="310" y="132" width="64" height="40" rx="6"/><text class="t val c" x="342" y="153">1</text>
+  <rect class="ans" x="390" y="132" width="64" height="40" rx="6"/><text class="t val c" x="422" y="153">4</text>
+
+  <text class="t lab c" x="102" y="188">i = 0</text>
+  <text class="t lab c" x="182" y="188">1</text>
+  <text class="t lab c" x="262" y="188">2</text>
+  <text class="t lab c" x="342" y="188">3</text>
+  <text class="t lab c" x="422" y="188">4</text>
+
+  <text class="t lab c" x="102" y="212">level 0</text>
+  <text class="t lab c" x="222" y="212">level 1 (curEnd = 2)</text>
+  <text class="t lab c" x="382" y="212">level 2 (curEnd = 4)</text>
+
+  <text class="t lab" x="26" y="240">When i reaches curEnd, one jump is spent and curEnd becomes farthest. Two jumps reach the end.</text>
+</svg>

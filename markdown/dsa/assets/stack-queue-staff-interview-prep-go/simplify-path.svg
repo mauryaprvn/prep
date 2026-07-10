@@ -1,63 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="320" viewBox="0 0 960 320" role="img" aria-labelledby="title desc">
-  <title id="title">Simplify Path: stack stores the result</title>
-  <desc id="desc">Path tokens push directories; '..' pops; the stack at end is the canonical path.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="250" viewBox="0 0 680 250" role="img" aria-labelledby="t d">
+  <title id="t">Simplify Path: pop trigger is a symbolic step-back</title>
+  <desc id="d">Directories push; ".." pops one; the stack at the end IS the answer.</desc>
   <defs>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
     <style>
-      .bg{fill:#fbfaf7}
-      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
-      .seg{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:8}
-      .seg-hot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.8;rx:8}
-      .seg-pop{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8;rx:8}
-      .skip{fill:#f4f1ea;stroke:#cdc7b8;stroke-width:1.2;stroke-dasharray:5 4;rx:8}
-      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#27313b}
-      .muted{fill:#66717d}
-      .label{font-size:16px;font-weight:650}
-      .small{font-size:13px}
-      .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:16px;font-weight:680;fill:#27313b}
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.6}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .dead{fill:#f6d6d3;stroke:#c66666;stroke-width:1.4}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}
+      .code{font-family:ui-monospace,Menlo,monospace;font-size:15px;fill:#26323d}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
     </style>
   </defs>
-  <rect class="bg" width="960" height="320"/>
+  <rect class="bg" width="680" height="250"/>
+  <rect class="card" x="8" y="8" width="664" height="234" rx="12"/>
+  <text class="t title" x="26" y="36">Simplify Path: pop trigger is a symbolic step-back</text>
 
-  <text class="txt label" x="42" y="34">input "/a/./b/../c/" — split on '/' → tokens</text>
+  <text class="t lab" x="26" y="66">tokens</text>
+  <text class="code" x="26" y="90">/home / user / ../ docs</text>
 
-  <g transform="translate(42,60)">
-    <rect class="seg" x="0" y="0" width="60" height="40"/>
-    <text class="mono" x="22" y="26">a</text>
-    <rect class="skip" x="74" y="0" width="60" height="40"/>
-    <text class="mono" x="92" y="26">.</text>
-    <rect class="seg" x="148" y="0" width="60" height="40"/>
-    <text class="mono" x="170" y="26">b</text>
-    <rect class="seg-pop" x="222" y="0" width="60" height="40"/>
-    <text class="mono" x="240" y="26">..</text>
-    <rect class="seg-hot" x="296" y="0" width="60" height="40"/>
-    <text class="mono" x="318" y="26">c</text>
-  </g>
-  <text class="txt small muted" x="42" y="116">'.' is skipped; '..' pops one segment from the stack</text>
+  <text class="t lab c" x="220" y="128">before "..":</text>
+  <rect class="ans" x="160" y="140" width="120" height="34" rx="6"/><text class="t val c" x="220" y="158">user</text>
+  <rect class="b"   x="160" y="176" width="120" height="34" rx="6"/><text class="t val c" x="220" y="194">home</text>
 
-  <rect class="panel" x="42" y="138" width="200" height="160"/>
-  <text class="txt small muted" x="60" y="162">after a, ., b</text>
-  <rect class="seg" x="80" y="240" width="120" height="40"/>
-  <text class="mono" x="128" y="266">a</text>
-  <rect class="seg" x="80" y="186" width="120" height="40"/>
-  <text class="mono" x="128" y="212">b</text>
+  <rect class="cur" x="320" y="140" width="80" height="34" rx="6"/><text class="t val c" x="360" y="158">..</text>
+  <path class="dash" d="M320 158 L282 158"/>
 
-  <rect class="panel" x="262" y="138" width="200" height="160"/>
-  <text class="txt small muted" x="280" y="162">after '..' pop</text>
-  <rect class="seg" x="300" y="240" width="120" height="40"/>
-  <text class="mono" x="348" y="266">a</text>
-  <rect class="seg-pop" x="300" y="186" width="120" height="40" opacity="0.5"/>
-  <text class="mono" x="345" y="212">b ✗</text>
+  <text class="t lab c" x="490" y="128">after "..":</text>
+  <rect class="b"   x="430" y="176" width="120" height="34" rx="6"/><text class="t val c" x="490" y="194">home</text>
+  <rect class="ans" x="430" y="140" width="120" height="34" rx="6"/><text class="t val c" x="490" y="158">docs</text>
 
-  <rect class="panel" x="482" y="138" width="200" height="160"/>
-  <text class="txt small muted" x="500" y="162">after push c</text>
-  <rect class="seg" x="520" y="240" width="120" height="40"/>
-  <text class="mono" x="568" y="266">a</text>
-  <rect class="seg-hot" x="520" y="186" width="120" height="40"/>
-  <text class="mono" x="568" y="212">c</text>
-
-  <rect class="panel" x="702" y="138" width="234" height="160"/>
-  <text class="txt small muted" x="720" y="162">final → "/" + join(stack, "/")</text>
-  <text class="mono" x="720" y="220">"/a/c"</text>
-  <text class="txt small muted" x="720" y="252">stack content IS</text>
-  <text class="txt small muted" x="720" y="270">the answer</text>
+  <text class="t lab" x="26" y="224">Same engine as bracket pairing. The pop trigger is in-band: the token ".." is itself the closing event. The stack IS the answer.</text>
 </svg>

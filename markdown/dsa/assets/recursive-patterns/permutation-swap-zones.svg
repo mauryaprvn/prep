@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="330" viewBox="0 0 940 330" role="img" aria-labelledby="title desc">
+  <title id="title">Permutation by in-place swap zones</title>
+  <desc id="desc">The in-place swap method stores the current permutation in the prefix of nums. The suffix remains the pool of unused candidates for the next slot.</desc>
+  <defs>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4}
+      .locked{fill:#fff3d6;stroke:#c47b24;stroke-width:1.7}
+      .open{fill:#e8f4ff;stroke:#3b7dbd;stroke-width:1.7}
+      .try{fill:#e8faef;stroke:#2f9d58;stroke-width:1.7}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
+      .title{font-size:18px;font-weight:720}
+      .label{font-size:14px;font-weight:650}
+      .small{font-size:12px;fill:#66717d}
+      .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;fill:#27313b}
+      .num{font-size:19px;font-weight:760;text-anchor:middle}
+      .idx{font-size:11px;fill:#66717d;text-anchor:middle}
+      .cut{stroke:#c47b24;stroke-width:2;stroke-dasharray:6 5}
+      .arrow{stroke:#66717d;stroke-width:1.8;fill:none;marker-end:url(#arrow)}
+    </style>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#66717d"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="940" height="330"/>
+  <rect class="panel" x="30" y="28" width="880" height="274" rx="16"/>
+  <text class="txt title" x="58" y="62">Second approach: store the same state inside nums by swapping</text>
+  <text class="txt small" x="58" y="84">Example state after slot 0 is locked as 2. The next frame is filling slot = 1.</text>
+
+  <text class="txt label" x="76" y="138">current nums</text>
+  <g transform="translate(210,108)">
+    <rect class="locked" x="0" y="0" width="66" height="50" rx="8"/>
+    <text class="txt num" x="33" y="32">2</text>
+    <rect class="open" x="88" y="0" width="66" height="50" rx="8"/>
+    <text class="txt num" x="121" y="32">1</text>
+    <rect class="open" x="176" y="0" width="66" height="50" rx="8"/>
+    <text class="txt num" x="209" y="32">3</text>
+    <line class="cut" x1="77" y1="-14" x2="77" y2="66"/>
+    <text class="idx" x="33" y="70">locked prefix</text>
+    <text class="idx" x="165" y="70">open suffix</text>
+  </g>
+  <text class="mono" x="525" y="133">slot = 1</text>
+  <text class="mono" x="525" y="158">prefix nums[0..slot-1] is already used</text>
+
+  <path class="arrow" d="M331 170 C300 202 300 232 250 250"/>
+  <path class="arrow" d="M419 170 C470 202 470 232 535 250"/>
+
+  <g transform="translate(145,230)">
+    <rect class="locked" x="0" y="0" width="54" height="42" rx="7"/>
+    <text class="txt num" x="27" y="28">2</text>
+    <rect class="try" x="62" y="0" width="54" height="42" rx="7"/>
+    <text class="txt num" x="89" y="28">1</text>
+    <rect class="open" x="124" y="0" width="54" height="42" rx="7"/>
+    <text class="txt num" x="151" y="28">3</text>
+    <text class="idx" x="88" y="62">j=1: seat 1 in slot 1</text>
+  </g>
+
+  <g transform="translate(450,230)">
+    <rect class="locked" x="0" y="0" width="54" height="42" rx="7"/>
+    <text class="txt num" x="27" y="28">2</text>
+    <rect class="try" x="62" y="0" width="54" height="42" rx="7"/>
+    <text class="txt num" x="89" y="28">3</text>
+    <rect class="open" x="124" y="0" width="54" height="42" rx="7"/>
+    <text class="txt num" x="151" y="28">1</text>
+    <text class="idx" x="92" y="62">j=2: swap 3 into slot 1</text>
+  </g>
+
+  <text class="txt small" x="640" y="250">After each recursive call, swap back.</text>
+  <text class="txt small" x="640" y="270">The next sibling sees the same suffix.</text>
+</svg>

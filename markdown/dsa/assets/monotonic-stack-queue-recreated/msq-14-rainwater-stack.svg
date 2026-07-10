@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="286" viewBox="0 0 700 286" role="img" aria-labelledby="t d">
+  <title id="t">Variation 5 stack view at the pop of the valley floor</title>
+  <desc id="d">Snapshot of the decreasing stack the instant h[i]=3 arrives at i=2. The stack (bottom to top) holds i=0 h=4 and i=1 h=1. The arriving 3 pops the top (i=1, the valley floor), which exposes i=0 as the previous greater wall on the left and reads the current i=2 as the next greater wall on the right. Depth equals min(4, 3) minus 1 equals 2; width equals 2 minus 0 minus 1 equals 1; water equals 2 times 1 equals 2.</desc>
+  <defs>
+    <marker id="pa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a94a0"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .stkbox{fill:#f4f2ec;stroke:#c9c1a8;stroke-width:1.4}
+      .stktop{fill:#dfe5ea;stroke:#c58b82;stroke-width:2.4}
+      .stkin{fill:#e2edd9;stroke:#6f9a4e;stroke-width:2}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}
+      .title{font-size:16px;font-weight:700}
+      .lab{font-size:12.5px;fill:#6a7480}
+      .val{font-size:15px;font-weight:700}
+      .idx{font-size:12px;fill:#6a7480}
+      .rb{font-size:12px;font-weight:700;fill:#9c5a51}
+      .gb{font-size:12px;font-weight:700;fill:#2f7d5c}
+      .wb{font-size:12.5px;font-weight:700;fill:#2f6ea6}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .pop-arrow{stroke:#8a94a0;stroke-width:2;fill:none;marker-end:url(#pa)}
+      .call{stroke:#8a94a0;stroke-width:1.4;fill:none;stroke-dasharray:4 3}
+    </style>
+  </defs>
+  <rect class="bg" width="700" height="286"/>
+  <rect class="card" x="8" y="8" width="684" height="270" rx="12"/>
+  <text class="t title" x="26" y="34">Variation 5 &#183; stack at i = 2, the arriving 3 pops the floor</text>
+
+  <text class="t lab c" x="205" y="62">stack contents (bottom &#8594; top)</text>
+  <text class="t idx c" x="145" y="80">bottom</text>
+  <text class="t idx c" x="265" y="80">top (about to pop, valley floor)</text>
+
+  <rect class="stkbox" x="90" y="88" width="110" height="72" rx="6"/>
+  <text class="t val c" x="145" y="114">i = 0</text>
+  <text class="t val c" x="145" y="136">h = 4</text>
+
+  <rect class="stktop" x="210" y="88" width="110" height="72" rx="6"/>
+  <text class="t val c" x="265" y="114">i = 1</text>
+  <text class="t val c" x="265" y="136">h = 1</text>
+
+  <path class="pop-arrow" d="M334 124 L436 124"/>
+  <text class="t lab c" x="385" y="114">pops top</text>
+
+  <text class="t idx c" x="503" y="80">current i (arriving)</text>
+  <rect class="stkin" x="448" y="88" width="110" height="72" rx="6"/>
+  <text class="t val c" x="503" y="114">i = 2</text>
+  <text class="t val c" x="503" y="136">h = 3</text>
+
+  <path class="call" d="M145 168 v14"/>
+  <text class="t gb c" x="145" y="196">new top after pop</text>
+  <text class="t gb c" x="145" y="212">= previous greater (idx 0)</text>
+
+  <path class="call" d="M503 168 v14"/>
+  <text class="t gb c" x="503" y="196">current i</text>
+  <text class="t gb c" x="503" y="212">= next greater (idx 2)</text>
+
+  <text class="t wb c" x="350" y="242">depth = min(h[left], h[i]) &#8722; h[floor] = min(4, 3) &#8722; 1 = 2</text>
+  <text class="t wb c" x="350" y="262">width = i &#8722; left &#8722; 1 = 2 &#8722; 0 &#8722; 1 = 1   &#183;   water = 2 &#215; 1 = 2</text>
+</svg>

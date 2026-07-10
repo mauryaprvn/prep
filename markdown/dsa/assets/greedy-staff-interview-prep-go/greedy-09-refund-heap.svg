@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="280" viewBox="0 0 680 280" role="img" aria-labelledby="t d">
+  <title id="t">The refund: pop the longest past take when a deadline breaks</title>
+  <desc id="d">Courses A of 5, B of 9, C of 6 taken in deadline order overflow the deadline 18 at time 20. Refunding the longest course B brings the time to 11 with the count unchanged at two.</desc>
+  <defs>
+    <marker id="rg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b95d50"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .ghost{fill:#f4f2ec;stroke:#c6c0b2;stroke-width:1.2;stroke-dasharray:4 4}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:13px;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .er{stroke:#b95d50;stroke-width:1.8;fill:none;marker-end:url(#rg)}
+      .dl{stroke:#b95d50;stroke-width:1.8;stroke-dasharray:6 5}
+    </style>
+  </defs>
+  <rect class="bg" width="680" height="280"/>
+  <rect class="card" x="8" y="8" width="664" height="264" rx="12"/>
+  <text class="t title" x="26" y="38">Course Schedule III: take C, overflow, refund the longest</text>
+
+  <rect class="b" x="60" y="80" width="90" height="30" rx="6"/><text class="t val c" x="105" y="95">A: 5</text>
+  <rect class="cur" x="150" y="80" width="162" height="30" rx="6"/><text class="t val c" x="231" y="95">B: 9  (longest taken)</text>
+  <rect class="b" x="312" y="80" width="108" height="30" rx="6"/><text class="t val c" x="366" y="95">C: 6</text>
+  <line class="dl" x1="384" y1="62" x2="384" y2="126"/>
+  <text class="t lab" x="394" y="70">deadline 18</text>
+  <text class="t lab" x="430" y="95" dominant-baseline="middle">t = 20, over by 2</text>
+
+  <path class="er" d="M231 116 L231 152"/>
+  <text class="t lab" x="246" y="140">refund the longest: pop B from the max-heap of taken durations</text>
+
+  <rect class="b" x="60" y="170" width="90" height="30" rx="6"/><text class="t val c" x="105" y="185">A: 5</text>
+  <rect class="ans" x="150" y="170" width="108" height="30" rx="6"/><text class="t val c" x="204" y="185">C: 6</text>
+  <rect class="ghost" x="470" y="170" width="162" height="30" rx="6"/><text class="t val c" x="551" y="185">B refunded</text>
+  <line class="dl" x1="384" y1="156" x2="384" y2="212"/>
+  <text class="t lab" x="270" y="185" dominant-baseline="middle">t = 11 &#8804; 18 &#10003;</text>
+
+  <text class="t lab" x="26" y="238">Push one, maybe pop one: the count never drops.</text>
+  <text class="t lab" x="26" y="258">Dropping the longest frees the most time for every course still to come, so it beats dropping anything else.</text>
+</svg>

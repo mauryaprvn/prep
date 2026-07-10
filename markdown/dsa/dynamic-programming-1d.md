@@ -17,6 +17,8 @@ This note continues [`dynamic-programming.md`](dynamic-programming.md), which es
 > func abs(x int) int { if x < 0 { return -x }; return x }
 > const INF = 1 << 30
 > ```
+>
+> `INF` is a sentinel, not "the maximum integer." `1 << 30` is about one billion: large enough for common interview constraints, small enough to fit in a signed 32-bit `int`, and still leaves headroom if a value is added to it by mistake. `1 << 31` is not a safe `int` sentinel on 32-bit Go because it exceeds `math.MaxInt32`. For production code, prefer a bound-derived sentinel or `math.MaxInt / 4`.
 
 ---
 
@@ -91,11 +93,11 @@ func frogJump(h []int) int {
 
 ### Step 3 — Tabulation (translate the memo)
 
-The same theme as every note: **build the memoised version first, then translate it into a table by flipping the index.** The 1-D flip is identical to Climbing Stairs — seed the base case, then run `i` upward instead of recursing downward.
+The same theme as every note: **build the memoised version first, then translate it into a table by flipping the index.** In recursion, `f(i)` asks for smaller states. In tabulation, we answer those smaller states first: seed `dp[0] = 0`, then fill `i = 1..n-1`.
 
-![Memoize first, then flip the index from n→0 to 0→n](assets/dynamic-programming/index-inversion.svg)
+![Frog Jump tabulation fills dp from left to right](assets/dynamic-programming-1d/frog-jump-tabulation.svg)
 
-> The diagram uses Climbing Stairs (`+`), but the translation is recurrence-agnostic: here the combine is `min` and edges carry a cost, yet the checklist — copy base cases, flip the index, swap `f` for `dp` — applies verbatim.
+The key is that when the loop reaches `i`, both possible predecessors are already known: `dp[i-1]` and, when it exists, `dp[i-2]`. No reverse traversal happens in the table; only the dependency direction points backward.
 
 ```go
 func frogJump(h []int) int {
@@ -140,7 +142,7 @@ func frogJump(h []int) int {
 
 > **Problem.** Same as Frog Jump, but the frog may jump from `1` up to `k` stairs ahead. Minimize energy.
 
-**The change:** the look-back window is no longer a fixed 2 — it is **up to `k`**. The recurrence gains an inner loop.
+**The change:** the look-back set is no longer exactly `{i-1, i-2}`. It is every previous stair in the range `[i-k, i-1]` that still exists, so the recurrence gains an inner loop.
 
 ```text
 f(i) = min over j = 1..k (with i-j >= 0) of  f(i-j) + |h[i]-h[i-j]|
@@ -171,9 +173,97 @@ Time   O(n * k)   (the inner loop)
 Space  O(n)
 ```
 
-**Why you cannot collapse to two variables here.** The space-optimization rule from the hub says you may drop the array only when the transition reads a *fixed, bounded* number of previous cells. This transition reads the last `k`, so the best you can do is keep a **window of size `O(k)`** (a ring buffer). This is the exact boundary the rule was drawing — a great point to state out loud in an interview.
+**Why this does not collapse to two variables.** In the 2-step frog problem, `dp[i]` reads only `dp[i-1]` and `dp[i-2]`, so two variables preserve every value the next transition may need. With K jumps, `dp[i]` may read any value from `dp[i-k]` through `dp[i-1]`. A value that is `k-1` steps old can still become the best candidate because its height may be close to `h[i]`.
 
-> **Advanced, optional.** The `O(n·k)` can be pushed to `O(n)` with a **monotonic deque** that keeps the best `dp[i-j]` over the sliding window — the same structure used for Sliding Window Maximum. See [`monotonic-stack-queue-recreated.md`](monotonic-stack-queue-recreated.md). Mention it as a follow-up; tabulation is enough to pass.
+That is what **window of size `O(k)`** means: while computing stair `i`, the live DP values are the last `k` entries. You do not need the whole `dp[0..n-1]` table, but you do need enough memory to remember those `k` possible predecessors. A ring buffer stores exactly that live window:
+
+```go
+func frogJumpKWindow(h []int, k int) int {
+    n := len(h)
+    if n == 0 {
+        return 0
+    }
+
+    width := min(k, n) // k >= 1 by the problem statement
+    last := make([]int, width)
+    last[0] = 0 // dp[0]
+
+    for i := 1; i < n; i++ {
+        best := INF
+        for jump := 1; jump <= k && i-jump >= 0; jump++ {
+            prev := i - jump
+            best = min(best, last[prev%width]+abs(h[i]-h[prev]))
+        }
+        last[i%width] = best // overwrite the value that just aged out
+    }
+    return last[(n-1)%width]
+}
+```
+
+```text
+Time   O(n * k)
+Space  O(k)      (DP memory only; the input heights are already given)
+```
+
+If `k` is a small constant, this is effectively `O(1)` space. If `k` is part of the input, say `O(k)` in an interview. That is the exact space boundary for the straightforward recurrence.
+
+### Can a monotonic deque make Frog Jump K `O(n)`?
+
+Not for this exact recurrence. A deque can maintain the best previous `dp[p]` in a sliding window only when the candidate score is independent of the current `i`. Frog Jump K asks for:
+
+```text
+dp[p] + |h[i] - h[p]|, where p is in [i-k, i-1]
+```
+
+The best `p` changes with `h[i]`, not just with `dp[p]`. A stair with a larger `dp[p]` may win later because its height is closer to the current height. So a monotonic deque over `dp[p]` alone is not valid.
+
+A deque does work for the related **window-min DP** family:
+
+```text
+dp[i] = cost[i] + min dp[p], where p is in [i-k, i-1]
+```
+
+Now every previous index has a stable score, `dp[p]`, so the deque can keep candidate indices in increasing `dp` order and expire indices that leave the window.
+
+```go
+func minCostWindowFee(cost []int, k int) int {
+    n := len(cost)
+    if n == 0 {
+        return 0
+    }
+
+    dp := make([]int, n)
+    dq := []int{0} // indices with increasing dp[index]
+
+    for i := 1; i < n; i++ {
+        for len(dq) > 0 && dq[0] < i-k {
+            dq = dq[1:] // expired from the left side of the window
+        }
+
+        dp[i] = cost[i] + dp[dq[0]]
+
+        for len(dq) > 0 && dp[dq[len(dq)-1]] >= dp[i] {
+            dq = dq[:len(dq)-1] // worse than i for all future windows
+        }
+        dq = append(dq, i)
+    }
+    return dp[n-1]
+}
+```
+
+```text
+Time   O(n)      each index enters and leaves the deque once
+Space  O(n)      or O(k) if you store only deque entries and needed dp values
+```
+
+For the original absolute-height Frog Jump K, a faster exact solution needs a different data structure. Split the absolute value:
+
+```text
+if h[p] <= h[i]: dp[p] + |h[i]-h[p]| =  h[i] + (dp[p] - h[p])
+if h[p] >= h[i]: dp[p] + |h[i]-h[p]| = -h[i] + (dp[p] + h[p])
+```
+
+So the advanced version needs range-min queries by height over the last `k` indices, with deletions as the window slides. Coordinate-compressed segment trees or Fenwick trees with per-height multisets can reduce the time to about `O(n log n)`, but that is a different problem family than simple monotonic deque DP.
 
 ---
 
@@ -295,18 +385,38 @@ All four pipeline stages are **inherited** from the linear solver — we did not
 
 ---
 
+## 1-D DP tweaks that create problem families
+
+Once the base pipeline is automatic, most new 1-D DP problems come from changing one rule:
+
+| Tweak | What changes in the recurrence | Problem family it creates |
+| --- | --- | --- |
+| Counting to optimization | `+` over ways becomes `min`/`max` over choices | Climbing Stairs to Frog Jump, min-cost paths |
+| Fixed look-back to K-window | read `i-1,i-2` becomes read `[i-k, i-1]` | Frog Jump K, Jump Game VI-style window DP |
+| Pure window aggregate | candidate is just `dp[p]` or `dp[p] + fixedCost[i]` | monotonic deque optimization |
+| Current-value-dependent candidate | candidate depends on both `p` and `i`, such as absolute height difference | segment tree / Fenwick / ordered-set DP |
+| Take/skip gains state | choice is not only take or skip; it also changes mode | stock DP, cooldown, transaction limit, subsequence DP |
+| Line becomes circle | first and last conflict | House Robber II, circular reductions |
+| Sum over previous range | recurrence sums many previous states | prefix-sum optimized DP, counting variants |
+| Need the last property | state must remember parity, sign, holding/not holding, or last move | finite-state 1-D DP |
+
+The interview move is to name the tweak out loud. For example: "This is not just K-window DP; the transition also depends on `h[i]`, so a plain monotonic deque is not enough."
+
+---
+
 ## Recall card — 1-D DP
 
 ```text
 ALL of these reuse the hub pipeline; only the recurrence moves.
 
 Frog Jump        f(i) = min( f(i-1)+|Δ|, f(i-2)+|Δ| ), f(0)=0     sum -> min
-Frog Jump K      f(i) = min_{j=1..k} f(i-j)+|Δ|                    window = k -> O(k) space only
+Frog Jump K      f(i) = min_{j=1..k} f(i-j)+|Δ|                    window = k -> O(k) DP memory
 House Robber     f(i) = max( a[i]+f(i-2), f(i-1) )                 take / skip (+x vs carry)
 House Robber II  max( robLinear(drop last), robLinear(drop first)) circle -> 2 linear runs
 
 CHOOSE THE COMBINE: count -> sum | optimize -> min/max
 SPACE-OPT LIMIT:    fixed look-back -> O(1); window k -> O(k)
+DEQUE LIMIT:        pure window min/max -> deque; |h[i]-h[p]| needs more than deque
 TAKE/SKIP one-liner: cur = max(prev1, prev2 + x)
 ```
 

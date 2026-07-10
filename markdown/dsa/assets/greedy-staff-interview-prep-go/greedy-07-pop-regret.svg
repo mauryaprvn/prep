@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="250" viewBox="0 0 640 250" role="img" aria-labelledby="t d">
+  <title id="t">A pop is a retracted commitment</title>
+  <desc id="d">Building the smallest number from 1432219 with k equals 3. The stack holds 1 then 4. The digit 3 arrives and pops the 4, spending one removal, because a smaller digit in an earlier position always wins.</desc>
+  <defs>
+    <marker id="pg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .bad{fill:#f6e0dd;stroke:#b95d50;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:17px;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#pg)}
+      .mono{font-family:ui-monospace,SFMono-Regular,monospace}
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="250"/>
+  <rect class="card" x="8" y="8" width="624" height="234" rx="12"/>
+  <text class="t title" x="26" y="38">num = 1432219, k = 3: the arriving 3 proves the 4 wrong</text>
+
+  <text class="t lab" x="64" y="76">answer so far (stack)</text>
+  <rect class="bad" x="60" y="90" width="82" height="40" rx="6"/><text class="t val c" x="101" y="111">4</text>
+  <text class="t lab" x="152" y="111" dominant-baseline="middle">popped: one removal spent, k = 3 &#8594; 2</text>
+  <rect class="b" x="60" y="134" width="82" height="40" rx="6"/><text class="t val c" x="101" y="155">1</text>
+  <text class="t lab" x="152" y="155" dominant-baseline="middle">1 &lt; 3, stays</text>
+
+  <rect class="cur" x="430" y="112" width="82" height="40" rx="6"/><text class="t val c" x="471" y="133">3</text>
+  <text class="t lab c" x="471" y="98">next digit arrives</text>
+  <path class="dash" d="M428 124 C 340 108, 240 104, 146 108"/>
+
+  <text class="t lab" x="26" y="200">Equal-length numbers compare from the left, so 13… beats 14… no matter what follows.</text>
+  <text class="t lab" x="26" y="222">The pop retracts a commitment the moment the input disproves it. The budget k keeps the regret bounded.</text>
+</svg>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="256" viewBox="0 0 700 256" role="img" aria-labelledby="t d">
+  <title id="t">Variation 5: the mirror, trapping rain water</title>
+  <desc id="d">Elevation 4,1,3 with indices 0,1,2. A taller bar 3 pops the valley floor 1, exposing the previous greater wall 4 on the left and the next greater wall 3 (current) on the right. Water fills to the shorter wall, min(4,3) minus 1 equals 2 units.</desc>
+  <defs>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .wall{fill:#e2edd9;stroke:#6f9a4e;stroke-width:1.9}
+      .floor{fill:#dfe5ea;stroke:#c58b82;stroke-width:2.2}
+      .water{fill:#5aa0d6;opacity:.34}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:15px;font-weight:700}
+      .wb{font-size:12.5px;font-weight:700;fill:#2f6ea6}.gb{font-size:11.5px;font-weight:700;fill:#4f7d33}.rb{font-size:11.5px;font-weight:700;fill:#9c5a51}
+      .tag{font-size:11.5px;fill:#6a7480}
+      .c{text-anchor:middle;dominant-baseline:middle}
+    </style>
+  </defs>
+  <rect class="bg" width="700" height="256"/>
+  <rect class="card" x="8" y="8" width="684" height="240" rx="12"/>
+  <text class="t title" x="26" y="34">Variation 5: the mirror, trapping rain water</text>
+
+  <rect class="wall"  x="220" y="58"  width="90" height="120" rx="3"/><text class="t val c" x="265" y="118">4</text>
+  <rect class="floor" x="310" y="148" width="90" height="30"  rx="3"/><text class="t val c" x="355" y="163">1</text>
+  <rect class="wall"  x="400" y="88"  width="90" height="90"  rx="3"/><text class="t val c" x="445" y="133">3</text>
+
+  <rect class="water" x="310" y="88" width="90" height="60" rx="2"/>
+  <text class="t wb c" x="355" y="116">2 units</text>
+
+  <text class="t wb c" x="588" y="112">water = min(4, 3) &#8722; 1 = 2</text>
+
+  <text class="t tag c" x="265" y="196">index 0</text>
+  <text class="t tag c" x="355" y="196">index 1</text>
+  <text class="t tag c" x="445" y="196">index 2 = i</text>
+
+  <text class="t gb c" x="265" y="214">previous greater</text>
+  <text class="t rb c" x="355" y="214">valley floor (popped)</text>
+  <text class="t gb c" x="445" y="214">next greater = current</text>
+
+  <text class="t lab" x="26" y="238">Decreasing stack, the mirror of histogram: a taller bar pops the floor and exposes both taller walls.</text>
+</svg>

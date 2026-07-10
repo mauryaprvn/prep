@@ -29,6 +29,8 @@ How you *combine* the two branches is the only thing that varies across the whol
 
 > **Problem.** Given `nums` (non-negative) and a `target`, is there a subset that sums exactly to `target`? (Striver DP-14; the boolean foundation of the family.)
 
+**Empty array boundary.** The recurrence below assumes row/item `0` exists. If `len(nums) == 0`, the answer is simply `target == 0`: the empty subset can make sum `0`, and cannot make any positive target.
+
 1. **State.** `f(i, t)` = can we form sum `t` using items `0..i`?
 2. **Choices.** Skip `i` → `f(i-1, t)`. Take `i` (if `nums[i] ≤ t`) → `f(i-1, t-nums[i])`.
 3. **Combine.** Boolean **OR** (either branch succeeding is enough).
@@ -36,13 +38,18 @@ How you *combine* the two branches is the only thing that varies across the whol
 ```text
 f(i, t) = f(i-1, t)  OR  f(i-1, t - nums[i])
 f(i, 0) = true                  (empty subset reaches 0)
-f(0, t) = (nums[0] == t)
+f(0, t) = (nums[0] == t) for t > 0
 ```
 
 ### Step 1 — Recursion
 
 ```go
 func subsetSum(nums []int, target int) bool {
+    n := len(nums)
+    if n == 0 {
+        return target == 0
+    }
+
     var f func(i, t int) bool
     f = func(i, t int) bool {
         if t == 0 {
@@ -60,7 +67,7 @@ func subsetSum(nums []int, target int) bool {
         }
         return false
     }
-    return f(len(nums)-1, target)
+    return f(n-1, target)
 }
 ```
 
@@ -73,6 +80,10 @@ Cache on the pair `(i, t)`. (Booleans need a three-way cell — unknown / false 
 ```go
 func subsetSum(nums []int, target int) bool {
     n := len(nums)
+    if n == 0 {
+        return target == 0
+    }
+
     dp := make([][]int8, n)
     for i := range dp {
         dp[i] = make([]int8, target+1)
@@ -117,6 +128,10 @@ The table is **items × capacity**. Each cell reads the row above twice — the 
 ```go
 func subsetSum(nums []int, target int) bool {
     n := len(nums)
+    if n == 0 {
+        return target == 0
+    }
+
     dp := make([][]bool, n)
     for i := range dp {
         dp[i] = make([]bool, target+1)
@@ -145,6 +160,10 @@ A row only needs the **previous row**, so keep two rows (`prev`, `cur`) — `O(t
 
 ```go
 func subsetSum(nums []int, target int) bool {
+    if len(nums) == 0 {
+        return target == 0
+    }
+
     prev := make([]bool, target+1)
     prev[0] = true
     if nums[0] <= target {

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="270" viewBox="0 0 680 270" role="img" aria-labelledby="t d">
+  <title id="t">The swap: the smallest sufficient cookie can never hurt</title>
+  <desc id="d">Left: an assignment spends cookie 5 on the child with greed 2, stranding cookie 3, so only one child is content. Right: after the swap cookie 3 serves greed 2 and cookie 5 serves greed 4, so two children are content.</desc>
+  <defs>
+    <marker id="cg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <marker id="cn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#479a74"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .ghost{fill:#f4f2ec;stroke:#c6c0b2;stroke-width:1.2;stroke-dasharray:4 4}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:15px;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .eg{stroke:#d29a3d;stroke-width:1.8;fill:none;marker-end:url(#cg)}
+      .en{stroke:#479a74;stroke-width:1.8;fill:none;marker-end:url(#cn)}
+    </style>
+  </defs>
+  <rect class="bg" width="680" height="270"/>
+  <rect class="card" x="8" y="8" width="664" height="254" rx="12"/>
+  <text class="t title" x="26" y="38">The swap: the smallest sufficient cookie can never hurt</text>
+
+  <text class="t lab" x="60" y="70">spend the 5 on the easy child</text>
+  <rect class="b" x="60" y="84" width="76" height="32" rx="6"/><text class="t val c" x="98" y="100">s = 3</text>
+  <rect class="cur" x="170" y="84" width="76" height="32" rx="6"/><text class="t val c" x="208" y="100">s = 5</text>
+  <rect class="b" x="60" y="176" width="76" height="32" rx="6"/><text class="t val c" x="98" y="192">g = 2</text>
+  <rect class="ghost" x="170" y="176" width="76" height="32" rx="6"/><text class="t val c" x="208" y="192">g = 4</text>
+  <path class="eg" d="M196 120 L112 172"/>
+  <text class="t lab" x="60" y="136">3 strands</text>
+  <text class="t lab" x="252" y="192" dominant-baseline="middle">hungry</text>
+  <text class="t lab" x="60" y="234">content: 1</text>
+
+  <line x1="340" y1="56" x2="340" y2="240" stroke="#e6e1d5" stroke-width="1.2"/>
+
+  <text class="t lab" x="392" y="70">swap: smallest sufficient serves</text>
+  <rect class="ans" x="392" y="84" width="76" height="32" rx="6"/><text class="t val c" x="430" y="100">s = 3</text>
+  <rect class="ans" x="502" y="84" width="76" height="32" rx="6"/><text class="t val c" x="540" y="100">s = 5</text>
+  <rect class="b" x="392" y="176" width="76" height="32" rx="6"/><text class="t val c" x="430" y="192">g = 2</text>
+  <rect class="b" x="502" y="176" width="76" height="32" rx="6"/><text class="t val c" x="540" y="192">g = 4</text>
+  <path class="en" d="M430 120 L430 172"/>
+  <path class="en" d="M540 120 L540 172"/>
+  <text class="t lab" x="392" y="234">content: 2</text>
+
+  <text class="t lab" x="26" y="252">Whatever the big cookie was doing, it can still do after the trade. The count never drops.</text>
+</svg>

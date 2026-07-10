@@ -1,57 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="320" viewBox="0 0 960 320" role="img" aria-labelledby="title desc">
-  <title id="title">Time-window queue eviction</title>
-  <desc id="desc">Front of the queue is evicted when its timestamp falls outside the rolling window.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="260" viewBox="0 0 680 260" role="img" aria-labelledby="t d">
+  <title id="t">Time window: drop the front while its timestamp is older than now − W</title>
+  <desc id="d">Timestamps 1, 100, 3001, 3002 with window 3000 and now=3002. Front 1 is stale (1 &lt; 2), so it evicts. 100 survives.</desc>
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
-    </marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c66666"/></marker>
     <style>
-      .bg{fill:#fbfaf7}
-      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
-      .slot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.4;rx:8}
-      .slot-evict{fill:#fff1dc;stroke:#c47b24;stroke-width:1.6;rx:8}
-      .window{fill:#dff0e2;opacity:0.45;stroke:#3b9d56;stroke-width:1.4;stroke-dasharray:6 4}
-      .axis{stroke:#9da7b3;stroke-width:1}
-      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#27313b}
-      .muted{fill:#66717d}
-      .label{font-size:16px;font-weight:650}
-      .small{font-size:13px}
-      .num{font-size:14px;font-weight:680}
-      .arrow{stroke:#3b5b7d;stroke-width:2;fill:none;marker-end:url(#arr)}
-      .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;fill:#27313b}
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.6}
+      .dead{fill:#f6d6d3;stroke:#c66666;stroke-width:1.6}
+      .cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#c66666;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
     </style>
   </defs>
-  <rect class="bg" width="960" height="320"/>
+  <rect class="bg" width="680" height="260"/>
+  <rect class="card" x="8" y="8" width="664" height="244" rx="12"/>
+  <text class="t title" x="26" y="36">Time window: drop the front while its timestamp is older than now − W</text>
 
-  <text class="txt label" x="42" y="34">Recent Counter: window = 3000 ms; current Ping(t=3500) → cutoff = 500</text>
+  <text class="t lab" x="26" y="70">now = 3002, window W = 3000, cutoff = 2</text>
 
-  <rect class="panel" x="42" y="56" width="876" height="240"/>
+  <text class="t lab" x="80" y="98">front</text>
+  <rect class="dead" x="60" y="112" width="90" height="42" rx="6"/><text class="t val c" x="105" y="134">t=1</text>
+  <rect class="ans"  x="160" y="112" width="90" height="42" rx="6"/><text class="t val c" x="205" y="134">t=100</text>
+  <rect class="ans"  x="260" y="112" width="90" height="42" rx="6"/><text class="t val c" x="305" y="134">t=3001</text>
+  <rect class="cur"  x="360" y="112" width="90" height="42" rx="6"/><text class="t val c" x="405" y="134">t=3002</text>
 
-  <line class="axis" x1="80" y1="200" x2="880" y2="200"/>
-  <text class="mono" x="78" y="226">0</text>
-  <text class="mono" x="218" y="226">200</text>
-  <text class="mono" x="338" y="226">400</text>
-  <text class="mono" x="498" y="226">800</text>
-  <text class="mono" x="788" y="226">3450</text>
-  <text class="mono" x="836" y="226">t=3500</text>
+  <path class="dash" d="M105 156 L105 200"/>
+  <text class="t lab c" x="105" y="212">evict, 1 &lt; 2</text>
 
-  <rect class="window" x="500" y="100" width="380" height="100"/>
-  <text class="txt small muted" x="510" y="116">window [t-3000, t] = [500, 3500]</text>
-
-  <rect class="slot-evict" x="200" y="124" width="60" height="56"/>
-  <text class="num" x="222" y="158">200</text>
-  <rect class="slot-evict" x="320" y="124" width="60" height="56"/>
-  <text class="num" x="342" y="158">400</text>
-  <rect class="slot" x="480" y="124" width="60" height="56"/>
-  <text class="num" x="502" y="158">800</text>
-  <rect class="slot" x="770" y="124" width="60" height="56"/>
-  <text class="num" x="788" y="158">3450</text>
-
-  <text class="txt small muted" x="200" y="118">200 &lt; cutoff → evict</text>
-  <text class="txt small muted" x="320" y="118">400 &lt; cutoff → evict</text>
-  <text class="txt small muted" x="480" y="118">in window</text>
-  <text class="txt small muted" x="770" y="118">in window</text>
-
-  <text class="txt small muted" x="80" y="266">Amortized O(1) per Ping: each timestamp is enqueued once and dequeued once.</text>
-  <text class="txt small muted" x="80" y="286">If QPS is huge, swap to a 300-second bucketed array (LC 362 design upgrade).</text>
+  <text class="t lab" x="26" y="230">Every timestamp is enqueued once and dequeued once; the amortized cost of an eviction is O(1) per operation.</text>
 </svg>

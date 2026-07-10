@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="260" viewBox="0 0 680 260" role="img" aria-labelledby="t d">
+  <title id="t">Fuse the two smallest, and pay the sum each time</title>
+  <desc id="d">Sticks 2, 3, 4. Merge 2 and 3 into 5 for cost 5, then 5 and 4 into 9 for cost 9. Total cost 14.</desc>
+  <defs>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}
+      .cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}
+      .edge{stroke:#c6c0b2;stroke-width:1.6}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}
+      .lab{font-size:12.5px;fill:#6a7480}.val{font-size:16px;font-weight:700}.tal{font-size:13.5px}
+      .c{text-anchor:middle;dominant-baseline:middle}
+    </style>
+  </defs>
+  <rect class="bg" width="680" height="260"/>
+  <rect class="card" x="8" y="8" width="664" height="244" rx="12"/>
+  <text class="t title" x="26" y="38">Fuse the two smallest; pay the sum each time</text>
+
+  <path class="edge" d="M330 58 L190 96 M330 58 L470 176"/>
+  <path class="edge" d="M190 128 L130 176 M190 128 L250 176"/>
+
+  <rect class="ans" x="306" y="26" width="48" height="34" rx="6"/><text class="t val c" x="330" y="44">9</text>
+  <rect class="cur" x="166" y="96" width="48" height="34" rx="6"/><text class="t val c" x="190" y="114">5</text>
+
+  <rect class="b" x="106" y="176" width="48" height="34" rx="6"/><text class="t val c" x="130" y="194">2</text>
+  <rect class="b" x="226" y="176" width="48" height="34" rx="6"/><text class="t val c" x="250" y="194">3</text>
+  <rect class="b" x="446" y="176" width="48" height="34" rx="6"/><text class="t val c" x="470" y="194">4</text>
+
+  <line x1="540" y1="70" x2="540" y2="196" stroke="#e6e1d5" stroke-width="1.2"/>
+  <text class="t tal" x="560" y="96">2 + 3 &#8594; 5</text>
+  <text class="t tal" x="560" y="124">5 + 4 &#8594; 9</text>
+  <line x1="560" y1="138" x2="648" y2="138" stroke="#c6c0b2" stroke-width="1.2"/>
+  <text class="t tal" x="560" y="160" font-weight="700" fill="#2f7d5c">total 14</text>
+
+  <text class="t lab" x="26" y="238">A short stick merged early is charged again at every merge above it, so spend the smallest pieces on the deepest merges.</text>
+</svg>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="236" viewBox="0 0 700 236" role="img" aria-labelledby="t d">
+  <title id="t">A monotonic queue has two exits</title>
+  <desc id="d">A deque holds candidates decreasing front to back. The front exit removes the answer when it has gone out; the back exit removes dominated candidates, exactly like a monotonic stack.</desc>
+  <defs>
+    <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#479a74"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#a9635a"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .box{fill:#fff;stroke:#c9d2db;stroke-width:1.5}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.own{fill:#d9ece0;stroke:#479a74;stroke-width:1.9}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:16px;font-weight:700}.tag{font-size:11.5px;fill:#6a7480}
+      .gb{font-size:12.5px;font-weight:700;fill:#2f7d5c}.rb{font-size:12.5px;font-weight:700;fill:#9c5a51}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .agl{stroke:#479a74;stroke-width:2.2;fill:none;marker-end:url(#ag)}
+      .arl{stroke:#a9635a;stroke-width:2.2;fill:none;marker-end:url(#ar)}
+    </style>
+  </defs>
+  <rect class="bg" width="700" height="236"/>
+  <rect class="card" x="8" y="8" width="684" height="220" rx="12"/>
+  <text class="t title" x="26" y="34">Monotonic queue: two independent exits</text>
+
+  <rect class="box" x="250" y="92" width="212" height="56" rx="10"/>
+  <rect class="own" x="262" y="100" width="58" height="40" rx="6"/><text class="t val c" x="291" y="121">9</text>
+  <rect class="b"   x="326" y="100" width="58" height="40" rx="6"/><text class="t val c" x="355" y="121">6</text>
+  <rect class="b"   x="390" y="100" width="58" height="40" rx="6"/><text class="t val c" x="419" y="121">4</text>
+
+  <text class="t tag c" x="291" y="162">front = answer</text>
+  <text class="t tag c" x="419" y="162">back = new values in</text>
+
+  <path class="agl" d="M244 120 H150"/>
+  <text class="t gb c" x="150" y="98">front pop</text>
+  <text class="t lab c" x="150" y="140">has it gone out?</text>
+
+  <path class="arl" d="M468 120 H562"/>
+  <text class="t rb c" x="560" y="98">back pop</text>
+  <text class="t lab c" x="560" y="140">dominated tail</text>
+
+  <text class="t lab" x="26" y="196">The back exit is the monotonic stack you already know: a new value drops the dominated tail. The front</text>
+  <text class="t lab" x="26" y="214">exit is the new rule: drop the answer once it is no longer allowed. What counts as "gone out" is the knob.</text>
+</svg>

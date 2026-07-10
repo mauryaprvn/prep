@@ -1,279 +1,60 @@
-# B+Tree: DSA Interview Prep In Go
+# B+Tree: DSA first, database index second
 
-Audience: senior and staff interviews
-Language: Go 1.22+
-Goal: see the B+Tree data structure first, then implement search, range scan, insertion, and splits without hand-waving.
+Audience: senior and staff interviews  
+Language: Go 1.22+  
+Goal: learn the B+Tree as an ordered-map data structure first, then map the same structure to database indexes.
 
-This note exists because saying "a B+Tree is `O(log_B N)`" is not enough. If you do not know what a node holds, what a separator key means, or why a leaf key like `42` is not a page number, the complexity claim is just a slogan.
+This note has two halves.
 
-The core mental shift is visual:
+Part 1 is the DSA version: small node capacity, Go pointers, unique integer keys, and LeetCode-style operations.
 
-```text
-BST node:     one key, two child pointers
-B+Tree node: many sorted keys, many child pointers or many leaf entries
-```
+Part 2 is the database version: page ids, buffer pools, row locators, clustered vs secondary indexes, write-ahead logging, latching, MVCC, and production range scans.
 
-That one shift changes the base of the logarithm.
+The important discipline is to not mix these too early. If the DSA model is unclear, database page details become noise. If the database model is ignored, the usual `O(log n)` answer misses why B+Trees matter in storage engines.
 
 ---
 
-## Journey Map
+## Part 1: DSA beats
 
-The beats in this note stack in this order:
+### DSA beat 1 - ordered-map shape
 
-| Beat | Question it closes |
-| --- | --- |
-| Data structure invariant | What does the whole structure look like before any algorithm starts? |
-| Page-shaped node | What does one B+Tree node physically hold? |
-| Internal vs leaf | Which nodes route, and which nodes store answers? |
-| Separator keys | What does a key in an internal node actually mean? |
-| Branching factor | Why is BST `log_2`, but B+Tree is `log fanout`? |
-| Search | How does one lookup move through pages? |
-| Range scan | Why are B+Trees good at ordered scans? |
-| Insert and split | What changes when a page overflows? |
-| Root split | Why does height grow only at the root? |
-| Interview variations | What problems naturally fall out of the invariant? |
+Use this problem framing:
 
-The unspoken truth: most B+Tree explanations fail because they hide the object until the algorithm is already moving. If the reader has not seen root page, internal pages, leaf pages, separator boundaries, and the leaf chain early, every later split feels like ceremony.
+> Implement an ordered map that supports `Search(key)`, `Insert(key, value)`, and `Range(low, high)`.
+
+A B+Tree is a wide balanced tree for this ordered-map problem.
+
+```text
+internal nodes: sorted separator keys + child pointers
+leaf nodes:     sorted key/value entries + next leaf pointer
+```
+
+![DSA B+Tree shape with internal separators, leaf entries, and linked leaves](assets/b-plus-tree/dsa-01-node-shape.svg)
+
+The "plus" in B+Tree means the returned entries live in the leaf layer. Internal keys route the search; they are not the map entries returned by `Search`.
+
+For a map, a leaf contains key/value entries:
+
+```text
+[ 3 -> "a" | 7 -> "b" | 12 -> "c" ] -> next leaf
+```
+
+For a sorted set, the value can be omitted:
+
+```text
+[ 3 | 7 | 12 ] -> next leaf
+```
+
+For this DSA half, assume unique integer keys. Duplicate insert replaces the old value.
 
 ---
 
-## 1. The Data Structure First
+### DSA beat 2 - node struct and local invariants
 
-A B+Tree is a **wide, height-balanced search tree** where:
-
-```text
-internal pages route by separator keys
-leaf pages store all records
-all leaves sit at the same depth
-leaves are linked left to right
-```
-
-![B+Tree invariant: internal pages route, leaf pages store records, leaves are linked](assets/b-plus-tree/01-bplus-invariant.svg)
-
-Read the picture before reading the code:
-
-```text
-root/internal key 20 is a boundary, not a stored record
-leaf entry 20 -> value is the stored record
-next leaf pointer makes range scans sequential
-```
-
-The smallest complete mental model is:
-
-```text
-route down through internal pages
-answer in the leaf layer
-scan sideways through linked leaves
-repair upward only when a page overflows
-```
-
-Takeaway: do not start with `O(log_F N)`. Start with the page graph. The complexity falls out after the shape is obvious.
-
----
-
-## 2. A B+Tree Node Is Usually One Page
-
-In storage-engine language, a B+Tree node is usually one disk or memory page. Common page sizes are 4 KB, 8 KB, or 16 KB. The exact size is engine-specific, but the idea is stable:
-
-```text
-one node ~= one page-sized block of bytes
-```
-
-![A B+Tree node is a page-shaped object with sorted slots](assets/b-plus-tree/02-page-node-shape.svg)
-
-A toy DSA node might fit only 3 keys:
-
-```text
-maxKeys = 3
-```
-
-A real index page might fit hundreds of separators because each separator is small:
-
-```text
-16 KB page
-- page header
-- sorted keys
-- child page ids or row pointers
-- small metadata
-```
-
-If a routing entry costs about 16 to 32 bytes after overhead, a 16 KB page can route to hundreds of children. That large fanout is the whole point.
-
-For interviews, keep two models separate:
-
-| Model | Node size | Why use it |
-| --- | --- | --- |
-| DSA toy B+Tree | 3 or 4 keys per node | easy to draw and split by hand |
-| Storage-engine B+Tree | page-sized node | explains low height and page I/O |
-
-Takeaway: when this note says "node," read it as "a page-shaped object containing many sorted entries." The DSA diagrams use small pages so the same rules are visible.
-
----
-
-## 3. Internal Nodes Route, Leaves Store Answers
-
-A B+Tree has two kinds of nodes.
-
-Internal nodes hold separator keys and child pointers:
-
-```text
-internal page
-
-keys:      [10 | 20 | 30]
-children:   C0   C1   C2   C3
-```
-
-Leaf nodes hold the actual searchable entries:
-
-```text
-leaf page
-
-[ 10 -> valueA | 12 -> valueB | 17 -> valueC ] -> next leaf
-```
-
-In a database index, the leaf value is often not the full row. It may be a tuple id, row id, or primary key.
-
-```text
-[ 42 -> TID(page=1842, slot=17) ]
-```
-
-The number `42` is the indexed key. For example, it may be `user_id = 42`. It is not the leaf page number. It is not the child pointer. The value beside it tells the engine where to find the row or the stored payload.
-
-In a key-value store, the same leaf entry may look like:
-
-```text
-[ 42 -> "alice" ]
-```
-
-The invariant:
-
-```text
-internal nodes route searches
-leaf nodes contain all key/value or key/TID entries
-all leaves are at the same depth
-leaves are linked left to right for range scans
-```
-
-Takeaway: if you are searching for key `42`, internal keys guide you to the right leaf. The answer lives in the leaf entry `42 -> ...`.
-
----
-
-## 4. Separator Keys Are Road Signs, Not Records
-
-This note uses one common separator convention:
-
-```text
-internal key K means:
-the child to the right starts at key K
-```
-
-![Separator keys divide child ranges and choose one child](assets/b-plus-tree/03-separator-routing.svg)
-
-So this internal page:
-
-```text
-keys:      [10 | 20 | 30]
-children:   C0   C1   C2   C3
-```
-
-means:
-
-```text
-C0: keys < 10
-C1: 10 <= keys < 20
-C2: 20 <= keys < 30
-C3: 30 <= keys
-```
-
-To choose a child, find the first separator greater than the search key. The child index is that separator's index. If no separator is greater, go to the last child.
-
-For key `21`:
-
-```text
-21 >= 10, move right
-21 >= 20, move right
-21 < 30, stop
-
-choose child C2
-```
-
-In Go:
+Use a tiny capacity while learning. The rules are the same as a larger B+Tree, but splits are easier to see.
 
 ```go
-func childIndex(seps []int, key int) int {
-	i := 0
-	for i < len(seps) && key >= seps[i] {
-		i++
-	}
-	return i
-}
-```
-
-This is a linear scan only because the toy node is tiny. In a real implementation, the separator array is sorted, so you can binary search within the page:
-
-```go
-import "sort"
-
-func childIndexBinary(seps []int, key int) int {
-	return sort.Search(len(seps), func(i int) bool {
-		return key < seps[i]
-	})
-}
-```
-
-Takeaway: an internal key is a boundary between child ranges. It tells you which child page can still contain the key. It is not itself the stored record.
-
----
-
-## 5. From `log_2` To `log fanout`
-
-A balanced BST has height `O(log_2 N)` because each node has at most two children.
-
-```text
-        40
-      /    \
-    20      70
-   /  \    /  \
- 10   30  60   90
-```
-
-Each comparison chooses one of two directions. If the tree is balanced, every level cuts the remaining search space by roughly half.
-
-A B+Tree node does not hold one key. It holds many sorted keys, so it can choose among many child pages in one step.
-
-Toy internal node:
-
-```text
-keys:      [10 | 20 | 30]
-children:   C0   C1   C2   C3
-
-C0: keys < 10
-C1: 10 <= keys < 20
-C2: 20 <= keys < 30
-C3: 30 <= keys
-```
-
-This node has 4 child pointers, so one page read chooses one of 4 directions. A real database page might have hundreds of child pointers, so one page read can choose one of hundreds of directions.
-
-Use `F` for fanout:
-
-```text
-BST height:     O(log_2 N)
-B+Tree height:  O(log_F N)
-```
-
-If `F = 256`, then one level chooses among 256 ranges, not 2. That is why a B+Tree can index millions or billions of keys with height 3 or 4.
-
-Takeaway: the logarithm base is not magic. It is the number of children a node can route to. BST fanout is 2. B+Tree fanout is the number of child pointers that fit inside one page.
-
----
-## 6. The Minimal Go Shape
-
-Here is a compact DSA shape that keeps the two node types explicit.
-
-```go
-const maxKeys = 3 // toy page capacity, not a real database page size
+const maxKeys = 3 // small interview capacity, not a database page size
 
 type entry struct {
 	key   int
@@ -297,69 +78,115 @@ type BPlusTree struct {
 }
 ```
 
-For an internal node:
+The local invariants:
 
 ```text
-len(children) == len(keys) + 1
+internal node:
+  keys are sorted
+  len(children) == len(keys) + 1
+
+leaf node:
+  entries are sorted by entry.key
+  next points to the next leaf in sorted order
+
+whole tree:
+  all leaves are at the same depth
 ```
 
-For a leaf node:
-
-```text
-entries are sorted by entry.key
-next points to the next leaf in sorted order
-```
-
-The two fields `keys` and `entries` look redundant, but keeping them separate prevents a common mistake: treating internal keys as if they were actual records. They are not. Internal `keys` route. Leaf `entries` answer.
-
-Takeaway: the code shape mirrors the concept shape. Internal pages have `keys + children`; leaf pages have `entries + next`.
+Keeping `keys` and `entries` separate is deliberate. Internal `keys` are separators. Leaf `entries` are data returned to the caller.
 
 ---
 
-## 7. Search Is Page Routing Plus Leaf Lookup
+### DSA beat 3 - separator keys and child selection
 
-Search has two phases:
+This note uses the common convention:
 
 ```text
-1. Start at root and use separator keys to choose child pages.
-2. Once you reach a leaf, binary search the leaf entries.
+keys[i] is the first key that can appear in children[i+1]
 ```
 
-Example tree:
+For:
 
-![Search routes through separators, then checks the leaf page](assets/b-plus-tree/04-search-walk.svg)
+```text
+keys:      [10 | 20 | 30]
+children:   C0   C1   C2   C3
+```
+
+the child ranges are:
+
+```text
+C0: key < 10
+C1: 10 <= key < 20
+C2: 20 <= key < 30
+C3: 30 <= key
+```
+
+![Separator keys define half-open child ranges](assets/b-plus-tree/dsa-02-separator-search.svg)
+
+To choose a child, find the first separator greater than the search key. Its index is the child index. If no separator is greater, choose the last child.
+
+Go's `sort.Search(n, f)` does a binary search over indexes `0..n-1`. It returns the smallest index `i` where `f(i)` is true. If no index satisfies `f`, it returns `n`.
+
+For `key = 21`:
+
+```text
+separators = [10 | 20 | 30]
+f(i) = key < separators[i]
+
+i=0: 21 < 10 is false
+i=1: 21 < 20 is false
+i=2: 21 < 30 is true
+
+sort.Search returns 2, so choose children[2].
+```
+
+The predicate must be monotonic: false, false, then true. Sorted separators give that property.
+
+```go
+import "sort"
+
+func childIndex(seps []int, key int) int {
+	return sort.Search(len(seps), func(i int) bool {
+		return key < seps[i]
+	})
+}
+```
+
+If the key is `35`, the predicate is false for every separator. `sort.Search` returns `3`, so the search chooses `children[3]`.
+
+---
+
+### DSA beat 4 - lookup
+
+Lookup is separator routing followed by a leaf search.
+
+```text
+1. Start at root.
+2. While the current node is internal, use separator keys to choose one child.
+3. In the leaf, binary search entries by key.
+```
+
+Example:
 
 ```text
                     [20 | 40]
                   /     |      \
-                 /      |       \
  [3 | 7 | 12] -> [20 | 31] -> [40 | 44 | 51]
 ```
 
 Search for `31`:
 
 ```text
-root [20 | 40]
-31 >= 20, move right
-31 < 40, choose middle child
-
-leaf [20 | 31]
-find 31
-return its value or TID
+root [20 | 40] chooses the middle child
+leaf [20 | 31] contains 31
 ```
 
 Search for `35`:
 
 ```text
-root [20 | 40]
-choose middle child
-
-leaf [20 | 31]
-35 is not present
-return not found
+root [20 | 40] chooses the middle child
+leaf [20 | 31] does not contain 35
 ```
-
-Go:
 
 ```go
 func (t *BPlusTree) Search(key int) (string, bool) {
@@ -369,7 +196,7 @@ func (t *BPlusTree) Search(key int) (string, bool) {
 
 	cur := t.root
 	for !cur.leaf {
-		i := childIndexBinary(cur.keys, key)
+		i := childIndex(cur.keys, key)
 		cur = cur.children[i]
 	}
 
@@ -383,37 +210,31 @@ func (t *BPlusTree) Search(key int) (string, bool) {
 }
 ```
 
-Takeaway: the root-to-leaf walk costs one node visit per tree level. The leaf lookup costs a small in-page search. The expensive part in a storage engine is usually page access, so high fanout matters more than shaving a comparison inside a page.
+The invariant doing the work is the half-open child range. Once the root chooses the middle child for `35`, no other leaf can contain `35`.
 
 ---
 
-## 8. Range Scan Uses Leaf Links
+### DSA beat 5 - range scan
 
-A BST range query often does an inorder traversal with pruning. A B+Tree range scan does something more direct:
-
-![Range scan starts with one search, then follows leaf links](assets/b-plus-tree/05-range-scan-leaf-links.svg)
+The leaf `next` pointer is what turns lookup into an ordered scan.
 
 ```text
-1. Search for the first key >= low.
-2. Walk forward inside the leaf.
-3. Follow next leaf pointers until key > high.
+1. Search for the first leaf that may contain low.
+2. Emit entries inside that leaf.
+3. Follow next leaves until key > high.
 ```
 
-```text
-leaf chain
+![Range scan searches once, then follows leaf links](assets/b-plus-tree/dsa-03-range-scan.svg)
 
+For range `[25, 50]`:
+
+```text
 [3 | 7 | 12] -> [20 | 31] -> [40 | 44 | 51] -> [60 | 73]
                   ^
-                  start here for range [25, 50]
+                  first relevant leaf
+
+output: 31, 40, 44
 ```
-
-The scan emits:
-
-```text
-31, 40, 44
-```
-
-Go:
 
 ```go
 func (t *BPlusTree) Range(low, high int) []entry {
@@ -423,7 +244,7 @@ func (t *BPlusTree) Range(low, high int) []entry {
 
 	cur := t.root
 	for !cur.leaf {
-		i := childIndexBinary(cur.keys, low)
+		i := childIndex(cur.keys, low)
 		cur = cur.children[i]
 	}
 
@@ -444,41 +265,21 @@ func (t *BPlusTree) Range(low, high int) []entry {
 }
 ```
 
-Takeaway: search gets you to the first relevant leaf. Leaf links let the scan continue without climbing back through parents.
+A BST range query has to do an in-order traversal with pruning. A B+Tree range query searches once, then walks the sorted leaf layer.
 
 ---
 
-## 9. Insert Into A Non-Full Leaf
+### DSA beat 6 - insert into a non-full leaf
 
-Insertion starts exactly like search: route to the leaf where the key belongs. If the leaf has space, insert the entry in sorted order.
+Insert starts the same way as search: route to the only leaf whose range can contain the key.
 
-![Insert into a non-full leaf keeps the leaf sorted and does not touch parents](assets/b-plus-tree/06-insert-leaf-local.svg)
-
-Before inserting `12`:
+If that leaf has space, insert the entry in sorted order:
 
 ```text
-leaf: [3 | 20]
-```
-
-After:
-
-```text
-leaf: [3 | 12 | 20]
-```
-
-Since this note uses `maxKeys = 3`, that leaf still has legal capacity. Nothing propagates to the parent.
-
-If the leaf were already full:
-
-```text
-before: [3 | 7 | 20]
+before: [3 | 20]
 insert: 12
-after:  [3 | 7 | 12 | 20]
+after:  [3 | 12 | 20]
 ```
-
-then the page would overflow and split. Before splitting, first make sure the local insertion rule is clear.
-
-Go helper:
 
 ```go
 func insertOrReplaceLeaf(l *node, key int, value string) {
@@ -497,50 +298,34 @@ func insertOrReplaceLeaf(l *node, key int, value string) {
 }
 ```
 
-Takeaway: insertion is not "append to a tree." It is "search to the only leaf whose range can contain the key, then insert in sorted order."
+At this point nothing touches the parent. Parent repair only starts when a node overflows.
 
 ---
 
-## 10. Leaf Split: The First Key Of The Right Leaf Goes Up
+### DSA beat 7 - leaf split and parent update
 
-A leaf page overflows when it has more than `maxKeys` entries.
-
-![Leaf split copies the first right-leaf key up as a separator](assets/b-plus-tree/07-leaf-split.svg)
-
-With `maxKeys = 3`, inserting `12` created:
+With `maxKeys = 3`, this leaf overflows after inserting `12`:
 
 ```text
-overflow leaf: [3 | 7 | 12 | 20]
+[3 | 7 | 12 | 20]
 ```
 
-Split the entries into two leaves:
+Split it into two leaves:
 
 ```text
-left leaf:  [3 | 7]
-right leaf: [12 | 20]
+left:  [3 | 7]
+right: [12 | 20]
 ```
 
-Then link the leaves:
+The parent needs a separator for the new right leaf. Under this note's convention, use the first key in the right leaf:
 
 ```text
-[3 | 7] -> [12 | 20]
+separator = 12
 ```
 
-The parent needs a separator that tells future searches when to go right. With this note's convention, the separator is the first key in the right leaf:
+![Leaf split copies the first right-leaf key into the parent](assets/b-plus-tree/dsa-04-insert-split.svg)
 
-```text
-separator promoted to parent: 12
-```
-
-The parent does not take ownership of the record `12`. The record remains in the right leaf. The parent receives a copy of `12` as a road sign.
-
-```text
-          [12]
-         /    \
- [3 | 7] -> [12 | 20]
-```
-
-Go:
+The entry `12 -> value` stays in the right leaf. The parent receives a copy of `12` as a routing boundary.
 
 ```go
 type splitResult struct {
@@ -552,15 +337,12 @@ type splitResult struct {
 func splitLeaf(l *node) splitResult {
 	mid := len(l.entries) / 2
 
-	rightEntries := append([]entry(nil), l.entries[mid:]...)
-	leftEntries := append([]entry(nil), l.entries[:mid]...)
-
 	right := &node{
 		leaf:    true,
-		entries: rightEntries,
+		entries: append([]entry(nil), l.entries[mid:]...),
 		next:    l.next,
 	}
-	l.entries = leftEntries
+	l.entries = append([]entry(nil), l.entries[:mid]...)
 	l.next = right
 
 	return splitResult{
@@ -571,49 +353,26 @@ func splitLeaf(l *node) splitResult {
 }
 ```
 
-Takeaway: a leaf split creates a new leaf, fixes the leaf chain, and sends one copied separator key upward. The data stays in leaves.
-
----
-
-## 11. Parent Propagation Inserts Separator Plus Right Child
-
-![Parent propagation inserts a separator and the new right child together](assets/b-plus-tree/08-parent-propagation.svg)
-
-When a child splits, the parent receives exactly two things:
+When a child splits, the parent receives exactly two values:
 
 ```text
-separator key
-pointer to new right child
+sep
+right child pointer
 ```
 
-Suppose the parent was:
+The parent inserts them beside the original child:
 
 ```text
-parent keys:      [30]
-parent children:   C0   C1
+before:
+keys:      [30]
+children:   C0   C1
+
+C0 splits into C0 and C0b, sep = 12
+
+after:
+keys:      [12 | 30]
+children:   C0   C0b   C1
 ```
-
-Child `C0` splits and returns:
-
-```text
-sep = 12
-right = C0b
-```
-
-The parent inserts both pieces immediately after the original child:
-
-```text
-parent keys:      [12 | 30]
-parent children:   C0   C0b   C1
-```
-
-The separator key count and child pointer count must move together:
-
-```text
-len(children) == len(keys) + 1
-```
-
-Go:
 
 ```go
 func insertIntoInternal(p *node, childIdx int, sep int, right *node) {
@@ -627,15 +386,13 @@ func insertIntoInternal(p *node, childIdx int, sep int, right *node) {
 }
 ```
 
-Takeaway: parent propagation is not vague bubbling. A split returns exactly two things, a separator and a right child pointer, and the parent inserts them as a pair.
+The key and child slices must move together. Otherwise the node stops being a valid routing table.
 
 ---
 
-## 12. Internal Split: Move The Middle Separator Up
+### DSA beat 8 - internal split and root growth
 
-Internal nodes can overflow too. If an internal node has too many separator keys, split it.
-
-![Internal split moves the middle separator up and divides children around it](assets/b-plus-tree/09-internal-split.svg)
+An internal split is different from a leaf split.
 
 Overflow:
 
@@ -644,50 +401,35 @@ keys:      [10 | 20 | 30 | 40]
 children:   C0   C1   C2   C3   C4
 ```
 
-Pick the middle separator, here `30`, and move it up to the parent:
+Move the middle separator up:
 
 ```text
 promote: 30
 ```
 
-Left internal node:
+Split the remaining keys and children:
 
 ```text
+left:
 keys:      [10 | 20]
 children:   C0   C1   C2
-```
 
-Right internal node:
-
-```text
+right:
 keys:      [40]
 children:   C3   C4
 ```
 
-Why does `30` disappear from the child level? Because internal separators are only routing boundaries. The parent now owns the boundary between the left and right internal nodes:
-
-```text
-              [30]
-             /    \
-     [10 | 20]    [40]
-```
-
-This is different from a leaf split. In a leaf split, the promoted separator is copied up and remains as a real key in the right leaf. In an internal split, the promoted separator moves up as a routing boundary.
-
-Go:
+Why does `30` disappear from the child level? Because it was only a routing boundary. After the split, the parent owns the boundary between the left and right internal nodes.
 
 ```go
 func splitInternal(n *node) splitResult {
 	mid := len(n.keys) / 2
 	sep := n.keys[mid]
 
-	rightKeys := append([]int(nil), n.keys[mid+1:]...)
-	rightChildren := append([]*node(nil), n.children[mid+1:]...)
-
 	right := &node{
 		leaf:     false,
-		keys:     rightKeys,
-		children: rightChildren,
+		keys:     append([]int(nil), n.keys[mid+1:]...),
+		children: append([]*node(nil), n.children[mid+1:]...),
 	}
 
 	n.keys = append([]int(nil), n.keys[:mid]...)
@@ -701,23 +443,14 @@ func splitInternal(n *node) splitResult {
 }
 ```
 
-Takeaway: leaf split copies the first right key upward because records stay in leaves. Internal split moves the middle separator upward because internal keys are only routing boundaries.
-
----
-
-## 13. Full Insert Flow
-
-![Insertion is a downward search plus upward overflow repair](assets/b-plus-tree/10-insert-flow-root-split.svg)
-
-The recursive insertion contract is:
+Full insert uses one recursive contract:
 
 ```text
-insert(node, key, value) returns either:
-- no split
-- separator + new right child
+insert(node, key, value) returns:
+  no split
+  or
+  separator + new right child
 ```
-
-That contract keeps the implementation small.
 
 ```go
 func (t *BPlusTree) Insert(key int, value string) {
@@ -747,7 +480,7 @@ func insert(n *node, key int, value string) splitResult {
 		return splitLeaf(n)
 	}
 
-	i := childIndexBinary(n.keys, key)
+	i := childIndex(n.keys, key)
 	res := insert(n.children[i], key, value)
 	if !res.ok {
 		return splitResult{}
@@ -761,332 +494,374 @@ func insert(n *node, key int, value string) splitResult {
 }
 ```
 
-Read it as a story:
-
-```text
-search down
-insert in the leaf
-if overflow, split and report upward
-if parent overflows, split and report upward
-if root overflows, create a new root
-```
-
-Takeaway: B+Tree insertion is local repair. A page overflows, splits, and returns one routing boundary upward. The whole tree is not rebuilt.
+Only a root split increases height. Non-root splits are absorbed by an existing parent.
 
 ---
 
-## 14. Root Split Is The Only Way Height Grows
+### DSA beat 9 - complexity and interview variants
 
-If the root splits, there is no parent to receive the separator. So we create a new root.
-
-Before root split:
-
-```text
-[3 | 7 | 12 | 20]
-```
-
-After splitting the leaf root:
-
-```text
-          [12]
-         /    \
- [3 | 7] -> [12 | 20]
-```
-
-The tree height grew from 1 to 2.
-
-Later, an internal root may split:
-
-```text
-old root overflow:
-
-keys:      [10 | 20 | 30 | 40]
-children:   A    B    C    D    E
-```
-
-After:
-
-```text
-               [30]
-              /    \
-      [10 | 20]    [40]
-      /   |   \     /  \
-     A    B    C   D    E
-```
-
-Takeaway: ordinary splits repair a node and notify its parent. Only a root split adds a new level to the tree.
-
----
-
-## 15. Building The Example By Hand
-
-Use `maxKeys = 3`. Insert:
-
-```text
-3, 7, 20, 12, 31, 40, 44, 51
-```
-
-![Building a small B+Tree by repeated leaf splits](assets/b-plus-tree/12-build-example-sequence.svg)
-
-After `3, 7, 20`:
-
-```text
-[3 | 7 | 20]
-```
-
-Insert `12`, leaf overflows and splits:
-
-```text
-          [12]
-         /    \
- [3 | 7] -> [12 | 20]
-```
-
-Insert `31`, then `40`:
-
-```text
-          [12 | 31]
-         /    |     \
- [3 | 7] -> [12 | 20] -> [31 | 40]
-```
-
-Insert `44`:
-
-```text
-          [12 | 31]
-         /    |     \
- [3 | 7] -> [12 | 20] -> [31 | 40 | 44]
-```
-
-Insert `51`, rightmost leaf overflows:
-
-```text
-right leaf before split:
-[31 | 40 | 44 | 51]
-
-left half:  [31 | 40]
-right half: [44 | 51]
-promote separator: 44
-```
-
-Parent receives `44`:
-
-```text
-             [12 | 31 | 44]
-          /      |      |      \
-[3 | 7] -> [12 | 20] -> [31 | 40] -> [44 | 51]
-```
-
-Now search for `40`:
-
-```text
-root [12 | 31 | 44]
-40 >= 12
-40 >= 31
-40 < 44
-choose child 2
-
-leaf [31 | 40]
-found 40
-```
-
-Takeaway: in this example, each leaf split promotes the first key in the new right leaf. That is why the root boundaries match the leaf ranges exactly.
-
----
-
-## 16. What Duplicates Change
-
-Real indexes often allow duplicate search keys, such as many rows with `status = "ACTIVE"`. A plain `key -> value` leaf entry is not enough unless the key is unique.
-
-Common choices:
-
-| Leaf representation | Meaning |
-| --- | --- |
-| `key -> []TID` | one key points to many row locations |
-| `(key, primaryKey) -> TID` | make the index key unique by appending a tie-breaker |
-| `key -> posting list page` | large duplicate sets spill elsewhere |
-
-For DSA practice, it is fine to start with unique integer keys. But in interviews, say the assumption out loud:
-
-```text
-This implementation treats keys as unique and replaces the value on duplicate insert.
-```
-
-Takeaway: duplicates do not destroy the B+Tree shape. They change what a leaf entry stores and how equality is represented.
-
----
-
-## 17. Complexity With The Right Variables
-
-Let:
+Use:
 
 ```text
 N = number of entries
-F = internal node fanout
-L = max leaf entries per leaf
+F = internal fanout
+L = leaf capacity
 H = tree height
 ```
 
-If nodes are kept reasonably full:
+If nodes stay reasonably full:
 
 ```text
 H = O(log_F N)
 ```
 
-Search:
-
-```text
-O(H * searchWithinPage)
-```
-
-With binary search inside each page:
+Search with binary search inside each node:
 
 ```text
 O(log_F N * log F)
 ```
 
-For storage-engine reasoning, count page visits:
+Range scan returning `K` entries:
 
 ```text
-O(log_F N) page reads
+O(log_F N + K/L) node visits
 ```
 
-Range scan for `K` returned entries:
+Interview variants that naturally build from the same implementation:
+
+| Prompt | What changes |
+| --- | --- |
+| Validate a B+Tree | recursively check child ranges, sorted leaves, leaf depth, and `next` order |
+| Support duplicate keys | leaf entry becomes `key -> []value`, `(key, tieBreaker) -> value`, or a posting list |
+| Bulk load sorted data | build leaves first, then parent levels from first keys of right children |
+| Support rank / kth key | store subtree counts in internal children |
+| Add delete | handle underflow with redistribution, merge, and parent separator repair |
+
+The DSA answer should be able to state the invariant without code:
 
 ```text
-O(log_F N + K / L) page visits
+Internal keys define child ranges.
+Leaves store the returned entries.
+All leaves have the same depth.
+Leaf links support ordered scans.
+Splits return a separator and a new right child upward.
 ```
-
-That formula explains the design:
-
-```text
-one root-to-leaf search, then sequential leaf pages
-```
-
-Takeaway: B+Trees are not faster because comparisons vanish. They are faster for storage-shaped workloads because each page visit eliminates a huge range, and range scans continue through linked leaves.
 
 ---
 
-## 18. Common DSA And Interview Problems
+## Part 2: database index mapping
 
-B+Trees are less common on LeetCode than BSTs or tries, but they show up in system-heavy interviews and senior DSA rounds. The problem family is still clean if you vary one dimension at a time.
+### Database beat 1 - node becomes page
 
-| Variation | Problem shape | Invariant being tested |
-| --- | --- | --- |
-| Lookup only | implement `Search(key)` | internal keys route, leaves answer |
-| Ordered scan | implement `Range(low, high)` | leaves are sorted and linked |
-| Insert without deletion | implement `Insert(key, value)` | split overflow pages and propagate separators |
-| Validate | verify a B+Tree | child ranges, leaf depth, sorted leaves, parent separator correctness |
-| Height math | estimate tree height from page size and key size | fanout drives `log_F N` |
-| Bulk load | build from sorted entries | fill leaves, then build parent levels from first keys |
-| Augmented tree | support kth or rank | store subtree counts in internal children |
-| Duplicate keys | support non-unique index | leaf entry becomes list, composite key, or posting pointer |
+In a database engine, a B+Tree node is usually a fixed-size page. Common sizes are 4 KB, 8 KB, or 16 KB. The exact size is engine-specific, but the shape is stable.
 
-The most valuable interview answer is not a huge implementation. It is the invariant:
-
-```text
-Every internal separator describes child ranges.
-Every record lives in a leaf.
-Every leaf is at the same depth.
-Every split returns a separator and a right child to the parent.
-```
-
-Takeaway: if you can say these four lines and implement search, range, and insert from them, you understand B+Trees at the DSA level.
-
----
-
-## 19. Validation Problem Sketch
-
-A good staff-level DSA prompt is:
-
-> Given a pointer to a B+Tree root, validate that it satisfies B+Tree invariants.
-
-You need to check:
-
-```text
-keys sorted inside every node
-internal child count = key count + 1
-child key ranges match separators
-all records appear only in leaves
-all leaves have the same depth
-leaf next pointers are globally sorted
-non-root nodes satisfy minimum occupancy if the prompt requires it
-```
-
-The recursive shape passes a half-open key range downward:
+The DSA version follows Go pointers:
 
 ```go
-type bound struct {
-	value int
-	ok    bool
-}
-
-func inRange(key int, low, high bound) bool {
-	if low.ok && key < low.value {
-		return false
-	}
-	if high.ok && key >= high.value {
-		return false
-	}
-	return true
+type node struct {
+	keys     []int
+	children []*node
+	entries  []entry
+	next     *node
 }
 ```
 
-For an internal node with separators `[10, 20, 30]`, the child ranges are:
+The storage-engine version follows page ids:
 
-```text
-C0: inheritedLow <= key < 10
-C1: 10 <= key < 20
-C2: 20 <= key < 30
-C3: 30 <= key < inheritedHigh
+```go
+type PageID uint64
+
+type internalPage struct {
+	id PageID
+
+	// Logically arrays. Physically these are encoded bytes plus a slot directory.
+	separators [][]byte
+	children   []PageID
+}
+
+type leafPage struct {
+	id      PageID
+	entries []indexEntry
+	next    PageID
+}
 ```
 
-This problem is a good test because it reveals whether the candidate knows what separators mean. A memorized insertion algorithm will not save them if they cannot derive child ranges.
+![DSA pointers become database page ids loaded through a buffer pool](assets/b-plus-tree/db-01-page-vs-node.svg)
 
-Takeaway: validation is search logic turned inside out. Instead of using separators to choose one child, you prove every child range matches its separators.
+A real page is not a Go struct laid out as slices. It is usually a byte array with:
+
+```text
+page header
+slot directory
+encoded keys and payloads
+free space
+right-sibling pointer or next-leaf pointer
+page LSN / checksum / flags, depending on engine
+```
+
+The buffer pool turns a `PageID` into an in-memory frame:
+
+```go
+type BufferPool interface {
+	FetchPage(id PageID) (*PageFrame, error)
+	MarkDirty(id PageID)
+	UnpinPage(id PageID)
+}
+```
+
+That is the first production translation:
+
+```text
+DSA child pointer -> database child page id
+DSA node access   -> buffer-pool page fetch
+DSA node mutation -> dirty page plus logging
+```
 
 ---
 
-## 20. Bulk Loading From Sorted Entries
+### Database beat 2 - what a leaf stores
 
-If entries arrive sorted, repeated insertion is not the only option. You can bulk load.
+A DSA leaf stores whatever the map returns:
 
-![Bulk loading builds the linked leaf layer first, then parent separator levels](assets/b-plus-tree/11-bulk-load.svg)
-
-Given:
-
-```text
-1, 2, 3, 4, 5, 6, 7, 8, 9
+```go
+type entry struct {
+	key   int
+	value string
+}
 ```
 
-Build leaves first:
+A database leaf stores an index key plus an engine-specific payload.
 
-```text
-[1 | 2 | 3] -> [4 | 5 | 6] -> [7 | 8 | 9]
+![Leaf payloads differ by index type](assets/b-plus-tree/db-02-leaf-payloads.svg)
+
+One useful abstraction:
+
+```go
+type RowID struct {
+	page PageID
+	slot uint16
+}
+
+type PrimaryKey []byte
+
+type IndexPayloadKind int
+
+const (
+	PayloadRowID IndexPayloadKind = iota
+	PayloadPrimaryKey
+	PayloadIncludedColumns
+	PayloadRow
+)
+
+type IndexPayload struct {
+	kind       IndexPayloadKind
+	rowID      RowID
+	primaryKey PrimaryKey
+	included   [][]byte
+	rowBytes   []byte
+}
+
+type indexEntry struct {
+	key     []byte
+	payload IndexPayload
+}
 ```
 
-Then build the parent from the first key of each leaf after the first:
+Common leaf shapes:
+
+| Index type | Leaf entry |
+| --- | --- |
+| DSA map | `key -> value` |
+| Heap-table secondary index | `secondary key -> row id / tuple id` |
+| Clustered primary index | `primary key -> row data` or row-location payload |
+| Secondary index on clustered table | `secondary key -> primary key` |
+| Covering secondary index | `secondary key -> row locator + included columns` |
+| Non-unique index | `(indexed key, tie breaker) -> locator` or `key -> posting list` |
+
+So a database leaf is not "keys only." It stores enough payload to either answer the query directly or locate the base row.
+
+Examples:
 
 ```text
-          [4 | 7]
-        /    |    \
-[1|2|3] -> [4|5|6] -> [7|8|9]
+users(id primary key, email, status)
+
+primary clustered index on id:
+  id -> full row or row payload
+
+secondary index on email:
+  email -> id
+
+covering index on (status, created_at) include (email):
+  (status, created_at, id) -> email
 ```
 
-This is the same separator rule used in leaf split:
-
-```text
-separator = first key of right child
-```
-
-Takeaway: bulk loading is not a new tree idea. It builds the leaf layer directly, then creates parent separators from child boundaries.
+The appended primary key or row id is also a tie breaker. It makes duplicate secondary keys physically sortable.
 
 ---
 
-## 21. What This Note Deliberately Leaves Out
+### Database beat 3 - fanout and page reads
 
-Deletion is the natural next topic, but it adds redistribution, merge, and parent separator repair. Those are useful, but they distract from the core confusion this note fixes.
+The reason B+Trees dominate storage indexes is page fanout.
 
-Concurrency, latching, WAL, buffer pools, page formats, compression, prefix truncation, MVCC visibility, and crash recovery are storage-engine topics. They use B+Trees, but they are not B+Tree DSA fundamentals.
+Suppose an internal page is 16 KB. After header and slot overhead, assume one routing entry costs about 32 bytes.
 
-Final takeaway: learn the page shape, separator semantics, leaf links, and split propagation first. Everything else is a production complication layered on top.
+```text
+16 KB / 32 bytes ~= 512 child references
+```
+
+The exact number varies, but the point is that fanout is hundreds, not two.
+
+```text
+height 1: root only
+height 2: root -> leaves
+height 3: root -> internal -> leaves
+height 4: root -> internal -> internal -> leaves
+```
+
+With fanout around 256, height 4 can cover a very large index.
+
+```text
+256^3 leaf pages = 16,777,216 leaf pages
+```
+
+If each leaf page holds 100 records, that is over a billion entries before needing another level. Real numbers depend on key size, payload size, compression, fill factor, and page format.
+
+For production reasoning, count page accesses:
+
+```text
+point lookup: O(log_F N) page reads
+range scan:   O(log_F N + scanned leaf pages)
+```
+
+CPU comparisons still exist, but the critical cost is usually cache misses, page reads, decompression, visibility checks, or remote storage latency.
+
+---
+
+### Database beat 4 - production range scans
+
+The DSA range scan maps directly to database ordered scans:
+
+```text
+seek to first key >= low
+scan leaf entries
+follow next leaf pages
+stop after high
+```
+
+Database engines add details:
+
+| Detail | Production reason |
+| --- | --- |
+| Composite key order | `(tenant_id, created_at)` supports a tenant-bounded time scan; `(created_at, tenant_id)` supports a global time scan |
+| Covering index | query can be answered from the leaf without fetching the base row |
+| Prefetch / readahead | sequential leaf scans can request upcoming pages early |
+| Predicate pushdown | scan can skip entries that fail residual predicates |
+| Visibility check | MVCC may hide an entry from the current transaction |
+| Locking / isolation | scans may take locks, predicate locks, or use snapshots depending on engine |
+
+Composite-key order matters more than the word "B+Tree":
+
+```text
+index: (tenant_id, created_at)
+
+good:
+  WHERE tenant_id = 42 AND created_at BETWEEN t1 AND t2
+
+weak:
+  WHERE created_at BETWEEN t1 AND t2
+```
+
+The second query does not bind the leading key. It may need a much wider scan.
+
+---
+
+### Database beat 5 - writes, latches, and WAL
+
+The DSA insert mutates in-memory nodes. A storage engine insert mutates pages under concurrency and crash-recovery rules.
+
+![Production B+Tree operations coordinate buffer pool, latches, WAL, and page splits](assets/b-plus-tree/db-03-production-read-write.svg)
+
+A simplified production insert:
+
+```text
+1. Traverse root to target leaf through the buffer pool.
+2. Latch pages while reading or modifying them.
+3. Insert entry into the leaf if space exists.
+4. If the leaf is full, split it and install a separator in the parent.
+5. Write WAL records before dirty pages can be flushed.
+6. Unpin pages so the buffer pool can evict them later.
+```
+
+The exact latch protocol depends on the engine. A common goal is to avoid holding the whole path exclusively unless a split may propagate.
+
+Production split concerns:
+
+| Concern | Why it matters |
+| --- | --- |
+| Parent update | the new right page must become reachable from the root |
+| Sibling link | range scans need a correct next-leaf chain |
+| WAL ordering | recovery must replay or undo changes safely |
+| Page LSN | page state must correspond to durable log state |
+| Concurrent readers | readers must not see an impossible tree shape |
+| Fill factor | pages may be left partly empty to reduce immediate resplits |
+
+The DSA algorithm still describes the logical change:
+
+```text
+split page
+copy or move separator
+attach right sibling
+repair parent
+```
+
+The production system defines how to make that change atomic, durable, and concurrent.
+
+---
+
+### Database beat 6 - deletes, MVCC, and cleanup
+
+Deletion is harder than insertion in production because removing an index entry may not mean the row is immediately gone.
+
+Important cases:
+
+| Topic | What changes |
+| --- | --- |
+| Logical delete | an entry may remain until no active transaction can see it |
+| MVCC | index lookup may find a row version invisible to the current snapshot |
+| Vacuum / purge | background cleanup removes obsolete index entries or row versions |
+| Underflow | engines may merge pages, redistribute entries, or defer cleanup |
+| Ghost records | some systems mark entries deleted before physically removing them |
+| Long range scans | page splits and deletes must preserve scan correctness |
+
+The DSA delete algorithm usually says:
+
+```text
+remove entry
+if page underflows, borrow from sibling or merge
+repair parent separator
+```
+
+Production engines may delay the physical merge to avoid expensive page churn. Correctness and throughput often matter more than keeping every page minimally full at all times.
+
+---
+
+### Database beat 7 - what to say in a staff-level interview
+
+For a DSA interview:
+
+```text
+I will model a B+Tree as an ordered map. Internal nodes hold sorted separator keys and child pointers. Leaves hold sorted key/value entries and a next pointer. Search routes to one leaf. Range scan searches once and follows leaf links. Insert modifies one leaf, then splits and propagates a separator upward if a node overflows.
+```
+
+For a database-index follow-up:
+
+```text
+The same logical tree is stored as fixed-size pages. Internal pages store separator keys and child page ids. Leaf pages store index entries; the payload depends on the index type, such as row id, primary key, included columns, or row payload for clustered storage. The buffer pool resolves page ids to memory frames. Writes require latching and WAL. MVCC, visibility checks, fill factor, compression, and cleanup policy are production concerns layered on top of the same B+Tree invariants.
+```
+
+The separation is the main signal:
+
+```text
+DSA:        prove the invariant and implement the operations.
+Production: preserve the invariant across pages, crashes, and concurrent transactions.
+```

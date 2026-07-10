@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="286" viewBox="0 0 700 286" role="img" aria-labelledby="t d">
+  <title id="t">Variation 4 stack view at the pop of index 2</title>
+  <desc id="d">Snapshot of the increasing stack the instant h[i]=2 arrives at i=3. The stack (bottom to top) holds i=0 h=3 and i=2 h=5; the taller h=6 was popped earlier at i=2. The arriving 2 pops the top (i=2), which exposes i=0 as the previous smaller wall and reads the current i=3 as the next smaller wall. Width equals 3 minus 0 minus 1 equals 2; area equals 5 times 2 equals 10.</desc>
+  <defs>
+    <marker id="pa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a94a0"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .stkbox{fill:#f4f2ec;stroke:#c9c1a8;stroke-width:1.4}
+      .stktop{fill:#e7ecf1;stroke:#479a74;stroke-width:2.4}
+      .stkin{fill:#f3e2df;stroke:#c58b82;stroke-width:2}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}
+      .title{font-size:16px;font-weight:700}
+      .lab{font-size:12.5px;fill:#6a7480}
+      .val{font-size:15px;font-weight:700}
+      .idx{font-size:12px;fill:#6a7480}
+      .rb{font-size:12px;font-weight:700;fill:#9c5a51}
+      .gb{font-size:12px;font-weight:700;fill:#2f7d5c}
+      .kb{font-size:11.5px;font-weight:700;fill:#8a6d2f}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .pop-arrow{stroke:#8a94a0;stroke-width:2;fill:none;marker-end:url(#pa)}
+      .call{stroke:#8a94a0;stroke-width:1.4;fill:none;stroke-dasharray:4 3}
+    </style>
+  </defs>
+  <rect class="bg" width="700" height="286"/>
+  <rect class="card" x="8" y="8" width="684" height="270" rx="12"/>
+  <text class="t title" x="26" y="34">Variation 4 &#183; stack at i = 3, the arriving 2 pops the top</text>
+
+  <text class="t lab c" x="205" y="62">stack contents (bottom &#8594; top)</text>
+  <text class="t idx c" x="145" y="80">bottom</text>
+  <text class="t idx c" x="265" y="80">top (about to pop)</text>
+
+  <rect class="stkbox" x="90" y="88" width="110" height="72" rx="6"/>
+  <text class="t val c" x="145" y="114">i = 0</text>
+  <text class="t val c" x="145" y="136">h = 3</text>
+
+  <rect class="stktop" x="210" y="88" width="110" height="72" rx="6"/>
+  <text class="t val c" x="265" y="114">i = 2</text>
+  <text class="t val c" x="265" y="136">h = 5</text>
+
+  <path class="pop-arrow" d="M334 124 L436 124"/>
+  <text class="t lab c" x="385" y="114">pops top</text>
+
+  <text class="t idx c" x="503" y="80">current i (arriving)</text>
+  <rect class="stkin" x="448" y="88" width="110" height="72" rx="6"/>
+  <text class="t val c" x="503" y="114">i = 3</text>
+  <text class="t val c" x="503" y="136">h = 2</text>
+
+  <path class="call" d="M145 168 v14"/>
+  <text class="t rb c" x="145" y="196">new top after pop</text>
+  <text class="t rb c" x="145" y="212">= previous smaller (idx 0)</text>
+
+  <path class="call" d="M503 168 v14"/>
+  <text class="t gb c" x="503" y="196">current i</text>
+  <text class="t gb c" x="503" y="212">= next smaller (idx 3)</text>
+
+  <text class="t gb c" x="350" y="242">width = i &#8722; left &#8722; 1 = 3 &#8722; 0 &#8722; 1 = 2   &#183;   area = h[top] &#215; width = 5 &#215; 2 = 10</text>
+  <text class="t kb c" x="350" y="262">h = 6 was popped earlier at i = 2 (when h = 5 arrived), so it is not in the stack now</text>
+</svg>
