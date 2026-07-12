@@ -1205,4 +1205,4 @@ func coinChange(coins []int, amount int) int {
 
 ---
 
-*This note covers every problem in `greedy-staff-interview-prep-go.md`'s "Problem set created" lists across Beats 1 through 9. `pitfall-patterns.md` holds the reusable shapes extracted along the way — that catalog keeps growing as this note (or a future one, on a different tutorial) surfaces new ones.*
+*This note covers every problem in `greedy-staff-interview-prep-go.md`'s "Problem set created" lists across Beats 1 through 9. `pitfall-patterns.md` holds the reusable shapes extracted along the way — that catalog keeps growing as this note (or a future one, on a different tutorial) surfaces new ones. `decision-archaeology-monotonic-stack-queue.md` is that next one, doing the same dissection for `monotonic-stack-queue-recreated.md`.*
