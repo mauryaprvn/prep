@@ -1205,4 +1205,46 @@ func coinChange(coins []int, amount int) int {
 
 ---
 
-*This note covers every problem in `greedy-staff-interview-prep-go.md`'s "Problem set created" lists across Beats 1 through 9. `pitfall-patterns.md` holds the reusable shapes extracted along the way — that catalog keeps growing as this note (or a future one, on a different tutorial) surfaces new ones.*
+## Beat 10 — Reduce To A Short List Of Candidates
+
+### Minimum Score by Changing Two Elements ([LeetCode 2567](https://leetcode.com/problems/minimum-score-by-changing-two-elements/))
+
+For an array, `low` is the smallest difference between any two elements and `high` is the largest. `score = low + high`. You may change any two elements to anything you like (each is a full rewrite, not a nudge). Minimize the score.
+
+This is a different family from Beats 1-9: there's no walk to prove safe. The whole exercise is realizing the optimum can only take one of a few explicit shapes, computing each, and taking the best — so the wrong turns here are about *misreading how many resources you actually have*, not about picking the wrong sort key.
+
+**Attempt 1 — spend one change on `low`, the other on `high`, as if the score's two terms need two separate changes.** The score is a sum of two independent-looking quantities, and the problem hands you exactly two changes — one clean-looking plan is to dedicate one change to killing `low` (make the closest pair equal) and the other to trimming `high` (nudge whichever endpoint sits furthest from the rest inward). It reads like matching resources to needs, one-for-one.
+
+Counterexample (verified): `nums = [1,2,3,4,5,100,101]`. Spend change #1 on the closest adjacent pair (gap 1, e.g. `1` and `2`) to make them equal — `low = 0`. Spend change #2 on the single most extreme value, `101`, pulling it down to `100` — the *other* huge outlier, `100`, is left untouched, so `high` is still governed by it against the low end: `100 - 1 = 99`. Brute force over every way to spend the two changes (equivalently, every pair of positions "removed" from the range computation) finds the true optimum is `4` — this plan is off by more than 20x. **Why it fails:** the two changes aren't earmarked for `low` and `high` separately. The *same* two changed elements can do both jobs at once: any value assigned to a changed element can simultaneously equal its changed partner (killing `low` for free) *and* sit inside whatever range the untouched elements span (adding nothing to `high`). Treating "fix low" and "fix high" as two different budgets wastes one of only two changes you have.
+
+**What actually reduces the problem: changing an element is the same as deleting it from the range computation.** Set both changed elements to any single value already present among the untouched ones — `low` is 0 (they're equal to each other) and `high` is exactly the spread of the `n - 2` elements left alone, because the duplicate you inserted sits inside their range by construction. So the only real question is *which two elements to leave out*. Sort the array; leaving out any two elements that aren't at an end can't shrink `high` at all (the true min and max both still sit in the remaining set, untouched), so only three exclusions are ever worth computing: the two smallest, the two largest, or one of each — the three ways there are to delete two elements off the ends of a sorted array.
+
+```go
+func minimizeSum(nums []int) int {
+	sort.Ints(nums)
+	n := len(nums)
+	dropTwoSmall := nums[n-1] - nums[2] // exclude the two smallest
+	dropTwoLarge := nums[n-3] - nums[0] // exclude the two largest
+	dropOneEach := nums[n-2] - nums[1]  // exclude one from each end
+	return min(dropTwoSmall, min(dropTwoLarge, dropOneEach))
+}
+```
+
+Verified against both official examples (`[1,4,3,3] -> 0`, `[1,4,7,8,5] -> 3`) and against brute force — every pair of positions excluded from the range computation, 3,000 random arrays sized 3-8 — with zero mismatches.
+
+**Attempt 2, after the reduction is understood: assume the "fair" one-from-each-end exclusion is always the answer, and skip computing the other two.** Once "exclude two elements" replaces "spend two changes," dropping one off each end looks like the obviously safe, symmetric default — why prefer a lopsided, both-from-the-same-side exclusion when both-sides feels balanced?
+
+Counterexample (verified): the same `[1,2,3,4,5,100,101]`. Sorted, `dropOneEach = nums[5] - nums[1] = 100 - 2 = 98`. `dropTwoLarge = nums[4] - nums[0] = 5 - 1 = 4` — dropping *both* outliers (`100` and `101`) off the same, heavy side beats the symmetric choice by 94. **Why it fails:** "one from each end" only wins when the array's mass is roughly balanced around its middle. The moment the outlier weight sits lopsided on one side (a cluster of small values, then a cluster of huge ones, as here), excluding two off the heavy side clears far more range than a token exclusion from each side does. All three candidates have to be computed and compared — none dominates the others in general.
+
+**Remaining implementation details:**
+
+- **Small `n` is safe, verified.** `nums.length >= 3` is the stated constraint. At `n = 3`, all three formulas collapse to comparing an element against itself, giving `0` for every input — correct, since changing 2 of 3 elements always leaves exactly one element standing, whose range against itself is 0. Verified on `[5,1,9]`, `[7,7,7]`, `[1,2,3]`.
+- **Sign is irrelevant, verified — even though the problem never exercises it.** LeetCode constrains `1 <= nums[i] <= 1e9`; the proof never uses sign, only relative order, so it holds unchanged on `[-50,-3,-2,-1,0,1,90]` and across 2,000 random negative/mixed-sign trials. Worth stating explicitly, same as Non-overlapping Intervals' sign-agnostic proof (P6) — the difference here is the input domain never actually tests it, so nothing in the given examples would catch a sign-dependent bug if one existed.
+- **Descending sort without re-deriving the indices breaks in a self-announcing way.** Sorting descending and leaving the formulas as `nums[n-1]-nums[2]` etc. untouched (P3's half-reversal, verified) produces `-98` on the counterexample above — a negative score, which is impossible by definition (`high >= 0`, `low >= 0`). Unlike Non-overlapping Intervals' descending-sort bug (also P3), which silently returns a wrong-but-plausible count, this one hands you an impossible value — a rare case where the half-reversal pitfall is self-flagging rather than silent.
+- **Ties are safe, verified.** Arrays with heavy duplication (values drawn from a 5-value range, 2,000 random trials, sizes 3-10) never diverged from brute force — whichever duplicate copies land at the boundary indices, the three candidate values are unaffected, because the formulas only ever read off sorted positions, not identities.
+
+**Patterns surfaced:** P13 (new — see `pitfall-patterns.md`: the score's two terms look like they need two separate changes, but the same action can zero one term and shrink the other at once), P1 (the "fair, one-from-each-end" exclusion is itself an intrinsic/symmetry-looking heuristic that doesn't measure which exclusion actually shrinks the remaining range the most — verified beaten by an all-from-one-side exclusion), P3 (descending sort without re-deriving the indices, this time failing loudly with an impossible negative score instead of silently), P6 (sign-agnostic proof, confirmed even though the problem's own domain never forces the check), P7 (safe tie, duplicate-heavy stress test).
+
+---
+
+*This note dissects a growing subset of the problems in `greedy-staff-interview-prep-go.md`, across Beats 1 through 10; the tutorial has more problems (sections 6's other candidate-listing problems, section 7's binary-search-the-answer family, section 10's job-sequencing family, section 12's Huffman-style fusion) still waiting for their own dissection. `pitfall-patterns.md` holds the reusable shapes extracted along the way — that catalog keeps growing as this note (or a future one, on a different tutorial) surfaces new ones.*

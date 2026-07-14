@@ -42,6 +42,7 @@ Every entry here was extracted from a problem-specific dissection in `decision-a
 - Course Schedule III — sorting by duration instead of deadline, with the refund mechanism held fixed so only the key changes: `[4,4],[1,10]` scores 1 course under duration order, 2 (optimal) under deadline order.
 - Minimum Refueling Stops — choosing the **nearest** reachable station over the **biggest**, at a single decision point rather than a full sort: `target=26, startFuel=10, stations=[[2,5],[3,20]]` takes 2 stops nearest-first, 1 stop biggest-first.
 - Single-Threaded CPU — sorting/processing by **arrival** (when a task became a candidate) instead of duration (how much timeline it consumes): `[[0,5],[0,1],[0,2]]`, all arriving at once, runs the longest job first under FCFS (`[0,1,2]`) instead of shortest-available-first (`[1,2,0]`).
+- Minimum Score by Changing Two Elements — assuming the "fair," one-exclusion-from-each-end candidate is always best, without checking the other two: `[1,2,3,4,5,100,101]` scores `98` under the symmetric exclusion versus the true `4` from excluding both outliers off the same, heavy side.
 **The tell:** ask "does this field bound how much of the remaining problem this item can block?" If the answer is no, it's an intrinsic-property sort (or pick), not a future-impact one — keep looking for the right key.
 
 ### P2 — Sorting erases a dimension the objective still needs
@@ -62,6 +63,7 @@ Every entry here was extracted from a problem-specific dissection in `decision-a
 - Remove K Digits — building a **non-increasing** stack (pop when the incoming digit is *smaller*) instead of non-decreasing: on `"1432219", k=3` this produces `"4329"`, popping the leading `'1'` to make room for `'4'` — the right stack-and-pop shape, wrong comparison direction, which is actually correct for a "largest number" variant of this problem, not this one.
 - IPO — the affordability gate `capital[i] <= w` is a frontier that must be re-evaluated after every pick, exactly like `end` in Non-overlapping Intervals; freezing it at the starting `w` instead of the current one undercounts (`profits=[2,3,5], capital=[0,1,2], k=2, w=0` scores 2 instead of the correct 7).
 - Single-Threaded CPU — the idle-time frontier must be explicitly advanced when nothing is available; leaving it untouched hangs the loop entirely (verified non-terminating on `[[1,2],[100,1]]` under a `continue`-without-advancing version) rather than merely producing a wrong count — the same un-rederived-carried-state failure surfacing as a hang instead of a silent miscount.
+- Minimum Score by Changing Two Elements — sorting descending while leaving the ascending-derived index formulas untouched produces `-98` on `[1,2,3,4,5,100,101]`: an impossible negative score, since both `low` and `high` are non-negative by definition. A rare case where this pitfall is self-flagging rather than silent, unlike Non-overlapping Intervals' version above.
 **The tell:** before reversing or flipping anything, state in one sentence what the carried state means at each step. If you can't restate it for the changed version, the change isn't done yet — you've only flipped one line of it.
 
 ### P4 — A monotonic step-variable is not a monotonic answer
@@ -103,6 +105,7 @@ Every entry here was extracted from a problem-specific dissection in `decision-a
 - Best Time to Buy/Sell Stock II — the greedy assumes transactions are free, instantaneous, and unlimited; adding a per-transaction fee (LeetCode 714) or a cooldown day (LeetCode 309) falsifies "sum every positive delta" specifically *because* those variants remove the assumption this proof leans on.
 - Coin Change — a stray `0` denomination is harmless in the bottom-up DP (`dp[x-0]+1` is never an improvement over `dp[x]`) but the equally natural top-down memoized version of the *same recurrence* recurses infinitely on it (`rec(x-0)` calls `rec(x)` again before any base case) — the consequence of the same unstated assumption depends on which DP style you reach for first.
 - IPO — the "take the best affordable project" proof depends on `profits[i] >= 0`; verified a hypothetical negative-profit project gets force-taken anyway (it's the only heap entry), landing strictly worse off than doing nothing — the greedy is correct *because* the problem guarantees profit can't hurt you, not because the algorithm checks it.
+- Minimum Score by Changing Two Elements — the three-candidate proof only ever compares relative order, so it holds unchanged on negative and mixed-sign arrays (verified against brute force across 2,000 random trials), even though the stated constraint (`1 <= nums[i] <= 1e9`) never actually exercises that path.
 **The tell:** ask "does my proof step ever use the sign/magnitude/distinctness, or only the relative order — and if the code relies on a stated constraint holding, what happens the instant it doesn't?" State the assumption explicitly rather than letting it hide.
 
 ### P7 — Tie-break assumed safe (or unsafe) without checking interchangeability
@@ -115,6 +118,7 @@ Every entry here was extracted from a problem-specific dissection in `decision-a
 - Assign Cookies and Maximum Units on a Truck — both stress-tested (thousands of shuffled trials) with no change in outcome across ties.
 - Boats to Save People and Course Schedule III — safe by the same interchangeability logic; Course Schedule III additionally verified across all 6 permutations of a 3-way tie.
 - Minimum Refueling Stops — a third confirmation of the same safe shape, two equal-fuel stations.
+- Minimum Score by Changing Two Elements — a 2,000-trial stress test on duplicate-heavy arrays (values drawn from a 5-value range) never diverged from brute force; the three candidate formulas read off sorted positions, not element identities, so duplicates landing at boundary indices change nothing.
 - Partition Labels — the tie question doesn't even arise: two distinct letters can never share a last-occurrence index (each string position holds one character), confirmed structurally impossible by pigeonhole, not merely untested.
 - IPO — two projects tied on profit are interchangeable because they cost the identical amount of the one thing that matters (capital), so which one the heap pops first never changes what unlocks next.
 - Reorganize String — characters tied on frequency are interchangeable; the hold-back rule applies identically regardless of which tied character is on top.
@@ -167,6 +171,13 @@ Every entry here was extracted from a problem-specific dissection in `decision-a
 - Task Scheduler — computing total time as `len(tasks)`, with no model at all for the idle time the cooldown constraint forces: `"AAABBB"`, cooldown 2, needs 8 time units, not 6, because nothing else is available to fill the forced gaps between repeats of the same task.
 **The tell:** ask "does every item this ranking considers actually have a way to be used right now — and if not, is that gate itself being tracked and re-checked, not just assumed away?"
 
+### P13 — Splitting a shared resource across sub-goals that are actually satisfied jointly
+
+**The instinct:** when an objective is a sum of two (or more) terms, and the problem hands you a fixed number of moves, earmark separate moves for separate terms — one move to fix term A, another to fix term B — because that reads like matching resources to needs, one-for-one.
+**Why it fails:** the terms can share a mechanism. A single move can satisfy more than one term at once if the value it introduces is chosen to do double duty — and spending a move on only one term wastes the leverage the other term could have gotten for free from the same action. The fix is to ask what a single action can achieve *jointly*, before assuming each term needs its own dedicated move.
+**Seen in:** Minimum Score by Changing Two Elements — spending one change to zero `low` (make the closest pair equal) and the other to trim `high` (nudge the single worst outlier inward) scores `99` on `[1,2,3,4,5,100,101]`; the true optimum, `4`, comes from realizing both changed elements can be set to the *same* value sitting inside the untouched elements' range, zeroing `low` and leaving `high` entirely to the elements you didn't spend a change on.
+**The tell:** before assigning one resource per term of a combined objective, ask "can one action move more than one term toward its optimum at the same time?" If yes, the terms aren't actually competing for separate budgets.
+
 ---
 
-More patterns get added here as `decision-archaeology.md` grows to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P13`.
+More patterns get added here as `decision-archaeology.md` grows to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P14`.
