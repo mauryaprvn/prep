@@ -167,6 +167,13 @@ Every entry here was extracted from a problem-specific dissection in `decision-a
 - Task Scheduler — computing total time as `len(tasks)`, with no model at all for the idle time the cooldown constraint forces: `"AAABBB"`, cooldown 2, needs 8 time units, not 6, because nothing else is available to fill the forced gaps between repeats of the same task.
 **The tell:** ask "does every item this ranking considers actually have a way to be used right now — and if not, is that gate itself being tracked and re-checked, not just assumed away?"
 
+### P13 — Duplicate results need an exhaustive skip, not a single conditional, at every level that can produce them
+
+**The instinct:** after recording a match, skip one duplicate neighbor with a single `if` (or add duplicate suppression at only one level — the outer loop, say — and assume that's enough) to keep the same combination from being reported twice.
+**Why it fails:** when three or more equal values sit together, a single skip only moves past the second copy — the third and later copies are still sitting at the new pointer position and can immediately re-form the identical combination. Suppressing duplicates needs to exhaust the whole run of tied values (a `while`, not an `if`), and it needs to happen independently at *every* position that could restart the same combination — a fixed outer element and each inner pointer alike — not just the first place a candidate happens to add a check.
+**Seen in:** 3Sum — no dedup at all reports `(-1,0,1)` twice on sorted `[-4,-1,-1,0,1,2]`, once for each `-1` the outer loop fixes; a single-`if` skip on the inner pointers (instead of a `while`) still reports `(-2,1,1)` twice on sorted `[-2,1,1,1,1,1,1]`, because a run of four tied `1`s needs more than one skip to fully clear, and a pair of tied values is too short to expose the difference between `if` and `while` — a candidate who tests only two-way ties ships this believing it's fixed.
+**The tell:** ask "if three (not two) equal values sit in a row here, does my skip clear all of them, or just the first?" Then check every position that could restart the same combination — fixed elements and each pointer alike — not just the one you happened to patch first.
+
 ---
 
-More patterns get added here as `decision-archaeology.md` grows to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P13`.
+More patterns get added here as `decision-archaeology.md` grows to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P14`.
