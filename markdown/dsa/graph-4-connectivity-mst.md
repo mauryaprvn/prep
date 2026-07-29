@@ -157,6 +157,7 @@ Kruskal's MST                              -> DSU decides if an edge joins two t
 - [Number of Connected Components (LC 323)](https://leetcode.com/problems/number-of-connected-components-in-an-undirected-graph/) — `n` minus successful unions.
 - [Redundant Connection (LC 684)](https://leetcode.com/problems/redundant-connection/) — the edge whose `Union` returns `false`.
 - [Accounts Merge (LC 721)](https://leetcode.com/problems/accounts-merge/) — union accounts sharing an email.
+- [Number of Operations to Make Network Connected (LC 1319)](https://leetcode.com/problems/number-of-operations-to-make-network-connected/) — wire up `c` server clusters into one. Each successful `Union` already frees a redundant cable (an edge whose `Union` returns `false`), and joining `c` components needs `c-1` cables, so the answer is `c-1` — but only if you had spares to move, which requires `len(edges) >= n-1`. Fewer cables than that and no rewiring can ever connect `n` machines, so return `-1`. The count of components is the whole answer; the redundant edges just have to exist to pay for it.
 
 ## Variation: DSU with weights / offsets
 

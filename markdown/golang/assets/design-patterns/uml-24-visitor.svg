@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="320" viewBox="0 0 760 320" role="img" aria-labelledby="t d">
+  <title id="t">Visitor UML class diagram</title>
+  <desc id="d">Node interface declares Accept and depends on the Visitor interface, which declares VisitFile and VisitFolder. File and Folder realize Node; SizeVisitor and PrintVisitor realize Visitor. Accept calls back the matching Visit method — double dispatch.</desc>
+  <defs>
+    <marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+      <path d="M1 1 L13 7 L1 13 Z" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+    </marker>
+    <marker id="open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#64748b" stroke-width="1.4"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .box{fill:#fff;stroke-width:1.6}.if{stroke:#4f78b8}.cls{stroke:#64748b}
+      .div{stroke:#dfe3e8;stroke-width:1}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}.stereo{font-size:11.5px;fill:#526077;font-style:italic}
+      .name{font-size:15px;font-weight:700}.mem{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#172033}
+      .lab{font-size:12px;fill:#526077}.role{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;fill:#526077}.c{text-anchor:middle}
+      .real-e{stroke:#64748b;stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+      .real-h{stroke:#64748b;stroke-width:1.5;stroke-dasharray:6 4;fill:none;marker-end:url(#tri)}
+      .dep-e{stroke:#64748b;stroke-width:1.5;stroke-dasharray:5 4;fill:none;marker-end:url(#open)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="760" height="320"/>
+  <rect class="card" x="8" y="8" width="744" height="304" rx="10"/>
+  <text class="t title" x="26" y="34">Visitor — double dispatch: Accept(v) calls back v.Visit(this)</text>
+
+  <!-- Node interface -->
+  <rect class="box if" x="44" y="62" width="200" height="62" rx="3"/>
+  <text class="t stereo c" x="144" y="82">«interface»</text>
+  <text class="t name c" x="144" y="101">Node</text>
+  <line class="div" x1="44" y1="109" x2="244" y2="109"/>
+  <text class="t mem c" x="144" y="122">+ Accept(v Visitor)</text>
+
+  <!-- Visitor interface -->
+  <rect class="box if" x="500" y="52" width="220" height="86" rx="3"/>
+  <text class="t stereo c" x="610" y="72">«interface»</text>
+  <text class="t name c" x="610" y="91">Visitor</text>
+  <line class="div" x1="500" y1="99" x2="720" y2="99"/>
+  <text class="t mem" x="512" y="116">+ VisitFile(*File)</text>
+  <text class="t mem" x="512" y="133">+ VisitFolder(*Folder)</text>
+
+  <!-- Node concretes -->
+  <rect class="box cls" x="44" y="214" width="140" height="56" rx="3"/>
+  <text class="t name c" x="114" y="238">File</text>
+  <line class="div" x1="44" y1="248" x2="184" y2="248"/>
+  <text class="t mem c" x="114" y="265">+ Accept(v)</text>
+
+  <rect class="box cls" x="200" y="214" width="140" height="56" rx="3"/>
+  <text class="t name c" x="270" y="238">Folder</text>
+  <line class="div" x1="200" y1="248" x2="340" y2="248"/>
+  <text class="t mem c" x="270" y="265">+ Accept(v)</text>
+
+  <!-- Visitor concretes -->
+  <rect class="box cls" x="500" y="216" width="128" height="52" rx="3"/>
+  <text class="t name c" x="564" y="246">SizeVisitor</text>
+  <rect class="box cls" x="644" y="216" width="108" height="52" rx="3"/>
+  <text class="t name c" x="698" y="246">PrintVisitor</text>
+
+  <!-- Node depends on Visitor (Accept param) -->
+  <path class="dep-e" d="M244 90 L500 90"/>
+  <text class="t role c" x="372" y="83">«use»  Accept(v Visitor)</text>
+
+  <!-- Node realization rake -->
+  <path class="real-h" d="M144 168 L144 124"/>
+  <path class="real-e" d="M114 168 L270 168"/>
+  <path class="real-e" d="M114 168 L114 214"/>
+  <path class="real-e" d="M270 168 L270 214"/>
+
+  <!-- Visitor realization rake -->
+  <path class="real-h" d="M610 176 L610 138"/>
+  <path class="real-e" d="M564 176 L698 176"/>
+  <path class="real-e" d="M564 176 L564 216"/>
+  <path class="real-e" d="M698 176 L698 216"/>
+
+  <text class="t lab" x="26" y="298">Add an operation → one new Visitor. Add a node type → every Visitor grows a method.</text>
+</svg>

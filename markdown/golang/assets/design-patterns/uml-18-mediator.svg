@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="300" viewBox="0 0 700 300" role="img" aria-labelledby="t d">
+  <title id="t">Mediator UML class diagram</title>
+  <desc id="d">ChatRoom holds a map of Users and defines Send. Each User holds a back-reference to the ChatRoom and defines Say and Receive. Users never reference each other directly.</desc>
+  <defs>
+    <marker id="diamond" viewBox="0 0 20 12" refX="1" refY="6" markerWidth="17" markerHeight="11" orient="auto-start-reverse">
+      <path d="M1 6 L9 1 L17 6 L9 11 Z" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+    </marker>
+    <marker id="open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#64748b" stroke-width="1.4"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .box{fill:#fff;stroke-width:1.6}.cls{stroke:#64748b}.med{stroke:#4f78b8}
+      .div{stroke:#dfe3e8;stroke-width:1}
+      .note{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.2}.note-e{stroke:#cbd5e1;stroke-width:1.2;stroke-dasharray:4 3;fill:none}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}
+      .name{font-size:15px;font-weight:700}.mem{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#172033}
+      .lab{font-size:12px;fill:#526077}.role{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;fill:#526077}.c{text-anchor:middle}
+      .agg-e{stroke:#64748b;stroke-width:1.6;fill:none;marker-start:url(#diamond)}
+      .assoc-e{stroke:#64748b;stroke-width:1.5;fill:none;marker-end:url(#open)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="700" height="300"/>
+  <rect class="card" x="8" y="8" width="684" height="284" rx="10"/>
+  <text class="t title" x="26" y="34">Mediator — peers talk through one hub, never to each other</text>
+
+  <!-- ChatRoom (mediator) -->
+  <rect class="box med" x="240" y="52" width="220" height="80" rx="3"/>
+  <text class="t name c" x="350" y="76">ChatRoom</text>
+  <line class="div" x1="240" y1="86" x2="460" y2="86"/>
+  <text class="t mem" x="252" y="106">- users: map[string]*User</text>
+  <text class="t mem" x="252" y="124">+ Send(from, msg)</text>
+
+  <!-- User (peer) -->
+  <rect class="box cls" x="240" y="196" width="220" height="88" rx="3"/>
+  <text class="t name c" x="350" y="220">User</text>
+  <line class="div" x1="240" y1="230" x2="460" y2="230"/>
+  <text class="t mem" x="252" y="250">- room: *ChatRoom</text>
+  <text class="t mem" x="252" y="268">+ Say(msg)  ·  Receive(…)</text>
+
+  <!-- aggregation: ChatRoom holds many Users -->
+  <path class="agg-e" d="M300 132 L300 196"/>
+  <text class="t role" x="230" y="168">users  *</text>
+
+  <!-- back-reference: User -> ChatRoom -->
+  <path class="assoc-e" d="M400 196 L400 132"/>
+  <text class="t role" x="408" y="168">room</text>
+
+  <!-- note -->
+  <path class="note" d="M510 108 H648 L668 128 V210 H510 Z"/>
+  <path class="note-e" d="M648 108 V128 H668" fill="none"/>
+  <text class="t lab" x="522" y="138">Users do NOT</text>
+  <text class="t lab" x="522" y="156">hold each other →</text>
+  <text class="t lab" x="522" y="174">N² peer edges</text>
+  <text class="t lab" x="522" y="192">collapse to N</text>
+  <path class="note-e" d="M510 160 L460 160"/>
+
+  <text class="t lab" x="26" y="298" opacity="0">.</text>
+</svg>

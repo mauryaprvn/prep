@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="320" viewBox="0 0 720 320" role="img" aria-labelledby="t d">
+  <title id="t">Facade UML class diagram</title>
+  <desc id="d">OrderService holds four unrelated subsystem clients — auth, billing, inventory and notify — and exposes a single PlaceOrder method. The clients share no interface and the facade implements none of theirs.</desc>
+  <defs>
+    <marker id="diamond" viewBox="0 0 20 12" refX="1" refY="6" markerWidth="16" markerHeight="10" orient="auto-start-reverse">
+      <path d="M1 6 L9 1 L17 6 L9 11 Z" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .box{fill:#fff;stroke-width:1.6}.cls{stroke:#64748b}.sub{stroke:#4f78b8}
+      .div{stroke:#dfe3e8;stroke-width:1}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}
+      .name{font-size:15px;font-weight:700}.mem{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#172033}
+      .lab{font-size:12px;fill:#526077}.role{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;fill:#526077}.c{text-anchor:middle}
+      .agg-e{stroke:#64748b;stroke-width:1.5;fill:none;marker-start:url(#diamond)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="720" height="320"/>
+  <rect class="card" x="8" y="8" width="704" height="304" rx="10"/>
+  <text class="t title" x="26" y="34">Facade — one struct holds N unrelated clients behind a task-shaped API</text>
+
+  <!-- OrderService -->
+  <rect class="box cls" x="40" y="74" width="248" height="192" rx="3"/>
+  <text class="t name c" x="164" y="100">OrderService</text>
+  <line class="div" x1="40" y1="110" x2="288" y2="110"/>
+  <text class="t mem" x="52" y="132">- auth: AuthClient</text>
+  <text class="t mem" x="52" y="154">- billing: BillingClient</text>
+  <text class="t mem" x="52" y="176">- inventory: InventoryClient</text>
+  <text class="t mem" x="52" y="198">- notify: NotifyClient</text>
+  <line class="div" x1="40" y1="212" x2="288" y2="212"/>
+  <text class="t mem" x="52" y="236">+ PlaceOrder(user, sku)</text>
+
+  <!-- subsystem clients -->
+  <rect class="box sub" x="520" y="52" width="180" height="44" rx="3"/>
+  <text class="t name c" x="610" y="79">AuthClient</text>
+  <rect class="box sub" x="520" y="116" width="180" height="44" rx="3"/>
+  <text class="t name c" x="610" y="143">BillingClient</text>
+  <rect class="box sub" x="520" y="180" width="180" height="44" rx="3"/>
+  <text class="t name c" x="610" y="207">InventoryClient</text>
+  <rect class="box sub" x="520" y="244" width="180" height="44" rx="3"/>
+  <text class="t name c" x="610" y="271">NotifyClient</text>
+
+  <!-- holds (aggregation rake) -->
+  <path class="agg-e" d="M288 132 L456 132 L456 74 L520 74"/>
+  <path class="agg-e" d="M288 154 L474 154 L474 138 L520 138"/>
+  <path class="agg-e" d="M288 176 L492 176 L492 202 L520 202"/>
+  <path class="agg-e" d="M288 198 L438 198 L438 266 L520 266"/>
+  <text class="t role" x="360" y="126">holds</text>
+
+  <text class="t lab" x="26" y="304">The clients share no interface; the facade implements none of theirs. It just orchestrates the task.</text>
+</svg>

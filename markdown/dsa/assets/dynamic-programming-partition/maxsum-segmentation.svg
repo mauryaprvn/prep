@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="284" viewBox="0 0 720 284" role="img" aria-labelledby="t d">
+  <title id="t">One front-partition segmentation of the array into chunks</title>
+  <desc id="d">Max-Sum Partition on arr = 1,15,7,9,2,5,10 with chunk length at most 3. One segmentation cuts the array into [1,15,7], [9], [2,5,10]; each chunk is scored as its max times its length, giving 15 times 3 = 45, 9 times 1 = 9, and 10 times 3 = 30, total 84. Because a front partition peels only the last chunk off the prefix, it has exactly one recursive child, so one segmentation is a chain f(0) to f(3) to f(4) to f(7), not a binary tree.</desc>
+  <defs>
+    <marker id="ar6" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L8,3 z" fill="#334155"/></marker>
+  </defs>
+  <style>
+    .h{font:600 15px system-ui,sans-serif;fill:#0f172a}
+    .sub{font:12px system-ui,sans-serif;fill:#475569}
+    .box{fill:#fff;stroke:#cbd5e1;stroke-width:1.5}
+    .av{font:700 13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .ai{font:9px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .brk{fill:none;stroke-width:2.2}
+    .sc{font:600 12px ui-monospace,Menlo,monospace;text-anchor:middle}
+    .node{fill:#eef2ff;stroke:#6366f1;stroke-width:1.8}
+    .nbase{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .ntgt{fill:#fff7ed;stroke:#f97316;stroke-width:2.2}
+    .nt{font:700 12px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .edge{stroke:#334155;stroke-width:2;fill:none;marker-end:url(#ar6)}
+    .el{font:600 11px ui-monospace,Menlo,monospace;fill:#c2410c;text-anchor:middle}
+    .cap{font:12px system-ui,sans-serif;fill:#475569}
+    .capb{font:600 12px system-ui,sans-serif;fill:#c2410c}
+  </style>
+
+  <text class="h" x="20" y="24">One segmentation — arr = [1,15,7,9,2,5,10], chunks of length ≤ 3</text>
+
+  <!-- array boxes -->
+  <rect class="box" x="120" y="46" width="44" height="38" rx="5"/><text class="av" x="142" y="70">1</text><text class="ai" x="142" y="98">0</text>
+  <rect class="box" x="168" y="46" width="44" height="38" rx="5"/><text class="av" x="190" y="70">15</text><text class="ai" x="190" y="98">1</text>
+  <rect class="box" x="216" y="46" width="44" height="38" rx="5"/><text class="av" x="238" y="70">7</text><text class="ai" x="238" y="98">2</text>
+  <rect class="box" x="264" y="46" width="44" height="38" rx="5"/><text class="av" x="286" y="70">9</text><text class="ai" x="286" y="98">3</text>
+  <rect class="box" x="312" y="46" width="44" height="38" rx="5"/><text class="av" x="334" y="70">2</text><text class="ai" x="334" y="98">4</text>
+  <rect class="box" x="360" y="46" width="44" height="38" rx="5"/><text class="av" x="382" y="70">5</text><text class="ai" x="382" y="98">5</text>
+  <rect class="box" x="408" y="46" width="44" height="38" rx="5"/><text class="av" x="430" y="70">10</text><text class="ai" x="430" y="98">6</text>
+
+  <!-- chunk brackets -->
+  <path class="brk" style="stroke:#3b82f6" d="M122 108 L122 116 L258 116 L258 108"/>
+  <text class="sc" x="190" y="134" style="fill:#1d4ed8">15 × 3 = 45</text>
+  <path class="brk" style="stroke:#16a34a" d="M266 108 L266 116 L306 116 L306 108"/>
+  <text class="sc" x="286" y="134" style="fill:#15803d">9 × 1 = 9</text>
+  <path class="brk" style="stroke:#d97706" d="M314 108 L314 116 L450 116 L450 108"/>
+  <text class="sc" x="382" y="134" style="fill:#b45309">10 × 3 = 30</text>
+
+  <!-- peel chain -->
+  <text class="sub" x="20" y="176">peel the last chunk → one shorter prefix (a single child):</text>
+  <rect class="nbase" x="70"  y="196" width="78" height="34" rx="6"/><text class="nt" x="109" y="213">f(0)=0</text>
+  <rect class="node"  x="248" y="196" width="78" height="34" rx="6"/><text class="nt" x="287" y="213">f(3)=45</text>
+  <rect class="node"  x="398" y="196" width="78" height="34" rx="6"/><text class="nt" x="437" y="213">f(4)=54</text>
+  <rect class="ntgt"  x="558" y="196" width="82" height="34" rx="6"/><text class="nt" x="599" y="213">f(7)=84</text>
+
+  <path class="edge" d="M150 213 L246 213"/><text class="el" x="198" y="207">+45 [1,15,7]</text>
+  <path class="edge" d="M328 213 L396 213"/><text class="el" x="362" y="207">+9 [9]</text>
+  <path class="edge" d="M478 213 L556 213"/><text class="el" x="517" y="207">+30 [2,5,10]</text>
+
+  <text class="cap" x="20" y="258">total = 45 + 9 + 30 = <tspan class="capb">84</tspan>  ·  value(chunk) = max × length.</text>
+  <text class="cap" x="20" y="277">interval DP splits into <tspan class="capb">two</tspan> recursive halves (a tree); a front partition peels <tspan class="capb">one</tspan> chunk (a chain).</text>
+</svg>

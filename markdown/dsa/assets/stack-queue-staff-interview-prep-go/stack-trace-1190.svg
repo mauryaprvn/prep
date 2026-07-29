@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="256" viewBox="0 0 760 256" role="img" aria-labelledby="t d">
+  <title id="t">The buffer stack evolving character by character on (u(love)i)</title>
+  <desc id="d">Scanning (u(love)i) left to right. Every open paren pushes a fresh empty buffer on top of the stack — the box currently being filled. Letters append to the top buffer. Every close paren reverses the top buffer and appends it to the buffer below. The stack goes empty,empty then empty,u then empty,u,empty then empty,u,love then empty,uevol then empty,uevoli then finally iloveu.</desc>
+  <defs>
+    <style>
+      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
+      .title{font-size:15.5px;font-weight:700}
+      .lab{font-size:12px;fill:#526077}
+      .val{font-family:ui-monospace,Menlo,monospace;font-size:14px;font-weight:700;fill:#172033}
+      .empty{font-family:ui-monospace,Menlo,monospace;font-size:14px;fill:#98a2b3}
+      .hd{font-family:ui-monospace,Menlo,monospace;font-size:17px;font-weight:700}
+      .open{fill:#4f78b8}
+      .close{fill:#c98524}
+      .paused{fill:#f8fafc;stroke:#a7b0bf;stroke-width:1.2}
+      .active{fill:#fff7e6;stroke:#c98524;stroke-width:1.5}
+      .result{fill:#ecfdf5;stroke:#36856b;stroke-width:1.7}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#a7b0bf;stroke-width:1;stroke-dasharray:4 4}
+    </style>
+  </defs>
+  <rect width="760" height="256" fill="#ffffff"/>
+  <text class="t title" x="28" y="26">Scanning (u(love)i) — every ( pushes an empty buffer; every ) reverses the top buffer and folds it down</text>
+
+  <!-- close-step annotations -->
+  <text class="t lab c" x="480" y="88">reverse love → evol, append</text>
+  <text class="t lab c" x="680" y="88">reverse uevoli → iloveu</text>
+
+  <!-- col0 '(' -->
+  <text class="t hd open c" x="80" y="56">(</text><text class="t lab c" x="80" y="72">open outer</text>
+  <rect class="paused" x="44" y="176" width="72" height="24" rx="5"/><text class="t empty c" x="80" y="188">""</text>
+  <rect class="active" x="44" y="149" width="72" height="24" rx="5"/><text class="t empty c" x="80" y="161">""</text>
+
+  <!-- col1 'u' -->
+  <text class="t hd c" x="180" y="56">u</text><text class="t lab c" x="180" y="72">fill</text>
+  <rect class="paused" x="144" y="176" width="72" height="24" rx="5"/><text class="t empty c" x="180" y="188">""</text>
+  <rect class="active" x="144" y="149" width="72" height="24" rx="5"/><text class="t val c" x="180" y="161">u</text>
+
+  <!-- col2 '(' -->
+  <text class="t hd open c" x="280" y="56">(</text><text class="t lab c" x="280" y="72">open inner</text>
+  <rect class="paused" x="244" y="176" width="72" height="24" rx="5"/><text class="t empty c" x="280" y="188">""</text>
+  <rect class="paused" x="244" y="149" width="72" height="24" rx="5"/><text class="t val c" x="280" y="161">u</text>
+  <rect class="active" x="244" y="122" width="72" height="24" rx="5"/><text class="t empty c" x="280" y="134">""</text>
+
+  <!-- col3 'love' -->
+  <text class="t hd c" x="380" y="56">love</text><text class="t lab c" x="380" y="72">fill l,o,v,e</text>
+  <rect class="paused" x="344" y="176" width="72" height="24" rx="5"/><text class="t empty c" x="380" y="188">""</text>
+  <rect class="paused" x="344" y="149" width="72" height="24" rx="5"/><text class="t val c" x="380" y="161">u</text>
+  <rect class="active" x="344" y="122" width="72" height="24" rx="5"/><text class="t val c" x="380" y="134">love</text>
+
+  <!-- col4 ')' -->
+  <text class="t hd close c" x="480" y="56">)</text><text class="t lab c" x="480" y="72">close</text>
+  <rect class="paused" x="444" y="176" width="72" height="24" rx="5"/><text class="t empty c" x="480" y="188">""</text>
+  <rect class="result" x="444" y="149" width="72" height="24" rx="5"/><text class="t val c" x="480" y="161">uevol</text>
+
+  <!-- col5 'i' -->
+  <text class="t hd c" x="580" y="56">i</text><text class="t lab c" x="580" y="72">fill</text>
+  <rect class="paused" x="544" y="176" width="72" height="24" rx="5"/><text class="t empty c" x="580" y="188">""</text>
+  <rect class="active" x="544" y="149" width="72" height="24" rx="5"/><text class="t val c" x="580" y="161">uevoli</text>
+
+  <!-- col6 ')' -->
+  <text class="t hd close c" x="680" y="56">)</text><text class="t lab c" x="680" y="72">close</text>
+  <rect class="result" x="644" y="176" width="72" height="24" rx="5"/><text class="t val c" x="680" y="188">iloveu</text>
+
+  <!-- root floor -->
+  <line class="dash" x1="34" y1="201" x2="726" y2="201"/>
+  <text class="t lab" x="34" y="216">bottom row = root, outside all parentheses (starts as an empty buffer)</text>
+
+  <!-- legend -->
+  <rect class="active" x="250" y="226" width="14" height="14" rx="3"/><text class="t lab" x="270" y="237">filling now</text>
+  <rect class="result" x="360" y="226" width="14" height="14" rx="3"/><text class="t lab" x="380" y="237">just folded into parent</text>
+  <rect class="paused" x="600" y="226" width="14" height="14" rx="3"/><text class="t lab" x="620" y="237">waiting</text>
+</svg>

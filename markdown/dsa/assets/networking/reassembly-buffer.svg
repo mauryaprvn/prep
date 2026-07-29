@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="330" viewBox="0 0 900 330" role="img" aria-labelledby="t d">
+  <title id="t">Packet reassembly: deliver in order, buffer the future, wait on the gap</title>
+  <desc id="d">Packets carry sequence numbers and arrive out of order. The receiver delivers a contiguous run starting at the expected sequence number. Here 3 and 4 are delivered, but 5 is missing, so 6 and 7 sit buffered and cannot be delivered yet. When 5 finally arrives it fills the gap and the whole run 5, 6, 7 is released and expected jumps to 8.</desc>
+  <style>
+    .h{font:600 16px system-ui,sans-serif;fill:#0f172a}
+    .slot{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .done{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .buf{fill:#dbeafe;stroke:#3b82f6;stroke-width:2}
+    .gap{fill:#fee2e2;stroke:#ef4444;stroke-width:2;stroke-dasharray:5 3}
+    .seq{font:600 18px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .cap{font:12px system-ui,sans-serif;fill:#475569;text-anchor:middle}
+    .tag{font:600 13px system-ui,sans-serif;fill:#334155;text-anchor:middle}
+    .ptr{stroke:#f97316;stroke-width:2.5;fill:none}
+  </style>
+  <text class="h" x="30" y="30">Deliver the contiguous prefix; hold the rest until the gap is filled</text>
+
+  <!-- BEFORE row -->
+  <text class="tag" x="70" y="96" style="text-anchor:start;fill:#64748b">before</text>
+  <g>
+    <rect class="done" x="180" y="70" width="70" height="60" rx="8"/><text class="seq" x="215" y="100">3</text>
+    <rect class="done" x="260" y="70" width="70" height="60" rx="8"/><text class="seq" x="295" y="100">4</text>
+    <rect class="gap"  x="340" y="70" width="70" height="60" rx="8"/><text class="seq" x="375" y="100" style="fill:#b91c1c">5?</text>
+    <rect class="buf"  x="420" y="70" width="70" height="60" rx="8"/><text class="seq" x="455" y="100">6</text>
+    <rect class="buf"  x="500" y="70" width="70" height="60" rx="8"/><text class="seq" x="535" y="100">7</text>
+  </g>
+  <text class="cap" x="215" y="150">delivered</text>
+  <text class="cap" x="295" y="150">delivered</text>
+  <text class="cap" x="375" y="150" style="fill:#b91c1c">missing</text>
+  <text class="cap" x="455" y="150">buffered</text>
+  <text class="cap" x="535" y="150">buffered</text>
+
+  <!-- expected pointer BEFORE: diagonal into the box's lower-left, clear of the captions -->
+  <path class="ptr" d="M312 202 L347 133" marker-end="url(#p)"/>
+  <defs><marker id="p" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#f97316"/></marker></defs>
+  <text class="tag" x="375" y="212" style="fill:#c2410c">expected = 5, stuck: 6 and 7 can't pass</text>
+
+  <!-- divider -->
+  <line x1="30" y1="238" x2="870" y2="238" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- AFTER row -->
+  <text class="tag" x="70" y="290" style="text-anchor:start;fill:#64748b">5 arrives</text>
+  <g>
+    <rect class="done" x="340" y="262" width="70" height="52" rx="8"/><text class="seq" x="375" y="288">5</text>
+    <rect class="done" x="420" y="262" width="70" height="52" rx="8"/><text class="seq" x="455" y="288">6</text>
+    <rect class="done" x="500" y="262" width="70" height="52" rx="8"/><text class="seq" x="535" y="288">7</text>
+  </g>
+  <text class="tag" x="600" y="292" style="text-anchor:start;fill:#166534">gap filled: release 5,6,7, expected = 8</text>
+</svg>

@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="500" viewBox="0 0 720 500" role="img" aria-labelledby="t d">
+  <title id="t">The GoF pattern catalog by intent</title>
+  <desc id="d">Three families: Creational (Singleton, Factory Method, Abstract Factory, Builder, Prototype); Structural (Adapter, Bridge, Composite, Decorator, Facade, Flyweight, Proxy); Behavioral (Chain of Responsibility, Command, Iterator, Mediator, Memento, Observer, State, Strategy, Template Method, Visitor).</desc>
+  <defs>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}
+      .hd{font-size:13.5px;font-weight:700}.chip{font-size:12.5px;fill:#172033}.lab{font-size:12px;fill:#526077}.c{text-anchor:middle}
+      .cCre{fill:#e3f4ea}.cStr{fill:#e4eefa}.cBeh{fill:#ece6f4}
+      .kCre{fill:#f2fbf6;stroke:#3f9a6a;stroke-width:1.3}.kStr{fill:#f2f7fc;stroke:#4f78b8;stroke-width:1.3}.kBeh{fill:#f7f4fb;stroke:#8272a6;stroke-width:1.3}
+    </style>
+  </defs>
+  <rect fill="#fff" width="720" height="500"/>
+  <rect class="card" x="8" y="8" width="704" height="484" rx="10"/>
+  <text class="t title" x="24" y="34">The catalog, by intent</text>
+
+  <!-- Creational -->
+  <rect class="cCre" x="28" y="56" width="208" height="34" rx="6"/>
+  <text class="t hd c" x="132" y="79" fill="#2f7d55">Creational · birth</text>
+  <g>
+    <rect class="kCre" x="28" y="104" width="208" height="30" rx="6"/><text class="t chip c" x="132" y="124">Singleton</text>
+    <rect class="kCre" x="28" y="142" width="208" height="30" rx="6"/><text class="t chip c" x="132" y="162">Factory Method</text>
+    <rect class="kCre" x="28" y="180" width="208" height="30" rx="6"/><text class="t chip c" x="132" y="200">Abstract Factory</text>
+    <rect class="kCre" x="28" y="218" width="208" height="30" rx="6"/><text class="t chip c" x="132" y="238">Builder</text>
+    <rect class="kCre" x="28" y="256" width="208" height="30" rx="6"/><text class="t chip c" x="132" y="276">Prototype</text>
+  </g>
+
+  <!-- Structural -->
+  <rect class="cStr" x="256" y="56" width="208" height="34" rx="6"/>
+  <text class="t hd c" x="360" y="79" fill="#3f6aa8">Structural · skeleton</text>
+  <g>
+    <rect class="kStr" x="256" y="104" width="208" height="30" rx="6"/><text class="t chip c" x="360" y="124">Adapter</text>
+    <rect class="kStr" x="256" y="142" width="208" height="30" rx="6"/><text class="t chip c" x="360" y="162">Bridge</text>
+    <rect class="kStr" x="256" y="180" width="208" height="30" rx="6"/><text class="t chip c" x="360" y="200">Composite</text>
+    <rect class="kStr" x="256" y="218" width="208" height="30" rx="6"/><text class="t chip c" x="360" y="238">Decorator</text>
+    <rect class="kStr" x="256" y="256" width="208" height="30" rx="6"/><text class="t chip c" x="360" y="276">Facade</text>
+    <rect class="kStr" x="256" y="294" width="208" height="30" rx="6"/><text class="t chip c" x="360" y="314">Flyweight</text>
+    <rect class="kStr" x="256" y="332" width="208" height="30" rx="6"/><text class="t chip c" x="360" y="352">Proxy</text>
+  </g>
+
+  <!-- Behavioral -->
+  <rect class="cBeh" x="484" y="56" width="208" height="34" rx="6"/>
+  <text class="t hd c" x="588" y="79" fill="#6d5c92">Behavioral · talk</text>
+  <g>
+    <rect class="kBeh" x="484" y="104" width="208" height="30" rx="6"/><text class="t chip c" x="588" y="124">Chain of Responsibility</text>
+    <rect class="kBeh" x="484" y="142" width="208" height="30" rx="6"/><text class="t chip c" x="588" y="162">Command</text>
+    <rect class="kBeh" x="484" y="180" width="208" height="30" rx="6"/><text class="t chip c" x="588" y="200">Iterator</text>
+    <rect class="kBeh" x="484" y="218" width="208" height="30" rx="6"/><text class="t chip c" x="588" y="238">Mediator</text>
+    <rect class="kBeh" x="484" y="256" width="208" height="30" rx="6"/><text class="t chip c" x="588" y="276">Memento</text>
+    <rect class="kBeh" x="484" y="294" width="208" height="30" rx="6"/><text class="t chip c" x="588" y="314">Observer</text>
+    <rect class="kBeh" x="484" y="332" width="208" height="30" rx="6"/><text class="t chip c" x="588" y="352">State</text>
+    <rect class="kBeh" x="484" y="370" width="208" height="30" rx="6"/><text class="t chip c" x="588" y="390">Strategy</text>
+    <rect class="kBeh" x="484" y="408" width="208" height="30" rx="6"/><text class="t chip c" x="588" y="428">Template Method</text>
+    <rect class="kBeh" x="484" y="446" width="208" height="30" rx="6"/><text class="t chip c" x="588" y="466">Visitor</text>
+  </g>
+
+  <text class="t hd" x="40" y="404" fill="#526077">Mnemonic</text>
+  <text class="t lab" x="40" y="428">Creational = how objects are made.</text>
+  <text class="t lab" x="40" y="448">Structural = how they're composed.</text>
+  <text class="t lab" x="40" y="468">Behavioral = how they collaborate.</text>
+</svg>

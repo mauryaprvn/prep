@@ -23,6 +23,7 @@ A cell `(i, j)` is reached only from the cell **above** `(i-1, j)` and the cell 
 ## Problem 1: Unique Paths
 
 > **Problem.** A robot at the top-left of an `m × n` grid wants to reach the bottom-right, moving only **right or down**. How many distinct paths are there? ([LeetCode 62](https://leetcode.com/problems/unique-paths/).)
+> **Example.** `m = 3`, `n = 7` → `28`.
 
 1. **State.** `f(i, j)` = number of paths from `(0,0)` to `(i, j)`.
 2. **Choices.** The last step into `(i, j)` was a move down (from `(i-1, j)`) or a move right (from `(i, j-1)`).
@@ -151,6 +152,7 @@ func uniquePaths(m, n int) int {
 ## Problem 2: Unique Paths II (obstacles)
 
 > **Problem.** Same grid, but some cells contain an obstacle (`grid[i][j] == 1`) that cannot be entered. ([LeetCode 63](https://leetcode.com/problems/unique-paths-ii/).)
+> **Example.** `grid = [[0,0,0],[0,1,0],[0,0,0]]` → `2` — the single obstacle blocks the center.
 
 **One new line.** A blocked cell has **zero** paths through it; everything else is identical.
 
@@ -192,6 +194,7 @@ func uniquePathsWithObstacles(grid [][]int) int {
 ## Problem 3: Minimum Path Sum
 
 > **Problem.** Each cell has a non-negative cost. Moving only right/down, minimize the sum of costs from top-left to bottom-right. ([LeetCode 64](https://leetcode.com/problems/minimum-path-sum/).)
+> **Example.** `grid = [[1,3,1],[1,5,1],[4,2,1]]` → `7` — the path `1 → 3 → 1 → 1 → 1`.
 
 **The change:** counting **sum** becomes optimization **min**, and each cell adds its own cost.
 
@@ -234,6 +237,7 @@ Same skeleton as Unique Paths, two edits: `+` → `min`, and add `grid[i][j]`. T
 ## Problem 4: Triangle
 
 > **Problem.** Given a triangle of numbers, start at the apex and move to an **adjacent** number on the row below (`(i+1, j)` or `(i+1, j+1)`). Minimize the path sum to the bottom row. ([LeetCode 120](https://leetcode.com/problems/triangle/).)
+> **Example.** `triangle = [[2],[3,4],[6,5,7],[4,1,8,3]]` → `11` — the path `2 → 3 → 5 → 1`.
 
 Two things change. The grid has **variable width** (row `i` has `i+1` cells), and the **start is fixed** at the apex while the end is anywhere on the last row. That flips the natural build direction: the base case is the **last row**, and we build **upward** to `(0,0)`.
 
@@ -268,6 +272,7 @@ This is already space-optimized to one row. `dp[j]` (old) is `(i+1, j)` directly
 ## Problem 5: Minimum Falling Path Sum
 
 > **Problem.** In an `n × n` matrix, a falling path starts at **any** cell in the top row and chooses the cell directly below or **diagonally** below-left/right each step. Minimize the path sum to the bottom row. ([LeetCode 931](https://leetcode.com/problems/minimum-falling-path-sum/).)
+> **Example.** `matrix = [[2,1,3],[6,5,4],[7,8,9]]` → `13` — the path `1 → 5 → 7`.
 
 Now both endpoints are **free** (any column in the top row may start, any column in the bottom row may end), and there are **three** downward choices.
 

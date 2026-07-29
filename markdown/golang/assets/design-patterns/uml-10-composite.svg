@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="290" viewBox="0 0 600 290" role="img" aria-labelledby="t d">
+  <title id="t">Composite UML class diagram</title>
+  <desc id="d">Component is an interface with operation. Leaf and Composite realize Component; Composite also aggregates many Components, which makes the structure recursive.</desc>
+  <defs>
+    <marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M1 1 L13 7 L1 13 Z" fill="#fff" stroke="#5b6675" stroke-width="1.2"/></marker>
+    <marker id="diamond" viewBox="0 0 20 12" refX="1" refY="6" markerWidth="18" markerHeight="12" orient="auto-start-reverse"><path d="M1 6 L9 1 L17 6 L9 11 Z" fill="#fff" stroke="#5b6675" stroke-width="1.2"/></marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .ifbox{fill:#eef3fb;stroke:#3f6aa8;stroke-width:1.8}
+      .clsbox{fill:#fff;stroke:#98a2b3;stroke-width:1.5}
+      .div{stroke:#c7d2e0;stroke-width:1}.divc{stroke:#d9dee5;stroke-width:1}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#1a2432}
+      .title{font-size:15.5px;font-weight:700}
+      .stereo{font-size:11.5px;fill:#3f6aa8;font-style:italic}
+      .iname{font-size:15px;font-weight:700}.name{font-size:14px;font-weight:600;fill:#334155}
+      .mem{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#334155}
+      .role{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;fill:#64748b}
+      .foot{font-size:11.5px;fill:#8a94a3}.c{text-anchor:middle}
+      .real{stroke:#5b6675;stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+      .realh{stroke:#5b6675;stroke-width:1.5;stroke-dasharray:6 4;fill:none;marker-end:url(#tri)}
+      .agg{stroke:#5b6675;stroke-width:1.5;fill:none;marker-start:url(#diamond)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="600" height="290"/>
+  <rect class="card" x="8" y="8" width="584" height="274" rx="10"/>
+  <text class="t title" x="24" y="34">Composite</text>
+
+  <rect class="ifbox" x="205" y="50" width="190" height="70" rx="3"/>
+  <text class="t stereo c" x="300" y="70">«interface»</text>
+  <text class="t iname c" x="300" y="90">Component</text>
+  <line class="div" x1="205" y1="99" x2="395" y2="99"/>
+  <text class="t mem c" x="300" y="115">+ operation()</text>
+
+  <rect class="clsbox" x="58" y="206" width="192" height="48" rx="3"/>
+  <text class="t name c" x="154" y="235">Leaf</text>
+
+  <rect class="clsbox" x="350" y="198" width="192" height="64" rx="3"/>
+  <text class="t name c" x="446" y="220">Composite</text>
+  <line class="divc" x1="350" y1="230" x2="542" y2="230"/>
+  <text class="t mem" x="362" y="250">- children: Component[]</text>
+
+  <path class="realh" d="M300 160 L300 120"/>
+  <path class="real" d="M154 160 L446 160"/>
+  <path class="real" d="M154 160 L154 206"/>
+  <path class="real" d="M446 160 L446 198"/>
+
+  <path class="agg" d="M500 198 L500 86 L395 86"/>
+  <text class="t role" x="452" y="80">children  *</text>
+
+  <text class="t foot c" x="300" y="274">Go — Component: Node · Leaf: File · Composite: Folder (the []Component makes it recursive)</text>
+</svg>

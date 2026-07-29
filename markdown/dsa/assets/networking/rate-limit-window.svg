@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" role="img" aria-labelledby="t d">
+  <title id="t">Rate limiting: a sliding window counts recent requests; a token bucket meters them</title>
+  <desc id="d">Top panel: requests are points on a time axis. A window of width W ending at now keeps only requests newer than now minus W. As now advances, old requests drop off the left, so the count of requests inside the window is the rate. Bottom panel: a token bucket refills at a steady rate up to a cap; each request spends one token, and a request with no token available is rejected.</desc>
+  <style>
+    .h{font:600 16px system-ui,sans-serif;fill:#0f172a}
+    .axis{stroke:#94a3b8;stroke-width:2}
+    .win{fill:#dbeafe;stroke:#3b82f6;stroke-width:2}
+    .req{fill:#0f172a}
+    .old{fill:#cbd5e1}
+    .lbl{font:12px system-ui,sans-serif;fill:#475569;text-anchor:middle}
+    .tag{font:600 13px system-ui,sans-serif;fill:#334155}
+    .tok{fill:#22c55e;stroke:#16a34a;stroke-width:1.5}
+    .empty{fill:#f1f5f9;stroke:#cbd5e1;stroke-width:1.5}
+    .bucket{fill:none;stroke:#64748b;stroke-width:2.5}
+    .drop{font:600 13px system-ui,sans-serif;fill:#dc2626}
+  </style>
+  <text class="h" x="30" y="28">Sliding window: keep only the requests newer than (now &#8722; W)</text>
+
+  <!-- window rectangle -->
+  <rect class="win" x="470" y="52" width="360" height="70" rx="8" opacity="0.35"/>
+  <text class="lbl" x="650" y="46" style="font-weight:600;fill:#1d4ed8">window W = last 10s (count = 4)</text>
+
+  <!-- axis -->
+  <line class="axis" x1="60" y1="122" x2="850" y2="122"/>
+  <text class="lbl" x="60" y="146">older</text>
+  <text class="lbl" x="835" y="146" style="font-weight:600;fill:#0f172a">now</text>
+
+  <!-- expired requests (left of window) -->
+  <circle class="old" cx="150" cy="122" r="7"/>
+  <circle class="old" cx="260" cy="122" r="7"/>
+  <circle class="old" cx="380" cy="122" r="7"/>
+  <text class="lbl" x="265" y="98" style="fill:#94a3b8">dropped: too old, slid out the left</text>
+
+  <!-- in-window requests -->
+  <circle class="req" cx="520" cy="122" r="7"/>
+  <circle class="req" cx="620" cy="122" r="7"/>
+  <circle class="req" cx="710" cy="122" r="7"/>
+  <circle class="req" cx="820" cy="122" r="7"/>
+
+  <!-- divider -->
+  <line x1="30" y1="180" x2="870" y2="180" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <text class="h" x="30" y="212">Token bucket: refill at rate r up to a cap; each request spends one token</text>
+
+  <!-- bucket -->
+  <path class="bucket" d="M120 258 L120 322 Q120 334 132 334 L228 334 Q240 334 240 322 L240 258"/>
+  <text class="tag" x="250" y="268" style="text-anchor:start">cap = 5</text>
+  <!-- tokens (3 present) -->
+  <circle class="tok" cx="150" cy="317" r="11"/>
+  <circle class="tok" cx="180" cy="317" r="11"/>
+  <circle class="tok" cx="210" cy="317" r="11"/>
+  <circle class="empty" cx="165" cy="290" r="11"/>
+  <circle class="empty" cx="195" cy="290" r="11"/>
+
+  <!-- refill arrow -->
+  <path d="M150 210 L150 256" stroke="#16a34a" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#16a34a"/></marker></defs>
+  <text class="tag" x="168" y="228" style="fill:#166534">+r tokens/s</text>
+
+  <!-- allowed request -->
+  <path d="M270 302 L360 302" stroke="#22c55e" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+  <text class="tag" x="374" y="298" style="fill:#166534">token left -&gt; allow</text>
+  <text class="lbl" x="374" y="318" style="text-anchor:start">bucket now has 2</text>
+
+  <!-- rejected request -->
+  <path d="M600 302 L666 302" stroke="#dc2626" stroke-width="2.5" fill="none" stroke-dasharray="5 3"/>
+  <text class="drop" x="678" y="298" style="text-anchor:start">empty -&gt; reject (429)</text>
+  <text class="lbl" x="600" y="330" style="text-anchor:start">a burst drains it</text>
+</svg>

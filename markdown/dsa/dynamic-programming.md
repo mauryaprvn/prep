@@ -64,6 +64,7 @@ Keep this picture in your head for the worked problem below — the "calculation
 ## Problem 1: Climbing Stairs
 
 > **Problem.** You are climbing a staircase with `n` steps. Each move you may climb **1 or 2** steps. How many **distinct ways** can you reach the top? ([LeetCode 70](https://leetcode.com/problems/climbing-stairs/).)
+> **Example.** `n = 3` → `3` — the ways are `1+1+1`, `1+2`, `2+1`.
 
 This is the "hello world" of DP, and it is asked for real at Amazon, Google, and Adobe — usually as a warm-up before a harder grid or string DP. Master the pipeline here once and the rest of the note is variations.
 

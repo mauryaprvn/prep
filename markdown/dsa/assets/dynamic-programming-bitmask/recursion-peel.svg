@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520" role="img" aria-labelledby="t d">
+  <title id="t">The recursion peels the last move</title>
+  <desc id="d">The recursion for minimum XOR sum drawn as a DAG from f(111) at the top down to f(000). Every edge removes one element, a guess of who was placed last, labeled with the payment. Node values: f(111)=8, f(110)=6, f(101)=8, f(011)=7, f(100)=5, f(010)=2, f(001)=4, f(000)=0. The green path 111 to 101 to 001 to 000 pays 0+4+4=8, the winning order 5,4,3 read bottom-up. f(100) has two parents, showing one subproblem shared by two orders. f(101)=8 equals the min(8,10) that the forward tree stored for the set {5,4}.</desc>
+  <defs>
+    <marker id="rp1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#64748b"/></marker>
+    <marker id="rp2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#16a34a"/></marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .box{fill:#f8fafc;stroke:#64748b;stroke-width:1.8}
+    .boxg{fill:#dcfce7;stroke:#22c55e;stroke-width:2.5}
+    .boxa{fill:#fef3c7;stroke:#f59e0b;stroke-width:2}
+    .m1{font:600 14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .m2{font:12px ui-monospace,Menlo,monospace;fill:#475569;text-anchor:middle}
+    .e{stroke:#94a3b8;stroke-width:1.8;marker-end:url(#rp1);fill:none}
+    .eg{stroke:#16a34a;stroke-width:3;marker-end:url(#rp2);fill:none}
+    .pay{font:600 12.5px ui-monospace,Menlo,monospace;fill:#334155}
+    .payg{font:700 13px ui-monospace,Menlo,monospace;fill:#15803d}
+    .tag{font:600 12px system-ui,sans-serif;fill:#b45309}
+    .note{font:13px system-ui,sans-serif;fill:#475569}
+  </style>
+  <text class="h" x="24" y="28">The recursion computes the same numbers from the top: peel off who went LAST.</text>
+
+  <!-- edges first -->
+  <path class="e"  d="M410 104 L215 174"/><text class="pay" x="290" y="130">+6 (5 last)</text>
+  <path class="eg" d="M450 104 L450 172"/><text class="payg" x="462" y="140">+0 (3 last)</text>
+  <path class="e"  d="M490 104 L685 174"/><text class="pay" x="562" y="130">+7 (4 last)</text>
+
+  <path class="e"  d="M170 224 L170 302"/><text class="pay" x="128" y="266">+3</text>
+  <path class="e"  d="M230 224 L400 302"/><text class="pay" x="262" y="262">+4</text>
+  <path class="e"  d="M400 224 L245 302"/><text class="pay" x="352" y="246">+5</text>
+  <path class="eg" d="M500 224 L660 302"/><text class="payg" x="516" y="248">+4</text>
+  <path class="e"  d="M680 224 L515 302"/><text class="pay" x="632" y="246">+5</text>
+  <path class="e"  d="M755 224 L755 302"/><text class="pay" x="765" y="266">+3</text>
+
+  <path class="e"  d="M180 354 L388 424"/><text class="pay" x="252" y="398">+5</text>
+  <path class="e"  d="M450 354 L450 416"/><text class="pay" x="460" y="390">+2</text>
+  <path class="eg" d="M720 354 L512 424"/><text class="payg" x="640" y="398">+4</text>
+
+  <!-- level 3: full -->
+  <rect class="boxg" x="375" y="56" width="150" height="48" rx="10"/>
+  <text class="m1" x="450" y="76">f(111) = 8</text>
+  <text class="m2" x="450" y="95">{5,3,4} placed</text>
+
+  <!-- level 2 -->
+  <rect class="box" x="95" y="176" width="150" height="48" rx="10"/>
+  <text class="m1" x="170" y="196">f(110) = 6</text>
+  <text class="m2" x="170" y="215">{3,4} placed</text>
+
+  <rect class="boxg" x="375" y="176" width="150" height="48" rx="10"/>
+  <text class="m1" x="450" y="196">f(101) = 8</text>
+  <text class="m2" x="450" y="215">{5,4} placed</text>
+
+  <rect class="box" x="655" y="176" width="150" height="48" rx="10"/>
+  <text class="m1" x="730" y="196">f(011) = 7</text>
+  <text class="m2" x="730" y="215">{5,3} placed</text>
+
+  <!-- level 1 -->
+  <rect class="boxa" x="95" y="306" width="150" height="48" rx="10"/>
+  <text class="m1" x="170" y="326">f(100) = 5</text>
+  <text class="m2" x="170" y="345">{4} placed</text>
+  <text class="tag" x="40" y="376">two parents &#8594; computed once, read twice</text>
+
+  <rect class="box" x="375" y="306" width="150" height="48" rx="10"/>
+  <text class="m1" x="450" y="326">f(010) = 2</text>
+  <text class="m2" x="450" y="345">{3} placed</text>
+
+  <rect class="boxg" x="655" y="306" width="150" height="48" rx="10"/>
+  <text class="m1" x="730" y="326">f(001) = 4</text>
+  <text class="m2" x="730" y="345">{5} placed</text>
+
+  <!-- level 0 -->
+  <rect class="boxg" x="385" y="418" width="130" height="40" rx="10"/>
+  <text class="m1" x="450" y="443">f(000) = 0</text>
+
+  <text class="note" x="24" y="488">Every edge removes one element &#8212; the guess of who was placed last. A full top-to-bottom path is one complete order, read bottom-up:</text>
+  <text class="note" x="24" y="508">green pays 0+4+4 = 8, the winning wiring [5,4,3]. And f(101) = 8 is exactly the dp[{5,4}] = min(8,10) the forward tree stored.</text>
+</svg>

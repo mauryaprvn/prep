@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="250" viewBox="0 0 720 250" role="img" aria-labelledby="t d">
+  <title id="t">Template Method UML class diagram</title>
+  <desc id="d">Report holds a ReportSteps value and its Run method defines the fixed sequence. ReportSteps carries the injected hooks Fetch, Process and Format as function fields.</desc>
+  <defs>
+    <marker id="diamond" viewBox="0 0 20 12" refX="1" refY="6" markerWidth="17" markerHeight="11" orient="auto-start-reverse">
+      <path d="M1 6 L9 1 L17 6 L9 11 Z" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .box{fill:#fff;stroke-width:1.6}.cls{stroke:#64748b}.hooks{stroke:#4f78b8}
+      .div{stroke:#dfe3e8;stroke-width:1}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}
+      .name{font-size:15px;font-weight:700}.mem{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#172033}
+      .lab{font-size:12px;fill:#526077}.role{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;fill:#526077}.c{text-anchor:middle}
+      .agg-e{stroke:#64748b;stroke-width:1.6;fill:none;marker-start:url(#diamond)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="720" height="250"/>
+  <rect class="card" x="8" y="8" width="704" height="234" rx="10"/>
+  <text class="t title" x="26" y="34">Template Method — Run() fixes the step order; hooks fill the gaps</text>
+
+  <!-- Report -->
+  <rect class="box cls" x="40" y="86" width="220" height="96" rx="3"/>
+  <text class="t name c" x="150" y="110">Report</text>
+  <line class="div" x1="40" y1="120" x2="260" y2="120"/>
+  <text class="t mem" x="52" y="140">- steps: ReportSteps</text>
+  <line class="div" x1="40" y1="150" x2="260" y2="150"/>
+  <text class="t mem" x="52" y="170">+ Run() (string, error)</text>
+
+  <!-- ReportSteps -->
+  <rect class="box hooks" x="360" y="60" width="300" height="128" rx="3"/>
+  <text class="t name c" x="510" y="84">ReportSteps</text>
+  <line class="div" x1="360" y1="94" x2="660" y2="94"/>
+  <text class="t mem" x="372" y="116">+ Fetch:   func() ([]Row, error)</text>
+  <text class="t mem" x="372" y="140">+ Process: func([]Row) []Row</text>
+  <text class="t mem" x="372" y="164">+ Format:  func([]Row) string</text>
+
+  <!-- aggregation: Report holds the hooks -->
+  <path class="agg-e" d="M260 132 L360 132"/>
+  <text class="t role c" x="310" y="124">- steps</text>
+
+  <text class="t lab" x="26" y="220">Run() calls Fetch → Process → Format in order. In Go use function fields — embedding gives no virtual dispatch.</text>
+</svg>

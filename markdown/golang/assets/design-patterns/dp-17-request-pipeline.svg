@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="280" viewBox="0 0 640 280" role="img" aria-labelledby="t d">
+  <title id="t">One request path, six patterns</title>
+  <desc id="d">A factory builds a chain: logging decorator, auth chain link, cache proxy, retry strategy, then the handler, which fans out to audit and metrics observers.</desc>
+  <defs>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.g{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.a{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:13.5px;font-weight:700}.pat{font-size:11.5px;fill:#a8842f;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="280"/>
+  <rect class="card" x="8" y="8" width="624" height="264" rx="12"/>
+  <text class="t title" x="26" y="38">One request path, six patterns</text>
+
+  <rect class="a" x="180" y="56" width="280" height="30" rx="15"/>
+  <text class="t lab c" x="320" y="71">NewServer(opts...) builds the chain — Builder</text>
+
+  <rect class="b" x="30"  y="118" width="104" height="44" rx="8"/><text class="t val c" x="82"  y="140">logging</text>
+  <rect class="b" x="158" y="118" width="104" height="44" rx="8"/><text class="t val c" x="210" y="140">auth</text>
+  <rect class="b" x="286" y="118" width="104" height="44" rx="8"/><text class="t val c" x="338" y="140">cache</text>
+  <rect class="b" x="414" y="118" width="104" height="44" rx="8"/><text class="t val c" x="466" y="140">retry</text>
+  <rect class="g" x="542" y="118" width="68"  height="44" rx="8"/><text class="t val c" x="576" y="140">app</text>
+
+  <text class="t pat c" x="82"  y="110">Decorator</text>
+  <text class="t pat c" x="210" y="110">Chain link</text>
+  <text class="t pat c" x="338" y="110">Proxy</text>
+  <text class="t pat c" x="466" y="110">Strategy</text>
+
+  <path class="dash" d="M134 140 L 154 140"/>
+  <path class="dash" d="M262 140 L 282 140"/>
+  <path class="dash" d="M390 140 L 410 140"/>
+  <path class="dash" d="M518 140 L 538 140"/>
+
+  <path class="dash" d="M210 162 L 210 190"/>
+  <text class="t lab c" x="210" y="204">401 stop</text>
+  <path class="dash" d="M338 162 L 338 190"/>
+  <text class="t lab c" x="338" y="204">hit: early 200</text>
+  <text class="t lab c" x="466" y="204">policy picked per route</text>
+
+  <path class="dash" d="M576 162 C 576 200, 540 216, 500 224"/>
+  <rect class="b" x="380" y="212" width="116" height="26" rx="13"/>
+  <text class="t lab c" x="438" y="225">audit, metrics</text>
+  <text class="t pat c" x="438" y="252">Observer fan-out</text>
+
+  <text class="t lab" x="26" y="252">Name the fingerprints and the whole path reads at a glance.</text>
+</svg>

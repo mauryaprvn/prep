@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-labelledby="t d">
+  <title id="t">Prototype UML class diagram</title>
+  <desc id="d">Cloneable of T is an interface with Clone returning T. Document realizes Cloneable and its Clone returns a new deep-copied pointer to Document. A note warns that slices and maps must be copied explicitly.</desc>
+  <defs>
+    <marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+      <path d="M1 1 L13 7 L1 13 Z" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+    </marker>
+    <marker id="open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#64748b" stroke-width="1.4"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .box{fill:#fff;stroke-width:1.6}.if{stroke:#4f78b8}.cls{stroke:#64748b}
+      .div{stroke:#dfe3e8;stroke-width:1}
+      .note{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.2}.note-e{stroke:#cbd5e1;stroke-width:1.2;stroke-dasharray:4 3;fill:none}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}.stereo{font-size:11.5px;fill:#526077;font-style:italic}
+      .name{font-size:15px;font-weight:700}.mem{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#172033}
+      .lab{font-size:12px;fill:#526077}.role{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;fill:#526077}.c{text-anchor:middle}
+      .real-h{stroke:#64748b;stroke-width:1.5;stroke-dasharray:6 4;fill:none;marker-end:url(#tri)}
+      .dep-e{stroke:#64748b;stroke-width:1.6;fill:none;marker-end:url(#open)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="640" height="300"/>
+  <rect class="card" x="8" y="8" width="624" height="284" rx="10"/>
+  <text class="t title" x="24" y="34">Prototype — Clone() returns the same type</text>
+
+  <!-- Cloneable interface -->
+  <rect class="box if" x="180" y="50" width="220" height="64" rx="3"/>
+  <text class="t stereo c" x="290" y="70">«interface»</text>
+  <text class="t name c" x="290" y="89">Cloneable&lt;T&gt;</text>
+  <line class="div" x1="180" y1="98" x2="400" y2="98"/>
+  <text class="t mem c" x="290" y="114">+ Clone() T</text>
+
+  <!-- Document -->
+  <rect class="box cls" x="160" y="166" width="260" height="118" rx="3"/>
+  <text class="t name c" x="290" y="190">Document</text>
+  <line class="div" x1="160" y1="200" x2="420" y2="200"/>
+  <text class="t mem" x="172" y="220">+ Title: string</text>
+  <text class="t mem" x="172" y="238">+ Sections: []string</text>
+  <text class="t mem" x="172" y="256">+ Tags: map</text>
+  <line class="div" x1="160" y1="264" x2="420" y2="264"/>
+  <text class="t mem" x="172" y="280">+ Clone() *Document</text>
+
+  <!-- realization -->
+  <path class="real-h" d="M290 166 L290 114"/>
+
+  <!-- self dependency: returns deep copy -->
+  <path class="dep-e" d="M420 274 L472 274 L472 224 L420 224"/>
+  <text class="t role" x="430" y="218">returns</text>
+  <text class="t role" x="430" y="256">deep copy</text>
+
+  <!-- note -->
+  <path class="note" d="M470 92 H600 L620 112 V190 H470 Z"/>
+  <path class="note-e" d="M600 92 V112 H620" fill="none"/>
+  <text class="t lab" x="482" y="122">copy slices &amp; maps</text>
+  <text class="t lab" x="482" y="140">explicitly — a shallow</text>
+  <text class="t lab" x="482" y="158">cp := *d shares the</text>
+  <text class="t lab" x="482" y="176">backing storage</text>
+  <path class="note-e" d="M470 150 L420 150"/>
+
+  <text class="t lab" x="24" y="298" opacity="0">.</text>
+</svg>
