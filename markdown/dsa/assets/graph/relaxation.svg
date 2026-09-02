@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="320" viewBox="0 0 760 320" role="img" aria-labelledby="title desc">
+  <title id="title">Edge relaxation</title>
+  <desc id="desc">An edge from u to v with weight w offers v a route costing dist of u plus w; relaxation keeps it only if it beats the current best.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2f73b7"/>
+    </marker>
+  </defs>
+  <style>
+    .bg { fill: #fbfaf7; }
+    .u { fill: #e7f4e8; stroke: #4a9d56; stroke-width: 2; }
+    .v { fill: #d9ebff; stroke: #2f73b7; stroke-width: 2; }
+    .edge { stroke: #2f73b7; stroke-width: 2.4; fill: none; marker-end: url(#arrow); }
+    .panel { fill: #fff; stroke: #d8d3c7; stroke-width: 1.3; }
+    .txt { font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif; fill: #27313b; }
+    .title { font-size: 18px; font-weight: 720; }
+    .small { font-size: 13px; fill: #66717d; }
+    .num { font-size: 17px; font-weight: 720; }
+    .lab { font-size: 14px; font-weight: 700; }
+    .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 14px; fill: #27313b; }
+    .old { fill: #c0392b; font-weight: 700; }
+    .newv { fill: #4a9d56; font-weight: 700; }
+  </style>
+  <rect class="bg" width="760" height="320"/>
+  <text class="txt title" x="36" y="44">Relaxation: does the route through u beat v's current best?</text>
+
+  <!-- nodes -->
+  <circle class="u" cx="150" cy="150" r="34"/><text class="txt num" x="150" y="156" text-anchor="middle">u</text>
+  <text class="txt lab" x="120" y="210">dist[u] = 3</text>
+  <path class="edge" d="M 190 150 L 360 150"/>
+  <text class="txt lab" x="250" y="138" text-anchor="middle">w = 4</text>
+  <circle class="v" cx="400" cy="150" r="34"/><text class="txt num" x="400" y="156" text-anchor="middle">v</text>
+  <text class="txt lab old" x="370" y="210">dist[v] = 9</text>
+
+  <!-- relax box -->
+  <rect class="panel" x="500" y="96" width="232" height="128" rx="14"/>
+  <text class="mono" x="520" y="128">offer = dist[u] + w</text>
+  <text class="mono" x="520" y="152">      = 3 + 4 = 7</text>
+  <text class="mono" x="520" y="184">7 &lt; 9  ✓  improve:</text>
+  <text class="mono newv" x="520" y="208">dist[v] = 7, parent[v]=u</text>
+
+  <text class="txt small" x="36" y="284">The ordering rule decides which u you relax from next. That single choice is BFS vs Dijkstra vs Bellman-Ford.</text>
+</svg>

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="430" viewBox="0 0 860 430" role="img" aria-labelledby="title desc">
+  <title id="title">Dijkstra stale heap entries and lazy deletion</title>
+  <desc id="desc">Because container/heap has no decrease-key, improving a node pushes a new entry and leaves the old worse one behind. A node settles on its first, cheapest pop; later pops of the same node are stale and skipped by the dist check.</desc>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#425466"/></marker>
+  </defs>
+  <style>
+    .bg { fill: #fbfaf7; }
+    .panel { fill: #fff; stroke: #d8d3c7; stroke-width: 1.3; }
+    .node { fill: #d9ebff; stroke: #2f73b7; stroke-width: 1.8; }
+    .settled { fill: #e7f4e8; stroke: #4a9d56; stroke-width: 2; }
+    .edge { stroke: #425466; stroke-width: 2; fill: none; marker-end: url(#ar); }
+    .good { fill: #e7f4e8; stroke: #4a9d56; stroke-width: 2; }
+    .stale { fill: #f3ecec; stroke: #c0392b; stroke-width: 1.8; }
+    .strike { stroke: #c0392b; stroke-width: 2.2; }
+    .txt { font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif; fill: #27313b; }
+    .title { font-size: 18px; font-weight: 720; }
+    .ptitle { font-size: 14px; font-weight: 720; }
+    .small { font-size: 12px; fill: #66717d; }
+    .num { font-size: 15px; font-weight: 720; }
+    .w { font-size: 12.5px; font-weight: 700; fill: #5a6570; }
+    .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 12.5px; fill: #27313b; }
+    .g { fill: #3f8a4b; font-weight: 700; }
+    .r { fill: #c0392b; font-weight: 700; }
+  </style>
+  <rect class="bg" width="860" height="430"/>
+  <text class="txt title" x="32" y="38">A node can sit in the heap twice — settle once, skip the rest</text>
+  <text class="txt small" x="32" y="60">Graph: s→a (1), s→b (5), a→b (1). Node b is pushed as (b,5), then improved to (b,2).</text>
+
+  <!-- LEFT: graph -->
+  <rect class="panel" x="30" y="78" width="300" height="320" rx="14"/>
+  <text class="txt ptitle" x="52" y="106">the graph</text>
+  <path class="edge" d="M 118 138 L 218 138"/>
+  <path class="edge" d="M 100 162 L 158 268"/>
+  <path class="edge" d="M 238 162 L 182 268"/>
+  <circle class="settled" cx="100" cy="138" r="24"/><text class="txt num" x="100" y="144" text-anchor="middle">s</text>
+  <text class="txt small g" x="74" y="180">settled 0</text>
+  <circle class="settled" cx="240" cy="138" r="24"/><text class="txt num" x="240" y="144" text-anchor="middle">a</text>
+  <text class="txt small g" x="216" y="180">settled 1</text>
+  <circle class="settled" cx="170" cy="290" r="24"/><text class="txt num" x="170" y="296" text-anchor="middle">b</text>
+  <text class="txt small g" x="146" y="332">settled 2</text>
+  <text class="w" x="150" y="130">1</text>
+  <text class="w" x="108" y="220">5</text>
+  <text class="w" x="222" y="220">1</text>
+
+  <!-- RIGHT: heap moment -->
+  <rect class="panel" x="350" y="78" width="480" height="320" rx="14"/>
+  <text class="txt ptitle" x="372" y="106">heap after settling a (b is in twice)</text>
+
+  <rect class="good"  x="372" y="122" width="150" height="34" rx="7"/><text class="mono" x="447" y="144" text-anchor="middle">(b, 2)</text>
+  <rect class="stale" x="372" y="160" width="150" height="34" rx="7"/><text class="mono" x="447" y="182" text-anchor="middle">(b, 5)</text>
+  <text class="txt small" x="540" y="142">fresh entry from relaxing a→b</text>
+  <text class="txt small" x="540" y="180">old entry, never removed (no decrease-key)</text>
+
+  <text class="mono g" x="372" y="232">pop (b, 2):  2 == dist[b]  → settle b, dist[b]=2</text>
+
+  <rect class="stale" x="372" y="252" width="150" height="34" rx="7"/><text class="mono" x="447" y="274" text-anchor="middle">(b, 5)</text>
+  <line class="strike" x1="380" y1="258" x2="514" y2="280"/>
+  <text class="mono r" x="540" y="274">later pop (b, 5)…</text>
+
+  <rect class="panel" x="372" y="306" width="436" height="74" rx="10" fill="#fff7f6" stroke="#e7c6c1"/>
+  <text class="mono r" x="388" y="332">if it.dist &gt; dist[u] { continue }   // 5 &gt; 2 → skip</text>
+  <text class="txt small" x="388" y="356">Each node settles on its first (cheapest) pop. Every later pop of</text>
+  <text class="txt small" x="388" y="372">that node is stale and discarded in O(1) — correctness is never at risk.</text>
+</svg>

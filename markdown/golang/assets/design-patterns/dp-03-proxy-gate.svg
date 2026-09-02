@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="240" viewBox="0 0 640 240" role="img" aria-labelledby="t d">
+  <title id="t">Proxy: the call is gated, not enriched</title>
+  <desc id="d">A caller reaches a lazyImage proxy. A gate decides: forward to the real image, or answer the caller directly from cache or with a denial. The real image is drawn dashed because it may not exist yet.</desc>
+  <defs>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <marker id="so" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#26323d"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.a{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .ghost{fill:#f4f6f8;stroke:#9fb1c3;stroke-width:1.4;stroke-dasharray:4 4}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14.5px;font-weight:700}.code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
+      .holds{stroke:#26323d;stroke-width:1.6;fill:none;marker-end:url(#so)}
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="240"/>
+  <rect class="card" x="8" y="8" width="624" height="224" rx="12"/>
+  <text class="t title" x="26" y="38">Proxy: the call is gated, not enriched</text>
+
+  <rect class="b" x="30" y="104" width="96" height="44" rx="8"/><text class="t val c" x="78" y="126">caller</text>
+
+  <rect class="a" x="170" y="92" width="176" height="70" rx="8"/>
+  <text class="t val c" x="258" y="112">lazyImage</text>
+  <text class="t code c" x="258" y="140">real: nil until used</text>
+
+  <path class="a" d="M400 126 l 22 -22 l 22 22 l -22 22 z"/>
+  <text class="t lab c" x="422" y="86">load? allow? cached?</text>
+
+  <rect class="ghost" x="474" y="100" width="140" height="52" rx="8"/>
+  <text class="t val c" x="544" y="120">realImage</text>
+  <text class="t lab c" x="544" y="140">built on first use</text>
+
+  <path class="dash" d="M126 126 L 166 126"/>
+  <path class="holds" d="M346 126 L 396 126"/>
+  <path class="dash" d="M444 126 L 470 126"/>
+  <path class="dash" d="M422 148 C 400 196, 160 200, 82 152"/>
+  <text class="t lab c" x="258" y="196">or answer the caller itself: deny, cached result</text>
+
+  <text class="t lab" x="26" y="220">Decorator's skeleton, different contract: a decorator forwards, a proxy decides.</text>
+</svg>

@@ -1,61 +1,81 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
-  <title id="title">Container With Most Water: move the shorter wall</title>
-  <desc id="desc">Bars are drawn as heights. The shorter wall bounds the area, so advancing the shorter wall is the only move that can improve min(left, right).</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="460" viewBox="0 0 960 460" role="img" aria-labelledby="ti de">
+  <title id="ti">Container With Most Water: area = min(heights[L], heights[R]) × width, and the shorter wall retreats</title>
+  <desc id="de">Two frames. Frame 1: L=0 and R=8; min=1, width=8, area=8. Frame 2: L has advanced (shorter side retreated), R unchanged; min=7, width=7, area=49.</desc>
   <defs>
-    <marker id="arrow3" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
-    </marker>
     <style>
-      .title { font: 600 17px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
-      .label { font: 600 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .bar { fill: #cbd5e1; stroke: #64748b; stroke-width: 1.2; }
-      .barLeft { fill: #fde68a; stroke: #f59e0b; stroke-width: 2; }
-      .barRight { fill: #bae6fd; stroke: #0ea5e9; stroke-width: 2; }
-      .water { fill: #93c5fd; fill-opacity: 0.55; stroke: #2563eb; stroke-dasharray: 4 3; }
-      .arrow { stroke: #334155; stroke-width: 2; marker-end: url(#arrow3); fill: none; }
-      .killed { fill: #fee2e2; }
+      .title { font: 600 15px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .head  { font: 700 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .small { font: 12px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .form  { font: 700 13px ui-monospace, SFMono-Regular, monospace; fill: #0f172a; }
+      .lbl   { font: 700 12px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; text-anchor: middle; }
+      .bar   { fill: #e2e8f0; stroke: #64748b; stroke-width: 1; }
+      .barL  { fill: #fde68a; stroke: #d97706; stroke-width: 2; }
+      .barR  { fill: #bae6fd; stroke: #0284c7; stroke-width: 2; }
+      .water { fill: #93c5fd; fill-opacity: 0.5; stroke: #2563eb; stroke-width: 1.5; stroke-dasharray: 4 3; }
     </style>
   </defs>
 
-  <text x="32" y="32" class="title">Area = min(leftHeight, rightHeight) * width. The shorter side is the binding constraint.</text>
-  <text x="32" y="54" class="small">heights = [1, 8, 6, 2, 5, 4, 8, 3, 7]. L = 0 (height 1), R = 8 (height 7). Width = 8, area = 1 * 8 = 8.</text>
+  <text x="24" y="24" class="title">area = min(heights[L], heights[R]) × (R − L). To beat it, min has to grow — only the shorter wall retreating can do that.</text>
 
-  <g transform="translate(64 80)">
-    <rect class="barLeft" x="0" y="170" width="40" height="20"/>
-    <rect class="bar" x="50" y="30" width="40" height="160"/>
-    <rect class="bar" x="100" y="70" width="40" height="120"/>
-    <rect class="bar" x="150" y="150" width="40" height="40"/>
-    <rect class="bar" x="200" y="90" width="40" height="100"/>
-    <rect class="bar" x="250" y="110" width="40" height="80"/>
-    <rect class="bar" x="300" y="30" width="40" height="160"/>
-    <rect class="bar" x="350" y="130" width="40" height="60"/>
-    <rect class="barRight" x="400" y="50" width="40" height="140"/>
+  <!-- FRAME 1: initial state -->
+  <g transform="translate(20 56)">
+    <text class="head" x="0" y="0">Step 1 — L = 0, R = 8: compute area</text>
 
-    <rect class="water" x="20" y="170" width="400" height="20"/>
+    <rect class="barL" x="0"   y="210" width="40" height="20"/>
+    <rect class="bar"  x="50"  y="70"  width="40" height="160"/>
+    <rect class="bar"  x="100" y="110" width="40" height="120"/>
+    <rect class="bar"  x="150" y="190" width="40" height="40"/>
+    <rect class="bar"  x="200" y="130" width="40" height="100"/>
+    <rect class="bar"  x="250" y="150" width="40" height="80"/>
+    <rect class="bar"  x="300" y="70"  width="40" height="160"/>
+    <rect class="bar"  x="350" y="170" width="40" height="60"/>
+    <rect class="barR" x="400" y="90"  width="40" height="140"/>
 
-    <text class="label" x="14" y="210">L</text>
-    <text class="label" x="414" y="210">R</text>
-    <text class="small" x="0" y="230">height 1</text>
-    <text class="small" x="400" y="230">height 7</text>
+    <line x1="0" y1="230" x2="440" y2="230" stroke="#94a3b8"/>
+
+    <!-- rectangle = area, from L center to R center at level min -->
+    <rect class="water" x="20" y="210" width="400" height="20"/>
+
+    <line x1="20"  y1="250" x2="20"  y2="234" stroke="#0f172a" stroke-width="2"/>
+    <line x1="420" y1="250" x2="420" y2="234" stroke="#0f172a" stroke-width="2"/>
+    <text class="lbl" x="20"  y="266">L</text>
+    <text class="lbl" x="420" y="266">R</text>
+
+    <text class="form" x="0" y="298">min   = min(1, 7) = 1</text>
+    <text class="form" x="0" y="318">width = 8 − 0     = 8</text>
+    <text class="form" x="0" y="338">area  = 1 × 8     = 8</text>
+    <text class="small" x="0" y="362">heights[L] = 1 &lt; heights[R] = 7  →  L is the shorter wall.</text>
   </g>
 
-  <g transform="translate(560 80)">
-    <text class="title" x="0" y="0">Move the shorter wall (left) inward</text>
-    <text class="small" x="0" y="24">If you moved R instead:</text>
-    <text class="small" x="0" y="44">- width strictly decreases</text>
-    <text class="small" x="0" y="64">- binding min stays bounded by 1</text>
-    <text class="small" x="0" y="84">- every such pair is dominated</text>
-    <text class="small" x="0" y="120">Moving L is the only move that can</text>
-    <text class="small" x="0" y="140">find a taller binding wall, since the</text>
-    <text class="small" x="0" y="160">new left might exceed 1.</text>
+  <!-- FRAME 2: after L advances -->
+  <g transform="translate(500 56)">
+    <text class="head" x="0" y="0">Step 2 — L advanced (shorter wall retreated)</text>
 
-    <rect x="0" y="180" width="360" height="80" rx="8" fill="#fff7ed" stroke="#f97316"/>
-    <text class="label" x="14" y="206">Exchange argument</text>
-    <text class="small" x="14" y="228">For pairs (L, j) with j &lt; R, both width</text>
-    <text class="small" x="14" y="246">and binding height shrink or stay equal,</text>
-    <text class="small" x="14" y="264">so (L, R) dominates row L. Discard L.</text>
+    <rect class="bar"  x="0"   y="210" width="40" height="20"/>
+    <rect class="barL" x="50"  y="70"  width="40" height="160"/>
+    <rect class="bar"  x="100" y="110" width="40" height="120"/>
+    <rect class="bar"  x="150" y="190" width="40" height="40"/>
+    <rect class="bar"  x="200" y="130" width="40" height="100"/>
+    <rect class="bar"  x="250" y="150" width="40" height="80"/>
+    <rect class="bar"  x="300" y="70"  width="40" height="160"/>
+    <rect class="bar"  x="350" y="170" width="40" height="60"/>
+    <rect class="barR" x="400" y="90"  width="40" height="140"/>
+
+    <line x1="0" y1="230" x2="440" y2="230" stroke="#94a3b8"/>
+
+    <!-- rectangle = area at level 7, from new L center to R center -->
+    <rect class="water" x="70" y="90" width="350" height="140"/>
+
+    <line x1="70"  y1="250" x2="70"  y2="234" stroke="#0f172a" stroke-width="2"/>
+    <line x1="420" y1="250" x2="420" y2="234" stroke="#0f172a" stroke-width="2"/>
+    <text class="lbl" x="70"  y="266">L</text>
+    <text class="lbl" x="420" y="266">R</text>
+
+    <text class="form" x="0" y="298">min   = min(8, 7) = 7</text>
+    <text class="form" x="0" y="318">width = 8 − 1     = 7</text>
+    <text class="form" x="0" y="338">area  = 7 × 7     = 49</text>
+    <text class="small" x="0" y="362">min jumped from 1 to 7 — width lost 1, area gained 41.</text>
   </g>
 
-  <text class="small" x="32" y="360">After advancing L: new pair is (L=1, R=8) with heights (8, 7), area = min(8,7) * 7 = 49.</text>
+  <text x="24" y="440" class="small">If we moved R instead: width still shrinks AND min stays capped at 1 (L unchanged) → every such pair is strictly dominated.</text>
 </svg>

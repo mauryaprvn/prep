@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500" viewBox="0 0 900 500" role="img" aria-labelledby="title desc">
+  <title id="title">Dijkstra complexity derived from the code</title>
+  <desc id="desc">Each line of Dijkstra is charged a cost times how often it runs. Summing init O(V), pops and pushes each up to E times an O(log V) heap operation, and one O(1) touch per edge, gives O((V+E) log V).</desc>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2f73b7"/></marker>
+  </defs>
+  <style>
+    .bg { fill: #fbfaf7; }
+    .panel { fill: #fff; stroke: #d8d3c7; stroke-width: 1.3; }
+    .codebox { fill: #1f2630; }
+    .txt { font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif; fill: #27313b; }
+    .title { font-size: 18px; font-weight: 720; }
+    .small { font-size: 12px; fill: #66717d; }
+    .ptitle { font-size: 13.5px; font-weight: 720; }
+    .code { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 13.5px; fill: #e6edf3; }
+    .key { fill: #79c0ff; } .kw { fill: #ff9b72; } .dim { fill: #8b98a5; }
+    .chipV { fill: #e7f4e8; stroke: #4a9d56; stroke-width: 1.3; }
+    .chipL { fill: #d9ebff; stroke: #2f73b7; stroke-width: 1.3; }
+    .chipE { fill: #fff1dc; stroke: #c47b24; stroke-width: 1.3; }
+    .chiptxt { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; font-weight: 700; fill: #27313b; }
+    .math { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 13px; fill: #27313b; }
+    .mlab { font-size: 11.5px; fill: #8a8270; }
+    .g { fill: #3f8a4b; } .b { fill: #2f73b7; } .o { fill: #b9762a; }
+    .final { fill: #eaf3ff; stroke: #2f73b7; stroke-width: 2; }
+    .arrow { stroke: #2f73b7; stroke-width: 1.6; fill: none; marker-end: url(#ar); }
+  </style>
+  <rect class="bg" width="900" height="500"/>
+  <text class="txt title" x="32" y="38">Read the cost straight off the code</text>
+  <text class="txt small" x="32" y="60">Charge every line: (cost of one run) × (how many times it runs). Then add the columns up.</text>
+
+  <!-- CODE PANEL -->
+  <rect class="codebox" x="30" y="80" width="500" height="324" rx="12"/>
+  <text class="code dim" x="48" y="110">func dijkstra(g, src):</text>
+
+  <text class="code" x="48" y="138"><tspan class="kw">  dist</tspan>[*] = ∞</text>
+  <rect class="chipV" x="372" y="123" width="138" height="22" rx="6"/><text class="chiptxt" x="382" y="139">O(V)   · init</text>
+
+  <text class="code" x="48" y="162">  push(src, 0)</text>
+
+  <text class="code" x="48" y="190"><tspan class="key">  while</tspan> heap not empty:</text>
+
+  <text class="code" x="48" y="218">    (u,d) = popMin()</text>
+  <rect class="chipL" x="372" y="203" width="138" height="22" rx="6"/><text class="chiptxt" x="382" y="219">O(log H) ·×pops</text>
+
+  <text class="code" x="48" y="246"><tspan class="key">    if</tspan> d &gt; dist[u]: skip</text>
+  <rect class="chipE" x="372" y="231" width="138" height="22" rx="6"/><text class="chiptxt" x="382" y="247">O(1)</text>
+
+  <text class="code" x="48" y="274"><tspan class="key">    for</tspan> (u→v, w):</text>
+  <rect class="chipE" x="372" y="259" width="138" height="22" rx="6"/><text class="chiptxt" x="382" y="275">Σ = E edges</text>
+
+  <text class="code" x="48" y="302"><tspan class="key">      if</tspan> d+w &lt; dist[v]:</text>
+  <text class="code" x="48" y="326">        dist[v] = d+w</text>
+  <text class="code" x="48" y="350">        push(v, d+w)</text>
+  <rect class="chipL" x="372" y="335" width="138" height="22" rx="6"/><text class="chiptxt" x="382" y="351">O(log H)·×push</text>
+
+  <text class="code dim" x="48" y="384">  // H = heap size ≤ E</text>
+
+  <!-- MATH PANEL -->
+  <rect class="panel" x="548" y="80" width="324" height="390" rx="12"/>
+  <text class="txt ptitle" x="566" y="106">add the columns</text>
+
+  <text class="math" x="566" y="138">T  =  <tspan class="g">O(V)</tspan></text>
+  <text class="mlab" x="700" y="138">init the dist array</text>
+  <text class="math" x="566" y="162">   +  <tspan class="b">#pops · O(log H)</tspan></text>
+  <text class="mlab" x="566" y="178">      each pop = one extract-min</text>
+  <text class="math" x="566" y="204">   +  <tspan class="o">Σ deg(u) · O(1)</tspan></text>
+  <text class="mlab" x="566" y="220">      touch every edge once</text>
+  <text class="math" x="566" y="246">   +  <tspan class="b">#pushes · O(log H)</tspan></text>
+  <text class="mlab" x="566" y="262">      each improve = one insert</text>
+
+  <line x1="566" y1="280" x2="854" y2="280" stroke="#e4ddcf" stroke-width="1.2"/>
+
+  <text class="math" x="566" y="304">bounds:</text>
+  <text class="math" x="566" y="326">  #pops ≤ #pushes ≤ <tspan class="o">E</tspan></text>
+  <text class="math" x="566" y="348">  Σ deg = <tspan class="o">E</tspan>  (2E undirected)</text>
+  <text class="math" x="566" y="370">  log H ≤ log E ≤ <tspan class="b">2·log V</tspan></text>
+
+  <line x1="566" y1="386" x2="854" y2="386" stroke="#e4ddcf" stroke-width="1.2"/>
+
+  <text class="math" x="566" y="410">= O(V) + O(E log E) + O(E)</text>
+  <text class="math" x="566" y="430">= O(V + E·log E)</text>
+
+  <rect class="final" x="566" y="442" width="288" height="30" rx="8"/>
+  <text class="math" x="582" y="462" font-weight="700" fill="#1d4ed8">T = O((V + E) · log V)</text>
+
+  <!-- link braces: two log-H chips feed "#pops/#pushes" -->
+  <path class="arrow" d="M 510 214 C 545 214, 545 152, 562 152"/>
+</svg>

@@ -1,64 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="320" viewBox="0 0 960 320" role="img" aria-labelledby="title desc">
-  <title id="title">Bracket pairing pop</title>
-  <desc id="desc">Each opener pushes; a closer pops only when it matches the top opener.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="240" viewBox="0 0 640 240" role="img" aria-labelledby="t d">
+  <title id="t">Pairing: a closer pops its matching opener</title>
+  <desc id="d">The stack holds openers ( and [. A ] arrives; it matches [ on top, which pops. The frame is a bare identity.</desc>
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
-    </marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
     <style>
-      .bg{fill:#fbfaf7}
-      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
-      .frame{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:8}
-      .frame-hot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.8;rx:8}
-      .frame-pop{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8;rx:8}
-      .frame-bad{fill:#ffe1e1;stroke:#c44a4a;stroke-width:1.8;rx:8}
-      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#27313b}
-      .muted{fill:#66717d}
-      .label{font-size:16px;font-weight:650}
-      .small{font-size:13px}
-      .num{font-size:22px;font-weight:720}
-      .arrow{stroke:#3b5b7d;stroke-width:2;fill:none;marker-end:url(#arr)}
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:18px;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
     </style>
   </defs>
-  <rect class="bg" width="960" height="320"/>
+  <rect class="bg" width="640" height="240"/>
+  <rect class="card" x="8" y="8" width="624" height="224" rx="12"/>
+  <text class="t title" x="26" y="36">Pairing: a closer pops its matching opener</text>
 
-  <text class="txt label" x="42" y="36">input "([{}])" — three pushes, one match-pop, two more match-pops</text>
+  <text class="t lab c" x="120" y="72">before</text>
+  <rect class="ans" x="80" y="86" width="80" height="42" rx="6"/><text class="t val c" x="120" y="108">[</text>
+  <rect class="b"   x="80" y="132" width="80" height="42" rx="6"/><text class="t val c" x="120" y="154">(</text>
 
-  <rect class="panel" x="42" y="56" width="200" height="240"/>
-  <text class="txt small muted" x="60" y="80">after '(' '[' '{'</text>
-  <rect class="frame" x="100" y="232" width="80" height="42"/>
-  <text class="txt num" x="132" y="260">(</text>
-  <rect class="frame" x="100" y="180" width="80" height="42"/>
-  <text class="txt num" x="132" y="208">[</text>
-  <rect class="frame-hot" x="100" y="128" width="80" height="42"/>
-  <text class="txt num" x="132" y="156">{</text>
-  <text class="txt small muted" x="190" y="154">top</text>
+  <rect class="cur" x="230" y="86" width="80" height="42" rx="6"/><text class="t val c" x="270" y="108">]</text>
+  <text class="t lab c" x="270" y="72">closer arrives</text>
+  <path class="dash" d="M230 107 L166 107"/>
+  <text class="t lab c" x="200" y="88">matches</text>
 
-  <path class="arrow" d="M 256 168 L 308 168"/>
-  <text class="txt small" x="262" y="158">'}' arrives</text>
+  <text class="t lab c" x="440" y="72">after</text>
+  <rect class="b" x="400" y="132" width="80" height="42" rx="6"/><text class="t val c" x="440" y="154">(</text>
 
-  <rect class="panel" x="320" y="56" width="200" height="240"/>
-  <text class="txt small muted" x="338" y="80">'}' matches '{' → pop</text>
-  <rect class="frame" x="378" y="232" width="80" height="42"/>
-  <text class="txt num" x="412" y="260">(</text>
-  <rect class="frame-hot" x="378" y="180" width="80" height="42"/>
-  <text class="txt num" x="412" y="208">[</text>
-  <rect class="frame-pop" x="378" y="128" width="80" height="42"/>
-  <text class="txt num" x="412" y="156">{ ✓</text>
-
-  <path class="arrow" d="M 534 168 L 586 168"/>
-  <text class="txt small" x="540" y="158">']' ')'</text>
-
-  <rect class="panel" x="598" y="56" width="200" height="240"/>
-  <text class="txt small muted" x="616" y="80">all matched → empty</text>
-  <rect class="frame-pop" x="656" y="232" width="80" height="42"/>
-  <text class="txt num" x="690" y="260">(✓</text>
-  <rect class="frame-pop" x="656" y="180" width="80" height="42"/>
-  <text class="txt num" x="690" y="208">[✓</text>
-
-  <rect class="panel" x="812" y="56" width="124" height="240"/>
-  <text class="txt small muted" x="826" y="80">verdict</text>
-  <text class="txt num" x="838" y="170">valid</text>
-  <text class="txt small muted" x="826" y="198">empty stack</text>
-  <text class="txt small muted" x="826" y="216">at end of input</text>
+  <text class="t lab" x="26" y="200">The frame carries nothing but identity: the opener itself, or its index. The pop proves "this bracket just closed."</text>
 </svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="220" viewBox="0 0 680 220" role="img" aria-labelledby="t d">
+  <title id="t">Binary-search the answer: feasibility flips once, from no to yes</title>
+  <desc id="d">Candidate answers 1 to 8. Values 1, 2, 3 fail. Values 4 through 8 work. The first working value, 4, is the answer.</desc>
+  <defs>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .bad{fill:#f6dede;stroke:#c96b6b;stroke-width:1.4}
+      .ok{fill:#d9ece0;stroke:#7bbf9e;stroke-width:1.4}
+      .ans{fill:#cdeadd;stroke:#479a74;stroke-width:2.2}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}
+      .lab{font-size:12.5px;fill:#6a7480}.glyph{font-size:20px;font-weight:700}.k{font-size:12.5px;fill:#6a7480}
+      .c{text-anchor:middle;dominant-baseline:middle}
+    </style>
+  </defs>
+  <rect class="bg" width="680" height="220"/>
+  <rect class="card" x="8" y="8" width="664" height="204" rx="12"/>
+  <text class="t title" x="26" y="38">Binary-search the answer: feasibility flips once</text>
+
+  <rect class="bad" x="48"  y="60" width="64" height="48" rx="6"/><text class="t glyph c" x="80"  y="85" fill="#b34a4a">&#10007;</text>
+  <rect class="bad" x="120" y="60" width="64" height="48" rx="6"/><text class="t glyph c" x="152" y="85" fill="#b34a4a">&#10007;</text>
+  <rect class="bad" x="192" y="60" width="64" height="48" rx="6"/><text class="t glyph c" x="224" y="85" fill="#b34a4a">&#10007;</text>
+  <rect class="ans" x="264" y="60" width="64" height="48" rx="6"/><text class="t glyph c" x="296" y="85" fill="#2f7d5c">&#10003;</text>
+  <rect class="ok"  x="336" y="60" width="64" height="48" rx="6"/><text class="t glyph c" x="368" y="85" fill="#2f7d5c">&#10003;</text>
+  <rect class="ok"  x="408" y="60" width="64" height="48" rx="6"/><text class="t glyph c" x="440" y="85" fill="#2f7d5c">&#10003;</text>
+  <rect class="ok"  x="480" y="60" width="64" height="48" rx="6"/><text class="t glyph c" x="512" y="85" fill="#2f7d5c">&#10003;</text>
+  <rect class="ok"  x="552" y="60" width="64" height="48" rx="6"/><text class="t glyph c" x="584" y="85" fill="#2f7d5c">&#10003;</text>
+
+  <text class="t k c" x="80"  y="126">1</text>
+  <text class="t k c" x="152" y="126">2</text>
+  <text class="t k c" x="224" y="126">3</text>
+  <text class="t k c" x="296" y="126">4</text>
+  <text class="t k c" x="368" y="126">5</text>
+  <text class="t k c" x="440" y="126">6</text>
+  <text class="t k c" x="512" y="126">7</text>
+  <text class="t k c" x="584" y="126">8</text>
+
+  <text class="t lab c" x="152" y="150">too small</text>
+  <text class="t lab c" x="476" y="150">works</text>
+
+  <path d="M296 182 L296 132" fill="none" stroke="#479a74" stroke-width="1.8" marker-end="url(#a)"/>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#479a74"/></marker></defs>
+  <text class="t lab c" x="296" y="196" fill="#2f7d5c">smallest that works = the answer</text>
+</svg>

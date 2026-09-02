@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="220" viewBox="0 0 640 220" role="img" aria-labelledby="t d">
+  <title id="t">The comparator compares the two concatenations</title>
+  <desc id="d">Placing 3 before 34 spells 334. Placing 34 before 3 spells 343, which is larger, so 34 goes first even though 34 is the bigger integer.</desc>
+  <defs>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:16px;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .mono{font-family:ui-monospace,SFMono-Regular,monospace}
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="220"/>
+  <rect class="card" x="8" y="8" width="624" height="204" rx="12"/>
+  <text class="t title" x="26" y="38">Which of 3 and 34 goes first? Spell both orders out</text>
+
+  <text class="t lab" x="60" y="72">3 first</text>
+  <rect class="b" x="60" y="84" width="42" height="34" rx="6"/><text class="t val c mono" x="81" y="102">3</text>
+  <rect class="b" x="108" y="84" width="56" height="34" rx="6"/><text class="t val c mono" x="136" y="102">34</text>
+  <text class="t val c" x="192" y="102">=</text>
+  <rect class="b" x="216" y="84" width="80" height="34" rx="6"/><text class="t val c mono" x="256" y="102">334</text>
+
+  <text class="t lab" x="380" y="72">34 first</text>
+  <rect class="ans" x="380" y="84" width="56" height="34" rx="6"/><text class="t val c mono" x="408" y="102">34</text>
+  <rect class="ans" x="442" y="84" width="42" height="34" rx="6"/><text class="t val c mono" x="463" y="102">3</text>
+  <text class="t val c" x="508" y="102">=</text>
+  <rect class="ans" x="532" y="84" width="80" height="34" rx="6"/><text class="t val c mono" x="572" y="102">343 &#10003;</text>
+
+  <text class="t lab" x="26" y="152">343 &gt; 334, so 34 goes first even though 34 &gt; 3 as integers.</text>
+  <text class="t lab" x="26" y="190">Sort with: a before b when a+b &gt; b+a. An adjacent swap changes only this pair, so the best order has no inversions.</text>
+</svg>

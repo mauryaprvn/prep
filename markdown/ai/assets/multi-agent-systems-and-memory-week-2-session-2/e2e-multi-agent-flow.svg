@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760" role="img" aria-labelledby="title desc">
+  <title id="title">End-to-end multi-agent incident flow</title>
+  <desc id="desc">An incident enters an orchestrator, which builds working memory, calls specialist agents, runs a critic and refiner loop, writes durable memory, and returns an approved remediation plan.</desc>
+  <defs>
+    <style>
+      .bg { fill: #fbfbf8; }
+      .box { fill: #ffffff; stroke: #d2d7df; stroke-width: 2; rx: 8; }
+      .orch { fill: #e8f1ff; stroke: #6d93c9; }
+      .agent { fill: #eef8f0; stroke: #79ad84; }
+      .memory { fill: #fff2dc; stroke: #c7954c; }
+      .risk { fill: #f9e9ed; stroke: #b66e7b; }
+      .text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #20242a; font-size: 17px; }
+      .small { font-size: 13px; fill: #4b5563; }
+      .title { font-size: 28px; font-weight: 700; fill: #171a1f; }
+      .label { font-size: 15px; font-weight: 700; fill: #20242a; }
+      .arrow { stroke: #333b45; stroke-width: 2.4; fill: none; marker-end: url(#arrow); }
+      .dash { stroke: #777f8c; stroke-width: 2; fill: none; marker-end: url(#arrowSoft); stroke-dasharray: 6 5; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#333b45"/>
+    </marker>
+    <marker id="arrowSoft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#777f8c"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1280" height="760"/>
+  <text class="title" x="48" y="54">One incident, end to end</text>
+  <text class="small" x="48" y="84">The orchestrator owns the loop. Specialists own narrow tasks. Memory carries only useful state. The critic blocks unsafe remediation.</text>
+
+  <rect class="box" x="50" y="140" width="165" height="90"/>
+  <text class="label" x="82" y="174">1. Incident</text>
+  <text class="small" x="76" y="201">alert, logs, SLO</text>
+
+  <rect class="box orch" x="285" y="125" width="230" height="120"/>
+  <text class="label" x="330" y="160">2. Orchestrator</text>
+  <text class="small" x="315" y="188">classifies task</text>
+  <text class="small" x="315" y="210">sets budget + stop rule</text>
+
+  <rect class="box memory" x="585" y="125" width="230" height="120"/>
+  <text class="label" x="628" y="160">3. Working memory</text>
+  <text class="small" x="615" y="188">incident facts</text>
+  <text class="small" x="615" y="210">hypotheses, tool results</text>
+
+  <rect class="box agent" x="110" y="340" width="220" height="105"/>
+  <text class="label" x="155" y="374">4a. Triage</text>
+  <text class="small" x="142" y="402">symptoms and blast radius</text>
+
+  <rect class="box agent" x="390" y="340" width="220" height="105"/>
+  <text class="label" x="430" y="374">4b. Runbook</text>
+  <text class="small" x="420" y="402">known fixes and risks</text>
+
+  <rect class="box agent" x="670" y="340" width="220" height="105"/>
+  <text class="label" x="710" y="374">4c. Remediator</text>
+  <text class="small" x="700" y="402">candidate action plan</text>
+
+  <rect class="box risk" x="950" y="340" width="220" height="105"/>
+  <text class="label" x="1000" y="374">5. Critic</text>
+  <text class="small" x="985" y="402">checks safety and evidence</text>
+
+  <rect class="box orch" x="410" y="585" width="220" height="105"/>
+  <text class="label" x="454" y="619">6. Refiner</text>
+  <text class="small" x="438" y="647">tightens plan or refuses</text>
+
+  <rect class="box memory" x="710" y="585" width="220" height="105"/>
+  <text class="label" x="748" y="619">7. Memory write</text>
+  <text class="small" x="744" y="647">summary, decision, outcome</text>
+
+  <rect class="box" x="1010" y="585" width="190" height="105"/>
+  <text class="label" x="1044" y="619">8. Operator</text>
+  <text class="small" x="1036" y="647">approved plan or refusal</text>
+
+  <path class="arrow" d="M 215 185 L 285 185"/>
+  <path class="arrow" d="M 515 185 L 585 185"/>
+  <path class="arrow" d="M 700 245 C 700 290, 220 290, 220 340"/>
+  <path class="arrow" d="M 700 245 C 700 292, 500 292, 500 340"/>
+  <path class="arrow" d="M 700 245 C 700 292, 780 292, 780 340"/>
+  <path class="arrow" d="M 890 392 L 950 392"/>
+  <path class="arrow" d="M 1060 445 C 1060 525, 520 525, 520 585"/>
+  <path class="arrow" d="M 630 637 L 710 637"/>
+  <path class="arrow" d="M 930 637 L 1010 637"/>
+  <path class="dash" d="M 520 585 C 315 530, 330 470, 390 430"/>
+  <text class="small" x="290" y="538">critic can send the plan back for refinement</text>
+</svg>

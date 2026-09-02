@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="430" viewBox="0 0 900 430" role="img" aria-labelledby="t d">
+  <title id="t">Same visited set, different futures: TSP needs the endpoint</title>
+  <desc id="d">Two partial tours on the example distance matrix. Route A walks 0 to 1 to 2 spending 45; route B walks 0 to 2 to 1 spending 50. Both have visited the set {0,1,2}, mask 0111 — the mask stores membership, never order. But the next hop to city 3 costs 30 from city 2 and 25 from city 1, so the set alone cannot be the state. TSP keeps dp[mask][i]: dp[0111][2] = 45 and dp[0111][1] = 50 are different entries.</desc>
+  <defs>
+    <marker id="te1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker>
+    <marker id="te2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#b45309"/></marker>
+  </defs>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .panel{font:700 15px system-ui,sans-serif;fill:#334155}
+    .city{fill:#f8fafc;stroke:#64748b;stroke-width:2}
+    .cityv{fill:#dcfce7;stroke:#22c55e;stroke-width:2.5}
+    .cityu{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5;stroke-dasharray:4 3}
+    .cnum{font:700 15px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .walk{stroke:#334155;stroke-width:2.5;marker-end:url(#te1);fill:none}
+    .next{stroke:#b45309;stroke-width:2.5;marker-end:url(#te2);fill:none;stroke-dasharray:6 5}
+    .w{font:600 13px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .wn{font:600 13px ui-monospace,Menlo,monospace;fill:#b45309}
+    .state{font:600 13.5px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .sub{font:12.5px ui-monospace,Menlo,monospace;fill:#475569;text-anchor:middle}
+    .note{font:13px system-ui,sans-serif;fill:#475569}
+    .keep{font:600 13.5px system-ui,sans-serif;fill:#15803d}
+  </style>
+  <text class="h" x="24" y="30">Two routes, same visited set &#8212; the mask stores membership, never order.</text>
+
+  <!-- ============ ROUTE A ============ -->
+  <text class="panel" x="90" y="66">route A: 0 &#8594; 1 &#8594; 2</text>
+  <!-- cities: 0 (100,200) 1 (210,120) 2 (210,280) 3 (330,200) -->
+  <path class="walk" d="M113 188 L196 131"/>
+  <path class="walk" d="M210 139 L210 261"/>
+  <path class="next" d="M226 269 L316 210"/>
+  <circle class="cityv" cx="100" cy="200" r="17"/><text class="cnum" x="100" y="205">0</text>
+  <circle class="cityv" cx="210" cy="120" r="17"/><text class="cnum" x="210" y="125">1</text>
+  <circle class="cityv" cx="210" cy="280" r="17"/><text class="cnum" x="210" y="285">2</text>
+  <circle class="cityu" cx="330" cy="200" r="17"/><text class="cnum" x="330" y="205">3</text>
+  <text class="w"  x="118" y="150">10</text>
+  <text class="w"  x="220" y="205">35</text>
+  <text class="wn" x="272" y="258">next: 30</text>
+
+  <text class="state" x="215" y="336">visited {0,1,2} &#183; mask 0111</text>
+  <text class="sub"   x="215" y="356">standing at 2 &#183; spent 45</text>
+
+  <!-- ============ ROUTE B ============ -->
+  <text class="panel" x="520" y="66">route B: 0 &#8594; 2 &#8594; 1</text>
+  <!-- cities: 0 (530,200) 1 (640,120) 2 (640,280) 3 (760,200) -->
+  <path class="walk" d="M543 211 L626 269"/>
+  <path class="walk" d="M640 261 L640 139"/>
+  <path class="next" d="M656 129 L746 190"/>
+  <circle class="cityv" cx="530" cy="200" r="17"/><text class="cnum" x="530" y="205">0</text>
+  <circle class="cityv" cx="640" cy="120" r="17"/><text class="cnum" x="640" y="125">1</text>
+  <circle class="cityv" cx="640" cy="280" r="17"/><text class="cnum" x="640" y="285">2</text>
+  <circle class="cityu" cx="760" cy="200" r="17"/><text class="cnum" x="760" y="205">3</text>
+  <text class="w"  x="548" y="258">15</text>
+  <text class="w"  x="650" y="205">35</text>
+  <text class="wn" x="700" y="145">next: 25</text>
+
+  <text class="state" x="645" y="336">visited {0,1,2} &#183; mask 0111</text>
+  <text class="sub"   x="645" y="356">standing at 1 &#183; spent 50</text>
+
+  <!-- divider -->
+  <line x1="450" y1="52" x2="450" y2="360" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 6"/>
+
+  <text class="note" x="24" y="392">Same mask, but the next hop costs 30 from city 2 and 25 from city 1 &#8212; the future depends on where you stand.</text>
+  <text class="keep" x="24" y="414">So don't merge on the set alone. Merge on (set, endpoint): dp[0111][2] = 45 and dp[0111][1] = 50 are separate entries.</text>
+</svg>

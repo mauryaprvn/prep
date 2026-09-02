@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="330" viewBox="0 0 900 330" role="img" aria-labelledby="t d">
+  <title id="t">An IPv4 address is 32 bits split into a network prefix and a host part</title>
+  <desc id="d">The dotted-decimal address 192.168.10.37 is four octets of 8 bits each. A /24 prefix marks the first 24 bits as the network and the last 8 as the host. ANDing the address with the mask 255.255.255.0 zeroes the host bits and leaves the network address 192.168.10.0, which is the value a router matches on.</desc>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .oct{fill:#dbeafe;stroke:#3b82f6;stroke-width:2}
+    .host{fill:#fff7ed;stroke:#f97316;stroke-width:2}
+    .maskoct{fill:#f1f5f9;stroke:#94a3b8;stroke-width:1.5}
+    .netoct{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .dec{font:600 20px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .bits{font:12px ui-monospace,Menlo,monospace;fill:#334155;text-anchor:middle}
+    .lbl{font:600 13px system-ui,sans-serif;fill:#475569;text-anchor:middle}
+    .op{font:600 22px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .brace{stroke:#64748b;stroke-width:1.5;fill:none}
+    .tag{font:600 13px system-ui,sans-serif;fill:#334155;text-anchor:middle}
+  </style>
+  <text class="h" x="30" y="30">192.168.10.37 /24 &#8212; the /24 says "first 24 bits name the network, last 8 name the host"</text>
+
+  <!-- address row -->
+  <g>
+    <rect class="oct"  x="60"  y="60" width="150" height="56" rx="8"/>
+    <rect class="oct"  x="230" y="60" width="150" height="56" rx="8"/>
+    <rect class="oct"  x="400" y="60" width="150" height="56" rx="8"/>
+    <rect class="host" x="570" y="60" width="150" height="56" rx="8"/>
+    <text class="dec" x="135" y="90">192</text><text class="bits" x="135" y="108">11000000</text>
+    <text class="dec" x="305" y="90">168</text><text class="bits" x="305" y="108">10101000</text>
+    <text class="dec" x="475" y="90">10</text><text class="bits" x="475" y="108">00001010</text>
+    <text class="dec" x="645" y="90">37</text><text class="bits" x="645" y="108">00100101</text>
+    <text class="op" x="405" y="52">address</text>
+  </g>
+
+  <!-- prefix / host braces -->
+  <path class="brace" d="M60 128 L60 138 L550 138 L550 128"/>
+  <text class="tag" x="305" y="158">network prefix &#8212; 24 bits fixed</text>
+  <path class="brace" d="M570 128 L570 138 L720 138 L720 128"/>
+  <text class="tag" x="645" y="158">host &#8212; 8 bits vary</text>
+
+  <!-- mask row -->
+  <g>
+    <rect class="maskoct" x="60"  y="180" width="150" height="46" rx="8"/>
+    <rect class="maskoct" x="230" y="180" width="150" height="46" rx="8"/>
+    <rect class="maskoct" x="400" y="180" width="150" height="46" rx="8"/>
+    <rect class="maskoct" x="570" y="180" width="150" height="46" rx="8"/>
+    <text class="dec" x="135" y="210" style="fill:#475569">255</text>
+    <text class="dec" x="305" y="210" style="fill:#475569">255</text>
+    <text class="dec" x="475" y="210" style="fill:#475569">255</text>
+    <text class="dec" x="645" y="210" style="fill:#94a3b8">0</text>
+    <text class="op" x="405" y="172" style="font-size:14px">mask 255.255.255.0 = 0xFFFFFF00</text>
+  </g>
+  <text class="op" x="760" y="210">&amp;</text>
+
+  <!-- result row -->
+  <g>
+    <rect class="netoct" x="60"  y="252" width="150" height="46" rx="8"/>
+    <rect class="netoct" x="230" y="252" width="150" height="46" rx="8"/>
+    <rect class="netoct" x="400" y="252" width="150" height="46" rx="8"/>
+    <rect class="netoct" x="570" y="252" width="150" height="46" rx="8"/>
+    <text class="dec" x="135" y="282">192</text>
+    <text class="dec" x="305" y="282">168</text>
+    <text class="dec" x="475" y="282">10</text>
+    <text class="dec" x="645" y="282">0</text>
+    <text class="op" x="405" y="244" style="font-size:14px">= network address 192.168.10.0</text>
+  </g>
+  <text class="lbl" x="795" y="282" style="text-anchor:start">what the</text>
+  <text class="lbl" x="795" y="298" style="text-anchor:start">router matches</text>
+</svg>

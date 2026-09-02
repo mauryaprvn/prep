@@ -77,24 +77,35 @@ Ask three or four, then commit.
 
 ## 3. Sizing — and Why City-Locality Is the Whole Game
 
+**Supply — the write side:**
+
 ```text
-Drivers active globally at peak     ≈ 5 M
-Ping cadence                        ≈ 0.25 Hz (4 s)
-⇒ location writes                  ≈ 1.25 M /sec
+5 M drivers live at peak × 1 ping / 4 s = 1.25 M location writes/s
+```
 
-Riders requesting at peak           ≈ 100 K /sec globally
-Distributed across ~10 K cities     ⇒ median city 10 req/sec
-Largest cities (NYC, SF, London)    ≈ 200 req/sec each
+**Demand — the read side, and where locality saves you:**
 
-Candidate set per request           ≈ 20 – 200 drivers
-ETAs computed                       ≈ 20 – 200 per request
-                                    (one batched RPC to Maps)
+```text
+100 K ride requests/s globally, spread over ~10 K cities
+  ⇒ median city ~10 req/s; the largest (NYC, London) ~200 req/s
+A NY rider is never matched against an LA driver ⇒ the city is the shard:
+  1.25 M writes/s ÷ ~100 geo shards ≈ 12 K writes/s per node
+  — an in-memory index in one process handles that trivially
+```
 
-Offer Store CAS rate                ≈ 120 K /sec global
-                                    (matches × ~1.2 retry factor)
+**Per request:**
 
-Supply hot state                    ≈ 5 M × 200 B = 1 GB
-                                    (sharded into ~100 nodes ⇒ ~10 MB/node)
+```text
+Candidates: 20–200 drivers → same count of ETAs (one batched RPC to Maps)
+Offer CAS:  matches × ~1.2 retry factor ≈ 120 K CAS/s global — city-local again
+```
+
+**Supply hot state — the counter-surprise:**
+
+```text
+5 M drivers × 200 B = 1 GB total (⇒ ~10 MB/node sharded)
+The entire world's live supply fits in one machine's RAM.
+The problem was never storage — it's write rate and freshness.
 ```
 
 The headline insight, repeated: **the system looks huge but it is sharded by city.** A NY rider is never matched against an LA driver. The match hot path is bounded by a city's supply pool, not a global one. Sharding by coarse H3 cell turns a 1.25M-writes/sec problem into ~100 nodes each handling ~12K writes/sec — trivially within reach of a single process holding an in-memory index.

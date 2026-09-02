@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="250" viewBox="0 0 700 250" role="img" aria-labelledby="t d">
+  <title id="t">Variation 2: the survivor resolves the current (previous)</title>
+  <desc id="d">Same left to right scan. The current bar 5 at index 3 pops the shorter bars 2 and 4, then reads the survivor 6 at index 0 as its previous-greater on the left.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9aa6b2"/></marker>
+    <marker id="ap" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4a7fb5"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.prev{fill:#dbe8f6;stroke:#4a7fb5;stroke-width:1.8}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .dim{opacity:.42}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:16px;font-weight:700}.tag{font-size:11.5px;fill:#6a7480}.pb{font-size:13px;font-weight:700;fill:#356394}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .scan{stroke:#c7cdd4;stroke-width:1.6;fill:none;marker-end:url(#a)}
+      .arp{stroke:#4a7fb5;stroke-width:2.2;fill:none;marker-end:url(#ap)}
+    </style>
+  </defs>
+  <rect class="bg" width="700" height="250"/>
+  <rect class="card" x="8" y="8" width="684" height="234" rx="12"/>
+  <text class="t title" x="26" y="36">Variation 2: the survivor resolves the current (previous)</text>
+
+  <text class="t pb c" x="346" y="60">previous greater(3) = a[0] = 6</text>
+  <path class="arp" d="M560 100 C 430 66, 250 66, 132 92"/>
+
+  <rect class="prev" x="90"  y="89"  width="78" height="96"  rx="6"/><text class="t val c" x="129" y="108">6</text>
+  <g class="dim"><rect class="b" x="235" y="153" width="78" height="32" rx="6"/><text class="t val c" x="274" y="171">2</text></g>
+  <g class="dim"><rect class="b" x="380" y="121" width="78" height="64" rx="6"/><text class="t val c" x="419" y="140">4</text></g>
+  <rect class="cur"  x="525" y="105" width="78" height="80"  rx="6"/><text class="t val c" x="564" y="124">5</text>
+
+  <text class="t tag c" x="129" y="201">index 0 · survivor</text>
+  <text class="t tag c" x="274" y="201">discarded</text>
+  <text class="t tag c" x="419" y="201">discarded</text>
+  <text class="t tag c" x="564" y="201">index 3 · current</text>
+
+  <path class="scan" d="M90 224 L 610 224"/>
+  <text class="t tag" x="96" y="219">scan →</text>
+
+  <text class="t lab" x="26" y="236">Don't answer on the pop. Read the survivor instead: it's the current index's previous-greater, on the left.</text>
+</svg>

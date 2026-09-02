@@ -4,45 +4,34 @@ Audience: Senior and staff interviews
 Language: Go 1.22
 Goal: learn the recursion **contract** first, then see named problems as variations of the same mechanism.
 
-This note is not organized as a list of LeetCode problems. The flow is:
+This note is organized as a diff chain, not a problem list. Two seed templates carry everything; each section tweaks exactly one dimension of the previous code:
 
 ```text
-contract -> control flow shape -> variation -> problem family -> code
+contract -> seed template -> variation (one tweak) -> problem family -> code
 ```
 
-Every pattern below answers four questions in order:
+## The Recursion Contract
 
-1. What does `f(input)` **promise** to return?
-2. **When** (pre / post / in / dfs-with-state) does the work happen?
-3. **What changes** if we tweak one dimension (state, direction, branching, pruning)?
-4. **How** does the code fall out?
-
-If the contract is fuzzy, no amount of code will save the recursion. Most recursion bugs are contract bugs disguised as code bugs.
-
----
-
-## 1. The Recursion Contract
-
-A recursive function is a **contract you trust before it is implemented**.
+A recursive function is a contract you trust before it is implemented:
 
 ```text
 f(input) := the answer you want for `input`,
-            assuming f works correctly on every strictly smaller input.
+            assuming f is already correct on every strictly smaller input.
 ```
 
 Three obligations:
 
-| Obligation       | What it means                                                                  |
-| ---------------- | ------------------------------------------------------------------------------ |
-| Base case        | The smallest inputs where the answer is direct, no further calls.              |
-| Recursive case   | Combine answers from one or more strictly smaller subproblems.                 |
-| Progress         | Every recursive call must move strictly toward a base case (otherwise: stack). |
+| Obligation     | What it means                                                                   |
+| -------------- | ------------------------------------------------------------------------------- |
+| Base case      | The smallest inputs where the answer is direct, no further calls.               |
+| Recursive case | Combine answers from one or more strictly smaller subproblems.                  |
+| Progress       | Every recursive call moves strictly toward a base case (otherwise: stack blows). |
 
-The mental move is: **assume the recursion already works on the smaller piece, and only design the combine step.** This is sometimes called the *leap of faith* or *inductive hypothesis*.
+The mental move: **assume the recursion already works on the smaller piece, and only design the combine step.** Never trace the calls in your head; trust the contract. This is the inductive hypothesis, sometimes called the leap of faith.
 
-![Recursion contract: trust the smaller call](assets/recursive-patterns/contract.svg)
+# ![Recursion contract: trust the smaller call](assets/recursive-patterns/contract.svg)
 
-A useful test: if you cannot write the contract as a one-line English sentence, the recursion is not yet designed. Code first leads to off-by-one bugs that look algorithmic but are actually undefined contracts.
+The test: if you cannot write the contract as one English sentence, the recursion is not designed yet. Most recursion bugs are contract bugs wearing code costumes.
 
 ```text
 maxDepth(root)    := length of longest root-to-leaf path in `root`
@@ -51,1214 +40,1908 @@ subsets(nums, i)  := all subsets formed from nums[i..]
 editDist(i, j)    := min edits to turn s[..i] into t[..j]
 ```
 
----
+## What A Frame Costs, And Where Work Can Live
 
-## 2. The Call Stack: What Actually Happens
-
-Recursion is not magic. Every call pushes a **frame** holding local variables and the return address. The base case stops the push. As frames return, they unwind in LIFO order.
+Every call pushes a **frame** holding locals and a return address. Frames unwind in LIFO order.
 
 ![Call stack growing and unwinding](assets/recursive-patterns/call-stack.svg)
 
-Two consequences staff candidates should name out loud:
+Two facts to say out loud in an interview:
 
-- **Memory is O(depth), not O(nodes).** A balanced tree has depth `log n`; a skewed tree has depth `n`. Depth, not work, is what overflows the stack.
-- **Each frame can do work on the way down (pre) and on the way up (post).** The "shape" of a recursion is decided by *where* you place the work, not by what the function returns.
+- **Memory is O(depth), not O(nodes).** A balanced tree is `log n` deep; a skewed tree is `n` deep. Depth, not total work, is what overflows the stack.
+- **Each frame can do work on the way down and on the way up.** The shape of a recursion is decided by *where* you place the work, not by what the function returns.
 
-This is the key intuition that unifies traversals, divide-and-conquer, and backtracking.
-
----
-
-## 3. Where The Work Happens: Pre, Post, In, And DFS-with-state
-
-Four positions exist inside a recursive function:
+Four positions exist inside one frame:
 
 ```go
 func f(node) X {
-    // (A) pre-order:  use node before recursing
-    L := f(node.left)
-    // (B) in-order:   use node between left and right
-    R := f(node.right)
-    // (C) post-order: combine L and R with node
-    return /* (C) */
+	// (A) pre-order:  use node before recursing
+	L := f(node.Left)
+	// (B) in-order:   use node between children
+	R := f(node.Right)
+	// (C) post-order: combine L, R, node
+	return combined
 }
-```
 
-A fourth shape adds **state passed down**:
-
-```go
 func dfs(node, state) {
-    // (D) dfs-with-state: state pushed down, no return value
+	// (D) dfs-with-state: state threaded down, often no return value
 }
 ```
 
 ![Pre vs in vs post vs dfs-with-state](assets/recursive-patterns/pre-vs-post.svg)
 
-| Shape           | Information flows | Typical problem                 |
-| --------------- | ----------------- | ------------------------------- |
-| Pre-order       | Parent → child    | Build paths, print tree         |
-| In-order        | Left → root → right | BST sorted traversal          |
-| Post-order      | Child → parent    | Max depth, diameter, LCA, DP    |
-| DFS-with-state  | Parent → child, accumulator threaded | Path sum, backtracking |
-
-**Choose the shape from the contract**, not the other way around:
-
-- If `f(node)` *returns* a number summarizing the subtree → post-order.
-- If `f(node)` *appends* to a path while descending → dfs-with-state with backtrack.
-- If `f(node)` *visits* nodes in BST sorted order → in-order.
-
-Most "weird recursion" interviews are post-order combine, where each call returns a small struct of metrics for the subtree.
-
----
-
-## 4. Two Information Flows: Pass-Down vs Return-Up
-
-Independently of pre/post, every recursion either:
-
-- **Passes information down** as arguments (accumulator, path so far, depth, parent value), or
-- **Returns information up** as a return value (max depth, count, best path).
+Independently of position, information moves in two directions:
 
 ![Pass-down vs return-up](assets/recursive-patterns/pass-down-return-up.svg)
 
-Both can coexist. Staff-level fluency is choosing the minimal envelope.
+| Direction   | Carried as        | Example                                          |
+| ----------- | ----------------- | ------------------------------------------------ |
+| Pass down   | arguments         | remaining target, path so far, (lo, hi) bounds   |
+| Return up   | return value      | depth, count, best path, found-marker            |
 
-| Problem                       | Pass down                | Return up                       |
-| ----------------------------- | ------------------------ | ------------------------------- |
-| Path sum exists               | Remaining target         | bool                            |
-| All root-to-leaf paths        | Current path slice       | Nothing (write into result)     |
-| Max depth                     | Nothing                  | int depth                       |
-| Diameter                      | Nothing                  | (height, bestSoFar)             |
-| BST validate                  | (lo, hi) bounds          | bool                            |
-| Good nodes in tree            | Max-so-far on the path   | int count                       |
+Rule of thumb: **if the answer is about a single root-to-leaf walk, pass it down; if it is about combining children, return it up.** Both can coexist; fluency is choosing the minimal envelope.
 
-Rule of thumb: **if the answer is about a single root-to-leaf walk, pass it down; if it is about combining children, return it up.**
+Everything below is one of two seeds, and the fork between them is the most load-bearing decision in recursive problem solving (labuladong calls it *decompose vs traverse*):
+
+- **Seed A — decompose.** Trust `f` on the subtrees, combine the return values. Thinks in **subtrees**. Grown up, this becomes divide and conquer and DP.
+- **Seed B — traverse.** Walk the decision tree once, collecting along the way into shared state. Thinks in **edges** — the choices between nodes. Grown up, this becomes backtracking.
+
+In both, you only ever design **one frame**: decide what this node does and when, and the recursion stamps that decision onto every node.
 
 ---
 
-## 5. Pattern A: Linear Recursion
+## Seed A: Return-Up Recursion
 
-**Contract shape:** `f(n)` calls `f(n-1)` once. One recursive call per frame, depth = n.
-
-This is the warm-up shape. The recursion tree is a stick.
+The seed is a stick — one call per frame, shrink by one:
 
 ![Linear recursion as a stick](assets/recursive-patterns/linear-stick.svg)
-
-**Problem statement: factorial.**
 
 ```go
 // fact(n) := n!, assuming fact(n-1) is correct.
 func fact(n int) int {
-    if n <= 1 { return 1 }
-    return n * fact(n-1)
+	if n <= 1 {
+		return 1
+	}
+	return n * fact(n-1)
 }
 ```
 
-The single recursive call computes the smaller factorial; the combine is one multiplication. Depth is `n`, work is `n`.
+Depth `n`, work `n`, combine is one multiplication.
 
-**Problem statement: reverse a linked list.**
-
-The contract changes from "compute a number" to "return the new head of the reversed list".
+The same stick with a pointer contract — **reverse a linked list**:
 
 ```go
-// reverse(head) := head of the reversed sublist starting at `head`.
+// reverse(head) := head of the reversed list starting at `head`.
 func reverse(head *Node) *Node {
-    if head == nil || head.Next == nil { return head }
-    newHead := reverse(head.Next)
-    head.Next.Next = head   // make the next node point back to me
-    head.Next = nil         // I become the tail
-    return newHead
+	if head == nil || head.Next == nil {
+		return head
+	}
+	newHead := reverse(head.Next)
+	head.Next.Next = head // the next node points back at me
+	head.Next = nil       // I become the tail
+	return newHead
 }
 ```
 
-The leap of faith: assume `reverse(head.Next)` already reversed everything after me. My job is to splice myself onto the end. The post-order line `head.Next.Next = head` is the entire algorithm; everything else is plumbing.
+The leap of faith: `reverse(head.Next)` already reversed everything after me; my only job is to splice myself onto the end. The post-order line `head.Next.Next = head` is the entire algorithm.
 
-**Problem statement: integer power `x^n`.**
+## Variation A1: Shrink By Half, Not By One
 
-A more interesting linear shape: instead of recursing on `n-1`, recurse on `n/2`. Depth becomes `log n`.
+**What we tweak:** the subproblem size. `n-1` becomes `n/2`; depth drops from `n` to `log n`.
 
 ```go
 // power(x, n) := x^n, assuming power(x, n/2) is correct.
 func power(x float64, n int) float64 {
-    if n == 0 { return 1 }
-    if n < 0  { return 1 / power(x, -n) }
-    half := power(x, n/2)
-    if n%2 == 0 { return half * half }
-    return half * half * x
+	if n == 0 {
+		return 1
+	}
+	if n < 0 {
+		return 1 / power(x, -n)
+	}
+	half := power(x, n/2)
+	if n%2 == 0 {
+		return half * half
+	}
+	return half * half * x
 }
 ```
 
-**Why `half * half`?** The exponent rule `x^(a+b) = x^a · x^b` is the entire trick. For even `n`, split the exponent in two equal halves:
+Diff from the seed:
 
-```text
-x^n  =  x^(n/2 + n/2)  =  x^(n/2) · x^(n/2)  =  half · half
+```diff
+- return n * fact(n-1)              // depth n
++ half := power(x, n/2)             // depth log n
++ return half * half                // reuse one result twice
 ```
 
-For odd `n`, integer division gives `n/2 = (n-1)/2`, so `half · half = x^(n-1)`. One missing `x` makes up the gap:
+Why `half * half` works: `x^n = x^(n/2) · x^(n/2)` for even `n`; for odd `n`, integer division loses one `x`, so multiply it back. **Binding `half` once is the optimization.** Writing `power(x, n/2) * power(x, n/2)` makes two calls per level, the tree branches, and the cost collapses back to `O(n)`.
+
+One trace, down then up:
 
 ```text
-x^n  =  x^(n-1) · x  =  half · half · x        (when n is odd)
+power(2, 10)                     exponent chain: 10 → 5 → 2 → 1 → 0
+
+returns unwind:
+  power(2, 0) = 1
+  power(2, 1) = 1·1·2   = 2      (odd: ·x)
+  power(2, 2) = 2·2     = 4
+  power(2, 5) = 4·4·2   = 32     (odd: ·x)
+  power(2, 10)= 32·32   = 1024
 ```
 
-The reason this beats `x · x · x · …` (n-1 multiplications) is that **the same `half` is reused for both factors**. We pay for `power(x, n/2)` once and multiply twice, so each recursive level halves the exponent: `n → n/2 → n/4 → … → 1`. Depth is `log₂ n`, and total multiplications are `O(log n)`.
+Five frames for `n=10`; doubling `n` adds one frame. That is what log-depth feels like.
 
-If we instead wrote `power(x, n/2) * power(x, n/2)`, we would make **two** recursive calls per level, recursion tree branches twice, and the work collapses back to `O(n)` — defeating the point. Binding `half` to a local first is the optimization.
+**Problem sets created**
 
-The variation that matters here is the **subproblem size**, not the recursion shape. `n/2` → log-depth. Same trick reappears in binary search, merge sort, and segment trees.
+- [Pow(x, n)](https://leetcode.com/problems/powx-n/)
+- Binary search (same halving, no combine)
+- GCD (`gcd(b, a%b)` — shrink by modulus, not half, same log-depth idea)
 
----
+## Variation A2: Two Calls — Recurse On Structure
 
-## 6. Pattern B: Binary Recursion And Tree Post-Order Combine
-
-**Contract shape:** `f(node)` makes two calls (`f(left)`, `f(right)`) and combines.
-
-The recursion tree branches. Depth equals tree height; total work equals number of nodes.
+**What we tweak:** the number of calls. The input is a tree, so each frame recurses into both children. The stick becomes a tree; depth is height; total work is node count.
 
 ![Binary recursion tree](assets/recursive-patterns/binary-tree.svg)
 
-The canonical post-order template:
+```go
+// maxDepth(node) := number of nodes on the longest root-to-leaf path.
+func maxDepth(node *T) int {
+	if node == nil {
+		return 0
+	}
+	return 1 + max(maxDepth(node.Left), maxDepth(node.Right))
+}
+```
+
+Diff from the seed:
+
+```diff
+- one call on n-1                    // stick, depth n
++ two calls on node.Left, node.Right // tree, depth = height
++ combine with 1 + max(L, R)
+```
+
+The general post-order template every tree problem instantiates:
 
 ```go
 func solve(node *T) Result {
-    if node == nil { return zero }
-    L := solve(node.Left)
-    R := solve(node.Right)
-    // combine L, R, node into Result
-    return combine(L, R, node)
+	if node == nil {
+		return zero
+	}
+	L := solve(node.Left)
+	R := solve(node.Right)
+	return combine(L, R, node)
 }
 ```
 
-The art is choosing `Result`. **Return the minimum envelope that lets the parent combine.** A staff-level tell is when a candidate adds a second field to the return value to avoid recomputation.
+The art is choosing `Result`: **return the minimum envelope that lets the parent combine.**
 
-### B.1 Max depth — one int suffices
+**Problem sets created**
 
-```go
-// maxDepth(node) := number of nodes on the longest root-to-leaf path in `node`.
-func maxDepth(node *T) int {
-    if node == nil { return 0 }
-    return 1 + max(maxDepth(node.Left), maxDepth(node.Right))
-}
-```
+- [Maximum Depth of Binary Tree](https://leetcode.com/problems/maximum-depth-of-binary-tree/)
+- Count nodes, sum of subtree, symmetric / same tree
 
-### B.2 Diameter — return depth, track best as a side effect
+## Variation A3: Return The Composable Value, Harvest The Answer
 
-The naive contract "return diameter of subtree" does not compose, because the parent's diameter may pass *through* the parent and use both children's depths. So the parent needs **depth**, not diameter, from each child.
+**What we tweak:** the return value and the answer are no longer the same thing.
+
+**Diameter of a binary tree** breaks the naive contract. "Return diameter of subtree" does not compose — the parent's diameter may pass *through* the parent using both children's **depths**, and a child's diameter tells the parent nothing about depth. So return the composable quantity (height) and record diameter as a side effect when a candidate path passes through the current node.
 
 ```go
-// height returns subtree height; best is updated when a candidate diameter
-// passes through `node`.
 func diameter(root *T) int {
-    best := 0
-    var height func(n *T) int
-    height = func(n *T) int {
-        if n == nil { return 0 }
-        L := height(n.Left)
-        R := height(n.Right)
-        if L+R > best { best = L + R }  // path through `n` has L+R edges
-        return 1 + max(L, R)
-    }
-    height(root)
-    return best
+	best := 0
+	var height func(n *T) int
+	height = func(n *T) int {
+		if n == nil {
+			return 0
+		}
+		L := height(n.Left)
+		R := height(n.Right)
+		best = max(best, L+R) // path through n: L+R edges
+		return 1 + max(L, R)
+	}
+	height(root)
+	return best
 }
 ```
 
-The variation: **what the parent needs from the child is not always the final answer.** Return the *composable* quantity (height); track the answer (diameter) as a side effect.
+Diff from A2:
 
-This is the single most important move in tree recursion. [House Robber III](https://leetcode.com/problems/house-robber-iii/), [Binary Tree Maximum Path Sum](https://leetcode.com/problems/binary-tree-maximum-path-sum/), and [Longest Univalue Path](https://leetcode.com/problems/longest-univalue-path/) all use it.
-
-### B.3 Lowest Common Ancestor — the "found-marker" return
-
-```go
-// lca(root, p, q) := if both p and q are in the subtree, return their LCA;
-//                   else return whichever of p, q is present, or nil.
-func lca(root, p, q *T) *T {
-    if root == nil || root == p || root == q { return root }
-    L := lca(root.Left, p, q)
-    R := lca(root.Right, p, q)
-    if L != nil && R != nil { return root }   // split → root is LCA
-    if L != nil             { return L }
-    return R
-}
+```diff
+- return 1 + max(L, R)          // answer == return value
++ best = max(best, L+R)         // answer harvested in passing
++ return 1 + max(L, R)          // return stays composable
 ```
 
-The clever bit: the same return value means three different things depending on context (the marker p, the marker q, or the LCA). The invariant — *return whatever is found, or the LCA if both are found* — is exactly what the parent needs to combine.
+**This is the single most important move in tree recursion.** The parent needs a different value than the final answer; hand the parent what composes, keep the answer in a closure variable.
 
-### B.4 Binary Tree Maximum Path Sum
+```text
+        a
+       / \
+      b   c
+     / \
+    d   e
 
-A path can dip into both children at any single node, but a path that **continues up to the parent** can use only one child.
+height(d)=1  height(e)=1     at b: best = max(best, 1+1) = 2
+height(b)=2  height(c)=1     at a: best = max(best, 2+1) = 3
+height(a)=3                  diameter = 3 edges (d–b–a–c)
+```
+
+Notice the answer `3` never travels through a return value. Only heights do.
+
+The same move with negatives — **Binary Tree Maximum Path Sum**. A path may dip through both children at one node, but a path that continues up to the parent can use only one child:
 
 ```go
-// gain(n) := max sum of a path that starts at n and goes downward into at
-//            most one child. ans is updated when a "dip" path passes through n.
+// gain(n) := max sum of a path starting at n going down into at most one child.
 func maxPathSum(root *T) int {
-    ans := math.MinInt32
-    var gain func(n *T) int
-    gain = func(n *T) int {
-        if n == nil { return 0 }
-        L := max(0, gain(n.Left))   // negative gains are skipped
-        R := max(0, gain(n.Right))
-        if n.Val + L + R > ans { ans = n.Val + L + R }
-        return n.Val + max(L, R)    // only one child can extend upward
-    }
-    gain(root)
-    return ans
+	ans := math.MinInt32
+	var gain func(n *T) int
+	gain = func(n *T) int {
+		if n == nil {
+			return 0
+		}
+		L := max(0, gain(n.Left))  // negative subtree: skip it entirely
+		R := max(0, gain(n.Right))
+		ans = max(ans, n.Val+L+R)  // dip path through n
+		return n.Val + max(L, R)   // only one arm can extend upward
+	}
+	gain(root)
+	return ans
 }
 ```
 
-Two recurring tricks: clamp negatives to zero (negative subtree is worse than skipping it), and return the **extendable** value, not the answer.
+Diff from diameter:
 
----
+```diff
+- L := height(n.Left)
++ L := max(0, gain(n.Left))     // clamp: a negative arm is worse than no arm
+- best = max(best, L+R)
++ ans = max(ans, n.Val+L+R)     // dip uses both arms
+- return 1 + max(L, R)
++ return n.Val + max(L, R)      // extension uses one arm
+```
 
-## 7. Pattern C: Divide And Conquer
+When a side-effect variable feels wrong, the other resolution is to **widen the envelope** — return every future the parent might need and let the parent choose. **House Robber III**:
 
-**Contract shape:** split input into two roughly equal halves, solve each, merge.
+```go
+// rob(n) := (best if n is robbed, best if n is skipped).
+var rob func(n *T) (int, int)
+rob = func(n *T) (int, int) {
+	if n == nil {
+		return 0, 0
+	}
+	rL, sL := rob(n.Left)
+	rR, sR := rob(n.Right)
+	robbed := n.Val + sL + sR            // robbing n forces skipping children
+	skipped := max(rL, sL) + max(rR, sR) // skipping n frees both choices
+	return robbed, skipped
+}
+```
 
-The recursion tree is balanced with `log n` depth. Total work is `O(n log n)` when the merge is linear.
+Same tension, opposite fix: diameter keeps the return small and harvests the answer aside; robber returns both futures. Choose by asking who needs the extra value — if the **parent** needs it to combine, widen the envelope; if only the **global answer** needs it, harvest it aside.
+
+**Problem sets created**
+
+- [Diameter of Binary Tree](https://leetcode.com/problems/diameter-of-binary-tree/)
+- [Binary Tree Maximum Path Sum](https://leetcode.com/problems/binary-tree-maximum-path-sum/)
+- [Longest Univalue Path](https://leetcode.com/problems/longest-univalue-path/)
+- [House Robber III](https://leetcode.com/problems/house-robber-iii/)
+
+## Variation A4: Overload The Return — The Found-Marker
+
+**What we tweak:** the return value carries different meanings over its lifetime, and one combine rule handles all of them.
+
+**Lowest Common Ancestor.** Think of each subtree as filing a one-pointer report to its parent. Only four reports are possible:
+
+```text
+nil       neither p nor q lives in this subtree
+p         saw p (q not seen here)
+q         saw q (p not seen here)
+the LCA   saw both — the answer is already decided down here
+```
+
+The code is one combine rule over those reports:
+
+```go
+// lca(root, p, q) := LCA if both are in the subtree;
+//                    else whichever of p, q is present; else nil.
+func lca(root, p, q *T) *T {
+	if root == nil || root == p || root == q {
+		return root
+	}
+	L := lca(root.Left, p, q)
+	R := lca(root.Right, p, q)
+	if L != nil && R != nil {
+		return root // p and q split here: root is the LCA
+	}
+	if L != nil {
+		return L
+	}
+	return R
+}
+```
+
+Casework on the two child reports:
+
+| L       | R      | Return | Meaning                                            |
+| ------- | ------ | ------ | -------------------------------------------------- |
+| nil     | nil    | nil    | nothing here                                       |
+| marker  | nil    | L      | relay the sighting upward                          |
+| marker  | marker | root   | p and q diverge exactly here — root is the LCA     |
+| the LCA | nil    | L      | already solved below; relay the answer untouched   |
+
+The natural objection: a parent receiving one non-nil pointer cannot tell whether it holds a marker or the finished answer. **It never needs to.** Once some node X returns the LCA, both targets live inside X's subtree — so every ancestor's *other* side searches a subtree containing neither and reports nil. From that point the casework always lands in a relay row, and the answer rides to the root untouched. The ambiguity is safe because both interpretations demand the same action: pass it up.
+
+The early return `root == p || root == q` hides the same trick. On finding p, return immediately — do not search below for q. Two cases, one correct action:
+
+- q is somewhere under p → p **is** the LCA (p contains itself, and q is below it) — returning p is returning the answer.
+- q is elsewhere → p is a plain marker; some ancestor will see q arrive from its other side and declare itself the split point.
+
+Either way p is the right report, so looking deeper is wasted work.
+
+Trace, `lca(6, 4)`:
+
+```text
+        3
+       / \
+      5   1
+     / \
+    6   2
+       / \
+      7   4
+
+at 6:  root == p           → report 6      (marker)
+at 7:  nothing             → nil
+at 4:  root == q           → report 4      (marker)
+at 2:  L=nil, R=4          → relay 4       (marker)
+at 5:  L=6, R=4, both set  → report 5      (the answer, decided here)
+at 1:  nothing             → nil
+at 3:  L=5, R=nil          → relay 5       (answer rides up untouched)
+```
+
+**Problem sets created**
+
+- [Lowest Common Ancestor of a Binary Tree](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/)
+- Find node / find path variants, subtree-of-another-tree style searches
+
+## Variation A5: Split The Data — The Merge Earns The Answer
+
+**What we tweak:** we recurse on halves of an array instead of children of a node, and the combine step becomes a real algorithm.
 
 ![Divide and conquer with linear merge](assets/recursive-patterns/divide-conquer.svg)
 
-### C.1 Merge sort
-
 ```go
-// sort(a) := returns a sorted permutation of a (or sorts in place).
+// mergeSort(a) := a sorted permutation of a.
 func mergeSort(a []int) []int {
-    if len(a) <= 1 { return a }
-    mid := len(a) / 2
-    L := mergeSort(a[:mid])
-    R := mergeSort(a[mid:])
-    return merge(L, R)
+	if len(a) <= 1 {
+		return a
+	}
+	mid := len(a) / 2
+	L := mergeSort(a[:mid])
+	R := mergeSort(a[mid:])
+	return merge(L, R) // linear two-pointer merge
 }
 ```
 
-The leap of faith: `L` and `R` are sorted; merging them is a linear two-pointer scan. This is the cleanest example of *the combine step doing all the algorithmic work*; the recursion just gives you sorted halves.
+`T(n) = 2T(n/2) + O(n)` gives `O(n log n)`. The recursion only hands you sorted halves; the merge does the algorithmic work.
 
-### C.2 Count inversions — combine step earns the answer
+Now make the merge report something — **count inversions**: pairs `i < j` with `a[i] > a[j]`. Splitting at the middle sorts every inversion into one of three buckets:
+
+```text
+left-only    both elements in the left half     → counted by the left recursion
+right-only   both elements in the right half    → counted by the right recursion
+cross        bigger element left, smaller right → counted by the merge
+```
+
+Two observations let the merge count the cross bucket in its ordinary linear pass:
+
+1. **Sorting the halves does not change the cross count.** A cross pair `(l, r)` cares about three things only: `l` lives left, `r` lives right, `l > r`. Reordering *within* a half changes none of them. So the recursion is free to hand back sorted halves — and sorted is exactly what makes counting cheap.
+2. **On sorted halves, every take-from-right is a bulk count.** When the merge emits `R[j]` because `R[j] < L[i]`, sortedness of L means `R[j]` is also smaller than everything after `L[i]`. That is `len(L) - i` cross inversions discovered in O(1).
 
 ```go
-// sort(a) returns sorted a and the number of inversions in a.
-func count(a []int) ([]int, int) {
-    if len(a) <= 1 { return a, 0 }
-    mid := len(a) / 2
-    L, cL := count(a[:mid])
-    R, cR := count(a[mid:])
-    merged, cM := mergeCount(L, R)  // counts cross-half inversions
-    return merged, cL + cR + cM
+func mergeCount(L, R []int) ([]int, int) {
+	merged := make([]int, 0, len(L)+len(R))
+	cross, i, j := 0, 0, 0
+	for i < len(L) && j < len(R) {
+		if L[i] <= R[j] {
+			merged = append(merged, L[i]) // L[i] beats nobody still in R
+			i++
+		} else {
+			cross += len(L) - i // R[j] beaten by every remaining left element
+			merged = append(merged, R[j])
+			j++
+		}
+	}
+	merged = append(merged, L[i:]...)
+	merged = append(merged, R[j:]...)
+	return merged, cross
 }
 ```
 
-**Why divide-and-conquer is right for inversions:** sorting partitions the inversions into (left-only, right-only, cross-half). The first two are handled by recursion; the cross-half count is exactly what the merge step can collect in linear time. Same pattern: [Count of Smaller Numbers After Self](https://leetcode.com/problems/count-of-smaller-numbers-after-self/), [Reverse Pairs](https://leetcode.com/problems/reverse-pairs/).
+```text
+L = [3, 7], R = [2, 5]       cross pairs: (3,2) (7,2) (7,5)
 
-### C.3 Quickselect — discard half on every step
+emit 2 from R:  remaining L = {3, 7} → cross += 2     counts (3,2), (7,2)
+emit 3 from L:  3 <= 5, beats nothing → no count
+emit 5 from R:  remaining L = {7}    → cross += 1     counts (7,5)
+emit 7 from L:  done                                  cross = 3 ✓
+```
 
-For "kth smallest", a sort is `O(n log n)`, but quickselect is `O(n)` average:
+Each cross pair `(l, r)` is counted exactly once: `l > r` means the merge emits `r` first, and at that moment `l` is still waiting in L. Ties take from the left without counting — equal values are not inversions, hence the `<=`.
+
+The recursion that stacks the three buckets:
+
+```go
+// count(a) := (sorted a, number of inversions in a).
+func count(a []int) ([]int, int) {
+	if len(a) <= 1 {
+		return a, 0
+	}
+	mid := len(a) / 2
+	L, cL := count(a[:mid])
+	R, cR := count(a[mid:])
+	merged, cross := mergeCount(L, R) // counts cross-half inversions
+	return merged, cL + cR + cross
+}
+```
+
+Diff from merge sort:
+
+```diff
+- return merge(L, R)
++ merged, cross := mergeCount(L, R)
++ return merged, cL + cR + cross
+```
+
+**Problem sets created**
+
+- [Count of Smaller Numbers After Self](https://leetcode.com/problems/count-of-smaller-numbers-after-self/)
+- [Reverse Pairs](https://leetcode.com/problems/reverse-pairs/)
+
+## Variation A6: Drop One Branch
+
+**What we tweak:** recurse into only one side. The recurrence changes from `2T(n/2) + n` to `T(n/2) + n`, which sums to `O(n)` average.
+
+**Quickselect** — kth smallest without a full sort. The engine is `partition`: pick a pivot, sweep once, move every smaller element to its left and every larger to its right. One sweep buys one guarantee:
+
+```text
+after partition, the pivot sits at index p — its final sorted position —
+while NEITHER side is sorted, and neither ever will be.
+```
+
+```go
+// partition(a) := the pivot's final sorted index. Smaller values end up
+// to its left, larger to its right; both sides stay unsorted.
+func partition(a []int) int {
+	pivot := a[len(a)-1] // randomize this choice in practice
+	p := 0
+	for i := 0; i < len(a)-1; i++ {
+		if a[i] < pivot {
+			a[i], a[p] = a[p], a[i]
+			p++
+		}
+	}
+	a[p], a[len(a)-1] = a[len(a)-1], a[p]
+	return p
+}
+```
+
+One confirmed rank is all the recursion needs, because it answers "which side owns the kth smallest" with certainty:
 
 ```go
 // kth(a, k) := the k-th smallest element of a (0-indexed).
 func kth(a []int, k int) int {
-    p := partition(a)         // returns pivot index after partition
-    switch {
-    case k == p: return a[p]
-    case k < p:  return kth(a[:p], k)
-    default:     return kth(a[p+1:], k-p-1)
-    }
+	p := partition(a)
+	switch {
+	case k == p:
+		return a[p] // the pivot IS the kth smallest
+	case k < p:
+		return kth(a[:p], k) // p elements sit below the pivot; answer among them
+	default:
+		return kth(a[p+1:], k-p-1) // p+1 elements disposed of; rank shifts down
+	}
 }
 ```
 
-Variation against merge sort: **we only recurse into one side**. Recurrence `T(n) = T(n/2) + O(n)` ⇒ `O(n)` average. The trick that staff interviewers look for: *what makes this faster than merge sort is that one of the recursive branches is dropped.*
+The rank arithmetic in the last case: discarding the left side plus the pivot removes `p+1` elements, every one confirmed smaller than everything that remains. So the kth smallest overall is the `(k-p-1)`th smallest of what's left.
+
+```text
+a = [9, 2, 7, 4, 5], k = 3          0-indexed: want the 4th smallest, which is 7
+
+partition around 5:   [2, 4 | 5 | 9, 7]     p = 2 — sides unsorted
+k=3 > p=2  →  the left side and the pivot can never contain the answer;
+              discard 3 elements forever, recurse on [9, 7], k' = 3-2-1 = 0
+
+partition around 7:   [ | 7 | 9]            p = 0 = k'  →  answer 7
+```
+
+No sorting happened: exactly two elements ever learned their final rank (5, then 7), and that was enough. A full sort keeps refining *both* sides at every level — that is where its `log n` factor lives. Quickselect abandons one side per level, so the work sums geometrically: `n + n/2 + n/4 + … < 2n`.
+
+Diff from merge sort:
+
+```diff
+- L := mergeSort(a[:mid])          // solve both halves
+- R := mergeSort(a[mid:])          // T(n) = 2T(n/2) + n  ->  n log n
++ recurse into exactly one side    // T(n) =  T(n/2) + n  ->  n average
+```
+
+The interviewer is listening for exactly this sentence: *it beats sorting because one recursive branch is discarded at every level.* Follow it with the caveat unprompted: a bad pivot chain degrades to `O(n²)`; a random pivot makes `O(n)` the expected cost, and median-of-medians makes it worst-case at a constant-factor price.
+
+**Problem sets created**
+
+- [Kth Largest Element in an Array](https://leetcode.com/problems/kth-largest-element-in-an-array/)
+- Binary search on answer, median of two sorted arrays (drop a quarter per step)
 
 ---
 
-## 8. Pattern D: Backtracking — Choose, Explore, Unchoose
+## Seed B: DFS With State — Choose, Explore, Unchoose
 
-**Contract shape:** `dfs(state)` extends a partial solution by trying each candidate, recurses, then undoes the change.
+Seed A's `f` returns the answer for its piece of the input, and answers combine upward. Seed B's `dfs` returns nothing. The difference is in kind, not degree:
 
-The recursion tree is a **decision tree**. Each node is a partial solution; each edge is one choice. The leaves are full solutions.
+```text
+Seed A: many independent results   one per call, combined by parents
+Seed B: ONE shared partial answer  edited in place by a walker
+```
+
+Picture the space of all possible solutions as a **decision tree**: each node a partial solution, each edge one choice, each leaf a complete solution. `dfs` is a walker traversing that tree. The shared state — call it `cur` — is the walker's breadcrumb trail, and the whole seed is one invariant:
+
+```text
+At every moment, cur == the choices along the path
+from the root to wherever the walker is standing.
+```
 
 ![Backtracking decision tree](assets/recursive-patterns/backtracking-tree.svg)
 
-The template never changes:
+The template is just that invariant, maintained. Walking down an edge = making a choice = `apply`. Walking back up the same edge = `undo`. Standing on a leaf = holding a full solution = `emit`:
 
 ```go
 func backtrack(state) {
-    if isComplete(state) {
-        emit(state)
-        return
-    }
-    for _, choice := range candidates(state) {
-        if !feasible(state, choice) { continue }   // pruning
-        apply(state, choice)
-        backtrack(state)
-        undo(state, choice)                        // critical
-    }
+	if isComplete(state) { // standing on a leaf
+		emit(state)        // snapshot it — the walker will keep editing state
+		return
+	}
+	for _, choice := range candidates(state) { // the edges out of this node
+		if !feasible(state, choice) {
+			continue // prune: don't even walk that edge
+		}
+		apply(state, choice) // walk down the edge
+		backtrack(state)     // explore that entire subtree
+		undo(state, choice)  // walk back up the SAME edge
+	}
 }
 ```
 
-The `undo` is what distinguishes backtracking from a plain DFS that writes once. Without it, the state at sibling branches is contaminated by the previous branch.
+Read `undo` as the walker stepping back up, not as cleanup. `apply` and `undo` bracket every call, so `state` is bit-identical before and after each edge — which is exactly what entitles the next loop iteration to assume a clean path. Drop the undo and the breadcrumb trail lies about where the walker is.
 
-### D.1 Subsets — include / exclude tree
+Why share one buffer at all, instead of passing a fresh copy down every call (`dfs(clone(cur) + choice)`)? Copies would be correct too — they just cost O(depth) per edge. The shared buffer with undo discipline buys the same isolation for O(1) per edge. **Backtracking is an optimization over copying state.**
 
-**Problem statement.** Given `nums` (distinct), return all [Subsets](https://leetcode.com/problems/subsets/).
+One distinction decides where undo is needed at all:
 
-This is the simplest backtracking shape: at index `i`, **include `nums[i]` or skip it**. The tree is binary; leaves are subsets.
+```text
+passed as argument   (i, target, k)   each frame owns its copy → backtracks for FREE
+shared across frames (cur, board)     one object for all frames → undo BY HAND
+```
+
+Every `undo` in this note exists because something is shared; values passed down as arguments never need one.
+
+The base instance — **Subsets**.
+
+> **Problem statement**
+>
+> Given an array `nums` of distinct integers, return every possible subset (the power set), in any order. ([Subsets](https://leetcode.com/problems/subsets/))
+
+State is `(cur, i)`: the choices so far, plus the next index to decide. At index `i` there are exactly two edges out: exclude `nums[i]` or include it.
 
 ![Subset include / exclude tree](assets/recursive-patterns/subset-include-exclude.svg)
 
 ```go
-// subsetsFrom(i) emits every subset using a subset of nums[i..].
+// dfs(i) emits every subset extending cur with elements of nums[i..].
 func subsets(nums []int) [][]int {
-    var out [][]int
-    var cur []int
-    var dfs func(i int)
-    dfs = func(i int) {
-        if i == len(nums) {
-            cp := append([]int(nil), cur...)
-            out = append(out, cp)
-            return
-        }
-        // exclude
-        dfs(i + 1)
-        // include
-        cur = append(cur, nums[i])
-        dfs(i + 1)
-        cur = cur[:len(cur)-1]   // undo
-    }
-    dfs(0)
-    return out
+	var out [][]int
+	var cur []int
+	var dfs func(i int)
+	dfs = func(i int) {
+		if i == len(nums) {
+			out = append(out, append([]int(nil), cur...))
+			return
+		}
+		dfs(i + 1)                  // exclude
+		cur = append(cur, nums[i])  // include
+		dfs(i + 1)
+		cur = cur[:len(cur)-1]      // undo
+	}
+	dfs(0)
+	return out
 }
 ```
 
-**Why copy `cur` before emitting:** `cur` is a shared slice mutated as we recurse. Emitting `cur` directly would store a pointer that later mutations overwrite. The copy is the silent staff-level detail.
+The template, instantiated line by line:
 
-A loop-based variant generalizes to **[Combinations](https://leetcode.com/problems/combinations/)** by picking the next index strictly greater than the previous:
+```text
+template        subsets
+--------        -------
+state           cur (shared — undone by hand) + i (argument — backtracks free)
+isComplete      i == len(nums): every index has been decided
+emit            copy cur into out
+candidates      two fixed edges: exclude nums[i], include nums[i]
+apply / undo    exclude — nothing: not taking changes no state
+                include — append nums[i] / pop it
+feasible        always true: nothing to prune yet (B2 adds it)
+```
+
+Two candidates, so the template's loop is **unrolled into two explicit blocks** — that is why this code has no `for`. The exclude edge's apply is a no-op, which is why the first `dfs(i+1)` stands bare; the include edge wraps its call in append/pop. B1 rolls the branches back into a real loop, and every variation after it keeps the loop form.
+
+**Why copy before emitting:** `cur` is one shared slice, mutated for the rest of the run. Appending `cur` itself stores a view that later mutations overwrite. `append([]int(nil), cur...)` is the silent detail interviewers check for.
+
+Trace it once to see the machine — after that, trust the contract:
+
+```text
+subsets([1,2])
+
+dfs(0) cur=[]
+├─ exclude 1 → dfs(1) cur=[]
+│  ├─ exclude 2 → dfs(2)  emit []
+│  └─ include 2 → dfs(2)  emit [2],  pop → cur=[]
+└─ include 1 → dfs(1) cur=[1]
+   ├─ exclude 2 → dfs(2)  emit [1]
+   └─ include 2 → dfs(2)  emit [1,2], pop → cur=[1], pop → cur=[]
+```
+
+The pops are why the `include 1` branch starts from a clean `cur` after the exclude branch finished. Every undo in this note is doing exactly this job.
+
+**Problem sets created**
+
+- [Subsets](https://leetcode.com/problems/subsets/)
+
+## Variation B1: Fold The Two Branches Into A Loop
+
+**What we tweak:** the branch structure — from one decision per *input element* to one decision per *output slot*.
+
+> **Problem statement**
+>
+> Given `n` and `k`, return all combinations of `k` numbers chosen from `1..n`. ([Combinations](https://leetcode.com/problems/combinations/))
+
+Subsets asked, at every index, "is `nums[i]` in or out?" — a binary edge per element, so the tree is depth `n` even when almost nothing gets taken. When the output has a fixed size `k`, flip the question to "**who fills the next slot?**": each frame loops over the remaining candidates, and only picks cost stack frames. Depth drops from `n` (every index decided) to `k` (every slot filled). The not-picks don't disappear — they become loop iterations walked past, which the mapping below makes exact. This loop form is what every later variation builds on.
 
 ```go
-// combinationsFrom(start, k) emits all k-sized combinations from nums[start..].
+// dfs(start) emits all k-sized combinations whose next element comes from start...n.
 func combine(n, k int) [][]int {
-    var out [][]int
-    var cur []int
-    var dfs func(start int)
-    dfs = func(start int) {
-        if len(cur) == k {
-            out = append(out, append([]int(nil), cur...))
-            return
-        }
-        // prune: not enough elements left to reach size k
-        for i := start; i <= n - (k - len(cur)) + 1; i++ {
-            cur = append(cur, i)
-            dfs(i + 1)
-            cur = cur[:len(cur)-1]
-        }
-    }
-    dfs(1)
-    return out
+	var out [][]int
+	var cur []int
+	var dfs func(start int)
+	dfs = func(start int) {
+		if len(cur) == k {
+			out = append(out, append([]int(nil), cur...))
+			return
+		}
+		for i := start; i <= n; i++ {
+			cur = append(cur, i)
+			dfs(i + 1)
+			cur = cur[:len(cur)-1]
+		}
+	}
+	dfs(1)
+	return out
 }
 ```
 
-![Combinations loop: picks, not-picks, and pruning](assets/recursive-patterns/combinations-loop.svg)
-
-**Where is "pick" and "not-pick" hiding in this loop form?** The subsets version had two explicit branches: one recursive call for *exclude*, one for *include*. The loop version folds those two branches together, but they are still there — just rewritten:
+The pick / not-pick pair is still there, just rewritten:
 
 ```text
-subsets (binary form)            combinations (loop form)
------------------------------    --------------------------------------
-exclude nums[i]: dfs(i+1)        skip i: the loop increments i to i+1
-include nums[i]: take + dfs(i+1) take i: append nums[i], dfs(i+1), pop
+subsets (binary form)              combinations (loop form)
+------------------------------     -----------------------------------------
+exclude nums[i]: dfs(i+1)          skip i: the next sibling starts after i
+include nums[i]: take, dfs(i+1)    take i: append, dfs(i+1), pop
 ```
 
-In the loop, **each iteration is one "pick" decision**. The choice we are making at depth `d` is *which* index to commit to as the next chosen element, not *whether* to include `nums[start]`. Every index between `start` and the loop's upper bound that we walk past **without entering its body** corresponds to a "not-pick". When we eventually enter the body at some index `i`, that is the "pick", and recursion advances to `i+1` (skipping `start..i`).
+But that table hides the timing. In the loop code, a single iteration is **not** pick and skip. A single iteration is only the pick branch:
 
-So a single call to `dfs(start)` enumerates *all* ways to pick the next chosen element from `nums[start..]`. The pop after the recursive call is the unchoose, exactly as in the binary form.
+```go
+for i := start; i <= n; i++ {
+	cur = append(cur, i)        // pick i for this slot
+	dfs(i + 1)                 // explore every answer that includes this pick
+	cur = cur[:len(cur)-1]     // undo the pick so the next sibling is clean
+}
+```
 
-This reframing matters because combinations require **strictly increasing indexes** (a combination is an unordered subset, so we canonicalize order by indexing forward). Passing `i+1` (not `start+1`) into the next call is how we guarantee no index is ever revisited.
+The **skip** happens between iterations, after undo. When the `i=1` branch finishes and the loop increments to `i=2`, the next branch is now saying: "for this same output slot, do not use `1`; try `2` instead." The pop did not skip `1`; the pop merely removed `1` so the sibling branch can start from the same clean `cur`.
 
-**Why the pruning bound `i <= n - (k - len(cur)) + 1`?** We need `k - len(cur)` more elements before we can emit a result. If we start the next pick at index `i`, the remaining pool is `nums[i..n]`, of size `n - i + 1`. Feasibility requires:
+Trace `n=4, k=2`:
 
 ```text
-n - i + 1  ≥  k - len(cur)
-⇔   i      ≤  n - (k - len(cur)) + 1
+dfs(1), cur=[]
+  i=1: append 1              cur=[1]      // pick 1 as first slot
+       dfs(2) emits [1,2], [1,3], [1,4]
+       pop 1                 cur=[]       // cleanup, not the skip
+
+  i=2: append 2              cur=[2]      // this sibling skipped 1 as first slot
+       dfs(3) emits [2,3], [2,4]
+       pop 2                 cur=[]
+
+  i=3: append 3              cur=[3]      // this sibling skipped 1 and 2 as first slot
+       dfs(4) emits [3,4]
+       pop 3                 cur=[]
 ```
 
-Any `i` past that bound leaves too few elements to ever fill `cur` to size `k`, so every branch from there is guaranteed to dead-end at the base case without emitting. Walking those branches is pure waste — exponential leaves with zero output. The bound cuts them off **at the loop level**, not inside the recursive call, which is why the savings compound.
+So yes: when `i=1`, we already added `1` to the solution. That branch is the **include/pick 1** branch. The **skip 1** branch is the next sibling branch, `i=2`, which can only run correctly because the previous branch popped `1` first.
 
-Concretely, for `n=6, k=4` with `cur=[]`:
+Passing `i+1` (not `start+1`) into the next call enforces strictly increasing indexes. Once this branch picked `2`, the later slots may only pick from `3..n`; that is what makes `[2,1]` unreachable and keeps combinations from becoming permutations.
+
+**Problem sets created**
+
+- [Combinations](https://leetcode.com/problems/combinations/)
+- [Combination Sum](https://leetcode.com/problems/combination-sum/) (reuse allowed: recurse with `i`, not `i+1`)
+- [Letter Combinations of a Phone Number](https://leetcode.com/problems/letter-combinations-of-a-phone-number/) (loop over letters instead of indexes)
+
+## Variation B2: Prune The Loop Bound
+
+> **Problem statement**
+>
+> Same as B1: given `n` and `k`, return all `k`-sized combinations from `1..n`. ([Combinations](https://leetcode.com/problems/combinations/))
+
+B1 is already correct. B2 does **not** change the output. It only stops the loop from starting a sibling branch that cannot possibly fill the remaining slots.
+
+In B1, this frame:
 
 ```text
-without pruning: i ranges 1..6  (6 starting choices)
-with    pruning: i ranges 1..3  (since i ≤ 6 - 4 + 1 = 3)
+dfs(start), cur already has len(cur) values
 ```
 
-i = 4, 5, 6 can never lead to a 4-element combination; we never visit them. The pruning `i <= n - (k - len(cur)) + 1` is the difference between an `O(2^n)` brute force and an `O(C(n,k) · k)` enumeration. Staff-level interviewers expect candidates to prune the for-loop bounds, not only inside `feasible()`.
+is choosing the next value. Suppose there are `need := k - len(cur)` slots still empty. If this frame tries `i`, then the only values available for this slot and all later slots are:
 
-### D.2 [Subsets II](https://leetcode.com/problems/subsets-ii/) — duplicates and the "skip-equal-at-same-depth" trick
+```text
+i, i+1, i+2, ..., n
+```
 
-**Problem statement.** `nums` may contain duplicates; return all unique subsets.
+That pool has `n - i + 1` values. For the branch to have any chance, the pool must be at least as large as the number of empty slots:
 
-If we treat positions as choices, `[1,1,2]` would generate `[1₁]` and `[1₂]` as two subsets. The fix: sort, then **at any given recursion depth, the first occurrence of a value may be chosen; later equal duplicates at the *same depth* must be skipped.**
+```text
+n - i + 1 >= need
+```
+
+Rearrange it to get the last useful `i`:
+
+```text
+i <= n - need + 1
+```
+
+So the loop should stop at `last := n - need + 1`:
+
+```go
+func combine(n, k int) [][]int {
+	var out [][]int
+	var cur []int
+	var dfs func(start int)
+	dfs = func(start int) {
+		if len(cur) == k {
+			out = append(out, append([]int(nil), cur...))
+			return
+		}
+
+		need := k - len(cur)
+		last := n - need + 1
+		for i := start; i <= last; i++ {
+			cur = append(cur, i)
+			dfs(i + 1)
+			cur = cur[:len(cur)-1]
+		}
+	}
+	dfs(1)
+	return out
+}
+```
+
+Concrete frame: `n=6`, `k=4`, `cur=[1]`, so `start=2` and `need=3`.
+
+```text
+next i   values available for this slot + later slots   can fill 3 slots?
+------   ---------------------------------------------   -----------------
+2        [2,3,4,5,6]                                     yes
+3        [3,4,5,6]                                       yes
+4        [4,5,6]                                         yes, exactly
+5        [5,6]                                           no
+6        [6]                                             no
+```
+
+So this frame should loop only over `2,3,4`. Starting with `5` or `6` would append a value, recurse, and then discover there are not enough numbers left. B2 prevents those dead branches before the `append`.
+
+This is the key difference from B1:
+
+```go
+// B1: correct, but tries impossible late siblings.
+for i := start; i <= n; i++ {
+	...
+}
+
+// B2: same output, but only starts siblings that can still finish.
+need := k - len(cur)
+last := n - need + 1
+for i := start; i <= last; i++ {
+	...
+}
+```
+
+Do not describe this as a new algorithm. It is the same combination loop with a tighter stop condition.
+
+Diff from B1:
+
+```diff
+- for i := start; i <= n; i++ {
++ need := k - len(cur)
++ for i := start; i <= n-need+1; i++ {
+```
+
+The runtime is still output-bound because we must copy every emitted combination: `O(C(n,k) * k)`. The prune removes calls that emit nothing.
+
+**Problem sets created**
+
+- [Combinations](https://leetcode.com/problems/combinations/) at full marks
+- [Combination Sum II](https://leetcode.com/problems/combination-sum-ii/), [Combination Sum III](https://leetcode.com/problems/combination-sum-iii/) (sorted input: `break` once the sum overshoots)
+
+## Variation B3: Duplicates — Skip Equals At The Same Depth
+
+> **Problem statement**
+>
+> Given an array `nums` that may contain duplicates, return all unique subsets. ([Subsets II](https://leetcode.com/problems/subsets-ii/))
+
+The output is judged by values, but the recursion walks array positions. With `[1,1,2]`, the first `1` and second `1` are different positions but the same value. If both positions are allowed to start sibling branches at the same depth, they produce duplicate subsets.
+
+The loop skeleton is still B1-style choose, recurse, undo. The difference is that Subsets II emits at every frame because every prefix is a valid subset:
 
 ```go
 sort.Ints(nums)
 var dfs func(start int)
 dfs = func(start int) {
-    out = append(out, append([]int(nil), cur...))
-    for i := start; i < len(nums); i++ {
-        if i > start && nums[i] == nums[i-1] { continue }  // skip dup at same depth
-        cur = append(cur, nums[i])
-        dfs(i + 1)
-        cur = cur[:len(cur)-1]
-    }
+	out = append(out, append([]int(nil), cur...))
+	for i := start; i < len(nums); i++ {
+		if i > start && nums[i] == nums[i-1] {
+			continue // duplicate sibling at this depth
+		}
+		cur = append(cur, nums[i])
+		dfs(i + 1)
+		cur = cur[:len(cur)-1]
+	}
 }
 ```
 
-**Why `i > start`, not `i > 0`:** duplicates *within the same branch* are fine (they form `[1,1]`). Duplicates *as the next sibling at the same depth* are what create identical subsets. `i > start` distinguishes "I am the first choice at this depth" from "I am a later sibling".
+The duplicate rule is:
 
-### D.3 [Permutations](https://leetcode.com/problems/permutations/) — visited set or in-place swap
+```text
+Within one loop invocation, if this value already appeared as an earlier sibling,
+skip this sibling before append.
+```
 
-Two contracts give two implementations:
+That is exactly this line:
 
-**(a) Visited array.** `dfs(cur)` extends `cur` by any unused element.
+```diff
++ if i > start && nums[i] == nums[i-1] {
++     continue
++ }
+```
+
+Use labels to separate positions from values:
+
+```text
+nums = [1a, 1b, 2]
+
+dfs(0), cur=[]
+  i=0: pick 1a
+       dfs(1) emits [1a], [1a,1b], [1a,2], [1a,1b,2]
+       pop 1a
+
+  i=1: would pick 1b as the first value
+       skip, because 1a already owned the "first value is 1" sibling subtree
+
+  i=2: pick 2
+       dfs(3) emits [2]
+       pop 2
+```
+
+Now look inside the branch that already picked `1a`:
+
+```text
+dfs(1), cur=[1a]
+  emits [1a] on entry
+
+  i=1: pick 1b
+       dfs(2) emits [1a,1b], [1a,1b,2]
+       pop 1b
+
+  i=2: pick 2
+       dfs(3) emits [1a,2]
+       pop 2
+```
+
+Here `i=1` is allowed because `i == start`. In this new frame, `1b` is the first sibling being offered. It is not duplicating an earlier sibling at this depth. That is how `[1,1]` remains reachable.
+
+So `i > start`, not `i > 0`, means:
+
+```text
+i > start: this is not the first sibling in the current loop.
+nums[i] == nums[i-1]: this sibling has the same value as the previous sibling.
+both true: this sibling would open a duplicate subtree, so continue before append.
+```
+
+The `continue` is a prune before pick. There is no pop on that path because nothing was appended.
+
+**Problem sets created**
+
+- [Subsets II](https://leetcode.com/problems/subsets-ii/)
+- [Combination Sum II](https://leetcode.com/problems/combination-sum-ii/)
+
+### Interview Moves For B1-B3
+
+These tricks are easy to miss because the code does not say "skip" out loud. Train yourself to ask frame-level questions instead of line-level questions.
+
+**Move 1: Name the siblings of this frame.**
+
+In loop backtracking, one `dfs(start)` frame is not deciding the whole array. It is offering sibling choices for **one position in the output**.
+
+```text
+dfs(start), cur=[...]
+  sibling 1: pick start
+  sibling 2: pick start+1
+  sibling 3: pick start+2
+```
+
+When sibling 2 runs, sibling 1 is already over and undone. That is why sibling 2 represents "do not use sibling 1's value for this output position." The skip is not a line; it is the fact that the next sibling starts from the restored `cur`.
+
+Interview cue: if the output is a list of choices and order does not matter, think "siblings for the next output slot."
+
+**Move 2: Treat `pop` as cleanup, not logic.**
+
+This line:
+
+```go
+cur = cur[:len(cur)-1]
+```
+
+does not mean skip. It restores the invariant:
+
+```text
+Before each loop iteration, cur is exactly the prefix owned by this frame.
+```
+
+If that invariant is true, each sibling can start clean. If it is false, sibling branches contaminate each other.
+
+Interview cue: say, "append chooses the edge, recursion explores it, pop restores the frame for the next sibling."
+
+**Move 3: Derive pruning from seats and candidates.**
+
+For fixed-size combinations, do not memorize `n - (k-len(cur)) + 1`. Ask:
+
+```text
+How many seats are empty?      need = k - len(cur)
+If I start at i, how many candidates remain?   n - i + 1
+Can this branch ever finish?   n - i + 1 >= need
+```
+
+Then rearrange:
+
+```text
+i <= n - need + 1
+```
+
+Interview cue: fixed output length means there is probably a "not enough remaining candidates" prune.
+
+**Move 4: For duplicates, ask who owns the subtree.**
+
+After sorting, equal values become adjacent. At one loop depth:
+
+```text
+first 1 sibling   owns all subsets whose next value is 1
+second 1 sibling  would rebuild the same subtree
+```
+
+So skip the second equal sibling before append:
+
+```go
+if i > start && nums[i] == nums[i-1] {
+	continue
+}
+```
+
+The condition is not "never use equal values." It is "never start the same value twice as siblings in one frame." Equal values deeper in the same branch are still valid.
+
+Interview cue: duplicates in input plus unique output usually means "sort, then skip duplicate siblings."
+
+**Move 5: Identify the knob before writing code.**
+
+Most nearby problems are the same loop with one knob changed:
+
+| Problem shape | Code knob | Example |
+| --- | --- | --- |
+| No reuse of a picked value | recurse with `dfs(i+1)` | Combinations, Subsets II |
+| Reuse allowed | recurse with `dfs(i)` | Combination Sum |
+| Fixed number of picks | stop at `len(cur) == k`, prune by `need` | Combinations, Combination Sum III |
+| Target sum | track remaining sum, stop at `remain == 0` | Combination Sum |
+| Sorted positive candidates | `break` when `candidate > remain` | Combination Sum II |
+| Duplicate input, unique output | sort + skip duplicate siblings | Subsets II, Combination Sum II |
+| Order matters | remove `start`, use `used[]` or swaps | Permutations |
+| Pick a piece, not one element | loop over cut endpoints | Palindrome Partitioning, Restore IP Addresses |
+
+The reliable interview script:
+
+```text
+1. What does one frame choose: next slot, next cut, next cell, or next unused item?
+2. Are siblings allowed to reuse earlier indexes?
+3. Is output order meaningful, or should I force increasing index order?
+4. Can a branch still finish with the remaining candidates?
+5. If values repeat, would equal siblings open the same subtree?
+```
+
+Answer those five before coding, and B1-B3 stop feeling like clever tricks. They become small consequences of the same sibling-loop model.
+
+## Variation B4: Order Matters — Permutations
+
+**What we tweak:** the candidate pool — because the dedup mechanism we have relied on so far must go.
+
+> **Problem statement**
+>
+> Given an array `nums` of distinct integers, return all permutations. ([Permutations](https://leetcode.com/problems/permutations/))
+
+The forward-only pool (`start..n`) was never an accident. It was the trick that made unordered outputs canonical: after picking `2`, the next frame cannot go back and pick `1`, so `[2,1]` is impossible and only `[1,2]` survives.
+
+Permutations change the question a frame asks. Combinations are a **hallway**: keep walking right so the same unordered set is produced once. Permutations are **seats**: fill slot `0`, then slot `1`, then slot `2`; every slot may choose any card that is not already seated.
+
+```text
+Which unused card should I place into the next empty slot?
+```
+
+That one sentence explains why `start` must disappear. If slot `0` picks `2`, slot `1` must still be allowed to pick `1`; otherwise `[2,1,3]` can never be produced.
+
+### First approach: `cur` plus `used[]`
+
+Keep two pieces of state:
+
+```text
+cur       = the seats already filled, in order
+used[i]   = whether original card nums[i] is already sitting in cur
+```
+
+The frame contract is:
+
+```text
+dfs() fills slot len(cur) using every nums[i] whose used[i] is false.
+```
+
+![Permutation with cur and used array](assets/recursive-patterns/permutation-used-slots.svg)
+
+Read the first row of the diagram as the root call:
+
+```text
+dfs(), cur=[]
+```
+
+This frame owns **slot 0** because `len(cur) == 0`. Its loop first tries `i=0`, so it puts `nums[0] = 1` into slot 0 and calls `dfs()`. That recursive call does not return after one permutation; it returns only after every permutation starting with `[1]` has been emitted.
+
+When that child call returns, execution resumes in the same root frame, immediately after `dfs()`:
+
+```go
+cur = cur[:len(cur)-1]
+used[i] = false
+```
+
+These two lines do not choose `2`. They only restore the root frame to its clean state:
+
+```text
+cur=[]                 // slot 0 is empty again
+used=[false,false,false]
+```
+
+Now the root frame's loop is still alive, so it advances to the next sibling, `i=1`, and puts `nums[1] = 2` into the same slot 0. That is how other array elements get a turn as the first element. The sequence is:
+
+```text
+pick 1 for slot 0 -> explore all [1, ...] -> undo -> pick 2 for slot 0
+pick 2 for slot 0 -> explore all [2, ...] -> undo -> pick 3 for slot 0
+```
+
+So `used` does not mean "this value is globally forbidden." It means "this exact input position is already in the current partial permutation." The undo removes the current path's claim so the next sibling can reuse that card in a different position.
 
 ```go
 used := make([]bool, len(nums))
 var dfs func()
 dfs = func() {
-    if len(cur) == len(nums) {
-        out = append(out, append([]int(nil), cur...))
-        return
-    }
-    for i := 0; i < len(nums); i++ {
-        if used[i] { continue }
-        used[i] = true
-        cur = append(cur, nums[i])
-        dfs()
-        cur = cur[:len(cur)-1]
-        used[i] = false
-    }
+	if len(cur) == len(nums) {
+		out = append(out, append([]int(nil), cur...))
+		return
+	}
+	for i := 0; i < len(nums); i++ {
+		if used[i] {
+			continue
+		}
+		used[i] = true
+		cur = append(cur, nums[i])
+		dfs()
+		cur = cur[:len(cur)-1]
+		used[i] = false
+	}
 }
 ```
 
-**(b) In-place swap.** `dfs(i)` swaps `nums[i]` with every later position, recurses, swaps back. Saves the visited array.
+Diff from B1:
 
-```go
-var dfs func(i int)
-dfs = func(i int) {
-    if i == len(nums) {
-        out = append(out, append([]int(nil), nums...))
-        return
-    }
-    for j := i; j < len(nums); j++ {
-        nums[i], nums[j] = nums[j], nums[i]
-        dfs(i + 1)
-        nums[i], nums[j] = nums[j], nums[i]   // undo
-    }
-}
+```diff
+- for i := start; i <= n; i++ {         // combinations: only move right
++ for i := 0; i < len(nums); i++ {      // permutations: reopen the full pool
++     if used[i] { continue }           // but not cards already seated
++     used[i] = true
+      ...
++     used[i] = false
+```
+
+The memory trick for the first approach:
+
+```text
+Combination = hallway: walk right through the input with start.
+Permutation = seats: reopen all cards each slot, but skip used cards.
+```
+
+This is the practical difference between `dfs()` and `dfs(i+1)`:
+
+```text
+Combination call:  dfs(i+1)
+Meaning:           "next slot may only use cards to the right of i"
+Effect:            [2,1,...] is impossible after picking 2
+
+Permutation call:  dfs()
+Meaning:           "next slot scans the whole array again"
+Effect:            [2,1,...] is possible, unless card 1 is already used on this path
+```
+
+For combinations, the **argument** carries the fence. For permutations, there is no fence; the current slot is implicit in `len(cur)`, and `used[]` is the only thing that blocks reuse inside the same path.
+
+### Second approach: in-place swap
+
+The swap version is the same idea, but it stores the seating chart inside `nums` instead of using `cur` and `used[]`.
+
+At frame `slot`, split the array into two zones:
+
+```text
+nums[0 .. slot-1]     locked prefix = seats already filled
+nums[slot .. n-1]     open suffix   = cards not used yet
+```
+
+![Permutation in-place swap zones](assets/recursive-patterns/permutation-swap-zones.svg)
+
+Now there is no `used[]` because the used cards are physically sitting in the locked prefix. There is no separate `cur` because the prefix of `nums` itself is the current partial permutation.
+
+At frame `slot`, try every candidate `j` in the open suffix:
+
+```text
+1. swap nums[j] into nums[slot]      // seat that card
+2. recurse to fill slot+1
+3. swap back                        // restore the open suffix for the next sibling
 ```
 
 ![Permutation swap recursion](assets/recursive-patterns/permutation-swap.svg)
 
-The two contracts trade space for clarity: (a) is easier to extend to duplicates ([Permutations II](https://leetcode.com/problems/permutations-ii/)), (b) is `O(1)` extra space beyond the call stack and output.
-
-For Permutations II (duplicates) with the visited-array shape, the same-depth skip trick reappears:
-
 ```go
-sort.Ints(nums)
-// inside the loop:
-if used[i] { continue }
-if i > 0 && nums[i] == nums[i-1] && !used[i-1] { continue }
+var dfs func(slot int)
+dfs = func(slot int) {
+	if slot == len(nums) {
+		out = append(out, append([]int(nil), nums...))
+		return
+	}
+	for j := slot; j < len(nums); j++ {
+		nums[slot], nums[j] = nums[j], nums[slot] // seat nums[j]
+		dfs(slot + 1)
+		nums[slot], nums[j] = nums[j], nums[slot] // unseat it
+	}
+}
 ```
 
-**Why `!used[i-1]`:** we want to "use duplicates in order". If the previous equal value is unused at this depth, picking the current one would produce a permutation already generated by an earlier branch.
+The two versions are equivalent:
 
-### D.4 [N-Queens](https://leetcode.com/problems/n-queens/) — pruning is the algorithm
+| `used[]` version | swap version |
+| --- | --- |
+| `cur` stores the filled prefix | `nums[0..slot-1]` stores the filled prefix |
+| `used[]` marks cards already seated | the locked prefix physically contains seated cards |
+| loop scans all indexes and skips used ones | loop scans only the open suffix |
+| undo = pop + `used[i]=false` | undo = swap back |
 
-**Problem statement.** Place `n` non-attacking queens on an `n × n` board.
+Remember the difference:
 
-The decision per row: "which column for this row's queen?". The feasibility check kills most branches early.
+```text
+used[] version: keep the original nums fixed; track seated cards separately.
+swap version:  move seated cards into the front of nums; the prefix is the used set.
+```
+
+For duplicates ([Permutations II](https://leetcode.com/problems/permutations-ii/)), the B3 skip returns with one extra condition:
+
+```diff
+  sort.Ints(nums)
+  if used[i] { continue }
++ if i > 0 && nums[i] == nums[i-1] && !used[i-1] { continue }
+```
+
+**Why `!used[i-1]`:** it forces equal values to be consumed left to right. If the previous equal element is *not* in the current path, an earlier branch already built this exact permutation starting from it.
+
+**Problem sets created**
+
+- [Permutations](https://leetcode.com/problems/permutations/), [Permutations II](https://leetcode.com/problems/permutations-ii/)
+
+### Checkpoint: One Template, Three Knobs
+
+B1–B4 are not four algorithms. They are one loop with three independent knobs — the pool bound, the reuse index, and the duplicate skip:
+
+| Variant                    | Knob                                                    |
+| -------------------------- | ------------------------------------------------------- |
+| subsets / combinations     | pool moves forward: recurse with `i+1`                  |
+| element reuse allowed      | recurse with `i` ([Combination Sum](https://leetcode.com/problems/combination-sum/)) |
+| duplicates in input        | sort + skip `i > start && nums[i] == nums[i-1]`         |
+| order matters              | full pool every frame + `used[]` (or in-place swap)     |
+| order matters + duplicates | sort + `used[i]` skip + `!used[i-1]` skip               |
+
+The nine named problems (Subsets / Combinations / Permutations, each × unique / duplicates / reuse) are knob settings on one function. Set the knobs from the problem statement and the code writes itself.
+
+## Variation B5: Name The Invariant — Feasibility In O(1)
+
+**What we tweak:** the `feasible` check. Until now a choice was valid or not **by simple bookkeeping** — the element unused (B4), the pool still big enough (B2). Now a choice can conflict with *any earlier choice*, so feasibility means checking against everything already placed.
+
+> **Problem statement**
+>
+> Given an integer `n`, place exactly `n` queens on an `n × n` chessboard. A queen attacks every square in its row, column, and both diagonal directions. Return every board placement where no two queens attack each other. ([N-Queens](https://leetcode.com/problems/n-queens/))
+
+First reduce the board to the backtracking shape. We place queens **row by row**:
+
+```text
+dfs(r) = place queens for rows r, r+1, ..., n-1
+```
+
+One frame owns one row. At row `r`, the only question is:
+
+```text
+Which column c can hold this row's queen?
+```
+
+This row-by-row choice already prevents row conflicts. We never need `rows[]`, because the recursion itself guarantees exactly one queen in each previous row and at most one queen in the current row.
+
+The hard part is checking whether `(r,c)` conflicts with queens in earlier rows. The naive check scans every placed queen:
+
+```text
+for each old queen (oldR, oldC):
+    same column?    oldC == c
+    same diagonal?  abs(oldR-r) == abs(oldC-c)
+```
+
+That works, but it costs `O(n)` for every candidate square. B5's move is: **name the attack lines**, then keep those lines in boolean arrays.
+
+![N-Queens row choice and diagonal ids](assets/recursive-patterns/nqueens-invariants.svg)
+
+There are only three conflicts left to remember:
+
+| Conflict line | Why it identifies an attack line | Boolean array |
+| --- | --- | --- |
+| Column | all cells in column `c` share the same `c` | `cols[c]` |
+| `\` diagonal | moving down-right changes `(r,c)` to `(r+1,c+1)`, so `r-c` stays constant | `d1[r-c+n]` |
+| `/` diagonal | moving down-left changes `(r,c)` to `(r+1,c-1)`, so `r+c` stays constant | `d2[r+c]` |
+
+The diagonal arrays are not magic; they are just hash tables indexed by diagonal ID.
+
+For `d1`, the raw ID is `r-c`. It can be negative:
+
+```text
+n = 4
+(0,1), (1,2), (2,3) are on the same \ diagonal.
+r-c = -1 for all three.
+```
+
+Array indexes cannot be negative, so shift by `+n`:
+
+```text
+d1 index = r - c + n
+```
+
+Since `r-c` ranges from `-(n-1)` to `+(n-1)`, `r-c+n` ranges from `1` to `2*n-1`. That is why `make([]bool, 2*n)` is enough: valid indexes are `0..2*n-1`, with index `0` simply unused. A tighter version could use `r-c+n-1` with length `2*n-1`, but `+n` is easier to remember.
+
+For `d2`, the raw ID is already non-negative:
+
+```text
+(0,1), (1,0) are on the same / diagonal.
+r+c = 1 for both.
+```
+
+So:
+
+```text
+d2 index = r + c
+```
+
+For `d2`, `r+c` ranges from `0` to `2*n-2`, so `make([]bool, 2*n)` is also enough.
+
+Now the invariant is crisp:
+
+```text
+Before dfs(r), cols/d1/d2 describe every attack line occupied
+by queens already placed in rows 0..r-1.
+```
+
+So a candidate `(r,c)` is legal exactly when all three attack lines are currently empty:
 
 ![N-Queens pruning](assets/recursive-patterns/nqueens-pruning.svg)
 
 ```go
-// Track which columns / diagonals / anti-diagonals are already attacked.
 cols := make([]bool, n)
-d1   := make([]bool, 2*n)   // r - c + n
-d2   := make([]bool, 2*n)   // r + c
+d1 := make([]bool, 2*n) // indexed by r-c+n
+d2 := make([]bool, 2*n) // indexed by r+c
 
 var dfs func(r int)
 dfs = func(r int) {
-    if r == n {
-        emit(/* current placement */)
-        return
-    }
-    for c := 0; c < n; c++ {
-        if cols[c] || d1[r-c+n] || d2[r+c] { continue }
-        cols[c], d1[r-c+n], d2[r+c] = true, true, true
-        dfs(r + 1)
-        cols[c], d1[r-c+n], d2[r+c] = false, false, false
-    }
+	if r == n {
+		emit()
+		return
+	}
+	for c := 0; c < n; c++ {
+		if cols[c] || d1[r-c+n] || d2[r+c] {
+			continue
+		}
+		cols[c], d1[r-c+n], d2[r+c] = true, true, true
+		dfs(r + 1)
+		cols[c], d1[r-c+n], d2[r+c] = false, false, false
+	}
 }
 ```
 
-**The teaching point:** the diagonals are *named* by `r-c` and `r+c` because those are the invariants that stay constant along a diagonal. Naming the invariant turns an `O(n)` attack-check into `O(1)`. The same trick appears in [Sudoku Solver](https://leetcode.com/problems/sudoku-solver/) (track row/col/box bitmasks).
+The set/unset lines are the same backtracking invariant as `used[]` in permutations:
 
-### D.5 [Word Search](https://leetcode.com/problems/word-search/) — backtracking on a grid
+```text
+choose  (r,c): mark its column and two diagonals occupied
+explore row r+1
+unchoose: remove those marks so the next column sibling starts clean
+```
 
-**Problem statement.** Given a board and a word, decide if the word can be assembled by walking 4-connected with no revisits.
+The difference from permutations is only the feasibility rule. There, "can I pick this card?" was `!used[i]`. Here, "can I place this queen?" is `!cols[c] && !d1[r-c+n] && !d2[r+c]`.
+
+Diff from the B seed:
+
+```diff
+- if !feasible(state, choice) { continue }   // opaque check
++ if cols[c] || d1[r-c+n] || d2[r+c] { continue }  // named invariants, O(1)
+```
+
+**Problem sets created**
+
+- [N-Queens](https://leetcode.com/problems/n-queens/), [N-Queens II](https://leetcode.com/problems/n-queens-ii/)
+- [Sudoku Solver](https://leetcode.com/problems/sudoku-solver/) (row / column / box occupancy sets)
+
+## Variation B6: The Input Is The State
+
+**What we tweak:** where the shared state lives. Every variation so far built a side structure for the breadcrumb trail — `cur`, `used[]`, `cols/d1/d2`. Here that structure would be a whole visited-matrix; the insight is that the input has room to store it.
+
+> **Problem statement**
+>
+> Given a grid of letters and a word, decide whether the word can be traced through horizontally or vertically adjacent cells, using no cell twice. ([Word Search](https://leetcode.com/problems/word-search/))
+
+Overwrite the cell with a sentinel while the walker stands beyond it, restore it on the way back — the board itself is the breadcrumb trail:
 
 ```go
 var dfs func(r, c, k int) bool
 dfs = func(r, c, k int) bool {
-    if k == len(word) { return true }
-    if r<0||c<0||r>=R||c>=C { return false }
-    if board[r][c] != word[k] { return false }
-    save := board[r][c]
-    board[r][c] = '#'                       // mark visited
-    found := dfs(r+1,c,k+1) || dfs(r-1,c,k+1) ||
-             dfs(r,c+1,k+1) || dfs(r,c-1,k+1)
-    board[r][c] = save                      // unchoose
-    return found
+	if k == len(word) {
+		return true
+	}
+	if r < 0 || c < 0 || r >= R || c >= C || board[r][c] != word[k] {
+		return false
+	}
+	save := board[r][c]
+	board[r][c] = '#' // choose: mark visited in place
+	found := dfs(r+1, c, k+1) || dfs(r-1, c, k+1) ||
+		dfs(r, c+1, k+1) || dfs(r, c-1, k+1)
+	board[r][c] = save // unchoose
+	return found
 }
 ```
 
-The board itself is the state; marking a cell `#` is the choose, restoring it is the unchoose. This avoids allocating a separate visited matrix.
+Diff from the B seed:
+
+```diff
+- apply(state, choice)     // separate visited structure
++ board[r][c] = '#'        // the board is the visited structure
+- undo(state, choice)
++ board[r][c] = save
+```
+
+The seed's argument-vs-shared rule, in action: `(r, c, k)` are arguments, so position and progress backtrack for free — only the board is shared, so only the board gets the save/restore pair.
+
+Also note the contract changed from *emit all* to *does one exist* — the four directions are combined with `||`, which short-circuits the moment any arm succeeds. That switch gets a full treatment in the DP bridge and the loop section below.
+
+**Problem sets created**
+
+- [Word Search](https://leetcode.com/problems/word-search/)
+- Flood fill, number of islands (DFS marking), [Unique Paths III](https://leetcode.com/problems/unique-paths-iii/)
+
+## Variation B7: Loop Over The Cut, Not The Element
+
+**What we tweak:** what a choice consumes. Every choice so far took exactly one element or one cell. Cutting problems take a variable-length **run**: the choice is where the current piece *ends*, and recursion resumes just past it.
+
+> **Problem statement**
+>
+> Given a string `s`, split it so that every piece is a palindrome; return all such partitions. ([Palindrome Partitioning](https://leetcode.com/problems/palindrome-partitioning/))
+
+![Partition cuts](assets/recursive-patterns/partition-cuts.svg)
+
+Same loop as B1 — but each iteration commits a whole substring `s[i..k]` instead of one element, and feasibility judges the piece:
+
+```go
+// dfs(i) emits every palindrome partition of s[i..].
+var dfs func(i int)
+dfs = func(i int) {
+	if i == len(s) {
+		out = append(out, append([]string(nil), cur...))
+		return
+	}
+	for k := i; k < len(s); k++ {
+		if !isPalin(s, i, k) {
+			continue // feasibility prune on the piece
+		}
+		cur = append(cur, s[i:k+1])
+		dfs(k + 1)
+		cur = cur[:len(cur)-1]
+	}
+}
+```
+
+Diff from B1:
+
+```diff
+- for i := start; i <= n; i++ {     // choose the next element
+-     cur = append(cur, i)
+-     dfs(i + 1)
++ for k := i; k < len(s); k++ {     // choose where the current piece ends
++     if !isPalin(s, i, k) { continue }
++     cur = append(cur, s[i:k+1])
++     dfs(k + 1)                    // resume after the piece
+```
+
+The same shape with a piece-length loop and a validity predicate gives [Restore IP Addresses](https://leetcode.com/problems/restore-ip-addresses/): `for length := 1; length <= 3; length++`, prune on leading zeros and `> 255`, stop at exactly 4 parts.
+
+The interval flavor generalizes the cut to *both* ends: `f(l, r)` picks a split point `k` inside `[l, r]` and combines with `+` / `max` instead of emitting. That is [Burst Balloons](https://leetcode.com/problems/burst-balloons/), Matrix Chain Multiplication, Optimal BST — interval DP once memoized.
+
+**Problem sets created**
+
+- [Palindrome Partitioning](https://leetcode.com/problems/palindrome-partitioning/)
+- [Restore IP Addresses](https://leetcode.com/problems/restore-ip-addresses/)
+- [Word Break](https://leetcode.com/problems/word-break/) (next section), [Burst Balloons](https://leetcode.com/problems/burst-balloons/)
 
 ---
 
-## 9. Pattern E: Subsequence Recursion — Pick / Not-Pick On An Index
+## The DP Bridge: Change What The Leaf Returns
 
-**Contract shape:** `f(i, state)` decides at index `i` whether to **include** `nums[i]` or skip it. Many subset / DP problems live here.
-
-This is structurally the same tree as D.1 but the contract changes from *emit all* to *compute one number*. That single change is the bridge from backtracking to dynamic programming.
+The decision tree stays identical through this whole section. Only the contract at the leaf changes — and that single change walks backtracking into dynamic programming.
 
 ![Pick / not-pick recursion](assets/recursive-patterns/pick-not-pick.svg)
 
-### E.1 Subset sum exists
+**Step 1 — from *emit all* to *does one exist*.** Subset sum:
 
 ```go
 // can(i, target) := can a subset of nums[i..] sum to target?
 var can func(i, target int) bool
 can = func(i, target int) bool {
-    if target == 0 { return true }
-    if i == len(nums) || target < 0 { return false }
-    return can(i+1, target-nums[i]) || can(i+1, target)
+	if target == 0 {
+		return true
+	}
+	if i == len(nums) || target < 0 {
+		return false
+	}
+	return can(i+1, target-nums[i]) || can(i+1, target)
 }
 ```
 
-Two recursive calls per state, two states per call → exponential. But the state is `(i, target)` — finite — so memoization collapses it to pseudo-polynomial.
+Diff from Subsets:
 
-### E.2 Count subset sums
-
-Replace `||` with `+`:
-
-```go
-// count(i, target) := number of subsets of nums[i..] summing to target.
-var count func(i, target int) int
-count = func(i, target int) int {
-    if target == 0 && i == len(nums) { return 1 }   // base case discipline
-    if i == len(nums) || target < 0  { return 0 }
-    return count(i+1, target-nums[i]) + count(i+1, target)
-}
+```diff
+- if i == len(nums) { out = append(out, copy of cur); return }
++ if target == 0 { return true }
++ if i == len(nums) || target < 0 { return false }
+- dfs(i+1); append; dfs(i+1); pop      // walk everything, emit at leaves
++ return can(i+1, target-nums[i]) || can(i+1, target)  // include || exclude
 ```
 
-The base case `target == 0 && i == len(nums)` requires the subset to use exactly `nums[..]` up to the end. Some problems instead use `target == 0` alone (any prefix works). **The exact base case is part of the contract**, not a coincidence.
+No `cur`, no undo — nothing is mutated, so there is nothing to restore. The `||` short-circuits: the exclude branch never runs if include succeeds.
 
-### E.3 0/1 Knapsack
+**Step 2 — from *exists* to *count*.** Swap the combiner:
+
+```diff
+- return can(i+1, target-nums[i]) || can(i+1, target)
++ return count(i+1, target-nums[i]) + count(i+1, target)
+```
+
+The base case must tighten with it: counting `1` at `target == 0 && i == len(nums)` counts subsets that use the full index range; counting at bare `target == 0` counts prefixes. **The exact base case is part of the contract**, not a coincidence — this is where off-by-one answers come from.
+
+**Step 3 — from *count* to *best*.** 0/1 Knapsack:
 
 ```go
-// best(i, cap) := max value using items[i..] with capacity cap.
+// best(i, cap) := max value achievable from items[i..] with capacity cap.
 var best func(i, cap int) int
 best = func(i, cap int) int {
-    if i == n { return 0 }
-    skip := best(i+1, cap)
-    if w[i] > cap { return skip }
-    take := v[i] + best(i+1, cap-w[i])
-    return max(skip, take)
+	if i == n {
+		return 0
+	}
+	skip := best(i+1, cap)
+	if w[i] > cap {
+		return skip
+	}
+	return max(skip, v[i]+best(i+1, cap-w[i]))
 }
 ```
 
-State is `(i, cap)`, range `n × W`. Top-down recursion + memo on this state is the textbook bridge to bottom-up DP — see §11.
-
----
-
-## 10. Pattern F: Partition Recursion On Strings — "Cut At Index k"
-
-**Contract shape:** `f(i)` chooses the **next cut** position `k > i`, recurses on the remainder.
-
-This generalizes the pick / not-pick tree from a binary choice to a "choose where to split" choice. The decision branching factor at index `i` is *how many valid right-ends* exist.
-
-![Partition cuts](assets/recursive-patterns/partition-cuts.svg)
-
-### F.1 Palindrome Partitioning — emit all
-
-```go
-// dfs(i) := emit all palindrome partitions of s[i..].
-var dfs func(i int)
-dfs = func(i int) {
-    if i == len(s) {
-        out = append(out, append([]string(nil), cur...))
-        return
-    }
-    for k := i; k < len(s); k++ {
-        if !isPalin(s, i, k) { continue }
-        cur = append(cur, s[i:k+1])
-        dfs(k + 1)
-        cur = cur[:len(cur)-1]
-    }
-}
+```diff
+- return A + B        // count
++ return max(A, B)    // best
 ```
 
-Variation against subsets: the loop is over **right-endpoints of the current piece**, not over "include this element or not". The `isPalin` check is the feasibility prune; without it the tree blows up.
+One tree, four contracts: `emit` → `||` → `+` → `max`. Recognizing which combiner the problem statement is asking for ("list all" / "does there exist" / "how many ways" / "what is the best") is faster than recognizing the problem.
 
-### F.2 Word Break — does there exist any partition?
+## Memoization: Cache The Pure States
 
-Same shape, but the contract returns a bool. This is the natural home for memoization, since many `dfs(i)` calls repeat.
+**What we tweak:** nothing about the recursion — we add a cache keyed on the arguments.
+
+This is legal only when the function is a **pure function of its arguments**: two calls with equal arguments must give equal answers, whenever they happen. `can(i, target)` qualifies; a backtracking frame that reads a shared `cur` does not.
+
+![Overlapping subproblems → memo](assets/recursive-patterns/memoization.svg)
+
+**Word Break** — B7's cut loop, contract "does any valid partition exist", state is just `i`:
 
 ```go
 memo := map[int]bool{}
 var dfs func(i int) bool
 dfs = func(i int) bool {
-    if i == len(s) { return true }
-    if v, ok := memo[i]; ok { return v }
-    for k := i; k < len(s); k++ {
-        if dict[s[i:k+1]] && dfs(k+1) {
-            memo[i] = true
-            return true
-        }
-    }
-    memo[i] = false
-    return false
+	if i == len(s) {
+		return true
+	}
+	if v, ok := memo[i]; ok {
+		return v
+	}
+	for k := i; k < len(s); k++ {
+		if dict[s[i:k+1]] && dfs(k+1) {
+			memo[i] = true
+			return true
+		}
+	}
+	memo[i] = false
+	return false
 }
 ```
 
-The state is one variable (`i`), so the memo is one-dimensional. **Recognizing the state dimension is the first DP move**; it falls out of recognizing what `f` actually depends on.
+Diff — three lines turn exponential into `O(n²)` calls:
 
-### F.3 Matrix Chain / Burst Balloons — interval recursion
-
-The contract changes shape: `f(l, r)` returns the best score for the **interval** `s[l..r]`, choosing some split point `k`. State is 2-D over intervals.
-
-```go
-// best(l, r) := optimal score over interval [l, r], choosing a split.
-var best func(l, r int) int
-best = func(l, r int) int {
-    if l > r { return 0 }
-    if v, ok := memo[[2]int{l,r}]; ok { return v }
-    res := math.MinInt32
-    for k := l; k <= r; k++ {
-        v := best(l, k-1) + score(l, r, k) + best(k+1, r)
-        if v > res { res = v }
-    }
-    memo[[2]int{l,r}] = res
-    return res
-}
+```diff
+  var dfs func(i int) bool
+  dfs = func(i int) bool {
+      if i == len(s) { return true }
++     if v, ok := memo[i]; ok { return v }
+      for k := i; k < len(s); k++ {
+          if dict[s[i:k+1]] && dfs(k+1) {
++             memo[i] = true
+              return true
+          }
+      }
++     memo[i] = false
+      return false
+  }
 ```
 
-This is the same "choose a split" template as palindrome partitioning, but the answer combines via `+` and `max` instead of emitting subsequences. Burst Balloons, Matrix Chain Multiplication, and Optimal BST all live here.
+**Identifying the state dimension is the first DP move.** It falls out of asking what `f` actually depends on: Word Break depends on `i` alone (1-D memo); knapsack on `(i, cap)`; LCS on `(i, j)`; interval problems on `(l, r)`.
 
----
+## Bottom-Up: Fill States In Dependency Order
 
-## 11. Pattern G: Recursion → Memoization → Bottom-Up DP
-
-Recursion + memoization is **the same DP as the iterative table**, with the recursion tree pruned by a cache.
-
-![Overlapping subproblems → memo](assets/recursive-patterns/memoization.svg)
-
-The bridge has three steps that staff candidates should narrate:
-
-1. **Write the recursion** with a clean contract `f(state)`. State = the minimum set of arguments that uniquely determines the answer.
-2. **Memoize** by indexing a cache on the state. Now each state is computed once.
-3. **Convert to bottom-up** by filling states in dependency order; the loop direction is determined by which states the recurrence reads.
-
-### G.1 Fibonacci is the template
+Memoized recursion and the iterative table are the same DP; the table just makes the dependency direction explicit. The three-step bridge, on Fibonacci:
 
 ```go
-// Step 1: recursion.
-func fib(n int) int {
-    if n < 2 { return n }
-    return fib(n-1) + fib(n-2)
-}
-
-// Step 2: memoize. State = n.
-memo := make([]int, n+1)
-var f func(int) int
-f = func(n int) int {
-    if n < 2 { return n }
-    if memo[n] != 0 { return memo[n] }
-    memo[n] = f(n-1) + f(n-2)
-    return memo[n]
-}
-
-// Step 3: bottom-up. Fill in increasing order of n.
+// 1. Recursion:      fib(n) = fib(n-1) + fib(n-2)          O(2^n) calls
+// 2. Memoize on n:   each state computed once               O(n) states
+// 3. Bottom-up:      fill increasing n
 dp := make([]int, n+1)
 dp[1] = 1
 for i := 2; i <= n; i++ {
-    dp[i] = dp[i-1] + dp[i-2]
+	dp[i] = dp[i-1] + dp[i-2]
 }
 ```
 
-The recursion tree for `fib(6)` has `O(2^n)` nodes; the memo prunes to `O(n)` distinct states. **The exponent collapse is the point.**
-
-### G.2 Longest Common Subsequence — 2D state from two inputs
-
-When recursion takes two inputs, state is often 2-D: `(i, j)`.
-
-```go
-// lcs(i, j) := LCS length of s[..i] and t[..j].
-var lcs func(i, j int) int
-lcs = func(i, j int) int {
-    if i == 0 || j == 0 { return 0 }
-    if memo[i][j] != -1 { return memo[i][j] }
-    var r int
-    if s[i-1] == t[j-1] {
-        r = 1 + lcs(i-1, j-1)
-    } else {
-        r = max(lcs(i-1, j), lcs(i, j-1))
-    }
-    memo[i][j] = r
-    return r
-}
-```
+Two inputs give a 2-D grid — **Longest Common Subsequence**, `lcs(i, j) :=` LCS length of `s[..i]` and `t[..j]`:
 
 ![Two-input recursion grid](assets/recursive-patterns/two-input-grid.svg)
 
-The 2-D state grid makes the conversion to iteration mechanical:
-
 ```go
 for i := 1; i <= n; i++ {
-    for j := 1; j <= m; j++ {
-        if s[i-1] == t[j-1] {
-            dp[i][j] = 1 + dp[i-1][j-1]
-        } else {
-            dp[i][j] = max(dp[i-1][j], dp[i][j-1])
-        }
-    }
+	for j := 1; j <= m; j++ {
+		if s[i-1] == t[j-1] {
+			dp[i][j] = 1 + dp[i-1][j-1]
+		} else {
+			dp[i][j] = max(dp[i-1][j], dp[i][j-1])
+		}
+	}
 }
 ```
 
-Same recurrence, same answer, no recursion overhead, and the table makes the *direction of dependency* explicit: each cell needs the cell above, left, and upper-left.
+Each cell reads up, left, and up-left — so both loops run forward. The loop order is not a convention; it is read off the recurrence.
 
-### G.3 When memoization fails
+**When memoization fails** — the purity test breaks two common ways:
 
-Memoization helps only when the recursive function is a **pure function of its arguments**. If the state is implicit (e.g., a mutated slice, a path being built), the cache key is wrong. Two common traps:
+- The recursion reads mutated shared state (a path buffer, a marked board). The arguments no longer determine the answer; the cache key is a lie. Either widen the key (usually too expensive) or rewrite without mutation.
+- Graph DFS with cycles. Without a `visiting` marker the recursion never terminates; with one, you are doing DP over a topological order, and cycles mean there isn't one.
 
-- Backtracking that mutates a shared buffer. The recursion *depends on the buffer*, so `(i, target)` alone is insufficient. Either include the buffer in the key (too expensive) or rewrite without mutation.
-- "Top-down DP" on graph DFS with cycles. If the graph has cycles, the recursion does not terminate without a `visiting` marker; you are now doing topological DP, not naive recursion + memo.
+**Problem sets created**
 
-The test is: **two calls with equal arguments must produce equal answers, regardless of when they are called.** If not, memoization is unsafe.
+- [Word Break](https://leetcode.com/problems/word-break/), [Climbing Stairs](https://leetcode.com/problems/climbing-stairs/), [Decode Ways](https://leetcode.com/problems/decode-ways/) — pure in `i`
+- [Longest Common Subsequence](https://leetcode.com/problems/longest-common-subsequence/), [Edit Distance](https://leetcode.com/problems/edit-distance/) — pure in `(i, j)`
+- [Partition Equal Subset Sum](https://leetcode.com/problems/partition-equal-subset-sum/), [Target Sum](https://leetcode.com/problems/target-sum/) — pure in `(i, target)`
+- [Burst Balloons](https://leetcode.com/problems/burst-balloons/) — pure in `(l, r)`
 
 ---
 
-## 12. Pattern H: Tail Recursion And Converting To Iteration
+## Sizing A Recursion Before Running It
 
-**Tail recursion** is a recursive call that is the *last* action of the function. There is no pending work after the call returns, so the frame can be reused.
+Two numbers, always quoted separately:
+
+```text
+work  = number of tree nodes × work per node
+memory = stack depth (+ output, + memo)
+```
+
+| Shape                          | Size                                       | Instances                                            |
+| ------------------------------ | ------------------------------------------ | ---------------------------------------------------- |
+| branching `b`, depth `d`       | `O(b^d)` nodes                             | subset tree `2^n`, phone letters `4^n`, N-Queens `≤ n!` |
+| emit-all                       | output size is the floor                   | subsets `2^n · n`, permutations `n! · n`, combinations `C(n,k) · k` |
+| memoized                       | `#states × per-state transition cost`      | Word Break `n × n`, knapsack `nW × 1`, LCS `nm × 1`, interval DP `n² × n` |
+| recursion on `n` tree nodes    | `O(n)` nodes, depth = height               | every Seed A tree problem                            |
+| halving, both branches, linear combine | `T(n) = 2T(n/2) + n → n log n`     | merge sort, count inversions                         |
+| halving, one branch            | `T(n) = T(n/2) + n → n` avg (`+1 → log n`) | quickselect (binary search)                          |
+
+Three habits behind the table:
+
+- **Un-memoized:** count leaves as `branching^depth`, multiply by per-node work (the copy at an emit leaf costs the `·n`). Pruning tightens the constant, not the shape — quote the bound, then say pruning is what makes it run.
+- **Memoized:** ignore the tree entirely. Count distinct argument tuples, multiply by the cost of one call body. Word Break: `n` states × `O(n)` cut loop = `O(n²)`.
+- **Emit-all:** you cannot beat the size of what you print. Quote output-sensitive complexity and move on.
+
+Stack depth is its own sentence: `n` for sticks and skewed trees, `log n` balanced, answer-length for decision trees. Saying it unprompted is the difference between "works" and "understood".
+
+## Reading Recursion Inside A Loop
+
+The biggest source of "I'm lost" in recursion code. The fix is keeping two axes separate:
+
+- **Vertical** (the call): descend into a child frame, run its *entire* subtree, come back with one value.
+- **Horizontal** (the loop): siblings under this frame, executed left to right. The loop is the branching factor.
+
+![Loop body fans out across siblings; recursion descends into each](assets/recursive-patterns/loop-as-fanout.svg)
+
+One frame, annotated:
 
 ```go
-// Linear tail recursion: factorial with an accumulator.
+func dfs(state) X {
+	if base(state) {
+		return baseValue
+	}
+	for _, choice := range candidates(state) {
+		apply(state, choice)
+		r := dfs(next(state, choice)) // ↓ entire subtree runs, then control returns HERE
+		use(r, choice)                // combine r per the contract
+		undo(state, choice)
+	}
+	return finalValue // identity element of the combiner
+}
+```
+
+What does `dfs(...)` return? Whatever the contract promised — do not trace it. The loop's only job is combining returned values, and there are exactly four ways:
+
+| Pattern          | Loop body                          | After the loop   | Problem family                                   |
+| ---------------- | ---------------------------------- | ---------------- | ------------------------------------------------ |
+| A: Aggregate     | `ans += dfs(child)`                | `return ans`     | Climbing Stairs, Decode Ways, count paths        |
+| B: Short-circuit | `if dfs(child) { return true }`    | `return false`   | Word Search, trie wildcard, Sudoku               |
+| C: Best-so-far   | `best = max(best, dfs(child))`     | `return best`    | Longest Increasing Path, longest univalue path   |
+| D: Side effect   | `dfs(child)` (return unused)       | (none)           | Subsets, Permutations, letter combinations       |
+
+Read the pattern off the problem statement: "how many ways" → A; "does there exist" → B; "what is the best" → C; "list all" → D. These are the same four combiners as the DP bridge — `+`, `||`, `max`, emit — seen from inside the loop.
+
+### The short-circuit cascade
+
+![Return inside the loop snaps the entire ancestor chain shut](assets/recursive-patterns/short-circuit-return.svg)
+
+```go
+func pathExists(node *T, target int) bool {
+	if node == nil {
+		return false
+	}
+	if node.Val == target {
+		return true
+	}
+	for _, c := range node.Children {
+		if pathExists(c, target) {
+			return true // abandons remaining siblings
+		}
+	}
+	return false // every sibling failed
+}
+```
+
+`return true` inside the loop does three things in order: kills the remaining siblings of this frame, skips the trailing `return false`, and hands `true` to the caller's loop — which short-circuits *its* siblings too. The whole ancestor chain snaps shut. This cascade is why backtracking finds *one* answer far faster than enumerating all of them.
+
+### The one bug to never write
+
+```go
+for _, c := range node.Children {
+	return search(c, target) // BUG: returns after the first child, always
+}
+```
+
+The `return` fires on the first iteration regardless of the result; siblings are unreachable. Gate it:
+
+```diff
+- return search(c, target)
++ if search(c, target) { return true }
+  ...
++ return false
+```
+
+Rule: an **unconditional** `return f(...)` inside a multi-iteration loop is almost certainly wrong.
+
+### Undo discipline on the success branch
+
+If the recursion only answers yes/no, undo unconditionally after the call. But when the **caller reads the mutated state as the answer** — a Sudoku board holding the solution — undoing on success destroys it:
+
+```go
+for d := byte('1'); d <= '9'; d++ {
+	if !feasible(r, c, d) {
+		continue
+	}
+	board[r][c] = d
+	if solve(next(r, c)) {
+		return true // success: leave the digit in place
+	}
+	board[r][c] = '.' // failure: undo, try the next digit
+}
+return false
+```
+
+Contrast with Subsets, where the leaf snapshotted `cur` into the output, so undoing on every iteration is correct. Two disciplines, both right; pick by asking whether the caller reads the live state afterward.
+
+### Two disguised loops
+
+**Trie wildcard search** ([Design Add and Search Words](https://leetcode.com/problems/design-add-and-search-words-data-structure/)) — pattern B where the branching factor depends on the input character. A letter follows one child (branching 1); a `.` fans out over all existing children:
+
+```go
+func (n *Node) search(word string, i int) bool {
+	if i == len(word) {
+		return n.isEnd
+	}
+	if ch := word[i]; ch != '.' {
+		nxt := n.children[ch-'a']
+		return nxt != nil && nxt.search(word, i+1)
+	}
+	for _, c := range n.children { // fan out on '.'
+		if c != nil && c.search(word, i+1) {
+			return true
+		}
+	}
+	return false
+}
+```
+
+The tree is mostly a stick with fan-outs at wildcard positions; worst case `O(26^k · |w|)` for `k` wildcards. No mutation, so no undo — read-only DFS needs no backtracking discipline.
+
+**Regex matching** ([LeetCode 10](https://leetcode.com/problems/regular-expression-matching/)) — no `for` keyword, but `A || B` over two recursive calls *is* a 2-iteration short-circuit loop:
+
+```go
+if j+1 < len(p) && p[j+1] == '*' {
+	return isMatch(s, p, i, j+2) ||               // consume zero of x
+		(firstMatch && isMatch(s, p, i+1, j)) //     consume one of x
+}
+```
+
+Any disjunction of `dfs(...)` calls reads the same way: each `||` term is one sibling in the recursion tree. Word Search's four directions were already this.
+
+### The five-question checklist
+
+When reading any recursion-in-a-loop code:
+
+1. What does `dfs(...)` promise? One English sentence.
+2. What is the loop iterating over — children, choices, cut positions, neighbors?
+3. Which of the four patterns consumes the return value?
+4. What is mutated, and is the undo unconditional or failure-only?
+5. What does the frame return after the loop exits normally? It must be the combiner's identity: `0` for `+`, `false` for `||`, `-inf` for `max`, nothing for emit.
+
+Five clear answers and the loop is just the horizontal axis of the recursion tree.
+
+---
+
+## Converting To Iteration
+
+**Tail recursion** — the recursive call is the frame's last action, so nothing is pending:
+
+```go
 func factTail(n, acc int) int {
-    if n <= 1 { return acc }
-    return factTail(n-1, n*acc)   // tail call
+	if n <= 1 {
+		return acc
+	}
+	return factTail(n-1, n*acc)
 }
 ```
 
-Go does **not** guarantee tail-call optimization, so this still consumes stack. But the *shape* of tail recursion is what you mimic when converting any recursion to an explicit loop:
-
-```go
-acc := 1
-for n > 1 {
-    acc *= n
-    n--
-}
-return acc
-```
-
-For non-tail recursion, conversion uses an **explicit stack** (or queue, for BFS):
+Go does **not** perform tail-call optimization; this still consumes stack. But the tail shape is what a loop conversion mimics: the accumulator becomes a loop variable. Non-tail recursion converts with an explicit stack:
 
 ```go
 // Iterative in-order traversal.
 var st []*T
 cur := root
 for cur != nil || len(st) > 0 {
-    for cur != nil { st = append(st, cur); cur = cur.Left }
-    cur = st[len(st)-1]; st = st[:len(st)-1]
-    visit(cur)
-    cur = cur.Right
+	for cur != nil {
+		st = append(st, cur)
+		cur = cur.Left
+	}
+	cur = st[len(st)-1]
+	st = st[:len(st)-1]
+	visit(cur)
+	cur = cur.Right
 }
 ```
 
-When to convert away from recursion:
-
-- Tree / linked list depth can reach `10^5` and you must avoid stack overflow.
-- You need to suspend / resume traversal (iterator pattern).
-- You want fine-grained control over the order of work (e.g., Morris traversal for `O(1)` space).
-
-Most interviewers accept recursion when the depth is bounded (balanced tree, sorted array). Be ready to **state why** recursion is safe (`O(log n)` depth) when you use it; staff candidates are expected to call out the worst-case depth.
+Convert away from recursion when depth can hit `10^5` (skewed tree, long list), when traversal must suspend and resume (iterators), or when you need `O(1)` space (Morris traversal). Otherwise recursion is fine — but **state the worst-case depth out loud** when you use it; that sentence is what separates "works" from "understood".
 
 ---
 
-## 13. Recursion Inside A Loop — Fan-Out, Short-Circuit, And Aggregation
-
-This is the single biggest source of "I'm lost in the recursion" confusion in interviews. The fix is to keep two axes mentally separate:
-
-- **Vertical** (recursion): each call descends into a new frame, runs its entire subtree, then returns one value.
-- **Horizontal** (loop): siblings under the same parent frame are executed left to right.
-
-The loop is iterating over the **branching factor** at this frame. Every iteration is one child in the recursion tree.
-
-![Loop body fans out across siblings; recursion descends into each](assets/recursive-patterns/loop-as-fanout.svg)
-
-A single frame, annotated with execution order:
-
-```go
-func dfs(state) X {
-    if base(state) { return baseValue }
-    for _, choice := range candidates(state) {
-        apply(state, choice)
-        r := dfs(next(state, choice))   // ↓ go down, do entire subtree, come back
-        // ← control returns HERE, locals of this frame intact
-        use(r, choice)                   // → aggregate / short-circuit / track best
-        undo(state, choice)
-    }
-    return finalValue
-}
-```
-
-**What is the value returned by the recursive call?** Whatever the contract promised. The crucial mental move is: *don't try to step through the recursion in your head — trust the contract.* `dfs(child)` returns the answer for `child`'s subtree; the loop's job is only to combine those returned values.
-
-### 13.1 Four ways the loop can use what dfs returns
-
-| Pattern        | Loop body                                | Return after loop | Typical problems                                  |
-| -------------- | ---------------------------------------- | ----------------- | ------------------------------------------------- |
-| A: Aggregate   | `ans += dfs(child)`                      | `return ans`      | Count subsets, count paths, total ways            |
-| B: Short-circuit | `if dfs(child) { return true }`        | `return false`    | Path exists, word search, trie wildcard match     |
-| C: Best so far | `best = max(best, dfs(child))`           | `return best`     | Max gain, longest path, min cost                  |
-| D: Side effect | `dfs(child)` (no return value used)      | (none)            | Generate-all problems, write into shared output   |
-
-Pick the pattern from the **contract**, not from the code:
-
-- "Does there exist..." → B, short-circuit.
-- "How many ways..." → A, aggregate.
-- "What is the best/longest/min..." → C, max / min.
-- "List all..." → D, side effect into output.
-
-### 13.2 Pattern A: aggregate — values flow up and sum
-
-The diagram is the same fan-out tree, but each upward arrow carries a number that the parent adds.
-
-```go
-// countWays(i) := number of ways to reach the end starting at i.
-func countWays(i int) int {
-    if i == n { return 1 }              // base contributes 1
-    total := 0
-    for _, step := range steps {
-        if feasible(i, step) {
-            total += countWays(i + step) // child's count adds in
-        }
-    }
-    return total
-}
-```
-
-The intuition: at each leaf, the contract emits 1. At each internal frame, the loop sums the children's contributions. The root's answer is the sum over all root-to-leaf paths. This is the recursive shape of Climbing Stairs, Decode Ways, Distinct Subsequences, Knight Probability, Unique Paths III.
-
-### 13.3 Pattern B: short-circuit — return inside the loop
-
-![Return inside the loop snaps the entire ancestor chain shut](assets/recursive-patterns/short-circuit-return.svg)
-
-```go
-func pathExists(node *T, target int) bool {
-    if node == nil        { return false }
-    if node.Val == target { return true }
-    for _, c := range node.Children {
-        if pathExists(c, target) {     // ← return-in-loop
-            return true                 //    abandons the remaining siblings
-        }
-    }
-    return false                        // ← all siblings failed
-}
-```
-
-What the `return true` does, in order:
-
-1. **Cuts the loop short.** Siblings to the right of the current iteration are never visited.
-2. **Skips the trailing `return false`.** The function returns `true` instead.
-3. **Cascades upward.** The caller's loop sees `true` from its own `dfs(...)` call and short-circuits *its* loop too. The unwinding stops only when some frame chooses not to propagate.
-
-This cascade is the entire reason backtracking can find *one* answer in time much less than enumerating all answers — as soon as a leaf returns success, every ancestor's loop snaps shut.
-
-### 13.4 The most common "recursion in a loop" bug
-
-```go
-for _, c := range node.Children {
-    return search(c, target)   // BUG: always returns after the first child
-}
-```
-
-The `return` fires on the **first iteration regardless of the result**. The remaining children are unreachable code. The fix is to gate the return on success:
-
-```go
-for _, c := range node.Children {
-    if search(c, target) {   // only return when truly found
-        return true
-    }
-}
-return false
-```
-
-Rule of thumb: **if `return f(...)` is unconditional inside a loop with more than one possible iteration, it is almost certainly wrong** — unless the function semantically means "process every child and return whatever the last one returned" (rare and unusual).
-
-### 13.5 Short-circuit + state mutation — when to undo on success
-
-If the recursive call only needs to answer yes/no, mutation discipline is easy: undo after the call no matter what. But if the **caller** will later read the mutated state (e.g., a Sudoku board filled with the solution), undoing on the success branch destroys the answer.
-
-```go
-// Sudoku solver: leave the filled cell in place when a solution is found.
-for d := byte('1'); d <= '9'; d++ {
-    if !feasible(r, c, d) { continue }
-    board[r][c] = d
-    if solve(next(r, c)) { return true }   // success: do NOT undo
-    board[r][c] = '.'                       // failure: undo, try next digit
-}
-return false
-```
-
-Compare with subsets, where the result was already snapshotted by `append([]int(nil), cur...)` at the leaf, so undoing on every iteration is correct:
-
-```go
-for i := start; i < n; i++ {
-    cur = append(cur, nums[i])
-    dfs(i + 1)
-    cur = cur[:len(cur)-1]   // always undo; output already has a copy
-}
-```
-
-Two correct disciplines, both common. Choose based on whether the caller will read the live state.
-
-### 13.6 Pattern C: best-so-far — combine with max or min
-
-```go
-// longestPath(node) := length of longest path that starts at node and goes
-//                     downward into one of its children.
-func longestPath(node *T) int {
-    if node == nil { return 0 }
-    best := 0
-    for _, c := range node.Children {
-        if l := longestPath(c); l > best { best = l }
-    }
-    return 1 + best
-}
-```
-
-The loop's job is to take the max over child contributions. Same shape applies to Longest Increasing Path in a Matrix, Longest Univalue Path, House Robber III (with two return values per call).
-
-### 13.7 Pattern D: side effect only — generate-all problems
-
-When the contract is "emit every solution into a shared `out`", `dfs` returns nothing useful. The loop just walks all candidates and recurses; the unchoose between iterations restores `cur` for the next sibling.
-
-```go
-// letterCombinations(i) appends every letter string for digits[i..] into out.
-func dfs(i int) {
-    if i == len(digits) {
-        out = append(out, string(cur))
-        return
-    }
-    for _, ch := range mapping[digits[i]] {
-        cur = append(cur, ch)
-        dfs(i + 1)
-        cur = cur[:len(cur)-1]
-    }
-}
-```
-
-Branching factor `b`, depth `d` ⇒ `b^d` leaves. Side-effect output is the only sane choice when the answer is exponentially large to enumerate. All of Section 8's backtracking lives here.
-
-### 13.8 Worked example: trie wildcard search
-
-**Problem statement.** Implement `WordDictionary` with `AddWord(word)` and `Search(word)`. `Search` supports `.` matching any single character ([LeetCode 211](https://leetcode.com/problems/design-add-and-search-words-data-structure/)).
-
-This is pattern B with a twist: the branching factor depends on the current input character.
-
-- Regular letter `c` → branching factor 1: follow `node.children[c]` if it exists, else fail.
-- Wildcard `.` → branching factor up to 26: **loop over every existing child**, return `true` if any subtree matches the rest of the word.
-
-```go
-func (n *Node) search(word string, i int) bool {
-    if i == len(word) { return n.isEnd }
-    ch := word[i]
-    if ch != '.' {
-        nxt := n.children[ch-'a']
-        return nxt != nil && nxt.search(word, i+1)
-    }
-    for _, c := range n.children {            // fan out on '.'
-        if c != nil && c.search(word, i+1) {  // pattern B short-circuit
-            return true
-        }
-    }
-    return false
-}
-```
-
-Three things to notice:
-
-1. The recursion tree is mostly a stick (one child per letter), with **occasional fan-outs at `.` positions**. Worst-case cost is `O(26^k · |w|)` where `k` is the number of wildcards.
-2. The loop body is exactly the pattern B template.
-3. There is no mutation, hence no undo. Read-only DFS does not need backtracking discipline.
-
-The deeper treatment of trie wildcard search, including the SVG of the search tree fanning at `.`, lives in `trie-staff-interview-prep-go.md` §05. The point here is that the *recursion-in-loop shape is identical* to the path-existence example above; the only thing that changes is what the children are (trie node pointers instead of tree node pointers).
-
-### 13.9 Worked example: regex matching — disjunction as a 2-iteration loop
-
-**Problem statement.** Implement `isMatch(s, p)` where `.` matches one char and `*` means zero-or-more of the preceding char ([LeetCode 10](https://leetcode.com/problems/regular-expression-matching/)).
-
-The `*` operator creates a choice: at the current `(i, j)`, either consume zero `x` (advance `j` by 2) or consume one `x` (advance `i` by 1, keep `j`).
-
-```go
-func isMatch(s, p string, i, j int) bool {
-    if j == len(p) { return i == len(s) }
-    firstMatch := i < len(s) && (p[j] == s[i] || p[j] == '.')
-    if j+1 < len(p) && p[j+1] == '*' {
-        return isMatch(s, p, i, j+2) ||                    // zero x
-               (firstMatch && isMatch(s, p, i+1, j))        // one x
-    }
-    return firstMatch && isMatch(s, p, i+1, j+1)
-}
-```
-
-Although there is no `for` keyword, the disjunction `A || B` is **logically a 2-iteration short-circuit loop**: try option 1, return true if it works; else try option 2. Go's `||` even short-circuits the second call. Same mental model: each `||` term is one sibling in the recursion tree.
-
-This pattern generalizes: any time you see two or more `dfs(...)` calls combined with `||`, you can squint and read it as a tiny short-circuit loop.
-
-### 13.10 Worked example: Generate IP addresses — loop over piece length
-
-When the loop iterates over a **length** instead of an index or choice, the recursion is choosing where to put the next boundary.
-
-```go
-// Insert 3 dots into s to form a valid IPv4. ([LeetCode 93](https://leetcode.com/problems/restore-ip-addresses/))
-var dfs func(i, parts int)
-dfs = func(i, parts int) {
-    if parts == 4 {
-        if i == len(s) { out = append(out, strings.Join(cur, ".")) }
-        return
-    }
-    for length := 1; length <= 3 && i+length <= len(s); length++ {
-        piece := s[i : i+length]
-        if !valid(piece) { continue }    // prune (no leading zero, ≤ 255)
-        cur = append(cur, piece)
-        dfs(i+length, parts+1)
-        cur = cur[:len(cur)-1]
-    }
-}
-```
-
-Same shape as Section 10 (partition recursion) — the loop is over the **right-end of the next piece**, the recursion advances past that piece, and pruning kills branches early. Word Break, Restore IP, Decode Ways, Palindrome Partitioning, Matrix Chain Multiplication are all this pattern with different feasibility predicates.
-
-### 13.11 Gotchas worth memorizing
-
-| Gotcha                                                       | What goes wrong                                                                            |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `return dfs(...)` unconditionally inside the loop            | Returns after the first iteration regardless of result.                                    |
-| `break` instead of `return` on success                       | Exits the inner loop but falls through to the wrong default return.                        |
-| Forgetting `undo` between iterations                         | Sibling iterations start contaminated by the previous branch's state.                      |
-| Undoing on success when the caller reads live state          | Destroys the solution just built (Sudoku, place-on-board problems).                        |
-| Storing a slice without `append([]T(nil), cur...)`           | All outputs alias the same backing array; later mutations overwrite them.                  |
-| Aggregating with `+=` when contract is "exists"              | Wastes work; should short-circuit with `||` / `return true`.                               |
-| Aggregating with `||` when contract is "count"               | Loses information; should sum with `+=`.                                                   |
-| `dfs(i)` instead of `dfs(i+step)`                            | Infinite recursion; subproblem must shrink along the dimension being looped.               |
-| Closure captures shared mutable loop variable                | In pre-Go-1.22 (and many other languages), `c` in `for _, c := range xs` is one variable reused across iterations; pass it as an argument or capture by value. |
-| Reading `r` from a previous iteration after `undo`           | The recursive result is only valid before `undo`; once state is restored, `r` may refer to the undone configuration's answer. |
-
-### 13.12 Quick mental walkthrough
-
-When you read recursion-in-a-loop code, run this checklist:
-
-1. **What does `dfs(...)` promise to return?** Write it in one English sentence.
-2. **At this frame, what is the loop iterating over?** Children, choices, lengths, neighbors?
-3. **What does the loop do with the return value?** Aggregate, short-circuit, best-so-far, or ignore?
-4. **What state is mutated, and where is it undone?** Apply before the call, undo after — except on the success branch when the caller reads state.
-5. **What does the function return after the loop exits normally?** Identity element of the aggregation (0 for sum, `false` for exists, `-Inf` for max, nothing for side-effect).
-
-If all five answers are clear, the loop is no longer mysterious — it is just the horizontal axis of the recursion tree.
-
----
-
-## 14. Common Pitfalls
-
-The bugs below are the ones I have seen most often in staff-level mock interviews. They are all contract bugs.
-
-| Symptom                                    | Root cause                                                                |
-| ------------------------------------------ | ------------------------------------------------------------------------- |
-| Infinite recursion / stack overflow        | Base case missing, or progress condition wrong (subproblem not strictly smaller). |
-| Off-by-one at base case                    | Base case includes or excludes the last element inconsistently with the recursive case. |
-| `out` contains duplicates of the same slice| Forgot to copy `cur` before appending (Go slice aliasing).                |
-| Subsets II / Permutations II have dups     | Forgot the same-depth skip (`i > start && nums[i] == nums[i-1]`).         |
-| Result is right but exponentially slow     | State is memoizable but no cache, or cache key omits a dimension.         |
-| Memoized recursion gives wrong answer      | Function depends on external mutable state that is not part of the key.  |
-| Returned the answer but parent cannot combine | Wrong contract: parent needs a different (composable) value than the answer. |
-| Path-building DFS leaves stale path        | Forgot the unchoose step (`cur = cur[:len(cur)-1]`).                      |
-| Wrong shape: pre-order where post is needed | Tried to use a value before its children were computed.                  |
-| Loop returns after first iteration         | Wrote `return dfs(...)` unconditionally; needs `if dfs(...) { return ... }`. |
-| `+=` used where `||` was the contract      | Mixed up "count" with "exists"; check what `f` is supposed to return.   |
-
-The diagnostic move when stuck: **write the contract on paper, list every dependency the answer has, and confirm each dependency is either a base case or a strictly smaller call.** Most "I don't know why this is wrong" moments dissolve here.
-
----
-
-## 15. Variation Cheat Map
-
-A condensed lookup of dimension → problem family. Useful right before an interview.
-
-| Dimension varied              | Variation                          | Problem family                                  |
-| ----------------------------- | ---------------------------------- | ----------------------------------------------- |
-| Recursive shape               | One call (linear)                  | Factorial, list reverse, power                  |
-|                               | Two calls (binary)                 | Tree post-order, max depth, diameter, LCA       |
-|                               | k calls per index                  | Letter combinations, decode ways                |
-| Subproblem size               | n-1                                | Linear                                          |
-|                               | n/2                                | Power, binary search, divide-and-conquer        |
-| Combine direction             | Pre-order (parent → child)         | Path-building DFS                               |
-|                               | Post-order (child → parent)        | Subtree metrics, DP on trees                    |
-|                               | In-order                           | BST sorted traversal                            |
-| Information flow              | Pass-down accumulator              | Path sum, BST validate, good nodes              |
-|                               | Return-up summary                  | Depth, diameter, LCA, max path sum              |
-|                               | Both                               | Distribute coins, count univalue subtrees       |
-| Choice per step               | Include / exclude                  | Subsets, subset sum, knapsack                   |
-|                               | Pick one of k                      | Permutations, combinations, letter combos       |
-|                               | Choose split index                 | Palindrome partition, matrix chain, burst balloons |
-|                               | Place on a grid                    | N-Queens, Sudoku, word search                   |
-| Pruning policy                | Loop-bound pruning                 | Combinations (`i <= n - (k-len)+1`)             |
-|                               | Feasibility check                  | N-Queens diagonals, Sudoku conflicts            |
-|                               | Sort + same-depth-skip             | Subsets II, Permutations II, Combination Sum II |
-| Loop-with-recursion: how the return value is used | A: aggregate (`+=`)          | Climbing Stairs, Decode Ways, Distinct Subsequences |
-|                               | B: short-circuit (`return true`)   | Path exists, Word Search, Trie wildcard, Sudoku  |
-|                               | C: best-so-far (`max` / `min`)     | Longest Increasing Path, Longest Univalue Path  |
-|                               | D: side effect (no return used)    | Letter Combinations, Subsets, Permutations, IPs |
-| State cacheability            | Pure of `(i)`                      | Word Break, Climbing Stairs                     |
-|                               | Pure of `(i, j)`                   | LCS, edit distance, matrix paths                |
-|                               | Pure of `(l, r)`                   | Interval DP, palindrome counting                |
-|                               | Pure of `(i, capacity, taken)`     | Knapsack variants                               |
-| Recursion vs iteration        | Tail-shape → loop                  | Factorial, GCD, reverse list                    |
-|                               | Stack-simulated DFS                | Iterative in-order, post-order with two stacks  |
-|                               | BFS instead                        | Level-order, shortest path on unweighted        |
-
----
-
-## 16. Worked Mini-Examples Worth Memorizing
-
-These are five problems that, taken together, exercise every pattern above. If you can write each in 5 minutes from a blank file, every other recursion problem is a variation.
-
-1. **Maximum depth of a binary tree.** Post-order, return-up int.
-2. **Lowest common ancestor.** Post-order, found-marker return.
-3. **Subsets (with duplicates).** Backtracking, same-depth skip.
-4. **Permutations (with duplicates).** Backtracking, visited + sort + `!used[i-1]`.
-5. **Word Break.** Partition-cut recursion + 1-D memoization.
-
-When you can explain each of these in terms of *contract, control flow shape, branching, and pruning*, you have internalized the pattern surface area that interviewers draw from.
-
----
-
-## 17. Interview Framing — How To Talk About Recursion
-
-A concise script that lands well in staff-level loops:
-
-1. **Restate the contract.** "I'll define `f(state) =` the answer for `state`, assuming `f` works on every smaller `state`."
-2. **Name the recursion shape.** "This is post-order on the tree; each node combines two child results."
-3. **Pick the return envelope.** "The parent needs *height*, not the final diameter; I'll track the diameter as a side effect."
-4. **State the base case.** "When `node == nil`, height is 0 and there is no candidate path."
-5. **Argue progress and complexity.** "Each call recurses on strictly smaller subtrees; total work is `O(n)`, stack depth is `O(h)`."
-6. **Mention edge cases.** Empty input, single node, skewed tree (stack depth), negative values, duplicates.
-7. **Acknowledge the conversion.** "If depth is a concern, this is convertible to an iterative DFS with an explicit stack."
-
-That order communicates: *I am thinking about the contract, not just the code.* Senior candidates write code; staff candidates write contracts.
+## Common Pitfalls
+
+All contract bugs in disguise:
+
+| Symptom                                          | Root cause                                                                 |
+| ------------------------------------------------ | -------------------------------------------------------------------------- |
+| Infinite recursion / stack overflow              | Missing base case, or the subproblem is not strictly smaller (`dfs(i)` instead of `dfs(i+1)`). |
+| Output slices all identical                      | Emitted `cur` without `append([]T(nil), cur...)`; every entry aliases one backing array. |
+| Duplicate subsets / permutations                 | Missing sort + same-depth skip (`i > start && nums[i] == nums[i-1]`).      |
+| Stale path after DFS                             | Missing unchoose (`cur = cur[:len(cur)-1]`).                               |
+| Sibling branches contaminated                    | Undo missing between loop iterations.                                      |
+| Solution vanishes (Sudoku-style)                 | Undid on the success branch when the caller reads live state.              |
+| Loop returns after first child                   | Unconditional `return dfs(...)` inside the loop.                           |
+| Right answer, exponentially slow                 | Pure state, no memo — or the cache key omits a dimension the answer depends on. |
+| Memoized recursion returns wrong answers         | Function reads mutable state that is not part of the key; purity test fails. |
+| Parent cannot use the child's return             | Returned the answer instead of the composable value (diameter vs height).  |
+| Off-by-one at the base case                      | Base case and recursive case disagree about whether the last element is consumed. |
+| `+=` where the contract says exists (or `\|\|` where it says count) | Wrong combiner for the contract.                        |
+
+The diagnostic move when stuck: write the contract on paper, list every dependency of the answer, and confirm each one is either a base case or a strictly smaller call.
+
+## Decision Summary
+
+| If the problem says...                                  | Think...                                             |
+| ------------------------------------------------------- | ---------------------------------------------------- |
+| summarize a subtree (depth, count, balance)              | post-order return-up, minimal envelope               |
+| best path / diameter through nodes                       | return the composable value, harvest `best` aside    |
+| find a node / an ancestor relationship                   | found-marker return (LCA shape)                      |
+| count pairs across a split                               | divide and conquer; the merge earns the answer       |
+| kth / one answer, not all                                | drop a branch (quickselect) or short-circuit          |
+| list all subsets / combinations / partitions             | choose–explore–unchoose, copy on emit                |
+| input has duplicates, output must not                    | sort + skip equals at the same depth                 |
+| order matters                                            | permutation pool: `used[]` or in-place swap          |
+| place pieces under constraints                           | name the conflict invariant, prune the loop          |
+| cut a string / array into valid pieces                   | loop over cut positions, recurse past the piece      |
+| exists / how many / best over the same choices           | pick–not-pick with `\|\|` / `+` / `max`, then memo    |
+| answer depends only on `(i)` / `(i,j)` / `(l,r)`         | that tuple is the DP state; memoize, then bottom-up  |
+| depth can be huge, or traversal must pause               | explicit stack, or restructure to iteration          |
+| "and the complexity?"                                    | un-memoized: `b^depth` × node work; memoized: states × transition; emit-all: output size |
+
+The goal is to recognize the variation first. The problem name should feel like a consequence, not a prompt you memorized.
+
+## Five Problems That Cover The Surface
+
+If you can write each of these in five minutes from a blank file, everything else in this note is a diff:
+
+1. **Maximum Depth of Binary Tree** — post-order, return-up int (A2).
+2. **Lowest Common Ancestor** — found-marker return (A4).
+3. **Subsets II** — choose–explore–unchoose, same-depth skip (B seed + B3).
+4. **Permutations II** — `used[]` + sort + `!used[i-1]` (B4).
+5. **Word Break** — cut-position loop + 1-D memo (B7 + the bridge).
+
+## Interview Framing
+
+The order that lands in staff loops:
+
+1. **State the contract.** "Define `f(state) :=` the answer for `state`, assuming `f` works on smaller states."
+2. **Name the shape.** "Post-order on the tree; each node combines two child results."
+3. **Pick the return envelope.** "The parent needs *height*, not diameter; diameter is harvested as a side effect."
+4. **State the base case** — and why it agrees with the recursive case.
+5. **Argue progress and complexity.** "Strictly smaller subtrees; `O(n)` work, `O(h)` stack."
+6. **Name the edge cases.** Empty input, single node, skewed depth, negatives, duplicates.
+7. **Offer the conversion.** "If depth is a concern, this becomes an iterative DFS with an explicit stack."
+
+Senior candidates write code; staff candidates write contracts.

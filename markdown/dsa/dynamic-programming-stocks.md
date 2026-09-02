@@ -19,6 +19,7 @@ Every variant in this note is **this same machine with one edited transition**:
 ## Problem 1: Buy and Sell II — infinite transactions
 
 > **Problem.** You may buy and sell as many times as you like (but hold at most one share at a time). Maximize profit. ([LeetCode 122](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/).)
+> **Example.** `prices = [7, 1, 5, 3, 6, 4]` → `7` — buy `1` sell `5` (`+4`), buy `3` sell `6` (`+3`).
 
 1. **State.** `f(i, holding)` = max profit achievable from day `i` onward, given whether you currently hold a share.
 2. **Choices.** From **IN** you may *sell* (`+price`, go OUT) or *hold*. From **OUT** you may *buy* (`-price`, go IN) or *rest*.
@@ -123,6 +124,7 @@ func maxProfit(prices []int) int {
 ## Problem 2: At most k transactions (Buy and Sell III & IV)
 
 > **Problem.** Complete **at most `k`** transactions. ([LeetCode 123](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iii/) is `k = 2`; [LeetCode 188](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iv/) is general `k`.)
+> **Example.** `prices = [3, 2, 6, 5, 0, 3]`, `k = 2` → `7` — buy `2` sell `6` (`+4`), buy `0` sell `3` (`+3`).
 
 **The change:** the state gains a third dimension — `cap`, the number of transactions still allowed. Spend one when a round trip *completes*; we charge it on the **sell**.
 
@@ -158,6 +160,7 @@ func maxProfitK(k int, prices []int) int {
 ## Problem 3: With Cooldown
 
 > **Problem.** After you **sell**, you cannot **buy** the next day. ([LeetCode 309](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-cooldown/).)
+> **Example.** `prices = [1, 2, 3, 0, 2]` → `3` — buy `1` sell `2`, cooldown, buy `0` sell `2`.
 
 **The change:** one transition. A sell can no longer hand control to day `i+1` (you'd be allowed to buy there) — it must skip to **`i+2`**.
 
@@ -185,6 +188,7 @@ The only edit versus Problem 1 is `dp[i+1][0]` becoming `dp[i+2][0]` in the sell
 ## Problem 4: With Transaction Fee
 
 > **Problem.** Each completed transaction costs a flat `fee`. ([LeetCode 714](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-transaction-fee/).)
+> **Example.** `prices = [1, 3, 2, 8, 4, 9]`, `fee = 2` → `8` — buy `1` sell `8` (`+5` after fee), buy `4` sell `9` (`+3` after fee).
 
 **The change:** the *reward*, not the structure. Charge the fee on the sell (charging once per round trip).
 

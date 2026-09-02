@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="620" viewBox="0 0 1280 620" role="img" aria-labelledby="title desc">
+  <title id="title">Agent memory architecture</title>
+  <desc id="desc">Memory layers from current prompt context to working memory, episodic memory, semantic memory, and audit log.</desc>
+  <defs>
+    <style>
+      .bg { fill: #fbfbf8; }
+      .box { fill: #ffffff; stroke: #cfd5dc; stroke-width: 2; rx: 8; }
+      .hot { fill: #f9e9ed; stroke: #b66e7b; }
+      .warm { fill: #fff2dc; stroke: #c7954c; }
+      .cool { fill: #e8f1ff; stroke: #6d93c9; }
+      .cold { fill: #eef8f0; stroke: #79ad84; }
+      .text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #20242a; font-size: 17px; }
+      .small { font-size: 13px; fill: #4b5563; }
+      .title { font-size: 27px; font-weight: 700; fill: #171a1f; }
+      .label { font-size: 16px; font-weight: 700; fill: #20242a; }
+      .arrow { stroke: #333b45; stroke-width: 2.2; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#333b45"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1280" height="620"/>
+  <text class="title" x="48" y="54">Memory is not one bucket</text>
+  <text class="small" x="48" y="82">Different memories have different lifetimes, budgets, write rules, and read rules.</text>
+
+  <rect class="box hot" x="70" y="150" width="220" height="120"/>
+  <text class="label" x="112" y="185">Prompt context</text>
+  <text class="small" x="100" y="214">what the model sees now</text>
+  <text class="small" x="100" y="236">smallest, most expensive</text>
+
+  <rect class="box warm" x="365" y="150" width="220" height="120"/>
+  <text class="label" x="408" y="185">Working memory</text>
+  <text class="small" x="395" y="214">task facts and scratchpad</text>
+  <text class="small" x="395" y="236">budgeted per incident</text>
+
+  <rect class="box cool" x="660" y="150" width="220" height="120"/>
+  <text class="label" x="703" y="185">Episodic memory</text>
+  <text class="small" x="690" y="214">past incidents and outcomes</text>
+  <text class="small" x="690" y="236">retrieved when relevant</text>
+
+  <rect class="box cold" x="955" y="150" width="220" height="120"/>
+  <text class="label" x="1000" y="185">Semantic memory</text>
+  <text class="small" x="985" y="214">runbooks, topology, docs</text>
+  <text class="small" x="985" y="236">source of durable facts</text>
+
+  <path class="arrow" d="M 290 210 L 365 210"/>
+  <path class="arrow" d="M 585 210 L 660 210"/>
+  <path class="arrow" d="M 880 210 L 955 210"/>
+
+  <rect class="box" x="185" y="380" width="260" height="120"/>
+  <text class="label" x="235" y="415">Write strategy</text>
+  <text class="small" x="220" y="444">write observations immediately</text>
+  <text class="small" x="220" y="466">summarize before durable write</text>
+
+  <rect class="box" x="510" y="380" width="260" height="120"/>
+  <text class="label" x="568" y="415">Read strategy</text>
+  <text class="small" x="545" y="444">retrieve only task-relevant memory</text>
+  <text class="small" x="545" y="466">quote sources or memory ids</text>
+
+  <rect class="box" x="835" y="380" width="260" height="120"/>
+  <text class="label" x="905" y="415">Audit log</text>
+  <text class="small" x="870" y="444">append-only decisions</text>
+  <text class="small" x="870" y="466">who changed what and why</text>
+
+  <path class="arrow" d="M 475 270 L 315 380"/>
+  <path class="arrow" d="M 770 270 L 640 380"/>
+  <path class="arrow" d="M 1065 270 L 965 380"/>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="240" viewBox="0 0 720 240" role="img" aria-labelledby="t d">
+  <title id="t">Order state machine</title>
+  <desc id="d">From the start, an order goes to Draft, then submit moves it to Submitted, which can be approved to Approved or rejected to Rejected. Rejected can revise back to Draft; Approved is a final state.</desc>
+  <defs>
+    <marker id="open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#64748b" stroke-width="1.5"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .state{fill:#fff;stroke:#4f78b8;stroke-width:1.7}
+      .final{fill:#eaf1fb;stroke:#4f78b8;stroke-width:1.7}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}
+      .name{font-size:13.5px;font-weight:700;fill:#172033}.lab{font-size:11.5px;fill:#526077}.c{text-anchor:middle}
+      .edge{stroke:#64748b;stroke-width:1.6;fill:none;marker-end:url(#open)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="720" height="240"/>
+  <rect class="card" x="8" y="8" width="704" height="224" rx="10"/>
+  <text class="t title" x="24" y="34">State machine — the transitions the interface encodes</text>
+
+  <circle cx="44" cy="96" r="8" fill="#172033"/>
+
+  <rect class="state" x="80" y="74" width="120" height="44" rx="10"/><text class="t name c" x="140" y="101">Draft</text>
+  <rect class="state" x="290" y="74" width="120" height="44" rx="10"/><text class="t name c" x="350" y="101">Submitted</text>
+  <rect class="state" x="500" y="74" width="120" height="44" rx="10"/><text class="t name c" x="560" y="101">Approved</text>
+  <rect class="state" x="290" y="168" width="120" height="44" rx="10"/><text class="t name c" x="350" y="195">Rejected</text>
+
+  <circle class="final" cx="668" cy="96" r="11"/><circle cx="668" cy="96" r="5" fill="#4f78b8"/>
+
+  <path class="edge" d="M52 96 L80 96"/>
+  <path class="edge" d="M200 96 L290 96"/><text class="t lab c" x="245" y="88">submit()</text>
+  <path class="edge" d="M410 96 L500 96"/><text class="t lab c" x="455" y="88">approve()</text>
+  <path class="edge" d="M620 96 L657 96"/>
+  <path class="edge" d="M350 118 L350 168"/><text class="t lab" x="358" y="147">reject()</text>
+  <path class="edge" d="M290 190 L140 190 L140 118"/><text class="t lab c" x="210" y="182">revise()</text>
+
+  <text class="t lab" x="24" y="222">Each State method returns the next State; forbidden transitions return the same state or an error.</text>
+</svg>

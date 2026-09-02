@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="278" viewBox="0 0 700 278" role="img" aria-labelledby="t d">
+  <title id="t">Variation 6: the subarrays an index owns</title>
+  <desc id="d">In the array 1,4,3,5,1 the value 3 at index 2 is the minimum of every subarray bounded by the smaller 1s on each side. Its start can be index 1 or 2 and its end index 2 or 3, so it owns 2 by 2 equals 4 subarrays.</desc>
+  <defs>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.own{fill:#d9ece0;stroke:#479a74;stroke-width:1.9}.wall{fill:#f3e2df;stroke:#c58b82;stroke-width:1.6}
+      .band{fill:#479a74;opacity:.10}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:16px;font-weight:700}.tag{font-size:11.5px;fill:#6a7480}
+      .gb{font-size:12.5px;font-weight:700;fill:#2f7d5c}.wl{font-size:11px;font-weight:700;fill:#a9635a}
+      .bl{stroke:#4a7fb5;stroke-width:2;fill:none}.blb{font-size:12px;font-weight:700;fill:#356394}
+      .am{stroke:#c98a2f;stroke-width:2;fill:none}.amb{font-size:12px;font-weight:700;fill:#a8730f}
+      .c{text-anchor:middle;dominant-baseline:middle}
+    </style>
+  </defs>
+  <rect class="bg" width="700" height="278"/>
+  <rect class="card" x="8" y="8" width="684" height="262" rx="12"/>
+  <text class="t title" x="26" y="34">Variation 6: the subarrays an index owns</text>
+
+  <rect class="band" x="166" y="62" width="294" height="108" rx="6"/>
+  <text class="t gb c" x="268" y="76">3 is the smallest here</text>
+
+  <rect class="wall" x="100" y="152" width="62" height="18" rx="5"/><text class="t val c" x="131" y="161">1</text>
+  <rect class="b"    x="190" y="98"  width="62" height="72" rx="5"/><text class="t val c" x="221" y="134">4</text>
+  <rect class="own"  x="280" y="116" width="62" height="54" rx="5"/><text class="t val c" x="311" y="143">3</text>
+  <rect class="b"    x="370" y="80"  width="62" height="90" rx="5"/><text class="t val c" x="401" y="125">5</text>
+  <rect class="wall" x="460" y="152" width="62" height="18" rx="5"/><text class="t val c" x="491" y="161">1</text>
+
+  <text class="t wl c" x="131" y="144">smaller wall</text>
+  <text class="t wl c" x="491" y="144">smaller wall</text>
+
+  <text class="t tag c" x="131" y="184">index 0</text>
+  <text class="t tag c" x="221" y="184">index 1</text>
+  <text class="t tag c" x="311" y="184">index 2</text>
+  <text class="t tag c" x="401" y="184">index 3</text>
+  <text class="t tag c" x="491" y="184">index 4</text>
+
+  <path class="bl" d="M221 200 v6 M221 200 H311 M311 200 v6"/>
+  <text class="t blb c" x="266" y="216">start = index 1 or 2  (2 choices)</text>
+  <path class="am" d="M311 226 v6 M311 226 H401 M401 226 v6"/>
+  <text class="t amb c" x="356" y="248">end = index 2 or 3  (2 choices)</text>
+
+  <text class="t lab" x="26" y="264">3 is the minimum of 2 &#215; 2 = 4 subarrays, so it adds 3 &#215; 2 &#215; 2 = 12. Count each index once, not each subarray.</text>
+</svg>

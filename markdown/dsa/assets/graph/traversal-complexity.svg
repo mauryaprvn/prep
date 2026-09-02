@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="340" viewBox="0 0 780 340" role="img" aria-labelledby="title desc">
+  <title id="title">Why traversal is O(V + E)</title>
+  <desc id="desc">Each node is expanded once for O(V) total, and expanding a node scans its degree-many edges; the degrees sum to twice the edge count, so all edge scans total O(E).</desc>
+  <style>
+    .bg { fill: #fbfaf7; }
+    .panel { fill: #fff; stroke: #d8d3c7; stroke-width: 1.3; }
+    .node { fill: #d9ebff; stroke: #2f73b7; stroke-width: 1.8; }
+    .edge { stroke: #8097ac; stroke-width: 2; }
+    .txt { font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif; fill: #27313b; }
+    .title { font-size: 18px; font-weight: 720; }
+    .small { font-size: 12.5px; fill: #66717d; }
+    .num { font-size: 16px; font-weight: 720; }
+    .deg { font-size: 12px; font-weight: 700; fill: #c47b24; }
+    .lab { font-size: 13px; font-weight: 700; }
+    .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 13px; fill: #27313b; }
+    .g { fill: #3f8a4b; font-weight: 700; }
+    .total { font-size: 16px; font-weight: 800; fill: #2f73b7; }
+  </style>
+  <rect class="bg" width="780" height="340"/>
+  <text class="txt title" x="36" y="40">Traversal cost: O(V) nodes + O(E) edge scans</text>
+  <text class="txt small" x="36" y="62">Each node is expanded once; expanding u scans deg(u) edges; degrees sum to 2E.</text>
+
+  <!-- graph -->
+  <line class="edge" x1="120" y1="130" x2="240" y2="130"/>
+  <line class="edge" x1="120" y1="130" x2="180" y2="240"/>
+  <line class="edge" x1="240" y1="130" x2="180" y2="240"/>
+  <line class="edge" x1="240" y1="130" x2="300" y2="240"/>
+
+  <circle class="node" cx="120" cy="130" r="24"/><text class="txt num" x="120" y="136" text-anchor="middle">a</text>
+  <text class="txt deg" x="120" y="98" text-anchor="middle">deg 2</text>
+  <circle class="node" cx="240" cy="130" r="24"/><text class="txt num" x="240" y="136" text-anchor="middle">b</text>
+  <text class="txt deg" x="240" y="98" text-anchor="middle">deg 3</text>
+  <circle class="node" cx="180" cy="245" r="24"/><text class="txt num" x="180" y="251" text-anchor="middle">c</text>
+  <text class="txt deg" x="148" y="285" text-anchor="middle">deg 2</text>
+  <circle class="node" cx="300" cy="245" r="24"/><text class="txt num" x="300" y="251" text-anchor="middle">d</text>
+  <text class="txt deg" x="332" y="285" text-anchor="middle">deg 1</text>
+
+  <!-- accounting panel -->
+  <rect class="panel" x="400" y="92" width="350" height="216" rx="14"/>
+  <text class="txt lab" x="422" y="122">per-node account</text>
+  <text class="mono" x="422" y="146">push once + pop once + expand once</text>
+  <text class="mono g" x="422" y="166">→ O(V)</text>
+
+  <line x1="422" y1="184" x2="728" y2="184" stroke="#e4ddcf" stroke-width="1.2"/>
+
+  <text class="txt lab" x="422" y="210">per-edge account</text>
+  <text class="mono" x="422" y="234">Σ deg(u) = 2+3+2+1 = 8 = 2E  (E=4)</text>
+  <text class="mono g" x="422" y="254">→ O(E)  (each edge scanned twice)</text>
+
+  <line x1="422" y1="272" x2="728" y2="272" stroke="#e4ddcf" stroke-width="1.2"/>
+  <text class="total" x="422" y="296">total = O(V + E)</text>
+</svg>

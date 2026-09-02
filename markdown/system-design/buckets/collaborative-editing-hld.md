@@ -88,19 +88,36 @@ Ask three or four, then commit. These materially change the design:
 
 ## 3. Sizing — Where the Cost Actually Lives
 
-```text
-Total documents                      ≈ billions, but ~99% idle at any moment
-Concurrently ACTIVE docs             ≈ millions (have ≥1 editor right now)
-Editors per active doc               mostly 1–3; hot docs 10s–100s; viral boards 1000s
-Ops per active editor                text: a few ops/sec while typing
-                                     canvas drag: 30–60 raw positions/sec (must coalesce!)
+The anchor is **active documents, not users**: billions of docs exist, ~99.9% are idle at any moment. Assume ~5M docs have at least one editor right now, mostly 1–3 editors each (hot docs 10s–100s, viral boards 1000s).
 
-Per-doc coordinator                  one stateful actor per ACTIVE doc
-  in-memory doc state + pending queue ≈ KBs–MBs per doc
-  ⇒ a coordinator node hosts thousands of idle-ish docs, fewer hot ones
-Op log storage                       Σ ops over doc lifetime; bounded by snapshot+compaction
-Presence traffic                     cursor updates can DWARF edit ops if not throttled
+**Edit traffic** — per doc, never a global firehose:
+
+```text
+A typing editor emits ~3 ops/s; roughly 1 in 3 editors is typing at any instant
+Per active doc:  ~2 editors × ⅓ × 3 ops/s ≈ 2 ops/s              — trivial per doc
+Globally:        5 M docs × 2 ops/s ≈ 10 M ops/s — but every op belongs to
+                 exactly one doc ⇒ the doc IS the shard; nothing global exists
 ```
+
+**Presence traffic** — the number that surprises:
+
+```text
+One dragging cursor emits 30–60 raw positions/s
+10 people dragging on one board ≈ 600 msg/s — ~300× that board's edit rate
+⇒ coalesce to ~10 Hz per client, ship on a separate lossy channel;
+  cursor spam must never enter the ordered op path
+```
+
+**Coordinator fleet** — one stateful actor per active doc; sized by ops, not bytes:
+
+```text
+Doc state + pending queue ≈ tens of KB (text) to MBs (busy canvas)
+5 M active docs × ~100 KB ≈ 500 GB total       — memory is not the constraint
+Ops are: 10 M ops/s ÷ ~100 K ops/s per node ≈ ~100 coordinator nodes
+⇒ place docs by hash(doc_id); rebalance hot docs, not bytes
+```
+
+**Op log** — Σ ops over a doc's lifetime is unbounded. Snapshot every ~1K ops and compact: recovery replays ≤1K ops, never the doc's whole history.
 
 Two headline insights:
 

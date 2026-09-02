@@ -90,22 +90,44 @@ Ask three or four, then commit. These materially change the design:
 
 ## 3. Sizing — Why "Read-Heavy" Is The Whole Game
 
+Everything derives from one anchor — 300M DAU — plus per-user behavior: ~1.5 posts/DAU/day (counting replies/retweets) → 500M posts/day; a few hundred timeline fetches/DAU/day (opens × pagination) → 100B reads/day; avg 200 followers.
+
+**Traffic** (1 day ≈ 100K s; peak ≈ 5× avg):
+
 ```text
-Daily active users (DAU)            ≈ 300 M
-Posts per day                       ≈ 500 M        ⇒ ~6 K posts/sec avg, ~30 K peak
-Home-timeline reads per day         ≈ 100 B        ⇒ ~1.2 M reads/sec avg, ~5 M peak
-Read : write ratio                  ≈ 200 : 1
-
-Average followers (normal user)     ≈ 200
-Fanout-on-write inserts/sec (avg)   ≈ 6 K posts/sec × 200 = 1.2 M timeline inserts/sec
-Celebrity (>1 M followers) accounts ≈ 10 K accounts, but ~0.1% of posts × huge fanout
-  one celeb post at 100 M followers = 100 M inserts — must NOT be fanout-on-write
-
-Timeline cache size (push model)
-  300 M users × 800 post-ids × 16 B ≈ 3.8 TB hot ⇒ sharded Redis, ~hundreds of GB/node
-Post store
-  500 M posts/day × 1 KB × 365 × years ⇒ petabytes ⇒ cold tier + hot cache
+Posts:  500 M/day ÷ 100 K ≈ 6 K/s avg,   ~30 K/s peak
+Reads:  100 B/day ÷ 100 K ≈ 1.2 M/s avg,  ~5 M/s peak
+Ratio:  100 B ÷ 500 M = 200 : 1
 ```
+
+200:1 fits the social-content norm (~100:1). If the assumptions produce anything near 1:1 for a feed, an assumption is wrong.
+
+**Write amplification** — fanout multiplies writes by followers:
+
+```text
+Push everything:  6 K posts/s × 200 followers = 1.2 M timeline inserts/s   — feasible
+One celeb post:   1 post × 100 M followers    = 100 M inserts
+                  ≈ 80 seconds of the entire global fanout budget          — not feasible
+```
+
+That last line is the fanout decision (§8).
+
+**Storage** — rate × size × retention × replication:
+
+```text
+Post store:  500 M/day × 1 KB = 500 GB/day → ×365 ≈ 180 TB/yr
+             × 3 replicas × years ⇒ petabytes ⇒ cold tier + hot cache
+```
+
+**Timeline cache** — hot items × size:
+
+```text
+300 M users × 800 ids × 16 B (post_id 8 B + score 8 B) ≈ 3.8 TB payload
+× 3–5 for ZSET structure overhead + replicas ⇒ 10–15 TB hot
+÷ ~100 GB per Redis node ⇒ 100+ nodes, sharded
+```
+
+**Bandwidth:** 1.2 M reads/s × ~10 KB hydrated page ≈ 12 GB/s egress — one reason hydration fetches only the final page, not the whole candidate set (§10).
 
 Two headline insights, repeated:
 
@@ -113,6 +135,293 @@ Two headline insights, repeated:
 2. **The fanout cost is bimodal.** 99.9% of posts are cheap to push; 0.1% (celebrities) are catastrophic to push. A single global strategy optimizes for the wrong mode. Split it.
 
 If the design has "fan out every post to every follower" with no celebrity carve-out, push back immediately — that is the senior-vs-staff line.
+
+---
+
+## 3.5 Progressive Walkthrough — From 10K Friends to 1B Followers
+
+Before we meet the abstractions — derived views, hybrid fanout, ranking-as-overlay, visibility-on-read — let's earn them. The same running example threads through four phases. Each phase adds one order of magnitude (or one new hostile constraint), and **exactly one thing breaks** so the next move is forced rather than guessed.
+
+We extend the **Pixie** product universe from prior HLDs (Pixie photo-sharing → Pixie Rides → Pixie Notifications, and now → **Pixie Feeds**). Pixie users post photos; their friends see those photos in a home feed. This is the same feed problem Twitter/Instagram/Facebook/LinkedIn solve. The goal here is to *live* each scale point so the §4–§15 deep dives feel like deja vu rather than novelty.
+
+### Phase map (where we're going)
+
+| Phase | Scale | Reader graph | Architecture move | What breaks next |
+| --- | --- | --- | --- | --- |
+| **1 — Toy** | 10 K users, ~50 followers each, 1 K posts/day | Uniform, sparse | Pull on read from a single Postgres | DB CPU at 200:1 read ratio |
+| **2 — Normal** | 1 M users, ~200 followers, 1 M posts/day | Uniform, denser | Fanout-on-write + per-user timeline cache | One celeb post = 100 M inserts; inactive timelines wasted |
+| **3 — Power-law** | 100 M users, 10 K celebs (1 M+ followers), 500 M posts/day | Power-law | Hybrid push/pull + active-only fanout + celeb cache | Single-region latency; chronological-only feed; visibility drift |
+| **4 — Production** | 1 B users, multi-region, ranked feed, blocks/privacy/deletes | Power-law, global | Geo-replicated truth + region-local caches + ranking overlay + visibility-on-read | (handed to §4–§15 as polish: hot-cell sub-sharding, A/B ranking, lifecycle) |
+
+The *only* invariant that survives all four phases: **`Post` and `FollowEdge` are the source of truth; everything else is a derived view we can delete and rebuild.** Every move below is a different way to derive those views.
+
+---
+
+### Phase 1 — Toy scale (10 K users, sparse graph, pull on read)
+
+**What we want.** A user opens Pixie. The home feed shows the latest photos from accounts they follow, newest first, ~50 per page.
+
+**The simplest correct design.** One API server, one Postgres. Two tables: `posts(author_id, post_id, body, created_at)` and `follows(follower_id, followee_id)`. On post → `INSERT INTO posts`. On feed read → a JOIN:
+
+```sql
+SELECT p.* FROM posts p
+JOIN follows f ON p.author_id = f.followee_id
+WHERE f.follower_id = :me
+ORDER BY p.post_id DESC
+LIMIT 50;
+```
+
+```mermaid
+flowchart LR
+  A1["Author"] -->|"POST /photo"| API1["API server"]
+  R1["Reader"] -->|"GET /home"| API1
+  API1 -->|"INSERT posts"| PG1[("Postgres -- posts + follows")]
+  API1 -->|"SELECT JOIN follows"| PG1
+  API1 -->|"home feed page"| R1
+```
+
+**Why it works at this size.**
+
+- 10 K users × 50 followers each = 500 K edges. Fits in RAM with room.
+- 1 K posts/day = ~0.01 posts/sec. Writes are silent.
+- Reads at 200:1 = ~2 reads/sec. The JOIN does an index range scan per follower; Postgres serves it in milliseconds.
+- The data model is **literally the source of truth** — no derived state to keep in sync, no fanout to debug. Junior engineers can read the codebase in an hour.
+
+**What we'd say in an interview.** "At this size, pure pull is the right answer. Building a fanout pipeline now is premature. The DB *is* the cache."
+
+**What breaks at the next step.** Pixie hits 1 M users. Two things go wrong at once:
+
+1. The JOIN reads ~200 followees worth of post rows per refresh; users refresh 5–10×/session; we're at **~1.2 M reads/sec** (target). The DB JOIN now scans tens of thousands of rows per request to find the latest 50. Postgres CPU pegs at 100 % and P99 latency crosses 2 s.
+2. Reads are **200× more frequent than writes**. We're doing the same JOIN work over and over for the same followee set. *That's exactly the workload pre-materialization was invented for.*
+
+The next move is forced: stop computing the feed at read time. Compute it at write time, store it per-user, and serve reads from there.
+
+---
+
+### Phase 2 — Normal scale (1 M users, fanout-on-write + timeline cache)
+
+**What we want.** P50 read latency under 100 ms. Author still sees their own post immediately. Followers see it within a few seconds. **Reads must be O(1)**, regardless of how many people they follow.
+
+**The simplest correct design.** Split the problem in two:
+
+- **Source of truth** unchanged: `posts` and `follows` stay durable in Postgres (later: dedicated post store + social graph).
+- **Derived view (new):** `timeline:{user_id}` — a Redis ZSET of `(post_id, score=post_id)`, **capped at ~800 entries**. One per user.
+- **Write path:** ack the author after the post-store write; enqueue a fanout job onto a durable queue. Workers expand `followers:{author_id}`, then `ZADD` the post_id into every follower's timeline ZSET.
+- **Read path:** `ZREVRANGE timeline:{me} 0 49` → 50 post_ids → hydrate bodies/media from the post store → return.
+
+```mermaid
+flowchart LR
+  A2["Author"] -->|"POST /photo"| PS2["Post Service"]
+  PS2 -->|"INSERT post -- ack author"| PST2[("Post store")]
+  PS2 -->|"enqueue PostCreated"| Q2[["Fanout queue (durable)"]]
+  Q2 --> W2["Fanout workers"]
+  W2 -->|"read followers:{author}"| SG2[("Social graph")]
+  W2 -->|"ZADD post_id score=post_id"| TC2[("Redis timeline cache -- timeline:{user_id} ZSET cap=800")]
+  R2["Reader"] -->|"GET /home"| FS2["Feed Service"]
+  FS2 -->|"ZREVRANGE timeline:{me}"| TC2
+  FS2 -->|"hydrate bodies for top 50"| PST2
+  FS2 -->|"page"| R2
+```
+
+**Why it works at this size.**
+
+- 1 M posts/day × 200 followers avg = **200 M ZADDs/day ≈ 2.3 K/sec** — trivial for a Redis cluster.
+- 1.2 M reads/sec × `ZREVRANGE` (O(log N + 50)) is the *cheapest possible* read shape. No JOIN, no scan.
+- The post store still owns the truth. If we lose every timeline in Redis tomorrow, we can **rebuild** by replaying posts through the fanout queue.
+- Author ack is decoupled from fanout: the post-store write returns in <50 ms; followers see the post a few seconds later. The 1 s vs 5 s SLO split from §1 falls out for free.
+
+**Idempotency.** Workers crash mid-job and retry. The same post_id is `ZADD`-ed twice — same score, same member — Redis dedupes naturally. **At-least-once delivery + idempotent insert = effectively-once.** (This is the same pattern §9 spells out.)
+
+**What breaks at the next step.** Pixie's growth curve sprouts a power-law tail. Three things break at once:
+
+1. **One celeb posts → 100 M inserts.** A Pixie influencer hits 10 M followers. One post enqueues 10 M ZADDs. At celebrity post rates this saturates the fanout worker tier, head-of-line-blocks every *other* author's fanout, and pegs the timeline-cache shards for those followers all at once.
+2. **Wasted work on inactive readers.** ~60 % of users haven't opened the app in 30 days. We are diligently pushing posts into their timeline ZSETs. Pure waste of CPU, network, and Redis memory.
+3. **A single global fanout strategy is now wrong.** The cheapest move for 99.9 % of authors (push) is the most expensive move for 0.1 % of authors (celebs).
+
+The next move is forced: stop treating all users equally.
+
+---
+
+### Phase 3 — Power-law scale (100 M users, hybrid push/pull + active-only fanout)
+
+**What we want.** Keep P99 read latency under 400 ms even when 10 K celebrity accounts post during peak. Stop wasting fanout work on dormant timelines. Bound write cost for the tail while keeping reads O(1) for the body.
+
+**The simplest correct design.** Four stacked moves, each closing a specific hole the previous phase opened.
+
+| Symptom in Phase 2 | Move in Phase 3 | Section that proves it |
+| --- | --- | --- |
+| Celeb post = 100 M inserts saturates the fanout tier | **Hybrid fanout:** push for normal authors; **don't push** for celebs (followers ≥ threshold). Reader pulls celeb posts at read time. | §8.4 |
+| Reader pull would be O(followees) every read | **Celebrity post cache:** recent posts of high-out-degree authors, hot + replicated. Cache hit ratio ~100 % because millions read the same key. | §10 |
+| Inactive readers get pushed-to needlessly | **Active-only fanout:** workers filter `followers:{author}` to users active in last N days. Returning users get a **lazy rebuild** from pull on first refresh. | §8.5 |
+| Push and pull need the graph in *both* directions | **Both indexes:** `followers:{user}` (for push) and `following:{user}` (for pull). | §7.4 |
+
+```mermaid
+flowchart LR
+  subgraph WRITE["Write path"]
+    A3["Author"] -->|"POST /photo"| PS3["Post Service"]
+    PS3 -->|"durable write"| PST3[("Post store -- by author_id")]
+    PS3 -->|"classify(author)"| CL3{"celeb?"}
+    CL3 -->|"no"| Q3N[["fanout queue -- small-author lane"]]
+    CL3 -->|"yes"| CC3[("Celebrity post cache -- shared, replicated")]
+    Q3N --> W3["Fanout workers"]
+    W3 -->|"followers:{a} intersect active"| SG3[("Social graph -- followers + following")]
+    W3 -->|"ZADD only active followers"| TC3[("Per-user timeline cache -- ZSET cap=800")]
+  end
+
+  subgraph READ["Read path"]
+    R3["Reader"] -->|"GET /home"| FS3["Feed Service"]
+    FS3 -->|"ZREVRANGE timeline:{me}"| TC3
+    FS3 -->|"following:{me} -> celebs followed"| SG3
+    FS3 -->|"recent posts of those celebs"| CC3
+    FS3 -->|"merge push + pull -- dedupe by post_id -- visibility check vs SG3"| MERGE3["k-way merge"]
+    MERGE3 -->|"hydrate top 50"| PST3
+    MERGE3 -->|"page + cursor"| R3
+  end
+```
+
+**Why it works at this size.**
+
+- Normal authors (99.9 % of posts) still pay write-time fanout — bounded by their (small) follower count.
+- Celebrity authors pay **zero fanout**. Their post lands once in the celeb cache. 10 M followers read the *same cached key* → cache hit rate ~100 %, the read-merge is cheap (a user follows ~5–50 celebs).
+- Active-only fanout cuts push work by roughly the inactive-user fraction (~60 %) — often the single biggest cost reduction in this phase.
+- The threshold is a **knob, not a constant**. Pick it where `followers × post_rate × push_cost` crosses `followers × read_rate × pull_cost`. Configurable per-author override for edge cases.
+
+**One worked write-then-read.** Beyoncé-of-Pixie posts:
+
+1. Post Service writes to the post store, classifier sees followers = 50 M, returns *celeb*. **No fanout job enqueued.** The post lands in the celebrity cache. Author ack in <100 ms.
+2. A normal user opens Pixie. Feed Service:
+   - `ZREVRANGE timeline:{me}` → 50 push-source post_ids from non-celeb friends.
+   - `following:{me}` → the user follows 12 celebs; pull their recent posts from the celeb cache (12 cheap GETs, ~all hits).
+   - Merge by `post_id` desc, dedupe, **visibility-check** each id against the social graph (block? mute? private follow pending?), drop tombstones.
+   - Hydrate the surviving top 50 from the post store.
+   - Return page + cursor `(last_post_id)`.
+
+**What breaks at the next step.** Pixie is now planet-scale (1 B users) and the product manager wants three more things at once:
+
+1. **Reads served globally** — a Tokyo user shouldn't pay a trans-Pacific RTT to a US-East Redis.
+2. **Ranked feed** — the chronological ordering must give way to a relevance score (engagement, affinity, recency). And the ranking team wants to ship a new model every two weeks without a data migration.
+3. **Privacy/deletes/blocks** must be **always correct** — a block applied after a post was fanned out must instantly hide that post; a deleted post must never appear, ever.
+
+The next move is forced: split reads geographically, lift ordering out of storage, and harden visibility as an authoritative read-time check.
+
+---
+
+### Phase 4 — Production scale (1 B users, multi-region + ranked + visibility-correct)
+
+**What we want.** P99 < 400 ms for a Tokyo user reading from Tokyo. Ranking can be re-shipped weekly without rewriting storage. Blocks and deletes are honored on the *very next read*, regardless of what's already materialized in any timeline anywhere on the planet.
+
+**The simplest correct design.** Four moves, each one a deep-dive section in §6–§14.
+
+| Symptom in Phase 3 | Move in Phase 4 | Section that owns it |
+| --- | --- | --- |
+| Single-region latency for global users | **Geo-replicate the truth** (post store + social graph). **Region-local** timeline caches and celeb caches — rebuildable from the truth. | §6, §13 step 6 |
+| Storing the feed already-ordered would freeze ranking forever | **Ranking as read-time overlay:** timeline cache holds *unordered* post-ids; a Ranking Service joins features and scores on read. Chronological is just `score = timestamp`. | §11 |
+| Stale block/delete still appears via materialized timeline | **Visibility-on-read against the strongly consistent social graph + tombstone filter at hydrate.** Never trust the materialized copy. | §10, §12, §14.2, §14.4 |
+| Pagination skips/dupes under concurrent writes | **Cursor pagination** anchored on `(score, post_id)`, never offset. | §10 |
+
+```mermaid
+flowchart TB
+  subgraph TRUTH["Global source of truth (strong, geo-replicated)"]
+    GPS["Post store (region-replicated)"]
+    GSG["Social graph (region-replicated) -- follows + blocks + privacy"]
+  end
+
+  subgraph USE_REGION["us-east region"]
+    PSU["Post Service (US)"]
+    FSU["Feed Service (US)"]
+    TCU[("Timeline cache (US)")]
+    CCU[("Celeb cache (US)")]
+    RKU["Ranking Service (US)"]
+  end
+
+  subgraph EU_REGION["eu-west region"]
+    PSE["Post Service (EU)"]
+    FSE["Feed Service (EU)"]
+    TCE[("Timeline cache (EU)")]
+    CCE[("Celeb cache (EU)")]
+    RKE["Ranking Service (EU)"]
+  end
+
+  subgraph AP_REGION["ap-northeast region"]
+    PSA["Post Service (AP)"]
+    FSA["Feed Service (AP)"]
+    TCA[("Timeline cache (AP)")]
+    CCA[("Celeb cache (AP)")]
+    RKA["Ranking Service (AP)"]
+  end
+
+  PSU --> GPS
+  PSE --> GPS
+  PSA --> GPS
+
+  GPS -.->|"async replicate"| TCU
+  GPS -.->|"async replicate"| TCE
+  GPS -.->|"async replicate"| TCA
+
+  FSU -->|"candidate gen"| TCU
+  FSU --> CCU
+  FSU -->|"visibility check (auth)"| GSG
+  FSU -->|"score, top-K"| RKU
+  FSU -->|"hydrate"| GPS
+
+  FSE --> TCE
+  FSE --> CCE
+  FSE -->|"visibility check (auth)"| GSG
+  FSE --> RKE
+  FSE --> GPS
+
+  FSA --> TCA
+  FSA --> CCA
+  FSA -->|"visibility check (auth)"| GSG
+  FSA --> RKA
+  FSA --> GPS
+```
+
+**Tracing one global read.** Akiko in Tokyo opens Pixie:
+
+1. Request lands at the AP Feed Service. Tokyo RTT ~10 ms.
+2. `ZREVRANGE timeline:{akiko}` from the **AP** timeline cache (region-local) → ~200 candidate post_ids (push source).
+3. `following:{akiko}` → 18 celebs followed → pull from the **AP** celeb cache (region-local, hot).
+4. Merge the two sets into one unordered candidate list of ~250 post_ids.
+5. **Visibility check** each candidate against the (strongly consistent) social graph: drop blocked authors, drop posts the viewer was muted from, drop posts whose author flipped to private after the post was fanned out, drop tombstoned post_ids. *This is the line that turns "stale block bug" from a constant incident into a non-issue.*
+6. **Ranking Service** scores the survivors using viewer features (affinity, recency, predicted engagement). Take top 50. (Chronological mode = `score = post_id`; same code path.)
+7. **Hydrate** bodies, media URLs, and *live* counters for the 50 winners only — never the full candidate set.
+8. Return page + cursor `(score, post_id)`.
+
+**Why this works at this size.**
+
+- Reads stay region-local: ~10 ms RTT for the hot path. Truth is **async-replicated** to regions for storage but visibility is authoritative — see the next bullet.
+- The **strong-consistency island** is exactly two surfaces: the post store and the visibility-relevant part of the social graph. Everything else is a cache that heals from those two. (Detailed in §12.)
+- The ranking overlay is a **read-path deploy**, not a storage migration. The ranking team can A/B per user, shadow-evaluate, and roll back in a deploy — no backfill of billions of timelines, ever.
+- Cursor pagination: a user scrolling while new posts arrive doesn't see dupes or skips. `(score, post_id)` anchors the page even as the candidate set grows.
+- Privacy/delete failure modes (§14.2, §14.4) are **designed out**, not patched. We don't chase deletes into a billion timelines; we filter on read against the truth.
+
+**Where does this still bend?** Phase 4 isn't the end of refinement — it's the production *floor*. The next layer is the polish §4–§15 spell out: hot-cell sub-sharding for individual mega-celebrity reads, ranked-page caching for very active users, lifecycle/scrub jobs for legal hard-delete (§14.2), and the dial-down/dial-up of the celebrity threshold under load (§14.1). Each is a tuning move on top of this floor, not a structural change to it.
+
+---
+
+### Carrying it forward — one picture
+
+```text
+   Phase 1                Phase 2                  Phase 3                       Phase 4
+  (10K users)            (1M users)              (100M users)                 (1B users, global)
+   pull on read   --->   push + timeline   --->   hybrid push/pull       --->  geo-replicated truth
+   from one DB           cache per user           + active-only fanout         + region-local caches
+                                                  + celeb cache                + ranking overlay
+                                                                               + visibility on read
+                                                                               + cursor pagination
+   --------------------------------------------------------------------------------------------
+                           Source of truth (posts + follows) NEVER moves.
+                           Every move above is a different derived view of those two tables.
+```
+
+Three principles survive every transition. Carry them into §4 and beyond:
+
+1. **Source of truth vs derived view.** `Post` + `FollowEdge` are durable; timelines, celeb caches, ranked pages are all derived. Lose a derived view → rebuild. Lose the truth → page someone at 3 am.
+2. **Pay where the workload is cheap.** Read-heavy by 200:1 ⇒ pay at write time (push) — *except* where write cost explodes (celebs), where you flip to pay-at-read (pull). Hybrid is the only choice that bounds both axes.
+3. **Visibility is enforced on read, against the truth, every time.** The materialized timeline is a candidate list. The authoritative block/privacy/delete check happens on the read path. This is what makes "privacy drift" and "delete drift" non-issues by construction.
+
+§4 onward formalizes the entities (Phase 1 named them), §6 makes "source vs derived" the spine (Phase 1–4 lived it), §8 picks the fanout strategy (Phase 3 forced it), §10 walks the read path (Phase 4 traced it), §11 lifts ordering off storage (Phase 4 proved it's free), §12 names the strong-consistency islands (Phase 4 drew them), and §14 catalogs the failure modes (Phase 1–4 each foreshadowed one). You'll recognize every section.
 
 ---
 
@@ -157,7 +466,7 @@ The two patterns that dominate capacity planning are **read home feed** (latency
 
 ## 6. Source Of Truth vs Derived Views
 
-This is the spine of the whole design.
+This is the spine of the whole design. The §3.5 walkthrough already lived this split — Phase 1's pull-from-Postgres was *only* truth, Phase 2 added the first derived view (the timeline cache), Phase 3 added more derived views (celeb cache, both-direction graph indexes), and Phase 4 geo-replicated the truth while keeping the derived views region-local and rebuildable. This section is the formal restatement of that hard-won invariant.
 
 ![Architecture](assets/read-heavy-feeds-hld/architecture.svg)
 
@@ -183,7 +492,7 @@ The rule, stated as a principle you can defend: **derived views are functions of
 
 ## 7. Key & Index Design
 
-The keys are where the design becomes concrete. Get these wrong and the celebrity/hot-partition problem becomes unfixable.
+The keys are where the design becomes concrete. Get these wrong and the celebrity/hot-partition problem becomes unfixable. Phase 2 introduced `timeline:{user_id}` and Phase 3 forced both `followers:{user}` and `following:{user}`; this section gives those keys their formal data shapes and partitioning rules.
 
 ### 7.1 Post id — Snowflake, time-sortable
 
@@ -216,11 +525,30 @@ The single most common junior mistake here: storing the follow edge in only one 
 
 You need both directions because push and pull traverse the graph in opposite directions. Forgetting `following` makes the celebrity pull impossible.
 
+### 7.5 Technology Choices — Requirements First, Then Names
+
+Never lead with a brand. For each store, state the requirements the design already derived, then name an engine and one alternative. The interviewer *will* ask "what is the post store, physically?" — this is the answer.
+
+| Store | Requirements (already on the board) | Choice | Alternative |
+| --- | --- | --- | --- |
+| **Post store** | 30 K writes/s peak, append-only + tombstones, petabytes, access = "one author's posts, newest first" (§7.2) | **Cassandra / ScyllaDB** — write-optimized LSM; partition key + clustering key is exactly the §7.2 layout | Sharded MySQL (Twitter ran this for years); DynamoDB |
+| **Social graph** | 1-hop adjacency both directions (§7.4), ~10 K writes/s, strong consistency for blocks/privacy (§12) | **Sharded MySQL/Postgres + cache tier** (the Facebook TAO shape) — edges table, two indexes | Any KV store with both directions materialized |
+| **Timeline cache** | Capped sorted set per user, ~TBs hot, idempotent insert, range read (§7.3, §9) | **Redis ZSET** — dedupe-by-member and sorted range reads are the exact operations the write and read paths need | Memcached + app-side ordering (weaker: loses the dedupe property idempotent fanout relies on) |
+| **Fanout queue** | Durable, partitioned, at-least-once, priority lanes (§9) | **Kafka** | SQS/PubSub-class queue |
+| **Counters / features** | Approximate, eventually consistent, fail-open (§12) | Redis counters + periodic flush; KV feature store | — |
+
+Two points here carry staff signal on their own:
+
+1. **The graph-database trap.** It is *called* a social graph, but every query in the design is 1-hop: `followers:{id}`, `following:{id}`, `canView(viewer, author)`. That is adjacency lists — key-value shaped. A graph database (Neo4j-class) buys multi-hop traversal we never do and costs operational maturity we would feel every day. Saying this out loud is requirements-before-technology in one sentence.
+2. **The key design already chose the database.** §7.2's `(partition key, clustering key)` layout *is* the Cassandra data model — the physical schema was derived before the engine was named. Connecting those makes the choice look inevitable rather than fashionable.
+
+The timeline-cache sizing in §3 already includes the 3–5× ZSET structure overhead.
+
 ---
 
 ## 8. The Fanout Decision — The First Real Choice
 
-This is where junior, senior, and staff answers diverge. The junior answer is "push". The senior answer is "push, but pull for celebrities". The staff answer walks all three options, names the cost on each axis, and *commits with a rule for when each applies*.
+This is where junior, senior, and staff answers diverge. The junior answer is "push". The senior answer is "push, but pull for celebrities". The staff answer walks all three options, names the cost on each axis, and *commits with a rule for when each applies*. The reader just lived this decision: Phase 1 used pull (correct for 10 K users), Phase 2 switched to push (correct for 1 M with a uniform graph), and Phase 3 was *forced* to hybrid the moment the power-law tail appeared. This section formalizes the rule that made each switch defensible.
 
 ![Fanout strategies](assets/read-heavy-feeds-hld/fanout-strategies.svg)
 
@@ -290,7 +618,7 @@ Key decisions on this path:
 
 ## 10. Read Path — Deep Dive
 
-This is the hot path: ~1.2M/s, latency-critical. It is where the hybrid model pays off.
+This is the hot path: ~1.2M/s, latency-critical. It is where the hybrid model pays off. Phase 4 already traced one global read through these exact steps for Akiko in Tokyo (candidate gen → visibility check → rank → hydrate → cursor); this section is the per-step deep dive on the decisions that hot-path lives or dies by.
 
 ![Hybrid read assembly](assets/read-heavy-feeds-hld/hybrid-read-assembly.svg)
 
@@ -318,7 +646,7 @@ Decisions that matter:
 
 ## 11. Ranking — Chronological → Ranked Without Rewriting Storage (Staff Signal)
 
-This is the explicit staff signal the prompt asks for: **show how the feed evolves from chronological to ranked without rewriting the storage model.**
+This is the explicit staff signal the prompt asks for: **show how the feed evolves from chronological to ranked without rewriting the storage model.** Phase 4 already asserted "ranking is a read-time overlay, storage stays ranking-agnostic forever" as a property; this section is the proof, with the v1→v2 evolution spelled out as a read-path deploy rather than a data migration.
 
 The insight that makes it free: the timeline cache stores **post-id references, not rendered, ordered feed pages.** Ordering is applied *after* the candidate set is assembled. So ranking is a read-path overlay, not a storage change.
 

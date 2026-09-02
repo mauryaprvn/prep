@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="230" viewBox="0 0 700 230" role="img" aria-labelledby="t d">
+  <title id="t">Variation 3: circular reach</title>
+  <desc id="d">Index 2 of the array 1,2,1 finds nothing bigger to its right, so it wraps into a second lap of the same cells and is resolved by the 2 at index 1.</desc>
+  <defs>
+    <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#479a74"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.g{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .dim{opacity:.42}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:17px;font-weight:700}.tag{font-size:11.5px;fill:#6a7480}.gb{font-size:13px;font-weight:700;fill:#2f7d5c}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .seam{stroke:#c4b9a6;stroke-width:1.5;stroke-dasharray:4 4}
+      .arg{stroke:#479a74;stroke-width:2.3;fill:none;marker-end:url(#ag)}
+    </style>
+  </defs>
+  <rect class="bg" width="700" height="230"/>
+  <rect class="card" x="8" y="8" width="684" height="214" rx="12"/>
+  <text class="t title" x="26" y="36">Variation 3: circular reach (an index wraps to the front)</text>
+
+  <text class="t gb c" x="378" y="66">next greater(2) = 2, across the wrap</text>
+  <path class="arg" d="M307 78 C 342 48, 414 48, 449 78"/>
+
+  <rect class="b"   x="150" y="82" width="58" height="48" rx="6"/><text class="t val c" x="179" y="106">1</text>
+  <rect class="b"   x="214" y="82" width="58" height="48" rx="6"/><text class="t val c" x="243" y="106">2</text>
+  <rect class="cur" x="278" y="82" width="58" height="48" rx="6"/><text class="t val c" x="307" y="106">1</text>
+
+  <line class="seam" x1="347" y1="70" x2="347" y2="142"/>
+
+  <g class="dim"><rect class="b" x="358" y="82" width="58" height="48" rx="6"/><text class="t val c" x="387" y="106">1</text></g>
+  <rect class="g" x="422" y="82" width="58" height="48" rx="6"/><text class="t val c" x="451" y="106">2</text>
+
+  <text class="t tag c" x="179" y="146">0</text>
+  <text class="t tag c" x="243" y="146">1</text>
+  <text class="t tag c" x="307" y="146">2</text>
+  <text class="t tag c" x="387" y="146">0</text>
+  <text class="t tag c" x="451" y="146">1</text>
+
+  <text class="t tag c" x="243" y="168">first lap</text>
+  <text class="t tag c" x="419" y="168">second lap = same cells, i % n</text>
+
+  <text class="t lab" x="26" y="204">Index 2 has no bigger value to its right, so it wraps and finds 2. Walk 2n, map with i % n, push only on lap one.</text>
+</svg>

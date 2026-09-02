@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="660" viewBox="0 0 1120 660" role="img" aria-labelledby="title desc">
+  <title id="title">N-Queens row choice and diagonal invariant arrays</title>
+  <desc id="desc">N-Queens places one queen per row. Columns are tracked by c, down-right diagonals by r minus c shifted by n, and down-left diagonals by r plus c.</desc>
+  <defs>
+    <style>
+      .bg{fill:#fbfaf7}
+      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4}
+      .sub{fill:#fbfdff;stroke:#d8e1ea;stroke-width:1.2}
+      .light{fill:#f2ead8}
+      .dark{fill:#d6cab0}
+      .row{fill:#e8f4ff;fill-opacity:.7;stroke:#3b7dbd;stroke-width:1.6}
+      .col{fill:#fde2e2;fill-opacity:.78;stroke:#d35f5f;stroke-width:1.7}
+      .diag1{fill:#e8faef;fill-opacity:.8;stroke:#2f9d58;stroke-width:1.7}
+      .diag2{fill:#fff3d6;fill-opacity:.88;stroke:#c47b24;stroke-width:1.7}
+      .q{fill:#27313b}
+      .candidate{fill:none;stroke:#3b7dbd;stroke-width:3}
+      .bad{fill:none;stroke:#d35f5f;stroke-width:3}
+      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
+      .title{font-size:18px;font-weight:720}
+      .h2{font-size:15px;font-weight:700}
+      .label{font-size:13px;font-weight:650}
+      .small{font-size:12px;fill:#66717d}
+      .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;fill:#27313b}
+      .monoSmall{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;fill:#27313b}
+      .idx{font-size:10px;fill:#66717d;text-anchor:middle}
+      .cellText{font-size:14px;font-weight:700;text-anchor:middle;fill:#ffffff}
+      .arrow{stroke:#66717d;stroke-width:1.7;fill:none;marker-end:url(#arrow)}
+    </style>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#66717d"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="1120" height="660"/>
+  <rect class="panel" x="28" y="24" width="1064" height="612" rx="18"/>
+  <text class="txt title" x="56" y="60">N-Queens: one row per frame, O(1) feasibility by naming attack lines</text>
+  <text class="txt small" x="56" y="82">Example n=4. Previous queen at (0,1). Current frame is dfs(r=1), choosing a column for row 1.</text>
+
+  <rect class="sub" x="56" y="108" width="492" height="480" rx="14"/>
+  <text class="txt h2" x="82" y="138">1) The frame owns exactly one row</text>
+  <text class="mono" x="82" y="162">dfs(1): try c = 0,1,2,3 for row 1</text>
+
+  <g transform="translate(120,194)">
+    <rect class="light" x="0" y="0" width="62" height="62"/>
+    <rect class="dark" x="62" y="0" width="62" height="62"/>
+    <rect class="light" x="124" y="0" width="62" height="62"/>
+    <rect class="dark" x="186" y="0" width="62" height="62"/>
+    <rect class="dark" x="0" y="62" width="62" height="62"/>
+    <rect class="light" x="62" y="62" width="62" height="62"/>
+    <rect class="dark" x="124" y="62" width="62" height="62"/>
+    <rect class="light" x="186" y="62" width="62" height="62"/>
+    <rect class="light" x="0" y="124" width="62" height="62"/>
+    <rect class="dark" x="62" y="124" width="62" height="62"/>
+    <rect class="light" x="124" y="124" width="62" height="62"/>
+    <rect class="dark" x="186" y="124" width="62" height="62"/>
+    <rect class="dark" x="0" y="186" width="62" height="62"/>
+    <rect class="light" x="62" y="186" width="62" height="62"/>
+    <rect class="dark" x="124" y="186" width="62" height="62"/>
+    <rect class="light" x="186" y="186" width="62" height="62"/>
+
+    <rect class="row" x="0" y="62" width="248" height="62"/>
+    <rect class="col" x="62" y="62" width="62" height="186"/>
+    <rect class="diag1" x="124" y="62" width="62" height="62"/>
+    <rect class="diag1" x="186" y="124" width="62" height="62"/>
+    <rect class="diag2" x="0" y="62" width="62" height="62"/>
+
+    <circle class="q" cx="93" cy="31" r="16"/>
+    <text class="txt cellText" x="93" y="36">Q</text>
+
+    <rect class="bad" x="0" y="62" width="62" height="62"/>
+    <rect class="bad" x="62" y="62" width="62" height="62"/>
+    <rect class="bad" x="124" y="62" width="62" height="62"/>
+    <rect class="candidate" x="186" y="62" width="62" height="62"/>
+
+    <text class="idx" x="31" y="-10">c=0</text>
+    <text class="idx" x="93" y="-10">c=1</text>
+    <text class="idx" x="155" y="-10">c=2</text>
+    <text class="idx" x="217" y="-10">c=3</text>
+    <text class="idx" x="-18" y="36">r=0</text>
+    <text class="idx" x="-18" y="98">r=1</text>
+    <text class="idx" x="-18" y="160">r=2</text>
+    <text class="idx" x="-18" y="222">r=3</text>
+  </g>
+
+  <text class="txt small" x="82" y="482">Blue row: this frame tries one column for row 1.</text>
+  <text class="txt small" x="82" y="504">Red/orange/green marks come from the old queen at (0,1).</text>
+  <text class="monoSmall" x="82" y="518">c=0 fails / diagonal: r+c = 1</text>
+  <text class="monoSmall" x="82" y="538">c=1 fails column: cols[1]</text>
+  <text class="monoSmall" x="82" y="558">c=2 fails \ diagonal: r-c = -1</text>
+  <text class="monoSmall" x="82" y="578">c=3 survives all three checks</text>
+
+  <rect class="sub" x="580" y="108" width="484" height="480" rx="14"/>
+  <text class="txt h2" x="606" y="138">2) Diagonal arrays are just IDs for attack lines</text>
+
+  <text class="txt label" x="606" y="176">\ diagonal: constant r-c</text>
+  <text class="txt small" x="606" y="198">Moving down-right adds 1 to both r and c, so r-c does not change.</text>
+  <g transform="translate(624,222)">
+    <rect class="diag1" x="0" y="0" width="62" height="38" rx="8"/>
+    <text class="monoSmall" x="12" y="24">(0,1)</text>
+    <path class="arrow" d="M70 19 L116 19"/>
+    <rect class="diag1" x="124" y="0" width="62" height="38" rx="8"/>
+    <text class="monoSmall" x="136" y="24">(1,2)</text>
+    <path class="arrow" d="M194 19 L240 19"/>
+    <rect class="diag1" x="248" y="0" width="62" height="38" rx="8"/>
+    <text class="monoSmall" x="260" y="24">(2,3)</text>
+  </g>
+  <text class="mono" x="606" y="290">r-c = -1 for all three</text>
+  <text class="mono" x="606" y="314">array index = r - c + n</text>
+  <text class="txt small" x="606" y="338">The +n shift turns negative IDs into array indexes.</text>
+
+  <text class="txt label" x="606" y="390">/ diagonal: constant r+c</text>
+  <text class="txt small" x="606" y="412">Moving down-left adds 1 to r and subtracts 1 from c, so r+c does not change.</text>
+  <g transform="translate(624,436)">
+    <rect class="diag2" x="0" y="0" width="62" height="38" rx="8"/>
+    <text class="monoSmall" x="12" y="24">(0,1)</text>
+    <path class="arrow" d="M70 19 L116 19"/>
+    <rect class="diag2" x="124" y="0" width="62" height="38" rx="8"/>
+    <text class="monoSmall" x="136" y="24">(1,0)</text>
+  </g>
+  <text class="mono" x="606" y="504">r+c = 1 for both</text>
+  <text class="mono" x="606" y="528">array index = r + c</text>
+  <text class="txt small" x="606" y="552">Range is 0..2n-2, so size 2n is enough.</text>
+</svg>

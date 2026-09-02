@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="700" viewBox="0 0 1280 700" role="img" aria-labelledby="title desc">
+  <title id="title">Multi-agent coordination patterns</title>
+  <desc id="desc">Three coordination patterns: orchestrator specialist, critic refiner, and mixture of agents.</desc>
+  <defs>
+    <style>
+      .bg { fill: #fbfbf8; }
+      .panel { fill: #ffffff; stroke: #d4d8df; stroke-width: 2; rx: 8; }
+      .orch { fill: #e8f1ff; stroke: #6d93c9; }
+      .agent { fill: #eef8f0; stroke: #79ad84; }
+      .risk { fill: #f9e9ed; stroke: #b66e7b; }
+      .mix { fill: #fff2dc; stroke: #c7954c; }
+      .text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #20242a; font-size: 16px; }
+      .small { font-size: 12px; fill: #4b5563; }
+      .title { font-size: 27px; font-weight: 700; fill: #171a1f; }
+      .label { font-size: 15px; font-weight: 700; fill: #20242a; }
+      .arrow { stroke: #333b45; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .dash { stroke: #777f8c; stroke-width: 2; fill: none; marker-end: url(#arrowSoft); stroke-dasharray: 6 5; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#333b45"/>
+    </marker>
+    <marker id="arrowSoft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#777f8c"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1280" height="700"/>
+  <text class="title" x="48" y="54">Three useful multi-agent patterns</text>
+
+  <rect class="panel" x="50" y="100" width="360" height="520"/>
+  <text class="label" x="85" y="135">Orchestrator + specialist</text>
+  <rect class="panel orch" x="145" y="180" width="170" height="64"/>
+  <text class="text" x="178" y="218">Orchestrator</text>
+  <rect class="panel agent" x="80" y="320" width="130" height="58"/>
+  <text class="text" x="122" y="355">Triage</text>
+  <rect class="panel agent" x="230" y="320" width="130" height="58"/>
+  <text class="text" x="258" y="355">Runbook</text>
+  <rect class="panel agent" x="155" y="425" width="150" height="58"/>
+  <text class="text" x="185" y="460">Remediate</text>
+  <path class="arrow" d="M 230 244 L 145 320"/>
+  <path class="arrow" d="M 230 244 L 295 320"/>
+  <path class="arrow" d="M 145 378 L 230 425"/>
+  <path class="arrow" d="M 295 378 L 230 425"/>
+  <text class="small" x="83" y="540">Use when tasks are separable and one agent should own coordination.</text>
+
+  <rect class="panel" x="460" y="100" width="360" height="520"/>
+  <text class="label" x="500" y="135">Critic + refiner</text>
+  <rect class="panel agent" x="555" y="185" width="170" height="64"/>
+  <text class="text" x="595" y="223">Draft plan</text>
+  <rect class="panel risk" x="555" y="320" width="170" height="64"/>
+  <text class="text" x="615" y="358">Critic</text>
+  <rect class="panel orch" x="555" y="455" width="170" height="64"/>
+  <text class="text" x="602" y="493">Refiner</text>
+  <path class="arrow" d="M 640 249 L 640 320"/>
+  <path class="arrow" d="M 640 384 L 640 455"/>
+  <path class="dash" d="M 555 487 C 475 440, 475 260, 555 217"/>
+  <text class="small" x="493" y="560">Use when a wrong answer is costly and plans need explicit challenge.</text>
+
+  <rect class="panel" x="870" y="100" width="360" height="520"/>
+  <text class="label" x="910" y="135">Mixture of agents</text>
+  <rect class="panel mix" x="900" y="210" width="110" height="54"/>
+  <text class="text" x="930" y="244">A1</text>
+  <rect class="panel mix" x="995" y="310" width="110" height="54"/>
+  <text class="text" x="1025" y="344">A2</text>
+  <rect class="panel mix" x="1090" y="210" width="110" height="54"/>
+  <text class="text" x="1120" y="244">A3</text>
+  <rect class="panel orch" x="970" y="455" width="160" height="64"/>
+  <text class="text" x="1000" y="493">Synthesizer</text>
+  <path class="arrow" d="M 955 264 L 1050 455"/>
+  <path class="arrow" d="M 1050 364 L 1050 455"/>
+  <path class="arrow" d="M 1145 264 L 1050 455"/>
+  <text class="small" x="903" y="560">Use for ambiguous problems where diverse approaches improve recall.</text>
+</svg>

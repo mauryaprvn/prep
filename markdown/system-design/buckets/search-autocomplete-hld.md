@@ -86,20 +86,23 @@ Ask three or four, then commit. These materially change the design:
 
 ## 3. Sizing — Reads Dominate, the Index Is Small
 
+The anchor: 5B searches/day, and each search emits ~5 suggestion requests (keystrokes, debounced).
+
 ```text
-Searches per day                    ≈ 5–10 B   (Google-scale)
-Keystrokes per query                ≈ 3–6 suggestion requests (debounced)
-⇒ autocomplete QPS                  ≈ 10–100× the search QPS — the read firehose
+Traffic:  5 B × 5 = 25 B suggest requests/day ÷ 100 K ≈ 250 K/s avg, ~1 M/s peak
+          — several × the search QPS itself; every keystroke is a query
 
-Suggestion vocabulary               ≈ a few million query strings (head + torso)
-  FST encoding                       ≈ low single-digit GBs
-  ⇒ REPLICATE the whole index per serving node; no scatter-gather
+Index — the counter-surprise, it's SMALL:
+          a few M head+torso strings × ~40 B ≈ ~200 MB raw
+          → FST with per-prefix top-K payloads ≈ low single-digit GB
+          ⇒ fits in RAM on EVERY node: replicate, never scatter-gather
 
-Per-request work                    walk to prefix node (O(prefix len)) + return stored top-K
-  target server time                 < ~10 ms P99 ⇒ everything in RAM, no disk, no fan-out
+Serving:  in-memory prefix walk + stored top-K ≈ well under 1 ms
+          ⇒ ~50–100 K QPS/node ⇒ 1 M/s peak ÷ 50 K ≈ ~20 nodes/region
+          P99 < 10 ms holds because nothing leaves RAM and nothing fans out
 
-Build pipeline                       query logs (TBs/day) → aggregate → compile FST → publish
-  cadence                            hourly/daily full build + a minutes-fresh trending overlay
+Build:    query logs (TBs/day) → aggregate → compile FST → publish
+          hourly/daily full build + a minutes-fresh trending overlay
 ```
 
 Two headline insights:

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="430" viewBox="0 0 820 430" role="img" aria-labelledby="title desc">
+  <title id="title">Database leaf payloads by index type</title>
+  <desc id="desc">Different database index types store different payloads in B+Tree leaves: row ids, primary keys, included columns, or row bytes.</desc>
+  <style>
+    .bg { fill: #fff; }
+    .panel { fill: #f8fafc; stroke: #d7dee8; stroke-width: 1.2; }
+    .head { fill: #e2e8f0; stroke: #94a3b8; stroke-width: 1.1; }
+    .row { fill: #fff; stroke: #cbd5e1; stroke-width: 1; }
+    .key { fill: #eff6ff; stroke: #2563eb; stroke-width: 1.2; }
+    .payload { fill: #ecfdf5; stroke: #059669; stroke-width: 1.2; }
+    .title { font: 700 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .label { font: 700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .small { font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+    .mono { font: 700 12px SFMono-Regular, Consolas, monospace; fill: #0f172a; }
+  </style>
+  <rect class="bg" width="820" height="430"/>
+  <text x="28" y="34" class="title">A database leaf stores key plus payload, not just a key</text>
+  <rect x="26" y="54" width="768" height="336" rx="10" class="panel"/>
+
+  <rect x="58" y="86" width="704" height="34" rx="6" class="head"/>
+  <text x="94" y="108" class="label">index type</text>
+  <text x="318" y="108" class="label">leaf key</text>
+  <text x="536" y="108" class="label">leaf payload</text>
+
+  <rect x="58" y="132" width="704" height="48" rx="6" class="row"/>
+  <rect x="286" y="142" width="150" height="28" rx="5" class="key"/>
+  <rect x="510" y="142" width="190" height="28" rx="5" class="payload"/>
+  <text x="94" y="162" class="small">DSA map</text>
+  <text x="361" y="161" text-anchor="middle" class="mono">int key</text>
+  <text x="605" y="161" text-anchor="middle" class="mono">value</text>
+
+  <rect x="58" y="188" width="704" height="48" rx="6" class="row"/>
+  <rect x="286" y="198" width="150" height="28" rx="5" class="key"/>
+  <rect x="510" y="198" width="190" height="28" rx="5" class="payload"/>
+  <text x="94" y="218" class="small">secondary on heap table</text>
+  <text x="361" y="217" text-anchor="middle" class="mono">email</text>
+  <text x="605" y="217" text-anchor="middle" class="mono">row id / tuple id</text>
+
+  <rect x="58" y="244" width="704" height="48" rx="6" class="row"/>
+  <rect x="286" y="254" width="150" height="28" rx="5" class="key"/>
+  <rect x="510" y="254" width="190" height="28" rx="5" class="payload"/>
+  <text x="94" y="274" class="small">clustered primary index</text>
+  <text x="361" y="273" text-anchor="middle" class="mono">primary key</text>
+  <text x="605" y="273" text-anchor="middle" class="mono">row bytes / row payload</text>
+
+  <rect x="58" y="300" width="704" height="48" rx="6" class="row"/>
+  <rect x="286" y="310" width="150" height="28" rx="5" class="key"/>
+  <rect x="510" y="310" width="190" height="28" rx="5" class="payload"/>
+  <text x="94" y="330" class="small">covering secondary index</text>
+  <text x="361" y="329" text-anchor="middle" class="mono">(status, time, id)</text>
+  <text x="605" y="329" text-anchor="middle" class="mono">locator + included cols</text>
+
+  <text x="410" y="374" text-anchor="middle" class="small">payload choice determines whether lookup needs a base-row fetch</text>
+</svg>

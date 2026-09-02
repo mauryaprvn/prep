@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="230" viewBox="0 0 720 230" role="img" aria-labelledby="t d">
+  <title id="t">Decorator vs Proxy vs Chain of Responsibility</title>
+  <desc id="d">All three implement an interface and hold that interface. They differ by call discipline: Decorator always delegates, Proxy may gate or lazily create, Chain of Responsibility may stop.</desc>
+  <defs>
+    <marker id="open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#64748b" stroke-width="1.5"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .panel{fill:#fbfcfd;stroke:#e6e8ec;stroke-width:1.1}
+      .box{fill:#fff;stroke:#64748b;stroke-width:1.6}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}.h{font-size:13.5px;font-weight:700;fill:#172033}
+      .name{font-size:12.5px;font-weight:700;fill:#172033}.lab{font-size:11.5px;fill:#526077}.key{font-size:12px;font-weight:700;fill:#4f78b8}.c{text-anchor:middle}
+      .edge{stroke:#64748b;stroke-width:1.6;fill:none;marker-end:url(#open)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="720" height="230"/>
+  <rect class="card" x="8" y="8" width="704" height="214" rx="10"/>
+  <text class="t title" x="24" y="34">Same UML (implements I, holds I) — the call discipline differs</text>
+
+  <!-- three panels -->
+  <g>
+    <rect class="panel" x="24" y="48" width="212" height="140" rx="8"/>
+    <text class="t h c" x="130" y="70">Decorator</text>
+    <rect class="box" x="82" y="82" width="96" height="34" rx="3"/><text class="t name c" x="130" y="104">Wrapper</text>
+    <rect class="box" x="82" y="140" width="96" height="34" rx="3"/><text class="t name c" x="130" y="162">Wrapped</text>
+    <path class="edge" d="M130 116 L130 140"/>
+    <text class="t key c" x="130" y="200">always delegates</text>
+  </g>
+  <g>
+    <rect class="panel" x="254" y="48" width="212" height="140" rx="8"/>
+    <text class="t h c" x="360" y="70">Proxy</text>
+    <rect class="box" x="312" y="82" width="96" height="34" rx="3"/><text class="t name c" x="360" y="104">Wrapper</text>
+    <rect class="box" x="312" y="140" width="96" height="34" rx="3"/><text class="t name c" x="360" y="162">Wrapped</text>
+    <path class="edge" d="M360 116 L360 140"/>
+    <text class="t key c" x="360" y="200">gates / lazy — may skip</text>
+  </g>
+  <g>
+    <rect class="panel" x="484" y="48" width="212" height="140" rx="8"/>
+    <text class="t h c" x="590" y="70">Chain of Responsibility</text>
+    <rect class="box" x="542" y="82" width="96" height="34" rx="3"/><text class="t name c" x="590" y="104">Wrapper</text>
+    <rect class="box" x="542" y="140" width="96" height="34" rx="3"/><text class="t name c" x="590" y="162">next</text>
+    <path class="edge" d="M590 116 L590 140"/>
+    <text class="t key c" x="590" y="200">may stop at this link</text>
+  </g>
+
+  <text class="t lab" x="24" y="216" opacity="0">.</text>
+</svg>

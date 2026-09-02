@@ -102,27 +102,32 @@ For the rest of this note I assume **UGC VOD, global, DRM optional** — i.e. "D
 
 ## 3. Sizing — Why The Bytes Dominate Everything
 
+The anchors: 2B DAU watching 30–60 min/day, and a UGC firehose of **500 hours uploaded per minute**.
+
+**Storage** — rate × size × ladder:
+
 ```text
-Daily active users (DAU)               ≈ 2 B
-Uploads per minute                     ≈ 500 hours of video / min  (UGC firehose)
-Avg watch time per user per day        ≈ 30–60 min
-Concurrent streams at peak             ≈ tens of millions
+Ingest:  500 h/min × 60 × 24 = 720 K hours of new video/day
+Size:    1 h of source ≈ ~12 GB (≈200 MB/min)
+         720 K h/day × 12 GB ≈ ~9 PB/day of masters
+         × ~2 for the transcoded ladder (6–8 renditions, segmented)
+         ⇒ exabytes/year ⇒ tiered object storage; masters to cold/archive
+```
 
-Storage growth (the master + ladder)
-  1 min of source video                ≈ ~100–300 MB raw, depending on resolution
-  transcoded ladder (6–8 renditions)   ≈ 1.5–3× the master, segmented
-  500 h/min × 60 × 24                   ⇒ ~exabytes/year of new content
-  ⇒ object storage, tiered; masters to cold/archive, hot renditions on standard tier
+**Egress — THE cost:**
 
-Egress bandwidth (THE cost)
-  1080p stream                         ≈ ~5 Mbit/s
-  10 M concurrent 1080p streams        ≈ ~50 Tbit/s of egress
-  ⇒ must be ~99% served from CDN edge; origin egress would be ruinous
+```text
+1080p ≈ 5 Mbit/s × 10 M concurrent streams = 50 Tbit/s
+⇒ ~99% must terminate at CDN edge; even a 1% miss rate = 500 Gbit/s at origin
+```
 
-Transcode compute
-  encoding is CPU/GPU-heavy: ~minutes of compute per minute of high-res video × renditions
-  500 h/min of ingest ⇒ a very large, elastic transcode fleet
-  ⇒ the eager-vs-lazy transcode decision is a multi-million-dollar lever
+**Transcode — THE operational load:**
+
+```text
+Encoding ≈ 1× realtime per rendition per core (order of magnitude)
+500 h/min ingest × ~7 renditions ≈ 3 500 hours of encode work per minute
+⇒ ~200 K cores running continuously, elastic for spikes
+⇒ eager-vs-lazy for the barely-watched tail is a multi-million-dollar dial
 ```
 
 Two headline insights, repeated:

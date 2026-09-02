@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760" role="img" aria-labelledby="title desc">
+  <title id="title">End-to-end tool using RAG request flow</title>
+  <desc id="desc">A user question flows to a model, the model proposes a search_docs tool call, the Go runtime validates and executes retrieval, evidence is returned, and the model produces either a cited answer or a refusal.</desc>
+  <defs>
+    <style>
+      .bg { fill: #fbfbf8; }
+      .panel { fill: #ffffff; stroke: #d6d8dc; stroke-width: 2; rx: 8; }
+      .model { fill: #e8f1ff; stroke: #6c93c9; }
+      .runtime { fill: #eaf7ef; stroke: #6ca982; }
+      .store { fill: #fff3df; stroke: #c9964d; }
+      .gate { fill: #f8e8ec; stroke: #b56a7a; }
+      .text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #20242a; font-size: 18px; }
+      .small { font-size: 14px; fill: #3f4650; }
+      .tiny { font-size: 12px; fill: #5a626e; }
+      .title { font-size: 28px; font-weight: 700; fill: #171a1f; }
+      .label { font-size: 16px; font-weight: 700; fill: #20242a; }
+      .arrow { stroke: #2f3640; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+      .softarrow { stroke: #788391; stroke-width: 2; fill: none; marker-end: url(#arrowSoft); stroke-dasharray: 6 5; }
+      .badge { fill: #23272f; }
+      .badgeText { fill: #ffffff; font-size: 13px; font-weight: 700; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2f3640"/>
+    </marker>
+    <marker id="arrowSoft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#788391"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1280" height="760"/>
+  <text class="title" x="48" y="54">One request, end to end</text>
+  <text class="small" x="48" y="84">The model plans. The Go runtime enforces policy and executes tools. Retrieval supplies evidence. The final answer must cite evidence or refuse.</text>
+
+  <rect class="panel" x="40" y="125" width="160" height="88"/>
+  <text class="label" x="66" y="160">1. User</text>
+  <text class="small" x="62" y="188">asks a question</text>
+
+  <rect class="panel model" x="260" y="115" width="210" height="108"/>
+  <text class="label" x="293" y="150">2. Model</text>
+  <text class="small" x="288" y="178">reads tool schema</text>
+  <text class="small" x="288" y="200">chooses search_docs</text>
+
+  <rect class="panel runtime" x="540" y="105" width="250" height="128"/>
+  <text class="label" x="575" y="140">3. Go dispatcher</text>
+  <text class="small" x="570" y="168">decode JSON args</text>
+  <text class="small" x="570" y="190">validate + authorize</text>
+  <text class="small" x="570" y="212">apply timeout budget</text>
+
+  <rect class="panel runtime" x="860" y="105" width="250" height="128"/>
+  <text class="label" x="900" y="140">4. SearchDocs</text>
+  <text class="small" x="890" y="168">compile runtime policy</text>
+  <text class="small" x="890" y="190">tenant, product, visibility</text>
+  <text class="small" x="890" y="212">never broaden scope</text>
+
+  <path class="arrow" d="M 200 169 L 260 169"/>
+  <path class="arrow" d="M 470 169 L 540 169"/>
+  <path class="arrow" d="M 790 169 L 860 169"/>
+
+  <rect class="panel store" x="145" y="315" width="230" height="124"/>
+  <text class="label" x="184" y="350">5a. BM25</text>
+  <text class="small" x="174" y="378">literal words</text>
+  <text class="small" x="174" y="400">IDs, errors, API names</text>
+
+  <rect class="panel store" x="425" y="315" width="230" height="124"/>
+  <text class="label" x="462" y="350">5b. Vector</text>
+  <text class="small" x="454" y="378">semantic recall</text>
+  <text class="small" x="454" y="400">paraphrases and intent</text>
+
+  <rect class="panel runtime" x="705" y="315" width="230" height="124"/>
+  <text class="label" x="753" y="350">6. Fuse</text>
+  <text class="small" x="735" y="378">reciprocal rank fusion</text>
+  <text class="small" x="735" y="400">merge candidates</text>
+
+  <rect class="panel runtime" x="985" y="315" width="230" height="124"/>
+  <text class="label" x="1018" y="350">7. Rerank</text>
+  <text class="small" x="1015" y="378">judge query + chunk</text>
+  <text class="small" x="1015" y="400">keep strong evidence</text>
+
+  <path class="arrow" d="M 985 233 C 985 270, 260 270, 260 315"/>
+  <path class="arrow" d="M 985 233 C 985 270, 540 270, 540 315"/>
+  <path class="arrow" d="M 375 377 L 425 377"/>
+  <path class="arrow" d="M 655 377 L 705 377"/>
+  <path class="arrow" d="M 935 377 L 985 377"/>
+
+  <rect class="panel gate" x="260" y="560" width="250" height="120"/>
+  <text class="label" x="300" y="595">8. Evidence gate</text>
+  <text class="small" x="295" y="623">enough high-score chunks?</text>
+  <text class="small" x="295" y="645">if no, return refusal path</text>
+
+  <rect class="panel model" x="590" y="560" width="250" height="120"/>
+  <text class="label" x="620" y="595">9. Answer model</text>
+  <text class="small" x="620" y="623">uses evidence only</text>
+  <text class="small" x="620" y="645">adds source citations</text>
+
+  <rect class="panel" x="920" y="560" width="250" height="120"/>
+  <text class="label" x="958" y="595">10. User sees</text>
+  <text class="small" x="952" y="623">cited answer</text>
+  <text class="small" x="952" y="645">or clear refusal</text>
+
+  <path class="arrow" d="M 1100 439 C 1100 500, 385 500, 385 560"/>
+  <path class="arrow" d="M 510 620 L 590 620"/>
+  <path class="arrow" d="M 840 620 L 920 620"/>
+
+  <path class="softarrow" d="M 715 560 C 715 505, 365 505, 365 223"/>
+  <text class="tiny" x="525" y="508">tool result with evidence goes back into conversation</text>
+</svg>

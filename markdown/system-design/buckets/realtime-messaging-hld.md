@@ -93,22 +93,29 @@ Ask three or four, then commit. These materially change the design:
 
 ## 3. Sizing — Why Connections and Fan-out Dominate
 
-```text
-Concurrent connections (WhatsApp-scale)   ≈ 0.5–1 B live sockets
-  at ~100k sockets/edge box               ⇒ 5k–10k edge boxes just to hold connections
-Messages sent / day                       ≈ 100 B   ⇒ ~1.2 M sends/sec avg, multi-M peak
-Fan-out multiplier                         = recipients per message
-  1:1                                       ×1–2 devices
-  group (256)                               ×~512 devices
-  Discord guild announce                    ×100k+ (but lazy: only those watching)
-  Twitch hype room                          ×1 M    (hierarchical + lossy)
+The anchor is **connections, not messages** (WhatsApp-scale):
 
-Presence updates                          >> messages   (people change online/typing
-                                                          far more often than they talk)
-Per-connection cost (the real bottleneck)
-  buffers + TLS state + heartbeat timer ≈ tens of KB/socket
-  ⇒ holding 1 B idle-ish sockets is a MEMORY and FD problem, not a CPU one
+```text
+~1 B live sockets × ~50 KB each (buffers + TLS state + heartbeat timer)
+  ≈ 50 TB of RAM held across the fleet — before a single message moves
+  ÷ ~100 K sockets/box ⇒ ~10 K edge boxes just to hold connections
+
+Heartbeats alone: 1 B sockets ÷ 30 s interval ≈ 33 M packets/s each direction
+  — an order of magnitude more than message traffic
 ```
+
+**Messages** (1 day ≈ 100K s):
+
+```text
+100 B sends/day ÷ 100 K ≈ 1.2 M sends/s avg, multi-M peak
+Fan-out multiplies sends by recipients × devices:
+  1:1                × ~2 devices    → ~2.5 M deliveries/s
+  group of 256       × ~512 devices → one send = 512 deliveries
+  100 K guild announce               → lazy: deliver only to those watching
+  1 M viewer room                    → hierarchical + lossy, never per-recipient
+```
+
+**Presence** out-volumes messages: people flip online/typing far more often than they talk, and each transition fans out to the contact list ⇒ throttle, batch, make lossy.
 
 Two headline insights, repeated:
 

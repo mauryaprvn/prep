@@ -326,9 +326,9 @@ conflicts with one starting at 4. Model the end event at right+1.
 
 ## 6. Dense Timelines: Use A Difference Array
 
-Sometimes the coordinates are small integers, like stops `0..1000` or flights `1..n`. If coordinates are small and dense, the array index already gives sorted order.
+Sometimes the coordinates are small integers, like stops `0..1000` or flights `1..n`. If coordinates are small and bounded, they could be represented as arrays indexes. the array index already gives sorted order. 
 
-Instead of sorting event objects, write the event changes directly into an array and prefix-sum it. This is the same sweep, but the coordinate system itself provides the order.
+So Instead of creating event objects `{x, delta int}` and sorting event objects, write the event changes directly into an array. This is the same sweep, but the coordinate system in the form of arrays indexes itself provides the order.
 
 ```text
 diff[start] += weight
@@ -1053,6 +1053,8 @@ func corpFlightBookings(bookings [][]int, n int) []int {
 ### Employee Free Time
 
 Problem: Given employee busy schedules, return finite common free intervals.
+
+For example, consider `schedule = [[[1,3],[6,7]],[[2,4]],[[2,5],[9,12]]]`. Here, Employee 1 works from 1 to 3 and 6 to 7. Employee 2 works from 2 to 4 and Employee 3 works from 2 to 5 and 9 to 12. The common free time for all employees is `[5,6]` and `[7,9]` as these are the intervals when all employees are free.
 
 ```go
 func employeeFreeTime(schedule [][][]int) [][]int {

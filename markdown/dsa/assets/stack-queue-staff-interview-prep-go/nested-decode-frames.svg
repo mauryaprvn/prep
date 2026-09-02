@@ -1,66 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
-  <title id="title">Decode String nested frames</title>
-  <desc id="desc">Each '[' pushes a frame storing the parent's text and the multiplier; ']' replays the inner buffer k times into the parent.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="290" viewBox="0 0 680 290" role="img" aria-labelledby="t d">
+  <title id="t">Decode String: nested frames carry prev and k</title>
+  <desc id="d">On 3[a2[c]] the outer frame holds prev="" k=3, the inner holds prev="a" k=2. When ] closes the inner, "c" repeats twice and appends to "a".</desc>
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
-    </marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
     <style>
-      .bg{fill:#fbfaf7}
-      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
-      .frame{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:10}
-      .frame-hot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.8;rx:10}
-      .frame-pop{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8;rx:10}
-      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#27313b}
-      .muted{fill:#66717d}
-      .label{font-size:16px;font-weight:650}
-      .small{font-size:13px}
-      .num{font-size:16px;font-weight:720}
-      .arrow{stroke:#3b5b7d;stroke-width:2;fill:none;marker-end:url(#arr)}
-      .dash{stroke:#b58b50;stroke-width:1.8;stroke-dasharray:6 6;fill:none}
-      .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;fill:#27313b}
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}
+      .code{font-family:ui-monospace,Menlo,monospace;font-size:16px;fill:#26323d}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
     </style>
   </defs>
-  <rect class="bg" width="960" height="380"/>
+  <rect class="bg" width="680" height="290"/>
+  <rect class="card" x="8" y="8" width="664" height="274" rx="12"/>
+  <text class="t title" x="26" y="36">Decode String: nested frames carry prev and k</text>
 
-  <text class="txt label" x="42" y="34">input "3[a2[c]]" — frame schema { prev []byte, k int }</text>
+  <text class="t lab" x="26" y="64">input: </text>
+  <text class="code" x="70" y="66">3 [ a 2 [ c ] ]</text>
+  <path class="dash" d="M186 78 L186 96" marker-end="none"/>
+  <text class="t lab c" x="200" y="112">the inner ] is arriving; cur = "c"</text>
 
-  <rect class="panel" x="42" y="54" width="280" height="306"/>
-  <text class="txt small muted" x="60" y="80">after "3[a2["</text>
-  <rect class="frame" x="80" y="288" width="220" height="50"/>
-  <text class="mono" x="100" y="310">prev=""</text>
-  <text class="mono" x="100" y="328">k=3</text>
-  <rect class="frame-hot" x="80" y="220" width="220" height="50"/>
-  <text class="mono" x="100" y="242">prev="a"</text>
-  <text class="mono" x="100" y="260">k=2</text>
-  <rect class="frame-hot" x="80" y="160" width="220" height="42"/>
-  <text class="mono" x="100" y="186">cur = "" (working buffer)</text>
-  <text class="txt small muted" x="80" y="148">cur lives outside the stack</text>
+  <text class="t lab c" x="380" y="64">stack before ]</text>
+  <rect class="cur" x="290" y="80" width="180" height="44" rx="6"/><text class="t val c" x="380" y="102">inner: prev="a", k=2</text>
+  <rect class="b"   x="290" y="128" width="180" height="44" rx="6"/><text class="t val c" x="380" y="150">outer: prev="",  k=3</text>
 
-  <path class="arrow" d="M 340 220 L 396 220"/>
-  <text class="txt small" x="346" y="210">read 'c', then ']'</text>
+  <text class="t lab c" x="580" y="64">after ]</text>
+  <rect class="ans" x="500" y="128" width="160" height="44" rx="6"/><text class="t val c" x="580" y="150">outer stays; cur = "acc"</text>
+  <path class="dash" d="M470 102 C 484 102, 500 130, 500 140"/>
+  <text class="t lab c" x="486" y="88">prev + cur·k</text>
 
-  <rect class="panel" x="408" y="54" width="280" height="306"/>
-  <text class="txt small muted" x="426" y="80">on ']' : cur="c", top.k=2</text>
-  <rect class="frame" x="446" y="288" width="220" height="50"/>
-  <text class="mono" x="466" y="310">prev=""</text>
-  <text class="mono" x="466" y="328">k=3</text>
-  <rect class="frame-pop" x="446" y="220" width="220" height="50"/>
-  <text class="mono" x="466" y="242">prev="a"  ← popped</text>
-  <text class="mono" x="466" y="260">k=2</text>
-  <rect class="frame-hot" x="446" y="160" width="220" height="42"/>
-  <text class="mono" x="466" y="186">cur = "a" + "cc" = "acc"</text>
-  <path class="dash" d="M 556 204 C 556 212, 556 218, 556 220"/>
-
-  <path class="arrow" d="M 706 220 L 762 220"/>
-  <text class="txt small" x="712" y="210">final ']'</text>
-
-  <rect class="panel" x="774" y="54" width="170" height="306"/>
-  <text class="txt small muted" x="790" y="80">outer ']' : k=3</text>
-  <rect class="frame-pop" x="794" y="288" width="132" height="50"/>
-  <text class="mono" x="810" y="310">prev=""</text>
-  <text class="mono" x="810" y="328">k=3</text>
-  <rect class="frame-hot" x="794" y="160" width="132" height="42"/>
-  <text class="mono" x="810" y="186">"accaccacc"</text>
-  <text class="txt small muted" x="794" y="148">final cur</text>
+  <text class="t lab" x="26" y="216">prev and k are stored at push time, when we still know them from the outer level. At pop time cur is the inner result and</text>
+  <text class="t lab" x="26" y="236">the frame's k tells us how many times to repeat it before appending onto prev.</text>
+  <text class="t lab" x="26" y="260">Same skeleton reappears in the Basic Calculator family; only the frame's fields change (prevSum, sign) and the merge rule.</text>
 </svg>

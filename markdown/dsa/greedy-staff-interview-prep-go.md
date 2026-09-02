@@ -1,90 +1,110 @@
-# Greedy Algorithms, Staff Interview Prep, In Go
+# Greedy algorithms, staff interview prep, in Go
 
 Audience: senior and staff interviews
 Language: Go 1.22
-Goal: learn greedy not as a bag of tricks but as one discipline — *prove a local choice never destroys the global optimum* — and stack the patterns that make that proof easy to find.
+Goal: know when a locally best choice is provably safe, say that proof in one sentence, and recognize the problems where no such proof exists.
 
-This note is intentionally bottom-up. Every section makes **one** change to the section above it:
+## One choice, kept forever
 
-```text
-why greedy is safe
-  -> sort + one pass            (impose order, walk once)
-   -> choose the sort key       (the key IS the proof)
-    -> two pointers at the ends (extremes decide)
-     -> carry a frontier scalar (greedy stays ahead)
-      -> build + pop a stack    (a pop is a local regret)
-       -> heap of live options  (the best choice moves)
-        -> regret heap          (undo the worst past choice)
-         -> where greedy lies   (the DP boundary)
+A greedy algorithm builds the answer one committed choice at a time. Once it makes a choice, it never looks back. DP is the opposite habit: try every choice, keep the best.
+
+Take "fewest coins for amount 6." The rule everyone reaches for is to grab the biggest coin that fits, then repeat.
+
+```go
+count := 0
+for amount > 0 { // assumes a coin of 1 exists, so this terminates
+	for _, c := range coins { // sorted descending
+		if c <= amount {
+			amount -= c
+			count++
+			break
+		}
+	}
+}
 ```
 
-The junior version of greedy is "sort and grab." The staff version is: *name the exchange argument before you write code, and recognize the shape where no exchange argument exists.* That single habit is what this note drills.
+With coins `{1, 2, 5}` this returns 2, which is right: `6 = 5 + 1`. With coins `{1, 3, 4}` it returns 3 by taking `4 + 1 + 1`. The real answer is `3 + 3`, two coins, and the loop never saw it. Taking the 4 was a commitment, and `3 + 3` lives on the branch that commitment threw away.
 
-![Greedy pattern map](assets/greedy-staff-interview-prep-go/greedy-map.svg)
+![Greedy commits to one branch; the winner was on another](assets/greedy-staff-interview-prep-go/greedy-01-commit-vs-explore.svg)
 
-Use the map as a recall index: a problem gives you a **signal** (left), the signal picks a **move** (middle), and the move comes with a **proof you must be able to state** (right). The rest of the note builds each band from the band above it.
+Same code, different coin set, wrong answer, and nothing in the loop failed. Greedy walks a single branch of the choice tree. DP walks all of them and keeps the best. Whether a single branch is enough is a property of the problem, not the code. So the thing you actually deliver in an interview is the argument that the skipped branches never win.
 
----
+### Two ways to prove a greedy is safe
 
-## 0. The Greedy Contract: A Local Choice You Never Regret
+You only ever need one of two arguments, and every pattern below leans on one of them.
 
-Before any pattern, internalize the contract. A greedy algorithm builds the answer one irreversible choice at a time. It is correct **only if** making the locally best choice can always be extended to a globally optimal solution. There are exactly two ways to prove that, and you should be able to say which one you are using.
+The swap. Take any best-possible answer. Find the first spot where it differs from what greedy did. Show you can edit that answer to match greedy at that spot without making it worse. Repeat, and the best answer turns into greedy's answer with nothing lost, so greedy is also best.
 
-**Proof tool 1 — the exchange argument.** Take *any* optimal solution `O`. Find the first place it disagrees with greedy `G`. Show you can edit `O` at that spot toward greedy's choice without making it worse or infeasible — that single edit is called a **swap**. Then **induct**, which just means: if you can always fix the *first* disagreement, repeat the fix until every disagreement is gone and `O` has turned into `G` — so `G` is optimal. (If "swap" and "induct" feel abstract, Beat 2 walks both through concrete intervals.)
+Staying ahead. Track one running quantity. Show that after every step, greedy's number is at least as good as any other strategy's. If you are never behind at any step, you cannot lose at the finish.
 
-![The exchange argument](assets/greedy-staff-interview-prep-go/exchange-argument.svg)
+The patterns below are ordered so each is a small step up from the one before it. The last section is where neither argument holds and DP is the answer.
 
-**Proof tool 2 — greedy stays ahead.** Show that after every step, greedy's partial solution is at least as good as any other strategy's partial solution by some measurable quantity (a frontier, a count, a remaining budget). If greedy is never behind, it can never lose at the end. (We use this in Beat 5.)
+## 1. Sort, then take in order
 
-**The failure smell.** If a locally best choice can later force a strictly worse whole — if you might *regret* a choice and there is no cheap way to take it back — plain greedy is wrong. Hold that thought: Beats 6–8 are about making regret affordable, and Beat 9 is about recognizing when even that fails and you must switch to DP.
+The simplest greedy. Sort the input so the right choice is always the next thing in line, then walk once and take what fits. The proof that comes with it is the swap.
 
-> Staff tell: in an interview, *state the exchange argument out loud before coding*. "I'll sort by end time; I claim any optimal schedule can swap its first meeting for the earliest-finishing one without losing room." That one sentence is the difference between "I memorized this" and "I can derive this."
+The family: you are handing out a limited resource to competing demands, and the safe move is to spend the smallest resource that satisfies the neediest demand still waiting.
 
-The contract is abstract on purpose. Every beat below is a concrete machine for *finding* the exchange argument fast.
+**Assign Cookies** ([LeetCode 455](https://leetcode.com/problems/assign-cookies/)). Each child `i` has a greed factor `g[i]`, each cookie `j` has a size `s[j]`. A child is content if it gets a cookie with `s[j] >= g[i]`. Each child gets at most one cookie. Maximize the number of content children.
 
-## 1. Impose an Order, Then Walk Once
+Example: `g = [1, 2, 3]`, `s = [1, 1]` gives `1`. The two size-1 cookies can only satisfy the child with greed 1.
 
-**New move:** the simplest greedy machine — sort the input so the right choice is always "the next one," then make a single linear pass.
-
-The insight that makes greedy tractable: once the data is in the right order, the choice at each step becomes trivial and local. *The ordering is the algorithm; the loop is bookkeeping.*
-
-Take **Assign Cookies** ([LeetCode 455](https://leetcode.com/problems/assign-cookies/)): each child `i` has a greed `g[i]`, each cookie `j` a size `s[j]`; a child is content if `s[j] >= g[i]`. Maximize content children.
-
-Sort both. Walk cookies from smallest; give the current cookie to the least-greedy unserved child it can satisfy.
+Sort both ascending. Walk the cookies from small to large, and give each cookie to the least greedy child it can still satisfy.
 
 ```go
 func findContentChildren(g, s []int) int {
-	sort.Ints(g) // greed factors, ascending
-	sort.Ints(s) // cookie sizes, ascending
+	sort.Ints(g) // greed, ascending
+	sort.Ints(s) // sizes, ascending
 	child := 0
 	for _, size := range s {
 		if child < len(g) && g[child] <= size {
-			child++ // smallest sufficient cookie serves the least-greedy unserved child
+			child++ // smallest sufficient cookie goes to the neediest unserved child
 		}
 	}
 	return child
 }
 ```
 
-**Why it is safe (exchange argument):** suppose an optimum gives a larger cookie to a child a smaller one could have satisfied. Swap so the smallest sufficient cookie goes to that child; the freed larger cookie can only help later children. No content child is lost. So the greedy assignment is optimal.
+Why it is safe, in one sentence: if some best answer spends a big cookie on a child that a smaller cookie would also satisfy, trade the two cookies inside that answer. The child stays content on the smaller cookie, and the big cookie can cover anything the small one covered. Nobody goes hungry, so the trade costs nothing, and repeating it turns the best answer into "every child gets the smallest cookie that works," which is exactly what the code builds.
 
-This `sort -> single pass -> keep a running decision` skeleton is the spine of every later beat. Everything from here changes only **what you sort by** and **what state you carry through the pass.**
+![The swap on cookies](assets/greedy-staff-interview-prep-go/greedy-02-cookie-swap.svg)
 
-Problem set created:
+**Maximum Ice Cream Bars** ([LeetCode 1833](https://leetcode.com/problems/maximum-ice-cream-bars/)). Prices `costs[i]`, a budget of `coins`. Buy as many bars as possible. Each bar costs its price and you cannot buy a fraction.
 
-- Assign Cookies ([LeetCode 455](https://leetcode.com/problems/assign-cookies/)): smallest sufficient resource to the neediest demand.
-- Maximum Units on a Truck ([LeetCode 1710](https://leetcode.com/problems/maximum-units-on-a-truck/)): sort box types by units desc, fill greedily.
-- Lemonade Change ([LeetCode 860](https://leetcode.com/problems/lemonade-change/)): always give change with the largest bills first to keep flexible small bills.
+Example: `costs = [1, 3, 2, 4, 1]`, `coins = 7` gives `4`. Buy the two 1s, the 2, and the 3 for a total of 7.
 
-Problem this creates: the moment the input is *intervals* and not scalars, "sort by what?" stops being obvious. That choice is the next beat.
+Sort ascending and buy from the cheapest up until the money runs out.
 
-## 2. Sort by the Finish Line
+```go
+func maxIceCream(costs []int, coins int) int {
+	sort.Ints(costs)
+	bought := 0
+	for _, c := range costs {
+		if coins < c {
+			break
+		}
+		coins -= c
+		bought++
+	}
+	return bought
+}
+```
 
-**New move:** when items occupy time and must not clash, sort by **end**, not start — because finishing early is the property that leaves the most room for everyone else.
+The swap here: any plan that skips a cheap bar to afford a dearer one can trade the dear bar for the cheap one, spend less, and buy at least as many. Counting bars, not value, is what makes "cheapest first" correct.
 
-This is the canonical greedy result (activity selection). Concretely, **Non-overlapping Intervals** ([LeetCode 435](https://leetcode.com/problems/non-overlapping-intervals/)): remove the fewest intervals so the rest don't overlap. Equivalent to *keeping* the most non-overlapping intervals — classic activity selection.
+Also in this bucket: [Maximum Units on a Truck (1710)](https://leetcode.com/problems/maximum-units-on-a-truck/), [Lemonade Change (860)](https://leetcode.com/problems/lemonade-change/), [Maximum Bags With Full Capacity of Rocks (2279)](https://leetcode.com/problems/maximum-bags-with-full-capacity-of-rocks/) (sort by remaining gap, fill the smallest first), [Maximum Matching of Players With Trainers (2410)](https://leetcode.com/problems/maximum-matching-of-players-with-trainers/) (the same two-pointer match as cookies).
 
-![Sort by finish time](assets/greedy-staff-interview-prep-go/activity-selection.svg)
+Cookies had one obvious sort key. Intervals have two candidates, start and end, and picking the wrong one quietly breaks the swap.
+
+## 2. Sort intervals by the finish line
+
+Same machine as before, but now the sort key is not obvious, and choosing it correctly is the whole problem.
+
+The family: you are packing as many non-overlapping intervals as possible into one timeline (or removing as few as possible so the rest do not clash). Sort by end time, and keep every interval that starts at or after the last one you kept.
+
+**Non-overlapping Intervals** ([LeetCode 435](https://leetcode.com/problems/non-overlapping-intervals/)). Given intervals, remove the fewest so that the rest do not overlap. Removing the fewest is the same as keeping the most, which is the classic activity-selection problem.
+
+Example: `[[1,2], [2,3], [3,4], [1,3]]` gives `1`. Drop `[1,3]` and the other three fit end to end.
 
 ```go
 func eraseOverlapIntervals(intervals [][]int) int {
@@ -93,48 +113,45 @@ func eraseOverlapIntervals(intervals [][]int) int {
 	})
 	kept, end := 0, math.MinInt
 	for _, iv := range intervals {
-		if iv[0] >= end { // compatible with the last kept interval
+		if iv[0] >= end { // fits after the last kept interval
 			kept++
-			end = iv[1] // advance the frontier to this interval's finish
+			end = iv[1]
 		}
 	}
 	return len(intervals) - kept
 }
 ```
 
-**Why end, not start — the swap, step by step.** A greedy proof never inspects "the best answer" directly (we don't know it). Instead it takes *some* optimal set `O` and rewrites it into greedy's set `G` one swap at a time, never losing an interval. If `O` can be turned into `G` for free, then `G` is at least as good as `O` — so `G` is optimal too.
+Greedy's first pick finishes earliest of all intervals. Take any best answer and look at its earliest-finishing interval. Swap that one out and greedy's pick in. Every other interval the best answer kept starts after its old first interval ended, and greedy's pick finishes no later, so they all still fit. The set is still non-overlapping and still the same size. So some best answer agrees with greedy on the first pick. Now the leftover problem (keep the most among intervals that start after greedy's pick ends) is the same problem, one interval smaller. Each round lines up one more pick.
 
-With everything sorted by finish time:
+![The swap on intervals](assets/greedy-staff-interview-prep-go/greedy-03-interval-swap.svg)
 
-1. Greedy's first pick `g` is the globally earliest-finishing interval, so `finish(g) ≤ finish(x)` for every interval `x`. Let `o` be the first interval that `O` keeps.
-2. **The swap:** delete `o` from `O`, insert `g`. Every other interval `O` kept started *after* `o` finished; since `g` finishes no later than `o`, those intervals start after `g` finishes too — no new overlap. The set is still valid, and still the same size (one out, one in).
-3. So there exists an optimal set that agrees with greedy on the very first pick.
+Why sorting by start fails: an early start says nothing about when the room frees up.
 
-**What "induct" means here: repeat the swap on what's left.** After the first interval is fixed, the remaining task — choose a max set among intervals that start after `g` ends — is *the same problem, one size smaller*. Run steps 1–2 again to make the second pick match greedy, then the third, and so on. Each round costs nothing and lines up one more pick with greedy. When every greedy pick is matched, `O` has become `G` with its size unchanged ⇒ `G` is optimal. (That "fix the first difference, then the rest is a smaller copy of the same problem" structure is all proof by induction is.)
+```text
+sorted by start:  [0,10] [1,2] [3,4]    greedy grabs [0,10], blocks both -> keeps 1
+sorted by end:    [1,2]  [3,4] [0,10]   keeps [1,2] and [3,4]            -> keeps 2
+```
 
-![The swap on real intervals](assets/greedy-staff-interview-prep-go/exchange-swap-intervals.svg)
+That is how you pick a sort key in general. Ask which key keeps the swap legal. Finishing early is the property that leaves the most room for whatever comes next, so end time is the key.
 
-**Why start-time sort breaks the swap.** Take `[0,10], [1,2], [3,4]`. Sorted by *start*, greedy grabs `[0,10]` first — and that one interval overlaps both others, so greedy keeps just 1, while the optimum keeps `[1,2]` and `[3,4]` = 2. The swap step fails because inserting an early-*starting* interval can overlap things the optimum kept later: a late finish is exactly what an early start fails to control. End time is the property that makes the swap safe, which is why it is the sort key.
+Also in this bucket: [Minimum Arrows to Burst Balloons (452)](https://leetcode.com/problems/minimum-number-of-arrows-to-burst-balloons/), [Maximum Events That Can Be Attended (1353)](https://leetcode.com/problems/maximum-number-of-events-that-can-be-attended/) (needs the heap from section 9, because events open and close over time).
 
-Notice `end` is doing double duty: it is both the sort key *and* the single piece of state carried through the pass. That is the activity-selection frontier — hold onto it, Beat 5 generalizes "carry one number through the pass" into its own family.
+The sweep-line bookkeeping for intervals (events, `+1/-1`, peak overlap) lives in `merge-intervals-line-sweep.md`. This note stays on the greedy reasoning: which key, which swap.
 
-Problem set created:
+## 3. Design the comparator when two fields fight
 
-- Non-overlapping Intervals ([LeetCode 435](https://leetcode.com/problems/non-overlapping-intervals/)): keep max compatible, remove the rest.
-- Minimum Arrows to Burst Balloons ([LeetCode 452](https://leetcode.com/problems/minimum-number-of-arrows-to-burst-balloons/)): one arrow per group; shoot at the earliest end, drop everything it pierces.
-- Maximum Events That Can Be Attended ([LeetCode 1353](https://leetcode.com/problems/maximum-number-of-events-that-can-be-attended/)): attend by earliest end (with a heap — foreshadows Beat 7).
+Sometimes no single field is the right key. Two attributes pull in opposite directions, and the sort comparator you write is itself the proof, run on a pair of neighbors.
 
-> Cross-link: the *sweep-line* machinery for these (events, `+1/-1`, peak overlap) lives in `merge-intervals-line-sweep.md`. This note keeps the focus on the greedy **reasoning** — which key, which exchange — rather than the sweep bookkeeping.
+The family: the order of two items matters, and you can decide the better order by looking only at that pair.
 
-Problem this creates: end-time was an obvious key once you saw the swap. Some problems have *two* competing keys and the right comparator is the entire puzzle.
+**Largest Number** ([LeetCode 179](https://leetcode.com/problems/largest-number/)). Given non-negative integers, arrange them so their concatenation spells the largest possible number. Return it as a string.
 
-## 3. The Sort Key Is the Proof
+Example: `[3, 30, 34, 5, 9]` gives `"9534330"`.
 
-**New move:** stop treating the comparator as setup. When two attributes pull in opposite directions, *designing the comparator is the exchange argument*, and the one-pass loop barely changes.
+Sorting by value is wrong. For 3 and 34, write out both orders: `"3"+"34" = "334"` against `"34"+"3" = "343"`. Since 343 is bigger, 34 comes first, even though 34 > 3 as integers. The comparator that survives every such pair compares the two concatenations directly.
 
-The tell: each item has two fields and neither obvious sort is right. You derive the key by asking "for any adjacent pair, which order can never hurt?" — a pairwise exchange.
-
-**Largest Number** ([LeetCode 179](https://leetcode.com/problems/largest-number/)): arrange integers to form the biggest concatenation. Sorting by integer value is wrong — for `3` and `34`, compare `"3"+"34" = 334` against `"34"+"3" = 343`; since `343 > 334`, `34` must come first, even though `34 > 3` already. The only key that survives every such case compares the two *concatenations* directly:
+![The comparator compares the two concatenations](assets/greedy-staff-interview-prep-go/greedy-04-comparator-pair.svg)
 
 ```go
 func largestNumber(nums []int) string {
@@ -143,18 +160,22 @@ func largestNumber(nums []int) string {
 		strs[i] = strconv.Itoa(n)
 	}
 	sort.Slice(strs, func(i, j int) bool {
-		return strs[i]+strs[j] > strs[j]+strs[i] // a before b iff "ab" > "ba"
+		return strs[i]+strs[j] > strs[j]+strs[i] // a before b when "ab" > "ba"
 	})
-	if strs[0] == "0" { // all zeros
+	if strs[0] == "0" { // all zeros collapse to a single "0"
 		return "0"
 	}
 	return strings.Join(strs, "")
 }
 ```
 
-**Why this comparator (pairwise exchange):** if for two neighbors `a, b` we have `ab < ba`, swapping them strictly increases the result and changes nothing else. So the optimal order has no such inversion — exactly the order this comparator produces. (It is also a valid total order, which is what makes the sort well-defined.)
+Why this is a proof: swapping two neighbors changes nothing except how that pair reads. If `ab < ba`, the swap strictly improves the result, so a best arrangement has no neighboring pair in the wrong order. "No pair out of order under this comparator" is exactly what sorted means. (If someone pushes: the comparator is transitive, so the sort is well defined.)
 
-**Queue Reconstruction by Height** ([LeetCode 406](https://leetcode.com/problems/queue-reconstruction-by-height/)) is the gem here: each person is `[h, k]` = height and number of taller-or-equal people in front. Sort tallest-first, ties by smaller `k`, then insert each person at index `k`.
+**Queue Reconstruction by Height** ([LeetCode 406](https://leetcode.com/problems/queue-reconstruction-by-height/)). Each person is `[h, k]`: height, and the number of people at least as tall who must stand in front of them. Rebuild a valid queue.
+
+Example: `[[7,0],[4,4],[7,1],[5,0],[6,1],[5,2]]` gives `[[5,0],[7,0],[5,2],[6,1],[4,4],[7,1]]`.
+
+Here the two fields cooperate. Sort tallest first, breaking ties by fewer-in-front first. Then insert each person at index `k`. By the time you place someone, everyone already placed is at least as tall, so "insert at index k" is literally correct, and the shorter people you add later slide in without disturbing anyone's count.
 
 ```go
 func reconstructQueue(people [][]int) [][]int {
@@ -162,38 +183,53 @@ func reconstructQueue(people [][]int) [][]int {
 		if people[i][0] != people[j][0] {
 			return people[i][0] > people[j][0] // taller first
 		}
-		return people[i][1] < people[j][1] // among equal height, fewer-in-front first
+		return people[i][1] < people[j][1] // equal height: fewer-in-front first
 	})
 	res := make([][]int, 0, len(people))
 	for _, p := range people {
 		k := p[1]
-		res = append(res, nil) // grow by one
-		copy(res[k+1:], res[k:]) // shift right to open a slot at k
-		res[k] = p // insert; shorter people added later don't disturb p's count
+		res = append(res, nil)
+		copy(res[k+1:], res[k:]) // open a slot at k
+		res[k] = p
 	}
 	return res
 }
 ```
 
-**Why it works:** process tallest-first so that when you insert person `p`, everyone already placed is `>= p` in height. Then "people taller-or-equal in front of `p`" is exactly the count of already-placed people before `p`, so index `k` is literally correct. Later, shorter insertions never change `p`'s count because they aren't taller. The sort order *is* the invariant.
+The rule for the whole family: sort by the field whose neighbor-swap can never hurt, and break ties with the other.
 
-Problem set created:
+## 4. Two fingers, one at each end
 
-- Largest Number ([LeetCode 179](https://leetcode.com/problems/largest-number/)): comparator on concatenations.
-- Queue Reconstruction by Height ([LeetCode 406](https://leetcode.com/problems/queue-reconstruction-by-height/)): tallest-first so the insert index is exact.
-- Two-key scheduling variants: sort by the field whose adjacent-swap can never hurt, break ties by the other.
+Keep the sorted order, drop the single forward walk. When the answer is pinned between the smallest and largest element still in play, put a finger at each end and retire whichever extreme is forced.
 
-Problem this creates: so far order comes from a global sort. Sometimes the decision lives only at the two *extremes* of a sorted array, and you converge inward instead of scanning.
+The family: the best pairing lives at the extremes of a sorted range, and each step settles one end for good.
 
-## 4. Greedy From Both Ends
+**Boats to Save People** ([LeetCode 881](https://leetcode.com/problems/boats-to-save-people/)). Each person has a weight, each boat holds at most two people and at most `limit` total weight. Use the fewest boats.
 
-**New move:** keep the sort, but instead of one forward pass, put a pointer at each end and greedily retire whichever extreme is "safe" to move. The exchange argument is now about the two boundary elements.
+Example: `people = [3, 2, 2, 1]`, `limit = 3` gives `3`. Pairs: `(1,2)`, then `2` alone, then `3` alone.
 
-The tell: the answer is bounded by the smallest and largest remaining elements, so the extremes — not the middle — drive every decision.
+The heaviest person is getting on a boat no matter what. Give them the lightest person for company if the pair fits under the limit. Any heavier companion fits at most as often, so pairing the lightest with the heaviest never costs a boat.
 
-**Container With Most Water** ([LeetCode 11](https://leetcode.com/problems/container-with-most-water/)): two walls, area = `width * min(height)`. Start wide; move the **shorter** wall inward.
+```go
+func numRescueBoats(people []int, limit int) int {
+	sort.Ints(people)
+	l, r, boats := 0, len(people)-1, 0
+	for l <= r {
+		if people[l]+people[r] <= limit {
+			l++ // the lightest rides along
+		}
+		r-- // the heaviest leaves on this boat regardless
+		boats++
+	}
+	return boats
+}
+```
 
-![Two pointers, move the shorter wall](assets/greedy-staff-interview-prep-go/two-pointer-greedy.svg)
+**Container With Most Water** ([LeetCode 11](https://leetcode.com/problems/container-with-most-water/)). Heights `height[i]` are vertical walls. Pick two walls so the water they hold, `width * min(height)`, is largest.
+
+Example: `height = [1,8,6,2,5,4,8,3,7]` gives `49` (walls at index 1 and 8).
+
+No sort this time. The positions are fixed, and the extremes are just the ends of the range you have not ruled out. Start as wide as possible, and move the shorter wall inward.
 
 ```go
 func maxArea(height []int) int {
@@ -201,7 +237,7 @@ func maxArea(height []int) int {
 	for l < r {
 		best = max(best, (r-l)*min(height[l], height[r]))
 		if height[l] < height[r] {
-			l++ // the short wall caps area; only moving it can ever help
+			l++
 		} else {
 			r--
 		}
@@ -210,62 +246,45 @@ func maxArea(height []int) int {
 }
 ```
 
-**Why moving the shorter wall is free (exchange argument):** width only shrinks as pointers converge. The area is capped by the shorter wall, so moving the *taller* wall keeps the same cap with less width — strictly worse or equal. Therefore the only move that can ever improve on the current pair is to abandon the shorter wall. We never skip a better answer.
+The argument is a swap phrased as domination. The current pair's area is capped by the shorter wall. Any other pair that still uses that shorter wall is narrower and capped no higher, so all of them lose to the area you just recorded. Skipping them skips nothing, and moving the shorter wall is the only move that can raise the cap.
 
-Same skeleton, sorted input, **Boats to Save People** ([LeetCode 881](https://leetcode.com/problems/boats-to-save-people/)): each boat holds 2 people within `limit`; minimize boats. Pair the heaviest with the lightest if they fit.
+![Move the shorter wall](assets/greedy-staff-interview-prep-go/greedy-05-shorter-wall.svg)
 
-```go
-func numRescueBoats(people []int, limit int) int {
-	sort.Ints(people)
-	l, r, boats := 0, len(people)-1, 0
-	for l <= r {
-		if people[l]+people[r] <= limit {
-			l++ // lightest rides with heaviest when possible
-		}
-		r-- // heaviest always leaves on this boat
-		boats++
-	}
-	return boats
-}
-```
+Also in this bucket: two-sum-style pairing on a sorted array, where each step confirms one extreme and retires it.
 
-**Why pair extremes (exchange argument):** the heaviest person ships on some boat regardless. Giving them the lightest available companion is never worse — any other partner is heavier and would fit at most as often. So greedily pairing the ends is optimal.
+## 5. Carry one running number forward
 
-Problem set created:
+Drop the second finger. Squeeze everything you have committed so far into a single number that only moves forward: the farthest index you can reach, or the fuel in the tank. The proof is staying ahead: after every step, greedy's number is at least as good as any strategy's, so greedy is never behind.
 
-- Container With Most Water ([LeetCode 11](https://leetcode.com/problems/container-with-most-water/)): move the shorter wall.
-- Boats to Save People ([LeetCode 881](https://leetcode.com/problems/boats-to-save-people/)): pair heaviest with lightest.
-- Two-sum-style pairing on a sorted array where each step retires a confirmed extreme.
+The family: progress is one scalar, and each step pushes it as far as it can honestly go.
 
-Problem this creates: in all of the above, the "state" was a pointer position. What if the state that decides every step is a single evolving *number* — how far you've reached, how much fuel you hold? That number is a frontier.
+**Jump Game II** ([LeetCode 45](https://leetcode.com/problems/jump-game-ii/)). `nums[i]` is the maximum jump length from index `i`. Reach the last index in the fewest jumps.
 
-## 5. Carry the Frontier (Greedy Stays Ahead)
+Example: `nums = [2, 3, 1, 1, 4]` gives `2`. Jump from index 0 to index 1, then from index 1 to the end.
 
-**New move:** drop the second pointer; carry one scalar through a single pass that summarizes the best position reachable so far, and extend it greedily. The proof flips from "exchange" to "stays ahead."
-
-This is the other proof tool from Beat 0 made concrete. You maintain an invariant like *"after index `i`, no strategy can be reaching farther than mine,"* so you can never be overtaken.
-
-![Carry the frontier](assets/greedy-staff-interview-prep-go/frontier-reach.svg)
-
-**Jump Game II** ([LeetCode 45](https://leetcode.com/problems/jump-game-ii/)): minimum jumps to the last index. Think in levels: `curEnd` is the farthest index reachable with the jumps taken so far; `farthest` is the best you can set up while scanning the current level.
+Think in levels. `curEnd` is the farthest index you can reach with the jumps spent so far. `farthest` is the best reach you have seen while scanning the current level. When you reach the end of the current level, you spend one jump and the level extends to `farthest`.
 
 ```go
 func jump(nums []int) int {
 	jumps, curEnd, farthest := 0, 0, 0
-	for i := 0; i < len(nums)-1; i++ { // no need to act on the last index
-		farthest = max(farthest, i+nums[i]) // best reach discovered in this level
-		if i == curEnd { // exhausted the current jump's range — must jump
+	for i := 0; i < len(nums)-1; i++ { // the last index needs no jump out
+		farthest = max(farthest, i+nums[i])
+		if i == curEnd { // current jump's range is used up: jump again
 			jumps++
-			curEnd = farthest // commit to the farthest the level set up
+			curEnd = farthest
 		}
 	}
 	return jumps
 }
 ```
 
-**Why stays-ahead:** `farthest` is, by construction, the maximum reachable index using one more jump than the previous level. No alternative strategy reaches farther with the same number of jumps, so greedy's frontier dominates at every level — it minimizes jumps. (**Jump Game I**, [LeetCode 55](https://leetcode.com/problems/jump-game/), is the feasibility shadow: track one `reach`, fail the instant `i > reach`.)
+![Scan a level, jump to the farthest it saw](assets/greedy-staff-interview-prep-go/greedy-06-frontier-levels.svg)
 
-**Gas Station** ([LeetCode 134](https://leetcode.com/problems/gas-station/)) carries a frontier *and* resets it — a second invariant worth memorizing:
+Staying ahead, stated for this problem: greedy's level `j` contains every index any strategy can sit on after `j` jumps. True at level 0. If it holds at level `j`, then anything reachable in `j+1` jumps is one hop past some index of level `j`, and greedy saw all of those while computing `farthest`, so greedy's level `j+1` covers it too. No strategy is ever ahead, so none finishes in fewer jumps. (Jump Game I, [LeetCode 55](https://leetcode.com/problems/jump-game/), is the yes-or-no version: carry one `reach` and fail the moment `i > reach`.)
+
+**Gas Station** ([LeetCode 134](https://leetcode.com/problems/gas-station/)) is the same idea with a reset, and the reset needs its own one-line proof.
+
+Example: `gas = [1,2,3,4,5]`, `cost = [3,4,5,1,2]` gives `3`. Starting at station 3 is the only tour that makes it around.
 
 ```go
 func canCompleteCircuit(gas, cost []int) int {
@@ -274,8 +293,8 @@ func canCompleteCircuit(gas, cost []int) int {
 		d := gas[i] - cost[i]
 		total += d
 		tank += d
-		if tank < 0 { // can't get from start past i...
-			start = i + 1 // ...and no station in [start..i] can either
+		if tank < 0 {
+			start = i + 1 // no station in [start..i] can be the answer either
 			tank = 0
 		}
 	}
@@ -286,53 +305,176 @@ func canCompleteCircuit(gas, cost []int) int {
 }
 ```
 
-**Why the reset is safe:** if the tank goes negative reaching station `i+1`, then *no* start in `[start..i]` survives — each later start has even less accumulated fuel at `i`. So we can skip them all and restart at `i+1`. If the global total is non-negative, the surviving `start` is the unique answer.
+Why skipping every station up to `i` is safe: while driving from `start`, the tank stayed non-negative at every station before the failure. A tour that begins at any station in between arrives everywhere with less fuel than greedy had (it missed the surplus greedy built up), so if greedy went negative reaching `i+1`, that tour does too. They all fail together, and `i+1` is the next honest candidate.
 
-**When one pass isn't enough — sweep both ways.** **Candy** ([LeetCode 135](https://leetcode.com/problems/candy/)): each child gets ≥1 candy and more than any lower-rated neighbor. One direction can't see both neighbors, so satisfy each constraint in its own pass and combine with `max`.
+Candy ([LeetCode 135](https://leetcode.com/problems/candy/)) is worth naming because it needs two passes. Every child gets at least one candy and more than any lower-rated neighbor. One scan sees only one neighbor, so run a forward pass that obeys the left neighbor, a backward pass that obeys the right, and take the pointwise `max`. Each pass is the smallest array obeying its own side, and at any rise or fall only one side actually binds, so the max satisfies both without breaking either.
+
+Also in this bucket: [Partition Labels (763)](https://leetcode.com/problems/partition-labels/) (the running number is the farthest last-occurrence seen; cut a piece when `i` catches it), [Best Time to Buy and Sell Stock II (122)](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/) (pocket every up-move), [Optimal Partition of String (2405)](https://leetcode.com/problems/optimal-partition-of-string/) (extend a piece until a letter repeats, then cut and reset).
+
+The next pattern does not scan the input at all.
+
+## 6. Try a few candidate answers, keep the best
+
+Sometimes you do not walk toward the answer. You reason out that the answer is forced to be one of a small, listable set of possibilities, compute each one, and keep the best. No sweep, no proof of a swap, just "the winner has to look like one of these."
+
+The family: the structure of the problem pins the optimum to a handful of explicit candidates, or ranks every choice by a clear benefit so you take the top few.
+
+**Minimum Score by Changing Two Elements** ([LeetCode 2567](https://leetcode.com/problems/minimum-score-by-changing-two-elements/)). For an array, `high` is the largest gap between any two elements and `low` is the smallest gap. The score is `high + low`. You may change any two elements to any values you like. Return the smallest score you can reach.
+
+Example: `nums = [1, 4, 3, 3]` gives `0`. Change the `1` and the `4` both to `3`, making `[3, 3, 3, 3]`. Every gap is now 0, so the score is 0.
+
+Two changes buy you two things. Make two elements equal and `low` drops to 0 for free. That leaves `high`, which after sorting is `nums[last] - nums[first]`. You get to move two elements inside the range, so you are really deleting two endpoints. There are three ways to delete two: drop the two smallest, drop the two largest, or drop one of each. Sort, compute all three, take the smallest.
 
 ```go
-func candy(ratings []int) int {
-	n := len(ratings)
-	candies := make([]int, n)
-	for i := range candies {
-		candies[i] = 1
-	}
-	for i := 1; i < n; i++ { // left-to-right: obey the left neighbor
-		if ratings[i] > ratings[i-1] {
-			candies[i] = candies[i-1] + 1
-		}
-	}
-	sum := candies[n-1]
-	for i := n - 2; i >= 0; i-- { // right-to-left: obey the right neighbor too
-		if ratings[i] > ratings[i+1] {
-			candies[i] = max(candies[i], candies[i+1]+1) // satisfy both, take the larger
-		}
-		sum += candies[i]
-	}
-	return sum
+func minimizeSum(nums []int) int {
+	sort.Ints(nums)
+	n := len(nums)
+	dropTwoSmall := nums[n-1] - nums[2]
+	dropTwoLarge := nums[n-3] - nums[0]
+	dropOneEach := nums[n-2] - nums[1]
+	return min(dropTwoSmall, min(dropTwoLarge, dropOneEach))
 }
 ```
 
-The two-pass trick generalizes: *when each element answers to constraints from two directions, run a greedy pass per direction and merge.* Partition Labels ([LeetCode 763](https://leetcode.com/problems/partition-labels/)) is the same frontier idea on intervals — extend the current segment's end to the last occurrence of every letter seen, cut when `i` hits that end.
+![After sorting, the new range is one of three windows](assets/greedy-staff-interview-prep-go/greedy-11-candidate-windows.svg)
 
-Problem set created:
+There is nothing to walk toward. The answer is a `min` over three numbers you compute directly, once you see that the optimum can only take one of three shapes.
 
-- Jump Game I / II ([LeetCode 55](https://leetcode.com/problems/jump-game/), [45](https://leetcode.com/problems/jump-game-ii/)): one reachable frontier.
-- Gas Station ([LeetCode 134](https://leetcode.com/problems/gas-station/)): frontier with a provable reset.
-- Candy ([LeetCode 135](https://leetcode.com/problems/candy/)): two-direction passes merged.
-- Partition Labels ([LeetCode 763](https://leetcode.com/problems/partition-labels/)), Best Time to Buy/Sell Stock II ([LeetCode 122](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/)): pocket every local gain.
+**Mice and Cheese** ([LeetCode 2611](https://leetcode.com/problems/mice-and-cheese/)). Two mice eat `n` cheeses. If mouse 1 eats cheese `i` you gain `reward1[i]`; if mouse 2 eats it you gain `reward2[i]`. Mouse 1 must eat exactly `k` of them. Maximize the total.
 
-Problem this creates: the frontier was a number we only ever *advanced*. What if we are building a *sequence* and sometimes need to walk a choice back — delete a digit we already committed?
+Example: `reward1 = [1,1,3,4]`, `reward2 = [4,4,1,1]`, `k = 2` gives `15`.
 
-## 6. Build It, Then Take It Back
+Start from the dumb baseline: let mouse 2 eat everything, worth `sum(reward2)`. Now for each cheese ask how much you gain by handing it to mouse 1 instead. That gain is `reward1[i] - reward2[i]`. You have exactly `k` handoffs, so make the `k` with the biggest gain.
 
-**New move:** build the answer left to right on a stack, and when a new element proves an earlier choice was wrong, **pop** it. A pop is your first taste of regret — cheap, local, and bounded.
+```go
+func miceAndCheese(reward1, reward2 []int, k int) int {
+	total := 0
+	gain := make([]int, len(reward1))
+	for i := range reward1 {
+		total += reward2[i] // baseline: mouse 2 eats all
+		gain[i] = reward1[i] - reward2[i]
+	}
+	sort.Sort(sort.Reverse(sort.IntSlice(gain)))
+	for i := 0; i < k; i++ {
+		total += gain[i] // upgrade the k best-gaining cheeses to mouse 1
+	}
+	return total
+}
+```
 
-The tell: you want the lexicographically smallest/largest result, or a monotonic sequence, and a later element can retroactively improve an earlier slot.
+The swap: if a best plan skips a bigger-gain cheese for a smaller-gain one, trade them. The count of mouse-1 cheeses stays `k` and the total goes up or stays put. So the top `k` gains are always safe.
 
-![Monotonic-stack greedy](assets/greedy-staff-interview-prep-go/monotonic-greedy.svg)
+Also in this bucket, each a slightly different way of listing candidates:
 
-**Remove K Digits** ([LeetCode 402](https://leetcode.com/problems/remove-k-digits/)): delete `k` digits to make the smallest number. Keep a non-decreasing stack; when a smaller digit arrives, pop bigger digits while you still have removals.
+- [Minimum Seconds to Equalize a Circular Array (2808)](https://leetcode.com/problems/minimum-seconds-to-equalize-a-circular-array/): the final value has to be one already in the array; for each distinct value, the cost is the widest gap between two copies of it, halved. Try every value, keep the cheapest.
+- [Minimize the Maximum of the Array (2439)](https://leetcode.com/problems/minimize-maximum-of-array/): value can only slide left, so the first `i` elements are stuck with their own average. The answer is the largest of those prefix averages.
+- [Minimum Rounds to Complete All Tasks (2244)](https://leetcode.com/problems/minimum-rounds-to-complete-all-tasks/): count each difficulty; a group of size `c` needs `ceil(c/3)` rounds, or it is impossible when `c == 1`.
+- [Minimum Operations to Make All Elements Equal to 1 (2654)](https://leetcode.com/problems/minimum-number-of-operations-to-make-all-array-elements-equal-to-1/): find the shortest window whose gcd is 1.
+- [Minimum Swaps to Make Strings Equal (1247)](https://leetcode.com/problems/minimum-swaps-to-make-strings-equal/): count the two kinds of mismatch, pair them up.
+- [Minimum Operations to Make Array Equal II (2541)](https://leetcode.com/problems/minimum-operations-to-make-array-equal-ii/): the moves are forced by divisibility and balance, so the count is arithmetic.
+
+Listing candidates works when you can name them. The next pattern is for when you cannot name the answer but you can test any guess.
+
+## 7. Guess the answer, then check it greedily
+
+When the answer is a single number and "does value X work?" gets easier as X grows more generous, you do not compute the answer. You binary-search it, and a greedy pass answers each yes-or-no check. Most people file this under binary search, but the check inside is a greedy pass.
+
+The family: minimize the largest something, or maximize the smallest something. Feasibility flips exactly once as you scan the candidate answers, so you can binary-search the boundary.
+
+![Feasibility flips once, from no to yes; binary-search the boundary](assets/greedy-staff-interview-prep-go/greedy-12-answer-monotone.svg)
+
+**Koko Eating Bananas** ([LeetCode 875](https://leetcode.com/problems/koko-eating-bananas/)). Piles `piles[i]`, a deadline of `h` hours. Each hour Koko picks one pile and eats up to `k` bananas from it; if the pile has fewer than `k`, she finishes it and waits out the hour. Find the smallest speed `k` that clears every pile within `h` hours.
+
+Example: `piles = [3, 6, 7, 11]`, `h = 8` gives `4`.
+
+A faster speed never needs more hours, so feasibility is monotone. Binary-search `k` between 1 and the largest pile. The check adds up `ceil(pile / k)` hours.
+
+```go
+func minEatingSpeed(piles []int, h int) int {
+	hi := 0
+	for _, p := range piles {
+		hi = max(hi, p)
+	}
+	lo := 1
+	for lo < hi {
+		k := (lo + hi) / 2
+		hours := 0
+		for _, p := range piles {
+			hours += (p + k - 1) / k // ceil(p / k)
+		}
+		if hours <= h {
+			hi = k // k works, try slower
+		} else {
+			lo = k + 1 // too slow, speed up
+		}
+	}
+	return lo
+}
+```
+
+**Split Array Largest Sum** ([LeetCode 410](https://leetcode.com/problems/split-array-largest-sum/)). Split an array into `k` non-empty contiguous pieces so the largest piece-sum is as small as possible.
+
+Example: `nums = [7, 2, 5, 10, 8]`, `k = 2` gives `18`. The split `[7,2,5]` and `[10,8]` has piece-sums 14 and 18.
+
+Guess a cap on the piece-sum. The check greedily starts a new piece whenever adding the next element would break the cap, then counts pieces. If it needs `k` or fewer, the cap is feasible. Binary-search the cap between the largest single element and the full sum.
+
+```go
+func splitArray(nums []int, k int) int {
+	lo, hi := 0, 0
+	for _, v := range nums {
+		lo = max(lo, v) // no piece can be smaller than the biggest element
+		hi += v         // one piece holding everything
+	}
+	for lo < hi {
+		cap := (lo + hi) / 2
+		pieces, cur := 1, 0
+		for _, v := range nums {
+			if cur+v > cap {
+				pieces++ // cut a new piece
+				cur = 0
+			}
+			cur += v
+		}
+		if pieces <= k {
+			hi = cap
+		} else {
+			lo = cap + 1
+		}
+	}
+	return lo
+}
+```
+
+Why plain greedy on the raw problem fails: without a target to test against, "make the largest piece small" has no local move that is obviously safe. Fixing the target turns it into a feasibility question, and feasibility has an easy greedy check. The binary search only works because feasibility is monotone, so always confirm that direction first.
+
+Also in this bucket: [Capacity to Ship Packages Within D Days (1011)](https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/), [Minimum Number of Days to Make m Bouquets (1482)](https://leetcode.com/problems/minimum-number-of-days-to-make-m-bouquets/), [Magnetic Force Between Two Balls (1552)](https://leetcode.com/problems/magnetic-force-between-two-balls/) (maximize the smallest gap), [Minimum Speed to Arrive on Time (1870)](https://leetcode.com/problems/minimum-speed-to-arrive-on-time/).
+
+The last four patterns all reverse a commitment already made.
+
+## 8. Build on a stack, pop when the input proves you wrong
+
+Build the answer left to right on a stack. When a later element proves an earlier choice was a mistake, pop it. Instead of proving every commitment safe in advance, you keep commitments provisional and undo one the moment the evidence arrives.
+
+The family: build the lexicographically smallest (or largest) sequence, where a smaller value in an earlier position beats any improvement further right.
+
+**Remove K Digits** ([LeetCode 402](https://leetcode.com/problems/remove-k-digits/)). Given a number as a string, delete exactly `k` digits so the remaining number is as small as possible.
+
+Example: `num = "1432219"`, `k = 3` gives `"1219"`.
+
+Two numbers of equal length compare left to right, so lowering an earlier digit beats any later gain. When a smaller digit arrives, every larger digit sitting above it on the stack is a mistake, and you pop while the budget lasts.
+
+```text
+num = 1432219, k = 3
+push 1                        stack: 1
+push 4                        stack: 14
+3 arrives: pop 4 (k=2)        stack: 13
+2 arrives: pop 3 (k=1)        stack: 12
+push 2                        stack: 122
+1 arrives: pop 2 (k=0)        stack: 121
+push 9                        stack: 1219   -> answer 1219
+```
+
+![A pop is a retracted commitment](assets/greedy-staff-interview-prep-go/greedy-07-pop-regret.svg)
 
 ```go
 func removeKdigits(num string, k int) string {
@@ -340,12 +482,12 @@ func removeKdigits(num string, k int) string {
 	for i := 0; i < len(num); i++ {
 		c := num[i]
 		for k > 0 && len(stack) > 0 && stack[len(stack)-1] > c {
-			stack = stack[:len(stack)-1] // a bigger digit earlier hurts more — undo it
+			stack = stack[:len(stack)-1] // a bigger digit earlier hurts more
 			k--
 		}
 		stack = append(stack, c)
 	}
-	stack = stack[:len(stack)-k] // leftover removals: trim the tail (already ascending)
+	stack = stack[:len(stack)-k] // digits only rose: trim the ascending tail
 	res := strings.TrimLeft(string(stack), "0")
 	if res == "" {
 		return "0"
@@ -354,15 +496,19 @@ func removeKdigits(num string, k int) string {
 }
 ```
 
-**Why popping is correct (positional exchange):** in a fixed-length number, a smaller digit in an *earlier* position dominates everything to its right. So whenever a later, smaller digit lets us reduce an earlier position, taking it can never be wrong — no future digit could recover more value than the high-order reduction we just bought. The removal budget `k` is what makes the regret bounded.
+Two edges worth naming: if the digits only ever rise, nothing pops and the leftover budget trims the tail (the biggest digits, since the stack is ascending), and leading zeros get stripped once at the end.
 
-**Remove Duplicate Letters** ([LeetCode 316](https://leetcode.com/problems/remove-duplicate-letters/)) adds a feasibility guard to the same machine: you may only pop a character if it appears again later (otherwise you'd lose it), and you skip characters already in the result.
+**Remove Duplicate Letters** ([LeetCode 316](https://leetcode.com/problems/remove-duplicate-letters/)). Keep one of each distinct letter so the result is the smallest possible in alphabetical order.
+
+Example: `s = "cbacdcbc"` gives `"acdb"`.
+
+Same machine, different rule for popping. There is no budget. You may pop a letter only if it appears again later, because otherwise you would lose it from the answer entirely.
 
 ```go
 func removeDuplicateLetters(s string) string {
 	var last [26]int
 	for i := 0; i < len(s); i++ {
-		last[s[i]-'a'] = i // last index where each letter occurs
+		last[s[i]-'a'] = i
 	}
 	var inStack [26]bool
 	stack := make([]byte, 0, 26)
@@ -373,7 +519,7 @@ func removeDuplicateLetters(s string) string {
 		}
 		for len(stack) > 0 && stack[len(stack)-1] > c && last[stack[len(stack)-1]-'a'] > i {
 			top := stack[len(stack)-1]
-			stack = stack[:len(stack)-1] // pop only if we'll see 'top' again later
+			stack = stack[:len(stack)-1] // pop only what recurs later
 			inStack[top-'a'] = false
 		}
 		stack = append(stack, c)
@@ -383,23 +529,23 @@ func removeDuplicateLetters(s string) string {
 }
 ```
 
-The shape is identical to Remove K Digits — *greedily place, conditionally retract* — with "appears later" replacing the `k` budget as the thing that licenses a pop.
+Also in this bucket: [Lexicographically Smallest String After a Substring Operation (2734)](https://leetcode.com/problems/lexicographically-smallest-string-after-substring-operation/) (a lighter cousin: no stack, just decrement the first run of non-`a` letters), [Find the Most Competitive Subsequence (1673)](https://leetcode.com/problems/find-the-most-competitive-subsequence/).
 
-Problem set created:
+The stack mechanics (who resolves whom, scan direction, tie handling) get their full treatment in `monotonic-stack-queue-recreated.md`. This section is only about why the pop is a safe greedy move.
 
-- Remove K Digits ([LeetCode 402](https://leetcode.com/problems/remove-k-digits/)): pop bigger digits, budget `k`.
-- Remove Duplicate Letters ([LeetCode 316](https://leetcode.com/problems/remove-duplicate-letters/)): pop only what recurs later.
-- Lexicographically smallest subsequence / "smallest after removals" variants: same monotonic-stack regret.
+A stack can only take back its most recent choice. The next patterns need to reach further back.
 
-Problem this creates: the stack let us undo only the *most recent* bad choice (LIFO). Some problems need the *best* choice among many live options at each step, and that best one keeps changing. LIFO can't do that — a heap can.
+## 9. A pointer unlocks options, a heap picks the best
 
-## 7. When the Best Choice Moves
+Sorting once up front has another weakness. When options unlock as you make progress, no single upfront sort can tell you the best currently available choice. Keep the live options in a heap and pop the best whenever you need one.
 
-**New move:** replace the sorted-once assumption with a priority queue. As the pass advances, options *unlock*; at each step you pop the current best. The set of candidates is dynamic, so the data structure must be too.
+The family: the set of choices grows over time, and at each step you want the best choice among the ones available right now.
 
-The tell: "at each step, take the most/least X among everything currently available," where "available" grows as you progress.
+**IPO** ([LeetCode 502](https://leetcode.com/problems/ipo/)). You can do at most `k` projects. Project `i` needs `capital[i]` up front and pays `profits[i]`, which then adds to your capital. Starting with capital `w`, maximize your final capital.
 
-First, the reusable max-heap (Go's `container/heap`):
+Example: `k = 2`, `w = 0`, `profits = [1, 2, 3]`, `capital = [0, 1, 1]` gives `4`. Do project 0 for +1, then project 2 for +3.
+
+Two structures share the work. A pointer sweeps the capital-sorted projects and decides what is unlocked. A max-heap over profits decides which unlocked project to take.
 
 ```go
 import "container/heap"
@@ -419,8 +565,6 @@ func (h *maxHeap) Pop() any {
 }
 ```
 
-**IPO / Maximize Capital** ([LeetCode 502](https://leetcode.com/problems/ipo/)): do at most `k` projects; each needs capital `capital[i]` and yields `profits[i]`, profit adds to your capital. At every step, among all projects you can *currently afford*, take the most profitable.
-
 ```go
 func findMaximizedCapital(k, w int, profits, capital []int) int {
 	n := len(profits)
@@ -430,108 +574,201 @@ func findMaximizedCapital(k, w int, profits, capital []int) int {
 	}
 	sort.Slice(order, func(a, b int) bool { return capital[order[a]] < capital[order[b]] })
 
-	affordable := &maxHeap{} // profits of everything we can currently fund
+	affordable := &maxHeap{}
 	j := 0
 	for ; k > 0; k-- {
 		for j < n && capital[order[j]] <= w {
-			heap.Push(affordable, profits[order[j]]) // unlock newly affordable projects
+			heap.Push(affordable, profits[order[j]]) // unlock what w can now fund
 			j++
 		}
 		if affordable.Len() == 0 {
-			break // nothing we can afford; more rounds won't help
+			break // nothing affordable; more rounds change nothing
 		}
-		w += heap.Pop(affordable).(int) // take the best available; it may unlock more
+		w += heap.Pop(affordable).(int) // take the best; it may unlock more
 	}
 	return w
 }
 ```
 
-**Why it is safe:** profit is non-negative, so taking the most profitable affordable project now maximizes the capital available for *every* future choice — it weakly dominates any other pick. Two structures cooperate: a pointer over capital-sorted projects (what's unlocked) and a max-heap over profits (which unlocked one to take). That pairing — *a sweep that feeds a heap* — is the reusable move.
+![A sweep unlocks options, a heap picks the best](assets/greedy-staff-interview-prep-go/greedy-08-sweep-feeds-heap.svg)
 
-The same machine reorganizes strings and schedules tasks: always emit the most frequent still-usable item.
+The proof is staying ahead, with capital as the number. Profits are non-negative, so taking the largest affordable profit leaves you with at least as much capital as any other choice would, and more capital unlocks a superset of future projects. Greedy's option set contains every alternative's option set at every round.
 
-- **Reorganize String** ([LeetCode 767](https://leetcode.com/problems/reorganize-string/)) / **Task Scheduler** ([LeetCode 621](https://leetcode.com/problems/task-scheduler/)): max-heap by remaining count; pop the top, hold it aside one round so it can't repeat adjacently, push it back.
-- **Single-Threaded CPU** ([LeetCode 1834](https://leetcode.com/problems/single-threaded-cpu/)): sort tasks by arrival; a min-heap by `(duration, index)` holds everything that has arrived; always run the shortest available.
+**Task Scheduler** ([LeetCode 621](https://leetcode.com/problems/task-scheduler/)). Same-type tasks must sit at least `n` apart in time; each task takes one unit. Find the least total time.
 
-Problem set created:
+Example: `tasks = ["A","A","A","B","B","B"]`, `n = 2` gives `8`: `A B _ A B _ A B`.
 
-- IPO ([LeetCode 502](https://leetcode.com/problems/ipo/)): sweep unlocks by capital, heap picks by profit.
-- Reorganize String ([LeetCode 767](https://leetcode.com/problems/reorganize-string/)), Task Scheduler ([LeetCode 621](https://leetcode.com/problems/task-scheduler/)): heap by frequency, cool-down buffer.
-- Single-Threaded CPU ([LeetCode 1834](https://leetcode.com/problems/single-threaded-cpu/)): arrival sweep feeds a duration heap.
+The heap holds remaining counts. Each round, pop the most frequent tasks, run them, and hold them aside for `n` slots before they can return. Running the most frequent first is what keeps the idle gaps from piling up.
 
-Problem this creates: here the heap chose the best *future* move. The deepest greedy trick uses the heap to undo a *past* move — to retract the worst commitment we already made when a constraint finally bites.
+Also in this bucket: [Reorganize String (767)](https://leetcode.com/problems/reorganize-string/) (pop the two most frequent so no two neighbors match), [Single-Threaded CPU (1834)](https://leetcode.com/problems/single-threaded-cpu/) (a min-heap on duration among the tasks that have arrived).
 
-## 8. Regret: Buy Now, Refund Later
+## 10. Sort by value, then place at the latest free slot
 
-**New move:** fuse Beat 6's "undo a choice" with Beat 7's heap. Greedily *take everything*; keep your past choices in a heap; the instant a constraint is violated, **pop the worst one and refund it.** The heap turns regret from local (LIFO, Beat 6) into global (best-to-retract, here).
+When each job takes one time unit and must finish by a deadline, sort jobs by value and drop each one into the latest empty slot it can still make. Late placement keeps the early slots open for jobs with tighter deadlines.
 
-This is the staff-level climax. It is the exchange argument made operational: instead of *proving* you could swap a bad early choice, you *physically swap it* the moment it becomes provably bad.
+The family: unit-time jobs, each with a deadline and a profit, one machine, and you want the most valuable feasible set.
 
-![Regret heap](assets/greedy-staff-interview-prep-go/regret-heap.svg)
+**Job Sequencing Problem** ([GeeksforGeeks](https://www.geeksforgeeks.org/dsa/job-sequencing-problem/)). Each job has a deadline and a profit and takes one unit of time. Only one job runs per unit. Schedule a subset to maximize total profit; a job earns its profit only if it finishes on or before its deadline.
 
-**Course Schedule III** ([LeetCode 630](https://leetcode.com/problems/course-schedule-iii/)): each course is `[duration, lastDay]`; take as many as possible on one timeline. Sort by deadline; take each course; if the running time exceeds the current deadline, refund the longest course taken so far.
+Example: jobs `(deadline, profit)` = `[(2,100), (1,19), (2,27), (1,25), (3,15)]` gives profit `142`, running the 100 and 27 (both deadline 2) and the 15 (deadline 3).
+
+Sort by profit, richest first. For each job, walk backward from its deadline to the first free day and take it.
+
+```go
+type Job struct{ deadline, profit int }
+
+func jobScheduling(jobs []Job) (count, profit int) {
+	sort.Slice(jobs, func(i, j int) bool {
+		return jobs[i].profit > jobs[j].profit // richest first
+	})
+	maxD := 0
+	for _, j := range jobs {
+		maxD = max(maxD, j.deadline)
+	}
+	day := make([]bool, maxD+1) // day[t] true once day t is taken
+	for _, j := range jobs {
+		for t := j.deadline; t >= 1; t-- { // latest free day at or before the deadline
+			if !day[t] {
+				day[t] = true
+				count++
+				profit += j.profit
+				break
+			}
+		}
+	}
+	return
+}
+```
+
+![Place each job on the latest free day it can still meet](assets/greedy-staff-interview-prep-go/greedy-14-latest-slot.svg)
+
+Why latest-slot and not earliest: a rich job placed as late as it can go leaves every earlier day open for jobs that have nowhere else to run. The swap: if a best schedule runs a job earlier than needed and that blocks a job with a tight deadline, slide the loose job later and let the tight one in. On a scan of thousands of jobs, replace the backward walk with a union-find that jumps straight to the latest free day.
+
+The weighted-interval cousin, where jobs have real durations and start times, is [Maximum Profit in Job Scheduling (1235)](https://leetcode.com/problems/maximum-profit-in-job-scheduling/), and it crosses over to DP. That crossing is the subject of the last section.
+
+## 11. Take everything, then refund the worst
+
+Fuse the last two ideas. Take greedily like section 8, but when a constraint finally breaks, take back the worst past choice instead of the most recent one. A max-heap of what you have taken makes the worst one reachable. This is the swap argument performed live: rather than prove the bad choice could be swapped out, you swap it out the instant it turns bad.
+
+The family: keep as many items as you can under a running budget, where any past item can be refunded.
+
+**Course Schedule III** ([LeetCode 630](https://leetcode.com/problems/course-schedule-iii/)). Each course is `[duration, lastDay]`. One timeline, one course at a time. Take as many courses as possible.
+
+Example: `[[100,200],[200,1300],[1000,1250],[2000,3200]]` gives `3`.
+
+Sort by deadline. Take every course optimistically. When the running time overshoots the current deadline, refund the longest course taken so far.
 
 ```go
 func scheduleCourse(courses [][]int) int {
 	sort.Slice(courses, func(i, j int) bool {
-		return courses[i][1] < courses[j][1] // by deadline: commit to closer deadlines first
+		return courses[i][1] < courses[j][1] // nearest deadline first
 	})
 	taken := &maxHeap{} // durations of courses currently taken
 	time := 0
 	for _, c := range courses {
 		dur, deadline := c[0], c[1]
 		time += dur
-		heap.Push(taken, dur) // optimistically take it
-		if time > deadline { // overran this deadline...
-			time -= heap.Pop(taken).(int) // ...refund the longest course so far
+		heap.Push(taken, dur) // optimistic take
+		if time > deadline {
+			time -= heap.Pop(taken).(int) // refund the longest
 		}
 	}
-	return taken.Len() // count survives every refund
+	return taken.Len()
 }
 ```
 
-**Why refunding the longest is optimal:** process deadlines in increasing order so any feasible prefix must fit within the current deadline. If adding a course overflows, *some* taken course must go; dropping the **longest** frees the most time while reducing the count by exactly one — it dominates dropping any other. The heap size after the pass is the maximum number of courses, because every refund keeps the count maximal and the time minimal. (Note the count never decreases: you push one, then maybe pop one.)
+![Refund the longest past take when a deadline breaks](assets/greedy-staff-interview-prep-go/greedy-09-refund-heap.svg)
 
-**Minimum Refueling Stops** ([LeetCode 871](https://leetcode.com/problems/minimum-number-of-refueling-stops/)) is the same idea in retroactive form: drive without stopping, *banking* every station you pass into a max-heap; only when you'd run dry do you "go back" and fuel at the biggest station you already passed.
+The invariant, after each course in deadline order: greedy holds the most courses possible from those seen so far, and among all ways to hold that many, the least total time. The refund keeps it true. If a course overflows its deadline, holding one more than greedy is impossible, since greedy's time was already minimal for its count. Something has to go, dropping any course costs one from the count, and dropping the longest frees the most time for what is left. The count never falls, because each step pushes one and pops at most one.
+
+**Minimum Number of Refueling Stops** ([LeetCode 871](https://leetcode.com/problems/minimum-number-of-refueling-stops/)). Drive `target` miles starting with `startFuel`. Each station at position `p` gives `fuel` gallons. Fewest stops to arrive, or `-1`.
+
+Example: `target = 100`, `startFuel = 10`, `stations = [[10,60],[20,30],[30,30],[60,40]]` gives `2`.
+
+Same heap, pointed at deferred decisions. Drive past stations without stopping and bank each one's fuel in a max-heap. Only when the tank would run dry do you retroactively "stop" at the biggest banked station.
 
 ```go
 func minRefuelStops(target, startFuel int, stations [][]int) int {
-	passed := &maxHeap{} // fuel available at stations we've driven past
+	passed := &maxHeap{} // fuel at stations already driven past
 	fuel, stops, i := startFuel, 0, 0
 	for fuel < target {
 		for i < len(stations) && stations[i][0] <= fuel {
-			heap.Push(passed, stations[i][1]) // bank every reachable station, decide later
+			heap.Push(passed, stations[i][1]) // bank it, decide later
 			i++
 		}
 		if passed.Len() == 0 {
-			return -1 // can't reach the next station or target
+			return -1 // stuck with nothing banked
 		}
-		fuel += heap.Pop(passed).(int) // retroactively stop at the biggest passed station
+		fuel += heap.Pop(passed).(int) // retro-stop at the biggest one
 		stops++
 	}
 	return stops
 }
 ```
 
-**Why retroactive choice is safe:** you only need a stop when you're stuck, and at that moment the best possible stop is the largest fuel among stations you *could* have used — exactly the heap max. Deferring the decision until forced, then taking the global best available, minimizes the number of stops.
+Staying ahead, with fuel as the number: after `s` stops, greedy has the most fuel any `s`-stop plan could have, since each stop grabbed the largest bank and banking costs nothing. So if greedy needs another stop, everyone does.
 
-This is the unifying lens for the whole note: **a refund heap is the exchange argument you couldn't do statically, done dynamically.** When you can always retract your worst commitment cheaply, greedy stays correct even when individual choices look premature.
+Also in this bucket: [Furthest Building You Can Reach (1642)](https://leetcode.com/problems/furthest-building-you-can-reach/) (spend ladders on the biggest climbs, refund a ladder as bricks when you run out), [Maximum Performance of a Team (1383)](https://leetcode.com/problems/maximum-performance-of-a-team/).
 
-Problem set created:
+## 12. Fuse the two smallest, over and over
 
-- Course Schedule III ([LeetCode 630](https://leetcode.com/problems/course-schedule-iii/)): take all, refund the longest on overrun.
-- Minimum Refueling Stops ([LeetCode 871](https://leetcode.com/problems/minimum-number-of-refueling-stops/)): bank stations, retro-fuel the biggest when stuck.
-- "Maximize count under a budget / capacity" variants: optimistic take + max-heap refund.
+A different job for the heap. Instead of picking the best available option, you repeatedly combine the two cheapest pieces into one and pay their combined size. This is Huffman's idea, and it shows up whenever the cost of a piece is paid again at every level above it.
 
-Problem this creates: refunding works only because retracting the worst choice was *always enough* to restore feasibility. Some problems have no such cheap retraction — a locally worse choice is the *only* path to the global best. That is where greedy stops working entirely.
+The family: merge everything into one, each merge costs the combined size, and a small piece merged early gets charged into every later merge.
 
-## 9. Know When Greedy Lies
+**Minimum Cost to Connect Sticks** ([LeetCode 1167](https://leetcode.com/problems/minimum-cost-to-connect-sticks/)). Combine two sticks of lengths `x` and `y` into one of length `x + y` at cost `x + y`. Repeat until a single stick remains. Minimize total cost.
 
-**New move:** the most important staff skill — recognize the shape where *no* exchange argument exists, and switch to DP before you waste the interview on a wrong greedy.
+Example: `sticks = [2, 4, 3]` gives `14`. Connect `2 + 3 = 5` (cost 5), then `5 + 4 = 9` (cost 9), total 14.
 
-![When greedy lies](assets/greedy-staff-interview-prep-go/greedy-vs-dp.svg)
+A min-heap gives you the two smallest each time. Pop two, pay their sum, push the sum back.
 
-**Coin Change** ([LeetCode 322](https://leetcode.com/problems/coin-change/)): fewest coins to make an amount. With US coins greedy works; with `{1, 3, 4}` and target `6`, greedy takes `4 + 1 + 1 = 3`, but `3 + 3 = 2` is optimal. Committing to the biggest coin destroyed the better whole, and there is no cheap refund that recovers it. You must explore all options:
+```go
+type minHeap []int // same boilerplate as maxHeap, with Less flipped
+
+func (h minHeap) Len() int           { return len(h) }
+func (h minHeap) Less(i, j int) bool { return h[i] < h[j] } // min on top
+func (h minHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *minHeap) Push(x any)        { *h = append(*h, x.(int)) }
+func (h *minHeap) Pop() any {
+	old := *h
+	n := len(old)
+	v := old[n-1]
+	*h = old[:n-1]
+	return v
+}
+
+func connectSticks(sticks []int) int {
+	h := &minHeap{}
+	*h = append(*h, sticks...)
+	heap.Init(h)
+	cost := 0
+	for h.Len() > 1 {
+		a := heap.Pop(h).(int)
+		b := heap.Pop(h).(int)
+		cost += a + b
+		heap.Push(h, a+b)
+	}
+	return cost
+}
+```
+
+![Always fuse the two smallest; the cost is every merge you make](assets/greedy-staff-interview-prep-go/greedy-13-merge-two-smallest.svg)
+
+Why the two smallest: a stick's length is added again at every merge it sits inside, so the pieces you merge earliest get charged the most times. Keeping the smallest pieces for the early (deepest) merges gives them the largest multipliers, which is what you want. That is exactly how Huffman coding builds a prefix-free code: rarest symbols merge first and land deepest, so they get the longest codes.
+
+Also in this bucket: [Last Stone Weight (1046)](https://leetcode.com/problems/last-stone-weight/) (a heap cousin that repeatedly smashes the two largest). Watch the boundary: [Minimum Cost to Merge Stones (1000)](https://leetcode.com/problems/minimum-cost-to-merge-stones/) looks identical but forces merges to be adjacent, which breaks the free choice of pairs and pushes it to DP.
+
+## Where greedy lies: the DP boundary
+
+Every pattern above worked because regret was either provably absent (a free swap existed) or cheap to service (one pop, one refund). The skill is spotting the shapes where neither holds before committing to a greedy.
+
+Back to coins `{1, 3, 4}`, amount 6, and watch each escape hatch fail.
+
+- The swap fails. The best answer `3 + 3` disagrees with greedy's first pick of 4, and no local edit of `3 + 3` toward "contains a 4" stays optimal. You would have to rebuild the whole answer.
+- The refund fails. After taking the 4, no single pop puts you back on the `3 + 3` track. You would refund the 4 and re-plan the rest differently.
+- Staying ahead fails. After one coin, greedy holds remainder 2 and a rival holds remainder 3, yet remainder 3 finishes in one more coin and remainder 2 needs two. "Smaller remainder" is not a number that decides the race.
+
+When a locally worse choice is required for the globally best answer, you have to explore branches, and exploring branches with shared subproblems is DP.
 
 ```go
 func coinChange(coins []int, amount int) int {
@@ -541,7 +778,7 @@ func coinChange(coins []int, amount int) int {
 		dp[x] = inf
 		for _, c := range coins {
 			if c <= x && dp[x-c]+1 < dp[x] {
-				dp[x] = dp[x-c] + 1 // try EVERY coin, keep the best — no early commitment
+				dp[x] = dp[x-c] + 1 // try EVERY coin; commit to none
 			}
 		}
 	}
@@ -552,58 +789,48 @@ func coinChange(coins []int, amount int) int {
 }
 ```
 
-The failure signatures — memorize these as a checklist; if any fires, reach for DP:
+The failure smells, worth memorizing as a checklist:
 
-| Signature | Why greedy breaks | Example |
+| Smell | What it kills | Example |
 |---|---|---|
-| A locally worse choice enables a strictly better whole | No adjacent swap improves the optimum; the choice must be explored | Coin Change `{1,3,4}` for `6` |
-| Choices interact non-locally (one pick changes others' value) | The greedy quantity isn't monotone, so "stays ahead" fails | 0/1 Knapsack |
-| You'd need to undo *several* past choices to stay feasible | One refund isn't enough; the regret isn't a single pop | Partition into equal subsets |
-| The objective is "count of ways" or "all configurations" | Greedy yields one path, not an aggregate | Most counting DP |
+| A locally worse choice is needed for the global best | no free swap exists | coins `{1,3,4}`, amount 6 |
+| One pick changes the value of other picks | no number stays ahead | 0/1 knapsack |
+| Restoring feasibility needs a rebuild, not one refund | regret is not one pop | partition equal subset sum |
+| The ask is a count of ways, or all solutions | greedy yields one path, not a total | most counting problems |
 
-**The litmus test (matroid intuition):** greedy is provably optimal when the problem has the *exchange property* — any partial optimal solution can absorb the greedy choice and stay optimal (formally, the feasible sets form a matroid; activity selection, MST/Kruskal, and the comparator problems above all qualify). When the exchange property fails, you need DP's "try all branches and memoize." Fractional knapsack is greedy (you can take a slice — exchange holds); 0/1 knapsack is DP (all-or-nothing breaks the swap). Stating *which* side of this line a problem is on, and why, is a staff-level signal.
+The knapsack pair is the cleanest marker. Fractional knapsack is greedy: sort by value per unit weight, and when the last item does not fit, take a slice of it. The swap always balances, because any lower-density slice in a best answer can trade for an equal-weight slice of something denser. Delete the word "slice" and you have 0/1 knapsack: items go in whole or not at all, an equal-weight trade may not exist, and the problem crosses to DP.
 
-> Cross-link: once you've decided it's DP, the partition / subset-sum / coin-DP machinery lives in `dynamic-programming-partition.md` and `dynamic-programming.md`.
+![Slicing keeps the swap balanced; all-or-nothing breaks it](assets/greedy-staff-interview-prep-go/greedy-10-fractional-01.svg)
 
-Problem this creates: you now have eight greedy machines and a boundary. The last beat compresses them into a recall index you can run in 30 seconds at the whiteboard.
+There is a name for the deep reason the swap ever works: a matroid. Loosely, if your problem has the property "whenever one valid selection is smaller than another, you can move some item from the larger into the smaller and stay valid," then the plain sort-and-take greedy is provably optimal, no case-by-case proof needed. Spanning trees have this property, which is why Kruskal's algorithm is greedy and correct. Add a second independent constraint and the property usually breaks, which is the same moment your swap stops balancing and you fall to DP. You will not derive matroid theory at a whiteboard, but naming it shows you know why the swap holds.
 
-## 10. The Recognition Playbook
+The practical habit: before you commit to a greedy in the room, spend thirty seconds attacking your own rule. Build a five-element input designed to make "best first" collide with a combination, the way `{1, 3, 4}` collides with 6. If the rule survives your best attack and you can state its swap, code it. If you find a counterexample, switch to DP.
 
-**New move:** collapse everything above into a signal → move → proof table, plus the sentence you say out loud to earn the "can derive it" signal. This is the high-recall payload — revisit *this* section before an interview.
+Once a problem lands on the DP side, the machinery lives in `dynamic-programming.md` and `dynamic-programming-partition.md`.
 
-| Signal in the prompt | Move (beat) | Proof you must state | Canonical problems |
-|---|---|---|---|
-| Pick best among fixed-value items | Sort + one pass (1) | Exchange on the sort key | #455 #1710 #860 |
-| Intervals/tasks must not clash | Sort by **end**, keep earliest finish (2) | Earliest finish leaves the most room | #435 #452 #253 |
-| Two attributes fight; order unclear | Design the comparator (3) | Adjacent swap can't improve the optimum | #179 #406 |
-| Min/max **extremes** bound the answer | Two pointers from the ends (4) | Moving the smaller side is free | #11 #881 |
-| Progress = one number (reach/fuel) | Carry a frontier, extend it (5) | Greedy stays ahead of any strategy | #55 #45 #134 #763 #122 |
-| Each item answers two directions | Two passes, merge with max (5) | Each pass is independently optimal | #135 |
-| Build lexicographically best sequence | Monotonic stack, pop the worse (6) | Earlier position dominates; pop is bounded | #402 #316 |
-| Take the best of a **growing** option set | Heap of live options (7) | Best-now weakly dominates future | #502 #767 #621 #1834 |
-| An early take may break a later constraint | Regret heap: take all, refund worst (8) | Refunding the worst restores feasibility, count stays max | #630 #871 |
-| A locally worse choice enables a better whole | **Stop — DP** (9) | No exchange property holds | #322 0/1-knapsack |
+## Decision summary
 
-The 30-second interview script:
+| The problem says | Reach for | The sentence you say |
+|---|---|---|
+| pick the best among fixed items | sort, then one pass | "any best answer that disagrees can swap toward my pick for free" |
+| intervals must not clash | sort by end time | "earliest finish leaves the most room; the swap keeps the later picks legal" |
+| two attributes pull opposite ways | design the comparator | "a neighbor pair in the other order never reads better" |
+| the extremes bound the answer | two fingers at the ends | "the shorter side caps the value, so only moving it can help" |
+| progress is one number (reach, fuel) | a running scalar | "after every step my number is at least any strategy's" |
+| the answer is one of a few shapes | list the candidates | "the winner has to be one of these, so I compute them all" |
+| minimize a max, or maximize a min | binary-search the answer | "feasibility flips once, and a greedy pass checks each guess" |
+| build the smallest sequence | stack, pop when beaten | "a smaller value earlier beats anything later" |
+| the best of a growing option set | sweep feeds a heap | "the best available take leaves a superset of options open" |
+| unit jobs with deadlines and profit | sort by value, latest free slot | "late placement keeps early slots open for tighter jobs" |
+| optimistic takes may overrun a budget | regret heap | "refund the worst take: it frees the most and costs one from the count" |
+| merge all pieces into one | fuse the two smallest | "an early merge is charged again at every level above it" |
+| a worse-now choice wins later | stop, use DP | "no free swap exists, so I have to explore branches" |
 
-1. **Name the choice.** "At each step I'll choose ___."
-2. **Name the order.** "I'll sort by ___ / carry the frontier ___ / heap on ___ — because that's what makes the choice local."
-3. **State the proof tool.** "Exchange argument: any optimum's first different choice can swap to mine without loss." *or* "Stays ahead: my frontier is never behind any other strategy's."
-4. **Probe the boundary.** "If a locally worse choice could enable a better whole, this is DP, not greedy — let me check a small adversarial case." (Try the `{1,3,4}` make-`6` style counterexample on *your own* approach before committing.)
+The thirty-second derivation, said out loud before any code:
 
-If you can run those four lines on a new problem, you are doing greedy at the level the title promises — deriving the algorithm and its correctness, not pattern-matching from memory.
+1. Name the choice. "At each step I take ___."
+2. Name the order. "Sorted by ___, or a heap on ___, because that makes the right choice the next one."
+3. Name the proof. The swap sentence, or the number that stays ahead.
+4. Attack it. Try a small adversarial input built to punish "best first." `{1, 3, 4}` against 6 is the template.
 
----
-
-## Appendix: Complexity At A Glance
-
-| Pattern | Time | Space | Dominated by |
-|---|---|---|---|
-| Sort + one pass (1–3) | `O(n log n)` | `O(1)`–`O(n)` | the sort |
-| Two pointers (4) | `O(n log n)` sort + `O(n)` scan | `O(1)` | the sort |
-| Frontier scalar (5) | `O(n)` | `O(1)` (or `O(n)` for two-pass arrays) | single scan |
-| Monotonic stack (6) | `O(n)` | `O(n)` | the stack |
-| Live heap (7) | `O(n log n)` | `O(n)` | heap ops |
-| Regret heap (8) | `O(n log n)` | `O(n)` | sort + heap |
-
-Everything greedy is bottlenecked by the ordering step — the sort or the heap. That is the tell that greedy is the *intended* solution: if a DP would be `O(n·amount)` or `O(n·W)` and the constraints make that too slow while `O(n log n)` fits, the setter is usually pointing you at a greedy exchange. Find the exchange argument, and the code is the easy part.
+Every pattern here is bottlenecked by its ordering step: `O(n log n)` for a sort or a heap, `O(n)` when the order comes for free (a running scalar, a stack). That doubles as a recognition hint. When the constraints allow `n log n` but would blow up an `n * amount` or `n * W` table, the setter is pointing at a greedy exchange. Find the swap and the code follows.

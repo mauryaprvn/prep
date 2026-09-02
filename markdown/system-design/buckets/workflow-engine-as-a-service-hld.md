@@ -125,6 +125,33 @@ Cluster provisioning is only one consumer. The same platform can run user onboar
 - Workflow history retention is configurable, for example 30 to 365 days, with archival to object storage.
 - Regional data plane first. Multi-region disaster recovery is supported, but not every workflow runs active-active by default.
 
+## Sizing
+
+The assumptions above become load numbers with three multiplications — and the surprise is that throughput is modest. The real product is durable state.
+
+```text
+Starts:      100 M instances/day ÷ 100 K ≈ 1 K starts/s avg, 10 K/s peak
+
+Transitions: each workflow ≈ tens of history events (task scheduled/started/
+             completed, timers, signals) ⇒ 100 K transitions/s peak
+             Every transition is a transactional write + history append
+             ⇒ far beyond one database (~1–10 K writes/s)
+             ⇒ sharding is mandatory on day one, not an optimization
+
+History:     100 M/day × ~50 events × ~2 KB ≈ 10 TB/day of event history
+             × 30–365 d retention ⇒ 0.3–3.6 PB live
+             ⇒ archival to object storage is a feature, not cleanup
+
+In-flight:   Little's law: L = λ × W
+             1 K starts/s × ~3 h avg lifetime ≈ 10 M open instances ✓
+             (matches the assumption) — and every open instance may own
+             durable timers ⇒ tens of millions of pending timers that must
+             fire on time across crashes and shard moves
+
+Matching:    workers long-poll; matcher throughput ≈ transitions (100 K/s)
+             ⇒ the task queue is sized like a message bus, not a side table
+```
+
 ## Control Plane vs Data Plane
 
 AWS uses this distinction broadly: control planes manage administrative CRUDL-style resources, while data planes provide the service's day-to-day primary function. For workflow engines, this distinction is especially useful because definition management and live execution have very different availability and latency needs.

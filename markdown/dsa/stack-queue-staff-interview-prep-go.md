@@ -2,7 +2,7 @@
 
 Audience: Senior and staff interviews
 Language: Go 1.22
-Goal: learn the two invariants first, then watch every named problem fall out as a one-dimension variation.
+Goal: learn what the pop and dequeue actually prove, then watch every named problem fall out as a small change.
 
 This note deliberately excludes:
 
@@ -10,44 +10,47 @@ This note deliberately excludes:
 - priority queue / heap (covered in `priority-queue.md`)
 - sliding window arithmetic (covered in `sliding-window.md`)
 
-What remains is the larger and often under-taught half: stack and queue as **state machines for suspended work and ordered work**. Every problem in this note is built by tweaking *one* of:
-
-```text
-what a frame holds   |  when a frame is created   |  when a frame is committed
-what FIFO order means|  what counts as a "step"   |  what the frontier represents
-```
-
-The flow is the same one used across the DSA folder:
-
-```text
-invariant -> variation -> why this variation creates the problem -> implementation
-```
-
----
+What remains is the larger, often under-taught half. A stack holds work that cannot finish yet. A queue holds work that has to finish in the order it arrived. Every section from here on tweaks one thing about that definition and a new problem family drops out.
 
 ## Part I: Stack
 
-### S0. Stack: Definition And Invariant
+### S0. A stack holds paused work; each entry is called a frame
 
-A stack is not "a list with `Push` and `Pop`". For interview reasoning, treat it as:
+Forget "list with Push and Pop". Think of a stack as a **stand of paused work**. You're scanning input, and every so often you start a new piece of work — but the event that closes that piece hasn't arrived yet (a matching `)`, a matching `]`, an `end` log entry). So the work sits on hold on the stack.
 
-> A stack is a **stand of suspended work**. Each entry is a piece of work that cannot be finished yet because its closing event has not arrived.
+One paused entry is called a **frame**. Same word as "stack frame" in a function call. What's *in* the frame is whatever you need to remember about that piece of work so you can resume it later.
 
-A `Push` says: "open a new piece of work, deeper than the last."
-A `Pop` says: "the closing event for the top frame just arrived; commit it and merge its result into the parent."
+![Stack: a stand of suspended work](assets/stack-queue-staff-interview-prep-go/stack-as-suspended-work.svg)
 
-That single sentence drives every stack problem in this note. The interesting variations come from changing **what a frame holds** and **what event closes it**.
+Concrete: scanning `(a+(b+c))` left to right, once the scanner is inside the inner `(`, two frames are alive.
 
-![Stack as suspended work](assets/stack-queue-staff-interview-prep-go/stack-as-suspended-work.svg)
+- outer frame: "I was building `(a+…` and I'm waiting for my `)`"
+- inner frame: "I'm building `(b+c…` right now"
 
-Three habits to lock in early:
+You're always inside the top frame; every frame below is on hold.
 
-- **Store indexes, not values**, when the input is an array. Indexes give you positions, distances, widths, and the ability to write back into a result array without searching.
-- **Decide the frame schema before you write a loop.** A frame can be a char, an int, a struct `{ count, partial, op }`, or a triple `{row, col, dir}`. The schema is the algorithm.
-- **A pop is a proof, not a deletion.** Name what the pop proves before you write it: "this `(` just closed", "this number just got its operator applied", "this asteroid was destroyed".
+What a frame *contains* depends on the problem. That's the entire variety in Part I:
+
+| Problem                    | Frame holds                    | What event closes it     |
+| -------------------------- | ------------------------------ | ------------------------ |
+| LC 20 bracket check        | the opener char, e.g. `'('`    | the matching `')'`       |
+| LC 856 paren score         | a running integer              | the matching `')'`       |
+| LC 394 decode string       | `(prev text, multiplier k)`    | the matching `']'`       |
+| LC 636 exclusive time      | `(function id, start time)`    | the matching `end` log   |
+
+Two moves and one habit:
+
+- **Push** opens a new frame at the top.
+- **Pop** fires when the top frame's closing event arrives. Whatever the frame was building is committed and folded into the frame below.
+- **The pop is a proof.** Before you write a loop, name what the next pop will prove: "this `(` just closed", "this number just got its operator applied", "this asteroid is dead".
+
+Every section below changes exactly one thing: what a frame holds, what event closes it, or how a closed frame folds into its parent.
+
+One habit to lock in early: when the input is an array, **store indexes, not values**. An index still lets you read the value, and it also gives you position, distance, width, and a way to write back into a result slot. A raw value can't do any of that.
+
+The canonical Go stack — no library, just a slice:
 
 ```go
-// The canonical Go stack. No package needed. Slice + append + reslice.
 st := []int{}            // stack of ints
 st = append(st, x)       // push
 top := st[len(st)-1]     // peek
@@ -55,43 +58,42 @@ st = st[:len(st)-1]      // pop
 empty := len(st) == 0
 ```
 
-For frames that are structs, define a small named type at the top of the function. It is far easier to read than `[]struct{...}` literals:
+For structured frames, declare a small named type at the top of the function. Reads far better than an inline `[]struct{...}`:
 
 ```go
 type frame struct {
-    prevString []byte
-    prevK      int
+    prev []byte
+    k    int
 }
 var st []frame
 ```
 
 ---
 
-### S1. Pairing — One Symbol Closes Another
+### S1. When each frame just remembers which opener it is
 
-**What we tweak:** the frame schema is the *opener*; the closing event is "I see your matching closer".
+The simplest use of the stack. Each frame holds just who it is — the opener character, or its index. A closer arrives, checks the top matches, and pops.
 
-This is the simplest possible stack problem family. The frame holds nothing except identity, and the pop happens the moment the matching closer arrives.
+![Pairing: a closer pops its matching opener](assets/stack-queue-staff-interview-prep-go/bracket-pairing.svg)
 
-![Bracket pairing pop](assets/stack-queue-staff-interview-prep-go/bracket-pairing.svg)
-
-**Problem set created**
+**Problems**
 
 - [LC 20](https://leetcode.com/problems/valid-parentheses/) Valid Parentheses
-- [LC 921](https://leetcode.com/problems/minimum-add-to-make-parentheses-valid/) Minimum Add to Make Parentheses Valid (counting variant)
-- [LC 1249](https://leetcode.com/problems/minimum-remove-to-make-valid-parentheses/) Minimum Remove to Make Valid Parentheses (index variant)
-- [LC 1614](https://leetcode.com/problems/maximum-nesting-depth-of-the-parentheses/) Maximum Nesting Depth of the Parentheses (depth-only variant)
+- [LC 921](https://leetcode.com/problems/minimum-add-to-make-parentheses-valid/) Minimum Add to Make Parentheses Valid
+- [LC 1249](https://leetcode.com/problems/minimum-remove-to-make-valid-parentheses/) Minimum Remove to Make Valid Parentheses
+- [LC 1614](https://leetcode.com/problems/maximum-nesting-depth-of-the-parentheses/) Maximum Nesting Depth
 
-The single decision in this family is *what the stack stores*. The choice falls out of what you must report:
+The one choice you make is what identity to store, and it falls out of what you have to report:
 
-| You must report             | Stack stores  | Why                                            |
-| --------------------------- | ------------- | ---------------------------------------------- |
-| valid / invalid             | open chars    | enough to verify last opener matches           |
-| count of insertions/deletes | open chars    | balance == `len(st)` after scan                |
-| which positions to drop     | **indexes**   | you must mutate the original string by index   |
-| max depth                   | nothing — int | depth = peak of a counter, no real stack used  |
+| You must report              | Stack stores  | Why                                            |
+| ---------------------------- | ------------- | ---------------------------------------------- |
+| valid / invalid              | open chars    | enough to check the last opener matches        |
+| count of insertions / deletes| open chars    | `len(st)` at the end is the imbalance          |
+| which positions to drop      | indexes       | you need to mutate the string by position      |
+| max depth                    | nothing       | it's a counter's peak; the stack is unused     |
 
-LC 20 is the textbook case:
+> **LC 20 — Valid Parentheses.** Given `s` containing only `()[]{}`, return `true` iff every opener has a matching closer and they nest correctly.
+> Sample: `"([{}])"` → `true`. `"(]"` → `false`.
 
 ```go
 func isValid(s string) bool {
@@ -112,14 +114,17 @@ func isValid(s string) bool {
 }
 ```
 
-LC 1249 mutates from the **same algorithm**, only by switching the frame from `byte` to `int`:
+> **LC 1249 — Minimum Remove to Make Valid Parentheses.** Given `s` with `(`, `)`, and lowercase letters, remove the fewest parentheses to make `s` valid.
+> Sample: `"lee(t(c)o)de)"` → `"lee(t(c)o)de"`. `"a)b(c)d"` → `"ab(c)d"`.
+
+Same loop, frame swapped from `byte` to `int`, because now you have to reach back and delete leftover positions:
 
 ```diff
 - var st []byte
 - st = append(st, c)
 - if len(st) == 0 || st[len(st)-1] != pair[c] { return false }
 - st = st[:len(st)-1]
-+ var st []int       // indexes of unmatched '('
++ var st []int
 + remove := make(map[int]bool)
 + for i := 0; i < len(s); i++ {
 +     switch s[i] {
@@ -127,109 +132,165 @@ LC 1249 mutates from the **same algorithm**, only by switching the frame from `b
 +         st = append(st, i)
 +     case ')':
 +         if len(st) == 0 {
-+             remove[i] = true       // unmatched ')'
++             remove[i] = true          // ')' with nothing to close
 +         } else {
 +             st = st[:len(st)-1]
 +         }
 +     }
 + }
-+ for _, i := range st { remove[i] = true } // unmatched '(' left over
++ for _, i := range st { remove[i] = true }  // unmatched '(' left over
 ```
 
-The recurring staff-level point: **identity vs position**. If you only need a yes/no, you store identity. If you need to mutate by position, you store an index. Almost every stack interview question hinges on this choice.
+Identity vs position. That is the only decision in this family, and it recurs everywhere.
 
 ---
 
-### S2. Pairing + Per-Frame State — The Frame Carries A Number
+### S2. When each frame carries a running number
 
-**What we tweak:** each frame now carries a *partial answer*; the pop merges the closed frame's answer into the parent frame.
+The push/pop shape is exactly S1's; the one change is that a frame now carries a value that folds into the frame below when it closes. To *see* why that works — and to see it for every problem in this family — stop scanning the string left to right and **redraw it as nested boxes.**
 
-S1 frames were inert. We extend them with one number — usually a count or a score — and define the merge rule.
+Every `(` opens a box. Only `(` opens a box, so a letter just drops into whatever box is currently open, and a `)` closes the top box. Boxes side by side are siblings; a box inside a box is nesting. That single redraw is the whole trick: in `(u(love)i)` you can now see `u`, the box `(love)`, and `i` sitting side by side in the outer box — `love` is not inside `u`.
 
-![Frame carries a partial result](assets/stack-queue-staff-interview-prep-go/frame-carries-partial.svg)
+![Reading a parenthesis string as nested boxes: every ( is a box, side-by-side boxes are siblings, a box inside a box is nesting; (()(())) is an outer box holding an empty box and a box wrapping an empty box, and (u(love)i) is an outer box holding u, the box (love), and i](assets/stack-queue-staff-interview-prep-go/parens-as-boxes.svg)
 
-**Problem set created**
+The boxes are only the skeleton, the same for every problem. Each problem just decorates them: it writes something inside a box, and does something to the box when it closes.
+
+- **Scoring (LC 856):** a box holds a **number**, and closing it **doubles** that number before folding it into the parent.
+- **Word reversal (LC 1190):** a box holds **letters**, and closing it **reverses** them before folding them into the parent.
+
+So the engine never changes — three moves, the same everywhere:
+
+```text
+(   push a fresh empty box onto the stack
+    fill the top box as you scan
+)   close: transform the top box, then fold it into the box below
+```
+
+**Sanity check — carry this to every problem in the family.** At each step the number of open boxes on the stack must equal the number of `)` still owed — which is nothing but S1's balance count, `(# '(' so far) − (# ')' so far)`. You can never have three open boxes with only two closes left to come. Because the input here is guaranteed balanced this holds for free, so use it in reverse, as a check on *your* code: if the open-box count ever drifts from the closes still owed, your push/pop is wrong — a `(` that forgot to push, or a `)` that folded the wrong number of times — not the string. Letters never move the count; only `(` opens a box.
+
+```text
+scanning (u(love)i)     open = boxes on the stack, owed = ) still to arrive
+
+   char    open    owed
+   (       1       1
+   u       1       1    ← a letter opens no box
+   (       2       2
+   love    2       2
+   )       1       1
+   i       1       1
+   )       0       0
+```
+
+The two columns match every row, all the way down to `0`. Before you trust any answer — a score, a reversed string, later a decoded `k[...]` — run this in your head: each `(` pushed exactly one box, each `)` folded exactly one back down. That equality is the fastest way to know your framing is right on a problem you have never seen.
+
+**Problems**
 
 - [LC 856](https://leetcode.com/problems/score-of-parentheses/) Score of Parentheses
 - [LC 1021](https://leetcode.com/problems/remove-outermost-parentheses/) Remove Outermost Parentheses
-- [LC 1190](https://leetcode.com/problems/reverse-substrings-between-each-pair-of-parentheses/) Reverse Substrings Between Each Pair of Parentheses (frame is a `[]byte` partial)
+- [LC 1190](https://leetcode.com/problems/reverse-substrings-between-each-pair-of-parentheses/) Reverse Substrings Between Each Pair of Parentheses
 
-For LC 856, the merge rule is:
+> **LC 856 — Score of Parentheses.** Given a balanced string of `(` and `)`, compute its score by the rules `"()" = 1`, `"AB" = A + B`, `"(A)" = 2·A`.
+> Sample: `"(())"` → `2`. `"()()"` → `2`. `"(()(()))"` → `6`.
+
+**First, read "score," not "square."** We are assigning a value to a balanced group of parentheses. There is no squaring operation.
+
+The scoring rules are those two box moves made concrete — add siblings, double on wrap:
+
+- An empty box `()` is the smallest unit, worth `1`.
+- Boxes side by side add: `()()` is `1 + 1 = 2`.
+- A box wrapped around something doubles it: `(())` is `2 × 1 = 2`.
 
 ```text
-"()"   -> 1
-"(A)"  -> 2 * A
-"AB"   -> A + B
+()        = 1
+()()      = 1 + 1 = 2                 side-by-side boxes add
+(())      = 2 × 1 = 2                 wrapping doubles
+(()())    = 2 × (1 + 1) = 4           add inside, then wrap
+(()(()))  = 2 × (1 + (2 × 1)) = 6     evaluate inside-out
 ```
 
-Translating this to a stack means: each frame is the running score *inside* the current `(`. A `(` opens a fresh `0`. A `)` closes by computing `max(2*top, 1)` and adding it to the new top.
+Each frame answers one question: **how much have the completed boxes inside this still-open `(` scored so far?**
+
+- On `(`, push `0`: the new box has nothing completed inside it yet.
+- On `)`, the top box is finished. Turn its inside score into the whole box's score — `0 → 1` for `()`, otherwise `x → 2x` — and add that into the box below, because the box that just closed is now one completed child of its parent.
+
+The distinction to hold onto: **a frame stores the score *inside* an open box, not the box's final score.** Closing is what converts inside-score into whole-box-score.
+
+Now watch the stack build character by character on `(()(()))` — the bottom row is the sentinel root outside all parentheses:
+
+![Stack trace on (()(())): each ( pushes a fresh 0; each ) turns the top box into its score, 1 for an empty pair or double otherwise, and folds it into the box below, ending at 6](assets/stack-queue-staff-interview-prep-go/stack-trace-856.svg)
+
+Amber is the box you're filling; every `(` pushes a fresh `0` on top of it. Green is a box that just received a child's score; every `)` turns the top value into `1` or `2x` and adds it down. The root ends holding `6`.
 
 ```go
 func scoreOfParentheses(s string) int {
-    st := []int{0} // outer "frame" = result so far
+    st := []int{0}                 // total score outside all pairs
     for i := 0; i < len(s); i++ {
         if s[i] == '(' {
-            st = append(st, 0)
+            st = append(st, 0)     // new pair: nothing completed inside it yet
             continue
         }
-        // s[i] == ')'
         inner := st[len(st)-1]
-        st = st[:len(st)-1]
-        contribution := 1
+        st = st[:len(st)-1]        // this pair is now closed
+        contribution := 1          // empty pair () → 1
         if inner > 0 {
-            contribution = 2 * inner
+            contribution = 2 * inner   // wrapped contents (A) → 2 × A
         }
-        st[len(st)-1] += contribution
+        st[len(st)-1] += contribution  // completed pair now belongs to its parent
     }
     return st[0]
 }
 ```
 
-The reusable move here is the **sentinel base frame**. We push a starting `0` so we never special-case "empty stack" inside the loop. This is one of the most common staff-level tricks: collapse the `if empty { ... }` branch by pushing a sentinel before the loop.
+The sentinel `0` at the bottom is the one trick to keep. Without it, closing the outermost box would find an empty stack and need an `if empty { ... }` branch. With it, every close has a parent to fold into.
 
-For LC 1190 the frame is a partial `[]byte` instead of a partial `int`, and the merge is "reverse the closed frame and append to the parent":
+> **LC 1190 — Reverse Substrings Between Each Pair of Parentheses.** Reverse the substring between each matched pair, then drop all parens.
+> Sample: `"(u(love)i)"` → `"iloveu"`. `"(ed(et(oc))el)"` → `"leetcode"`.
+
+Same machine, two knobs turned: a box now fills with **letters** instead of a number, and closing **reverses** the box instead of doubling it. Watch the identical stack on `(u(love)i)`:
+
+![Stack trace on (u(love)i): each ( pushes an empty buffer; letters append to the top buffer; each ) reverses the top buffer and appends it to the buffer below, ending at iloveu](assets/stack-queue-staff-interview-prep-go/stack-trace-1190.svg)
+
+`u` drops into the outer box; `(love)` fills its own box; closing it reverses `love → evol` and appends, so the outer box now reads `uevol`; then `i` appends and the final close reverses `uevoli → iloveu`. Same amber-fill, green-fold rhythm as LC 856 — only the cell contents and the close rule differ.
+
+The whole change from the score code is the frame type and the transform on close:
 
 ```diff
 - st := []int{0}
 - contribution := 1; if inner > 0 { contribution = 2*inner }
 - st[len(st)-1] += contribution
 + st := [][]byte{ {} }
-+ // on '(' : push fresh []byte{}
-+ // on ')' : reverse top, append into parent
-+ // on letter c : append c to top
++ // '(' : push a fresh []byte{}
++ // ')' : reverse the top []byte, then append into the parent
++ // letter c : append c to the top []byte
 ```
 
-Same skeleton. Only the frame *type* and the *merge function* changed. That is the staff-level recognition: this isn't three problems; it's one mechanism with three frames.
+Nothing else moves. That is the recall line for the family: **each `(` opens a box; on close, transform the box and fold it into its parent — decide what fills a box and what closing does, and the problem falls out.**
 
 ---
 
-### S3. Nested Contexts — Frame Carries Multiple Fields
+### S3. When each frame is a struct with several fields
 
-**What we tweak:** the frame becomes a *struct* of `{partial result, pending operator/multiplier, ...}`. Push happens on `(`-like tokens, pop on `)`-like tokens, and the merge is the most expressive part of the algorithm.
+Same engine again. The frame is now a small struct — it carries multiple things you'll need at pop time (a partial buffer, a multiplier, a pending sign).
 
-This is where stack problems jump in difficulty. The interview signal is whether you can name the frame schema before you write a single line.
+![Decode String: nested frames carry prev and k](assets/stack-queue-staff-interview-prep-go/nested-decode-frames.svg)
 
-![Nested decode frames](assets/stack-queue-staff-interview-prep-go/nested-decode-frames.svg)
-
-**Problem set created**
+**Problems**
 
 - [LC 394](https://leetcode.com/problems/decode-string/) Decode String
-- [LC 224](https://leetcode.com/problems/basic-calculator/) Basic Calculator (only `+`, `-`, parens)
+- [LC 224](https://leetcode.com/problems/basic-calculator/) Basic Calculator (`+`, `-`, parens)
 - [LC 227](https://leetcode.com/problems/basic-calculator-ii/) Basic Calculator II (`+ - * /`, no parens)
 - [LC 772](https://leetcode.com/problems/basic-calculator-iii/) Basic Calculator III (`+ - * /` and parens)
-- [LC 736](https://leetcode.com/problems/parse-lisp-expression/) Parse Lisp Expression (frame is a scope environment)
+- [LC 736](https://leetcode.com/problems/parse-lisp-expression/) Parse Lisp Expression
 
-For LC 394 the merge rule is "repeat the closed frame's text `k` times and append to the parent":
+> **LC 394 — Decode String.** `k[encoded]` means the substring `encoded` repeated `k` times. Decode the whole string.
+> Sample: `"3[a2[c]]"` → `"accaccacc"`. `"3[a]2[bc]"` → `"aaabcbc"`.
 
-```text
-input: 3[a2[c]]
-frames stack grows as we descend; each frame remembers what was already built and what k applies to the next inner block.
-```
+The merge rule is "repeat the closed frame's text `k` times and append into the parent". The frame stores what it needs so pop can run:
 
 ```go
 type frame struct {
-    prev []byte // text accumulated before the '['
-    k    int   // multiplier that will apply to whatever closes us
+    prev []byte // what the outer level had built up to the '['
+    k    int   // multiplier to apply to whatever closes us
 }
 
 func decodeString(s string) string {
@@ -248,8 +309,7 @@ func decodeString(s string) string {
         case c == ']':
             top := st[len(st)-1]
             st = st[:len(st)-1]
-            repeated := bytes.Repeat(cur, top.k)
-            cur = append(top.prev, repeated...)
+            cur = append(top.prev, bytes.Repeat(cur, top.k)...)
         default:
             cur = append(cur, c)
         }
@@ -258,24 +318,25 @@ func decodeString(s string) string {
 }
 ```
 
-Subtle choice worth saying out loud in an interview:
+Why `prev` and `k` are stored at push time and not pop time: at pop time, `cur` is the inner result you just finished and `k` belongs to the *outer* level. If you tried to grab them at pop time they'd already be gone.
 
-> "I store `prev` and `k` *at push time*, because at pop time `cur` is the inner result and `k` is the multiplier from the *outer* level. If I stored them at pop time I'd have already lost them."
-
-LC 224 / 227 / 772 use the **same skeleton** with a different frame type:
+The Basic Calculator family shares this skeleton with different fields:
 
 ```text
-LC 394 frame:  { prev []byte, k int }                  // textual repeat
-LC 224 frame:  { prevSum int, sign int }               // pending '+' or '-' on outer
-LC 772 frame:  { prevSum int, sign int }               // same; '*' '/' fold into running term
+LC 394 frame:  { prev []byte, k int }
+LC 224 frame:  { prevSum int, sign int }
+LC 772 frame:  { prevSum int, sign int }   // '*' '/' fold into the running term in O(1)
 ```
 
-A common, elegant Basic Calculator (handles `+ - * /` and nested parens):
+> **LC 224 / 227 / 772 — Basic Calculator I / II / III.** Evaluate an arithmetic expression string. I: `+ -` and parens. II: `+ - * /` (integer division), no parens. III: all four ops and parens.
+> Sample: `"1 + 1"` → `2`. `"(1+(4+5+2)-3)+(6+8)"` → `23`. `"3+2*2"` → `7`. `"2*(5+5*2)/3+(6/2+8)"` → `21`.
+
+A single Basic Calculator that handles `+ - * /` and nested parens:
 
 ```go
 func calculate(s string) int {
     var st []int
-    sign := byte('+') // sign that applies to the *next* number
+    sign := byte('+')       // the sign that applies to the next number
     num := 0
     apply := func(op byte, n int) {
         switch op {
@@ -286,11 +347,10 @@ func calculate(s string) int {
         case '*':
             st[len(st)-1] *= n
         case '/':
-            st[len(st)-1] /= n // truncate toward zero per spec
+            st[len(st)-1] /= n
         }
     }
-    // sentinel to handle the last number cleanly
-    s = s + "+"
+    s = s + "+"             // sentinel to flush the last number
     i := 0
     for i < len(s) {
         c := s[i]
@@ -299,12 +359,10 @@ func calculate(s string) int {
         case c >= '0' && c <= '9':
             num = num*10 + int(c-'0')
         case c == '(':
-            // recurse using a sub-call on the remaining string,
-            // OR push (sign, st-length) onto a frame stack and reset.
             j := matchingParen(s, i)
             num = calculate(s[i+1 : j])
             i = j
-        default: // operator or sentinel
+        default:
             apply(sign, num)
             sign = c
             num = 0
@@ -319,26 +377,27 @@ func calculate(s string) int {
 }
 ```
 
-The reason `+ - * /` work without precedence parsing is the **stack acts as a partial sum of additive terms**; multiplicative ops fold into the *current top* in O(1). That observation is the staff-level "aha" for this family.
+`+ -` push terms onto the stack; `* /` fold into the current top. So the stack ends up as a list of additive terms and the answer is just their sum. That's what makes precedence disappear without a parser.
 
 ---
 
-### S4. Carry-State Collisions — Pop While The New Element Survives
+### S4. When the arriving element can destroy tops before it lands
 
-**What we tweak:** the new element is not just a token to push; it is an active agent that may *destroy* one or more top frames before it lands (or is destroyed itself).
+So far, whatever arrived went straight onto the stack. Change that. The new element is an actor: it may pop one or more tops as it collides with them, and it may itself die in the process. There's a small collision loop *inside* the per-element step.
 
-This creates a small loop *inside* the per-element step. Watch out: this is not monotonic — the comparison is asymmetric and stateful, not "smaller-than-x".
+![Asteroid Collision: the current pops tops until it lands or dies](assets/stack-queue-staff-interview-prep-go/asteroid-collision.svg)
 
-![Asteroid collision wave](assets/stack-queue-staff-interview-prep-go/asteroid-collision.svg)
-
-**Problem set created**
+**Problems**
 
 - [LC 735](https://leetcode.com/problems/asteroid-collision/) Asteroid Collision
-- [LC 2390](https://leetcode.com/problems/removing-stars-from-a-string/) Removing Stars from a String (degenerate case: every star pops one)
-- [LC 1209](https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string-ii/) Remove All Adjacent Duplicates in String II (counter on the top frame)
-- [LC 1047](https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string/) Remove All Adjacent Duplicates In String (degenerate of LC 1209 with k=2)
+- [LC 2390](https://leetcode.com/problems/removing-stars-from-a-string/) Removing Stars from a String
+- [LC 1209](https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string-ii/) Remove All Adjacent Duplicates II
+- [LC 1047](https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string/) Remove All Adjacent Duplicates
 
-For LC 735, the rule is: a positive asteroid moves right, a negative one moves left. They only collide when a negative meets a positive *at the top of the stack*. The smaller one explodes; equal magnitudes explode both.
+> **LC 735 — Asteroid Collision.** Array of nonzero ints; positive moves right, negative moves left, magnitude is size. Equal-size collisions destroy both. Return survivors.
+> Sample: `[5, 10, -5]` → `[5, 10]`. `[8, -8]` → `[]`. `[10, 2, -5]` → `[10]`.
+
+A positive asteroid flies right, a negative one flies left. They only meet when a negative arrives and finds a positive on top of the stack. Smaller magnitude explodes; equal magnitudes explode both.
 
 ```go
 func asteroidCollision(a []int) []int {
@@ -349,12 +408,12 @@ func asteroidCollision(a []int) []int {
             top := st[len(st)-1]
             switch {
             case top < -x:
-                st = st[:len(st)-1] // top dies, x continues
+                st = st[:len(st)-1]   // top dies, x keeps going
             case top == -x:
-                st = st[:len(st)-1] // both die
+                st = st[:len(st)-1]   // both die
                 alive = false
             default:
-                alive = false       // x dies
+                alive = false         // x dies
             }
         }
         if alive {
@@ -365,9 +424,12 @@ func asteroidCollision(a []int) []int {
 }
 ```
 
-Subtle point: the **inner while** is what makes this not "amortized once per element". Each element may pop many frames, but every popped frame is paid for by its own push, so the whole pass is still O(n).
+The inner while looks like it could blow up the runtime, but each frame is pushed once and popped once across the whole scan. Total work stays O(n).
 
-LC 1209 is the same skeleton with a different "collision" rule: identical chars *accumulate a counter*, and when the counter hits `k` the top frame is removed:
+> **LC 1209 — Remove All Adjacent Duplicates II.** Repeatedly remove any `k` adjacent equal characters until no more can be removed.
+> Sample: `s = "deeedbbcccbdaa", k = 3` → `"aa"`. `s = "pbbcggttciiippooaais", k = 2` → `"ps"`.
+
+Same skeleton with a different collision rule: the "collision" is character equality, and the frame holds a counter that resets to 1 or grows and pops when it hits `k`:
 
 ```diff
 - if alive { st = append(st, x) }
@@ -381,25 +443,24 @@ LC 1209 is the same skeleton with a different "collision" rule: identical chars 
 + }
 ```
 
-The change is structural: the frame becomes `{ ch, count }` instead of `byte`, because we need O(1) access to the running count of identical chars at the top.
+Frame becomes `{ ch, count }` because you need O(1) access to the running count of identical chars on top.
 
 ---
 
-### S5. Path Normalization — A Pop Means "Step Back"
+### S5. When the "closer" is a token like `..` or backspace
 
-**What we tweak:** the closing event is a *symbolic* one (`..`, backspace, etc.) instead of a paired character.
+The pop trigger is no longer a paired character. A token like `..` or a `#` (backspace) *is* the closing event — it says "step back one".
 
-Same engine, but now the pop trigger is in-band. The interview check: did you remember the edge cases the spec demands (root, multiple slashes, single dot)?
+![Simplify Path: pop trigger is a symbolic step-back](assets/stack-queue-staff-interview-prep-go/simplify-path.svg)
 
-![Simplify path stack](assets/stack-queue-staff-interview-prep-go/simplify-path.svg)
-
-**Problem set created**
+**Problems**
 
 - [LC 71](https://leetcode.com/problems/simplify-path/) Simplify Path
-- [LC 844](https://leetcode.com/problems/backspace-string-compare/) Backspace String Compare (two-pointer is faster, but stack is the canonical first answer)
-- [LC 1003](https://leetcode.com/problems/check-if-word-is-valid-after-substitutions/) Check If Word Is Valid After Substitutions (`abc` is the closing event)
+- [LC 844](https://leetcode.com/problems/backspace-string-compare/) Backspace String Compare
+- [LC 1003](https://leetcode.com/problems/check-if-word-is-valid-after-substitutions/) Check If Word Is Valid After Substitutions
 
-LC 71:
+> **LC 71 — Simplify Path.** Given a Unix-style absolute path with `.`, `..`, and repeated `/`, return the canonical form.
+> Sample: `"/home/"` → `"/home"`. `"/a/./b/../../c/"` → `"/c"`.
 
 ```go
 func simplifyPath(p string) string {
@@ -420,34 +481,35 @@ func simplifyPath(p string) string {
 }
 ```
 
-The reusable framing is **the stack stores the result, not the input**. Many "string normalization" problems collapse to this when you realize the output is exactly what is left on the stack at the end. That insight applies to S6 too.
+The reusable move: **the stack stores the result, not the input**. Whatever is left on it at the end IS the answer. Many "string normalization" problems collapse into this once you notice.
 
 ---
 
-### S6. Auxiliary Stack — Carry O(1) Side Information
+### S6. A parallel stack for an O(1) running stat
 
-**What we tweak:** we keep the main stack, and add a **parallel stack** that mirrors a derived statistic at every depth. A pop pops both stacks in lock-step.
+The main stack is unchanged. Alongside it, keep a **parallel stack** whose top always answers a derived question in O(1) — the current minimum, the current frequency, an accumulated increment.
 
-This pattern is the answer to "design a stack with `getMin` in O(1)" and its cousins.
+![Min Stack: a parallel stack mirrors the running minimum](assets/stack-queue-staff-interview-prep-go/min-stack-mirror.svg)
 
-![Min stack mirror](assets/stack-queue-staff-interview-prep-go/min-stack-mirror.svg)
+**Problems**
 
-**Problem set created**
+- [LC 155](https://leetcode.com/problems/min-stack/) Min Stack (and [LC 716](https://leetcode.com/problems/max-stack/) Max Stack)
+- [LC 1381](https://leetcode.com/problems/design-a-stack-with-increment-operation/) Design a Stack With Increment Operation
+- [LC 895](https://leetcode.com/problems/maximum-frequency-stack/) Maximum Frequency Stack
 
-- [LC 155](https://leetcode.com/problems/min-stack/) Min Stack (and the "Max Stack" mirror, [LC 716](https://leetcode.com/problems/max-stack/))
-- [LC 1381](https://leetcode.com/problems/design-a-stack-with-increment-operation/) Design a Stack With Increment Operation (lazy increment trick)
-- [LC 895](https://leetcode.com/problems/maximum-frequency-stack/) Maximum Frequency Stack (parallel stack *per frequency*)
+> **LC 155 — Min Stack.** Support `push`, `pop`, `top`, and `getMin`, all in O(1).
+> Sample: push -2, 0, -3 → `getMin` = -3; pop; `top` = 0; `getMin` = -2.
 
-The Min Stack invariant:
+Invariant, in one sentence:
 
-> At every depth, `mins[d]` is the minimum of all elements at depths `<= d`.
+> `mins[d]` is the minimum of every element at depth `<= d`.
 
-That single sentence proves correctness of every operation. Push respects it (`mins.append(min(top, x))`); pop respects it (popping both keeps the invariant for lower depths intact).
+Push respects it (`mins.append(min(top, x))`), pop respects it (both stacks pop together, so lower depths are untouched).
 
 ```go
 type MinStack struct {
     data []int
-    mins []int // mins[i] = min of data[0..i]
+    mins []int
 }
 
 func (s *MinStack) Push(x int) {
@@ -458,23 +520,24 @@ func (s *MinStack) Push(x int) {
         s.mins = append(s.mins, s.mins[len(s.mins)-1])
     }
 }
-func (s *MinStack) Pop()     { s.data = s.data[:len(s.data)-1]; s.mins = s.mins[:len(s.mins)-1] }
-func (s *MinStack) Top() int { return s.data[len(s.data)-1] }
+func (s *MinStack) Pop()        { s.data = s.data[:len(s.data)-1]; s.mins = s.mins[:len(s.mins)-1] }
+func (s *MinStack) Top() int    { return s.data[len(s.data)-1] }
 func (s *MinStack) GetMin() int { return s.mins[len(s.mins)-1] }
 ```
 
-Variant that uses O(1) extra **only at duplicate-min depths** (the "lazy" min stack):
+> **LC 895 — Maximum Frequency Stack.** Support `push(x)` and `pop()`, where `pop` returns the most frequent element (ties: the one most recently pushed).
+> Sample: push 5, 7, 5, 7, 4, 5 → pop = 5, pop = 7, pop = 5, pop = 4.
 
-```go
-// mins only stores values when a new minimum appears; pops only remove if data popped == mins top.
-```
+Same idea generalized: instead of one auxiliary stack you keep a *family of stacks indexed by frequency*. Push increments the element's frequency `f` and appends it to `groups[f]`. Pop always reads the top of `groups[maxFreq]` and decrements.
 
-LC 895 (Max Frequency Stack) is the same idea generalized: instead of one auxiliary stack you maintain a *family of stacks indexed by frequency*. Pushing increments the element's frequency `f` and appends it to `groups[f]`. Popping always reads the top of `groups[maxFreq]`, then decrements.
+![Maximum Frequency Stack as one stack per frequency: pushing 5,7,5,7,4,5 puts each value's k-th copy into groups[k], so 5 climbs freq 1 to 2 to 3; pop peels the top of the highest non-empty group, returning 5,7,5,4 as maxFreq steps 3,2,2,1](assets/stack-queue-staff-interview-prep-go/freq-stack-groups.svg)
+
+On `push 5, 7, 5, 7, 4, 5`, each value's k-th copy lands in `groups[k]`, so `5` climbs `freq 1 → 2 → 3`. Then `pop` peels the top of the highest non-empty group — `5` (group 3), `7`, `5` (group 2), `4` (group 1) — and `maxFreq` steps down as each group empties.
 
 ```go
 type FreqStack struct {
-    freq    map[int]int   // value -> current frequency
-    groups  map[int][]int // frequency -> stack of values that have reached this freq
+    freq    map[int]int
+    groups  map[int][]int
     maxFreq int
 }
 
@@ -494,23 +557,26 @@ func (f *FreqStack) Pop() int {
 }
 ```
 
-Why does this work? Because each occurrence of an element is pushed onto a *different* group `g = freq[x]` in increasing order. Pops on `groups[maxFreq]` always see the most recent occurrence of the most-frequent element — which is precisely the spec.
+Each occurrence of `x` sits in a *different* group `g = freq[x]`, in the order it arrived. Reading from `groups[maxFreq]` therefore gives the most recent occurrence of the most-frequent element — exactly the spec.
 
 ---
 
-### S7. Two-Stack Composition — Stack As A Mini-Database
+### S7. Two stacks used together
 
-**What we tweak:** we use *two* stacks to simulate something a single stack cannot do alone (FIFO order, two-direction history).
+One stack is LIFO. Chain two, and you can simulate FIFO, or a back/forward history — anything with two directions.
 
-![Queue from two stacks](assets/stack-queue-staff-interview-prep-go/queue-from-two-stacks.svg)
+![Queue from two stacks: pour in→out flips the order](assets/stack-queue-staff-interview-prep-go/queue-from-two-stacks.svg)
 
-**Problem set created**
+**Problems**
 
 - [LC 232](https://leetcode.com/problems/implement-queue-using-stacks/) Implement Queue using Stacks
-- [LC 1472](https://leetcode.com/problems/design-browser-history/) Design Browser History (two stacks: back history and forward history)
-- [LC 173](https://leetcode.com/problems/binary-search-tree-iterator/) BST Iterator (one stack — covered in S8 — but the "amortized O(1)" pitch is the same idea)
+- [LC 1472](https://leetcode.com/problems/design-browser-history/) Design Browser History
+- [LC 173](https://leetcode.com/problems/binary-search-tree-iterator/) BST Iterator (single stack, covered in S8 — same amortized argument)
 
-LC 232: `in` accepts pushes; `out` serves pops. When `out` is empty, **drain** `in` into `out` once. Because each element moves at most twice (in→out), every operation is amortized O(1).
+> **LC 232 — Implement Queue using Stacks.** Support `push(x)`, `pop`, `peek`, `empty` on a FIFO queue using only two stacks.
+> Sample: push 1; push 2; peek = 1; pop = 1; empty = false.
+
+`in` receives pushes; `out` serves pops. Whenever `out` runs dry, **pour** all of `in` into `out` — reversing order once. Every element moves at most twice, so each operation is amortized O(1).
 
 ```go
 type MyQueue struct {
@@ -537,11 +603,10 @@ func (q *MyQueue) Peek() int {
 func (q *MyQueue) Empty() bool { return len(q.in) == 0 && len(q.out) == 0 }
 ```
 
-The interview reasoning to deliver out loud:
+> **LC 1472 — Design Browser History.** Support `visit(url)` (drops forward history), `back(steps)`, `forward(steps)`.
+> Sample: start `"leetcode.com"`; visit `google`, `facebook`, `youtube`; `back(1)` = `facebook`; `back(1)` = `google`; `forward(1)` = `facebook`; visit `linkedin`; `forward(2)` = `linkedin`.
 
-> "Pop is worst-case O(n) when `out` is empty, but amortized O(1) because each element pays for one move from `in` to `out` exactly once. The two-stack trick is the canonical example of amortized analysis."
-
-LC 1472 reuses the same idea: `back` holds the history behind the current page, `fwd` holds the forward history. `Visit(url)` clears `fwd` (you broke the timeline). Going back/forward shuffles between the two stacks.
+Same shape: `back` holds pages behind the current one, `fwd` holds pages ahead. `Visit(url)` clears `fwd` (you broke the timeline). Every move pushes the current page onto the *other* stack — that symmetry is what keeps both directions correct.
 
 ```go
 type BrowserHistory struct {
@@ -573,27 +638,26 @@ func (b *BrowserHistory) Forward(steps int) string {
 }
 ```
 
-Notice the symmetry: every move pushes the current page onto the *other* stack. That is the invariant that makes both directions correct.
-
 ---
 
-### S8. Stack As Explicit Recursion — Iterative Tree And List Walks
+### S8. The stack IS the call stack (iterative tree/list walks)
 
-**What we tweak:** we simulate the *call stack* of a recursive walk so we can emit values one at a time and pause cleanly between calls.
+Every recursive walk over a tree or nested structure has a call stack. Make that stack explicit and you get an iterator: emit one value, pause, resume on the next call.
 
-This family is the bridge from "stack as data structure" to "stack as control flow". Every iterative DFS, every iterator over a tree, every "next-in-order" API is this pattern.
+![Iterative inorder: the stack holds the left spine of unfinished ancestors](assets/stack-queue-staff-interview-prep-go/iterative-inorder.svg)
 
-![Iterative inorder pause-resume](assets/stack-queue-staff-interview-prep-go/iterative-inorder.svg)
+**Problems**
 
-**Problem set created**
-
-- [LC 94](https://leetcode.com/problems/binary-tree-inorder-traversal/) Binary Tree Inorder Traversal (iterative)
-- [LC 144](https://leetcode.com/problems/binary-tree-preorder-traversal/) / [145](https://leetcode.com/problems/binary-tree-postorder-traversal/) Preorder / Postorder Iterative
-- [LC 173](https://leetcode.com/problems/binary-search-tree-iterator/) Binary Search Tree Iterator (the streaming version of inorder)
+- [LC 94](https://leetcode.com/problems/binary-tree-inorder-traversal/) Binary Tree Inorder (iterative)
+- [LC 144](https://leetcode.com/problems/binary-tree-preorder-traversal/) / [LC 145](https://leetcode.com/problems/binary-tree-postorder-traversal/) Pre / Post-order iterative
+- [LC 173](https://leetcode.com/problems/binary-search-tree-iterator/) BST Iterator (streaming inorder)
 - [LC 341](https://leetcode.com/problems/flatten-nested-list-iterator/) Flatten Nested List Iterator
-- [LC 590](https://leetcode.com/problems/n-ary-tree-postorder-traversal/) / [589](https://leetcode.com/problems/n-ary-tree-preorder-traversal/) N-ary Tree Iterative Traversals
+- [LC 590](https://leetcode.com/problems/n-ary-tree-postorder-traversal/) / [LC 589](https://leetcode.com/problems/n-ary-tree-preorder-traversal/) N-ary iterative walks
 
-For LC 173, the "frame" is a *partially explored ancestor*. A frame on the stack means: "I have already emitted everything in your left subtree, but not you yet."
+> **LC 173 — BST Iterator.** Iterator over inorder traversal of a BST. `next()` returns the next value; `hasNext()` says whether more remain. Both amortized O(1), memory O(h).
+> Sample: tree `[7, 3, 15, null, null, 9, 20]` → `next=3, next=7, hasNext=true, next=9, next=15, next=20, hasNext=false`.
+
+A frame on the stack means "I've already emitted everything in your left subtree, but not you yet." Popping the top emits its value; then descend into the popped node's right subtree and push its left spine.
 
 ```go
 type BSTIterator struct{ st []*TreeNode }
@@ -618,13 +682,16 @@ func (it *BSTIterator) Next() int {
 func (it *BSTIterator) HasNext() bool { return len(it.st) > 0 }
 ```
 
-Why is this O(1) amortized despite the inner loop? Because every node is pushed exactly once and popped exactly once across the lifetime of the iterator. The stack height is `O(h)`, which is why this is the canonical answer when the interviewer constrains memory to `O(h)` instead of `O(n)`.
+Every node is pushed once and popped once over the iterator's lifetime, so `Next` is amortized O(1). Stack height is O(h), which is why this is the answer when memory has to be O(h) and not O(n).
 
-LC 341 generalizes the frame from "tree node" to "iterator over a list of nested elements". The pop happens when the top iterator is exhausted; the push happens when the top iterator yields a nested list.
+> **LC 341 — Flatten Nested List Iterator.** Iterator over a possibly-nested list of integers.
+> Sample: `[[1,1], 2, [1,1]]` yields `1, 1, 2, 1, 1`. `[1, [4, [6]]]` yields `1, 4, 6`.
+
+The frame generalizes from "tree node" to "iterator over a list". The pop happens when the top iterator runs out; the push happens when it yields a nested list.
 
 ```go
 type NestedIterator struct {
-    st [][]*NestedInteger // each entry is the *remaining tail* at that depth
+    st [][]*NestedInteger
 }
 
 func ConstructorN(list []*NestedInteger) *NestedIterator {
@@ -641,14 +708,13 @@ func (it *NestedIterator) HasNext() bool {
         if head.IsInteger() {
             return true
         }
-        // descend into nested list; advance the parent's tail before pushing
-        it.st[len(it.st)-1] = top[1:]
-        it.st = append(it.st, head.GetList())
+        it.st[len(it.st)-1] = top[1:]        // advance parent's tail
+        it.st = append(it.st, head.GetList()) // then descend
     }
     return false
 }
 func (it *NestedIterator) Next() int {
-    it.HasNext() // ensure top is an integer
+    it.HasNext()
     top := it.st[len(it.st)-1]
     head := top[0]
     it.st[len(it.st)-1] = top[1:]
@@ -656,25 +722,26 @@ func (it *NestedIterator) Next() int {
 }
 ```
 
-The staff-level point worth saying: **the stack here is a stand-in for a generator**. In languages with native coroutines you would `yield`; in Go you maintain the yield-state by hand on a stack. Once you see this, every "design an iterator" question collapses to the same shape.
+The stack here is a generator, hand-rolled. In a language with coroutines you'd `yield`; in Go you maintain the yield state on this stack.
 
 ---
 
-### S9. Stack For Rollback Search — Frame Per Open Event
+### S9. When frames record time on a log of start/end events
 
-**What we tweak:** the input is a *log of open/close events*; each open creates a frame that accumulates work, and each close commits that frame's contribution to a global tally.
+Same engine as S3, but the input is a log of `start` / `end` events instead of characters. A `start` opens a frame; an `end` closes the top frame and commits its running time.
 
-This is the same engine as S3, but applied to *time-stamped events* instead of characters. The Educative Grokking Patterns book groups these under "stack for state machine"; LeetCode tags them `stack` + `simulation`.
+![Exclusive Time: each open event pushes; each end event commits](assets/stack-queue-staff-interview-prep-go/exclusive-time-frames.svg)
 
-![Exclusive time of functions frames](assets/stack-queue-staff-interview-prep-go/exclusive-time-frames.svg)
-
-**Problem set created**
+**Problems**
 
 - LC 636 Exclusive Time of Functions
 - LC 591 Tag Validator (frames are open HTML-like tags)
-- LC 1106 Parsing A Boolean Expression (frames carry an operator and a list of children)
+- LC 1106 Parsing A Boolean Expression (frame carries an operator + list of children)
 
-LC 636: each frame is `{ funcID, startTime }`. When a `start` event arrives, the *currently running* function's running tally must be paused: we add `t - lastEventT` to the top frame and push the new frame. When an `end` event arrives, we add `t - top.start + 1` to the top frame's id and pop.
+> **LC 636 — Exclusive Time of Functions.** `n` functions run on one CPU. Logs are `"id:start:t"` or `"id:end:t"`. Return the exclusive time each function spent running (paused while nested calls run).
+> Sample: `n=2`, logs = `["0:start:0", "1:start:2", "1:end:5", "0:end:6"]` → `[3, 4]`.
+
+Each frame is `{ funcID, startTime }`. On a `start` at time `t`, credit the currently running function with `t - prev` and push a fresh frame. On an `end`, credit the top frame with `t - prev + 1` and pop.
 
 ```go
 type frame struct{ id, start int }
@@ -693,7 +760,7 @@ func exclusiveTime(n int, logs []string) []int {
             }
             st = append(st, frame{id, t})
             prev = t
-        } else { // end
+        } else {
             top := st[len(st)-1]
             st = st[:len(st)-1]
             res[top.id] += t - prev + 1
@@ -704,61 +771,62 @@ func exclusiveTime(n int, logs []string) []int {
 }
 ```
 
-The subtle bookkeeping is `prev`. It is *not* the start time of the top frame; it is the timestamp where the top frame *resumed* running. That difference is the kind of off-by-one staff candidates are expected to catch unprompted.
+`prev` is not the top frame's start time. It's the timestamp when the top frame most recently started running (which resets every time another function pauses it). Missing that off-by-one is where this problem eats candidates.
 
 ---
 
 ## Part II: Queue
 
-The queue half of this note begins where the stack half ended: with the same idea of "frames", but with a *different rule for when a frame is committed*. A queue commits frames in the **order they were created**, not the reverse.
+The queue half tweaks one word from the stack definition: the pop rule fires in **arrival order**, not reverse.
 
-### Q0. Queue: Definition And Invariant
+### Q0. A queue is a promise to serve work in the order it arrived
 
-> A queue is a **commitment to honor work in arrival order**. Every `Enqueue` schedules a future commitment. Every `Dequeue` proves: "the oldest outstanding commitment has now been honored, and nothing newer has jumped ahead."
+Every enqueue schedules a future commitment. Every dequeue proves the oldest outstanding one has been honored, and nothing newer jumped ahead.
 
-The whole BFS family is a corollary of that one sentence: BFS visits nodes in non-decreasing order of distance from the source *because* a queue refuses to let a deeper node finish before a shallower one.
+![Queue: a commitment to honor work in arrival order](assets/stack-queue-staff-interview-prep-go/queue-as-commitments.svg)
 
-![Queue as time-ordered commitments](assets/stack-queue-staff-interview-prep-go/queue-as-commitments.svg)
+BFS is the direct payoff: a node at distance `d` cannot leave the queue before every node at distance `< d`. That is the whole reason BFS finds shortest paths in unweighted graphs.
 
-In Go, the canonical queue is a slice used as a head-pointered ring or the `container/list` doubly-linked list. For interviews, **a slice with an integer head index** is the right call when the workload is known and bounded; for streaming workloads use a circular buffer or the deque tricks in Q12 / Q17.
+The three knobs are the same as before, retuned: what "arrival" means, when the front is allowed to leave, and what a node stands for.
+
+Go's canonical queue is a slice with drop-and-reslice:
 
 ```go
-// Slice as queue, drop-and-reslice style. Cheap in Go because of slice headers.
 q := []int{}
-q = append(q, x)         // enqueue
-front := q[0]            // peek
-q = q[1:]                // dequeue (does NOT free the backing array)
+q = append(q, x)      // enqueue
+front := q[0]         // peek
+q = q[1:]             // dequeue (doesn't free the backing array)
 empty := len(q) == 0
 ```
 
-The reslice form is fine for problems where total enqueues are bounded by `n`. For long-running queues (Q11, Q13) prefer a real ring buffer because reslicing leaks memory.
+Reslicing is fine when total enqueues are bounded by `n`. For long-lived structures (Q1, Q2) prefer a ring buffer; the backing array otherwise leaks.
 
 ---
 
-### Q1. Ring Buffer — A Fixed-Capacity Queue
+### Q1. Fixed capacity: ring buffer
 
-**What we tweak:** the queue has a *fixed capacity* and reuses the underlying array.
+Give the queue a hard cap and reuse the backing array in a circle. Track `head`, `tail`, `size` and everything else follows.
 
-This is the foundational design problem; once you've internalized the head/tail/size invariants, every fancier circular structure is a small variation.
+![Ring buffer: head, tail, size in a fixed-capacity circle](assets/stack-queue-staff-interview-prep-go/ring-buffer.svg)
 
-![Ring buffer head and tail](assets/stack-queue-staff-interview-prep-go/ring-buffer.svg)
-
-**Problem set created**
+**Problems**
 
 - LC 622 Design Circular Queue
 - LC 641 Design Circular Deque
-- LC 346 Moving Average from Data Stream (degenerate ring; only `size` and `sum` matter)
+- LC 346 Moving Average from Data Stream
 
-The ring invariant:
+> **LC 622 — Design Circular Queue.** Fixed capacity `k`. Support `EnQueue`, `DeQueue`, `Front`, `Rear`, `IsEmpty`, `IsFull`.
+> Sample: cap 3; EnQueue 1 → true; EnQueue 2 → true; EnQueue 3 → true; EnQueue 4 → false; Rear = 3; IsFull = true; DeQueue → true; EnQueue 4 → true; Rear = 4.
+
+Invariant:
 
 ```text
 head : index of the oldest element
 tail : index where the next enqueue will write
 size : number of valid elements
-buf  : backing array of length cap
 
-After enqueue: buf[tail] = x; tail = (tail+1) % cap; size++
-After dequeue: head = (head+1) % cap; size--
+EnQueue x: buf[tail]=x; tail=(tail+1)%cap; size++
+DeQueue:   head=(head+1)%cap; size--
 ```
 
 ```go
@@ -794,16 +862,19 @@ func (q *MyCircularQueue) IsEmpty() bool { return q.size == 0 }
 func (q *MyCircularQueue) IsFull() bool  { return q.size == q.cap }
 ```
 
-Two design choices that interviewers love to probe:
+Two things reviewers dig into:
 
-- **Why store `size` instead of deriving it from `head` and `tail`?** Because `head == tail` is ambiguous between empty and full unless you either store `size` *or* sacrifice one slot of capacity. Storing `size` is clearer and uses all `cap` slots.
-- **Why is `Rear()` `(tail-1+cap)%cap`?** Because `tail` is the *write* slot, not the last written one. The `+cap` prevents Go's `%` from returning a negative value when `tail == 0`. (Go's `%` follows the sign of the dividend.)
+- **Why store `size`?** `head == tail` means empty *or* full otherwise. Storing `size` disambiguates and gives you the full capacity.
+- **Why `(tail-1+cap)%cap` for `Rear`?** `tail` is the write slot, not the last written index. The `+cap` keeps `%` non-negative in Go (Go's `%` takes the sign of the dividend).
 
-LC 346 is the same engine, with the queue's *job* simplified:
+> **LC 346 — Moving Average from Data Stream.** Fixed window size `k`. `next(val)` returns the average of the last `k` values seen (or fewer at the start).
+> Sample: `k=3`; `next(1)=1`; `next(10)=5.5`; `next(3)=14/3`; `next(5)=6`.
+
+Same ring with the job downgraded — just carry a running sum, subtract the evicted element:
 
 ```diff
-- maintain head/tail/size and respond to Front/Rear queries
-+ maintain a window sum; on overflow, subtract the evicted element from sum
+- respond to Front / Rear
++ maintain sum; on overflow, sum -= buf[head] before overwriting
 ```
 
 ```go
@@ -827,26 +898,23 @@ func (m *MovingAverage) Next(v int) float64 {
 }
 ```
 
-The **same** ring invariant is doing all the work; the only new thing is `sum`.
-
 ---
 
-### Q2. Time-Window Queue — Evict By Wall Clock, Not By Count
+### Q2. When the front leaves because it went stale in time
 
-**What we tweak:** the eviction rule is no longer "queue is full" or "window is `k` items wide"; it is "the front is older than `now - W`".
+Same queue, one change: the eviction rule is no longer "size hit cap" — it's "the front's timestamp fell out of the window `[now − W, now]`".
 
-The queue still preserves arrival order, which is what makes the front always be the *oldest* candidate to evict.
+![Time window: drop the front while its timestamp is older than now − W](assets/stack-queue-staff-interview-prep-go/time-window-eviction.svg)
 
-![Time-window eviction at front](assets/stack-queue-staff-interview-prep-go/time-window-eviction.svg)
-
-**Problem set created**
+**Problems**
 
 - LC 933 Number of Recent Calls
-- LC 359 Logger Rate Limiter (queue + map; queue gives O(1) amortized cleanup)
+- LC 359 Logger Rate Limiter
 - LC 362 Design Hit Counter
-- LC 1610 Maximum Number of Visible Points (sort by angle then sliding window — same shape)
+- LC 1610 Maximum Number of Visible Points
 
-LC 933:
+> **LC 933 — Number of Recent Calls.** `ping(t)` records a ping at time `t` (times are non-decreasing) and returns the number of pings in the range `[t-3000, t]`.
+> Sample: `ping(1)=1`; `ping(100)=2`; `ping(3001)=3`; `ping(3002)=3`.
 
 ```go
 type RecentCounter struct{ q []int }
@@ -861,48 +929,44 @@ func (r *RecentCounter) Ping(t int) int {
 }
 ```
 
-The reason this is amortized O(1) per `Ping`: every timestamp is enqueued once and dequeued once across the lifetime of the structure. So the inner `for` loop's total work is bounded by total `Ping` calls. This is the same amortized argument as the two-stack queue (S7).
+Amortized O(1) per Ping, same argument as the two-stack queue in S7 — each timestamp is enqueued once and dequeued once over the structure's whole life.
 
-LC 362 introduces a new wrinkle: the spec asks for "hits in the last 5 minutes" with high call volume. Two reasonable designs:
+> **LC 362 — Design Hit Counter.** `hit(t)` records a hit at second `t`; `getHits(t)` returns the number of hits in the last 5 minutes (past 300 seconds).
+> Sample: `hit(1)`, `hit(2)`, `hit(3)`; `getHits(4)=3`; `hit(300)`; `getHits(300)=4`; `getHits(301)=3`.
 
-1. **Queue of timestamps** — same as LC 933 but with a 300-second window. Linear in number of hits.
-2. **Bucketed circular array of size 300** — each second is one bucket; on `hit(t)`, if `bucket[t%300].time != t`, reset it to `(t, 0)`. On `getHits(t)`, sum buckets whose `time >= t-299`.
-
-The bucketed answer is the staff-level upgrade because it bounds memory regardless of QPS. Interviewers often ask "what if there are 10^6 hits per second" specifically to elicit option 2.
+One wrinkle: the spec allows heavy call volume. The queue solution above is O(hits) per call. A **bucketed circular array of 300 seconds** trades exactness for a memory bound: `bucket[t%300]` is `(time, count)`; on `hit(t)`, if `bucket[t%300].time != t`, reset it; on `getHits(t)`, sum buckets whose `time >= t-299`. Constant memory regardless of QPS.
 
 ---
 
-### Q3. BFS Frontier — Queue Gives Layered Distance For Free
+### Q3. Queue as a BFS frontier (shortest paths in unweighted graphs)
 
-**What we tweak:** the queue holds *graph nodes to visit*, and the front-to-back order *is* the BFS distance order.
+Same enqueue/dequeue. The elements are now graph nodes, and the front-to-back order *is* the distance order from the source.
 
-This is the structural reason BFS finds shortest paths in unweighted graphs: a node is dequeued only after every node strictly closer to the source has been dequeued.
+![BFS frontier: a queue dequeues whole layers in distance order](assets/stack-queue-staff-interview-prep-go/bfs-frontier.svg)
 
-![BFS frontier wave](assets/stack-queue-staff-interview-prep-go/bfs-frontier.svg)
+**Problems**
 
-**Problem set created**
-
-- LC 102 Binary Tree Level Order Traversal
+- LC 102 Binary Tree Level Order
 - LC 199 Binary Tree Right Side View
 - LC 1091 Shortest Path in Binary Matrix
-- LC 752 Open the Lock (covered more thoroughly in Q5)
+- LC 752 Open the Lock (covered thoroughly in Q5)
 
-Two layout patterns, both worth knowing:
+Two coding shapes, use whichever the question needs:
 
-**Pattern A — process one level per outer iteration** (good when you need the level number or the layer's width):
+**A — level per outer iteration** (when you need the level number or the layer's width):
 
 ```go
 for len(q) > 0 {
     width := len(q)
     for i := 0; i < width; i++ {
         n := q[0]; q = q[1:]
-        // ... process n, enqueue children
+        // process n, enqueue children
     }
     level++
 }
 ```
 
-**Pattern B — store distance in the frame** (good when nodes can be enqueued at different levels):
+**B — distance carried in the frame** (when nodes enter the queue at different levels):
 
 ```go
 type frame struct{ node *TreeNode; d int }
@@ -913,9 +977,10 @@ for len(q) > 0 {
 }
 ```
 
-Pattern A produces tight code for "level k" problems; Pattern B is more flexible for grids and state graphs. Use the one that matches the question being asked.
+> **LC 1091 — Shortest Path in Binary Matrix.** In an `n×n` grid of 0/1, find the shortest 8-directional path from `(0,0)` to `(n-1,n-1)` through 0s; return its length, or `-1`.
+> Sample: `[[0,1],[1,0]]` → `2`. `[[0,0,0],[1,1,0],[1,1,0]]` → `4`.
 
-LC 1091 (Shortest Path in Binary Matrix) is the canonical grid BFS:
+Grid BFS:
 
 ```go
 func shortestPathBinaryMatrix(g [][]int) int {
@@ -923,7 +988,7 @@ func shortestPathBinaryMatrix(g [][]int) int {
     if g[0][0] == 1 || g[n-1][n-1] == 1 { return -1 }
     type cell struct{ r, c, d int }
     q := []cell{{0, 0, 1}}
-    g[0][0] = 1 // mark visited in-place
+    g[0][0] = 1
     dirs := [8][2]int{{-1,-1},{-1,0},{-1,1},{0,-1},{0,1},{1,-1},{1,0},{1,1}}
     for len(q) > 0 {
         f := q[0]; q = q[1:]
@@ -940,29 +1005,28 @@ func shortestPathBinaryMatrix(g [][]int) int {
 }
 ```
 
-Two staff-level points to surface during the explanation:
+Two easy-to-miss pieces:
 
-- **Mark visited at enqueue time, not at dequeue time.** Otherwise the same cell can be enqueued through multiple neighbors before any of them is processed, blowing up the queue and breaking the distance invariant.
-- **Mutating the input grid is acceptable** when the spec doesn't forbid it; it saves an `O(n^2)` `visited` allocation. Mention this aloud — it shows awareness of allocation cost in interview-quality Go.
+- **Mark visited at enqueue time.** If you wait until dequeue, the same cell can enter the queue through several neighbors first, blowing up the queue and breaking the distance layering.
+- Mutating the input grid saves an O(n²) `visited` allocation. Fine when the spec doesn't forbid it.
 
 ---
 
-### Q4. Multi-Source BFS — Seed The Queue With All Sources At Once
+### Q4. Seed every source at once (multi-source BFS)
 
-**What we tweak:** the queue is initialized with *more than one* source, all at distance 0.
+One BFS, not many. Push every source into the queue upfront. The distance BFS records at each cell is the distance to the *nearest* source.
 
-This is the moment many candidates miss: it's not multiple BFSes from each source; it's *one* BFS whose initial frontier already contains all sources. The shortest distance to any source falls out for free.
+![Multi-source BFS: seed every source at distance 0](assets/stack-queue-staff-interview-prep-go/multi-source-bfs.svg)
 
-![Multi-source BFS contagion](assets/stack-queue-staff-interview-prep-go/multi-source-bfs.svg)
-
-**Problem set created**
+**Problems**
 
 - LC 994 Rotting Oranges
 - LC 542 01 Matrix
 - LC 286 Walls and Gates
 - LC 1162 As Far From Land as Possible
 
-LC 994 — rotting oranges:
+> **LC 994 — Rotting Oranges.** Grid of 0 (empty), 1 (fresh), 2 (rotten). Every minute, each rotten orange rots its 4-neighbor fresh ones. Return minutes until none are fresh, or `-1` if some are unreachable.
+> Sample: `[[2,1,1],[1,1,0],[0,1,1]]` → `4`. `[[2,1,1],[0,1,1],[1,0,1]]` → `-1`.
 
 ```go
 func orangesRotting(g [][]int) int {
@@ -974,7 +1038,7 @@ func orangesRotting(g [][]int) int {
         for c := 0; c < cols; c++ {
             switch g[r][c] {
             case 2:
-                q = append(q, cell{r, c}) // every rotten cell starts at minute 0
+                q = append(q, cell{r, c})  // every rotten cell is a source
             case 1:
                 fresh++
             }
@@ -1002,37 +1066,29 @@ func orangesRotting(g [][]int) int {
 }
 ```
 
-The reason this is *one* BFS, not many: every rotten cell is at distance 0 from the *set* of rotten sources. BFS from a set produces the **minimum** distance to the set, and that minimum is exactly the time the cell becomes rotten.
+LC 542 (01 Matrix) is the same skeleton with sources = all the `0`s; write the distance grid as BFS proceeds. LC 286 flips it: sources = gates, targets = empty rooms.
 
-LC 542 (01 Matrix) is the same skeleton with sources = all the `0`s, and the answer is the distance grid produced by BFS:
-
-```diff
-- per-cell answer is "did everything become rotten and when"
-+ per-cell answer is "distance from the nearest 0", produced by BFS layer count
-```
-
-LC 286 (Walls and Gates) flips the direction: sources = gates (`0`), targets = empty rooms (`INF`). Same multi-source seeding, distance written into the grid as BFS proceeds.
-
-The reusable move: **when a problem asks "for each X, find the nearest Y", flip it to "BFS from all Ys at once, and the distance you record at X is the answer"**. This is the single most underused trick in grid problems.
+Recognizing the pattern: whenever a problem asks "for each X, distance to the nearest Y", flip it. BFS from every Y at once, and the distance you land at X is the answer. This is the single move to remember for grid problems.
 
 ---
 
-### Q5. State-Graph BFS — Nodes Are Configurations, Not Cells
+### Q5. When the "node" is a configuration string (state-graph BFS)
 
-**What we tweak:** the graph isn't given to us. The "node" is a *string state* or a tuple, and edges are produced by a state-transition function.
+The graph isn't given. A neighbor function generates it on demand from the current state — a lock combination, a word, a board layout.
 
-The queue's role is unchanged. The only thing that changed is *what counts as a node*.
+![State-graph BFS: nodes are configurations, edges are moves](assets/stack-queue-staff-interview-prep-go/state-graph-bfs.svg)
 
-![State graph BFS](assets/stack-queue-staff-interview-prep-go/state-graph-bfs.svg)
-
-**Problem set created**
+**Problems**
 
 - LC 752 Open the Lock
 - LC 127 Word Ladder
-- LC 773 Sliding Puzzle (state = stringified board)
-- LC 909 Snakes and Ladders (state = square index 1..n*n with a teleport)
+- LC 773 Sliding Puzzle
+- LC 909 Snakes and Ladders
 
-LC 752: the node is a 4-digit string; the neighbors are 8 strings produced by `±1` on each digit (with wrap-around). Dead ends are an in-set of forbidden states.
+> **LC 752 — Open the Lock.** 4-wheel lock; each wheel is a digit 0..9 with wrap. Turning one wheel one slot counts as one move. Deadends can't be visited. Start at `"0000"`; return the minimum moves to reach `target`, or `-1`.
+> Sample: deadends = `["0201","0101","0102","1212","2002"]`, target = `"0202"` → `6`. deadends = `["8888"]`, target = `"0009"` → `1`.
+
+Each state is a 4-digit string; each digit can go `+1` or `-1` (mod 10), yielding 8 neighbors:
 
 ```go
 func openLock(deadends []string, target string) int {
@@ -1062,58 +1118,55 @@ func neighbors(s string) []string {
     out := make([]string, 0, 8)
     b := []byte(s)
     for i := 0; i < 4; i++ {
-        original := b[i]
-        for _, delta := range [2]byte{1, 9} { // +1 mod 10, -1 mod 10
-            b[i] = (original-'0'+delta)%10 + '0'
+        orig := b[i]
+        for _, delta := range [2]byte{1, 9} {
+            b[i] = (orig-'0'+delta)%10 + '0'
             out = append(out, string(b))
         }
-        b[i] = original
+        b[i] = orig
     }
     return out
 }
 ```
 
-Subtle staff-level remarks:
+Strings are the easiest hashable identity in Go — the canonical string *is* the state.
 
-- **Strings as keys** are the easiest hashable representation in Go for board states. Avoid pointers; the canonical string IS the identity.
-- **Bidirectional BFS** doubles the speed when the graph branching factor is high. Word Ladder (LC 127) is the textbook bidirectional case: alternate expanding the smaller frontier from each end and stop when the frontiers meet.
+**Bidirectional BFS** — when branching is high (Word Ladder), expand from both ends and stop when the frontiers meet. Always expand the smaller side. Unidirectional cost is `b^d`; bidirectional is `2 · b^(d/2)`.
 
 ```text
-Bidirectional BFS sketch (LC 127):
-  begin = {start}
-  end   = {target}
-  steps = 1
-  while begin and end:
+begin = {start}
+end   = {target}
+steps = 1
+while begin and end:
     if |begin| > |end|: swap begin, end
     next = {}
     for word in begin:
-      for nbr in neighbors(word):
-        if nbr in end: return steps + 1
-        if nbr in dict and nbr not seen:
-          mark seen; add to next
+        for nbr in neighbors(word):
+            if nbr in end: return steps + 1
+            if nbr in dict and nbr not seen:
+                mark seen; add to next
     begin = next
     steps++
 ```
 
-The win is from the branching factor `b`: unidirectional is `b^d`, bidirectional is `2 * b^(d/2)`.
-
 ---
 
-### Q6. Deque And 0-1 BFS — When Two Edge Costs Live On The Same Graph
+### Q6. When edges cost 0 or 1: use a deque (0-1 BFS)
 
-**What we tweak:** edges are no longer all the same cost. Specifically there are exactly two costs (0 and 1). A plain queue would not preserve the distance invariant; a *deque* does.
+Edges have exactly two costs, 0 and 1. A plain queue would lose the distance ordering. A **deque** doesn't: push 0-cost neighbors to the front (same distance as current), 1-cost neighbors to the back (one deeper).
 
-A double-ended queue lets us push a 0-cost neighbor at the **front** (it has the same distance as the current node) and a 1-cost neighbor at the **back** (it is one deeper). The result is Dijkstra-quality shortest paths in BFS-quality time.
+![0-1 BFS: push cost-0 to the front, cost-1 to the back](assets/stack-queue-staff-interview-prep-go/zero-one-bfs.svg)
 
-![0-1 BFS deque](assets/stack-queue-staff-interview-prep-go/zero-one-bfs.svg)
-
-**Problem set created**
+**Problems**
 
 - LC 1368 Minimum Cost to Make at Least One Valid Path in a Grid
 - LC 2290 Minimum Obstacle Removal to Reach Corner
-- LC 1129 Shortest Path with Alternating Colors (queue + per-color visited; not strictly 0-1, but in the same family)
+- LC 1129 Shortest Path with Alternating Colors
 
-LC 1368: the grid arrows already point one direction; following the arrow costs 0, choosing any other direction costs 1. We want the minimum total cost to reach the bottom-right.
+> **LC 1368 — Minimum Cost to Make at Least One Valid Path in a Grid.** Each cell holds an arrow (`1`=right, `2`=left, `3`=down, `4`=up). Following the arrow costs 0; changing one cell's arrow costs 1. Return the minimum total cost to reach `(rows-1, cols-1)` from `(0,0)`.
+> Sample: `[[1,1,1,1],[2,2,2,2],[1,1,1,1],[2,2,2,2]]` → `3`. `[[1,1,3],[3,2,2],[1,1,4]]` → `0`.
+
+The grid's arrow points one way; following the arrow costs 0, any other direction costs 1.
 
 ```go
 func minCost(grid [][]int) int {
@@ -1126,9 +1179,9 @@ func minCost(grid [][]int) int {
     }
     dist[0][0] = 0
     type cell struct{ r, c int }
-    dq := []cell{{0, 0}} // use a real deque in production code
+    dq := []cell{{0, 0}}
 
-    arrowDir := [5][2]int{{}, {0,1}, {0,-1}, {1,0}, {-1,0}} // 1..4
+    arrowDir := [5][2]int{{}, {0,1}, {0,-1}, {1,0}, {-1,0}}
     dirs := [4][2]int{{0,1},{0,-1},{1,0},{-1,0}}
     for len(dq) > 0 {
         f := dq[0]; dq = dq[1:]
@@ -1141,9 +1194,9 @@ func minCost(grid [][]int) int {
             if nd < dist[nr][nc] {
                 dist[nr][nc] = nd
                 if cost == 0 {
-                    dq = append([]cell{{nr, nc}}, dq...) // push-front
+                    dq = append([]cell{{nr, nc}}, dq...) // front
                 } else {
-                    dq = append(dq, cell{nr, nc})        // push-back
+                    dq = append(dq, cell{nr, nc})        // back
                 }
             }
         }
@@ -1152,29 +1205,26 @@ func minCost(grid [][]int) int {
 }
 ```
 
-The push-front/push-back reslice above is `O(n)` and only acceptable for explanation. For real interview code, use a doubly-linked list or a manually maintained head-pointer ring buffer (Q1).
+The push-front reslice above is O(n) — fine for explaining, wrong for prod. Use a doubly-linked list or a manually maintained ring in real code.
 
-The invariant that *makes* 0-1 BFS correct is exactly the queue invariant from Q0, generalized: distances in the deque are non-decreasing from front to back, with at most a one-unit gap between front and back. Pushing a 0-cost neighbor at the front keeps it so; pushing a 1-cost neighbor at the back keeps it so.
-
-If the cost set has more than two distinct values, this trick stops working — you'd need a real priority queue (Dijkstra). That's the cleanest mental boundary between this section and the heap note.
+The invariant that keeps this correct: distances in the deque are non-decreasing front→back with at most a one-unit gap. Cost-0 to the front preserves it; cost-1 to the back preserves it. Three distinct costs would break it — that's when you need Dijkstra.
 
 ---
 
-### Q7. Two-Queue Or Queue+Stack Composition
+### Q7. Two queues used together
 
-**What we tweak:** we use *two queues* (or queue + stack) to simulate something a single queue cannot do — usually LIFO order or two-way ordering.
+Symmetric to S7. Two queues can simulate a stack, or model two-sided turn-taking like Dota's Senate.
 
-This is the symmetric counterpart of S7.
-
-**Problem set created**
+**Problems**
 
 - LC 225 Implement Stack using Queues
-- LC 1700 Number of Students Unable to Eat Lunch (FIFO simulation)
-- LC 649 Dota2 Senate (two queues: one per party, simulate ban rounds)
+- LC 1700 Number of Students Unable to Eat Lunch
+- LC 649 Dota2 Senate
 
-LC 225 has two reasonable designs:
+> **LC 225 — Implement Stack using Queues.** Support `push`, `pop`, `top`, `empty` on a LIFO stack using only queue operations.
+> Sample: push 1; push 2; top = 2; pop = 2; empty = false.
 
-**Design A — costly push, cheap pop.** On every `Push(x)`, append `x` then rotate the queue so that `x` is at the front:
+One queue, expensive push:
 
 ```go
 type MyStack struct{ q []int }
@@ -1185,16 +1235,17 @@ func (s *MyStack) Push(x int) {
         s.q = s.q[1:]
     }
 }
-func (s *MyStack) Pop() int     { v := s.q[0]; s.q = s.q[1:]; return v }
-func (s *MyStack) Top() int     { return s.q[0] }
-func (s *MyStack) Empty() bool  { return len(s.q) == 0 }
+func (s *MyStack) Pop() int    { v := s.q[0]; s.q = s.q[1:]; return v }
+func (s *MyStack) Top() int    { return s.q[0] }
+func (s *MyStack) Empty() bool { return len(s.q) == 0 }
 ```
 
-**Design B — two queues, dance on push.** Push to the empty queue, then drain the other into it.
+Two-queue version dances on push instead: push to the empty queue, then drain the other into it. Same O(n) per push, O(1) per pop. Worth knowing both — pop-heavy variants flip which side rotates.
 
-Both are O(n) per push, O(1) per pop. Worth knowing both because interviewers sometimes flip the cost direction ("what if pops are more frequent?") and the answer is to flip which side rotates.
+> **LC 649 — Dota2 Senate.** String of `R` and `D` — senators voting in a round-robin. In each turn a senator may ban one senator from the other party. The last party with a senator standing wins.
+> Sample: `"RD"` → `"Radiant"`. `"RDD"` → `"Dire"`.
 
-LC 649 is the most queue-flavored simulation problem on LeetCode. Maintain `radiant` and `dire` as queues of indexes. The senator at the smaller front index votes first and bans one from the *other* party (whichever's front is closest). The banned senator leaves; the actor re-queues at index `+ n` (so they vote again next round, after newer indices).
+Two queues of senator indices, one per party. Whichever front is smaller votes first and bans the other party's front. The actor re-queues at index `+ n` so they get to vote again in the next round after everyone with a fresher index.
 
 ```go
 func predictPartyVictory(senate string) string {
@@ -1217,27 +1268,28 @@ func predictPartyVictory(senate string) string {
 }
 ```
 
-The whole reason this is a queue problem: we need the senators to **act in arrival order**, then re-enter the back of the line. That is the exact queue invariant.
+The queue is doing exactly one job: it makes senators act in arrival order and re-enter the back of the line.
 
 ---
 
-### Q8. Queue As Simulation Of A Conveyor
+### Q8. When the queue is a literal conveyor belt
 
-**What we tweak:** the queue is not a search frontier or a sliding window; it is a *literal physical line*.
+Not a frontier, not a window — an actual line of people or cards. The FIFO discipline is the physics of the problem.
 
-These problems look easy until you trip over the "what if every step changes someone's preference" subtlety. The queue invariant — "front is honored first" — keeps you honest.
+![Reveal Cards: simulate the inverse procedure on a queue of positions](assets/stack-queue-staff-interview-prep-go/reveal-cards-conveyor.svg)
 
-![Reveal cards in increasing order](assets/stack-queue-staff-interview-prep-go/reveal-cards-conveyor.svg)
-
-**Problem set created**
+**Problems**
 
 - LC 950 Reveal Cards in Increasing Order
-- LC 1700 Number of Students Unable to Eat Lunch (also fits Q7; the conveyor framing is cleaner)
-- LC 933 Number of Recent Calls (covered in Q2 — same engine)
+- LC 1700 Number of Students Unable to Eat Lunch (Q7 fits, but this framing is cleaner)
+- LC 933 Number of Recent Calls (covered in Q2)
 
-LC 950: given a deck of cards, output an ordering such that the procedure "take top, reveal it; take new top and put it at the bottom; repeat" yields cards in increasing order.
+> **LC 950 — Reveal Cards in Increasing Order.** Given `deck`, return an ordering so that the procedure "take top and reveal; take new top and move it to the bottom; repeat" reveals cards in increasing order.
+> Sample: `deck = [17, 13, 11, 2, 3, 5, 7]` → `[2, 13, 3, 11, 5, 17, 7]`.
 
-The clean derivation: simulate the **inverse procedure** on a queue of indices. Start with `[0, 1, ..., n-1]` in a queue. For each card in sorted order, dequeue an index, place the card at that index, then dequeue another index and re-enqueue it. The position chosen is exactly the position the procedure would reveal next.
+Pick an ordering for the deck so that this procedure yields cards in increasing order.
+
+The trick is to run the **inverse procedure** on a queue of positions. Enqueue positions `0..n-1`. For each card in sorted order: dequeue a position (that's where this card lands), then dequeue another position and send it to the back.
 
 ```go
 func deckRevealedIncreasing(deck []int) []int {
@@ -1258,73 +1310,73 @@ func deckRevealedIncreasing(deck []int) []int {
 }
 ```
 
-The "aha" is that the queue rotation **mirrors** the reveal-and-bottom rotation of the actual procedure. Without naming the inverse, this problem looks impossible; with the queue invariant in mind, it falls out in five lines.
+The queue's rotation mirrors the reveal-and-bottom rotation of the actual procedure. Without seeing the inverse, this problem looks unreachable; with the queue invariant, it lands in five lines.
 
 ---
 
-## Recap — Pattern Map
+## Recap — pattern map
 
-Use this as the recall sheet. Every cell is a single-dimension variation away from a neighbor:
+Every row is one tweak away from a neighbor.
 
-| Section | What changed | Frame schema | What a removal proves |
+| Section | What changed | Frame | What a removal proves |
 | --- | --- | --- | --- |
-| S1 Pairing | nothing | char or index | this `(` just closed |
-| S2 Per-frame state | partial result | `{ score }` | inner block scored; merge into parent |
-| S3 Nested context | multi-field frame | `{ prev, k }` etc. | inner finished; replay `k` times into parent |
-| S4 Carry-state collisions | new element is active | value or `{ ch, count }` | top frame was destroyed (or merged) by current |
-| S5 Path normalization | symbolic close events | string segment | step-back consumed one segment |
-| S6 Auxiliary stack | parallel stat | mirror stack | derived stat at this depth no longer needed |
-| S7 Two-stack composition | two engines | element | element moved to its serving stack |
-| S8 Stack as recursion | call frame | tree node / iterator | "I have emitted my left-spine; now me" |
-| S9 Rollback search | event log frame | `{ id, start }` | a function ended; commit its time |
-| Q1 Ring buffer | fixed capacity | element + indices | oldest commitment honored |
-| Q2 Time window | clock-based eviction | `{ ts }` | stale commitment expired |
-| Q3 BFS frontier | graph nodes | node or `{ node, d }` | layer at distance d completed |
-| Q4 Multi-source BFS | many sources | cell | nearest source found for this cell |
-| Q5 State graph | string states | hashable state | shortest transformation found |
-| Q6 0-1 BFS deque | two edge costs | cell | distance label finalized |
-| Q7 Compositions | two queues / queue+stack | element | LIFO order simulated by FIFO |
-| Q8 Conveyor | literal line | element / index | this person/card was honored in line order |
+| S1 Pairing | nothing | char / index | "this opener just closed" |
+| S2 Partial | frame owns a number | `{ score }` | inner scored; fold into parent |
+| S3 Multi-field | frame is a struct | `{ prev, k }` etc. | inner finished; replay `k` times, or apply sign |
+| S4 Collisions | current is active | value or `{ ch, count }` | top was destroyed (or merged) by current |
+| S5 Symbolic close | close event is a token | segment | step-back consumed one segment |
+| S6 Aux stack | parallel stat | mirror stack | derived stat at this depth no longer needed |
+| S7 Two stacks | two engines | element | element moved to its serving stack |
+| S8 Iterative recursion | frame is a call frame | tree node / iterator | left spine already emitted; now me |
+| S9 Timed frames | events, not chars | `{ id, start }` | a function ended; commit its time |
+| Q1 Ring | fixed capacity | element + head/tail | oldest commitment honored |
+| Q2 Time window | eviction by clock | `{ ts }` | stale commitment expired |
+| Q3 BFS frontier | elements are nodes | node or `{ node, d }` | layer at distance d done |
+| Q4 Multi-source | multiple sources seeded | cell | nearest source found |
+| Q5 State graph | nodes are configs | hashable state | shortest transformation found |
+| Q6 0-1 deque | two edge costs | cell | distance label finalized |
+| Q7 Two queues | two engines | element | LIFO/duel simulated by FIFO |
+| Q8 Conveyor | literal line | element / index | this person / card was served |
 
-Two memorized lines that recover most of the above on the spot:
+Two lines to remember:
 
-- **Stack: a stand of suspended work; a pop is a proof.** Decide what the pop proves, then write the loop.
-- **Queue: a commitment to honor work in arrival order; a dequeue is a guarantee.** Decide what the dequeue guarantees, then write the loop.
+- **Stack: suspended work; the pop is a proof.** Name what the next pop will prove; write the loop.
+- **Queue: work in arrival order; the dequeue is a guarantee.** Name what the next dequeue will guarantee; write the loop.
 
 ---
 
-## Interview Framing Cheats
+## Cheats
 
-- **"Iterative DFS" or "recursive without recursion"** → S8. Frame schema is the recursion's local state.
-- **"Validate / parse / score brackets, parens, calculator, string with `[k][...]`"** → S2 / S3.
-- **"Each new element may destroy / merge with old ones"** → S4 (not monotonic — the test is asymmetric and stateful).
-- **"Design a stack with O(1) extra metric"** → S6. Auxiliary stack mirrored at each depth.
-- **"Implement X using Y"** → S7 / Q7. The trick is amortized analysis, not cleverness.
-- **"Shortest in unweighted graph / grid"** → Q3.
-- **"For each cell, distance to the nearest X"** → Q4. Multi-source.
-- **"Shortest sequence of transformations between two configurations"** → Q5. State graph.
-- **"Two edge weights only (0 and 1)"** → Q6. Deque.
-- **"Last N events / last W seconds of events"** → Q2.
-- **"Simulate a literal line / conveyor / round of voting"** → Q8. Resist the urge to use a heap.
+- "Iterative DFS" / "recursive without recursion" → S8.
+- "Validate / parse / score brackets, parens, calculator, `k[...]`" → S2 / S3.
+- "Each new element may destroy or merge with old ones" → S4 (not monotonic — the check is asymmetric and stateful).
+- "Design a stack with O(1) extra metric" → S6.
+- "Implement X using Y" → S7 / Q7. The trick is amortized analysis.
+- "Shortest in unweighted graph / grid" → Q3.
+- "For each cell, distance to the nearest X" → Q4.
+- "Shortest sequence of transformations" → Q5.
+- "Two edge weights only, 0 and 1" → Q6.
+- "Last N events / last W seconds of events" → Q2.
+- "Simulate a literal line / conveyor / voting round" → Q8. Don't reach for a heap.
 
-## Practice Prompts
+## Practice ladder
 
-These are deliberately ordered to mirror the section dependencies. Solve them in order; the (n+1)-th problem should feel like a one-line variation of the n-th.
+Each next problem is one tweak on the last. Solve in order.
 
-1. LC 20 Valid Parentheses → LC 1249 Minimum Remove to Make Valid → LC 921 Min Add to Make Valid
-2. LC 856 Score of Parentheses → LC 1190 Reverse Substrings Between Each Pair of Parens → LC 1021 Remove Outermost
-3. LC 394 Decode String → LC 224 Basic Calculator → LC 227 Basic Calculator II → LC 772 Basic Calculator III
-4. LC 735 Asteroid Collision → LC 1209 Remove All Adjacent Duplicates II → LC 2390 Removing Stars from a String
-5. LC 71 Simplify Path → LC 844 Backspace String Compare (do it once with stack, once with two-pointer)
-6. LC 155 Min Stack → LC 716 Max Stack → LC 1381 Stack with Increment → LC 895 Max Frequency Stack
-7. LC 232 Queue using Stacks → LC 1472 Browser History
-8. LC 94 Inorder iterative → LC 173 BST Iterator → LC 341 Flatten Nested List Iterator
-9. LC 636 Exclusive Time of Functions → LC 591 Tag Validator → LC 1106 Parsing A Boolean Expression
-10. LC 622 Circular Queue → LC 641 Circular Deque → LC 346 Moving Average
-11. LC 933 Recent Counter → LC 362 Hit Counter → LC 359 Logger Rate Limiter
-12. LC 102 Level Order → LC 199 Right Side View → LC 1091 Shortest Path in Binary Matrix
-13. LC 994 Rotting Oranges → LC 542 01 Matrix → LC 286 Walls and Gates → LC 1162 As Far From Land
-14. LC 752 Open the Lock → LC 127 Word Ladder (also bidirectional) → LC 773 Sliding Puzzle
-15. LC 1368 Minimum Cost to Make a Valid Path → LC 2290 Minimum Obstacle Removal
+1. LC 20 Valid Parentheses → LC 1249 → LC 921
+2. LC 856 Score of Parentheses → LC 1190 → LC 1021
+3. LC 394 Decode String → LC 224 → LC 227 → LC 772
+4. LC 735 Asteroid Collision → LC 1209 → LC 2390
+5. LC 71 Simplify Path → LC 844 (stack, then two-pointer)
+6. LC 155 Min Stack → LC 716 → LC 1381 → LC 895
+7. LC 232 Queue using Stacks → LC 1472
+8. LC 94 Inorder iterative → LC 173 → LC 341
+9. LC 636 Exclusive Time → LC 591 → LC 1106
+10. LC 622 Circular Queue → LC 641 → LC 346
+11. LC 933 Recent Counter → LC 362 → LC 359
+12. LC 102 Level Order → LC 199 → LC 1091
+13. LC 994 Rotting Oranges → LC 542 → LC 286 → LC 1162
+14. LC 752 Open the Lock → LC 127 (also bidirectional) → LC 773
+15. LC 1368 Min Cost Valid Path → LC 2290
 16. LC 225 Stack using Queues → LC 649 Dota2 Senate
-17. LC 950 Reveal Cards in Increasing Order → LC 1700 Number of Students Unable to Eat Lunch
+17. LC 950 Reveal Cards → LC 1700

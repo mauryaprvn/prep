@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="390" viewBox="0 0 820 390" role="img" aria-labelledby="title desc">
+  <title id="title">Leaf split and parent update</title>
+  <desc id="desc">A full leaf containing 3, 7, 12, and 20 splits into two leaves. The first key of the right leaf, 12, is copied into the parent as a separator.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#2563eb"/>
+    </marker>
+  </defs>
+  <style>
+    .bg { fill: #fff; }
+    .panel { fill: #f8fafc; stroke: #d7dee8; stroke-width: 1.2; }
+    .leaf { fill: #ecfdf5; stroke: #059669; stroke-width: 2; }
+    .overflow { fill: #fff1f2; stroke: #e11d48; stroke-width: 2; }
+    .internal { fill: #eff6ff; stroke: #2563eb; stroke-width: 2; }
+    .slot { fill: #fff; stroke: #64748b; stroke-width: 1.2; }
+    .arrow { stroke: #2563eb; stroke-width: 2.3; fill: none; marker-end: url(#arrow); }
+    .title { font: 700 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .label { font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .small { font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #475569; }
+    .mono { font: 700 12px SFMono-Regular, Consolas, monospace; fill: #0f172a; }
+  </style>
+  <rect class="bg" width="820" height="390"/>
+  <text x="28" y="34" class="title">Leaf split: data stays in leaves, separator goes to parent</text>
+  <rect x="26" y="54" width="768" height="300" rx="10" class="panel"/>
+
+  <text x="116" y="92" class="label">1. leaf overflows</text>
+  <rect x="66" y="112" width="230" height="62" rx="8" class="overflow"/>
+  <text x="181" y="148" text-anchor="middle" class="mono">3 | 7 | 12 | 20</text>
+
+  <path d="M306 143 C346 143 368 143 404 143" class="arrow"/>
+  <text x="326" y="126" class="small">split</text>
+
+  <text x="444" y="92" class="label">2. create two leaves</text>
+  <rect x="424" y="112" width="140" height="62" rx="8" class="leaf"/>
+  <rect x="606" y="112" width="140" height="62" rx="8" class="leaf"/>
+  <text x="494" y="148" text-anchor="middle" class="mono">3 | 7</text>
+  <text x="676" y="148" text-anchor="middle" class="mono">12 | 20</text>
+  <path d="M566 143 L602 143" class="arrow"/>
+
+  <path d="M676 184 C676 216 570 220 510 238" class="arrow"/>
+  <text x="620" y="216" class="small">copy first right key</text>
+
+  <text x="114" y="242" class="label">3. parent receives separator + right child</text>
+  <rect x="276" y="250" width="268" height="70" rx="8" class="internal"/>
+  <text x="410" y="272" text-anchor="middle" class="small">parent/internal node</text>
+  <rect x="386" y="288" width="48" height="24" rx="4" class="slot"/>
+  <text x="410" y="305" text-anchor="middle" class="mono">12</text>
+  <text x="410" y="340" text-anchor="middle" class="small">record 12 remains in the right leaf</text>
+</svg>

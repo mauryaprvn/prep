@@ -80,6 +80,29 @@ Anonymous request:
 - Slight over-admission is acceptable during failures, but sustained overload is not.
 - Multi-region deployment is required.
 
+## Sizing
+
+Everything derives from the assumptions above: 1M peak RPS, ~3 descriptors per request, 10 ms p99 budget.
+
+```text
+State ops:  1 M RPS × 3 descriptors = 3 M read-modify-writes/s
+            one Redis node sustains ~100 K–1 M ops/s ⇒ 5–30 node cluster on ops alone
+            ⇒ batching descriptors into ONE pipelined/Lua call per request is
+              not an optimization — it is the design
+
+Latency:    same-region RTT ≈ 1 ms; budget 10 ms p99
+            ⇒ at most one or two sequential network hops on the check path
+            gateway → rate limit service → Redis already spends the budget;
+            anything more (per-descriptor round trips, cross-region checks)
+            must be async, batched, or local
+
+Memory:     ~100 B per descriptor (counter/bucket fields + key)
+            ~10 M concurrently active users × 3 keys × 100 B ≈ 3 GB total
+            ⇒ state is tiny and TTLs keep it bounded
+```
+
+The conclusion that shapes everything after: the limiter is an **ops-rate and latency problem, never a storage problem** — shard by descriptor, keep values small, make every touch atomic and batched.
+
 ## Core Entities
 
 | Entity | Meaning |

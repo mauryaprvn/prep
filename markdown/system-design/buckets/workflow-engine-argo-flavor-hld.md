@@ -162,6 +162,19 @@ The SQL database here plays the role the event-history store plays in Temporal �
 
 > **A workflow whose live state cannot fit in ~1.5 MiB is a smell in Argo and a non-event in Temporal.** Wide fan-outs, huge inline parameters, or thousands of nodes push you toward offload, archive, or a different engine.
 
+The ceiling in numbers:
+
+```text
+One node's status entry ≈ ~1 KB
+  ⇒ a 1 000-node fan-out ≈ 1 MB status object — already brushing the 1.5 MiB cap
+etcd practical DB size ≈ 8 GB, SHARED with everything else in the cluster
+  ⇒ a few thousand live medium workflows cluster-wide — not millions
+Pods: one pod per step ⇒ 1 M steps/day ÷ 100 K ≈ 12 pod creations/s sustained
+  — fine for the scheduler, but every pod is more churn on the same etcd
+```
+
+Compare: Temporal's sharded SQL holds millions of open executions comfortably; Argo's brain shares an 8 GB coordination store with the whole cluster. That is the ceiling, quantified.
+
 ---
 
 ## Anatomy of a Node: One Pod, Three Containers

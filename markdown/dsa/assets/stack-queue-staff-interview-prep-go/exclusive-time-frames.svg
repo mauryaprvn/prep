@@ -1,68 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="340" viewBox="0 0 960 340" role="img" aria-labelledby="title desc">
-  <title id="title">Exclusive Time of Functions</title>
-  <desc id="desc">Stack tracks open functions; prev tracks the last event timestamp; each frame collects time it was actively running.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="290" viewBox="0 0 680 290" role="img" aria-labelledby="t d">
+  <title id="t">Exclusive Time: each open event pushes a frame; each end event commits its running time</title>
+  <desc id="d">Function 0 starts at t=0. Function 1 starts at t=2 (pause 0 for 2 units). Function 1 ends at t=5 (add 4 units to 1). Function 0 resumes; ends at t=6 (add 1 unit to 0).</desc>
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
-    </marker>
     <style>
-      .bg{fill:#fbfaf7}
-      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
-      .lane0{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.4}
-      .lane1{fill:#dff0e2;stroke:#3b9d56;stroke-width:1.4}
-      .tick{stroke:#9da7b3;stroke-width:1}
-      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#27313b}
-      .muted{fill:#66717d}
-      .label{font-size:16px;font-weight:650}
-      .small{font-size:13px}
-      .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;fill:#27313b}
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}
+      .ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.6}
+      .cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}
+      .code{font-family:ui-monospace,Menlo,monospace;font-size:14px;fill:#26323d}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .axis{stroke:#9fb1c3;stroke-width:1.2}
     </style>
   </defs>
-  <rect class="bg" width="960" height="340"/>
+  <rect class="bg" width="680" height="290"/>
+  <rect class="card" x="8" y="8" width="664" height="274" rx="12"/>
+  <text class="t title" x="26" y="36">Exclusive Time: each open event pushes; each end event commits</text>
 
-  <text class="txt label" x="42" y="34">logs: 0:start:0, 1:start:2, 1:end:5, 0:end:6 → res = [3, 4]</text>
+  <line class="axis" x1="60" y1="80" x2="640" y2="80"/>
+  <text class="t lab" x="60" y="70">t=0</text><text class="t lab" x="200" y="70">t=2</text><text class="t lab" x="440" y="70">t=5</text><text class="t lab" x="580" y="70">t=6</text>
+  <line class="axis" x1="60" y1="76" x2="60" y2="84"/><line class="axis" x1="200" y1="76" x2="200" y2="84"/><line class="axis" x1="440" y1="76" x2="440" y2="84"/><line class="axis" x1="580" y1="76" x2="580" y2="84"/>
 
-  <rect class="panel" x="42" y="54" width="600" height="180"/>
-  <text class="txt small muted" x="60" y="80">timeline (time units 0..6)</text>
-  <g transform="translate(60,170)">
-    <line class="tick" x1="0" y1="0" x2="560" y2="0"/>
-    <line class="tick" x1="0" y1="-6" x2="0" y2="6"/>
-    <line class="tick" x1="80" y1="-6" x2="80" y2="6"/>
-    <line class="tick" x1="160" y1="-6" x2="160" y2="6"/>
-    <line class="tick" x1="240" y1="-6" x2="240" y2="6"/>
-    <line class="tick" x1="320" y1="-6" x2="320" y2="6"/>
-    <line class="tick" x1="400" y1="-6" x2="400" y2="6"/>
-    <line class="tick" x1="480" y1="-6" x2="480" y2="6"/>
-    <line class="tick" x1="560" y1="-6" x2="560" y2="6"/>
-    <text class="mono" x="-4" y="22">0</text>
-    <text class="mono" x="76" y="22">1</text>
-    <text class="mono" x="156" y="22">2</text>
-    <text class="mono" x="236" y="22">3</text>
-    <text class="mono" x="316" y="22">4</text>
-    <text class="mono" x="396" y="22">5</text>
-    <text class="mono" x="476" y="22">6</text>
-    <text class="mono" x="556" y="22">7</text>
-  </g>
+  <rect class="ans" x="60"  y="94" width="140" height="30" rx="4"/><text class="t val c" x="130" y="110">func 0 running (+2)</text>
+  <rect class="cur" x="200" y="94" width="240" height="30" rx="4"/><text class="t val c" x="320" y="110">func 1 running (+4)</text>
+  <rect class="ans" x="440" y="94" width="140" height="30" rx="4"/><text class="t val c" x="510" y="110">func 0 resumes (+1)</text>
 
-  <rect class="lane0" x="60" y="100" width="160" height="28"/>
-  <text class="mono" x="120" y="119">f0 runs (t=0..1)</text>
-  <rect class="lane1" x="220" y="100" width="320" height="28"/>
-  <text class="mono" x="320" y="119">f1 runs (t=2..5)</text>
-  <rect class="lane0" x="540" y="100" width="80" height="28"/>
-  <text class="mono" x="555" y="119">f0 (t=6)</text>
+  <text class="t lab" x="26" y="164">stack over time (snapshots):</text>
 
-  <rect class="panel" x="660" y="54" width="276" height="280"/>
-  <text class="txt label" x="678" y="82">how the stack ticks</text>
-  <text class="mono" x="678" y="108">t=0: push f0; prev=0</text>
-  <text class="mono" x="678" y="128">t=2: pause f0 += 2-0 = 2</text>
-  <text class="mono" x="678" y="148">       push f1; prev=2</text>
-  <text class="mono" x="678" y="168">t=5 (end f1): pop;</text>
-  <text class="mono" x="678" y="188">       f1 += 5-2+1 = 4</text>
-  <text class="mono" x="678" y="208">       prev=6</text>
-  <text class="mono" x="678" y="228">t=6 (end f0): pop;</text>
-  <text class="mono" x="678" y="248">       f0 += 6-6+1 = 1</text>
-  <text class="mono" x="678" y="278">res = [2+1, 4] = [3, 4]</text>
-  <text class="txt small muted" x="678" y="298">subtle: prev advances to t+1</text>
-  <text class="txt small muted" x="678" y="316">on end so resumed parent</text>
-  <text class="txt small muted" x="678" y="334">starts counting at t+1.</text>
+  <text class="t lab c" x="120" y="184">t∈[0,2)</text>
+  <rect class="b" x="80" y="196" width="80" height="30" rx="4"/><text class="t val c" x="120" y="212">frame 0</text>
+
+  <text class="t lab c" x="320" y="184">t∈[2,5]</text>
+  <rect class="cur" x="280" y="196" width="80" height="30" rx="4"/><text class="t val c" x="320" y="212">frame 1</text>
+  <rect class="b"   x="280" y="230" width="80" height="30" rx="4"/><text class="t val c" x="320" y="246">frame 0</text>
+
+  <text class="t lab c" x="520" y="184">t∈(5,6]</text>
+  <rect class="b" x="480" y="196" width="80" height="30" rx="4"/><text class="t val c" x="520" y="212">frame 0</text>
+
+  <text class="t lab" x="26" y="278">Track prev = when the current top last started running. Every event settles prev→now on the top frame, then updates the stack.</text>
 </svg>

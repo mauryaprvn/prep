@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560" role="img" aria-labelledby="t d">
+  <title id="t">Choosing the state: what must I remember so future choices are valid?</title>
+  <desc id="d">A decision router for bitmask DP. Gate: n at most about 20 and the answer depends on which items are used. Then in order: a move consuming a whole group routes to the submask partition; cost depending on where you stand routes to mask plus last; positions filling in a fixed order route to assignment DP with popcount as the position; otherwise plain dp over masks — scan every mask or OR-cover toward full.</desc>
+  <defs>
+    <marker id="wq1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker>
+  </defs>
+  <style>
+    .h{font:600 18px system-ui,sans-serif;fill:#0f172a}
+    .stage{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .q{font:600 15px system-ui,sans-serif;fill:#0f172a}
+    .rec{font:12.5px ui-monospace,Menlo,monospace;fill:#1e293b}
+    .yes{font:700 13px system-ui,sans-serif;fill:#15803d}
+    .no{font:700 13px system-ui,sans-serif;fill:#b45309}
+    .chip{font:700 14px system-ui,sans-serif}
+    .arrow{stroke:#334155;stroke-width:2.5;marker-end:url(#wq1);fill:none}
+    .out{fill:#fff;stroke-width:2.5}
+  </style>
+  <text class="h" x="36" y="38">Choosing the state &#8212; what must I remember so future choices are valid?</text>
+
+  <rect class="stage" x="36" y="62" width="440" height="64" rx="12"/>
+  <text class="q" x="56" y="88">GATE: n &#8804; ~20, and the answer depends on</text>
+  <text class="q" x="56" y="110">WHICH items are used (not just how many)?</text>
+  <path class="arrow" d="M496 94 L546 94"/>
+  <text class="no" x="506" y="86">no</text>
+  <text class="q" x="560" y="99" fill="#64748b">not bitmask DP &#8212; different tool</text>
+  <path class="arrow" d="M120 126 L120 158"/>
+  <text class="yes" x="132" y="148">yes</text>
+
+  <rect class="stage" x="36" y="158" width="440" height="64" rx="12"/>
+  <text class="q" x="56" y="184">Does one move consume a WHOLE group</text>
+  <text class="q" x="56" y="206">(teams &#183; sessions &#183; days &#183; equal-sum sets)?</text>
+  <path class="arrow" d="M496 190 L546 190"/>
+  <text class="yes" x="506" y="182">yes</text>
+  <rect class="out" x="546" y="158" width="318" height="64" rx="12" stroke="#a855f7"/>
+  <text class="chip" x="566" y="184" fill="#a855f7">P4 &#8212; submask partition</text>
+  <text class="rec" x="566" y="206">dp[mask]; sub=(sub&#8722;1)&amp;m &#183; O(3&#8319;)</text>
+  <path class="arrow" d="M120 222 L120 254"/>
+  <text class="no" x="132" y="244">no</text>
+
+  <rect class="stage" x="36" y="254" width="440" height="64" rx="12"/>
+  <text class="q" x="56" y="280">Does the next move's cost depend on</text>
+  <text class="q" x="56" y="302">WHERE I am (distance &#183; edge &#183; overlap)?</text>
+  <path class="arrow" d="M496 286 L546 286"/>
+  <text class="yes" x="506" y="278">yes</text>
+  <rect class="out" x="546" y="254" width="318" height="64" rx="12" stroke="#6366f1"/>
+  <text class="chip" x="566" y="280" fill="#6366f1">P3 &#8212; mask + endpoint</text>
+  <text class="rec" x="566" y="302">dp[mask][last] &#183; O(2&#8319;&#183;n&#178;)</text>
+  <path class="arrow" d="M120 318 L120 350"/>
+  <text class="no" x="132" y="340">no</text>
+
+  <rect class="stage" x="36" y="350" width="440" height="64" rx="12"/>
+  <text class="q" x="56" y="376">Do positions fill in a FIXED ORDER</text>
+  <text class="q" x="56" y="398">(rearrange &#183; assign one-to-one &#183; permutation)?</text>
+  <path class="arrow" d="M496 382 L546 382"/>
+  <text class="yes" x="506" y="374">yes</text>
+  <rect class="out" x="546" y="350" width="318" height="64" rx="12" stroke="#0ea5e9"/>
+  <text class="chip" x="566" y="376" fill="#0284c7">P1 &#8212; assignment DP</text>
+  <text class="rec" x="566" y="398">dp[mask], pos = popcount &#183; O(2&#8319;&#183;n)</text>
+  <path class="arrow" d="M120 414 L120 446"/>
+  <text class="no" x="132" y="436">no</text>
+
+  <rect class="stage" x="36" y="446" width="440" height="64" rx="12"/>
+  <text class="q" x="56" y="472">Only membership / coverage matters</text>
+  <text class="q" x="56" y="494">(pick a subset &#183; cover the requirements)</text>
+  <path class="arrow" d="M496 478 L546 478"/>
+  <rect class="out" x="546" y="446" width="318" height="64" rx="12" stroke="#f97316"/>
+  <text class="chip" x="566" y="472" fill="#ea580c">P0 scan &#183; P2 cover</text>
+  <text class="rec" x="566" y="494">scan masks &#183; OR toward dp[full]</text>
+</svg>

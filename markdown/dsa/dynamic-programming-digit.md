@@ -7,11 +7,11 @@ Continues the series ([hub](dynamic-programming.md) · [bitmask](dynamic-program
 Two reductions set everything up:
 
 1. **Range → prefix.** Counting in `[L, R]` is `solve(R) − solve(L−1)`, where `solve(N)` counts valid integers in `[0, N]`. So you only ever solve the one-sided "≤ N" problem.
-2. **≤ N, digit by digit.** Write `N` as its digit string. Fill positions left to right; at each position you may place any digit `0..9`, **except** while you are still "hugging" `N`'s prefix, where the digit is capped by `N`'s digit there.
+2. **≤ N, digit by digit.** Write `N` as its digit string. Fill positions left to right; at each position you may place any digit `0..9`, except while the digits so far still match `N`'s, where the digit is capped by `N`'s digit there.
 
-That hugging is the heart of digit DP — the **`tight`** flag:
+That cap is what the **`tight`** flag tracks:
 
-![Building MSB-first: `tight` hugs the bound until a smaller digit frees you](assets/dynamic-programming-digit/digit-build.svg)
+![Each node: the prefix so far, which digits are still legal, and the three flags](assets/dynamic-programming-digit/digit-build.svg)
 
 ```text
 tight = true  : the prefix so far EQUALS N's prefix, so this digit is capped at N[pos]
@@ -27,22 +27,67 @@ The moment you place a digit **below** `N`'s digit, every later position is unco
 ## Problem 1: Count integers ≤ N with all-distinct digits
 
 > **Problem.** Count integers in `[1, N]` whose decimal digits are all different. ([Count Special Integers — LeetCode 2376](https://leetcode.com/problems/count-special-integers/).)
+> **Example.** `N = 20` → `19` — every number in `[1, 20]` except `11`.
 
-The property "all digits distinct" needs to remember **which digits are already used** — a 10-bit `mask` (the [bitmask](dynamic-programming-bitmask.md) idea, reused as a sub-state). The full state is `(pos, mask, tight, started)`.
+### Intuition
 
-1. **State.** `f(pos, mask, tight, started)` = how many ways to fill positions `pos … end`.
-2. **Choice.** Which digit `d` to place at `pos` (capped by `tight`, screened against `mask`).
-3. **Combine.** It's a *count*, so **sum** over all legal `d`.
+We build the number one digit at a time, left to right, and at each position the digits we're allowed to place depend on two things: which digits we've already used, and whether the digits so far still match `N`.
 
-```text
-f(pos, mask, tight, started):
-  if pos == len(N): return 1 if started else 0   (a fully-zero string is the number 0)
-  for d in 0 .. (N[pos] if tight else 9):
-     if !started and d == 0:  stay in leading zeros -> f(pos+1, mask, false, false)
-     elif started and d already in mask:  skip (would repeat)
-     else: place d -> f(pos+1, mask | 1<<d, tight && d==cap, true)
-base of the sum: 0
+Think about how you'd count these by hand for `N = 537`, the number in the diagram above. Anything with fewer than three digits is automatically below the bound, so those only need distinct digits and nothing more. Three-digit numbers are where the bound starts to matter, but not everywhere. If the first digit is anything from `1` to `4`, the number is at most `499`, already below `N`, and the remaining two digits are free to be any distinct digits. Only when the first digit is exactly `5` do you still have to look at `N`, and now the second digit is capped at `3`. Put a `2` there and you drop below `N` and the last digit goes free; put a `3` and you are still pinned to the bound.
+
+So at every position you are in one of exactly two situations. Either some earlier digit went strictly below `N`'s digit, in which case everything after it is unconstrained, or every digit so far has matched `N` exactly, in which case this position is capped by `N`'s digit. The move only goes one way: once you drop below, you stay below. That is a single boolean, `tight`.
+
+Tracking which digits are used is the other half. A 10-bit mask handles it, where bit `j` set means digit `j` is taken. After placing `5` and `3` the mask is `0000101000`.
+
+Leading zeros need care. Writing `40` into three slots gives `_ 4 0`, and that leading blank must not count as using the digit `0`, or the real `0` at the end would look like a repeat and `40` would be thrown away. The `started` flag records whether a first real digit has been placed. While it is false, putting a `0` in a slot just leaves that slot empty and doesn't touch the mask.
+
+Filling the last position means one valid number has been completed, so the base case returns `1`, and summing over every legal digit at every position gives the answer.
+
+### Step 1: backtracking
+
+Write it as plain recursion first, with no cache anywhere. `f(pos, mask, tight, started)` returns how many valid numbers can be completed from position `pos` onward, and the body loops over every digit that position allows.
+
+```go
+func countSpecialNumbers(n int) int {
+    s := strconv.Itoa(n)
+    m := len(s)
+    var f func(pos, mask int, tight, started bool) int
+    f = func(pos, mask int, tight, started bool) int {
+        if pos == m {
+            if started {
+                return 1 // one complete number
+            }
+            return 0 // never started = the number 0, not in [1,N]
+        }
+        up := 9
+        if tight {
+            up = int(s[pos] - '0') // still matching N: cannot exceed its digit here
+        }
+        res := 0
+        for d := 0; d <= up; d++ {
+            if !started && d == 0 {
+                res += f(pos+1, mask, false, false) // leading zero: slot stays empty
+            } else if started && mask&(1<<d) != 0 {
+                continue // digit d already used -> not distinct
+            } else {
+                res += f(pos+1, mask|(1<<d), tight && d == up, true)
+            }
+        }
+        return res
+    }
+    return f(0, 0, true, false)
+}
 ```
+
+This already returns the right answer. What it also does is recount the same thing repeatedly. The prefixes `25` and `52` both arrive at position 2 with mask `{2,5}`, `tight` false and `started` true, so everything below them is identical, and the recursion walks both subtrees in full. Every ordering of the same digit set repeats the same counting.
+
+### Step 2: add memoization
+
+Count the situations instead of the paths. `pos` takes `len(N)` values and `mask` takes `2¹⁰`, so there are at most `len(N) × 1024` distinct ones no matter how many paths reach them. Store each answer the first time it is computed.
+
+The one restriction is `tight`. While tight, the digit range at this position comes from `N`'s own digits, so the count is specific to this bound and this path. Writing it under the key `(pos, mask)` would later hand that number to a free state sitting at the same position with the same mask, which has strictly more digits available and a larger answer. So only read and write the cache when `tight` is false. `started` doesn't need to be part of the key, because `mask == 0` exactly when `!started`.
+
+That is two additions to the identical function — the table, and a read and a write wrapped around the body:
 
 ```go
 func countSpecialNumbers(n int) int {
@@ -68,7 +113,7 @@ func countSpecialNumbers(n int) int {
         }
         up := 9
         if tight {
-            up = int(s[pos] - '0') // hugging N: cannot exceed its digit here
+            up = int(s[pos] - '0') // still matching N: cannot exceed its digit here
         }
         res := 0
         for d := 0; d <= up; d++ {
@@ -89,13 +134,14 @@ func countSpecialNumbers(n int) int {
 }
 ```
 
-`O(len(N) · 2¹⁰ · 10)` time. **The one subtlety that trips everyone up: you may cache a state only when `tight` is `false`.** While `tight`, the reachable digits depend on `N`'s specific digits, so two different bounds would share a poisoned cache entry. Once `tight` is off, the count from here is a pure function of `(pos, mask)` — cache away. (`started` need not be a key here because `mask == 0` exactly when `!started`.)
+`O(len(N) · 2¹⁰ · 10)` time. The recursion, the flags and the digit loop are unchanged from step 1; only the table and the two lines guarded by `!tight` are new.
 
 ---
 
 ## Problem 2: Numbers ≤ N from a given digit set
 
 > **Problem.** Given a set of allowed digits (e.g. `{1,3,5,7}`) and `N`, count positive integers ≤ `N` whose every digit is in the set; the same digit may repeat. ([Numbers At Most N Given Digit Set — LeetCode 902](https://leetcode.com/problems/numbers-at-most-n-given-digit-set/).)
+> **Example.** `digits = {1,3,5,7}`, `N = 100` → `20` — the 4 one-digit and 16 two-digit numbers formed from the set.
 
 No `mask` is needed (repeats are fine), so the memo is just `(pos)` — but this problem showcases the **`started` / leading-zero** mechanic cleanly. A number with *fewer* digits than `N` is modelled as one that spends its first positions "not started" (conceptually a leading zero), then begins.
 
@@ -149,6 +195,7 @@ The `if !started` branch is what generates all the shorter-length numbers in one
 ## Problem 3: A property carried in the state — no two consecutive ones
 
 > **Problem.** Count integers in `[0, N]` whose **binary** representation has no two adjacent `1`s. ([Non-negative Integers without Consecutive Ones — LeetCode 600](https://leetcode.com/problems/non-negative-integers-without-consecutive-ones/).)
+> **Example.** `N = 5` → `5` — `0, 1, 2, 4, 5` qualify; `3 = 11₂` is excluded.
 
 Same skeleton, different alphabet (base 2) and a different memory: the state carries the **previous digit** so the transition can forbid `1` after `1`. This is the general digit-DP shape — `(pos, prev, tight)` — and shows that "what to remember" is the only per-problem creativity:
 

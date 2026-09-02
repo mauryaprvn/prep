@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="400" viewBox="0 0 820 400" role="img" aria-labelledby="title desc">
+  <title id="title">State augmentation unrolls a place by its remaining budget</title>
+  <desc id="desc">With a stop limit, the cheapest arrival at a city may use up the budget and block a path a costlier arrival would allow. Making the budget part of the node identity turns one city into several distinct states and restores Dijkstra's settle-once invariant.</desc>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#425466"/></marker>
+  </defs>
+  <style>
+    .bg { fill: #fbfaf7; }
+    .col { fill: #f4f1ea; stroke: #e2dccd; stroke-width: 1.2; }
+    .node { fill: #d9ebff; stroke: #2f73b7; stroke-width: 1.8; }
+    .city2 { fill: #fff1dc; stroke: #c47b24; stroke-width: 2; }
+    .edge { stroke: #425466; stroke-width: 2.2; fill: none; marker-end: url(#ar); }
+    .grp { fill: none; stroke: #c47b24; stroke-width: 1.8; stroke-dasharray: 6 4; }
+    .txt { font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif; fill: #27313b; }
+    .title { font-size: 18px; font-weight: 720; }
+    .small { font-size: 12.5px; fill: #66717d; }
+    .num { font-size: 14px; font-weight: 720; }
+    .w { font-size: 12.5px; font-weight: 700; fill: #2f73b7; }
+    .col-lab { font-size: 12.5px; font-weight: 700; fill: #8a7a55; }
+    .o { fill: #b9762a; font-weight: 700; }
+  </style>
+  <rect class="bg" width="820" height="400"/>
+  <text class="txt title" x="32" y="38">Same city, different budget = different node</text>
+  <text class="txt small" x="32" y="60">Cheapest Flights: 0→1 (100), 1→2 (100), 0→2 (500). Node = (city, flights taken).</text>
+
+  <!-- columns by flights taken -->
+  <rect class="col" x="70"  y="82" width="200" height="290" rx="10"/>
+  <rect class="col" x="300" y="82" width="200" height="290" rx="10"/>
+  <rect class="col" x="530" y="82" width="200" height="290" rx="10"/>
+  <text class="txt col-lab" x="170" y="104" text-anchor="middle">0 flights</text>
+  <text class="txt col-lab" x="400" y="104" text-anchor="middle">1 flight</text>
+  <text class="txt col-lab" x="630" y="104" text-anchor="middle">2 flights (= 1 stop)</text>
+
+  <!-- edges -->
+  <path class="edge" d="M 196 168 L 326 210"/>
+  <path class="edge" d="M 196 182 L 326 300"/>
+  <path class="edge" d="M 426 222 L 556 290"/>
+
+  <!-- nodes -->
+  <circle class="node"  cx="170" cy="170" r="26"/><text class="txt num" x="170" y="168" text-anchor="middle">city 0</text><text class="txt num" x="170" y="184" text-anchor="middle">$0</text>
+  <circle class="node"  cx="400" cy="210" r="26"/><text class="txt num" x="400" y="208" text-anchor="middle">city 1</text><text class="txt num" x="400" y="224" text-anchor="middle">$100</text>
+  <circle class="city2" cx="400" cy="310" r="26"/><text class="txt num" x="400" y="308" text-anchor="middle">city 2</text><text class="txt num" x="400" y="324" text-anchor="middle">$500</text>
+  <circle class="city2" cx="630" cy="310" r="26"/><text class="txt num" x="630" y="308" text-anchor="middle">city 2</text><text class="txt num" x="630" y="324" text-anchor="middle">$200</text>
+
+  <text class="w" x="250" y="180">100</text>
+  <text class="w" x="232" y="252">500</text>
+  <text class="w" x="476" y="244">100</text>
+
+  <!-- group the two city-2 states -->
+  <rect class="grp" x="356" y="276" width="320" height="74" rx="14"/>
+  <text class="txt small o" x="516" y="372" text-anchor="middle">one physical city, two genuinely different states</text>
+
+  <text class="txt small" x="32" y="392">k = 1 stop allows ≤ 2 flights, so (city 2, $200) is reachable → answer 200. dist[city] alone hides the flight count; dist[city][flights] does not.</text>
+</svg>

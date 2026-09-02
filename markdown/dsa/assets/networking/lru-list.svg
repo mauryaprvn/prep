@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" role="img" aria-labelledby="t d">
+  <title id="t">An LRU cache is a hash map into a doubly linked list ordered by recency</title>
+  <desc id="d">The hash map gives O(1) lookup from a key to its list node. The doubly linked list keeps nodes ordered from most recently used at the front to least recently used at the tail. Touching a key unlinks its node and moves it to the front in O(1). When the cache is full, eviction removes the tail node, which is the least recently used entry.</desc>
+  <style>
+    .h{font:600 16px system-ui,sans-serif;fill:#0f172a}
+    .map{fill:#f1f5f9;stroke:#94a3b8;stroke-width:1.5}
+    .node{fill:#dbeafe;stroke:#3b82f6;stroke-width:2}
+    .evict{fill:#fee2e2;stroke:#ef4444;stroke-width:2;stroke-dasharray:5 3}
+    .moved{fill:#fff7ed;stroke:#f97316;stroke-width:2.5}
+    .k{font:600 14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .lbl{font:12px system-ui,sans-serif;fill:#475569;text-anchor:middle}
+    .tag{font:600 13px system-ui,sans-serif;fill:#334155;text-anchor:middle}
+    .ln{stroke:#3b82f6;stroke-width:2}
+    .mapln{stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:3 3}
+    .move{stroke:#f97316;stroke-width:2.5;fill:none}
+  </style>
+  <text class="h" x="30" y="30">get(B): O(1) find via map, then unlink B and splice it to the front</text>
+
+  <!-- hash map -->
+  <rect class="map" x="40" y="70" width="120" height="180" rx="8"/>
+  <text class="tag" x="100" y="60">hash map</text>
+  <text class="k" x="100" y="100">A -&gt; *</text>
+  <text class="k" x="100" y="135">B -&gt; *</text>
+  <text class="k" x="100" y="170">C -&gt; *</text>
+  <text class="k" x="100" y="205">D -&gt; *</text>
+
+  <!-- list nodes: front(MRU) ... tail(LRU) -->
+  <text class="tag" x="300" y="105" style="fill:#1d4ed8">front = most recent</text>
+  <text class="tag" x="760" y="105" style="fill:#b91c1c">tail = least recent</text>
+
+  <rect class="node"  x="250" y="130" width="80" height="56" rx="8"/><text class="k" x="290" y="162">A</text>
+  <rect class="node"  x="400" y="130" width="80" height="56" rx="8"/><text class="k" x="440" y="162">B</text>
+  <rect class="node"  x="550" y="130" width="80" height="56" rx="8"/><text class="k" x="590" y="162">C</text>
+  <rect class="evict" x="700" y="130" width="80" height="56" rx="8"/><text class="k" x="740" y="162">D</text>
+
+  <!-- doubly linked arrows -->
+  <line class="ln" x1="330" y1="150" x2="400" y2="150"/>
+  <line class="ln" x1="400" y1="166" x2="330" y2="166"/>
+  <line class="ln" x1="480" y1="150" x2="550" y2="150"/>
+  <line class="ln" x1="550" y1="166" x2="480" y2="166"/>
+  <line class="ln" x1="630" y1="150" x2="700" y2="150"/>
+  <line class="ln" x1="700" y1="166" x2="630" y2="166"/>
+
+  <!-- map links (dashed) -->
+  <path class="mapln" d="M160 135 C200 135 210 158 250 158"/>
+
+  <!-- move B to front -->
+  <path class="move" d="M440 128 C440 60 260 60 275 122" marker-end="url(#m)"/>
+  <defs><marker id="m" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#f97316"/></marker></defs>
+  <text class="lbl" x="360" y="52" style="fill:#c2410c;font-weight:600">move-to-front</text>
+
+  <!-- evict note -->
+  <text class="lbl" x="740" y="208" style="fill:#b91c1c;font-weight:600">evict here when full</text>
+  <text class="lbl" x="740" y="226">(pop the tail)</text>
+
+  <!-- sentinel note -->
+  <rect x="250" y="270" width="530" height="60" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="lbl" x="515" y="294" style="font-weight:600;fill:#334155">Use dummy head and tail sentinels so unlink and push-front never touch nil.</text>
+  <text class="lbl" x="515" y="314">Every op is a fixed number of pointer swaps: O(1).</text>
+</svg>

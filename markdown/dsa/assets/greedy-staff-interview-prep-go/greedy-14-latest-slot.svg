@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="230" viewBox="0 0 680 230" role="img" aria-labelledby="t d">
+  <title id="t">Place each job on the latest free day it can still meet</title>
+  <desc id="d">Three day slots. Job A with deadline 2 and profit 100 goes on day 2. Job C with deadline 2 and profit 27 finds day 2 full and takes day 1. Job E with deadline 3 and profit 15 takes day 3.</desc>
+  <defs>
+    <marker id="j" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .slot{fill:#f4f2ec;stroke:#c6c0b2;stroke-width:1.4}
+      .chip{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}
+      .lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}.day{font-size:12.5px;fill:#8a8577}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .arr{fill:none;stroke:#d29a3d;stroke-width:1.8;marker-end:url(#j)}
+    </style>
+  </defs>
+  <rect class="bg" width="680" height="230"/>
+  <rect class="card" x="8" y="8" width="664" height="214" rx="12"/>
+  <text class="t title" x="26" y="38">Fill from the deadline backward, keeping early days open</text>
+
+  <rect class="chip" x="140" y="56" width="108" height="30" rx="6"/><text class="t val c" x="194" y="72">C  d2, p27</text>
+  <rect class="chip" x="286" y="56" width="108" height="30" rx="6"/><text class="t val c" x="340" y="72">A  d2, p100</text>
+  <rect class="chip" x="432" y="56" width="108" height="30" rx="6"/><text class="t val c" x="486" y="72">E  d3, p15</text>
+
+  <path class="arr" d="M180 88 C 150 108, 150 108, 175 128"/>
+  <path class="arr" d="M340 88 L340 126"/>
+  <path class="arr" d="M486 88 L486 126"/>
+
+  <rect class="ans"  x="140" y="128" width="108" height="44" rx="8"/><text class="t val c" x="194" y="150">C</text>
+  <rect class="ans"  x="286" y="128" width="108" height="44" rx="8"/><text class="t val c" x="340" y="150">A</text>
+  <rect class="ans"  x="432" y="128" width="108" height="44" rx="8"/><text class="t val c" x="486" y="150">E</text>
+
+  <text class="t day c" x="194" y="188">day 1</text>
+  <text class="t day c" x="340" y="188">day 2</text>
+  <text class="t day c" x="486" y="188">day 3</text>
+
+  <text class="t lab" x="26" y="212">Richest first. A takes its latest day (2); C wanted day 2, found it full, and fell back to day 1; E takes day 3.</text>
+</svg>

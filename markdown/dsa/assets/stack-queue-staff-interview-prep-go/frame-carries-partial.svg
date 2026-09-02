@@ -1,62 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="title desc">
-  <title id="title">Frame carries a partial result</title>
-  <desc id="desc">Score of Parentheses: each frame holds a running score; pop computes a contribution and folds it into the parent.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="330" viewBox="0 0 860 330" role="img" aria-labelledby="title desc">
+  <title id="title">Score parentheses by finishing nested boxes from the inside out</title>
+  <desc id="desc">The expression (()(())) contains an empty pair worth one and a wrapped empty pair worth two. Their scores add to three inside the outer pair. Closing the outer pair doubles three to six. The stack changes from root zero and outer three to root six.</desc>
+
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#64748b"/>
     </marker>
     <style>
-      .bg{fill:#fbfaf7}
-      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
-      .frame{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:10}
-      .frame-hot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.8;rx:10}
-      .frame-pop{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8;rx:10}
-      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#27313b}
-      .muted{fill:#66717d}
-      .label{font-size:16px;font-weight:650}
-      .small{font-size:13px}
-      .num{font-size:18px;font-weight:720}
-      .arrow{stroke:#3b5b7d;stroke-width:2;fill:none;marker-end:url(#arr)}
-      .dash{stroke:#b58b50;stroke-width:1.8;stroke-dasharray:6 6;fill:none}
+      .text { font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; fill: #172033; }
+      .title { font-size: 17px; font-weight: 700; }
+      .label { font-size: 13px; fill: #526077; }
+      .value { font-size: 20px; font-weight: 700; }
+      .equation { font-size: 16px; font-weight: 650; }
+      .outer { fill: #ffffff; stroke: #64748b; stroke-width: 2; }
+      .child { fill: #eff6ff; stroke: #4f78b8; stroke-width: 1.5; }
+      .result { fill: #ecfdf5; stroke: #36856b; stroke-width: 1.7; }
+      .frame { fill: #f8fafc; stroke: #a7b0bf; stroke-width: 1.2; }
+      .active { fill: #fff7e6; stroke: #c98524; stroke-width: 1.4; }
+      .arrow { fill: none; stroke: #64748b; stroke-width: 1.7; marker-end: url(#arrow); }
+      .divider { stroke: #dce1e8; stroke-width: 1; }
+      .center { text-anchor: middle; dominant-baseline: middle; }
     </style>
   </defs>
-  <rect class="bg" width="960" height="360"/>
 
-  <text class="txt label" x="42" y="34">input "(()(()))"  — frames carry running scores; ')' folds inner into outer</text>
+  <rect width="860" height="330" fill="#ffffff"/>
+  <text class="text title" x="28" y="31">Finish the innermost box, then fold its score into the parent</text>
 
-  <rect class="panel" x="42" y="54" width="280" height="282"/>
-  <text class="txt small muted" x="60" y="78">after seeing "(()((" </text>
-  <rect class="frame" x="80" y="262" width="200" height="46"/>
-  <text class="txt num" x="100" y="290">outer score = 1</text>
-  <rect class="frame" x="80" y="206" width="200" height="46"/>
-  <text class="txt num" x="100" y="234">middle score = 0</text>
-  <rect class="frame-hot" x="80" y="150" width="200" height="46"/>
-  <text class="txt num" x="100" y="178">inner score = 0</text>
-  <text class="txt small muted" x="80" y="138">top: empty inner block</text>
+  <!-- The outer pair and the two completed children inside it. -->
+  <rect class="outer" x="28" y="53" width="502" height="182" rx="12"/>
+  <text class="text label" x="47" y="78">(()(())) = (  ()  (())  )</text>
 
-  <path class="arrow" d="M 340 196 L 396 196"/>
-  <text class="txt small" x="346" y="186">')' arrives</text>
+  <rect class="child" x="55" y="96" width="145" height="82" rx="9"/>
+  <text class="text value center" x="127.5" y="124">()</text>
+  <text class="text label center" x="127.5" y="155">empty → 1</text>
 
-  <rect class="panel" x="408" y="54" width="280" height="282"/>
-  <text class="txt small muted" x="426" y="78">contribution = max(2*0, 1) = 1</text>
-  <rect class="frame" x="446" y="262" width="200" height="46"/>
-  <text class="txt num" x="466" y="290">outer score = 1</text>
-  <rect class="frame-hot" x="446" y="206" width="200" height="46"/>
-  <text class="txt num" x="466" y="234">middle score = 0 + 1</text>
-  <rect class="frame-pop" x="446" y="150" width="200" height="46"/>
-  <text class="txt num" x="466" y="178">inner = 0 (closed)</text>
-  <path class="dash" d="M 546 196 C 546 220, 546 235, 546 258"/>
-  <text class="txt small muted" x="556" y="232">+1 fold</text>
+  <text class="text value center" x="225" y="137">+</text>
 
-  <path class="arrow" d="M 706 196 L 762 196"/>
-  <text class="txt small" x="710" y="186">')' next</text>
+  <rect class="child" x="251" y="96" width="248" height="82" rx="9"/>
+  <text class="text value center" x="375" y="124">( () )</text>
+  <text class="text label center" x="375" y="155">wrap → 2 × 1 = 2</text>
 
-  <rect class="panel" x="774" y="54" width="170" height="282"/>
-  <text class="txt small muted" x="788" y="78">middle closes</text>
-  <rect class="frame-hot" x="794" y="262" width="132" height="46"/>
-  <text class="txt num" x="810" y="290">outer = 1+2*1</text>
-  <rect class="frame-pop" x="794" y="206" width="132" height="46"/>
-  <text class="txt num" x="822" y="234">middle = 1</text>
-  <text class="txt small muted" x="794" y="158">contribution</text>
-  <text class="txt small muted" x="794" y="176">= 2*1 = 2</text>
+  <text class="text equation center" x="278" y="210">inside score = 1 + 2 = 3</text>
+
+  <!-- Closing the outer pair applies its wrap. -->
+  <path class="arrow" d="M548 144 H613"/>
+  <text class="text label center" x="580" y="123">close )</text>
+
+  <rect class="result" x="630" y="91" width="202" height="108" rx="11"/>
+  <text class="text label center" x="731" y="116">outer pair doubles 3</text>
+  <text class="text value center" x="731" y="149">2 × 3 = 6</text>
+  <text class="text label center" x="731" y="178">final score</text>
+
+  <!-- The same operation viewed as a stack pop and fold. -->
+  <line class="divider" x1="28" y1="259" x2="832" y2="259"/>
+  <text class="text label" x="28" y="294">stack before close</text>
+
+  <rect class="frame" x="150" y="275" width="96" height="34" rx="6"/>
+  <text class="text label center" x="198" y="293">root: 0</text>
+  <rect class="active" x="252" y="275" width="104" height="34" rx="6"/>
+  <text class="text label center" x="304" y="293">outer: 3</text>
+
+  <path class="arrow" d="M374 292 H484"/>
+  <text class="text label center" x="429" y="276">pop, double, add</text>
+
+  <rect class="result" x="502" y="275" width="104" height="34" rx="6"/>
+  <text class="text label center" x="554" y="293">root: 6</text>
+
+  <text class="text label" x="629" y="296">closed child → parent contribution</text>
 </svg>

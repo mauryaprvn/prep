@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="230" viewBox="0 0 720 230" role="img" aria-labelledby="t d">
+  <title id="t">Adapter vs Facade vs Bridge</title>
+  <desc id="d">Adapter wraps one incompatible thing to translate it. Facade hides N unrelated subsystems. Bridge decouples two interface-typed hierarchies.</desc>
+  <defs>
+    <marker id="open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#64748b" stroke-width="1.5"/>
+    </marker>
+    <marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+      <path d="M1 1 L13 7 L1 13 Z" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+    </marker>
+    <marker id="diamond" viewBox="0 0 20 12" refX="1" refY="6" markerWidth="16" markerHeight="10" orient="auto-start-reverse">
+      <path d="M1 6 L9 1 L17 6 L9 11 Z" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .panel{fill:#fbfcfd;stroke:#e6e8ec;stroke-width:1.1}
+      .box{fill:#fff;stroke:#64748b;stroke-width:1.5}.if{fill:#fff;stroke:#4f78b8;stroke-width:1.5}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}.h{font-size:13.5px;font-weight:700;fill:#172033}
+      .name{font-size:11.5px;font-weight:700;fill:#172033}.lab{font-size:11px;fill:#526077}.c{text-anchor:middle}
+      .edge{stroke:#64748b;stroke-width:1.5;fill:none;marker-end:url(#open)}
+      .real{stroke:#64748b;stroke-width:1.5;stroke-dasharray:6 4;fill:none;marker-end:url(#tri)}
+      .agg{stroke:#64748b;stroke-width:1.5;fill:none;marker-start:url(#diamond)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="720" height="230"/>
+  <rect class="card" x="8" y="8" width="704" height="214" rx="10"/>
+  <text class="t title" x="24" y="34">Adapter · Facade · Bridge — how many wrapped things, and why</text>
+
+  <!-- Adapter -->
+  <rect class="panel" x="24" y="48" width="212" height="140" rx="8"/>
+  <text class="t h c" x="130" y="70">Adapter — translate 1</text>
+  <rect class="if" x="40" y="88" width="82" height="32" rx="3"/><text class="t name c" x="81" y="108">Target</text>
+  <rect class="box" x="86" y="140" width="96" height="32" rx="3"/><text class="t name c" x="134" y="160">Adapter</text>
+  <rect class="box" x="150" y="88" width="72" height="32" rx="3"/><text class="t name c" x="186" y="108">Adaptee</text>
+  <path class="real" d="M116 140 L100 120"/>
+  <path class="agg" d="M168 140 L186 120"/>
+
+  <!-- Facade -->
+  <rect class="panel" x="254" y="48" width="212" height="140" rx="8"/>
+  <text class="t h c" x="360" y="70">Facade — hide N</text>
+  <rect class="box" x="312" y="84" width="96" height="32" rx="3"/><text class="t name c" x="360" y="104">Facade</text>
+  <rect class="box" x="278" y="146" width="60" height="30" rx="3"/><text class="t name c" x="308" y="165">Sub1</text>
+  <rect class="box" x="346" y="146" width="60" height="30" rx="3"/><text class="t name c" x="376" y="165">Sub2</text>
+  <rect class="box" x="414" y="146" width="44" height="30" rx="3"/><text class="t name c" x="436" y="165">Sub3</text>
+  <path class="edge" d="M340 116 L312 146"/>
+  <path class="edge" d="M362 116 L370 146"/>
+  <path class="edge" d="M384 116 L426 146"/>
+
+  <!-- Bridge -->
+  <rect class="panel" x="484" y="48" width="212" height="140" rx="8"/>
+  <text class="t h c" x="590" y="70">Bridge — decouple 2 axes</text>
+  <rect class="box" x="502" y="110" width="86" height="34" rx="3"/><text class="t name c" x="545" y="131">Abstraction</text>
+  <rect class="if" x="606" y="110" width="80" height="34" rx="3"/><text class="t name c" x="646" y="131">Impl</text>
+  <path class="agg" d="M588 127 L606 127"/>
+
+  <text class="t lab" x="24" y="212">1 incompatible thing → Adapter · N unrelated things → Facade · 2 interface-typed hierarchies → Bridge</text>
+</svg>

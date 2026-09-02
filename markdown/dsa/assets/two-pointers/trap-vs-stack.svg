@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-labelledby="ti de">
+  <title id="ti">Two pointers vs. monotonic stack: column 1's water finalized in ONE visit vs. accumulated across TWO pops</title>
+  <desc id="de">Same heights [3,0,2,0,4]. Both algorithms give column 1 the same 3 units of water. Two pointers deposits all 3 units in a single iteration k. Monotonic stack deposits 2 units at i=2 (popping col 1) then 1 more unit at i=4 (popping col 2, whose slab at level 2 spans cols 1..3).</desc>
+  <defs>
+    <style>
+      .title { font: 600 15px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .head  { font: 700 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .small { font: 12px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .strip { font: 700 12px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .idx   { font: 700 11px ui-monospace, SFMono-Regular, monospace; fill: #64748b; text-anchor: middle; }
+      .focus { font: 700 12px ui-monospace, SFMono-Regular, monospace; fill: #dc2626; text-anchor: middle; }
+      .lbl   { font: 700 12px system-ui, -apple-system, Segoe UI, sans-serif; text-anchor: middle; }
+      .bar   { fill: #e2e8f0; stroke: #64748b; stroke-width: 1; }
+      .shot  { fill: #93c5fd; fill-opacity: 0.85; stroke: #1d4ed8; stroke-width: 1.4; }
+      .slabA { fill: #93c5fd; fill-opacity: 0.85; stroke: #1d4ed8; stroke-width: 1.4; }
+      .slabB { fill: #fca5a5; fill-opacity: 0.85; stroke: #b91c1c; stroke-width: 1.4; }
+    </style>
+  </defs>
+
+  <text x="24" y="24" class="title">heights = [3, 0, 2, 0, 4]  ·  focus on column 1 (h=0). Total water above col 1 = 3 either way — but WHEN each unit lands differs.</text>
+
+  <!-- LEFT PANEL: two pointers -->
+  <g transform="translate(40 56)">
+    <text class="head" x="0" y="0">Two pointers: ONE visit finalizes the column</text>
+
+    <!-- bars, baseline y=220, unit=40, width=60, gap=10 -->
+    <rect class="bar" x="0"   y="100" width="60" height="120"/>
+    <rect class="bar" x="140" y="140" width="60" height="80"/>
+    <rect class="bar" x="280" y="60"  width="60" height="160"/>
+
+    <!-- col 1 water: single rectangle for all 3 units, one iteration -->
+    <rect class="shot" x="70" y="100" width="60" height="120"/>
+    <text class="lbl" x="100" y="164" fill="#1e40af">+3</text>
+
+    <line x1="-10" y1="220" x2="350" y2="220" stroke="#64748b"/>
+    <text class="idx" x="30"  y="238">0</text>
+    <text class="idx" x="100" y="238">1</text>
+    <text class="idx" x="170" y="238">2</text>
+    <text class="idx" x="240" y="238">3</text>
+    <text class="idx" x="310" y="238">4</text>
+    <text class="focus" x="100" y="256">col 1</text>
+
+    <!-- timeline strip -->
+    <g transform="translate(0 274)">
+      <rect x="0" y="0" width="340" height="28" rx="4" fill="#eff6ff" stroke="#1d4ed8"/>
+      <text class="strip" x="12" y="19">iter k  →  column 1 done  (+3)</text>
+    </g>
+  </g>
+
+  <!-- RIGHT PANEL: monotonic stack -->
+  <g transform="translate(500 56)">
+    <text class="head" x="0" y="0">Monotonic stack: TWO horizontal slabs, deposited at different times</text>
+
+    <rect class="bar" x="0"   y="100" width="60" height="120"/>
+    <rect class="bar" x="140" y="140" width="60" height="80"/>
+    <rect class="bar" x="280" y="60"  width="60" height="160"/>
+
+    <!-- Slab A: at i=2, pop col 1. Nearest taller left h=3, right h=2 → level 2, thickness 2, over col 1 only. -->
+    <rect class="slabA" x="70" y="140" width="60" height="80"/>
+    <text class="lbl" x="100" y="186" fill="#1e40af">+2</text>
+
+    <!-- Slab B: at i=4, pop col 2. Nearest taller left h=3, right h=4 → level 3, thickness 1, over cols 1..3. -->
+    <rect class="slabB" x="70" y="100" width="200" height="40"/>
+    <text class="lbl" x="170" y="126" fill="#b91c1c">+1  ·  spans cols 1..3</text>
+
+    <line x1="-10" y1="220" x2="350" y2="220" stroke="#64748b"/>
+    <text class="idx" x="30"  y="238">0</text>
+    <text class="idx" x="100" y="238">1</text>
+    <text class="idx" x="170" y="238">2</text>
+    <text class="idx" x="240" y="238">3</text>
+    <text class="idx" x="310" y="238">4</text>
+    <text class="focus" x="100" y="256">col 1</text>
+
+    <!-- timeline strip with two events -->
+    <g transform="translate(0 274)">
+      <rect x="0"   y="0" width="164" height="28" rx="4" fill="#eff6ff" stroke="#1d4ed8"/>
+      <text class="strip" x="12" y="19">i = 2  →  +2</text>
+      <rect x="176" y="0" width="164" height="28" rx="4" fill="#fef2f2" stroke="#b91c1c"/>
+      <text class="strip" x="188" y="19">i = 4  →  +1 slab</text>
+    </g>
+  </g>
+
+  <!-- Bottom takeaway, well below the timeline strips -->
+  <text x="24" y="380" class="small">Two pointers uses the running max on each side, so a column resolves in one shot. Stack uses the nearest taller wall on each side, so a column absorbs a new slab each time a taller wall arrives.</text>
+</svg>
