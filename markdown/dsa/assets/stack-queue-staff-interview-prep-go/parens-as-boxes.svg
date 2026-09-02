@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="268" viewBox="0 0 720 268" role="img" aria-labelledby="t d">
+  <title id="t">Reading a parenthesis string as nested boxes</title>
+  <desc id="d">Every open paren is a box. Side-by-side boxes are siblings; a box inside a box is nesting; a letter just sits inside the box that is currently open. (()(())) becomes an outer box holding two siblings: an empty box and a box that wraps an empty box. (u(love)i) becomes an outer box holding three siblings: the letter u, the box around love, and the letter i.</desc>
+  <defs>
+    <style>
+      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
+      .title{font-size:15px;font-weight:700}
+      .sub{font-size:12px;fill:#526077}
+      .lab{font-size:12px;fill:#526077}
+      .code{font-family:ui-monospace,Menlo,monospace;font-size:16px;font-weight:700;fill:#172033}
+      .arrow{fill:#64748b;font-size:18px}
+      .outer{fill:#ffffff;stroke:#64748b;stroke-width:2}
+      .box{fill:#eff6ff;stroke:#4f78b8;stroke-width:1.5}
+      .empty{fill:#f8fafc;stroke:#a7b0bf;stroke-width:1.4}
+      .mid{text-anchor:middle;dominant-baseline:middle}
+    </style>
+  </defs>
+  <rect width="720" height="268" fill="#ffffff"/>
+  <text class="t title" x="28" y="26">Redraw the parentheses as nested boxes — that picture is the whole pattern</text>
+  <text class="t sub" x="28" y="45">every ( opens a box · side-by-side boxes are siblings · a box inside a box is nesting</text>
+
+  <!-- Row 1: (()(())) -->
+  <text class="code" x="28" y="111">(()(()))</text>
+  <text class="t arrow" x="134" y="111">&#8594;</text>
+  <rect class="outer" x="145" y="80" width="250" height="48" rx="10"/>
+  <rect class="empty" x="162" y="90" width="66" height="28" rx="7"/>
+  <text class="code mid" x="195" y="104">()</text>
+  <rect class="box" x="248" y="86" width="132" height="36" rx="8"/>
+  <rect class="empty" x="312" y="93" width="58" height="22" rx="6"/>
+  <text class="code mid" x="341" y="104">()</text>
+  <text class="t lab" x="145" y="150">outer box holds two siblings: an empty box () and a box wrapping an empty box (())</text>
+
+  <!-- Row 2: (u(love)i) -->
+  <text class="code" x="28" y="206">(u(love)i)</text>
+  <text class="t arrow" x="134" y="206">&#8594;</text>
+  <rect class="outer" x="145" y="175" width="250" height="48" rx="10"/>
+  <text class="code mid" x="185" y="199">u</text>
+  <rect class="box" x="213" y="182" width="96" height="34" rx="8"/>
+  <text class="code mid" x="261" y="199">love</text>
+  <text class="code mid" x="343" y="199">i</text>
+  <text class="t lab" x="145" y="245">outer box holds three siblings: the letter u, the box (love), and the letter i</text>
+</svg>

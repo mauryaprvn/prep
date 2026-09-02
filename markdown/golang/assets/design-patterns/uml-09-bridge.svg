@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="320" viewBox="0 0 740 320" role="img" aria-labelledby="t d">
+  <title id="t">Bridge UML class diagram</title>
+  <desc id="d">Shape holds a Renderer and defines Draw. Circle and Square specialize Shape. Renderer is an interface with DrawCircle; svgRenderer and rasterRenderer realize it. The composition edge from Shape to Renderer is the bridge, letting the two hierarchies vary independently.</desc>
+  <defs>
+    <marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+      <path d="M1 1 L13 7 L1 13 Z" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+    </marker>
+    <marker id="diamond" viewBox="0 0 20 12" refX="1" refY="6" markerWidth="17" markerHeight="11" orient="auto-start-reverse">
+      <path d="M1 6 L9 1 L17 6 L9 11 Z" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .box{fill:#fff;stroke-width:1.6}.if{stroke:#4f78b8}.cls{stroke:#64748b}
+      .div{stroke:#dfe3e8;stroke-width:1}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}.stereo{font-size:11.5px;fill:#526077;font-style:italic}
+      .name{font-size:15px;font-weight:700}.mem{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#172033}
+      .lab{font-size:12px;fill:#526077}.role{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;fill:#526077}.c{text-anchor:middle}
+      .real-e{stroke:#64748b;stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+      .real-h{stroke:#64748b;stroke-width:1.5;stroke-dasharray:6 4;fill:none;marker-end:url(#tri)}
+      .gen-e{stroke:#64748b;stroke-width:1.5;fill:none}
+      .gen-h{stroke:#64748b;stroke-width:1.5;fill:none;marker-end:url(#tri)}
+      .agg-e{stroke:#64748b;stroke-width:1.7;fill:none;marker-start:url(#diamond)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="740" height="320"/>
+  <rect class="card" x="8" y="8" width="724" height="304" rx="10"/>
+  <text class="t title" x="26" y="34">Bridge — two hierarchies joined by one composition edge</text>
+
+  <!-- Shape (abstraction) -->
+  <rect class="box cls" x="40" y="52" width="200" height="88" rx="3"/>
+  <text class="t name c" x="140" y="76">Shape</text>
+  <line class="div" x1="40" y1="86" x2="240" y2="86"/>
+  <text class="t mem" x="52" y="106">- r: Renderer</text>
+  <line class="div" x1="40" y1="116" x2="240" y2="116"/>
+  <text class="t mem" x="52" y="134">+ Draw()</text>
+
+  <!-- Circle / Square -->
+  <rect class="box cls" x="34" y="228" width="118" height="46" rx="3"/>
+  <text class="t name c" x="93" y="256">Circle</text>
+  <rect class="box cls" x="170" y="228" width="118" height="46" rx="3"/>
+  <text class="t name c" x="229" y="256">Square</text>
+
+  <!-- Renderer (implementor) -->
+  <rect class="box if" x="500" y="52" width="200" height="72" rx="3"/>
+  <text class="t stereo c" x="600" y="72">«interface»</text>
+  <text class="t name c" x="600" y="91">Renderer</text>
+  <line class="div" x1="500" y1="100" x2="700" y2="100"/>
+  <text class="t mem c" x="600" y="117">+ DrawCircle(x, y, r)</text>
+
+  <!-- svg / raster -->
+  <rect class="box cls" x="452" y="228" width="130" height="46" rx="3"/>
+  <text class="t name c" x="517" y="256">svgRenderer</text>
+  <rect class="box cls" x="600" y="228" width="130" height="46" rx="3"/>
+  <text class="t name c" x="665" y="256">rasterRenderer</text>
+
+  <!-- generalization rake (solid, left) -->
+  <path class="gen-h" d="M140 186 L140 140"/>
+  <path class="gen-e" d="M93 186 L229 186"/>
+  <path class="gen-e" d="M93 186 L93 228"/>
+  <path class="gen-e" d="M229 186 L229 228"/>
+
+  <!-- realization rake (dashed, right) -->
+  <path class="real-h" d="M600 186 L600 124"/>
+  <path class="real-e" d="M517 186 L665 186"/>
+  <path class="real-e" d="M517 186 L517 228"/>
+  <path class="real-e" d="M665 186 L665 228"/>
+
+  <!-- bridge (aggregation) -->
+  <path class="agg-e" d="M240 94 L500 94"/>
+  <text class="t role c" x="370" y="86">bridge — holds a Renderer</text>
+
+  <text class="t lab" x="26" y="298">Add a Shape → no Renderer changes. Add a Renderer → no Shape changes. N×M subclasses collapse to N+M.</text>
+</svg>

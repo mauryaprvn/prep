@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="280" viewBox="0 0 620 280" role="img" aria-labelledby="t d">
+  <title id="t">Builder (fluent) UML class diagram</title>
+  <desc id="d">QueryBuilder holds table, where and limit. Its From, Where and Limit methods each return a pointer to QueryBuilder, so calls chain; Build returns the finished string.</desc>
+  <defs>
+    <marker id="open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#64748b" stroke-width="1.4"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .box{fill:#fff;stroke-width:1.6}.cls{stroke:#64748b}
+      .div{stroke:#dfe3e8;stroke-width:1}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}
+      .name{font-size:15px;font-weight:700}.mem{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#172033}
+      .lab{font-size:12px;fill:#526077}.role{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;fill:#526077}.c{text-anchor:middle}
+      .dep-e{stroke:#64748b;stroke-width:1.6;fill:none;marker-end:url(#open)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="620" height="280"/>
+  <rect class="card" x="8" y="8" width="604" height="264" rx="10"/>
+  <text class="t title" x="24" y="34">Builder — fluent: every step returns the receiver</text>
+
+  <!-- QueryBuilder -->
+  <rect class="box cls" x="150" y="54" width="270" height="180" rx="3"/>
+  <text class="t name c" x="285" y="80">QueryBuilder</text>
+  <line class="div" x1="150" y1="90" x2="420" y2="90"/>
+  <text class="t mem" x="162" y="110">- table: string</text>
+  <text class="t mem" x="162" y="128">- where: string</text>
+  <text class="t mem" x="162" y="146">- limit: int</text>
+  <line class="div" x1="150" y1="156" x2="420" y2="156"/>
+  <text class="t mem" x="162" y="176">+ From(t) *QueryBuilder</text>
+  <text class="t mem" x="162" y="194">+ Where(w) *QueryBuilder</text>
+  <text class="t mem" x="162" y="212">+ Limit(n) *QueryBuilder</text>
+  <text class="t mem" x="162" y="230">+ Build() string</text>
+
+  <!-- self association: returns self -->
+  <path class="dep-e" d="M420 150 L490 150 L490 100 L420 100"/>
+  <text class="t role" x="430" y="94">returns</text>
+  <text class="t role" x="430" y="132">*QueryBuilder</text>
+
+  <text class="t lab" x="24" y="256">Chainable because each mutator returns *self. Reach for it when steps are ordered or validated mid-build.</text>
+</svg>

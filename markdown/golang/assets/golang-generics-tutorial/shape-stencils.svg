@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="312" viewBox="0 0 720 312" role="img" aria-labelledby="t d">
+  <title id="t">One compiled copy per shape, not per type</title>
+  <desc id="d">int, int64, and time.Duration all have the same 8-byte integer shape, so one machine-code copy serves all three. Pointer types like *User, *Order, and *bytes.Buffer all share the pointer shape, so they land in one copy too. Each call also receives a hidden dictionary with the concrete type's details.</desc>
+  <defs>
+    <style>
+      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
+      .title{font-size:15px;font-weight:700}
+      .sub{font-size:12px;fill:#526077}
+      .lab{font-size:12px;fill:#526077}
+      .code{font-family:ui-monospace,Menlo,monospace;font-size:13px;fill:#172033}
+      .h{font-size:13px;font-weight:700;fill:#172033}
+      .chip{fill:#f8fafc;stroke:#a7b0bf;stroke-width:1.4}
+      .box{fill:#eff6ff;stroke:#4f78b8;stroke-width:1.5}
+      .mid{text-anchor:middle;dominant-baseline:middle}
+      .ln{stroke:#64748b;stroke-width:1.6}
+    </style>
+    <marker id="ah" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="720" height="312" fill="#ffffff"/>
+  <text class="t title" x="28" y="26">One compiled copy per shape, not per type</text>
+  <text class="t sub" x="28" y="45">same size and pointer layout &#8594; the same machine code can serve them all</text>
+
+  <!-- group A: 8-byte integers -->
+  <rect class="chip" x="28" y="66" width="150" height="26" rx="6"/>
+  <text class="code mid" x="103" y="80">int</text>
+  <rect class="chip" x="28" y="98" width="150" height="26" rx="6"/>
+  <text class="code mid" x="103" y="112">int64</text>
+  <rect class="chip" x="28" y="130" width="150" height="26" rx="6"/>
+  <text class="code mid" x="103" y="144">time.Duration</text>
+
+  <line class="ln" x1="186" y1="111" x2="310" y2="111" marker-end="url(#ah)"/>
+
+  <rect class="box" x="320" y="80" width="372" height="60" rx="10"/>
+  <text class="t h" x="338" y="105">one machine-code copy</text>
+  <text class="code" x="338" y="126">shape: 8-byte integer</text>
+
+  <!-- group B: pointers -->
+  <rect class="chip" x="28" y="176" width="150" height="26" rx="6"/>
+  <text class="code mid" x="103" y="190">*User</text>
+  <rect class="chip" x="28" y="208" width="150" height="26" rx="6"/>
+  <text class="code mid" x="103" y="222">*Order</text>
+  <rect class="chip" x="28" y="240" width="150" height="26" rx="6"/>
+  <text class="code mid" x="103" y="254">*bytes.Buffer</text>
+
+  <line class="ln" x1="186" y1="221" x2="310" y2="221" marker-end="url(#ah)"/>
+
+  <rect class="box" x="320" y="190" width="372" height="60" rx="10"/>
+  <text class="t h" x="338" y="215">one machine-code copy</text>
+  <text class="code" x="338" y="236">shape: pointer — every *T lands here</text>
+
+  <text class="t lab" x="28" y="282">each call also receives a hidden dictionary with T's concrete details (type descriptor, method table)</text>
+  <text class="t lab" x="28" y="300">— that is how one copy serves many types</text>
+</svg>

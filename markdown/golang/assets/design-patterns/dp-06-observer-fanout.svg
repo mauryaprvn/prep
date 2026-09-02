@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="250" viewBox="0 0 640 250" role="img" aria-labelledby="t d">
+  <title id="t">Observer: the same []I, but events flow outward</title>
+  <desc id="d">A broker holding subscriber channels pushes an event to metrics, audit, and a slow consumer whose buffer is full, forcing a drop-or-block policy choice.</desc>
+  <defs>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.a{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .bad{fill:#f8e3e3;stroke:#c0605e;stroke-width:1.6}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}.code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="250"/>
+  <rect class="card" x="8" y="8" width="624" height="234" rx="12"/>
+  <text class="t title" x="26" y="38">Observer: the same []I, but events flow outward</text>
+
+  <rect class="a" x="50" y="102" width="180" height="64" rx="8"/>
+  <text class="t val c" x="140" y="124">Broker</text>
+  <text class="t code c" x="140" y="148">subs []chan Event</text>
+
+  <rect class="b" x="430" y="62"  width="150" height="40" rx="8"/><text class="t val c" x="505" y="82">metrics</text>
+  <rect class="b" x="430" y="120" width="150" height="40" rx="8"/><text class="t val c" x="505" y="140">audit log</text>
+  <rect class="bad" x="430" y="178" width="150" height="40" rx="8"/><text class="t val c" x="505" y="198">slow consumer</text>
+
+  <path class="dash" d="M230 116 C 320 96, 370 88, 426 82"/>
+  <path class="dash" d="M230 134 L 426 138"/>
+  <path class="dash" d="M230 152 C 320 172, 370 184, 426 194"/>
+
+  <text class="t lab c" x="328" y="72">event ×3</text>
+  <text class="t lab c" x="505" y="234">buffer full: drop, block, or wait?</text>
+
+  <text class="t lab" x="26" y="228">Nothing folds back; events only fan out.</text>
+</svg>

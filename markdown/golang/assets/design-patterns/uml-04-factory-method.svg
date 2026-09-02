@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="290" viewBox="0 0 660 290" role="img" aria-labelledby="t d">
+  <title id="t">Factory Method UML class diagram</title>
+  <desc id="d">Creator declares factoryMethod returning the Product interface. ConcreteProductA and ConcreteProductB realize Product; the concrete type stays hidden from the caller.</desc>
+  <defs>
+    <marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M1 1 L13 7 L1 13 Z" fill="#fff" stroke="#5b6675" stroke-width="1.2"/></marker>
+    <marker id="open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto"><path d="M1 1 L11 6 L1 11" fill="none" stroke="#5b6675" stroke-width="1.4"/></marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .ifbox{fill:#eef3fb;stroke:#3f6aa8;stroke-width:1.8}
+      .clsbox{fill:#fff;stroke:#98a2b3;stroke-width:1.5}
+      .div{stroke:#c7d2e0;stroke-width:1}.divc{stroke:#d9dee5;stroke-width:1}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#1a2432}
+      .title{font-size:15.5px;font-weight:700}
+      .stereo{font-size:11.5px;fill:#3f6aa8;font-style:italic}
+      .iname{font-size:15px;font-weight:700}.name{font-size:14px;font-weight:600;fill:#334155}
+      .mem{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#334155}
+      .role{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;fill:#64748b}
+      .foot{font-size:11.5px;fill:#8a94a3}.c{text-anchor:middle}
+      .real{stroke:#5b6675;stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+      .realh{stroke:#5b6675;stroke-width:1.5;stroke-dasharray:6 4;fill:none;marker-end:url(#tri)}
+      .dep{stroke:#5b6675;stroke-width:1.4;stroke-dasharray:5 4;fill:none;marker-end:url(#open)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="660" height="290"/>
+  <rect class="card" x="8" y="8" width="644" height="274" rx="10"/>
+  <text class="t title" x="24" y="34">Factory Method</text>
+
+  <rect class="clsbox" x="44" y="60" width="196" height="70" rx="3"/>
+  <text class="t name c" x="142" y="84">Creator</text>
+  <line class="divc" x1="44" y1="94" x2="240" y2="94"/>
+  <text class="t mem" x="56" y="116">+ factoryMethod() Product</text>
+
+  <rect class="ifbox" x="444" y="56" width="192" height="64" rx="3"/>
+  <text class="t stereo c" x="540" y="76">«interface»</text>
+  <text class="t iname c" x="540" y="95">Product</text>
+  <line class="div" x1="444" y1="104" x2="636" y2="104"/>
+  <text class="t mem c" x="540" y="118">+ use()</text>
+
+  <rect class="clsbox" x="360" y="208" width="140" height="50" rx="3"/>
+  <text class="t name c" x="430" y="238">ConcreteProductA</text>
+  <rect class="clsbox" x="520" y="208" width="120" height="50" rx="3"/>
+  <text class="t name c" x="580" y="238">…ProductB</text>
+
+  <path class="dep" d="M240 90 L444 90"/>
+  <text class="t role c" x="342" y="84">«creates» → Product</text>
+
+  <path class="realh" d="M540 166 L540 120"/>
+  <path class="real" d="M430 166 L578 166"/>
+  <path class="real" d="M430 166 L430 208"/>
+  <path class="real" d="M578 166 L578 208"/>
+
+  <text class="t foot c" x="330" y="274">Returns the Product interface; the concrete type stays hidden.  Go: NewShape → Shape (circle / square)</text>
+</svg>

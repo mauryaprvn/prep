@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="270" viewBox="0 0 640 270" role="img" aria-labelledby="t d">
+  <title id="t">State UML class diagram</title>
+  <desc id="d">State is an interface whose handle returns the next State. Context holds a State; ConcreteState realizes State. Because handle returns State, the object replaces itself.</desc>
+  <defs>
+    <marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M1 1 L13 7 L1 13 Z" fill="#fff" stroke="#5b6675" stroke-width="1.2"/></marker>
+    <marker id="diamond" viewBox="0 0 20 12" refX="1" refY="6" markerWidth="18" markerHeight="12" orient="auto-start-reverse"><path d="M1 6 L9 1 L17 6 L9 11 Z" fill="#fff" stroke="#5b6675" stroke-width="1.2"/></marker>
+    <marker id="open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto"><path d="M1 1 L11 6 L1 11" fill="none" stroke="#5b6675" stroke-width="1.4"/></marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .ifbox{fill:#eef3fb;stroke:#3f6aa8;stroke-width:1.8}
+      .clsbox{fill:#fff;stroke:#98a2b3;stroke-width:1.5}
+      .div{stroke:#c7d2e0;stroke-width:1}.divc{stroke:#d9dee5;stroke-width:1}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#1a2432}
+      .title{font-size:15.5px;font-weight:700}
+      .stereo{font-size:11.5px;fill:#3f6aa8;font-style:italic}
+      .iname{font-size:15px;font-weight:700}.name{font-size:14px;font-weight:600;fill:#334155}
+      .mem{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#334155}
+      .role{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;fill:#64748b}
+      .foot{font-size:11.5px;fill:#8a94a3}.c{text-anchor:middle}
+      .realh{stroke:#5b6675;stroke-width:1.5;stroke-dasharray:6 4;fill:none;marker-end:url(#tri)}
+      .agg{stroke:#5b6675;stroke-width:1.5;fill:none;marker-start:url(#diamond)}
+      .dep{stroke:#5b6675;stroke-width:1.4;stroke-dasharray:5 4;fill:none;marker-end:url(#open)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="640" height="270"/>
+  <rect class="card" x="8" y="8" width="624" height="254" rx="10"/>
+  <text class="t title" x="24" y="34">State</text>
+
+  <rect class="clsbox" x="48" y="70" width="196" height="84" rx="3"/>
+  <text class="t name c" x="146" y="92">Context</text>
+  <line class="divc" x1="48" y1="102" x2="244" y2="102"/>
+  <text class="t mem" x="60" y="122">- state: State</text>
+  <line class="divc" x1="48" y1="132" x2="244" y2="132"/>
+  <text class="t mem" x="60" y="150">+ request()</text>
+
+  <rect class="ifbox" x="360" y="50" width="200" height="70" rx="3"/>
+  <text class="t stereo c" x="460" y="70">«interface»</text>
+  <text class="t iname c" x="460" y="90">State</text>
+  <line class="div" x1="360" y1="99" x2="560" y2="99"/>
+  <text class="t mem c" x="460" y="115">+ handle() State</text>
+
+  <rect class="clsbox" x="370" y="202" width="180" height="48" rx="3"/>
+  <text class="t name c" x="460" y="231">ConcreteState</text>
+
+  <path class="agg" d="M244 90 L360 90"/>
+  <text class="t role c" x="302" y="84">- state</text>
+
+  <path class="realh" d="M460 202 L460 120"/>
+
+  <path class="dep" d="M560 72 L602 72 L602 102 L560 102"/>
+  <text class="t role" x="566" y="66">returns</text>
+  <text class="t role" x="566" y="118">next State</text>
+
+  <text class="t foot c" x="300" y="266">handle() returns the next State — the object transitions itself.  Go: Draft → Submitted → Approved</text>
+</svg>

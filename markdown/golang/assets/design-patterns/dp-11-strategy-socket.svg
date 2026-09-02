@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="230" viewBox="0 0 640 230" role="img" aria-labelledby="t d">
+  <title id="t">Strategy: the algorithm is a field the caller fills</title>
+  <desc id="d">A Cart struct has an empty socket typed PricingStrategy. Two candidate funcs, Flat and BulkDiscount, sit to the right; the caller plugs BulkDiscount in.</desc>
+  <defs>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.a{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .socket{fill:#fff;stroke:#9fb1c3;stroke-width:1.4;stroke-dasharray:5 4}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}.code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="230"/>
+  <rect class="card" x="8" y="8" width="624" height="214" rx="12"/>
+  <text class="t title" x="26" y="38">Strategy: the algorithm is a field the caller fills</text>
+
+  <rect class="b" x="50" y="86" width="230" height="86" rx="8"/>
+  <text class="t val c" x="165" y="110">Cart</text>
+  <rect class="socket" x="70" y="126" width="190" height="32" rx="6"/>
+  <text class="t code c" x="165" y="142">price PricingStrategy</text>
+
+  <rect class="b" x="440" y="70" width="160" height="36" rx="18"/>
+  <text class="t code c" x="520" y="88">Flat</text>
+  <rect class="a" x="440" y="130" width="160" height="36" rx="18"/>
+  <text class="t code c" x="520" y="148">BulkDiscount</text>
+
+  <path class="dash" d="M436 148 C 370 150, 330 146, 266 142"/>
+  <text class="t lab c" x="352" y="128">caller plugs one in</text>
+
+  <text class="t lab" x="26" y="204">Cart delegates to the socket and never knows which algorithm is inside.</text>
+</svg>

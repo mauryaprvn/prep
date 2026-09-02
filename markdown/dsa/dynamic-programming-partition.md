@@ -18,10 +18,11 @@ There are two state shapes, and recognising which you need is most of the battle
 ## Problem 1: Matrix Chain Multiplication
 
 > **Problem.** Matrices `A₁…A_{n-1}`, where `Aᵢ` has dimensions `p[i-1] × p[i]`. Matrix multiplication is associative, so the *result* is fixed but the *cost* depends on the parenthesization. Find the minimum number of scalar multiplications.
+> **Example.** `p = [10, 30, 5, 60]` (matrices `10×30`, `30×5`, `5×60`) → `4500` — parenthesize as `(A·B)·C`: `10·30·5 + 10·5·60 = 1500 + 3000`.
 
 This is the archetypal interval partition. The split `k` is the **outermost multiplication**: first reduce `A_i…A_k` to a single matrix and `A_{k+1}…A_j` to a single matrix, then multiply those two results together.
 
-**Where does the join cost `p[i-1] · p[k] · p[j]` come from?** Two facts, and neither is arbitrary:
+**Where does the join cost `p[i-1] · p[k] · p[j]` come from?** 
 
 ![Telescoping dimensions and the cost of one multiplication](assets/dynamic-programming-partition/matrix-mult-cost.svg)
 
@@ -40,6 +41,14 @@ So `f(i,k)` and `f(k+1,j)` pay for collapsing each half optimally, and the `+ p[
 f(i, j) = min over k in [i, j-1] of  f(i,k) + f(k+1,j) + p[i-1]·p[k]·p[j]
 base: f(i, i) = 0   (a single matrix needs no multiplication)
 ```
+
+**The same split, indexed the other way.** Above, `k` marks where the *left* half **ends** (`[i..k]` and `[k+1..j]`). Many write-ups instead let `k` mark where the *right* half **begins** — halves `[i..k-1]` and `[k..j]` — so `k` runs `i+1 → j`. Now the left half collapses to `p[i-1] × p[k-1]` and the right to `p[k-1] × p[j]`, and the shared boundary is `p[k-1]`, so the join cost shifts to `p[i-1]·p[k-1]·p[j]`:
+
+```text
+f(i, j) = min over k in [i+1, j] of  f(i,k-1) + f(k,j) + p[i-1]·p[k-1]·p[j]
+```
+
+It's the identical algorithm — each `k` here is just `(the k above) + 1`, so both scan the same set of splits and return the same answer. The only thing to keep consistent is the pairing: **left-ends-at-`k`** goes with `p[k]` and `k ∈ [i, j-1]`; **right-starts-at-`k`** goes with `p[k-1]` and `k ∈ [i+1, j]`. Mixing the boundary (`p[k]` vs `p[k-1]`) with the wrong loop bound is the usual off-by-one bug.
 
 ### Step 1 — Recursion
 
@@ -94,15 +103,44 @@ func mcm(p []int) int {
 }
 ```
 
-### Step 3 — Tabulation (translate the memo — fill by length)
+### Step 3 — Tabulation (translate the memo)
 
-The translation is the same move as every other note: the memo **expands** a range downward into shorter sub-ranges, so the table **builds up** from the shortest ranges first. For a linear DP that flip was "loop `0→n` instead of recursing `n→0`"; for interval DP the loop variable is the interval **length**.
+reverse the i and j flow ; i flow from n-1 to 1 .. j flow from 1 to n-1.. but since j >=i we can optimize it to j from i to n-1. Similar to how we did in LIS.
 
-![Interval-DP index inversion: recursion shrinks ranges, tabulation grows length](assets/dynamic-programming-partition/interval-index-inversion.svg)
+```go
+func mcm(p []int) int {
+    n := len(p)
+    dp := make([][]int, n)
+    for i := range dp {
+        dp[i] = make([]int, n)
+    }
+    for i := n - 1; i >= 1; i-- {        // rows bottom-up: everything "below" is already done
+        for j := i; j <= n-1; j++ {      // columns left-to-right: everything "left" is already done
+            if i == j {
+                dp[i][j] = 0             // a single matrix needs no multiplication
+                continue
+            }
+            dp[i][j] = INF
+            for k := i; k < j; k++ {     // the split reads only finished cells, so either direction works
+                dp[i][j] = min(dp[i][j], dp[i][k]+dp[k+1][j]+p[i-1]*p[k]*p[j])
+            }
+        }
+    }
+    return dp[1][n-1]
+}
+```
 
-`f(i, j)` reads `f(i, k)` (same row, to the left) and `f(k+1, j)` (same column, below) — **both shorter intervals**. So the table must fill short intervals before long ones. Call the variable that orders a bottom-up fill the **clock**: it is whatever has to *increase* so that every cell's dependencies are already done by the time you reach it. In a linear DP the clock is the index `i` (fill `0 → n`); in interval DP the clock is the interval **length** (fill `1 → n`), because a cell never depends on a *longer* interval, only shorter ones. So the table fills diagonal by diagonal, in order of increasing length.
+![Translation checklist: the interval recursion mapped to the bottom-up fill — dp[i][j] needs its row-LEFT and column-BELOW neighbours, so fill rows bottom-up (i: n-1→1) and columns left-to-right (j: i→n-1)](assets/dynamic-programming-partition/interval-recursion-to-tabulation.svg)
 
-![Interval DP fills by increasing length](assets/dynamic-programming-partition/interval-fill-order.svg)
+Another way to *see* why length is the clock — rather than trust the index arithmetic — is to draw the recurrence's **dependency DAG** and read the fill order off it. Do it for the tiny chain `[0..4]`.
+
+Each subproblem is a node, `(i,j)` = the range `[i..j]`. Start from the answer `(0,4)` and draw an edge to everything it reads: it splits at `k`, so it points to both halves — `(0,0)&(1,4)`, `(0,1)&(2,4)`, `(0,2)&(3,4)`, `(0,3)&(4,4)`, i.e. every `(0,k)` and every `(k+1,4)`. Expand those the same way and you keep bottoming out at single elements `(i,i)`, which need nothing.
+
+Drop each node at `row i, column j`. Only `i ≤ j` is meaningful, so they fill the **upper-right triangle**: the answer `(0,4)` sits top-right, the bases `(i,i)` on the diagonal. If you look closely `(0,4)` reaches across its whole **row** and down its whole **column**, so dependencies cross *both* axes and no row-by-row or column-by-column sweep respects them.
+
+**Rotate** so equal-length ranges (`j − i` constant) share a horizontal row, and it resolves: the length-1 bases become the bottom row, `(0,4)` is the lone apex, and **every edge points straight down** to a shorter range. Now the order is forced — fill the bottom row, then upward. That is "increasing length," derived instead of memorized.
+
+![The interval DAG for [0..4] placed on the index table, then rotated so equal-length ranges form layers and every edge points down](assets/dynamic-programming-partition/mcm-dag-rotate.svg)
 
 ```go
 func mcm(p []int) int {
@@ -113,8 +151,9 @@ func mcm(p []int) int {
     }
     // closed interval [i..j]: length = number of matrices = j-i+1; one matrix (length 1) is the base
     for length := 2; length <= n-1; length++ {
-        for i := 1; i+length-1 <= n-1; i++ {
-            j := i + length - 1 // closed: i and j are real matrices, so the -1
+      // smallest legal value of i = 1 because we p[i-1] 
+        for i := 1; i+length-1 <= n-1; i++ {  
+            j := i + length - 1 
             dp[i][j] = INF
             for k := i; k < j; k++ {
                 dp[i][j] = min(dp[i][j], dp[i][k]+dp[k+1][j]+p[i-1]*p[k]*p[j])
@@ -143,6 +182,7 @@ So when you saw "length starts at 2" in both but the indexing felt off-by-one, t
 ## Problem 2: Min Cost to Cut a Stick
 
 > **Problem.** A stick of length `L` with required `cuts` positions. Each cut costs the **current length** of the piece being cut. Cutting order is free; minimize total cost. ([LeetCode 1547](https://leetcode.com/problems/minimum-cost-to-cut-a-stick/).)
+> **Example.** `n = 7`, `cuts = [1, 3, 4, 5]` → `16` — the cut order `3, 5, 1, 4` costs `7 + 4 + 3 + 2`.
 
 **The reframe:** add sentinels `0` and `L` to the cuts and sort them. Now `f(i, j)` = min cost to make all cuts strictly between positions `c[i]` and `c[j]`. Whichever cut `k` you make **first** in that piece costs `c[j] - c[i]` (the whole current length), and splits the work into `[i..k]` and `[k..j]`.
 
@@ -150,6 +190,20 @@ So when you saw "length starts at 2" in both but the indexing felt off-by-one, t
 f(i, j) = min over k in (i, j) of  f(i,k) + f(k,j) + (c[j] - c[i])
 base: adjacent sentinels (no cut between them) cost 0
 ```
+
+**On the worked example.** With `cuts = [1,3,4,5]` and the two ends `{0,7}`, the walls are `c = [0,1,3,4,5,7]` (indices `0..5`) and the answer is `dp[0][5]`. The same computation has two faces.
+
+*Top-down — one order.* The first cut fixes an entire tree: cut `[0,7]` at `4`, pay `+7` (the current length), and you're left with `[0,4]` and `[4,7]` to solve the same way — recursing until every piece is two adjacent walls with nothing between (cost `0`).
+
+![One end-to-end decomposition: cut [0,7] at 4 and recurse on each piece down to adjacent-wall leaves; each piece is a triangle cell, total 17](assets/dynamic-programming-partition/cutstick-decompose-tree.svg)
+
+That is **one** parenthesization (total `17`); each piece `[a,b]` is a triangle cell `(i,j)`. Cutting `4` first isn't optimal — a different first cut grows a different tree over the *same* shared sub-pieces.
+
+*Bottom-up — every order at once.* Rotate the subproblem table by **gap** `j−i`: adjacent-wall bases (cost `0`) form the bottom row, the whole stick is the apex, every edge points down. Fill gap-by-gap, each cell keeping the best over its splits, and the apex settles on `16` (first cut at `3`, not `4`).
+
+![The Cut a Stick DAG on the wall table, then rotated by gap; costs fill from 0 at the adjacent-wall bases up to 16 at the apex](assets/dynamic-programming-partition/cutstick-dag-rotate.svg)
+
+It's the same DAG both times: the recursion walks it root-down, one branch at a time; the loop below fills it bottom-up, every cell together.
 
 ```go
 func minCostCutStick(stickLen int, cuts []int) int {
@@ -182,6 +236,7 @@ Same triangular fill; the only new idea is **adding boundary sentinels** so the 
 ## Problem 3: Burst Balloons
 
 > **Problem.** Bursting balloon `i` earns `nums[i-1] · nums[i] · nums[i+1]` (treating out-of-range as `1`). After it bursts, its neighbours become adjacent. Maximize total coins. ([LeetCode 312](https://leetcode.com/problems/burst-balloons/).)
+> **Example.** `nums = [3, 1, 5, 8]` → `167` — burst order `1, 5, 3, 8` yields `3·1·5 + 3·5·8 + 1·3·8 + 1·8·1`.
 
 The naive instinct — *"which balloon do I burst first?"* — fails, because bursting changes the neighbours of everything else, so the two sides are **coupled**. The fix is to ask **which balloon bursts *last*** in a range:
 
@@ -194,6 +249,20 @@ pad nums with 1 on both ends -> a
 f(i, j) = max over k in (i, j) of  f(i,k) + f(k,j) + a[i]·a[k]·a[j]
 (open interval: f(i,j) bursts everything strictly between i and j)
 ```
+
+**On the worked example.** Pad `nums = [3,1,5,8]` with `1`s → `a = [1,3,1,5,8,1]` (indices `0..5`), answer `dp[0][5]`. It's the *same* open-interval triangle as Cut a Stick — only the join cost and `max` differ.
+
+*Top-down — one order.* Each interval picks the balloon that bursts **last**; its neighbours are then the fixed boundaries `i, j`, earning `a[i]·a[k]·a[j]`. Burst `8` last in `(0,5)` and you're left with `(0,4)` to solve the same way, down to adjacent-index bases.
+
+![One Burst Balloons decomposition by last-to-burst: 8 last in (0,5), then 3, then 5, then 1; deepest first gives order 1,5,3,8, total 167](assets/dynamic-programming-partition/burst-decompose-tree.svg)
+
+Because the deepest bursts fire first, this tree *is* the order `1, 5, 3, 8` from the statement — total `167`.
+
+*Bottom-up — every order at once.* Rotate the table by **gap**: adjacent-index bases (`0`) form the bottom row, the whole row is the apex, and each cell keeps the **max** over its splits, climbing to `167`.
+
+![The Burst Balloons DAG rotated by gap; coins fill with a max from 0 at the bases to 167 at the apex, last balloon 8](assets/dynamic-programming-partition/burst-dag-rotate.svg)
+
+Structurally it's Cut a Stick with the labels swapped — superdiagonal bases, shared-`k` split `dp[i][k]+dp[k][j]` — trading `min` + length-cost for `max` + the product `a[i]·a[k]·a[j]`.
 
 ```go
 func maxCoins(nums []int) int {
@@ -297,6 +366,18 @@ func maxSumAfterPartitioning(arr []int, k int) int {
     return dp[n]
 }
 ```
+
+**On the worked example** (`arr = [1,15,7,9,2,5,10]`, `k=3` → `84`). The two faces look different from Problems 1–3 precisely because the shape is **1-D, not triangular**.
+
+*Top-down — one segmentation.* Peel the **last chunk** off the prefix and what remains is a shorter prefix — a *single* child. So one segmentation is a **chain**, not a binary tree; score each chunk `max × length`.
+
+![One front-partition segmentation of [1,15,7,9,2,5,10] into [1,15,7],[9],[2,5,10] scored 45,9,30; a peel chain f(0)→f(3)→f(4)→f(7), total 84](assets/dynamic-programming-partition/maxsum-segmentation.svg)
+
+*Bottom-up — every segmentation at once.* `dp[i]` reads `dp[i-1 … i-k]` (last-chunk length `≤ k`), all sitting **to the left** — so there's no triangle and no rotation, only a single forward sweep.
+
+![The front-partition DAG is 1-D: dp[i] reads dp[i-1..i-3] to its left, filled left-to-right, dp[7]=84 via last chunk length 3](assets/dynamic-programming-partition/maxsum-frontdag.svg)
+
+That is the whole contrast with Cut a Stick / Burst Balloons: two recursive halves make a triangle you fill by length; one peeled chunk makes a **line** you fill left-to-right.
 
 Both are the *front* shape: **`f(i)` = best over the choice of where the last chunk starts.** Compare with the interval shape, where you choose where to split a *range in the middle*.
 

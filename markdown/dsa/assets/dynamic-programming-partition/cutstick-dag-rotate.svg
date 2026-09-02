@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="418" viewBox="0 0 900 418" role="img" aria-labelledby="t d">
+  <title id="t">Cut a Stick dependency DAG on the real input n=7 cuts 1,3,4,5, filled by gap</title>
+  <desc id="d">The walls are the given cut positions plus the two ends as sentinels: cuts 1,3,4,5 together with 0 and 7 sorted give c = 0,1,3,4,5,7 at indices 0 to 5. A subproblem (i,j) is the min cost to make every cut strictly between walls i and j. Left: the nodes fill the strictly upper triangle; the answer (0,5) is top-right and the gap-1 adjacent-wall bases sit on the superdiagonal while the main diagonal is unused. Right: rotating so equal-gap subproblems share a row shows the costs filling from the bottom: gap-1 walls cost 0, then 3,3,2,3, then 7,6,6, then 10,12, and finally 16 at the apex. The apex 16 equals dp0,2 which is 3 plus dp2,5 which is 6 plus the whole length 7, meaning the first cut is made at position 3.</desc>
+  <defs>
+    <marker id="dp4" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L8,3 z" fill="#7c3aed"/></marker>
+    <marker id="up4" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L8,3 z" fill="#d97706"/></marker>
+  </defs>
+  <style>
+    .h{font:600 15px system-ui,sans-serif;fill:#0f172a}
+    .sub{font:13px system-ui,sans-serif;fill:#334155}
+    .pt{font:600 13px system-ui,sans-serif;fill:#334155;text-anchor:middle}
+    .base{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .dep{fill:#dbeafe;stroke:#60a5fa;stroke-width:1.8}
+    .cell{fill:#fff;stroke:#cbd5e1;stroke-width:1.5}
+    .tgt{fill:#fff7ed;stroke:#f97316;stroke-width:2.4}
+    .unused{fill:#f8fafc;stroke:#e2e8f0;stroke-width:1.2;stroke-dasharray:3 3}
+    .ct{font:600 10px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .hd{font:10px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .boxs{fill:#f1f5f9;stroke:#94a3b8;stroke-width:1.5}
+    .boxcut{fill:#dbeafe;stroke:#3b82f6;stroke-width:1.5}
+    .boxv{font:600 13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .boxi{font:9px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .dep-a{stroke:#7c3aed;stroke-width:1.8;stroke-dasharray:4 3;fill:none;marker-end:url(#dp4)}
+    .fan{stroke:#7c3aed;stroke-width:1.2;stroke-dasharray:3 3;fill:none;opacity:.55}
+    .fanw{stroke:#f97316;stroke-width:2.2;fill:none}
+    .up-a{stroke:#d97706;stroke-width:2.4;fill:none;marker-end:url(#up4)}
+    .cap{font:12px system-ui,sans-serif;fill:#475569}
+    .tag{font:600 11px system-ui,sans-serif;fill:#b45309}
+    .empty{font:10px system-ui,sans-serif;fill:#cbd5e1;text-anchor:middle}
+    .dir{font:600 12px system-ui,sans-serif;fill:#b45309}
+    .idx2{font:8px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .val{font:700 13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .valb{font:700 14px ui-monospace,Menlo,monospace;fill:#c2410c;text-anchor:middle}
+  </style>
+
+  <text class="h" x="20" y="22">Cut a Stick on the real input:  n = 7,  cuts = [1, 3, 4, 5]</text>
+  <text class="sub" x="20" y="58">walls = cuts + ends {0,7}, sorted →</text>
+
+  <!-- wall boxes: sentinels grey, given cuts blue -->
+  <rect class="boxs"   x="300" y="38" width="32" height="28" rx="4"/><text class="boxv" x="316" y="57">0</text><text class="boxi" x="316" y="80">i=0</text>
+  <rect class="boxcut" x="336" y="38" width="32" height="28" rx="4"/><text class="boxv" x="352" y="57">1</text><text class="boxi" x="352" y="80">1</text>
+  <rect class="boxcut" x="372" y="38" width="32" height="28" rx="4"/><text class="boxv" x="388" y="57">3</text><text class="boxi" x="388" y="80">2</text>
+  <rect class="boxcut" x="408" y="38" width="32" height="28" rx="4"/><text class="boxv" x="424" y="57">4</text><text class="boxi" x="424" y="80">3</text>
+  <rect class="boxcut" x="444" y="38" width="32" height="28" rx="4"/><text class="boxv" x="460" y="57">5</text><text class="boxi" x="460" y="80">4</text>
+  <rect class="boxs"   x="480" y="38" width="32" height="28" rx="4"/><text class="boxv" x="496" y="57">7</text><text class="boxi" x="496" y="80">5</text>
+  <text class="tag" x="530" y="49">grey = ends (sentinels)</text>
+  <text class="tag" x="530" y="66" style="fill:#1d4ed8">blue = your cuts</text>
+
+  <!-- ============ LEFT: DAG on the wall table ============ -->
+  <text class="pt" x="196" y="99">1 · the DAG on the wall table</text>
+  <text class="hd" x="98" y="112">j=0</text><text class="hd" x="138" y="112">1</text><text class="hd" x="178" y="112">2</text><text class="hd" x="218" y="112">3</text><text class="hd" x="258" y="112">4</text><text class="hd" x="298" y="112">5</text>
+  <text class="hd" x="66" y="140">i=0</text><text class="hd" x="70" y="180">1</text><text class="hd" x="70" y="220">2</text><text class="hd" x="70" y="260">3</text><text class="hd" x="70" y="300">4</text><text class="hd" x="70" y="340">5</text>
+
+  <!-- unused main diagonal -->
+  <rect class="unused" x="80"  y="118" width="36" height="36" rx="5"/>
+  <rect class="unused" x="120" y="158" width="36" height="36" rx="5"/>
+  <rect class="unused" x="160" y="198" width="36" height="36" rx="5"/>
+  <rect class="unused" x="200" y="238" width="36" height="36" rx="5"/>
+  <rect class="unused" x="240" y="278" width="36" height="36" rx="5"/>
+  <rect class="unused" x="280" y="318" width="36" height="36" rx="5"/>
+
+  <!-- row 0 -->
+  <rect class="base" x="120" y="118" width="36" height="36" rx="5"/><text class="ct" x="138" y="136">0,1</text>
+  <rect class="dep"  x="160" y="118" width="36" height="36" rx="5"/><text class="ct" x="178" y="136">0,2</text>
+  <rect class="dep"  x="200" y="118" width="36" height="36" rx="5"/><text class="ct" x="218" y="136">0,3</text>
+  <rect class="dep"  x="240" y="118" width="36" height="36" rx="5"/><text class="ct" x="258" y="136">0,4</text>
+  <rect class="tgt"  x="280" y="118" width="36" height="36" rx="5"/><text class="ct" x="298" y="136">0,5</text>
+  <!-- row 1 -->
+  <rect class="base" x="160" y="158" width="36" height="36" rx="5"/><text class="ct" x="178" y="176">1,2</text>
+  <rect class="cell" x="200" y="158" width="36" height="36" rx="5"/><text class="ct" x="218" y="176">1,3</text>
+  <rect class="cell" x="240" y="158" width="36" height="36" rx="5"/><text class="ct" x="258" y="176">1,4</text>
+  <rect class="dep"  x="280" y="158" width="36" height="36" rx="5"/><text class="ct" x="298" y="176">1,5</text>
+  <!-- row 2 -->
+  <rect class="base" x="200" y="198" width="36" height="36" rx="5"/><text class="ct" x="218" y="216">2,3</text>
+  <rect class="cell" x="240" y="198" width="36" height="36" rx="5"/><text class="ct" x="258" y="216">2,4</text>
+  <rect class="dep"  x="280" y="198" width="36" height="36" rx="5"/><text class="ct" x="298" y="216">2,5</text>
+  <!-- row 3 -->
+  <rect class="base" x="240" y="238" width="36" height="36" rx="5"/><text class="ct" x="258" y="256">3,4</text>
+  <rect class="dep"  x="280" y="238" width="36" height="36" rx="5"/><text class="ct" x="298" y="256">3,5</text>
+  <!-- row 4 -->
+  <rect class="base" x="280" y="278" width="36" height="36" rx="5"/><text class="ct" x="298" y="296">4,5</text>
+
+  <text class="empty" x="150" y="300">unused (i ≥ j)</text>
+
+  <text class="cap" x="20" y="374">bases = adjacent walls (gap 1) on the superdiagonal;</text>
+  <text class="cap" x="20" y="392">diagonal unused. (0,5) reads dp[0][k] + dp[k][5].</text>
+
+  <!-- ============ RIGHT: rotated gap layers with COSTS ============ -->
+  <text class="pt" x="650" y="99">2 · rotate → gap layers, filled with costs</text>
+
+  <!-- fan edges from apex to its deps (winning k=2 pair highlighted) -->
+  <path class="fan" d="M650 147 L550 323"/>
+  <path class="fan" d="M650 147 L675 191"/>
+  <path class="fanw" d="M650 147 L575 279"/>
+  <path class="fanw" d="M650 147 L700 235"/>
+  <path class="fan" d="M650 147 L600 235"/>
+  <path class="fan" d="M650 147 L725 279"/>
+  <path class="fan" d="M650 147 L625 191"/>
+  <path class="fan" d="M650 147 L750 323"/>
+
+  <!-- gap5 apex -->
+  <rect class="tgt"  x="628" y="128" width="44" height="38" rx="5"/><text class="idx2" x="650" y="141">0,5</text><text class="valb" x="650" y="159">16</text>
+  <!-- gap4 -->
+  <rect class="cell" x="603" y="172" width="44" height="38" rx="5"/><text class="idx2" x="625" y="185">0,4</text><text class="val" x="625" y="203">10</text>
+  <rect class="cell" x="653" y="172" width="44" height="38" rx="5"/><text class="idx2" x="675" y="185">1,5</text><text class="val" x="675" y="203">12</text>
+  <!-- gap3 -->
+  <rect class="cell" x="578" y="216" width="44" height="38" rx="5"/><text class="idx2" x="600" y="229">0,3</text><text class="val" x="600" y="247">7</text>
+  <rect class="cell" x="628" y="216" width="44" height="38" rx="5"/><text class="idx2" x="650" y="229">1,4</text><text class="val" x="650" y="247">6</text>
+  <rect class="cell" x="678" y="216" width="44" height="38" rx="5"/><text class="idx2" x="700" y="229">2,5</text><text class="val" x="700" y="247">6</text>
+  <!-- gap2 -->
+  <rect class="cell" x="553" y="260" width="44" height="38" rx="5"/><text class="idx2" x="575" y="273">0,2</text><text class="val" x="575" y="291">3</text>
+  <rect class="cell" x="603" y="260" width="44" height="38" rx="5"/><text class="idx2" x="625" y="273">1,3</text><text class="val" x="625" y="291">3</text>
+  <rect class="cell" x="653" y="260" width="44" height="38" rx="5"/><text class="idx2" x="675" y="273">2,4</text><text class="val" x="675" y="291">2</text>
+  <rect class="cell" x="703" y="260" width="44" height="38" rx="5"/><text class="idx2" x="725" y="273">3,5</text><text class="val" x="725" y="291">3</text>
+  <!-- gap1 bases -->
+  <rect class="base" x="528" y="304" width="44" height="38" rx="5"/><text class="idx2" x="550" y="317">0,1</text><text class="val" x="550" y="335">0</text>
+  <rect class="base" x="578" y="304" width="44" height="38" rx="5"/><text class="idx2" x="600" y="317">1,2</text><text class="val" x="600" y="335">0</text>
+  <rect class="base" x="628" y="304" width="44" height="38" rx="5"/><text class="idx2" x="650" y="317">2,3</text><text class="val" x="650" y="335">0</text>
+  <rect class="base" x="678" y="304" width="44" height="38" rx="5"/><text class="idx2" x="700" y="317">3,4</text><text class="val" x="700" y="335">0</text>
+  <rect class="base" x="728" y="304" width="44" height="38" rx="5"/><text class="idx2" x="750" y="317">4,5</text><text class="val" x="750" y="335">0</text>
+
+  <text class="hd" x="500" y="151" style="text-anchor:end">gap 5</text>
+  <text class="hd" x="500" y="195" style="text-anchor:end">4</text>
+  <text class="hd" x="500" y="239" style="text-anchor:end">3</text>
+  <text class="hd" x="500" y="283" style="text-anchor:end">2</text>
+  <text class="hd" x="500" y="327" style="text-anchor:end">1</text>
+
+  <path class="up-a" d="M812 334 V132"/>
+  <text class="dir" transform="rotate(-90 800 233)" text-anchor="middle" x="800" y="233">fill gap 1 → 5</text>
+
+  <text class="cap" x="474" y="374">costs fill by gap: gap-1 walls are 0, growing to 16 at the apex.</text>
+  <text class="cap" x="474" y="392" style="fill:#c2410c">16 = dp[0][2]·3 + dp[2][5]·6 + length·7  → first cut at position 3.</text>
+</svg>
