@@ -25,6 +25,7 @@ This note continues [`dynamic-programming.md`](dynamic-programming.md), which es
 ## Problem 2: Frog Jump
 
 > **Problem.** `heights[i]` is the height of stair `i`. A frog starts on stair `0` and wants to reach stair `n-1`. From stair `i` it may jump to `i+1` or `i+2`, spending `|heights[i] - heights[j]|` energy. Return the **minimum total energy**. (Striver's classic; no exact LeetCode counterpart, but it is the optimization twin of [Min Cost Climbing Stairs](https://leetcode.com/problems/min-cost-climbing-stairs/).)
+> **Example.** `heights = [10, 30, 40, 20]` → `30` — jump `0 → 1 → 3`, cost `|10-30| + |30-20| = 20 + 10`.
 
 **The only change from Climbing Stairs:** we are no longer *counting* paths, we are *optimizing* one. So the combine step becomes **`min`** instead of **`+`**, and each edge now carries a cost.
 
@@ -141,6 +142,7 @@ func frogJump(h []int) int {
 ## Problem 3: Frog Jump with K distances
 
 > **Problem.** Same as Frog Jump, but the frog may jump from `1` up to `k` stairs ahead. Minimize energy.
+> **Example.** `heights = [10, 30, 40, 50, 20]`, `k = 3` → `30` — jump `0 → 1 → 4`, cost `20 + 10`.
 
 **The change:** the look-back set is no longer exactly `{i-1, i-2}`. It is every previous stair in the range `[i-k, i-1]` that still exists, so the recurrence gains an inner loop.
 
@@ -270,6 +272,7 @@ So the advanced version needs range-min queries by height over the last `k` indi
 ## Problem 4: House Robber (Maximum Sum of Non-Adjacent Elements)
 
 > **Problem.** Given house values `nums`, choose a subset with **maximum sum such that no two chosen houses are adjacent**. ([LeetCode 198](https://leetcode.com/problems/house-robber/).)
+> **Example.** `nums = [2, 7, 9, 3, 1]` → `12` — rob houses `2 + 9 + 1`.
 
 **The change in framing:** instead of "how did I arrive at `i`", we ask "**do I take house `i` or not?**" — the **pick / skip** decision. This is the single most important pattern in DP, because every subsequence / knapsack problem is built on it.
 
@@ -352,6 +355,7 @@ func rob(nums []int) int {
 ## Problem 5: House Robber II (circular)
 
 > **Problem.** Same as House Robber, but the houses are arranged in a **circle**, so the first and last are adjacent. ([LeetCode 213](https://leetcode.com/problems/house-robber-ii/).)
+> **Example.** `nums = [2, 3, 2]` → `3` — rob the middle house alone; the `2`s at the ends are adjacent in a circle.
 
 **The change:** one new constraint — `nums[0]` and `nums[n-1]` can't both be taken. Rather than invent a new recurrence, **reduce it to the problem we already solved**: in any valid plan you either skip the first house or skip the last (you can't keep both). So run the linear robber twice and take the better.
 

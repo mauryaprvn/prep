@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="260" viewBox="0 0 640 260" role="img" aria-labelledby="t d">
+  <title id="t">State: the occupant of the socket names its successor</title>
+  <desc id="d">An Order struct holds a state field containing Submitted. Calling state.Approve returns Approved, which loops back to replace the field. A strip below shows Draft to Submitted to Approved or Rejected.</desc>
+  <defs>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <marker id="go" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#479a74"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.g{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.a{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .socket{fill:#fff;stroke:#9fb1c3;stroke-width:1.4;stroke-dasharray:5 4}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}.code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .ret{stroke:#479a74;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#go)}
+      .step{stroke:#9fb1c3;stroke-width:1.5;fill:none;marker-end:url(#ao)}
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="260"/>
+  <rect class="card" x="8" y="8" width="624" height="244" rx="12"/>
+  <text class="t title" x="26" y="38">State: the occupant of the socket names its successor</text>
+
+  <rect class="b" x="50" y="76" width="240" height="90" rx="8"/>
+  <text class="t val c" x="170" y="100">Order</text>
+  <rect class="socket" x="70" y="116" width="200" height="34" rx="6"/>
+  <rect class="a" x="76" y="121" width="120" height="24" rx="12"/>
+  <text class="t code c" x="136" y="133">Submitted</text>
+  <text class="t code" x="204" y="137">state</text>
+
+  <text class="t code" x="330" y="96">o.state = o.state.Approve(o)</text>
+  <rect class="g" x="410" y="116" width="120" height="26" rx="13"/>
+  <text class="t code c" x="470" y="129">Approved</text>
+  <path class="ret" d="M406 129 C 350 132, 320 132, 276 133"/>
+  <text class="t lab c" x="470" y="160">the return value replaces the field</text>
+
+  <rect class="b" x="60"  y="192" width="96" height="30" rx="15"/><text class="t val c" x="108" y="207">Draft</text>
+  <rect class="a" x="216" y="192" width="110" height="30" rx="15"/><text class="t val c" x="271" y="207">Submitted</text>
+  <rect class="g" x="396" y="176" width="104" height="30" rx="15"/><text class="t val c" x="448" y="191">Approved</text>
+  <rect class="b" x="396" y="212" width="104" height="30" rx="15"/><text class="t val c" x="448" y="227">Rejected</text>
+  <path class="step" d="M156 207 L 212 207"/>
+  <path class="step" d="M326 200 L 392 191"/>
+  <path class="step" d="M326 214 L 392 224"/>
+  <text class="t lab c" x="184" y="196">submit</text>
+  <text class="t lab c" x="360" y="182">approve</text>
+  <text class="t lab c" x="360" y="240">reject</text>
+
+  <text class="t lab" x="520" y="207">the caller never</text>
+  <text class="t lab" x="520" y="223">assigns the field</text>
+</svg>

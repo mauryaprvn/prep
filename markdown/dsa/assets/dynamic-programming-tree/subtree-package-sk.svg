@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="260" viewBox="0 0 640 260" role="img" aria-labelledby="title desc">
+  <title id="title">S and K subtree package</title>
+  <desc id="desc">A child subtree returns K, the number of nodes, and S, the total distance from the child to those nodes. The parent adds one for each of the K nodes, so the contribution is S plus K.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <style>
+    .h{font:600 14px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#111827}
+    .t{font:12px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#374151}
+    .m{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#111827}
+    .edge{stroke:#9ca3af;stroke-width:1.8}
+    .arrow{stroke:#6b7280;stroke-width:1.5;fill:none;marker-end:url(#arrow)}
+    .node{fill:#f9fafb;stroke:#6b7280;stroke-width:1.5}
+    .focus{fill:#eff6ff;stroke:#2563eb;stroke-width:1.6}
+    .box{fill:#ffffff;stroke:#d1d5db;stroke-width:1}
+    .soft{fill:#f9fafb;stroke:#d1d5db;stroke-width:1}
+    .txt{font:600 12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#111827;text-anchor:middle;dominant-baseline:central}
+  </style>
+
+  <rect class="box" x="16" y="16" width="608" height="228" rx="8"/>
+  <text class="h" x="34" y="44">Child subtree package</text>
+
+  <line class="edge" x1="142" y1="72" x2="142" y2="116"/>
+  <line class="edge" x1="142" y1="148" x2="100" y2="202"/>
+  <line class="edge" x1="142" y1="148" x2="142" y2="202"/>
+  <line class="edge" x1="142" y1="148" x2="184" y2="202"/>
+
+  <circle class="node" cx="142" cy="60" r="15"/><text class="txt" x="142" y="60">0</text>
+  <circle class="focus" cx="142" cy="132" r="16"/><text class="txt" x="142" y="132">2</text>
+  <circle class="node" cx="100" cy="214" r="14"/><text class="txt" x="100" y="214">3</text>
+  <circle class="node" cx="142" cy="214" r="14"/><text class="txt" x="142" y="214">4</text>
+  <circle class="node" cx="184" cy="214" r="14"/><text class="txt" x="184" y="214">5</text>
+
+  <path class="arrow" d="M214 134 C252 134 270 126 306 102"/>
+  <rect class="soft" x="318" y="66" width="270" height="78" rx="6"/>
+  <text class="m" x="338" y="92">K = 4 nodes: {2,3,4,5}</text>
+  <text class="m" x="338" y="118">S = 0 + 1 + 1 + 1 = 3</text>
+
+  <text class="t" x="318" y="176">From parent 0, each of those K nodes is one edge farther:</text>
+  <text class="m" x="318" y="204">subtree contribution = S + K = 3 + 4 = 7</text>
+</svg>

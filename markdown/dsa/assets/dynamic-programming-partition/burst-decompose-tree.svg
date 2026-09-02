@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="446" viewBox="0 0 880 446" role="img" aria-labelledby="t d">
+  <title id="t">One Burst Balloons decomposition by choosing the last balloon to burst</title>
+  <desc id="d">With padded a = 1,3,1,5,8,1, each interval picks the balloon that bursts last; its two neighbours are then the fixed boundaries i and j, earning a[i] times a[k] times a[j]. Interval (0,5) bursts balloon 8 last for 1 times 8 times 1 = 8, leaving (0,4) and the base (4,5). Interval (0,4) bursts 3 last for 1 times 3 times 8 = 24, leaving base (0,1) and (1,4). Interval (1,4) bursts 5 last for 3 times 5 times 8 = 120, leaving (1,3) and base (3,4). Interval (1,3) bursts 1 last for 3 times 1 times 5 = 15, leaving bases (1,2) and (2,3). Total 8 plus 24 plus 120 plus 15 = 167. The deepest bursts happen first, giving actual order 1,5,3,8.</desc>
+  <defs>
+    <marker id="tri2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/></marker>
+  </defs>
+  <style>
+    .h{font:600 15px system-ui,sans-serif;fill:#0f172a}
+    .sub{font:12px system-ui,sans-serif;fill:#475569}
+    .cell{fill:#fff;stroke:#94a3b8;stroke-width:1.6}
+    .base{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .pc{font:700 13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .cost{font:600 10px ui-monospace,Menlo,monospace;fill:#c2410c;text-anchor:middle}
+    .bt{font:600 10px ui-monospace,Menlo,monospace;fill:#15803d;text-anchor:middle}
+    .edge{stroke:#94a3b8;stroke-width:1.6;fill:none;marker-end:url(#tri2)}
+    .cap{font:12px system-ui,sans-serif;fill:#475569}
+    .capb{font:600 12px system-ui,sans-serif;fill:#c2410c}
+  </style>
+
+  <text class="h" x="20" y="24">One decomposition — pick the LAST balloon to burst in each interval</text>
+  <text class="sub" x="20" y="44">padded a = [1, 3, 1, 5, 8, 1];  cost of bursting k last in (i,j) = a[i]·a[k]·a[j]  (its neighbours are the boundaries)</text>
+
+  <!-- edges -->
+  <path class="edge" d="M440 76 L286 110"/>
+  <path class="edge" d="M440 76 L624 110"/>
+  <path class="edge" d="M280 154 L176 190"/>
+  <path class="edge" d="M280 154 L394 190"/>
+  <path class="edge" d="M400 234 L328 270"/>
+  <path class="edge" d="M400 234 L494 270"/>
+  <path class="edge" d="M322 314 L258 350"/>
+  <path class="edge" d="M322 314 L386 350"/>
+
+  <!-- root (0,5) -->
+  <rect class="cell" x="380" y="54" width="120" height="44" rx="7"/><text class="pc" x="440" y="73">(0,5)</text><text class="cost" x="440" y="90">k=4 · 1·8·1=+8</text>
+  <!-- level 1 -->
+  <rect class="cell" x="220" y="110" width="120" height="44" rx="7"/><text class="pc" x="280" y="129">(0,4)</text><text class="cost" x="280" y="146">k=1 · 1·3·8=+24</text>
+  <rect class="base" x="570" y="110" width="120" height="44" rx="7"/><text class="pc" x="630" y="129">(4,5)</text><text class="bt" x="630" y="146">base · 0</text>
+  <!-- level 2 -->
+  <rect class="base" x="108" y="190" width="120" height="44" rx="7"/><text class="pc" x="168" y="209">(0,1)</text><text class="bt" x="168" y="226">base · 0</text>
+  <rect class="cell" x="340" y="190" width="120" height="44" rx="7"/><text class="pc" x="400" y="209">(1,4)</text><text class="cost" x="400" y="226">k=3 · 3·5·8=+120</text>
+  <!-- level 3 -->
+  <rect class="cell" x="262" y="270" width="120" height="44" rx="7"/><text class="pc" x="322" y="289">(1,3)</text><text class="cost" x="322" y="306">k=2 · 3·1·5=+15</text>
+  <rect class="base" x="440" y="270" width="120" height="44" rx="7"/><text class="pc" x="500" y="289">(3,4)</text><text class="bt" x="500" y="306">base · 0</text>
+  <!-- level 4 -->
+  <rect class="base" x="198" y="350" width="120" height="44" rx="7"/><text class="pc" x="258" y="369">(1,2)</text><text class="bt" x="258" y="386">base · 0</text>
+  <rect class="base" x="326" y="350" width="120" height="44" rx="7"/><text class="pc" x="386" y="369">(2,3)</text><text class="bt" x="386" y="386">base · 0</text>
+
+  <!-- captions -->
+  <text class="cap" x="20" y="418">total = 8 + 24 + 120 + 15 = <tspan class="capb">167</tspan>  ·  deepest bursts happen first → actual order 1, 5, 3, 8 (matches the example).</text>
+  <text class="cap" x="20" y="438">reasoning about the <tspan class="capb">last</tspan> balloon fixes its neighbours to the boundaries i, j — that is what decouples the two sides.</text>
+</svg>

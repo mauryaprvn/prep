@@ -147,9 +147,41 @@ Identity vs position. That is the only decision in this family, and it recurs ev
 
 ### S2. When each frame carries a running number
 
-Same push/pop shape as S1. One change: each frame now owns a number — a running count or score. When the frame closes, the pop rule says how that number folds into the frame below.
+The push/pop shape is exactly S1's; the one change is that a frame now carries a value that folds into the frame below when it closes. To *see* why that works — and to see it for every problem in this family — stop scanning the string left to right and **redraw it as nested boxes.**
 
-![Nested boxes score inside-out: completed children add, closing a parent doubles their sum, and the stack folds that result upward](assets/stack-queue-staff-interview-prep-go/frame-carries-partial.svg)
+Every `(` opens a box. Only `(` opens a box, so a letter just drops into whatever box is currently open, and a `)` closes the top box. Boxes side by side are siblings; a box inside a box is nesting. That single redraw is the whole trick: in `(u(love)i)` you can now see `u`, the box `(love)`, and `i` sitting side by side in the outer box — `love` is not inside `u`.
+
+![Reading a parenthesis string as nested boxes: every ( is a box, side-by-side boxes are siblings, a box inside a box is nesting; (()(())) is an outer box holding an empty box and a box wrapping an empty box, and (u(love)i) is an outer box holding u, the box (love), and i](assets/stack-queue-staff-interview-prep-go/parens-as-boxes.svg)
+
+The boxes are only the skeleton, the same for every problem. Each problem just decorates them: it writes something inside a box, and does something to the box when it closes.
+
+- **Scoring (LC 856):** a box holds a **number**, and closing it **doubles** that number before folding it into the parent.
+- **Word reversal (LC 1190):** a box holds **letters**, and closing it **reverses** them before folding them into the parent.
+
+So the engine never changes — three moves, the same everywhere:
+
+```text
+(   push a fresh empty box onto the stack
+    fill the top box as you scan
+)   close: transform the top box, then fold it into the box below
+```
+
+**Sanity check — carry this to every problem in the family.** At each step the number of open boxes on the stack must equal the number of `)` still owed — which is nothing but S1's balance count, `(# '(' so far) − (# ')' so far)`. You can never have three open boxes with only two closes left to come. Because the input here is guaranteed balanced this holds for free, so use it in reverse, as a check on *your* code: if the open-box count ever drifts from the closes still owed, your push/pop is wrong — a `(` that forgot to push, or a `)` that folded the wrong number of times — not the string. Letters never move the count; only `(` opens a box.
+
+```text
+scanning (u(love)i)     open = boxes on the stack, owed = ) still to arrive
+
+   char    open    owed
+   (       1       1
+   u       1       1    ← a letter opens no box
+   (       2       2
+   love    2       2
+   )       1       1
+   i       1       1
+   )       0       0
+```
+
+The two columns match every row, all the way down to `0`. Before you trust any answer — a score, a reversed string, later a decoded `k[...]` — run this in your head: each `(` pushed exactly one box, each `)` folded exactly one back down. That equality is the fastest way to know your framing is right on a problem you have never seen.
 
 **Problems**
 
@@ -160,17 +192,13 @@ Same push/pop shape as S1. One change: each frame now owns a number — a runnin
 > **LC 856 — Score of Parentheses.** Given a balanced string of `(` and `)`, compute its score by the rules `"()" = 1`, `"AB" = A + B`, `"(A)" = 2·A`.
 > Sample: `"(())"` → `2`. `"()()"` → `2`. `"(()(()))"` → `6`.
 
-**First, read “score,” not “square.”** We are assigning a value to a balanced group of parentheses. There is no squaring operation.
+**First, read "score," not "square."** We are assigning a value to a balanced group of parentheses. There is no squaring operation.
 
-#### The intuition: every pair of parentheses is a box
+The scoring rules are those two box moves made concrete — add siblings, double on wrap:
 
-Imagine each matching pair `(...)` as a box that can contain other completed boxes.
-
-- An empty box `()` is the smallest possible unit, so it is worth `1`.
-- Boxes placed side by side add. Therefore `()()` is worth `1 + 1 = 2`.
-- A box wrapped around something doubles everything inside it. Therefore `(())` is worth `2 × 1 = 2`.
-
-Build slightly larger expressions from those two moves:
+- An empty box `()` is the smallest unit, worth `1`.
+- Boxes side by side add: `()()` is `1 + 1 = 2`.
+- A box wrapped around something doubles it: `(())` is `2 × 1 = 2`.
 
 ```text
 ()        = 1
@@ -180,54 +208,18 @@ Build slightly larger expressions from those two moves:
 (()(()))  = 2 × (1 + (2 × 1)) = 6     evaluate inside-out
 ```
 
-The last example is easier to see if we expose the contents of its outer box:
+Each frame answers one question: **how much have the completed boxes inside this still-open `(` scored so far?**
 
-```text
-(()(()))
- ( () (()) )
-   1   2       contents of the outer box: 1 + 2 = 3
- 2 × 3 = 6     the outer box doubles its contents
-```
+- On `(`, push `0`: the new box has nothing completed inside it yet.
+- On `)`, the top box is finished. Turn its inside score into the whole box's score — `0 → 1` for `()`, otherwise `x → 2x` — and add that into the box below, because the box that just closed is now one completed child of its parent.
 
-This is also a tree of nested brackets: an empty pair is a leaf, nesting creates a parent, and side-by-side pairs are siblings. But the box model gives us the exact action the algorithm needs at each character.
+The distinction to hold onto: **a frame stores the score *inside* an open box, not the box's final score.** Closing is what converts inside-score into whole-box-score.
 
-#### What a frame means — and why closing folds upward
+Now watch the stack build character by character on `(()(()))` — the bottom row is the sentinel root outside all parentheses:
 
-Each frame answers one question:
+![Stack trace on (()(())): each ( pushes a fresh 0; each ) turns the top box into its score, 1 for an empty pair or double otherwise, and folds it into the box below, ending at 6](assets/stack-queue-staff-interview-prep-go/stack-trace-856.svg)
 
-> **How much have the completed groups inside this still-open `(` scored so far?**
-
-- On `(`, push `0`: this new pair has no completed groups inside it yet.
-- On `)`, the top frame's pair is finished. Pop its **inside score** and turn it into the score of the whole pair: `0 → 1` for `()`, otherwise `x → 2x` for `(A)`.
-- Add that whole-pair score to the new top, because the pair that just finished is now one completed group inside its parent.
-
-For `(())`, the frames make the nesting explicit:
-
-```text
-after two opens       [root: 0, outer: 0, inner: 0]
-close inner ()        pop 0 → score 1 → outer becomes 0 + 1
-                      [root: 0, outer: 1]
-close outer (())      pop 1 → score 2 → root becomes 0 + 2
-                      [root: 2]
-```
-
-The crucial distinction is: **a frame stores the score inside an open pair, not that pair's final score**. Closing the pair is what converts the inside score into a whole-pair score. We then add it upward because that whole pair belongs inside its parent.
-
-Trace on `(()(()))`; the bottom `0` is the imaginary root outside all parentheses:
-
-```
-char  stack            note
-(     [0, 0]           open outer box; it contains 0 so far
-(     [0, 0, 0]        open a child box
-)     [0, 1]           child was empty: () contributes 1
-(     [0, 1, 0]        open a sibling box; parent keeps its 1
-(     [0, 1, 0, 0]     open that sibling's child
-)     [0, 1, 1]        empty child contributes 1
-)     [0, 3]           close (()); 2 × 1 = 2, then parent has 1 + 2
-)     [6]              close outer box; 2 × 3 = 6, add it to root
-```
-
-Root ends at 6. ✓
+Amber is the box you're filling; every `(` pushes a fresh `0` on top of it. Green is a box that just received a child's score; every `)` turns the top value into `1` or `2x` and adds it down. The root ends holding `6`.
 
 ```go
 func scoreOfParentheses(s string) int {
@@ -249,12 +241,18 @@ func scoreOfParentheses(s string) int {
 }
 ```
 
-The sentinel `0` at the bottom is the one trick to keep. Without it, closing the *outermost* subtree would find an empty stack and need an `if empty { ... }` branch. With it, every close has a parent to add into.
+The sentinel `0` at the bottom is the one trick to keep. Without it, closing the outermost box would find an empty stack and need an `if empty { ... }` branch. With it, every close has a parent to fold into.
 
 > **LC 1190 — Reverse Substrings Between Each Pair of Parentheses.** Reverse the substring between each matched pair, then drop all parens.
 > Sample: `"(u(love)i)"` → `"iloveu"`. `"(ed(et(oc))el)"` → `"leetcode"`.
 
-Same skeleton with a partial `[]byte` per frame instead of a partial `int`. The merge is "reverse the closed frame's bytes and append":
+Same machine, two knobs turned: a box now fills with **letters** instead of a number, and closing **reverses** the box instead of doubling it. Watch the identical stack on `(u(love)i)`:
+
+![Stack trace on (u(love)i): each ( pushes an empty buffer; letters append to the top buffer; each ) reverses the top buffer and appends it to the buffer below, ending at iloveu](assets/stack-queue-staff-interview-prep-go/stack-trace-1190.svg)
+
+`u` drops into the outer box; `(love)` fills its own box; closing it reverses `love → evol` and appends, so the outer box now reads `uevol`; then `i` appends and the final close reverses `uevoli → iloveu`. Same amber-fill, green-fold rhythm as LC 856 — only the cell contents and the close rule differ.
+
+The whole change from the score code is the frame type and the transform on close:
 
 ```diff
 - st := []int{0}
@@ -266,7 +264,7 @@ Same skeleton with a partial `[]byte` per frame instead of a partial `int`. The 
 + // letter c : append c to the top []byte
 ```
 
-Nothing else moves. The frame type and the merge function are the only variables in this family.
+Nothing else moves. That is the recall line for the family: **each `(` opens a box; on close, transform the box and fold it into its parent — decide what fills a box and what closing does, and the problem falls out.**
 
 ---
 
@@ -531,6 +529,10 @@ func (s *MinStack) GetMin() int { return s.mins[len(s.mins)-1] }
 > Sample: push 5, 7, 5, 7, 4, 5 → pop = 5, pop = 7, pop = 5, pop = 4.
 
 Same idea generalized: instead of one auxiliary stack you keep a *family of stacks indexed by frequency*. Push increments the element's frequency `f` and appends it to `groups[f]`. Pop always reads the top of `groups[maxFreq]` and decrements.
+
+![Maximum Frequency Stack as one stack per frequency: pushing 5,7,5,7,4,5 puts each value's k-th copy into groups[k], so 5 climbs freq 1 to 2 to 3; pop peels the top of the highest non-empty group, returning 5,7,5,4 as maxFreq steps 3,2,2,1](assets/stack-queue-staff-interview-prep-go/freq-stack-groups.svg)
+
+On `push 5, 7, 5, 7, 4, 5`, each value's k-th copy lands in `groups[k]`, so `5` climbs `freq 1 → 2 → 3`. Then `pop` peels the top of the highest non-empty group — `5` (group 3), `7`, `5` (group 2), `4` (group 1) — and `maxFreq` steps down as each group empties.
 
 ```go
 type FreqStack struct {

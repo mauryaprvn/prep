@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="200" viewBox="0 0 720 200" role="img" aria-labelledby="t d">
+  <title id="t">Decorator middleware chain</title>
+  <desc id="d">A request passes forward through Logging, Auth and RateLimit wrappers into the real handler, and the response returns back through every layer.</desc>
+  <defs>
+    <marker id="open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#64748b" stroke-width="1.5"/>
+    </marker>
+    <marker id="openb" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .box{fill:#fff;stroke-width:1.6}.cls{stroke:#64748b}.real{stroke:#15803d}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}
+      .name{font-size:14px;font-weight:700}.lab{font-size:12px;fill:#526077}.c{text-anchor:middle}
+      .fwd{stroke:#64748b;stroke-width:1.6;fill:none;marker-end:url(#open)}
+      .ret{stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:5 4;fill:none;marker-end:url(#openb)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="720" height="200"/>
+  <rect class="card" x="8" y="8" width="704" height="184" rx="10"/>
+  <text class="t title" x="24" y="34">Decorator chain — same shape in, same shape out</text>
+
+  <rect class="box cls" x="96" y="66" width="116" height="46" rx="3"/><text class="t name c" x="154" y="94">Logging</text>
+  <rect class="box cls" x="248" y="66" width="116" height="46" rx="3"/><text class="t name c" x="306" y="94">Auth</text>
+  <rect class="box cls" x="400" y="66" width="116" height="46" rx="3"/><text class="t name c" x="458" y="94">RateLimit</text>
+  <rect class="box real" x="560" y="66" width="116" height="46" rx="3"/><text class="t name c" x="618" y="94">handler</text>
+
+  <text class="t lab" x="24" y="90">Req</text>
+  <path class="fwd" d="M46 89 L96 89"/>
+  <path class="fwd" d="M212 89 L248 89"/>
+  <path class="fwd" d="M364 89 L400 89"/>
+  <path class="fwd" d="M516 89 L560 89"/>
+
+  <path class="ret" d="M560 150 L46 150"/>
+  <text class="t lab c" x="360" y="142">response returns back through Logging → Auth → RateLimit</text>
+
+  <text class="t lab" x="24" y="182">Each layer implements Handler and holds a Handler; matching shapes let the wrappers stack in any order.</text>
+</svg>
