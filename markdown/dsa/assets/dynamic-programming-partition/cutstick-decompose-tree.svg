@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="416" viewBox="0 0 860 416" role="img" aria-labelledby="t d">
+  <title id="t">One end-to-end decomposition of the stick as a binary tree of pieces</title>
+  <desc id="d">Starting from the whole stick as the piece 0 to 7, cutting at position 4 costs 7 (the current length) and splits it into pieces 0 to 4 and 4 to 7. Piece 0 to 4 is cut at 1 for cost 4 into 0 to 1 and 1 to 4; piece 1 to 4 is cut at 3 for cost 3 into 1 to 3 and 3 to 4; piece 4 to 7 is cut at 5 for cost 3 into 4 to 5 and 5 to 7. The leaves are adjacent walls with no cut inside, cost 0. The total is 7 plus 4 plus 3 plus 3 equals 17. Each piece corresponds to one cell (i,j) of the triangle, so one cutting order is one binary tree over triangle cells; the DP stores the best cost for every possible piece and tries every first cut, whose optimum here is 16 by cutting at 3 first.</desc>
+  <defs>
+    <marker id="tri" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/></marker>
+  </defs>
+  <style>
+    .h{font:600 15px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#fff;stroke:#94a3b8;stroke-width:1.6}
+    .base{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .pc{font:700 14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .cost{font:600 11px ui-monospace,Menlo,monospace;fill:#c2410c;text-anchor:middle}
+    .bt{font:600 11px ui-monospace,Menlo,monospace;fill:#15803d;text-anchor:middle}
+    .ij{font:9px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .edge{stroke:#94a3b8;stroke-width:1.6;fill:none;marker-end:url(#tri)}
+    .cap{font:12px system-ui,sans-serif;fill:#475569}
+    .capb{font:600 12px system-ui,sans-serif;fill:#c2410c}
+  </style>
+
+  <text class="h" x="20" y="24">One decomposition, end to end — cut [0,7] at 4, then recurse on each piece</text>
+
+  <!-- edges -->
+  <path class="edge" d="M430 80 L258 128"/>
+  <path class="edge" d="M430 80 L612 128"/>
+  <path class="edge" d="M250 172 L158 220"/>
+  <path class="edge" d="M250 172 L352 220"/>
+  <path class="edge" d="M620 172 L548 220"/>
+  <path class="edge" d="M620 172 L712 220"/>
+  <path class="edge" d="M360 264 L308 310"/>
+  <path class="edge" d="M360 264 L412 310"/>
+
+  <!-- root -->
+  <text class="ij" x="430" y="34">(0,5)</text>
+  <rect class="cell" x="378" y="36" width="104" height="44" rx="7"/><text class="pc" x="430" y="55">[0,7]</text><text class="cost" x="430" y="72">cut @4 · +7</text>
+
+  <!-- level 1 -->
+  <text class="ij" x="250" y="106">(0,3)</text>
+  <rect class="cell" x="198" y="128" width="104" height="44" rx="7"/><text class="pc" x="250" y="147">[0,4]</text><text class="cost" x="250" y="164">cut @1 · +4</text>
+  <text class="ij" x="620" y="106">(3,5)</text>
+  <rect class="cell" x="568" y="128" width="104" height="44" rx="7"/><text class="pc" x="620" y="147">[4,7]</text><text class="cost" x="620" y="164">cut @5 · +3</text>
+
+  <!-- level 2 -->
+  <rect class="base" x="98"  y="220" width="104" height="44" rx="7"/><text class="pc" x="150" y="239">[0,1]</text><text class="bt" x="150" y="256">base · 0</text>
+  <text class="ij" x="360" y="210">(1,3)</text>
+  <rect class="cell" x="308" y="220" width="104" height="44" rx="7"/><text class="pc" x="360" y="239">[1,4]</text><text class="cost" x="360" y="256">cut @3 · +3</text>
+  <rect class="base" x="488" y="220" width="104" height="44" rx="7"/><text class="pc" x="540" y="239">[4,5]</text><text class="bt" x="540" y="256">base · 0</text>
+  <rect class="base" x="668" y="220" width="104" height="44" rx="7"/><text class="pc" x="720" y="239">[5,7]</text><text class="bt" x="720" y="256">base · 0</text>
+
+  <!-- level 3 -->
+  <rect class="base" x="248" y="310" width="104" height="44" rx="7"/><text class="pc" x="300" y="329">[1,3]</text><text class="bt" x="300" y="346">base · 0</text>
+  <rect class="base" x="368" y="310" width="104" height="44" rx="7"/><text class="pc" x="420" y="329">[3,4]</text><text class="bt" x="420" y="346">base · 0</text>
+
+  <!-- captions -->
+  <text class="cap" x="20" y="382">total = 7 + 4 + 3 + 3 = <tspan class="capb">17</tspan>  ·  each internal node adds its piece length; leaves (adjacent walls) cost 0.</text>
+  <text class="cap" x="20" y="402">each piece [a,b] is one triangle cell (i,j); cutting 4 first isn't optimal — the DP tries <tspan class="capb">every</tspan> first cut, best is 16 (cut 3 first).</text>
+</svg>

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="280" viewBox="0 0 660 280" role="img" aria-labelledby="t d">
+  <title id="t">Adapter UML class diagram</title>
+  <desc id="d">Target is the interface the client expects. Adapter realizes Target and holds an Adaptee with an incompatible interface, translating between the two.</desc>
+  <defs>
+    <marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M1 1 L13 7 L1 13 Z" fill="#fff" stroke="#5b6675" stroke-width="1.2"/></marker>
+    <marker id="diamond" viewBox="0 0 20 12" refX="1" refY="6" markerWidth="18" markerHeight="12" orient="auto-start-reverse"><path d="M1 6 L9 1 L17 6 L9 11 Z" fill="#fff" stroke="#5b6675" stroke-width="1.2"/></marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .ifbox{fill:#eef3fb;stroke:#3f6aa8;stroke-width:1.8}
+      .clsbox{fill:#fff;stroke:#98a2b3;stroke-width:1.5}
+      .div{stroke:#c7d2e0;stroke-width:1}.divc{stroke:#d9dee5;stroke-width:1}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#1a2432}
+      .title{font-size:15.5px;font-weight:700}
+      .stereo{font-size:11.5px;fill:#3f6aa8;font-style:italic}
+      .iname{font-size:15px;font-weight:700}.name{font-size:14px;font-weight:600;fill:#334155}
+      .mem{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#334155}
+      .role{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;fill:#64748b}
+      .foot{font-size:11.5px;fill:#8a94a3}.c{text-anchor:middle}
+      .realh{stroke:#5b6675;stroke-width:1.5;stroke-dasharray:6 4;fill:none;marker-end:url(#tri)}
+      .agg{stroke:#5b6675;stroke-width:1.5;fill:none;marker-start:url(#diamond)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="660" height="280"/>
+  <rect class="card" x="8" y="8" width="644" height="264" rx="10"/>
+  <text class="t title" x="24" y="34">Adapter</text>
+
+  <rect class="ifbox" x="44" y="54" width="196" height="70" rx="3"/>
+  <text class="t stereo c" x="142" y="74">«interface»</text>
+  <text class="t iname c" x="142" y="94">Target</text>
+  <line class="div" x1="44" y1="103" x2="240" y2="103"/>
+  <text class="t mem c" x="142" y="119">+ request()</text>
+
+  <rect class="clsbox" x="250" y="150" width="210" height="90" rx="3"/>
+  <text class="t name c" x="355" y="174">Adapter</text>
+  <line class="divc" x1="250" y1="184" x2="460" y2="184"/>
+  <text class="t mem" x="262" y="204">- adaptee: Adaptee</text>
+  <line class="divc" x1="250" y1="214" x2="460" y2="214"/>
+  <text class="t mem" x="262" y="232">+ request()</text>
+
+  <rect class="clsbox" x="490" y="150" width="160" height="70" rx="3"/>
+  <text class="t name c" x="570" y="174">Adaptee</text>
+  <line class="divc" x1="490" y1="184" x2="650" y2="184"/>
+  <text class="t mem c" x="570" y="206">+ specificRequest()</text>
+
+  <path class="realh" d="M355 150 L355 96 L240 96"/>
+  <text class="t role" x="288" y="90">«implements»</text>
+
+  <path class="agg" d="M460 195 L490 195"/>
+  <text class="t role c" x="475" y="234">- adaptee</text>
+
+  <text class="t foot c" x="330" y="262">Implements Target, holds an incompatible Adaptee — the translation layer.  Go: PaymentGateway / stripeAdapter / StripeClient</text>
+</svg>

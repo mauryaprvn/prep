@@ -1,59 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="320" viewBox="0 0 960 320" role="img" aria-labelledby="title desc">
-  <title id="title">Reveal Cards: queue mirrors the conveyor</title>
-  <desc id="desc">Indices in a queue mirror the take/place/rotate procedure; each sorted card is placed at the dequeued index.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="270" viewBox="0 0 680 270" role="img" aria-labelledby="t d">
+  <title id="t">Reveal Cards: simulate the inverse procedure on a queue of positions</title>
+  <desc id="d">Queue of position indices 0..n-1. For each card in sorted order, dequeue a position and place the card there; then dequeue another and re-enqueue it.</desc>
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
-    </marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
     <style>
-      .bg{fill:#fbfaf7}
-      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
-      .slot{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:8}
-      .slot-hot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.8;rx:8}
-      .slot-pop{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8;rx:8}
-      .res{fill:#dff0e2;stroke:#3b9d56;stroke-width:1.6;rx:8}
-      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#27313b}
-      .muted{fill:#66717d}
-      .label{font-size:16px;font-weight:650}
-      .small{font-size:13px}
-      .num{font-size:16px;font-weight:720}
-      .arrow{stroke:#3b5b7d;stroke-width:2;fill:none;marker-end:url(#arr)}
-      .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;fill:#27313b}
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}
+      .ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.6}
+      .cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .arr{stroke:#d29a3d;stroke-width:1.8;fill:none;marker-end:url(#ao)}
     </style>
   </defs>
-  <rect class="bg" width="960" height="320"/>
+  <rect class="bg" width="680" height="270"/>
+  <rect class="card" x="8" y="8" width="664" height="254" rx="12"/>
+  <text class="t title" x="26" y="36">Reveal Cards: simulate the inverse procedure on a queue of positions</text>
 
-  <text class="txt label" x="42" y="34">deck = [17,13,11,2,3,5,7] sorted = [2,3,5,7,11,13,17]; queue of indices [0..6]</text>
+  <text class="t lab" x="26" y="72">step: dequeue a position, place next-smallest card there; then dequeue another position and re-enqueue it at the back</text>
 
-  <rect class="panel" x="42" y="54" width="876" height="240"/>
+  <text class="t lab" x="80" y="102">before</text>
+  <rect class="cur" x="60" y="116" width="50" height="34" rx="6"/><text class="t val c" x="85" y="134">0</text>
+  <rect class="b"   x="112" y="116" width="50" height="34" rx="6"/><text class="t val c" x="137" y="134">1</text>
+  <rect class="b"   x="164" y="116" width="50" height="34" rx="6"/><text class="t val c" x="189" y="134">2</text>
+  <rect class="b"   x="216" y="116" width="50" height="34" rx="6"/><text class="t val c" x="241" y="134">3</text>
 
-  <text class="txt small muted" x="62" y="84">step 1: pop 0, place 2; rotate 1 to back</text>
-  <rect class="slot-pop" x="62" y="100" width="50" height="40"/><text class="num" x="80" y="124">0</text>
-  <rect class="slot-hot" x="120" y="100" width="50" height="40"/><text class="num" x="138" y="124">1</text>
-  <rect class="slot" x="178" y="100" width="50" height="40"/><text class="num" x="194" y="124">2</text>
-  <rect class="slot" x="236" y="100" width="50" height="40"/><text class="num" x="252" y="124">3</text>
-  <rect class="slot" x="294" y="100" width="50" height="40"/><text class="num" x="310" y="124">4</text>
-  <rect class="slot" x="352" y="100" width="50" height="40"/><text class="num" x="368" y="124">5</text>
-  <rect class="slot" x="410" y="100" width="50" height="40"/><text class="num" x="426" y="124">6</text>
-  <path class="arrow" d="M 466 120 L 510 120"/>
-  <text class="txt small muted" x="466" y="100">→ rotate</text>
+  <path class="arr" d="M280 134 L320 134"/>
+  <text class="t lab c" x="300" y="106">step</text>
 
-  <rect class="slot" x="520" y="100" width="50" height="40"/><text class="num" x="536" y="124">2</text>
-  <rect class="slot" x="578" y="100" width="50" height="40"/><text class="num" x="594" y="124">3</text>
-  <rect class="slot" x="636" y="100" width="50" height="40"/><text class="num" x="652" y="124">4</text>
-  <rect class="slot" x="694" y="100" width="50" height="40"/><text class="num" x="710" y="124">5</text>
-  <rect class="slot" x="752" y="100" width="50" height="40"/><text class="num" x="768" y="124">6</text>
-  <rect class="slot-hot" x="810" y="100" width="50" height="40"/><text class="num" x="826" y="124">1</text>
+  <text class="t lab" x="360" y="102">after</text>
+  <rect class="b" x="340" y="116" width="50" height="34" rx="6"/><text class="t val c" x="365" y="134">2</text>
+  <rect class="b" x="392" y="116" width="50" height="34" rx="6"/><text class="t val c" x="417" y="134">3</text>
+  <rect class="ans" x="444" y="116" width="50" height="34" rx="6"/><text class="t val c" x="469" y="134">1</text>
 
-  <text class="txt small muted" x="62" y="180">step 2: pop 2, place 3; rotate 4 to back   (… repeat 6 more times)</text>
-
-  <rect class="res" x="62" y="200" width="50" height="40"/><text class="num" x="82" y="224">2</text>
-  <rect class="slot" x="120" y="200" width="50" height="40"/><text class="num" x="138" y="224">_</text>
-  <rect class="res" x="178" y="200" width="50" height="40"/><text class="num" x="198" y="224">3</text>
-  <rect class="slot" x="236" y="200" width="50" height="40"/><text class="num" x="254" y="224">_</text>
-  <rect class="slot" x="294" y="200" width="50" height="40"/><text class="num" x="312" y="224">_</text>
-  <rect class="slot" x="352" y="200" width="50" height="40"/><text class="num" x="370" y="224">_</text>
-  <rect class="slot" x="410" y="200" width="50" height="40"/><text class="num" x="428" y="224">_</text>
-
-  <text class="txt small muted" x="62" y="276">final: result = [17, 13, 2, 3, 11, 5, 7] reveals 2,3,5,7,11,13,17 in order</text>
+  <text class="t lab" x="26" y="182">position 0 receives the smallest card (placed and gone from the queue). position 1 was next in line, so it goes to the back to wait.</text>
+  <text class="t lab" x="26" y="204">The queue rotation mirrors the reveal-and-bottom rotation of the actual procedure. The FIFO discipline is what makes this land in five lines.</text>
 </svg>

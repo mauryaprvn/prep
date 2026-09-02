@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="240" viewBox="0 0 720 240" role="img" aria-labelledby="t d">
+  <title id="t">Chain of Responsibility early exits</title>
+  <desc id="d">A request flows through Validator, Authz and Cache to the Backend, but Validator or Authz may reject and Cache may return a hit, each short-circuiting the chain.</desc>
+  <defs>
+    <marker id="open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#64748b" stroke-width="1.5"/>
+    </marker>
+    <marker id="openr" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#b45309" stroke-width="1.5"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .box{fill:#fff;stroke-width:1.6}.cls{stroke:#64748b}.real{stroke:#15803d}
+      .stop{fill:#fff7ed;stroke:#b45309;stroke-width:1.6}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}
+      .name{font-size:14px;font-weight:700}.lab{font-size:12px;fill:#526077}.warn{font-size:11.5px;fill:#b45309}.c{text-anchor:middle}
+      .fwd{stroke:#64748b;stroke-width:1.6;fill:none;marker-end:url(#open)}
+      .exit{stroke:#b45309;stroke-width:1.5;stroke-dasharray:5 4;fill:none;marker-end:url(#openr)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="720" height="240"/>
+  <rect class="card" x="8" y="8" width="704" height="224" rx="10"/>
+  <text class="t title" x="24" y="34">Chain of Responsibility — any link may short-circuit</text>
+
+  <rect class="box cls" x="70" y="70" width="120" height="46" rx="3"/><text class="t name c" x="130" y="98">Validator</text>
+  <rect class="box cls" x="240" y="70" width="120" height="46" rx="3"/><text class="t name c" x="300" y="98">Authz</text>
+  <rect class="box cls" x="410" y="70" width="120" height="46" rx="3"/><text class="t name c" x="470" y="98">Cache</text>
+  <rect class="box real" x="580" y="70" width="110" height="46" rx="3"/><text class="t name c" x="635" y="98">Backend</text>
+
+  <text class="t lab" x="24" y="94">Req</text>
+  <path class="fwd" d="M46 93 L70 93"/>
+  <path class="fwd" d="M190 93 L240 93"/>
+  <path class="fwd" d="M360 93 L410 93"/>
+  <path class="fwd" d="M530 93 L580 93"/>
+
+  <rect class="stop" x="86" y="176" width="88" height="34" rx="17"/><text class="t warn c" x="130" y="197">reject</text>
+  <rect class="stop" x="256" y="176" width="88" height="34" rx="17"/><text class="t warn c" x="300" y="197">reject</text>
+  <rect class="stop" x="426" y="176" width="88" height="34" rx="17"/><text class="t warn c" x="470" y="197">cache hit</text>
+
+  <path class="exit" d="M130 116 L130 176"/>
+  <path class="exit" d="M300 116 L300 176"/>
+  <path class="exit" d="M470 116 L470 176"/>
+
+  <text class="t lab" x="360" y="228" text-anchor="middle">a rejected or cached request never reaches the next link — that is the difference from Decorator</text>
+</svg>

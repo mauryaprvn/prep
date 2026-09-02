@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="248" viewBox="0 0 620 248" role="img" aria-labelledby="t d">
+  <title id="t">Singleton UML class diagram</title>
+  <desc id="d">Config has package-level static members: instance of type pointer to Config, once of type sync.Once, and a static Get method returning the one pointer to Config. A note explains sync.Once makes creation lazy and race-free.</desc>
+  <defs>
+    <marker id="open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#64748b" stroke-width="1.4"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .box{fill:#fff;stroke-width:1.6}.if{stroke:#4f78b8}.cls{stroke:#64748b}
+      .div{stroke:#dfe3e8;stroke-width:1}
+      .note{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.2}
+      .note-e{stroke:#cbd5e1;stroke-width:1.2;stroke-dasharray:4 3;fill:none}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}
+      .name{font-size:15px;font-weight:700}
+      .mem{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#172033}
+      .stat{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#172033;text-decoration:underline}
+      .lab{font-size:12px;fill:#526077}.c{text-anchor:middle}
+      .dep-e{stroke:#64748b;stroke-width:1.5;stroke-dasharray:5 4;fill:none;marker-end:url(#open)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="620" height="248"/>
+  <rect class="card" x="8" y="8" width="604" height="232" rx="10"/>
+  <text class="t title" x="24" y="34">Singleton — one lazily-created, race-free instance</text>
+
+  <!-- Config class -->
+  <rect class="box cls" x="48" y="60" width="266" height="150" rx="3"/>
+  <text class="t name c" x="181" y="86">Config</text>
+  <line class="div" x1="48" y1="96" x2="314" y2="96"/>
+  <text class="t stat" x="60" y="120">- instance: *Config</text>
+  <text class="t stat" x="60" y="144">- once: sync.Once</text>
+  <line class="div" x1="48" y1="158" x2="314" y2="158"/>
+  <text class="t stat" x="60" y="184">+ Get() *Config</text>
+
+  <!-- self dependency: Get returns the one instance -->
+  <path class="dep-e" d="M314 178 L344 178 L344 128 L314 128"/>
+  <text class="t lab" x="326" y="150">returns</text>
+  <text class="t lab" x="326" y="164">instance</text>
+
+  <!-- note -->
+  <path class="note" d="M400 92 H556 L576 112 V196 H400 Z"/>
+  <path class="note-e" d="M556 92 V112 H576" fill="none"/>
+  <text class="t lab" x="414" y="122">sync.Once →</text>
+  <text class="t lab" x="414" y="140">created once, on first</text>
+  <text class="t lab" x="414" y="158">Get(), safely across</text>
+  <text class="t lab" x="414" y="176">goroutines</text>
+  <path class="note-e" d="M400 150 L314 145"/>
+
+  <text class="t lab" x="24" y="230">Underline = package-level (static). sync.Once guards creation, not use — mutable state still needs a mutex.</text>
+</svg>

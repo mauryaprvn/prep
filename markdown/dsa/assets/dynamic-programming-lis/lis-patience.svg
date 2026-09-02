@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="820" height="400" viewBox="0 0 820 400" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="420" viewBox="0 0 780 420" role="img" aria-labelledby="t d">
   <title id="t">Patience sorting tails array for O(n log n) LIS</title>
-  <desc id="d">Each incoming number either replaces the first tail greater than or equal to it, or extends the array when it is larger than every tail. The final length is the LIS length.</desc>
+  <desc id="d">Trace of tails for nums = [10, 9, 2, 5, 1, 7, 101, 18]. Each number either extends the array (append, when larger than every tail) or overwrites the first tail greater than or equal to it. When x=1 arrives it overwrites the 2 at the bottom even though 5 is on top, showing the change is not restricted to the end. Final length is the LIS length, 4; the array [1,5,7,18] is not itself a subsequence.</desc>
   <style>
-    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .h{font:600 16px ui-monospace,Menlo,monospace;fill:#0f172a}
     .x{font:600 13px ui-monospace,Menlo,monospace;fill:#334155}
     .cell{fill:#f1f5f9;stroke:#cbd5e1;stroke-width:1.5}
     .app{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
@@ -10,52 +10,63 @@
     .ct{font:600 14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
     .app2{font:600 12px system-ui,sans-serif;fill:#15803d}
     .rep2{font:600 12px system-ui,sans-serif;fill:#b45309}
+    .key{font:600 12px system-ui,sans-serif;fill:#be123c}
     .cap{font:13px ui-monospace,Menlo,monospace;fill:#b45309}
     .warn{font:600 13px system-ui,sans-serif;fill:#b91c1c}
   </style>
-  <text class="h" x="24" y="28">tails[] for nums = [10, 9, 2, 5, 3, 7, 101, 18]</text>
+  <text class="h" x="24" y="28">tails[] for nums = [10, 9, 2, 5, 1, 7, 101, 18]</text>
 
-  <!-- row 1: x=2 -> [2] -->
-  <text class="x" x="40" y="70">x=2</text>
-  <rect class="app" x="150" y="54" width="42" height="30" rx="5"/><text class="ct" x="171" y="74">2</text>
-  <text class="app2" x="540" y="74">append</text>
+  <!-- x=10 -> [10] append -->
+  <text class="x" x="40" y="71">x=10</text>
+  <rect class="app" x="150" y="52" width="42" height="28" rx="5"/><text class="ct" x="171" y="71">10</text>
+  <text class="app2" x="430" y="71">append  (new pile)</text>
 
-  <!-- row 2: x=5 -> [2,5] -->
-  <text class="x" x="40" y="112">x=5</text>
-  <rect class="cell" x="150" y="96" width="42" height="30" rx="5"/><text class="ct" x="171" y="116">2</text>
-  <rect class="app"  x="198" y="96" width="42" height="30" rx="5"/><text class="ct" x="219" y="116">5</text>
-  <text class="app2" x="540" y="116">append (5 &gt; all)</text>
+  <!-- x=9 -> [9] replace -->
+  <text class="x" x="40" y="107">x=9</text>
+  <rect class="rep" x="150" y="88" width="42" height="28" rx="5"/><text class="ct" x="171" y="107">9</text>
+  <text class="rep2" x="430" y="107">replace 10  (first tail &#8805; 9)</text>
 
-  <!-- row 3: x=3 -> [2,3] replace 5 -->
-  <text class="x" x="40" y="154">x=3</text>
-  <rect class="cell" x="150" y="138" width="42" height="30" rx="5"/><text class="ct" x="171" y="158">2</text>
-  <rect class="rep"  x="198" y="138" width="42" height="30" rx="5"/><text class="ct" x="219" y="158">3</text>
-  <text class="rep2" x="540" y="158">replace 5  (first tail &#8805; 3)</text>
+  <!-- x=2 -> [2] replace -->
+  <text class="x" x="40" y="143">x=2</text>
+  <rect class="rep" x="150" y="124" width="42" height="28" rx="5"/><text class="ct" x="171" y="143">2</text>
+  <text class="rep2" x="430" y="143">replace 9  (first tail &#8805; 2)</text>
 
-  <!-- row 4: x=7 -> [2,3,7] -->
-  <text class="x" x="40" y="196">x=7</text>
-  <rect class="cell" x="150" y="180" width="42" height="30" rx="5"/><text class="ct" x="171" y="200">2</text>
-  <rect class="cell" x="198" y="180" width="42" height="30" rx="5"/><text class="ct" x="219" y="200">3</text>
-  <rect class="app"  x="246" y="180" width="42" height="30" rx="5"/><text class="ct" x="267" y="200">7</text>
-  <text class="app2" x="540" y="200">append</text>
+  <!-- x=5 -> [2,5] append -->
+  <text class="x" x="40" y="179">x=5</text>
+  <rect class="cell" x="150" y="160" width="42" height="28" rx="5"/><text class="ct" x="171" y="179">2</text>
+  <rect class="app"  x="198" y="160" width="42" height="28" rx="5"/><text class="ct" x="219" y="179">5</text>
+  <text class="app2" x="430" y="179">append  (5 &gt; all)</text>
 
-  <!-- row 5: x=101 -> [2,3,7,101] -->
-  <text class="x" x="40" y="238">x=101</text>
-  <rect class="cell" x="150" y="222" width="42" height="30" rx="5"/><text class="ct" x="171" y="242">2</text>
-  <rect class="cell" x="198" y="222" width="42" height="30" rx="5"/><text class="ct" x="219" y="242">3</text>
-  <rect class="cell" x="246" y="222" width="42" height="30" rx="5"/><text class="ct" x="267" y="242">7</text>
-  <rect class="app"  x="294" y="222" width="48" height="30" rx="5"/><text class="ct" x="318" y="242">101</text>
-  <text class="app2" x="540" y="242">append</text>
+  <!-- x=1 -> [1,5] replace bottom (not the top!) -->
+  <text class="x" x="40" y="215">x=1</text>
+  <rect class="rep"  x="150" y="196" width="42" height="28" rx="5"/><text class="ct" x="171" y="215">1</text>
+  <rect class="cell" x="198" y="196" width="42" height="28" rx="5"/><text class="ct" x="219" y="215">5</text>
+  <text class="key" x="430" y="215">replace 2 &#8212; the bottom, not the top (5)!</text>
 
-  <!-- row 6: x=18 -> [2,3,7,18] replace 101 -->
-  <text class="x" x="40" y="280">x=18</text>
-  <rect class="cell" x="150" y="264" width="42" height="30" rx="5"/><text class="ct" x="171" y="284">2</text>
-  <rect class="cell" x="198" y="264" width="42" height="30" rx="5"/><text class="ct" x="219" y="284">3</text>
-  <rect class="cell" x="246" y="264" width="42" height="30" rx="5"/><text class="ct" x="267" y="284">7</text>
-  <rect class="rep"  x="294" y="264" width="48" height="30" rx="5"/><text class="ct" x="318" y="284">18</text>
-  <text class="rep2" x="540" y="284">replace 101  (first tail &#8805; 18)</text>
+  <!-- x=7 -> [1,5,7] append -->
+  <text class="x" x="40" y="251">x=7</text>
+  <rect class="cell" x="150" y="232" width="42" height="28" rx="5"/><text class="ct" x="171" y="251">1</text>
+  <rect class="cell" x="198" y="232" width="42" height="28" rx="5"/><text class="ct" x="219" y="251">5</text>
+  <rect class="app"  x="246" y="232" width="42" height="28" rx="5"/><text class="ct" x="267" y="251">7</text>
+  <text class="app2" x="430" y="251">append  (7 &gt; all)</text>
 
-  <text class="cap"  x="24" y="328">tails[k] = smallest possible tail of an increasing subsequence of length k+1.</text>
-  <text class="cap"  x="24" y="352">Binary-search x: replace the first tail &#8805; x, else append.  LIS length = len(tails) = 4.</text>
-  <text class="warn" x="24" y="380">tails is NOT the LIS itself — only its length is meaningful.</text>
+  <!-- x=101 -> [1,5,7,101] append -->
+  <text class="x" x="40" y="287">x=101</text>
+  <rect class="cell" x="150" y="268" width="42" height="28" rx="5"/><text class="ct" x="171" y="287">1</text>
+  <rect class="cell" x="198" y="268" width="42" height="28" rx="5"/><text class="ct" x="219" y="287">5</text>
+  <rect class="cell" x="246" y="268" width="42" height="28" rx="5"/><text class="ct" x="267" y="287">7</text>
+  <rect class="app"  x="294" y="268" width="48" height="28" rx="5"/><text class="ct" x="318" y="287">101</text>
+  <text class="app2" x="430" y="287">append  (101 &gt; all)</text>
+
+  <!-- x=18 -> [1,5,7,18] replace 101 -->
+  <text class="x" x="40" y="323">x=18</text>
+  <rect class="cell" x="150" y="304" width="42" height="28" rx="5"/><text class="ct" x="171" y="323">1</text>
+  <rect class="cell" x="198" y="304" width="42" height="28" rx="5"/><text class="ct" x="219" y="323">5</text>
+  <rect class="cell" x="246" y="304" width="42" height="28" rx="5"/><text class="ct" x="267" y="323">7</text>
+  <rect class="rep"  x="294" y="304" width="48" height="28" rx="5"/><text class="ct" x="318" y="323">18</text>
+  <text class="rep2" x="430" y="323">replace 101  (first tail &#8805; 18)</text>
+
+  <text class="cap"  x="24" y="360">tails[k] = smallest tail of an increasing subsequence of length k+1.</text>
+  <text class="cap"  x="24" y="382">Replace the first tail &#8805; x, else append.   LIS length = len(tails) = 4.</text>
+  <text class="warn" x="24" y="408">tails = [1, 5, 7, 18] is NOT a subsequence (1 comes after 5) &#8212; only its length counts.</text>
 </svg>

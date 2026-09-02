@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="440" viewBox="0 0 900 440" role="img" aria-labelledby="t d">
+  <title id="t">Consistent hashing: keys walk clockwise to the next node; removing a node moves only its arc</title>
+  <desc id="d">Nodes and keys are both hashed onto one ring. A key is owned by the first node found walking clockwise. When node B is removed, only the keys in the arc that used to reach B are reassigned, and they go to the next node C. Keys owned by A and C do not move. That is why adding or removing a node remaps roughly one over N of the keys instead of all of them.</desc>
+  <style>
+    .h{font:600 16px system-ui,sans-serif;fill:#0f172a}
+    .ring{fill:none;stroke:#cbd5e1;stroke-width:10}
+    .arc{fill:none;stroke:#fca5a5;stroke-width:10}
+    .node{fill:#dbeafe;stroke:#3b82f6;stroke-width:2.5}
+    .gone{fill:#fee2e2;stroke:#ef4444;stroke-width:2.5;stroke-dasharray:5 3}
+    .key{fill:#22c55e;stroke:#16a34a;stroke-width:1.5}
+    .keymoved{fill:#f97316;stroke:#c2410c;stroke-width:1.5}
+    .nl{font:600 15px system-ui,sans-serif;fill:#0f172a;text-anchor:middle}
+    .kl{font:11px ui-monospace,Menlo,monospace;fill:#334155;text-anchor:middle}
+    .note{font:13px system-ui,sans-serif;fill:#475569}
+    .cw{font:12px system-ui,sans-serif;fill:#94a3b8;text-anchor:middle}
+  </style>
+  <text class="h" x="30" y="30">Owner = first node clockwise from the key's hash</text>
+
+  <!-- LEFT ring: all three nodes -->
+  <g transform="translate(230,240)">
+    <circle class="ring" r="130"/>
+    <!-- nodes at top(A), lower-right(B), lower-left(C) -->
+    <circle class="node" cx="0" cy="-130" r="20"/><text class="nl" x="0" y="-125">A</text>
+    <circle class="node" cx="113" cy="65" r="20"/><text class="nl" x="113" y="70">B</text>
+    <circle class="node" cx="-113" cy="65" r="20"/><text class="nl" x="-113" y="70">C</text>
+    <!-- keys -->
+    <circle class="key" cx="92" cy="-92" r="9"/><text class="kl" x="112" y="-100">k1</text>
+    <circle class="keymoved" cx="130" cy="-10" r="9"/><text class="kl" x="150" y="-14">k2</text>
+    <circle class="key" cx="0" cy="132" r="9"/><text class="kl" x="0" y="156">k3</text>
+    <circle class="key" cx="-92" cy="-92" r="9"/><text class="kl" x="-112" y="-100">k4</text>
+    <text class="cw" x="0" y="4">clockwise -&gt;</text>
+    <text class="cw" x="0" y="200" style="font-weight:600;fill:#334155">all 3 nodes</text>
+  </g>
+  <text class="note" x="150" y="452" style="font-size:12px">k1,k2 -&gt; B    k3 -&gt; C    k4 -&gt; A</text>
+
+  <!-- RIGHT ring: B removed -->
+  <g transform="translate(650,240)">
+    <circle class="ring" r="130"/>
+    <!-- red arc that reassigns: from just past A clockwise to C (where B was) -->
+    <path class="arc" d="M 92 -92 A 130 130 0 0 1 -113 65"/>
+    <circle class="node" cx="0" cy="-130" r="20"/><text class="nl" x="0" y="-125">A</text>
+    <circle class="gone" cx="113" cy="65" r="20"/><text class="nl" x="113" y="70" style="fill:#b91c1c">B</text>
+    <circle class="node" cx="-113" cy="65" r="20"/><text class="nl" x="-113" y="70">C</text>
+    <circle class="key" cx="92" cy="-92" r="9"/><text class="kl" x="112" y="-100">k1</text>
+    <circle class="keymoved" cx="130" cy="-10" r="9"/><text class="kl" x="150" y="-14">k2</text>
+    <circle class="key" cx="0" cy="132" r="9"/><text class="kl" x="0" y="156">k3</text>
+    <circle class="key" cx="-92" cy="-92" r="9"/><text class="kl" x="-112" y="-100">k4</text>
+    <text class="cw" x="0" y="200" style="font-weight:600;fill:#b91c1c">B removed</text>
+  </g>
+  <text class="note" x="560" y="452" style="font-size:12px">only k1,k2 move to C; k3,k4 unchanged</text>
+</svg>

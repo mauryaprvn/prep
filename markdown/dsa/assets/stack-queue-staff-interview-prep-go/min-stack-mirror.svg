@@ -1,71 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="title desc">
-  <title id="title">Min Stack: parallel mirror stack</title>
-  <desc id="desc">Each push to the data stack pushes a mirrored running minimum; pop removes both in lock-step.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="280" viewBox="0 0 640 280" role="img" aria-labelledby="t d">
+  <title id="t">Min Stack: a parallel stack mirrors the running minimum</title>
+  <desc id="d">data and mins grow in lock-step. mins[i] is the minimum of data[0..i], so GetMin is O(1).</desc>
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b5b7d"/>
-    </marker>
     <style>
-      .bg{fill:#fbfaf7}
-      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
-      .data{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.6;rx:8}
-      .mins{fill:#dff0e2;stroke:#3b9d56;stroke-width:1.6;rx:8}
-      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#27313b}
-      .muted{fill:#66717d}
-      .label{font-size:16px;font-weight:650}
-      .small{font-size:13px}
-      .num{font-size:18px;font-weight:720}
-      .arrow{stroke:#3b5b7d;stroke-width:2;fill:none;marker-end:url(#arr)}
-      .dash{stroke:#3b9d56;stroke-width:1.6;stroke-dasharray:5 5;fill:none}
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.6}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:15px;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
     </style>
   </defs>
-  <rect class="bg" width="960" height="360"/>
+  <rect class="bg" width="640" height="280"/>
+  <rect class="card" x="8" y="8" width="624" height="264" rx="12"/>
+  <text class="t title" x="26" y="36">Min Stack: a parallel stack mirrors the running minimum</text>
 
-  <text class="txt label" x="42" y="34">push 3, 5, 2, 7 — invariant: mins[d] = min(data[0..d])</text>
+  <text class="t lab" x="26" y="66">pushed in order: 5, 3, 7, 2</text>
 
-  <rect class="panel" x="42" y="56" width="380" height="280"/>
-  <text class="txt small muted" x="76" y="84">data stack</text>
-  <text class="txt small muted" x="276" y="84">mins stack</text>
+  <text class="t lab c" x="180" y="98">data</text>
+  <rect class="b" x="130" y="112" width="100" height="34" rx="6"/><text class="t val c" x="180" y="130">2</text>
+  <rect class="b" x="130" y="150" width="100" height="34" rx="6"/><text class="t val c" x="180" y="168">7</text>
+  <rect class="b" x="130" y="188" width="100" height="34" rx="6"/><text class="t val c" x="180" y="206">3</text>
+  <rect class="b" x="130" y="226" width="100" height="34" rx="6"/><text class="t val c" x="180" y="244">5</text>
 
-  <rect class="data" x="76" y="276" width="120" height="42"/>
-  <text class="txt num" x="130" y="304">3</text>
-  <rect class="mins" x="276" y="276" width="120" height="42"/>
-  <text class="txt num" x="330" y="304">3</text>
-  <path class="dash" d="M 198 297 L 274 297"/>
+  <text class="t lab c" x="380" y="98">mins</text>
+  <rect class="ans" x="330" y="112" width="100" height="34" rx="6"/><text class="t val c" x="380" y="130">2</text>
+  <rect class="ans" x="330" y="150" width="100" height="34" rx="6"/><text class="t val c" x="380" y="168">3</text>
+  <rect class="ans" x="330" y="188" width="100" height="34" rx="6"/><text class="t val c" x="380" y="206">3</text>
+  <rect class="ans" x="330" y="226" width="100" height="34" rx="6"/><text class="t val c" x="380" y="244">5</text>
 
-  <rect class="data" x="76" y="226" width="120" height="42"/>
-  <text class="txt num" x="130" y="254">5</text>
-  <rect class="mins" x="276" y="226" width="120" height="42"/>
-  <text class="txt num" x="330" y="254">3</text>
-  <path class="dash" d="M 198 247 L 274 247"/>
+  <text class="t lab" x="470" y="130">GetMin() = 2</text>
+  <text class="t lab" x="470" y="168">min of data[0..2]</text>
+  <text class="t lab" x="470" y="206">min of data[0..1]</text>
+  <text class="t lab" x="470" y="244">min of data[0..0]</text>
 
-  <rect class="data" x="76" y="176" width="120" height="42"/>
-  <text class="txt num" x="130" y="204">2</text>
-  <rect class="mins" x="276" y="176" width="120" height="42"/>
-  <text class="txt num" x="330" y="204">2</text>
-  <path class="dash" d="M 198 197 L 274 197"/>
-
-  <rect class="data" x="76" y="126" width="120" height="42"/>
-  <text class="txt num" x="130" y="154">7</text>
-  <rect class="mins" x="276" y="126" width="120" height="42"/>
-  <text class="txt num" x="330" y="154">2</text>
-  <path class="dash" d="M 198 147 L 274 147"/>
-
-  <text class="txt small muted" x="76" y="120">top</text>
-  <text class="txt small muted" x="276" y="120">top</text>
-
-  <path class="arrow" d="M 440 220 L 500 220"/>
-  <text class="txt small muted" x="446" y="210">getMin</text>
-
-  <rect class="panel" x="520" y="56" width="416" height="280"/>
-  <text class="txt label" x="540" y="86">getMin() = mins.top = 2 (O(1))</text>
-  <text class="txt small muted" x="540" y="116">Push: mins.append(min(top, x))</text>
-  <text class="txt small muted" x="540" y="138">Pop : pop both data and mins together</text>
-  <text class="txt small muted" x="540" y="170">Why this works:</text>
-  <text class="txt small muted" x="540" y="192">  mins[d] only depends on data[0..d],</text>
-  <text class="txt small muted" x="540" y="210">  so removing data[d] removes mins[d]</text>
-  <text class="txt small muted" x="540" y="228">  while mins[0..d-1] remain valid.</text>
-  <text class="txt small muted" x="540" y="262">Variant: push to mins ONLY when</text>
-  <text class="txt small muted" x="540" y="280">x &lt;= current min. Saves space when</text>
-  <text class="txt small muted" x="540" y="298">duplicates of the min are rare.</text>
+  <text class="t lab" x="26" y="72">invariant: mins[i] = min(data[0..i]). Every push writes both stacks; every pop removes from both.</text>
 </svg>

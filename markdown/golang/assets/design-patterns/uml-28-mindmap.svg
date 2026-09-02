@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="330" viewBox="0 0 760 330" role="img" aria-labelledby="t d">
+  <title id="t">Design patterns mind map</title>
+  <desc id="d">Design Patterns branches into three families: Creational (Singleton, Factory Method, Abstract Factory, Builder, Prototype); Structural (Adapter, Bridge, Composite, Decorator, Facade, Flyweight, Proxy); Behavioral (Chain of Responsibility, Command, Iterator, Mediator, Memento, Observer, State, Strategy, Template Method, Visitor).</desc>
+  <defs>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .root{fill:#eef1f5;stroke:#334155;stroke-width:1.8}
+      .bCre{fill:#f2fbf6;stroke:#3f9a6a;stroke-width:1.6}
+      .bStr{fill:#f2f7fc;stroke:#4f78b8;stroke-width:1.6}
+      .bBeh{fill:#f7f4fb;stroke:#8272a6;stroke-width:1.6}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}
+      .rt{font-size:15px;font-weight:700}.br{font-size:13.5px;font-weight:700}.leaf{font-size:12.5px;fill:#334155}.lab{font-size:12px;fill:#526077}.c{text-anchor:middle}
+      .lCre{stroke:#3f9a6a;stroke-width:1.6;fill:none}
+      .lStr{stroke:#4f78b8;stroke-width:1.6;fill:none}
+      .lBeh{stroke:#8272a6;stroke-width:1.6;fill:none}
+    </style>
+  </defs>
+  <rect fill="#fff" width="760" height="330"/>
+  <rect class="card" x="8" y="8" width="744" height="314" rx="10"/>
+  <text class="t title" x="24" y="34">Final mental map</text>
+
+  <!-- root -->
+  <rect class="root" x="26" y="140" width="158" height="52" rx="10"/>
+  <text class="t rt c" x="105" y="164">Design</text>
+  <text class="t rt c" x="105" y="182">Patterns</text>
+
+  <!-- connectors -->
+  <path class="lCre" d="M184 158 C 216 100, 224 92, 250 84"/>
+  <path class="lStr" d="M184 166 C 216 166, 224 166, 250 166"/>
+  <path class="lBeh" d="M184 174 C 216 232, 224 240, 250 248"/>
+
+  <!-- Creational branch -->
+  <rect class="bCre" x="250" y="60" width="170" height="40" rx="8"/>
+  <text class="t br c" x="335" y="85" fill="#2f7d55">Creational</text>
+  <text class="t leaf" x="432" y="74">Singleton · Factory Method ·</text>
+  <text class="t leaf" x="432" y="94">Abstract Factory · Builder · Prototype</text>
+
+  <!-- Structural branch -->
+  <rect class="bStr" x="250" y="146" width="170" height="40" rx="8"/>
+  <text class="t br c" x="335" y="171" fill="#3f6aa8">Structural</text>
+  <text class="t leaf" x="432" y="160">Adapter · Bridge · Composite · Decorator ·</text>
+  <text class="t leaf" x="432" y="180">Facade · Flyweight · Proxy</text>
+
+  <!-- Behavioral branch -->
+  <rect class="bBeh" x="250" y="232" width="170" height="40" rx="8"/>
+  <text class="t br c" x="335" y="257" fill="#6d5c92">Behavioral</text>
+  <text class="t leaf" x="432" y="240">Chain of Responsibility · Command ·</text>
+  <text class="t leaf" x="432" y="260">Iterator · Mediator · Memento · Observer ·</text>
+  <text class="t leaf" x="432" y="280">State · Strategy · Template Method · Visitor</text>
+
+  <text class="t lab" x="24" y="308">Read a pattern by its skeleton: what does it implement, what does it hold, what does it return?</text>
+</svg>

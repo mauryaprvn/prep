@@ -526,6 +526,116 @@ func topKFrequent(nums []int, k int) []int {
 
 Complexity: O(n log k) time, O(n + k) space. Bucket sort can reach O(n) time when you want to trade more direct frequency indexing for simpler asymptotics.
 
+### LC 347 Follow-Up: Top K Frequent Over A Stream
+
+The array solution counts everything first, then builds one heap. The common interview follow-up removes that luxury: elements arrive one at a time and never stop, and after each `Add(x)` you may be asked for the current k most frequent. A stream has no "count everything first" step, because frequencies keep moving.
+
+Reusing the size-k heap from the array version directly breaks in three ways:
+
+- **Duplicates.** Pushing `(x, freq)` on every occurrence leaves several stale entries for the same `x`, so the heap stops representing distinct elements.
+- **Stale priority.** Even one entry per element goes wrong: an `x` sitting in the heap at frequency 2 that later climbs to 9 stays ordered as 2 until you re-sift it, and re-sifting needs `x`'s current index.
+- **Evicted then hot.** An `x` you dropped while it was rare can later become the most frequent thing in the stream. A bare size-k heap threw it away and has no way to bring it back.
+
+The last failure forces the key decision: you must keep a count for **every** distinct element, not just the k in the heap. The heap becomes a *view* onto those counts, not the source of truth.
+
+**Exact, insert-only stream.** Keep `count[x]` for all elements and a size-`k` min-heap of just the current top-k values, ordered by their live count. The root is the weakest kept element. The heap stores only values and reads each value's frequency from the shared `count` map, so a bump is visible to `Less` immediately and `heap.Fix` can re-sift in place.
+
+```go
+// imports: container/heap, sort
+type kHeap struct {
+    vals  []int
+    count map[int]int // value -> live frequency (shared with FreqStream)
+    pos   map[int]int // value -> index in vals, for heap.Fix
+}
+
+func (h *kHeap) Len() int { return len(h.vals) }
+func (h *kHeap) Less(i, j int) bool {
+    return h.count[h.vals[i]] < h.count[h.vals[j]] // min-heap: weakest at root
+}
+func (h *kHeap) Swap(i, j int) {
+    h.vals[i], h.vals[j] = h.vals[j], h.vals[i]
+    h.pos[h.vals[i]] = i
+    h.pos[h.vals[j]] = j
+}
+func (h *kHeap) Push(x any) {
+    v := x.(int)
+    h.pos[v] = len(h.vals)
+    h.vals = append(h.vals, v)
+}
+func (h *kHeap) Pop() any {
+    old := h.vals
+    n := len(old)
+    v := old[n-1]
+    h.vals = old[:n-1]
+    delete(h.pos, v)
+    return v
+}
+
+type FreqStream struct {
+    k     int
+    count map[int]int
+    h     *kHeap
+}
+
+func NewFreqStream(k int) *FreqStream {
+    count := map[int]int{}
+    h := &kHeap{count: count, pos: map[int]int{}}
+    heap.Init(h)
+    return &FreqStream{k: k, count: count, h: h}
+}
+
+func (fs *FreqStream) Add(x int) {
+    fs.count[x]++
+
+    if idx, ok := fs.h.pos[x]; ok {
+        heap.Fix(fs.h, idx) // x already kept; its frequency just rose
+        return
+    }
+    if fs.h.Len() < fs.k {
+        heap.Push(fs.h, x) // still filling the first k
+        return
+    }
+    weakest := fs.h.vals[0]
+    if fs.count[x] > fs.count[weakest] {
+        heap.Pop(fs.h)     // evict the weakest kept
+        heap.Push(fs.h, x) // promote x into the top-k
+    }
+}
+
+// TopK returns the current k most frequent values, most frequent first,
+// without disturbing the heap.
+func (fs *FreqStream) TopK() []int {
+    out := make([]int, len(fs.h.vals))
+    copy(out, fs.h.vals)
+    sort.Slice(out, func(i, j int) bool {
+        return fs.count[out[i]] > fs.count[out[j]]
+    })
+    return out
+}
+```
+
+This stays exact because a counting stream only ever increments. An outside element can cross into the top-k only through its own `Add`, and that add compares it against the current weakest, so it enters exactly when it first passes the boundary. `heap.Fix` keeps an already-tracked element ordered when its count rises. `Add` is O(log k); the count map is O(D) for D distinct elements, which is the unavoidable price of an exact answer. This is the indexed heap from the Lazy Deletion section applied to a live frequency: `heap.Fix` at a tracked index replaces the array version's "push once, never update."
+
+**O(1) increment.** If adds dominate and you want no `log k` per element, drop the heap for frequency buckets: `count[x]` plus a doubly linked list of frequency nodes, each holding the set of elements at that frequency. `Add(x)` unlinks `x` from bucket `f` and moves it to bucket `f+1`, creating that bucket next door if missing — amortized O(1), because you only ever step to the adjacent bucket. Reading the top k walks from the highest-frequency bucket downward, O(k). This is exactly the LFU cache mechanism ([LC 460](https://leetcode.com/problems/lfu-cache/)); a trending-topics feed reads the top bucket instead of evicting the bottom one.
+
+**Unbounded stream, bounded memory.** Exact top-k needs O(D) space. When D is astronomically large — every URL, every search query — you cannot afford a counter per distinct element, so you trade exactness for a fixed number of counters. **Space-Saving** keeps `m` counters (`m` a small multiple of `k`) plus an overestimate per counter:
+
+```text
+on x:
+  if x is monitored:         count[x]++
+  else if fewer than m used: monitor x with count 1
+  else:
+     v := element with the minimum count      // min-heap or Stream-Summary
+     count[x] = count[v] + 1                   // x takes v's slot,
+     error[x] = count[v]                       // inheriting its count as overestimate
+     drop v
+answer: the k highest counters
+```
+
+Any element whose true frequency exceeds `total/m` is guaranteed to still be monitored, and each stored count is an overestimate no larger than the current minimum counter. The min-count lookup is a min-heap (O(log m)) or the Stream-Summary bucket list (O(1)) — the same "root is the item to evict" idea from the fixed-size top-k pattern. Count-Min Sketch plus a size-k heap is the other standard sketch: hash-based approximate counts in sublinear space, with a size-k min-heap tracking the heavy hitters.
+
+**Sliding window ("top k in the last W").** Now counts also *decrease* as items leave the window, so the insert-only argument fails and the size-k min-heap is no longer exact — an evicted element's true count can drop below a stale heap entry. Keep per-window counts and fall back to lazy deletion, or rebuild a fresh structure per window.
+
 ### [LC 295](https://leetcode.com/problems/find-median-from-data-stream/): Find Median From Data Stream
 
 **Problem statement:** Design a data structure that supports adding integers from a stream and returning the median at any time.
@@ -1171,6 +1281,7 @@ This version avoids same-coordinate event ordering bugs by evaluating deduplicat
 |----------------|---------|------------|
 | kth largest / kth smallest | fixed-size heap | boundary value |
 | top k frequent / closest / cheapest | structured top-k | weakest kept candidate |
+| top k frequent over a stream | full counts + size-k live-count heap (or Space-Saving) | current weakest kept; counts are the source of truth |
 | running median | two heaps | boundary between lower and upper halves |
 | sliding window median | two heaps + lazy deletion | valid boundary after pruning |
 | merge k sorted lists / arrays | cursor heap | next global item |
@@ -1205,17 +1316,18 @@ This version avoids same-coordinate event ordering bugs by evaluating deduplicat
 4. Put tie-breakers in `Less`; Go heap is not stable.
 5. For streams, explain why sorting is not enough.
 6. For top-k, know quickselect and bucket-sort alternatives.
-7. For median, know two heaps vs ordered set tradeoffs.
-8. For deletes, contrast lazy deletion with `heap.Remove` / `heap.Fix`.
-9. For Dijkstra, state the non-negative / monotonic priority requirement.
-10. Watch overflow: total time, path distance, and merge cost may need `int64`.
+7. For streaming top-k, keep counts for every element and treat the heap as a view; insert-only lets a size-k min-heap stay exact via `heap.Fix`, but windows or unbounded cardinality force lazy deletion or Space-Saving / Count-Min Sketch.
+8. For median, know two heaps vs ordered set tradeoffs.
+9. For deletes, contrast lazy deletion with `heap.Remove` / `heap.Fix`.
+10. For Dijkstra, state the non-negative / monotonic priority requirement.
+11. Watch overflow: total time, path distance, and merge cost may need `int64`.
 
 ## Practice Ladder
 
 | Level | Problems | Drill |
 |-------|----------|-------|
 | Warm-up | [LC 215](https://leetcode.com/problems/kth-largest-element-in-an-array/), [LC 703](https://leetcode.com/problems/kth-largest-element-in-a-stream/) | fixed-size heap boundary |
-| Top-k variants | [LC 347](https://leetcode.com/problems/top-k-frequent-elements/), [LC 973](https://leetcode.com/problems/k-closest-points-to-origin/) | custom priority and evict root |
+| Top-k variants | [LC 347](https://leetcode.com/problems/top-k-frequent-elements/), [LC 973](https://leetcode.com/problems/k-closest-points-to-origin/), [LC 460](https://leetcode.com/problems/lfu-cache/) | custom priority, evict root, and O(1) frequency buckets for streams |
 | Two heaps | [LC 295](https://leetcode.com/problems/find-median-from-data-stream/), [LC 480](https://leetcode.com/problems/sliding-window-median/) | partition invariant and lazy deletion |
 | K-way merge | [LC 23](https://leetcode.com/problems/merge-k-sorted-lists/), [LC 373](https://leetcode.com/problems/find-k-pairs-with-smallest-sums/), [LC 378](https://leetcode.com/problems/kth-smallest-element-in-a-sorted-matrix/), [LC 632](https://leetcode.com/problems/smallest-range-covering-elements-from-k-lists/) | one active cursor per source |
 | Greedy heap | [LC 621](https://leetcode.com/problems/task-scheduler/), [LC 502](https://leetcode.com/problems/ipo/), [LC 1167](https://leetcode.com/problems/minimum-cost-to-connect-sticks/), [LC 1834](https://leetcode.com/problems/single-threaded-cpu/) | eligible set and exchange argument |

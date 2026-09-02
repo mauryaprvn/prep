@@ -68,37 +68,7 @@ The patterns themselves don't disappear - their *shape* does. A `func` is still 
 Strategy; a closure is still a Command. The fingerprint moves from class diagram
 to type signature.
 
-```mermaid
-flowchart LR
-    subgraph Creational["Creational - how objects are made"]
-        C1[Singleton]
-        C2[Factory Method]
-        C3[Abstract Factory]
-        C4[Builder]
-        C5[Prototype]
-    end
-    subgraph Structural["Structural - how objects are composed"]
-        S1[Adapter]
-        S2[Bridge]
-        S3[Composite]
-        S4[Decorator]
-        S5[Facade]
-        S6[Flyweight]
-        S7[Proxy]
-    end
-    subgraph Behavioral["Behavioral - how objects collaborate"]
-        B1[Chain of Responsibility]
-        B2[Command]
-        B3[Iterator]
-        B4[Mediator]
-        B5[Memento]
-        B6[Observer]
-        B7[State]
-        B8[Strategy]
-        B9[Template Method]
-        B10[Visitor]
-    end
-```
+![The GoF catalog by intent](assets/design-patterns/uml-01-catalog.svg)
 
 **Mnemonic:** Creational = *birth*, Structural = *skeleton*, Behavioral = *talk*.
 
@@ -112,15 +82,7 @@ Patterns that hide the messy logic of *constructing* objects.
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class Config {
-        -instance: *Config $
-        -once: sync.Once $
-        +Get() *Config $
-    }
-    note for Config "package-level vars guarded by sync.Once"
-```
+![Singleton class diagram](assets/design-patterns/uml-03-singleton.svg)
 
 **Recognition rule:** *Package-level pointer + `sync.Once` that creates it on first
 read.*
@@ -179,24 +141,7 @@ func Get() *Config {
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class Shape {
-        <<interface>>
-        +Area() float64
-    }
-    class Circle
-    class Square
-    Circle ..|> Shape
-    Square ..|> Shape
-    class NewShape {
-        <<function>>
-        +NewShape(kind, dim) Shape
-    }
-    NewShape ..> Circle : creates
-    NewShape ..> Square : creates
-    NewShape ..> Shape : returns
-```
+![Factory Method class diagram](assets/design-patterns/uml-04-factory-method.svg)
 
 **Recognition rule:** *A function (or method) that **returns an interface**, while
 internally choosing a concrete type the caller never names.*
@@ -247,28 +192,7 @@ Factory returns a *family* (button + menu + dialog) that must be consistent.
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class UIFactory {
-        <<interface>>
-        +NewButton() Button
-        +NewMenu() Menu
-    }
-    class MacFactory
-    class WinFactory
-    MacFactory ..|> UIFactory
-    WinFactory ..|> UIFactory
-    class Button { <<interface>> }
-    class Menu { <<interface>> }
-    MacFactory ..> MacButton : creates
-    MacFactory ..> MacMenu : creates
-    WinFactory ..> WinButton : creates
-    WinFactory ..> WinMenu : creates
-    MacButton ..|> Button
-    WinButton ..|> Button
-    MacMenu ..|> Menu
-    WinMenu ..|> Menu
-```
+![Abstract Factory class diagram](assets/design-patterns/uml-05-abstract-factory.svg)
 
 **Recognition rule:** *One interface whose methods return **multiple** distinct
 product interfaces.* The factory's role is to keep the family **internally
@@ -321,25 +245,7 @@ products but *open* to new families - the opposite tradeoff from Visitor.
 
 **Skeleton (functional options - the Go-idiomatic form):**
 
-```mermaid
-classDiagram
-    class Server {
-        +Addr: string
-        +Timeout: Duration
-        +Retries: int
-    }
-    class Option {
-        <<type alias>>
-        func(*Server)
-    }
-    class New {
-        <<function>>
-        +NewServer(addr, opts...) *Server
-    }
-    New ..> Server : creates
-    New ..> Option : applies
-    Option ..> Server : mutates
-```
+![Builder (functional options) class diagram](assets/design-patterns/uml-06-builder-options.svg)
 
 **Recognition rule:** *A variadic `opts ...Option` where `Option = func(*T)`. The
 constructor applies each option to a zero-defaulted struct.*
@@ -374,19 +280,7 @@ srv := NewServer(":8080", WithTimeout(5*time.Second), WithTLS())
 
 **Classic fluent Builder skeleton:**
 
-```mermaid
-classDiagram
-    class QueryBuilder {
-        -table: string
-        -where: string
-        -limit: int
-        +From(t) *QueryBuilder
-        +Where(w) *QueryBuilder
-        +Limit(n) *QueryBuilder
-        +Build() string
-    }
-    QueryBuilder --> QueryBuilder : returns self
-```
+![Builder (fluent) class diagram](assets/design-patterns/uml-06b-builder-fluent.svg)
 
 **Recognition rule:** *Every mutating method returns `*Self`*. Use this when steps
 must be ordered, validated mid-build, or produce intermediate snapshots (SQL
@@ -422,21 +316,7 @@ func (q *Query) Build() string { /* assemble */ }
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class Cloneable~T~ {
-        <<interface>>
-        +Clone() T
-    }
-    class Document {
-        +Title: string
-        +Sections: []string
-        +Tags: map
-        +Clone() *Document
-    }
-    Document ..|> Cloneable
-    Document --> Document : returns deep copy
-```
+![Prototype class diagram](assets/design-patterns/uml-07-prototype.svg)
 
 **Recognition rule:** *A method named `Clone()` returning the **same type** as the
 receiver.*
@@ -462,12 +342,7 @@ func (d *Document) Clone() *Document {
 
 **The deep-copy trap (visual):**
 
-```mermaid
-flowchart LR
-    A[original] --> M((shared map))
-    B[naive clone] --> M
-    style M fill:#fdd
-```
+![The deep-copy trap](assets/design-patterns/uml-07b-clone-trap.svg)
 
 A naive `cp := *original` copies the *header* of slices/maps but not the
 backing storage. Mutations to `clone.Tags["k"]` leak into the original. Decide
@@ -495,22 +370,7 @@ design.
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class PaymentGateway {
-        <<interface>>
-        +Pay(cents, cur) (txID, error)
-    }
-    class StripeClient {
-        +Charge(req) (res, error)
-    }
-    class StripeAdapter {
-        -c: *StripeClient
-        +Pay(cents, cur) (txID, error)
-    }
-    StripeAdapter ..|> PaymentGateway : implements target
-    StripeAdapter --> StripeClient : holds DIFFERENT type
-```
+![Adapter class diagram](assets/design-patterns/uml-08-adapter.svg)
 
 **Recognition rule:** *Implements interface `Target` **AND** holds an
 incompatible type `Adaptee`*. The two surfaces don't share an interface - the
@@ -559,26 +419,7 @@ func (a stripeAdapter) Pay(amount int, cur string) (string, error) {
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class Shape {
-        -r: Renderer
-        +Draw()
-    }
-    class Circle
-    class Square
-    Circle --|> Shape : extends/embeds
-    Square --|> Shape
-    class Renderer {
-        <<interface>>
-        +DrawCircle(x, y, r)
-    }
-    class SVGRenderer
-    class RasterRenderer
-    SVGRenderer ..|> Renderer
-    RasterRenderer ..|> Renderer
-    Shape o--> Renderer : bridge (holds DIFFERENT interface)
-```
+![Bridge class diagram](assets/design-patterns/uml-09-bridge.svg)
 
 **Recognition rule:** *Two parallel hierarchies (`Shape×Renderer`) where one
 holds a reference to the other's interface*. The "bridge" is the composition
@@ -619,24 +460,7 @@ choice to split a hierarchy in two before it explodes.
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class Node {
-        <<interface>>
-        +Size() int64
-    }
-    class File {
-        +Bytes: int64
-        +Size() int64
-    }
-    class Folder {
-        -Children: []Node
-        +Size() int64
-    }
-    File ..|> Node
-    Folder ..|> Node
-    Folder o--> Node : holds []Node (RECURSIVE)
-```
+![Composite class diagram](assets/design-patterns/uml-10-composite.svg)
 
 **Recognition rule:** *Implements `I` **AND** holds `[]I`*. The `[]I` is what makes
 it recursive - a Folder is a Node *and* contains Nodes.
@@ -682,35 +506,12 @@ func (f Folder) Size() int64 {
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class Handler {
-        <<interface>>
-        +Serve(Request) Response
-    }
-    class RealHandler
-    class Logging {
-        -next: Handler
-        +Serve(Request) Response
-    }
-    class Auth {
-        -next: Handler
-        +Serve(Request) Response
-    }
-    RealHandler ..|> Handler
-    Logging ..|> Handler : SAME interface
-    Auth ..|> Handler : SAME interface
-    Logging o--> Handler : holds SAME interface
-    Auth o--> Handler : holds SAME interface
-```
+![Decorator class diagram](assets/design-patterns/uml-11-decorator.svg)
 
 **Recognition rule:** *Implements `I` **AND** holds `I` **AND** delegates to the
 held `I`*. Same shape in and out - that's what makes layers stackable.
 
-```mermaid
-flowchart LR
-    Req --> Logging --> Auth --> RateLimit --> Handler
-```
+![Decorator middleware chain](assets/design-patterns/uml-11b-decorator-chain.svg)
 
 **What this skeleton buys you:** Open/closed at runtime. New behavior is a *new
 wrapper struct*, not a change to the existing types. Composes by nesting.
@@ -779,20 +580,7 @@ func chain(h http.Handler, mws ...Middleware) http.Handler {
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class OrderService {
-        -auth: AuthClient
-        -billing: BillingClient
-        -inventory: InventoryClient
-        -notify: NotifyClient
-        +PlaceOrder(userID, sku) error
-    }
-    OrderService --> AuthClient : holds DIFFERENT
-    OrderService --> BillingClient : holds DIFFERENT
-    OrderService --> InventoryClient : holds DIFFERENT
-    OrderService --> NotifyClient : holds DIFFERENT
-```
+![Facade class diagram](assets/design-patterns/uml-12-facade.svg)
 
 **Recognition rule:** *One struct holding **N unrelated** subsystem clients,
 exposing a small task-shaped API.* The clients don't share an interface, and
@@ -841,26 +629,7 @@ Facade hides *many* collaborators behind a task-shaped API.
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class Glyph {
-        +Char: rune
-        +Font: string
-        +Bitmap: []byte
-        <<immutable>>
-    }
-    class GlyphPool {
-        -pool: map~Key,*Glyph~
-        +GlyphFor(c, font, size) *Glyph
-    }
-    GlyphPool o--> Glyph : shares
-    class Char1
-    class Char2
-    class Char3
-    Char1 --> Glyph : refers
-    Char2 --> Glyph : refers
-    Char3 --> Glyph : refers
-```
+![Flyweight class diagram](assets/design-patterns/uml-13-flyweight.svg)
 
 **Recognition rule:** *A pool keyed by intrinsic state, returning **shared
 immutable** instances. Per-instance state stays outside the pooled object.*
@@ -910,24 +679,7 @@ func GlyphFor(c rune, font string, size int) *Glyph {
 
 **Skeleton (identical to Decorator):**
 
-```mermaid
-classDiagram
-    class Image {
-        <<interface>>
-        +Display()
-    }
-    class RealImage {
-        +Display()
-    }
-    class LazyImage {
-        -path: string
-        -real: *RealImage
-        +Display()
-    }
-    RealImage ..|> Image
-    LazyImage ..|> Image : SAME interface
-    LazyImage --> RealImage : may create / gate access
-```
+![Proxy class diagram](assets/design-patterns/uml-14-proxy.svg)
 
 **Recognition rule:** *Same skeleton as Decorator - **implements `I` and holds
 `I`** - but the wrapper **controls access** to the wrapped object (lazy, auth,
@@ -985,41 +737,13 @@ state flows.
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class Handler {
-        <<interface>>
-        +Handle(req) (resp, error)
-        +SetNext(h)
-    }
-    class Validator {
-        -next: Handler
-    }
-    class Authz {
-        -next: Handler
-    }
-    class Cache {
-        -next: Handler
-    }
-    Validator ..|> Handler
-    Authz ..|> Handler
-    Cache ..|> Handler
-    Validator --> Handler : next (may STOP)
-    Authz --> Handler : next (may STOP)
-    Cache --> Handler : next (may STOP)
-```
+![Chain of Responsibility class diagram](assets/design-patterns/uml-15-chain.svg)
 
 **Recognition rule:** *Same skeleton as Decorator, **but each link may
 short-circuit** - reject, return cached, return error - without calling
 `next`.*
 
-```mermaid
-flowchart LR
-    Req --> H1[Validator] --> H2[Authz] --> H3[Cache] --> H4[Backend]
-    H1 -. reject .-> X1((stop))
-    H2 -. reject .-> X2((stop))
-    H3 -. hit .-> X3((return))
-```
+![Chain of Responsibility early exits](assets/design-patterns/uml-15b-chain-exits.svg)
 
 ```go
 type Handler interface {
@@ -1060,29 +784,7 @@ func (a *authz) Handle(req *Request) (*Response, error) {
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class Command {
-        <<interface>>
-        +Execute() error
-        +Undo() error
-    }
-    class MoveCmd {
-        -robot: *Robot
-        -from, to: Point
-    }
-    class OpenCmd {
-        -door: *Door
-    }
-    MoveCmd ..|> Command
-    OpenCmd ..|> Command
-    class Invoker {
-        -queue: []Command
-    }
-    Invoker o--> Command : holds many
-    MoveCmd --> Robot : receiver
-    OpenCmd --> Door : receiver
-```
+![Command class diagram](assets/design-patterns/uml-16-command.svg)
 
 **Recognition rule:** *An action wrapped as an object (or function) with a
 fixed `Execute()` signature, decoupled from when and where it runs.*
@@ -1144,13 +846,7 @@ serialize, and undo.
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class Iterator~T~ {
-        <<interface>>
-        +Next() (T, bool)
-    }
-```
+![Iterator class diagram](assets/design-patterns/uml-17-iterator.svg)
 
 **Recognition rule:** *A method returning `(value, ok)` advancing through a
 collection.* In Go 1.23+, the canonical form is the **push iterator**
@@ -1211,43 +907,12 @@ without cancelling. Always plumb a `ctx`.
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class ChatRoom {
-        -users: map~string,User~
-        +Send(from, msg)
-    }
-    class User {
-        -room: *ChatRoom
-        +Say(msg)
-        +Receive(from, msg)
-    }
-    ChatRoom o--> User : holds many
-    User --> ChatRoom : back-ref
-    note for User "Users do NOT hold each other"
-```
+![Mediator class diagram](assets/design-patterns/uml-18-mediator.svg)
 
 **Recognition rule:** *Peers hold a back-reference to one **Mediator**; peers
 never reference each other directly.* N² peer edges collapse to N.
 
-```mermaid
-flowchart TB
-    subgraph Without Mediator
-        A1 <--> B1
-        A1 <--> C1
-        A1 <--> D1
-        B1 <--> C1
-        B1 <--> D1
-        C1 <--> D1
-    end
-    subgraph With Mediator
-        M((Mediator))
-        A2 --- M
-        B2 --- M
-        C2 --- M
-        D2 --- M
-    end
-```
+![Mediator collapses N-squared edges to N](assets/design-patterns/uml-18b-mediator-hub.svg)
 
 ```go
 type ChatRoom struct{ users map[string]*User }
@@ -1278,24 +943,7 @@ mediator and the mediator calls **back**.
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class Originator {
-        -content: string
-        +Save() Memento
-        +Restore(Memento)
-    }
-    class Memento {
-        -content: string
-        <<opaque>>
-    }
-    class Caretaker {
-        -history: []Memento
-    }
-    Originator ..> Memento : creates / consumes
-    Caretaker o--> Memento : stores
-    note for Memento "Fields unexported; only Originator can peek"
-```
+![Memento class diagram](assets/design-patterns/uml-19-memento.svg)
 
 **Recognition rule:** *An opaque token returned by `Save()` and consumed by
 `Restore()`. The token's fields are unexported; only the originator's package
@@ -1329,23 +977,7 @@ use*; Memento captures a frozen snapshot for *eventual restore*.
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class Observer {
-        <<interface>>
-        +OnEvent(e)
-    }
-    class Subject {
-        -obs: []Observer
-        +Subscribe(Observer)
-        +Publish(Event)
-    }
-    Subject o--> Observer : holds many
-    class ObsA
-    class ObsB
-    ObsA ..|> Observer
-    ObsB ..|> Observer
-```
+![Observer class diagram](assets/design-patterns/uml-20-observer.svg)
 
 **Recognition rule:** *Same skeleton as Composite (`holds []I`), but events
 flow **outbound** rather than calls flowing inbound.* Composite reduces;
@@ -1410,40 +1042,12 @@ func (b *Broker) Publish(e Event) {
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class State {
-        <<interface>>
-        +Submit(*Order) State
-        +Approve(*Order) State
-        +Reject(*Order) State
-    }
-    class Draft
-    class Submitted
-    class Approved
-    class Rejected
-    Draft ..|> State
-    Submitted ..|> State
-    Approved ..|> State
-    Rejected ..|> State
-    Draft ..> Submitted : returns
-    Submitted ..> Approved : returns
-    Submitted ..> Rejected : returns
-    note for State "Methods return State (same interface)"
-```
+![State class diagram](assets/design-patterns/uml-21-state.svg)
 
 **Recognition rule:** *Interface methods return the **same interface** they're
 defined on.* The object *replaces itself* with its next state.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Draft
-    Draft --> Submitted: submit()
-    Submitted --> Approved: approve()
-    Submitted --> Rejected: reject()
-    Approved --> [*]
-    Rejected --> Draft: revise()
-```
+![Order state machine](assets/design-patterns/uml-21b-state-machine.svg)
 
 ```go
 type State interface {
@@ -1486,22 +1090,7 @@ transitions itself based on events.
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class Strategy {
-        <<interface>>
-        +Algo(...) ...
-    }
-    class Context {
-        -s: Strategy
-    }
-    class AlgoA
-    class AlgoB
-    Context o--> Strategy : holds (ONE method)
-    AlgoA ..|> Strategy
-    AlgoB ..|> Strategy
-    note for Context "Context does NOT implement Strategy"
-```
+![Strategy class diagram](assets/design-patterns/uml-22-strategy.svg)
 
 **Recognition rule:** *Context **holds** a Strategy (but does not implement it)
 and delegates to it.* The strategy usually has *one* primary method.
@@ -1545,20 +1134,7 @@ Template Method *fills in steps* of a fixed skeleton.
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class ReportSteps {
-        +Fetch: func() ([]Row, error)
-        +Process: func([]Row) []Row
-        +Format: func([]Row) string
-    }
-    class Report {
-        -steps: ReportSteps
-        +Run() (string, error)
-    }
-    Report --> ReportSteps : holds hooks
-    note for Report "Run() defines the SKELETON; hooks fill the gaps"
-```
+![Template Method class diagram](assets/design-patterns/uml-23-template-method.svg)
 
 **Recognition rule:** *A method that hard-codes the **sequence of steps**, with
 each step delegated to an injected hook (function field, interface method, or
@@ -1602,32 +1178,7 @@ func RunReport(s ReportSteps) (string, error) {
 
 **Skeleton:**
 
-```mermaid
-classDiagram
-    class Node {
-        <<interface>>
-        +Accept(v Visitor)
-    }
-    class Visitor {
-        <<interface>>
-        +VisitFile(*File)
-        +VisitFolder(*Folder)
-    }
-    class File {
-        +Accept(v Visitor)
-    }
-    class Folder {
-        +Accept(v Visitor)
-    }
-    File ..|> Node
-    Folder ..|> Node
-    File ..> Visitor : v.VisitFile(this)
-    Folder ..> Visitor : v.VisitFolder(this)
-    class SizeVisitor
-    class PrintVisitor
-    SizeVisitor ..|> Visitor
-    PrintVisitor ..|> Visitor
-```
+![Visitor class diagram](assets/design-patterns/uml-24-visitor.svg)
 
 **Recognition rule:** *Double dispatch - `Node.Accept(v)` calls back
 `v.VisitConcrete(this)`.* The visitor interface has **one method per concrete
@@ -1691,21 +1242,7 @@ Hardest part of patterns: telling near-cousins apart. Side-by-side:
 
 ### Same skeleton, different intent
 
-```mermaid
-flowchart TB
-    subgraph Decorator
-        D1[Wrapper] -- holds I --> D2[Wrapped]
-        D1 -. always delegates .-> D2
-    end
-    subgraph Proxy
-        P1[Wrapper] -- holds I --> P2[Wrapped]
-        P1 -. gates / lazy .-> P2
-    end
-    subgraph ChainOfResponsibility
-        C1[Wrapper] -- next I --> C2[Wrapped]
-        C1 -. may short-circuit .-> C2
-    end
-```
+![Decorator vs Proxy vs Chain of Responsibility](assets/design-patterns/uml-25a-cousins-wrap.svg)
 
 All three are "**implements `I` and holds `I`**". Distinguish by the **call
 discipline**:
@@ -1716,17 +1253,7 @@ discipline**:
 
 ### State vs Strategy
 
-```mermaid
-flowchart LR
-    subgraph Strategy
-        Ctx1[Context] -- holds --> Strat[Strategy]
-        Client -. picks .-> Strat
-    end
-    subgraph State
-        Ctx2[Context] -- holds --> St[State]
-        St -. returns next .-> St
-    end
-```
+![State vs Strategy](assets/design-patterns/uml-25b-state-vs-strategy.svg)
 
 Both are "**context holds an interface**". Distinguish by *who chooses*:
 
@@ -1742,22 +1269,7 @@ Both are "**holds `[]I`**". Distinguish by *flow direction*:
 
 ### Adapter vs Facade vs Bridge
 
-```mermaid
-flowchart TB
-    subgraph Adapter["Adapter (1 incompatible thing → translate)"]
-        A1[Adapter] -- implements --> Target
-        A1 -- holds --> Adaptee
-    end
-    subgraph Facade["Facade (N unrelated things → simplify)"]
-        F1[Facade]
-        F1 --> Sub1
-        F1 --> Sub2
-        F1 --> Sub3
-    end
-    subgraph Bridge["Bridge (2 parallel hierarchies)"]
-        Abs[Abstraction] -- holds --> Impl[Implementor]
-    end
-```
+![Adapter vs Facade vs Bridge](assets/design-patterns/uml-25c-adapter-facade-bridge.svg)
 
 | | Adapter | Facade | Bridge |
 |---|---|---|---|
@@ -1789,16 +1301,7 @@ isn't "a decorator" - it's a small graph of patterns.
 
 ### Worked example: a request pipeline
 
-```mermaid
-flowchart LR
-    Req --> F[NewServer<br/>Factory]
-    F --> M1[Logging<br/>Decorator]
-    M1 --> M2[Auth<br/>CoR - may 401]
-    M2 --> M3[Cache<br/>Proxy - may return early]
-    M3 --> M4[Retry<br/>Strategy chosen by route]
-    M4 --> Handler
-    Handler --> Subs[Observer<br/>fan-out audit log]
-```
+![A request pipeline layering many patterns](assets/design-patterns/uml-26-pipeline.svg)
 
 In ~50 lines of real code you've used Factory, Decorator, CoR, Proxy,
 Strategy, and Observer. Naming them helps reviewers - but the architecture is
@@ -1831,35 +1334,7 @@ your **module boundaries**, not the patterns inside them.
 
 # 28. Final Mental Map
 
-```mermaid
-mindmap
-  root((Design Patterns))
-    Creational
-      Singleton
-      Factory Method
-      Abstract Factory
-      Builder
-      Prototype
-    Structural
-      Adapter
-      Bridge
-      Composite
-      Decorator
-      Facade
-      Flyweight
-      Proxy
-    Behavioral
-      Chain of Responsibility
-      Command
-      Iterator
-      Mediator
-      Memento
-      Observer
-      State
-      Strategy
-      Template Method
-      Visitor
-```
+![Design patterns mind map](assets/design-patterns/uml-28-mindmap.svg)
 
 ### Three takeaways
 
@@ -1876,4 +1351,4 @@ mindmap
 3. **Patterns are vocabulary, not architecture.** Architecture is your
    *boundaries* - module ownership, state location, where the seams are.
    Patterns are the local moves you make inside those boundaries. Use them
-   to name what's there; don't reach for one before there's a reason.
+   to name what's there; don't reach for one before there's a reason.``

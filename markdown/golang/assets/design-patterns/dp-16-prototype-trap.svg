@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="250" viewBox="0 0 640 250" role="img" aria-labelledby="t d">
+  <title id="t">Prototype: the shallow-copy trap</title>
+  <desc id="d">Left panel: a naive struct copy leaves original and clone pointing at one shared map backing. Right panel: Clone() gives each its own backing.</desc>
+  <defs>
+    <marker id="so" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#26323d"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.g{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}
+      .bad{fill:#f8e3e3;stroke:#c0605e;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:13.5px;font-weight:700}.code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .holds{stroke:#26323d;stroke-width:1.6;fill:none;marker-end:url(#so)}
+      .divider{stroke:#e6e1d5;stroke-width:1.2;stroke-dasharray:4 5}
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="250"/>
+  <rect class="card" x="8" y="8" width="624" height="234" rx="12"/>
+  <text class="t title" x="26" y="38">Prototype: the shallow-copy trap</text>
+  <path class="divider" d="M320 56 L 320 222"/>
+
+  <text class="t code" x="40" y="66">cp := *doc</text>
+  <rect class="b" x="40" y="86"  width="120" height="38" rx="8"/><text class="t val c" x="100" y="105">original</text>
+  <rect class="b" x="40" y="160" width="120" height="38" rx="8"/><text class="t val c" x="100" y="179">clone</text>
+  <ellipse class="bad" cx="242" cy="132" rx="52" ry="30"/>
+  <text class="t val c" x="242" y="132">Tags map</text>
+  <path class="holds" d="M160 108 C 190 114, 200 118, 212 124"/>
+  <path class="holds" d="M160 176 C 190 170, 200 166, 212 158"/>
+  <text class="t lab c" x="180" y="222">one backing, two owners</text>
+
+  <text class="t code" x="352" y="66">cp := doc.Clone()</text>
+  <rect class="b" x="352" y="86"  width="120" height="38" rx="8"/><text class="t val c" x="412" y="105">original</text>
+  <rect class="b" x="352" y="160" width="120" height="38" rx="8"/><text class="t val c" x="412" y="179">clone</text>
+  <ellipse class="g" cx="556" cy="105" rx="52" ry="26"/><text class="t val c" x="556" y="105">Tags map</text>
+  <ellipse class="g" cx="556" cy="179" rx="52" ry="26"/><text class="t val c" x="556" y="179">Tags map</text>
+  <path class="holds" d="M472 105 L 498 105"/>
+  <path class="holds" d="M472 179 L 498 179"/>
+  <text class="t lab c" x="480" y="222">each owns its data</text>
+</svg>

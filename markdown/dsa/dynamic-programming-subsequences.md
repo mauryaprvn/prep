@@ -28,6 +28,9 @@ How you *combine* the two branches is the only thing that varies across the whol
 ## Problem 1: Subset Sum equal to target
 
 > **Problem.** Given `nums` (non-negative) and a `target`, is there a subset that sums exactly to `target`? (Striver DP-14; the boolean foundation of the family.)
+> **Example.** `nums = [3, 34, 4, 12, 5, 2]`, `target = 9` → `true` — the subset `{4, 5}`.
+
+**Empty array boundary.** The recurrence below assumes row/item `0` exists. If `len(nums) == 0`, the answer is simply `target == 0`: the empty subset can make sum `0`, and cannot make any positive target.
 
 1. **State.** `f(i, t)` = can we form sum `t` using items `0..i`?
 2. **Choices.** Skip `i` → `f(i-1, t)`. Take `i` (if `nums[i] ≤ t`) → `f(i-1, t-nums[i])`.
@@ -36,13 +39,18 @@ How you *combine* the two branches is the only thing that varies across the whol
 ```text
 f(i, t) = f(i-1, t)  OR  f(i-1, t - nums[i])
 f(i, 0) = true                  (empty subset reaches 0)
-f(0, t) = (nums[0] == t)
+f(0, t) = (nums[0] == t) for t > 0
 ```
 
 ### Step 1 — Recursion
 
 ```go
 func subsetSum(nums []int, target int) bool {
+    n := len(nums)
+    if n == 0 {
+        return target == 0
+    }
+
     var f func(i, t int) bool
     f = func(i, t int) bool {
         if t == 0 {
@@ -60,7 +68,7 @@ func subsetSum(nums []int, target int) bool {
         }
         return false
     }
-    return f(len(nums)-1, target)
+    return f(n-1, target)
 }
 ```
 
@@ -73,6 +81,10 @@ Cache on the pair `(i, t)`. (Booleans need a three-way cell — unknown / false 
 ```go
 func subsetSum(nums []int, target int) bool {
     n := len(nums)
+    if n == 0 {
+        return target == 0
+    }
+
     dp := make([][]int8, n)
     for i := range dp {
         dp[i] = make([]int8, target+1)
@@ -117,6 +129,10 @@ The table is **items × capacity**. Each cell reads the row above twice — the 
 ```go
 func subsetSum(nums []int, target int) bool {
     n := len(nums)
+    if n == 0 {
+        return target == 0
+    }
+
     dp := make([][]bool, n)
     for i := range dp {
         dp[i] = make([]bool, target+1)
@@ -145,6 +161,10 @@ A row only needs the **previous row**, so keep two rows (`prev`, `cur`) — `O(t
 
 ```go
 func subsetSum(nums []int, target int) bool {
+    if len(nums) == 0 {
+        return target == 0
+    }
+
     prev := make([]bool, target+1)
     prev[0] = true
     if nums[0] <= target {
@@ -173,6 +193,7 @@ This can be squeezed to a **single array** — but only if you iterate `t` from 
 ## Problem 2: Partition Equal Subset Sum
 
 > **Problem.** Can `nums` be split into two subsets with **equal** sums? ([LeetCode 416](https://leetcode.com/problems/partition-equal-subset-sum/).)
+> **Example.** `nums = [1, 5, 11, 5]` → `true` — split into `{1, 5, 5}` and `{11}`, each summing to `11`.
 
 **Pure reduction.** Two equal halves means each half is `total/2`. If `total` is odd, it's impossible; otherwise it's exactly *"is there a subset summing to `total/2`?"* — the problem we just solved.
 
@@ -196,6 +217,7 @@ The reusable lesson: **before inventing a recurrence, check whether the problem 
 ## Problem 3: 0/1 Knapsack
 
 > **Problem.** Items have `weight[i]` and `value[i]`; a bag holds capacity `W`. Maximize total value without exceeding `W`, each item used **at most once**. (Striver DP-19; the named problem of the family.)
+> **Example.** `weight = [1, 3, 4, 5]`, `value = [1, 4, 5, 7]`, `W = 7` → `9` — take items of weight `3 + 4` for value `4 + 5`.
 
 **The change:** boolean **OR** becomes **max value**, and taking adds `value[i]`.
 
@@ -336,6 +358,7 @@ func knapsack(weight, value []int, W int) int {
 ## Problem 4: Coin Change (minimum coins)
 
 > **Problem.** Given coin denominations (infinite supply of each) and an `amount`, return the **fewest** coins that sum to `amount`, or `-1` if impossible. ([LeetCode 322](https://leetcode.com/problems/coin-change/); **unbounded** knapsack.)
+> **Example.** `coins = [1, 2, 5]`, `amount = 11` → `3` — `5 + 5 + 1`.
 
 **The change:** items are **reusable**. The only edit to the recurrence is that *take* stays on the **same item** `i` instead of moving to `i-1`:
 
@@ -444,6 +467,7 @@ The single line that flips 0/1 ↔ unbounded is the **loop direction** (and whet
 ## Problem 5: Coin Change 2 (count the ways)
 
 > **Problem.** Count the number of **distinct combinations** of coins that sum to `amount` (unlimited supply). ([LeetCode 518](https://leetcode.com/problems/coin-change-ii/).)
+> **Example.** `coins = [1, 2, 5]`, `amount = 5` → `4` — `{5}`, `{2,2,1}`, `{2,1,1,1}`, `{1,1,1,1,1}`.
 
 **The change:** combine by **sum** instead of `min` — count, don't minimize.
 

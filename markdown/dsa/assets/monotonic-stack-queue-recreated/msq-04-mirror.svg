@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="250" viewBox="0 0 700 250" role="img" aria-labelledby="t d">
+  <title id="t">Same mechanic, opposite walk</title>
+  <desc id="d">Holding the current-resolves-the-stack mechanic fixed, scanning left to right gives next while scanning right to left gives previous. Every answer has two routes.</desc>
+  <defs>
+    <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#479a74"/></marker>
+    <marker id="ap" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4a7fb5"/></marker>
+    <marker id="ag2" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M10 0 L0 5 L10 10 z" fill="#479a74"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.3}.g{fill:#d9ece0;stroke:#479a74;stroke-width:1.7}.p{fill:#dbe8f6;stroke:#4a7fb5;stroke-width:1.7}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.tag{font-size:12px;font-weight:700;fill:#556170}.gb{font-size:13px;font-weight:700;fill:#2f7d5c}.pb{font-size:13px;font-weight:700;fill:#356394}.val{font-size:13px;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .arg{stroke:#479a74;stroke-width:2.2;fill:none;marker-end:url(#ag)}
+      .arp{stroke:#4a7fb5;stroke-width:2.2;fill:none;marker-end:url(#ap)}
+    </style>
+  </defs>
+  <rect class="bg" width="700" height="250"/>
+  <rect class="card" x="8" y="8" width="684" height="234" rx="12"/>
+  <text class="t title" x="26" y="34">Same mechanic, opposite walk</text>
+  <text class="t lab" x="26" y="54">Hold the mechanic fixed (current resolves the stack). Flip only the walk.</text>
+
+  <!-- row 1: scan right -> next -->
+  <text class="t tag" x="26" y="98">scan &#8594;</text>
+  <rect class="b" x="150" y="80" width="44" height="34" rx="5"/>
+  <rect class="g" x="206" y="80" width="44" height="34" rx="5"/><text class="t val c" x="228" y="98">j</text>
+  <rect class="b" x="262" y="80" width="44" height="34" rx="5"/>
+  <rect class="b" x="318" y="80" width="44" height="34" rx="5"/>
+  <rect class="b" x="374" y="80" width="44" height="34" rx="5"/>
+  <path class="arg" d="M232 124 L 356 124"/>
+  <text class="t gb" x="446" y="124">answer on the right = NEXT</text>
+
+  <!-- row 2: scan left -> previous -->
+  <text class="t tag" x="26" y="176">scan &#8592;</text>
+  <rect class="b" x="150" y="158" width="44" height="34" rx="5"/>
+  <rect class="b" x="206" y="158" width="44" height="34" rx="5"/>
+  <rect class="b" x="262" y="158" width="44" height="34" rx="5"/>
+  <rect class="p" x="318" y="158" width="44" height="34" rx="5"/><text class="t val c" x="340" y="176">j</text>
+  <rect class="b" x="374" y="158" width="44" height="34" rx="5"/>
+  <path class="arp" d="M336 202 L 212 202"/>
+  <text class="t pb" x="446" y="202">answer on the left = PREVIOUS</text>
+
+  <text class="t lab" x="26" y="232">Reverse the walk and next / previous swap. Every answer has two routes; pick the convenient one.</text>
+</svg>

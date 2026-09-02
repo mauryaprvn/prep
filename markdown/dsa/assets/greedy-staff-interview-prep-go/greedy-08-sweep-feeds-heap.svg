@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="270" viewBox="0 0 680 270" role="img" aria-labelledby="t d">
+  <title id="t">A sweep unlocks options, a heap picks the best one</title>
+  <desc id="d">Projects sorted by capital sit on an axis. A gate at the current capital w separates affordable from locked. Affordable profits flow into a max-heap; popping the top raises w and slides the gate right.</desc>
+  <defs>
+    <marker id="hg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <marker id="hn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#479a74"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .ghost{fill:#f4f2ec;stroke:#c6c0b2;stroke-width:1.2;stroke-dasharray:4 4}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:13px;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .eg{stroke:#d29a3d;stroke-width:1.8;fill:none;marker-end:url(#hg)}
+      .en{stroke:#479a74;stroke-width:1.8;fill:none;marker-end:url(#hn)}
+      .gate{stroke:#b95d50;stroke-width:1.8;stroke-dasharray:6 5}
+    </style>
+  </defs>
+  <rect class="bg" width="680" height="270"/>
+  <rect class="card" x="8" y="8" width="664" height="254" rx="12"/>
+  <text class="t title" x="26" y="38">IPO: the sweep unlocks projects, the heap picks the take</text>
+
+  <line x1="50" y1="196" x2="420" y2="196" stroke="#d8d2c4" stroke-width="1.4"/>
+  <text class="t lab" x="50" y="218">projects sorted by required capital</text>
+
+  <rect class="ans" x="66" y="120" width="96" height="30" rx="6"/><text class="t val c" x="114" y="135">cap 0, pr 1 &#10003;</text>
+  <rect class="cur" x="196" y="90" width="96" height="30" rx="6"/><text class="t val c" x="244" y="105">cap 1, pr 3</text>
+  <rect class="cur" x="196" y="126" width="96" height="30" rx="6"/><text class="t val c" x="244" y="141">cap 1, pr 2</text>
+  <rect class="ghost" x="330" y="120" width="96" height="30" rx="6"/><text class="t val c" x="378" y="135">cap 5, pr 9</text>
+
+  <line class="gate" x1="308" y1="70" x2="308" y2="196"/>
+  <text class="t lab c" x="308" y="60">gate: w = 1 after the first take</text>
+
+  <path class="eg" d="M296 105 C 380 100, 440 104, 496 112"/>
+  <path class="eg" d="M296 141 C 380 148, 440 148, 496 152"/>
+
+  <rect class="card" x="500" y="86" width="150" height="110" rx="10"/>
+  <text class="t lab" x="514" y="108">max-heap of profits</text>
+  <rect class="cur" x="514" y="118" width="122" height="30" rx="6"/><text class="t val c" x="575" y="133">3  (pop next)</text>
+  <rect class="b" x="514" y="154" width="122" height="30" rx="6"/><text class="t val c" x="575" y="169">2</text>
+
+  <path class="en" d="M575 200 C 560 226, 400 232, 316 210"/>
+  <text class="t lab c" x="452" y="246">w += 3, the gate slides right and unlocks more</text>
+</svg>

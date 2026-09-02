@@ -12,358 +12,309 @@ definition -> invariant -> variation -> problem family -> code
 
 ## Monotonic Stack: Definition
 
-A monotonic stack is a stack that keeps its stored candidates in a sorted order after every push.
+A monotonic stack holds the indexes whose answer is still pending, ordered by value so the one candidate that can still matter sits on top. The engine is a single rule: when a new value arrives, it resolves every pending entry it beats. Pop those; they just found their answer.
 
-It is not sorted because sorting is the goal. It is sorted because that order makes useless candidates easy to delete.
+![The engine: a value resolves what it beats](assets/monotonic-stack-queue-recreated/msq-01-engine.svg)
 
-```text
-When a new value arrives:
-  while the top violates the invariant:
-    pop it
-    record the fact that this pop just proved
-  push the new value
-```
-
-![Monotonic stack as pending questions](assets/monotonic-stack-queue-recreated/pending-questions.svg)
-
-The stack holds unresolved candidates. A pop is never just deletion; it is a proof. Depending on the variation, the proof may be:
-
-- this index just found its next greater value,
-- this bar just found its next smaller boundary,
-- this valley floor just found a right wall,
-- this value just learned how many subarrays it owns.
-
-Store indexes by default. Indexes give values, distance, width, expiry, and contribution counts.
-
-## Stack Variation 1: Choose What Future Value Resolves The Stack
-
-**What we tweak:** the invariant.
-
-There are two base stack shapes:
-
-| Stack invariant | Candidates are waiting for | Pop while |
-| --- | --- | --- |
-| Decreasing | next greater | `a[top] < a[i]` |
-| Increasing | next smaller | `a[top] > a[i]` |
-
-![Monotonic stack direction variation](assets/monotonic-stack-queue-recreated/stack-direction-variation.svg)
-
-**Problem sets created**
-
-- [Next Greater Element](https://leetcode.com/problems/next-greater-element-i/)
-- Next Smaller Element
-
-The stack-order SVG uses a stable visual vocabulary:
+That is the whole mechanism. Every problem below is the same loop:
 
 ```text
-decreasing stack: [7, 4, 2], current = 5
-increasing stack: [1, 5, 6], current = 2
+for each index i in scan order:
+    while the top is beaten by a[i]:
+        pop it        // someone got resolved here
+    push i
 ```
 
-Code segment for the decreasing version:
+Two habits before the variations:
+
+- **Store indexes, not values.** An index still gives you `a[i]`, and it also gives position, which you need for distance, width, and expiry. A bare value can't.
+- **Decreasing or increasing picks greater or smaller.** A stack kept decreasing (pop while `a[top] < a[i]`) hunts the next *greater*; flip the operator to `>` and the same code hunts the next *smaller*. That one character is the only difference, so the rest of this note stays on *greater* and you flip when you want *smaller*.
+
+That leaves two real questions, and they are the next two variations: who resolves whom, and which way you walk.
+
+## Stack Variation 1: the current resolves the stack
+
+Start with the simplest use of the engine, walking left to right. When the current value pops the shorter bars under it, it is sitting to their right and it is bigger, so it is exactly their **next greater**. Write the answer the moment you pop.
+
+![Variation 1: the current resolves the stack, giving next](assets/monotonic-stack-queue-recreated/msq-02-next.svg)
 
 ```go
-// Decreasing stack: older smaller values wait for a greater value.
-for len(st) > 0 && a[st[len(st)-1]] < a[i] {
-	j := st[len(st)-1]
-	st = st[:len(st)-1]
-	ans[j] = a[i]
+// current resolves the stack -> next greater, written on the pop
+for i := 0; i < n; i++ {
+	for len(st) > 0 && a[st[len(st)-1]] < a[i] {
+		j := st[len(st)-1]
+		st = st[:len(st)-1]
+		ans[j] = a[i]        // a[i] is j's next-greater
+	}
+	st = append(st, i)
 }
-st = append(st, i)
 ```
 
-To create the increasing version, only the comparison flips:
+What you write is a free choice. Daily Temperatures keeps this loop untouched and writes the distance instead of the value:
 
 ```diff
-- for len(st) > 0 && a[st[len(st)-1]] < a[i] {
-+ for len(st) > 0 && a[st[len(st)-1]] > a[i] {
+- ans[j] = a[i]     // next greater value
++ ans[j] = i - j    // days until warmer
 ```
 
-## Stack Variation 2: Choose When The Answer Is Known
+Whatever is still on the stack at the end never met a bigger value, so give those the default (`-1`, or `0` for Daily Temperatures).
 
-**What we tweak:** when the answer becomes known.
+**Problems:** Next Greater Element, Next Smaller Element (flip to `>`), Daily Temperatures.
 
-![Three monotonic answer timings](assets/monotonic-stack-queue-recreated/answer-timing.svg)
+## Stack Variation 2: the survivor resolves the current
 
-| Timing | Meaning | Problem sets created |
-| --- | --- | --- |
-| Answer while popping | Current value resolves older indexes | Next Greater, [Daily Temperatures](https://leetcode.com/problems/daily-temperatures/) |
-| Answer before pushing | After cleanup, top is nearest previous boundary | Previous Greater, Previous Smaller |
-| Answer from front | This is no longer a stack; it is a deque | Sliding Window Maximum |
+Same walk, same stack. Change one line: stop writing the answer when you pop. Pop the tops that are too short to matter, and when the popping stops, whoever survives on top is the nearest taller bar to the current index's **left**. That survivor is the current index's **previous greater**.
 
-The same stack order can create either a next problem or a previous problem depending on when you read the answer.
-
-```text
-decreasing + answer while popping  -> next greater
-increasing + answer while popping  -> next smaller
-decreasing + peek before pushing   -> previous greater
-increasing + peek before pushing   -> previous smaller
-```
-
-For previous greater, the stack is decreasing. Before pushing `a[i]`, remove everything `<= a[i]`. After that cleanup, the top is the nearest value to the left that is still greater than `a[i]`.
-
-Code segment for previous greater:
+![Variation 2: the survivor resolves the current, giving previous](assets/monotonic-stack-queue-recreated/msq-03-prev.svg)
 
 ```go
-for len(st) > 0 && a[st[len(st)-1]] <= a[i] {
-	st = st[:len(st)-1]
+// the survivor resolves the current -> previous greater, read on the push
+for i := 0; i < n; i++ {
+	for len(st) > 0 && a[st[len(st)-1]] <= a[i] {
+		st = st[:len(st)-1]  // too short to be a wall; discard, don't answer
+	}
+	if len(st) > 0 {
+		ans[i] = st[len(st)-1]  // survivor is i's previous-greater
+	} else {
+		ans[i] = -1
+	}
+	st = append(st, i)
 }
-if len(st) > 0 {
-	ans[i] = st[len(st)-1] // or a[st[len(st)-1]], depending on output
-} else {
-	ans[i] = -1
-}
-st = append(st, i)
 ```
 
-Diff from next greater:
+Two things moved the moment the answer flowed the other way:
 
-```diff
-- for len(st) > 0 && a[st[len(st)-1]] < a[i] {
--     j := st[len(st)-1]
--     st = st[:len(st)-1]
--     ans[j] = a[i]
-- }
-- st = append(st, i)
-+ for len(st) > 0 && a[st[len(st)-1]] <= a[i] {
-+     st = st[:len(st)-1]
-+ }
-+ if len(st) > 0 {
-+     ans[i] = st[len(st)-1]
-+ } else {
-+     ans[i] = -1
-+ }
-+ st = append(st, i)
-```
+- **A pop no longer means "answered."** In Variation 1 a pop handed an index its answer. Here a pop just throws away a candidate that can never be a left wall.
+- **Ties flip `<` to `<=`.** Variation 1 popped on strict `<`, so equal values wait and never answer each other. Here you pop on `<=`, clearing equal tops so the survivor is strictly greater. Later, when a problem counts subarrays (Variation 6), you deliberately keep one side strict and the other non-strict so a run of equal values has exactly one owner and nothing is double counted.
 
-Daily Temperatures is not a new algorithm. It is Next Greater Element where the recorded answer is distance instead of value.
+**Problems:** Previous Greater and Previous Smaller. These are the left and right walls that Histogram and Rain Water are built on.
+
+## The mirror: walk the other way
+
+Both variations walked left to right, so the stack was always your left history. Turn around. Nothing in the engine changes, but the stack is now your *right* history, and the two roles swap sides:
+
+![Same mechanic, opposite walk: next and previous swap](assets/monotonic-stack-queue-recreated/msq-04-mirror.svg)
+
+- current-resolves-the-stack, walked right to left, gives **previous** (the current value now sits to the popped index's left).
+- survivor-resolves-the-current, walked right to left, gives **next** (the survivor now sits to the current index's right).
+
+So next and previous are not two algorithms. They are these two mechanics walked in opposite directions, which means every result has two routes and you take whichever the problem makes convenient. The next section keeps the mechanic and stretches only the reach: in a circular array, an index that finds nothing bigger on its right keeps looking by wrapping to the front.
+
+## Stack Variation 3: circular reach
+
+Keep Variation 1 exactly: the current resolves the stack, giving next greater. Change one thing, the reach. In a normal array an index that never meets a bigger value simply has no answer. In a circular array it keeps looking past the end, wrapping to the front.
+
+![Variation 3: circular reach, an index wraps to the front](assets/monotonic-stack-queue-recreated/msq-05-circular.svg)
+
+The trick is to pretend the array is written twice and walk `2n` positions, mapping each one back with `idx := i % n`. The second lap is not new data. It is the wrap, handing every index still waiting one more chance to be resolved.
 
 ```text
-Next Greater:
-  ans[j] = a[i]
-
-Daily Temperatures:
-  ans[j] = i - j
+real cells:  a = [1, 2, 1]
+walk i:      0 1 2 | 3 4 5
+idx = i % n: 0 1 2 | 0 1 2
 ```
 
-## Stack Variation 3: Circular stack
-
-**What we tweak:** the right boundary.
-
-In a normal array, index `i` only sees:
-
-```text
-i+1, i+2, ..., n-1
-```
-
-In a circular array, index `i` sees one extra lap:
-
-```text
-i+1, ..., n-1, 0, 1, ..., i-1
-```
-
-![Circular next greater element intuition](assets/monotonic-stack-queue-recreated/circular-ring-next-greater.svg)
-
-**Problem set created**
-
-- Next Greater Element II
-
-The invariant does not change. A decreasing stack still waits for next greater. Only the scan space changes from `n` positions to `2n` virtual positions.
-
-Code segment:
+One rule keeps it honest: **push only on the first lap.** The second lap exists to resolve leftovers, not to add new waiters.
 
 ```go
+// Variation 1, stretched to 2n of reach.
+st := make([]int, 0, n)          // ans pre-filled with -1
+for i := 0; i < 2*n; i++ {
+	idx := i % n
+	for len(st) > 0 && a[st[len(st)-1]] < a[idx] {
+		j := st[len(st)-1]
+		st = st[:len(st)-1]
+		ans[j] = a[idx]          // a[idx] is j's next-greater, maybe across the wrap
+	}
+	if i < n {                   // push real indexes only because we only want to resolve them
+		st = append(st, idx)
+	}
+}
+```
+
+Trace on `a = [1, 2, 1]`: index 0 is resolved by the 2 on the first lap; index 2 (value 1) survives the first lap, then the wrap re-shows the 2 and resolves it. Anything still waiting after `2n` steps has no larger value anywhere, so it keeps the `-1`.
+
+**The mirror route.** Next has two routes (the mirror above), so you can also walk right to left with Variation 2's survivor mechanic: the virtual lap scanned first preloads the wrapped right side, then the real lap reads each survivor. Same answer; pick whichever reads clearer to you.
+
+```go
+st := make([]int, 0, n)          // ans pre-filled with -1
 for i := 2*n - 1; i >= 0; i-- {
 	idx := i % n
 	for len(st) > 0 && a[st[len(st)-1]] <= a[idx] {
 		st = st[:len(st)-1]
 	}
-	if i < n && len(st) > 0 {
+	if i < n && len(st) > 0 {    // read only on the real lap
 		ans[idx] = a[st[len(st)-1]]
 	}
-	st = append(st, idx)
+	st = append(st, idx)         // always push: the virtual lap preloads the wrap
 }
 ```
 
-Diff from plain next greater:
+**Problem:** Next Greater Element II.
 
-```diff
-- for i := 0; i < n; i++ {
--     use i directly
-+ for i := 2*n - 1; i >= 0; i-- {
-+     idx := i % n
-+     write answers only when i < n
-```
+## Stack Variation 4: one pop, both boundaries
 
-## Stack Variation 4: Use A Pop To Reveal Both Boundaries
+A monotonic stack can hand you both the boundaries ( previous smaller , next smaller or previous greater/ next greater) from a single pop, and that is exactly what Largest Rectangle in Histogram needs.
 
-**What we tweak:** the pop now gives one boundary, and the new stack top gives the other.
+Keep an increasing stack of bar indices: push while bars rise. When a shorter bar `h[i]` arrives, it pops the taller bars stacked above it. Watch what one pop reveals about the popped bar `top`:
 
-Histogram is just the increasing-stack version of next smaller. Bars in the stack are waiting for the next smaller bar on the right. When a smaller bar arrives, it resolves taller bars.
+- the current bar `i` is the first shorter bar to its right, so it is `top`'s **next smaller** (right boundary).
+- the bar left exposed underneath is the nearest shorter bar to its left, so it is `top`'s **previous smaller** (left boundary).
 
-For a popped bar:
+Both walls, from one event. So `top` is the tallest a rectangle can stand across the strip strictly between them:
 
 ```text
-right boundary = current index
-left boundary  = new stack top after pop
-width          = right - left - 1
+width = right - left - 1 = i - left - 1
+area  = h[top] * width
 ```
 
-![Histogram increasing stack intuition](assets/monotonic-stack-queue-recreated/histogram-increasing-stack-intuition.svg)
+![Variation 4: one pop reveals both boundaries](assets/monotonic-stack-queue-recreated/msq-11-histogram.svg)
 
-![Histogram rectangle boundaries](assets/monotonic-stack-queue-recreated/histogram-boundary.svg)
+The same event on the stack: `h[i] = 2` arrives, the top (`i = 2, h = 5`) pops, and the entry underneath (`i = 0, h = 3`) surfaces as the popped bar's left wall.
 
-**Problem sets created**
+![Variation 4: stack view at the pop of index 2](assets/monotonic-stack-queue-recreated/msq-13-histogram-stack.svg)
 
-- Largest Rectangle in Histogram
-- Maximal Rectangle
-- Subarray With Elements Greater Than Threshold
+In the previous/next language from before: in an increasing stack, the current element is the popped bar's next-smaller, and the newly exposed top is its previous-smaller. That is the whole section. The rectangle can even run *under* taller bars: in `[3, 6, 5, 2]`, popping the 5 gives left wall 3 and right wall 2, so its height-5 rectangle spans the 6 as well, width 2, area 10.
 
-The important shift is that the answer is not "the next smaller value." The answer is a region where the popped bar is the limiting height.
-
-Code segment:
+Flush tip: walk one extra step with a virtual height of `0`, so the last standing bars still get popped and bounded.
 
 ```go
-for len(st) > 0 && h[st[len(st)-1]] > curr {
-	top := st[len(st)-1]
-	st = st[:len(st)-1]
-
-	left := -1
-	if len(st) > 0 {
-		left = st[len(st)-1]
+best := 0
+for i := 0; i <= len(h); i++ {
+	curr := 0
+	if i < len(h) {
+		curr = h[i]              // a virtual 0 past the end flushes the stack
 	}
-
-	width := i - left - 1
-	best = max(best, h[top]*width)
-}
-st = append(st, i)
-```
-
-Diff from next smaller:
-
-```diff
-- ans[top] = h[i]              // current value is the answer
-+ left := -1
-+ if len(st) > 0 {
-+     left = st[len(st)-1]
-+ }
-+ width := i - left - 1
-+ best = max(best, h[top]*width)
-```
-
-## Stack Variation 5: Treat A Popped Valley As Trapped Water
-
-**What we tweak:** instead of smaller boundaries around a tall bar, use taller boundaries around a valley floor.
-
-Rain water is the reverse of histogram:
-
-| Histogram | Trapping Rain Water |
-| --- | --- |
-| Increasing stack | Decreasing stack |
-| Tall bars wait for next smaller | Low floors wait for next taller |
-| Popped bar is rectangle height | Popped bar is water floor |
-| New top is previous smaller | New top is left wall |
-| Current index is next smaller | Current index is right wall |
-
-![Trapping rain water as reverse histogram intuition](assets/monotonic-stack-queue-recreated/trapping-rain-4-1-3-pop.svg)
-
-**Problem set created**
-
-- Trapping Rain Water
-
-The pop computes a horizontal water slab:
-
-```text
-width = right - left - 1
-depth = min(leftWall, rightWall) - floor
-```
-
-Code segment:
-
-```go
-for len(st) > 0 && h[st[len(st)-1]] < h[i] {
-	floor := st[len(st)-1]
-	st = st[:len(st)-1]
-	if len(st) == 0 {
-		break
+	for len(st) > 0 && h[st[len(st)-1]] > curr {
+		top := st[len(st)-1]
+		st = st[:len(st)-1]
+		left := -1               // no smaller bar to the left
+		if len(st) > 0 {
+			left = st[len(st)-1]
+		}
+		width := i - left - 1
+		best = max(best, h[top]*width)
 	}
-
-	left := st[len(st)-1]
-	width := i - left - 1
-	depth := min(h[left], h[i]) - h[floor]
-	total += width * depth
+	st = append(st, i)
 }
-st = append(st, i)
 ```
 
-Diff from histogram:
+**Problems:** Largest Rectangle in Histogram, Maximal Rectangle (run this once per row), Subarray With Elements Greater Than Threshold.
 
-```diff
-- increasing stack: pop while h[top] > current
-- area = h[top] * width
-+ decreasing stack: pop while h[top] < current
-+ depth = min(h[left], h[i]) - h[floor]
-+ water += width * depth
-```
+## Stack Variation 5: the mirror, trapping rain water
 
-## Stack Variation 6: Turn Boundaries Into Contribution Counts
+Flip Variation 4. Histogram hunted *smaller* walls around a *tall* bar, and the bar was the rectangle's height. Rain water hunts *taller* walls around a *low* floor, and the floor holds water up to the shorter wall. Same one-pop-both-boundaries move, with a decreasing stack instead of an increasing one.
 
-**What we tweak:** the meaning of the boundaries.
+Keep a decreasing stack: push while bars fall. When a taller bar `h[i]` arrives, it pops the low bars, the valley floors. For each popped floor:
 
-Before this variation, boundaries were used to return a direct answer:
+- the current bar `i` is the next taller bar (right wall).
+- the newly exposed top is the previous taller bar (left wall).
+- the water resting on this floor is `min(leftWall, rightWall) - floor` deep and `i - left - 1` wide.
 
-```text
-next greater value
-next smaller value
-rectangle width
-water slab width
-```
+![Variation 5: the mirror, trapping rain water](assets/monotonic-stack-queue-recreated/msq-12-rainwater.svg)
 
-Now the boundaries define an ownership region. Instead of asking "what is the answer for index `i`?", ask:
+The same event on the stack: `h[i] = 3` arrives, the top (`i = 1, h = 1`, the floor) pops, and the entry underneath (`i = 0, h = 4`) surfaces as the left wall.
 
-```text
-For how many subarrays is a[i] the chosen minimum or maximum?
-```
+![Variation 5: stack view at the pop of the valley floor](assets/monotonic-stack-queue-recreated/msq-14-rainwater-stack.svg)
 
-That changes the problem from enumerating subarrays to summing each index's contribution once.
+The two problems are exact mirrors, and the mirror is the whole point:
 
-For subarray minimums, index `i` owns every subarray whose start and end stay inside its smaller boundaries. If the subarray crosses a smaller value, `a[i]` is no longer the minimum, so ownership stops at those boundaries.
-
-```text
-left choices  = i - prevSmaller(i)
-right choices = nextSmaller(i) - i
-contribution  = a[i] * left choices * right choices
-```
-
-This solves problems that ask for an aggregate over all subarrays where the min or max matters. Brute force sees `O(n^2)` subarrays. Contribution counting sees each index once and asks how many of those subarrays it represents.
-
-![Subarray minimum contribution region](assets/monotonic-stack-queue-recreated/contribution-region.svg)
-
-**Problem sets created**
-
-- Sum of Subarray Minimums
-- Sum of Subarray Maximums
-- Sum of Subarray Ranges
-- Maximum Subarray Min-Product
-
-Duplicates are part of the algorithm, not a detail. Use one strict side and one non-strict side so exactly one equal value owns each subarray.
-
-Code segment:
+| | Histogram (V4) | Rain Water (V5) |
+| --- | --- | --- |
+| stack | increasing | decreasing |
+| pop when the current bar is | smaller | taller |
+| the popped bar is | the rectangle height | the water floor |
+| left boundary (new top) | previous smaller | previous greater |
+| right boundary (current) | next smaller | next greater |
+| the pop computes | `height * width` | `(min(walls) - floor) * width` |
 
 ```go
-leftCount := i - prevLess[i]
-rightCount := nextLessEq[i] - i
-ans += a[i] * leftCount * rightCount
+total := 0
+for i := 0; i < len(h); i++ {
+	for len(st) > 0 && h[st[len(st)-1]] < h[i] {
+		floor := st[len(st)-1]
+		st = st[:len(st)-1]
+		if len(st) == 0 {
+			break                // no left wall, so water spills off the left
+		}
+		left := st[len(st)-1]
+		width := i - left - 1
+		depth := min(h[left], h[i]) - h[floor]
+		total += width * depth
+	}
+	st = append(st, i)
+}
 ```
 
-Diff from histogram:
+**Problem:** Trapping Rain Water.
 
-```diff
-- compute one best rectangle when an index is popped
-+ compute how many subarrays each index owns
-+ contribution = value * left choices * right choices
-+ use asymmetric equality to avoid duplicate ownership
+### One run or two: the duplicate question
+
+The single run works here because histogram and rain water only want an *aggregate*, the largest area or the total water. A tie between equal heights cannot move that total, so you never care which of two equal bars owns a shared strip. Popping on strict `>` (or `<`) and letting the last equal bar sweep the full width is fine.
+
+The moment each element must own an *exact* region, that tolerance breaks. In the next section you count, for every index, how many subarrays it is the minimum of. Now a run of equal values would have two bars both claim the shared subarrays, and you would double count. So you stop using one run and take two: a next-smaller pass and a previous-smaller pass, with one comparison strict (`<`) and the other non-strict (`<=`), so a run of equal values has exactly one owner. That asymmetry is the whole subject of Variation 6.
+
+## Stack Variation 6: count the subarrays an index owns
+
+Variations 1 and 2 already give every index its nearest smaller value on each side, and Variation 4 folded that pair into one rectangle's width. Read the pair differently here. Those two smaller neighbors are the farthest a subarray can stretch and still keep `a[i]` as its minimum: reach past the smaller value on either side and something smaller takes over. So the boundaries are not a width to measure, they are two independent amounts of room.
+
+![Variation 6: the subarrays an index is the minimum of](assets/monotonic-stack-queue-recreated/msq-06-contribution.svg)
+
+The same event on the next-smaller stack. `h[i] = 1` arrives at `i = 4` and unwinds the stack: it pops `i = 3, h = 5` first, then `i = 2, h = 3` (the ownership target). After 3 is off, the entry underneath (`i = 0, h = 1`) is 3's previous smaller, and the arriving `i = 4` is its next smaller. Both walls are locked in the same event.
+
+![Variation 6: stack view at index 2's finalization](assets/monotonic-stack-queue-recreated/msq-15-contribution-stack.svg)
+
+Count that room. The start can sit anywhere from just past the left smaller value up to `i`, and the end anywhere from `i` up to just before the right smaller value. The distance to each smaller neighbor is exactly how many positions that endpoint has, so multiply the two:
+
+```text
+left choices  = i - prevSmaller(i)   // start room; if none on the left,  prevSmaller = -1
+right choices = nextSmaller(i) - i   // end room;   if none on the right, nextSmaller = n
+owned         = left choices * right choices
 ```
+
+The `-1` and `n` are the array's two edges: imaginary walls bolted just off each end that count as smaller than anything. They sit on opposite sides, so a missing boundary is `-1` on the left but `n` on the right (never `-1` there, which would make the right count negative).
+
+Every owned subarray has `a[i]` as its minimum, so `a[i]` adds `a[i] * left * right` to a sum over all subarray minimums. Total it across all indexes and you are done.
+
+```go
+// prevLess (strict) and nextLessEq come from the Variation 1 and 2 loops
+for i := 0; i < n; i++ {
+	left := i - prevLess[i]
+	right := nextLessEq[i] - i
+	ans += a[i] * left * right   // add modulo for Sum of Subarray Minimums
+}
+```
+
+This is the whole reason to count instead of enumerate. Brute force visits all `O(n^2)` subarrays and takes each minimum. Here each index is visited once and asked "how many subarrays do I win?" for `O(n)` total.
+
+One rule keeps it exact when values repeat, and it is worth seeing why. Take `a = [1, 1]`, which has three subarrays. If every `1` looks for a *strictly* smaller value on both sides, each one sees open space in both directions and grabs the shared subarray:
+
+```text
+a = [1, 1]     subarrays: (0,0)=[1]  (1,1)=[1]  (0,1)=[1,1]
+               nothing is strictly smaller than 1, so on both sides
+               prevSmaller = -1  and  nextSmaller = n = 2  for every index
+
+i = 0:  left = 0 - (-1) = 1,  right = 2 - 0 = 2,  owned = 1 * 2 = 2   -> (0,0), (0,1)
+i = 1:  left = 1 - (-1) = 2,  right = 2 - 1 = 1,  owned = 2 * 1 = 2   -> (0,1), (1,1)
+
+total owned = 4, but there are only 3 subarrays: (0,1) is claimed by both
+```
+
+Break the tie by making one side strict and the other not: previous strictly smaller (`<`) on the left, next smaller-or-equal (`<=`) on the right. Now an equal neighbor blocks one direction, so only the rightmost `1` in a run keeps the shared subarray:
+
+```text
+prevSmaller keeps < (strict)      -> still -1 for both
+nextSmaller now uses <= (equal counts) -> nextSmaller(0) = 1,  nextSmaller(1) = 2
+
+i = 0:  left = 0 - (-1) = 1,  right = 1 - 0 = 1,  owned = 1 * 1 = 1   -> (0,0)
+i = 1:  left = 1 - (-1) = 2,  right = 2 - 1 = 1,  owned = 2 * 1 = 2   -> (0,1), (1,1)
+
+total owned = 3, each subarray once
+```
+
+Exactly one equal element owns each subarray. Swap smaller for larger and the same asymmetry flips the whole thing to maximums.
+
+**Problems:** Sum of Subarray Minimums, Sum of Subarray Maximums, Sum of Subarray Ranges (max sum minus min sum), Maximum Subarray Min-Product.
 
 ## Stack Variation 7: Answer A Stream With Compressed Summaries
 
@@ -550,6 +501,64 @@ func largestRectangleArea(h []int) int {
 }
 ```
 
+Notes:
+
+- `st := make([]int, 0, len(h)+1)` starts with length `0` and reserves capacity for up to `n+1` indices.
+- The `+1` matches the sentinel pass:
+
+```go
+for i := 0; i <= len(h); i++ {
+```
+
+- When `i == len(h)`, `curr` becomes `0`. This fake trailing bar forces all remaining taller bars to pop, so rectangles that extend to the end of the histogram are counted.
+- `make([]int, 0, len(h))` is still correct as a capacity choice because Go can grow the slice. The important part is not the capacity; the important part is keeping either the sentinel pass or an explicit cleanup loop.
+- If the loop changes to `i < len(h)` and there is no cleanup loop, the code is wrong for monotonic increasing inputs such as `[2, 3, 4]`, because no smaller future bar arrives to pop the stack.
+
+General rule:
+
+- Do not decide cleanup based only on increasing versus decreasing, or stack versus queue.
+- Ask: does an element's answer depend on a future breaker element arriving?
+- If yes, unresolved elements left at the end need a sentinel pass, cleanup loop, or default answer.
+
+Examples:
+
+| Problem | Structure | Example leftover case | End handling |
+|---|---|---|---|
+| Largest Rectangle | increasing stack | `[2, 3, 4]` never sees a smaller bar | sentinel `0` or cleanup loop |
+| Next Greater Element | decreasing stack | `[4, 3, 2]` never sees a greater value | fill leftovers with `-1` |
+| Next Smaller Element | increasing stack | `[2, 3, 4]` never sees a smaller value | fill leftovers with `-1` |
+| Trapping Rain Water | stack of walls | trailing bars have no right wall | no cleanup |
+| Sliding Window Maximum | decreasing deque | answers are emitted per full window | no final cleanup |
+
+If you do not use the sentinel pass, only these parts need to change:
+
+```go
+st := make([]int, 0, len(h))
+
+for i := 0; i < len(h); i++ {
+	// same inner pop logic as above
+}
+
+// cleanup: no sentinel bar arrived, so force-pop bars still in the stack
+i := len(h)
+for len(st) > 0 {
+	// same pop + width calculation as above, using right boundary i == len(h)
+  top := st[len(st)-1]
+	st = st[:len(st)-1]
+
+	left := -1
+	if len(st) > 0 {
+		left = st[len(st)-1]
+	}
+
+	width := i - left - 1
+	area := h[top] * width
+	if area > best {
+		best = area
+	}
+}
+```
+
 ### Trapping Rain Water
 
 > **Problem statement**
@@ -664,447 +673,145 @@ func (s *StockSpanner) Next(price int) int {
 }
 ```
 
-## Monotonic Queue: Definition
+## Monotonic Queue: the second exit
 
-A monotonic queue is the same candidate-list idea, but with access to both ends.
+A monotonic stack had one exit. A new value arrived, popped the tail it dominated, and pushed itself; the front was never touched. A monotonic queue keeps that exact tail rule and cuts a second exit at the front.
 
-The back-pop is for monotonicity. The new candidate removes older candidates from the back when they are dominated and can no longer become the answer.
+![Monotonic queue: two independent exits](assets/monotonic-stack-queue-recreated/msq-07-deque-two-exits.svg)
 
-The front-pop is for invalidation. What "invalid" means depends on the variation:
+So there are two independent removals, and only one of them is new:
 
-| Variation | Why the front pops |
-| --- | --- |
-| Fixed-size sliding window | The index fell out of the window |
-| Prefix-sum shortest subarray | The start already produced a valid shortest length with the current end |
-| DP transition window | The index fell out of the allowed transition range |
+- **Back pop, for monotonicity.** Identical to the stack. A new arrival drops the tail candidates it dominates, because they can never be the answer again. If you understood the stack, you already own this half.
+- **Front pop, for validity.** The front is the current answer, but it is usable only while it is still allowed. Drop it the moment it has gone out.
 
-So do not read every queue problem as "just keep popping the front." A monotonic deque has two independent removals:
+The front rule is the entire variation. What "gone out" means is the one knob that turns from problem to problem, and it runs from trivial to genuinely subtle:
 
-```text
-front pop = candidate is no longer usable
-back pop  = candidate is dominated by the new arrival
-```
+| Problem | The front has gone out when… | How hard |
+| --- | --- | --- |
+| Fixed window (V1) | its index falls outside the last `k` | trivial |
+| Shortest subarray ≥ K (V2) | it has already produced its shortest subarray | subtle |
+| DP transition window (V3) | its index leaves the transition range | trivial |
 
-For the fixed-size sliding-window maximum, the loop is:
+For a maximum query the deque decreases front to back, so the front holds the current maximum. Read the answer there, but only after confirming it has not gone out.
 
-```text
-at the start of each step:
-  pop front while index is out of range      // window violation
+## Queue Variation 1: expire by distance
 
-before pushing the new index:
-  pop back while the new value dominates old candidates  // monotonicity
+Sliding-window maximum: report the max of every window of width `k`. This is the easy front rule.
 
-after the first full window exists:
-  read the answer from the front
-```
+The back is pure stack. A new value pops smaller tail values, because a smaller earlier value can never be the maximum of any window that also holds the newer, larger one. The front is new but trivial: the max sits at the front, and it is gone the instant its index slips out of the window.
 
-For maximum queries, the deque is decreasing from front to back. The front is the current maximum.
-
-## Queue Variation 1: Add Fixed-Window Expiry
-
-**What we tweak:** candidates can become invalid because they leave the window.
-
-This is the classic monotonic deque. The picture is not the ordinary two-pointer solution. It shows both deque removals:
-
-```text
-pop front -> old index violates the fixed window
-pop back  -> new value breaks monotonic order by dominating smaller tail values
-```
-
-![Monotonic deque expiry example for k equals 3](assets/monotonic-stack-queue-recreated/deque-window-expiry-k3.svg)
-
-Concrete monotonic-deque example:
-
-```text
-a = [1, 3, -1, -3, 5], k = 3, i = 4
-
-valid window indexes = [2, 3, 4]
-deque before expiry  = [(1,3), (2,-1), (3,-3)]
-
-front (1,3) expires because dq[0] <= i-k
-  dq[0] = 1
-  i-k   = 1
-
-after expiry = [(2,-1), (3,-3)]
-5 removes smaller tail candidates -1 and -3 from the back
-after push   = [(4,5)]
-```
-
-**Problem sets created**
-
-- Sliding Window Maximum
-- Sliding Window Minimum
-
-The stack becomes a deque because old candidates may expire from the left while new candidates still enter from the right.
-
-Code segment:
+![Variation 1: the front expires by distance](assets/monotonic-stack-queue-recreated/msq-08-window.svg)
 
 ```go
-for len(dq) > 0 && dq[0] <= i-k {
-	dq = dq[1:] // front pop: window violation
-}
-for len(dq) > 0 && a[dq[len(dq)-1]] < a[i] {
-	dq = dq[:len(dq)-1] // back pop: monotonicity
-}
-dq = append(dq, i)
-if i >= k-1 { // emit only after the first full window exists
-	ans = append(ans, a[dq[0]])
-}
-```
-
-Diff from stack:
-
-```diff
-- only pop from the top/back when dominated
-+ also pop from the front when an index expires
-```
-
-## Queue Variation 2: Use Prefix Sums As Candidate Starts
-
-**Problem we are trying to solve**
-
-> Given an integer array `nums`, possibly with negative values, and an integer `K`, find the length of the shortest non-empty contiguous subarray whose sum is at least `K`. Return `-1` if no such subarray exists.
-
-This problem has two natural methods. They are not the same technique.
-
-| Method | When it works | Core state | Why |
-| --- | --- | --- | --- |
-| Normal sliding window | Only when every number is non-negative | `left`, `right`, `sum` | Expanding right never decreases the sum; moving left never increases it unpredictably. |
-| Prefix-sum monotonic deque | Works with negative numbers too | deque of prefix-sum indexes | Prefix sums turn every subarray into `prefix[end] - prefix[start]`, so the deque can keep only the useful starts. |
-
-The variation we are learning here is the second method: replace "deque stores candidate max values" with "deque stores candidate start boundaries."
-
-**What we tweak**
-
-In fixed-window maximum, a deque entry points into the original array:
-
-```text
-dq entry j means:
-  a[j] is a candidate maximum for the current window
-```
-
-Here a deque entry points into the prefix array:
-
-```text
-dq entry j means:
-  prefix[j] is a candidate start boundary
-```
-
-Then a current prefix index `i` is the end boundary. A subarray from `j` to `i-1` has sum:
-
-```text
-sum(j..i-1) = prefix[i] - prefix[j]
-```
-
-So the question becomes:
-
-```text
-For current end i, which earlier start j gives:
-  prefix[i] - prefix[j] >= K
-with the smallest length:
-  i - j
-```
-
-**Method 1: normal sliding window for non-negative numbers**
-
-If all values are non-negative, a plain window works:
-
-```text
-expand right:
-  sum increases or stays the same
-
-shrink left:
-  sum decreases or stays the same
-```
-
-That monotonic behavior lets us greedily shrink once the sum reaches `K`.
-
-Code shape:
-
-```go
-left, sum, best := 0, 0, len(nums)+1
-for right := 0; right < len(nums); right++ {
-	sum += nums[right]
-	for sum >= k {
-		best = min(best, right-left+1)
-		sum -= nums[left]
-		left++
+for i := 0; i < n; i++ {
+	for len(dq) > 0 && dq[0] <= i-k {              // front: index left the window
+		dq = dq[1:]
+	}
+	for len(dq) > 0 && a[dq[len(dq)-1]] < a[i] {   // back: dominated (the stack rule)
+		dq = dq[:len(dq)-1]
+	}
+	dq = append(dq, i)
+	if i >= k-1 {                                  // first full window has formed
+		ans = append(ans, a[dq[0]])
 	}
 }
 ```
 
-This fails when negative numbers are allowed. Adding a value on the right can reduce the sum, and removing a value on the left can increase the sum. The window no longer moves with a predictable direction.
+**Problems:** Sliding Window Maximum, Sliding Window Minimum (flip the back comparison to `>`).
 
-Example:
+## Queue Variation 2: expire by usefulness
 
-```text
-nums = [2, -1, 2], K = 3
+Here the front rule stops being about distance, and this is the variation worth slowing down for.
 
-right expansion:
-  2        sum = 2
-  2 + -1   sum = 1   // expanding decreased the sum
-  2 + -1 + 2 = 3
-```
+> Shortest non-empty subarray of `nums` (values may be negative) with sum at least `K`. Return `-1` if none exists.
 
-That is why we need the prefix-deque method.
+**Why the plain window breaks.** With only non-negative numbers, two pointers work: extending right grows the sum, shrinking left shrinks it, so you chase the threshold in one direction. A single negative number kills that, because extending right can now *shrink* the sum, so "grow until valid, then shrink" no longer has a direction.
 
-**Method 2: prefix-sum monotonic deque for signed numbers**
+**Turn every subarray into two points.** Let `P[0] = 0` and `P[i] = nums[0] + ... + nums[i-1]`. Then the sum of `nums[j..i-1]` is just `P[i] - P[j]`. Fix the end at prefix index `i`. You want the closest earlier `j` with `P[i] - P[j] >= K`, that is, `P[j] <= P[i] - K`. Closest start means shortest subarray.
 
-Use prefix sums:
+![Variation 2: the front expires by usefulness](assets/monotonic-stack-queue-recreated/msq-09-shortest.svg)
 
-```text
-nums = [2, -1, 2, 1], K = 3
+**Two wishes pull opposite ways.** To clear the threshold you want a small `P[j]`; to stay short you want `j` close to `i`. A deque of candidate starts serves both, and both removals are the ones you already know:
 
-prefix[0] = 0
-prefix[1] = 2
-prefix[2] = 1
-prefix[3] = 3
-prefix[4] = 4
-```
+- **Back pop is the stack move.** Before pushing `i` as a future start, drop any tail `j` with `P[j] >= P[i]`. Index `i` is later (shorter windows) and its prefix is smaller-or-equal (easier to clear `K`), so it beats `j` as a start for every future end. `j` is dominated, exactly like a stack. This leaves prefixes increasing front to back.
+- **Front pop is the new idea, used up rather than expired.** The front holds the smallest surviving prefix, so it is the easiest start to clear `K`. At end `i`:
+  - if `P[i] - P[front] < K`, nobody behind can clear it either (their prefixes are larger), so stop.
+  - if `P[i] - P[front] >= K`, record the length `i - front`, then retire the front. It did not fall out of a window. It just handed in the shortest subarray it will ever produce, because any later end is farther away and only longer. Then check the next front, which is closer to `i` and gives a shorter length if it also clears `K`.
 
-The tension is simple:
+That retire-on-success is the whole difference from Variation 1: there the front expired by *position*, here it expires by *usefulness*.
+
+Trace, `nums = [2, -1, 2, 1]`, `K = 3`, so `P = [0, 2, 1, 3, 4]` (deque shown as `index:prefix`):
 
 ```text
-To make the sum reach K:
-  prefer a small prefix[start]
+i=1 P=2  front 0:0 -> 2-0=2 < 3, keep                     push -> [0:0, 1:2]
+i=2 P=1  back 1:2 >= 1, pop.  front 0:0 -> 1-0 < 3         push -> [0:0, 2:1]
+i=3 P=3  front 0:0 -> 3-0=3 >= 3  -> len 3, retire
+         front 2:1 -> 3-1=2 < 3                            push -> [2:1, 3:3]
+i=4 P=4  front 2:1 -> 4-1=3 >= 3  -> len 2, retire         push -> [3:3, 4:4]
 
-To make the subarray short:
-  prefer a large start index
+best = 2   (nums[2..3] = [2, 1], sum 3)
 ```
-
-So the data structure has to track both ideas at the same time: small prefix sums, but also starts that are as far right as possible. This is why a deque is a good fit. It stores candidate prefix indexes, and it lets us remove from the front when a candidate has already produced its best answer, and from the back when a new candidate makes older candidates useless.
-
-The deque invariant is:
-
-```text
-indexes increase from front to back
-prefix values also increase from front to back
-```
-
-Why increasing prefix values? Because a later prefix index with a smaller or equal prefix sum dominates an earlier one.
-
-```text
-old start j1, new start j2
-
-j1 < j2
-prefix[j1] >= prefix[j2]
-```
-
-For any future end:
-
-```text
-prefix[end] - prefix[j2] >= prefix[end] - prefix[j1]
-end - j2 < end - j1
-```
-
-The later start `j2` gives an equal-or-larger sum and a shorter window. So `j1` should be removed. This is the back-pop rule:
-
-```text
-while prefix[dq.back] >= prefix[current]:
-  pop back
-```
-
-That is the monotonic part of the deque.
-
-Now use the front to find answers. For the current prefix index `i`, the front is the smallest prefix sum among the remaining candidates, so it is the easiest start to make valid:
-
-```text
-prefix[i] - prefix[dq.front] >= K
-```
-
-If that condition is true, we found a valid subarray:
-
-```text
-start = dq.front
-end   = i
-len   = i - dq.front
-```
-
-Then we pop that start from the front. Why? Because this is the shortest subarray that can ever use that exact start. Any future end would be farther right and would only make the length larger.
-
-After popping one valid start, we check the next front. The next candidate is later, so if it is also valid for the same `i`, it gives a shorter answer. That is the core reason the loop keeps popping from the front while the sum condition holds.
-
-The two ends now have clean meanings:
-
-```text
-front pop:
-  current prefix has made this start valid
-  record length
-  remove it because future endings only make it longer
-
-back pop:
-  current prefix is a better future start than older tail candidates
-  remove those dominated starts
-
-push back:
-  current prefix becomes a candidate start for future endings
-```
-
-Concrete trace:
-
-```text
-nums   = [2, -1, 2, 1], K = 3
-prefix = [0, 2, 1, 3, 4]
-
-i = 2, prefix = 1
-  deque had prefix 2 at index 1
-  current prefix 1 is later and smaller
-  pop index 1 from the back
-
-i = 3, prefix = 3
-  prefix[3] - prefix[0] = 3
-  valid length = 3
-  pop index 0 from the front
-
-i = 4, prefix = 4
-  prefix[4] - prefix[2] = 3
-  valid length = 2
-  pop index 2 from the front
-```
-
-This gives the shortest valid subarray length `2`.
-
-![Prefix sum deque trace with prefix indexes](assets/monotonic-stack-queue-recreated/prefix-deque-example-trace.svg)
-
-Algorithm shape:
-
-```text
-1. Build prefix sums.
-2. Scan prefix index i from 0 to n.
-3. While the front gives prefix[i] - prefix[front] >= K:
-   update best length and pop front.
-4. While the back has prefix[back] >= prefix[i]:
-   pop back because i is a better future start.
-5. Push i.
-```
-
-This is the first queue variation where `K` is not a window size. `K` is a sum threshold. The deque is not expiring old indexes by distance; it is removing candidates because they have either produced their best answer or have been dominated by a newer prefix.
-
-Code segment:
 
 ```go
-// i is a prefix index: subarray end boundary first, future start boundary second.
-for len(dq) > 0 && prefix[i]-prefix[dq[0]] >= int64(k) {
-	best = min(best, i-dq[0])
-	dq = dq[1:] // this start has produced its shortest possible answer
+best := n + 1
+for i := 0; i <= n; i++ {
+	for len(dq) > 0 && prefix[i]-prefix[dq[0]] >= k {         // front: reaches the threshold, record and retire
+		best = min(best, i-dq[0])
+		dq = dq[1:]
+	}
+	for len(dq) > 0 && prefix[dq[len(dq)-1]] >= prefix[i] {   // back: dominated start (the stack rule)
+		dq = dq[:len(dq)-1]
+	}
+	dq = append(dq, i)
 }
-
-for len(dq) > 0 && prefix[dq[len(dq)-1]] >= prefix[i] {
-	dq = dq[:len(dq)-1] // new prefix is a better future start
-}
-
-dq = append(dq, i)
 ```
 
-Diff from fixed-window maximum:
+**Problems:** Shortest Subarray with Sum at Least K.
 
-```diff
-- deque stores indexes into nums
-- front pop means index expired from window size k
-- back pop compares nums[index]
-+ deque stores indexes into prefix
-+ front pop means this start has produced its shortest answer
-+ back pop compares prefix[index]
-+ k is a sum threshold, not a window length
-```
+## Queue Variation 3: the front feeds the next state
 
-**Problem sets created**
+The front rule is easy again (expire by distance). What is new is where the front's value comes from: it is a `dp` state you computed earlier, and the current state is built from it. So this variation is really "how a DP recurrence turns into a deque problem." Do the DP first; the deque comes last.
+
+**The problem (Constrained Subsequence Sum).** Choose a non-empty subsequence of `nums` where consecutive chosen indices are at most `k` apart, and maximize its sum.
+
+**Form the recurrence, and mind what the state means.** The tempting definition, "dp[i] = best sum using indices 0..i," cannot hold the constraint, because the rule is about the *gap between consecutive chosen elements* and "0..i" forgets which element was actually taken last. So pin the last element down:
+
+> dp[i] = best constrained-subsequence sum that **ends exactly at i**, with i included.
+
+Now the constraint is expressible. Since i is taken, the previous chosen index j must sit within k behind it, `i-k <= j < i`. Extend the best such predecessor, or start clean if none helps:
 
 ```text
-Shortest Subarray With Sum At Least K
-Minimum length subarray with signed numbers
-Prefix-sum optimization where lower starts dominate higher starts
+dp[i] = nums[i] + max(0, best dp[j])   over  i-k <= j < i
 ```
 
-**Mental checkpoint**
+The `max(0, ...)` is "begin a fresh subsequence at i" when every reachable predecessor is negative. The answer is `max(dp)` over all i, since the subsequence may end anywhere. (Drop the distance limit and this collapses to "just take every positive number," greedy rather than DP. The limit is exactly what creates the lookup below.)
 
-```text
-Normal sliding window:
-  stores one current window
-  works only when numbers are non-negative
+**Now the cue for the deque.** Read the transition again: every i asks the same question, "what is the largest dp[j] in the window of the last k indices?" As i moves right, that window slides by one. That is Sliding Window Maximum, Variation 1, run on the `dp` array instead of the raw array.
 
-Prefix monotonic deque:
-  stores many candidate starts
-  removes starts that are worse forever
-  works even when numbers are negative
-```
+![Variation 3: the deque serves the recurrence's max](assets/monotonic-stack-queue-recreated/msq-10-dp-window.svg)
 
-## Queue Variation 3: Keep The Best DP Transition In The Window
+The deque does not change the recurrence. It only answers that max in O(1) amortized. Order it by `dp`, decreasing front to back, so the front is the best predecessor still in range. Its two exits keep their Variation 1 meanings, now measured on `dp`:
 
-**Problem we are trying to solve**
-
-> Given an integer array `nums` and an integer `k`, compute a best score where each state `i` may transition only from one of the previous `k` states. The local question is: among valid previous indexes `j` where `i-k <= j < i`, which `dp[j]` is best?
-
-This is the shape behind problems like **Jump Game VI** and **Constrained Subsequence Sum**.
-
-**What we tweak:** the deque front is no longer a raw array maximum. It is the best dynamic-programming state inside a moving transition window.
-
-![DP transition window monotonic deque](assets/monotonic-stack-queue-recreated/dp-transition-window-deque.svg)
-
-The recurrence has the shape:
-
-```text
-dp[i] = nums[i] + best dp[j], where i-k <= j < i
-```
-
-The deque stores candidate previous indexes `j`. Its invariant is decreasing by `dp[j]`, so the front is always the best transition source still inside the allowed range.
-
-This is Sliding Window Maximum with one extra layer:
-
-```text
-Sliding Window Maximum:
-  front gives max a[j]
-
-DP window maximum:
-  front gives max dp[j]
-  dp[i] is computed from that front
-```
-
-The two removals have familiar meanings:
-
-```text
-front pop:
-  j < i-k
-  this candidate is too old to transition into i
-
-back pop:
-  dp[back] <= dp[i]
-  the new state is better for all future transitions
-```
-
-**Problem sets created**
-
-- Jump Game VI
-- Constrained Subsequence Sum
-
-**Problem statement for this code segment**
-
-> Given `nums` and `k`, compute `dp[i]` from the best previous `dp[j]` where `j` is within the last `k` indexes. Keep the best valid transition source at the deque front.
-
-Code segment:
+- front pop: `dq[0] < i-k`, the predecessor has left the window (distance, same as V1).
+- back pop: `dp[back] <= dp[i]`, the new state dominates weaker tail states (the stack move).
 
 ```go
-if len(dq) > 0 && dq[0] < i-k {
-	dq = dq[1:]
+for i := 0; i < n; i++ {
+	for len(dq) > 0 && dq[0] < i-k {                    // front: predecessor left the window
+		dq = dq[1:]
+	}
+	dp[i] = nums[i]
+	if len(dq) > 0 && dp[dq[0]] > 0 {                   // extend the best predecessor, if it helps
+		dp[i] += dp[dq[0]]
+	}
+	for len(dq) > 0 && dp[dq[len(dq)-1]] <= dp[i] {     // back: dominated (the stack rule)
+		dq = dq[:len(dq)-1]
+	}
+	dq = append(dq, i)                                  // answer is max(dp) over all i
 }
-dp[i] = nums[i]
-if len(dq) > 0 && dp[dq[0]] > 0 {
-	dp[i] += dp[dq[0]]
-}
-for len(dq) > 0 && dp[dq[len(dq)-1]] <= dp[i] {
-	dq = dq[:len(dq)-1]
-}
-dq = append(dq, i)
 ```
 
-Diff from sliding maximum:
-
-```diff
-- deque compares a[index]
-- output a[dq[0]]
-+ deque compares dp[index]
-+ dp[i] reads dp[dq[0]] as the best transition source
-```
+**Problems:** Constrained Subsequence Sum, Jump Game VI.
 
 ## Queue Problem Set: Code
 

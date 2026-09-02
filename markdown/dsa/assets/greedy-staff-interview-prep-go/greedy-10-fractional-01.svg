@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="250" viewBox="0 0 660 250" role="img" aria-labelledby="t d">
+  <title id="t">Slicing keeps the swap balanced; all-or-nothing breaks it</title>
+  <desc id="d">Two knapsacks of capacity 10. Fractional: item X of 6 plus a 4 kilogram slice of item Y fill it exactly. Zero-one: X of 6 fits but Y of 7 must be taken whole, so 4 units strand and greedy by density can lose.</desc>
+  <defs>
+    <pattern id="slice" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#fbe7c6"/><line x1="0" y1="0" x2="0" y2="8" stroke="#fff" stroke-width="3"/>
+    </pattern>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}
+      .ghost{fill:#f4f2ec;stroke:#c6c0b2;stroke-width:1.2;stroke-dasharray:4 4}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:13px;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .cap{fill:none;stroke:#9fb1c3;stroke-width:1.6}
+    </style>
+  </defs>
+  <rect class="bg" width="660" height="250"/>
+  <rect class="card" x="8" y="8" width="644" height="234" rx="12"/>
+  <text class="t title" x="26" y="38">Capacity 10, items X (6 kg) and Y (7 kg)</text>
+
+  <text class="t lab" x="40" y="90">fractional: slice Y until the bag is full</text>
+  <rect class="ans" x="40" y="102" width="168" height="34" rx="4"/><text class="t val c" x="124" y="119">X: 6</text>
+  <rect x="208" y="102" width="112" height="34" fill="url(#slice)" stroke="#d29a3d" stroke-width="1.8" rx="4"/><text class="t val c" x="264" y="119">Y: 4 of 7</text>
+  <rect class="cap" x="40" y="102" width="280" height="34" rx="4"/>
+  <text class="t lab" x="40" y="160">any lower-density slice can trade for a better one: the swap always balances</text>
+
+  <text class="t lab" x="380" y="90">0/1: Y is all or nothing</text>
+  <rect class="ans" x="380" y="102" width="168" height="34" rx="4"/><text class="t val c" x="464" y="119">X: 6</text>
+  <rect class="ghost" x="548" y="102" width="72" height="34" rx="4"/><text class="t val c" x="584" y="119">4 idle</text>
+  <rect class="cap" x="380" y="102" width="240" height="34" rx="4"/>
+  <text class="t lab" x="380" y="160">Y (7) no longer fits next to X: taking whole items</text>
+  <text class="t lab" x="380" y="178">means swaps can't balance, and density greedy loses</text>
+
+  <text class="t lab" x="26" y="222">Same objective, one dropped word ("slice"), and the problem crosses from greedy to DP.</text>
+</svg>

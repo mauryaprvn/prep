@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="250" viewBox="0 0 700 250" role="img" aria-labelledby="t d">
+  <title id="t">Variation 1: the current resolves the stack (next)</title>
+  <desc id="d">Scanning left to right, the current tall bar 7 at index 3 answers the shorter bar 5 at index 0. Its next-greater sits to the right.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9aa6b2"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#479a74"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:16px;font-weight:700}.tag{font-size:11.5px;fill:#6a7480}.gb{font-size:13px;font-weight:700;fill:#2f7d5c}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .scan{stroke:#c7cdd4;stroke-width:1.6;fill:none;marker-end:url(#a)}
+      .arg{stroke:#479a74;stroke-width:2.2;fill:none;marker-end:url(#ag)}
+    </style>
+  </defs>
+  <rect class="bg" width="700" height="250"/>
+  <rect class="card" x="8" y="8" width="684" height="234" rx="12"/>
+  <text class="t title" x="26" y="36">Variation 1: the current resolves the stack (next)</text>
+
+  <text class="t gb c" x="360" y="60">next greater(0) = a[3] = 7</text>
+  <path class="arg" d="M130 100 C 260 66, 440 66, 560 70"/>
+
+  <rect class="ans" x="90"  y="105" width="78" height="80"  rx="6"/><text class="t val c" x="129" y="124">5</text>
+  <rect class="b"   x="235" y="137" width="78" height="48"  rx="6"/><text class="t val c" x="274" y="156">3</text>
+  <rect class="b"   x="380" y="121" width="78" height="64"  rx="6"/><text class="t val c" x="419" y="140">4</text>
+  <rect class="cur" x="525" y="73"  width="78" height="112" rx="6"/><text class="t val c" x="564" y="92">7</text>
+
+  <text class="t tag c" x="129" y="201">index 0</text>
+  <text class="t tag c" x="274" y="201">1</text>
+  <text class="t tag c" x="419" y="201">2</text>
+  <text class="t tag c" x="564" y="201">index 3 · current</text>
+
+  <path class="scan" d="M90 224 L 610 224"/>
+  <text class="t tag" x="96" y="219">scan →</text>
+
+  <text class="t lab" x="26" y="236">When the current value pops shorter bars, it is their next-greater. The answer is to the right, so write it as you pop.</text>
+</svg>

@@ -1,35 +1,5 @@
 # Two Pointers In Go
 
-Two pointers is a way to scan a sequence with two indexes whose **combined movement is bounded by `O(n)`**, because each step either commits a part of the answer or eliminates a region that can no longer contain the answer.
-
-The pattern is built from one primitive:
-
-```text
-At every step, compare the values at the two pointers.
-The comparison must prove that moving one specific pointer cannot lose the optimal answer.
-That pointer moves. The other stays.
-```
-
-Read this note in this order:
-
-| Step | Boundary question | Pattern created |
-| --- | --- | --- |
-| 1 | Is the input sorted (or monotone in some axis)? | converging pointers from both ends |
-| 2 | Does the comparison directly tell us who to move? | two-sum on sorted, area, water |
-| 3 | Do we fix one element and converge the other two? | 3Sum, 3Sum Closest, 4Sum |
-| 4 | Are both pointers moving in the same direction? | read/write pointer for in-place rewrite |
-| 5 | Do we partition into three regions? | Dutch National Flag |
-| 6 | Are the pointers on two different sequences? | merge, is-subsequence, intersection |
-| 7 | Does one pointer move faster than the other? | Floyd's cycle, middle, Nth-from-end |
-
-After that, two pointers is mostly about **what each pointer represents** (a candidate value, a write slot, a boundary, a speed) and **what a single comparison eliminates**.
-
-![Two pointers overview](assets/two-pointers/two-pointers-monotonicity.svg)
-
-The key insight that makes two pointers `O(n)` instead of `O(n^2)`: a single comparison must let us **discard an entire row or column of the implicit pair matrix**. If the comparison only eliminates one pair, brute force is unavoidable.
-
----
-
 ## 1. Converging Pointers: The Sorted-Array Trick
 
 Start with the canonical case: the array is sorted, and we want a **pair** that satisfies some property.
@@ -134,17 +104,25 @@ What changed conceptually: the decision is no longer asymmetric. A palindrome ch
 
 ---
 
-## 2. Which Pointer Moves Is The Whole Problem
+## 2. Advance The Shorter Wall (Height-Bounded Problems)
 
-For some converging problems, the answer is not "compare against a target". The comparison itself decides movement, and getting it wrong silently returns a wrong answer.
+Same converging skeleton as §1, but there is no target to compare against. The comparison itself has to justify which pointer moves — pick wrong and the answer is silently wrong.
 
 ### [Container With Most Water](https://leetcode.com/problems/container-with-most-water/)
 
-Problem:
+Problem: 
 
 ```text
 Given heights[i], find two indexes i < j maximizing min(heights[i], heights[j]) * (j - i).
+Each pair of lines defines a rectangle whose height is the shorter line and whose width is
+the distance between them. Return the largest such rectangle.
 ```
+
+The area is `min(heights[l], heights[r]) * (r - l)`. Start with `l = 0`, `r = n - 1`: the width is now as big as it will ever be. Every step from here shrinks the width, so the only way to beat the current best is to raise the `min`.
+
+If `heights[l] < heights[r]`, the left wall is the binding constraint. Move `l++`. Moving `r--` would shrink the width and *still* leave the area capped by the same short left wall — strictly worse for every pair it would have explored. Same argument mirrored when the right wall is shorter.
+
+Read the whole thing as: same converging move as `twoSumSorted`, but "which side loses" is decided by the shorter wall instead of by a target.
 
 ```go
 func maxArea(heights []int) int {
@@ -170,30 +148,32 @@ func maxArea(heights []int) int {
 
 ![Container with most water](assets/two-pointers/container-water.svg)
 
-Why move the **shorter** wall:
-
-- Area is `min(left, right) * width`. The shorter wall is the binding constraint.
-- If you move the **taller** wall inward, the width strictly shrinks and the binding `min` cannot increase past the current short wall. Every pair you would have explored is dominated.
-- If you move the **shorter** wall, the new wall might be taller, which is the only way the binding `min` can improve.
-
-This is the staff-level subtlety. The exchange argument is:
+Written out as an exchange argument:
 
 ```text
 For every pair (i, j) where heights[i] is the shorter wall, any (i, j') with j' < j has width < (j - i)
 and binding height <= heights[i]. So (i, j) dominates the whole row i for j' < j, and i can be discarded.
 ```
 
-So advancing `i` (the shorter side) is provably safe. The other choice loses the optimum.
-
 ### [Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/)
-
-Same converging shape. State changes: track the running `leftMax` and `rightMax`.
 
 Problem:
 
 ```text
 Given non-negative heights, compute total water trapped after rain.
 ```
+
+Stand on any single slab of the floor. Look left, note the tallest bar you can see — that is `leftMax`. Look right, note the tallest bar you can see — that is `rightMax`. The water column above your slab rises to `min(leftMax, rightMax)`, minus your own height. Do this for every slab and sum.
+
+The straight-line way is two sweeps: build `leftMax[]` left-to-right, then `rightMax[]` right-to-left. `O(n)` time, `O(n)` space.
+
+The two-pointer version does it in one pass by exploiting a small asymmetry: whichever side is currently the shorter wall is the side whose water level is already fixed.
+
+- Say `heights[left] < heights[right]`. Then `rightMax >= heights[right] > heights[left]`, so `min(leftMax, rightMax)` is pinned to `leftMax` — no matter what heights we haven't seen yet on the right.
+- That means the column at `left` can be finalized now: water above it is `leftMax - heights[left]`. Advance `left`.
+- Symmetric on the right.
+
+You get the missing bound for free from the comparison, which is how the space collapses from `O(n)` to `O(1)`.
 
 ```go
 func trap(heights []int) int {
@@ -223,23 +203,21 @@ func trap(heights []int) int {
 
 ![Trapping rain water](assets/two-pointers/trapping-rain-water.svg)
 
-Invariant (this is the crux, and it is asked at staff interviews):
+One column is finalized per iteration, each column exactly once — total work `O(n)`.
 
-```text
-Whichever side has the smaller current height is the side whose water level is fully determined.
-```
+#### Contrast: how the monotonic stack solves the same problem
 
-Why:
+The [monotonic-stack](monotonic-stack-queue-recreated.md) fills water as **horizontal slabs** bounded by the *nearest* taller wall on each side, not the running max. Same input, `heights = [3, 0, 2, 0, 4]` (answer 7):
 
-- Water above column `i` equals `min(maxLeft[i], maxRight[i]) - heights[i]`.
-- When `heights[left] < heights[right]`, we know `rightMax >= heights[right] > heights[left]`. So `min(leftMax, rightMax)` is **bounded by `leftMax`**, regardless of what lies between.
-- That means the column at `left` is safe to finalize: water there is `leftMax - heights[left]`.
-- Symmetric on the right.
+![Two pointers vs. monotonic stack](assets/two-pointers/trap-vs-stack.svg)
 
-Interview details:
+Same three units above column 1 — one vertical rectangle in a single visit vs. two horizontal slabs closed as new nearest-taller walls arrive on the right.
 
-- The trick is that you do **not** need precomputed `leftMax[]` and `rightMax[]` arrays. The comparison gives you the missing information for free, dropping space from `O(n)` to `O(1)`.
-- You finalize one column per iteration. Each column is finalized exactly once: total work is `O(n)`.
+| | two pointers | monotonic stack |
+| --- | --- | --- |
+| walls used | farthest running max on each side (`leftMax`, `rightMax`) | nearest taller wall on each side |
+| shape it adds | vertical column at one index | horizontal slab across a range |
+| when a column is finalized | at its single visit | after all slabs above it have closed |
 
 ---
 
