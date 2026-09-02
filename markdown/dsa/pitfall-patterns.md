@@ -300,4 +300,27 @@ Every entry here was extracted from a problem-specific dissection in `decision-a
 
 ---
 
-More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, and `decision-archaeology-graphs.md` grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P27`.
+### P27 — A hand-rolled removal contract must touch exactly the slot the caller already prepared, not the slot that's easiest to grab
+
+**The instinct:** the extreme value lives at index `0` in a min/max-heap array, so removing it from index `0` (and shifting the rest) looks like the direct, obviously-correct way to implement `Pop`.
+**Why it fails:** `container/heap`'s exported `Pop` function already does real work *before* calling the user's `Pop()` method: it swaps the root with the last element and sifts the new root into place, specifically so the true extracted extreme is waiting at the *last* index by the time the user's method runs. A `Pop()` that reads index `0` instead returns whatever the sift-down happened to place there while restoring the *remaining* elements' invariant — an unrelated value — and leaves the true extracted extreme still inside the array, at a position that now violates the heap invariant for every operation after it.
+**Seen in:** Kth Largest Element in an Array (`decision-archaeology-priority-queue.md`, Beat 1) — a 3-element min-heap `[3,5,8]`, popped via `old[0]` instead of `old[len(old)-1]`, returns `5` instead of the true minimum `3`, and leaves the array `[8,3]`, where index `1`'s value (`3`) is smaller than its parent at index `0` (`8`) — a min-heap violation checkable by inspection, no further trace needed.
+**The tell:** before writing a custom `Push`/`Pop` pair, ask "does my `Pop` only ever touch the *last* element of the slice?" Any other index means it isn't implementing the contract the package's own swap-then-sift-down sequence depends on.
+
+### P28 — A structure that fills before it steadies needs a separate rule for each phase
+
+**The instinct:** once the steady-state comparison rule ("push it if it beats the current worst-of-the-top-k") is correct, it's tempting to apply that one rule uniformly from the very first call, since the code is already right for the case that dominates a long-running stream.
+**Why it fails:** the root of an under-filled bounded structure isn't "the worst of the top-k" yet — it's just whatever's smallest among however many values have arrived so far, a fact that says nothing about whether a new value belongs in the eventual answer. Comparing against it during the filling phase answers a question that hasn't become meaningful yet, and can reject values that deserved to be kept; when the structure is still empty, there's no root to compare against at all.
+**Seen in:** Kth Largest Element in a Stream (`decision-archaeology-priority-queue.md`, Beat 2) — indexing the root before checking `Len() < k` panics on the first `Add` call when the stream starts with fewer than `k` seen values, and, even without a panic (`nums=[3], k=2`), rejects `Add(1)` outright (`1 > 3` is false) and reports `3` as the 2nd largest of `{1,3}` instead of the true `1`.
+**The tell:** for any "keep the best k, built incrementally" structure, ask separately "what happens on calls `1` through `k-1`" and "what happens from call `k` onward" — a single uniform comparison branch is the sign the two phases were never distinguished.
+
+### P29 — Rebalancing a split structure's sizes does not maintain the value invariant across the split
+
+**The instinct:** two heaps that jointly represent a partition (a lower half and an upper half) need to stay close in size, so a routing rule based on which side currently has fewer elements looks sufficient on its own.
+**Why it fails:** size balance and value partition are independent invariants; nothing about "this side has fewer elements right now" says whether an incoming value actually belongs there. A routing or rebalancing rule that only ever asks "which side is smaller" can hold a perfect size balance while silently letting a value sit on the wrong side of the partition, which then corrupts every read that trusts the side's root as a partition boundary.
+**Seen in:** Find Median from Data Stream (`decision-archaeology-priority-queue.md`, Beat 3) — routing solely by `lo.Len() <= hi.Len()` on the sequence `1, 2, 10` pushes `10` into `lo` (tie broken toward `lo` since both sides held one element), reporting a median of `10` for `{1,2,10}` instead of the true `2`.
+**The tell:** after any insert or rebalance on a split structure, ask "does the cross-structure ordering invariant (`lo.root <= hi.root`, or its equivalent) actually get checked" — or does the code only ever check that the two sides stayed close in *size*?
+
+---
+
+More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, and `decision-archaeology-priority-queue.md` grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P30`.
