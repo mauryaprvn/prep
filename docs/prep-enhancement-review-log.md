@@ -28,6 +28,8 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 | 4 | `markdown/system-design/ride-matching-hld.md` | posted-for-review | `claude/laughing-ramanujan-bnrmw4` | 2026-06-29 | New §3.5 Progressive Walkthrough (Pixie Rides — same fictional company as the rate-limiter and object-storage files, now launching a rideshare product). 4 phases: 1 city / 1K drivers → 20 cities / 100K → 200 cities / 1M → 10K cities / 5M. Bridges added into §4, §5, §6, §9, §10, §11. Standing Mermaid patterns applied pre-emptively: all node + edge labels quoted, ASCII-only inside diagrams (`->` not `→`, `x3` not `×3`, `--` not em-dash), no node/subgraph id collisions (US_EAST/US_WEST/EU subgraphs disambiguated from inner node ids like DISCO_E/DISCO_W). Adopts Pixie as the cross-file universe — partial answer to open follow-up #1 |
 | 5 | `markdown/system-design/buckets/notification-system-hld.md` | in-progress | `claude/laughing-ramanujan-s0cj0n` | 2026-06-28 | New §3.5 Progressive Walkthrough (Pixie notifications, 4 phases: 10K users / 1 channel → 1M / multi-channel → 100M / dedup+priority lanes → 1B / multi-region + provider failover). Pixie reused as the running example (extending the answer to follow-up #1). Standing Mermaid patterns applied pre-emptively. Bridges added into §8, §9, §11, §13 |
 | 6 | `markdown/system-design/buckets/read-heavy-feeds-hld.md` | posted-for-review | `claude/laughing-ramanujan-pkz6ip` | 2026-06-30 | New §3.5 Progressive Walkthrough (**Pixie Feeds** — same Pixie universe as the prior four HLDs, now layering a home feed on top of Pixie photo-sharing). 4 phases: 10K users / sparse / pull from one Postgres → 1M / uniform / fanout + timeline cache → 100M / power-law / hybrid push-pull + active-only fanout + celeb cache → 1B / multi-region + ranking overlay + visibility-on-read + cursor pagination. Bridges added into §6, §7, §8, §10, §11. Standing Mermaid patterns applied pre-emptively: every node + edge label quoted, ASCII-only inside diagrams (`->`, `--`, no `∩` / `→` / `×` / em-dash / `\n` — line breaks normalized to ` -- ` separator to match the object-storage and ride-matching convention), no node/subgraph id collisions (Phase 4 subgraphs `TRUTH`, `USE_REGION`, `EU_REGION`, `AP_REGION` deliberately distinct from inner node ids like `PSU`/`FSU`; Phase 3 subgraphs `WRITE`/`READ` don't collide with any node id) |
+| 7 | `markdown/system-design/buckets/search-autocomplete-hld.md` | posted-for-review | `claude/laughing-ramanujan-nsqx6q` | 2026-07-01 | New §3.5 Progressive Walkthrough (**Pixie Search** — extending the Pixie universe: photo-sharing → Rides → Notifications → Search box). 4 phases: 10K users / 100K terms / 50 rps → 10M / 1M terms / 20K rps → 100M / 10M terms / 200K rps → 1B / 100M terms / 2M rps. Standing Mermaid patterns applied pre-emptively (quoted labels, ASCII-only, disambiguated regional subgraph ids `USE_R/USW_R/EU_R/AP_R` vs inner node ids `SUG_USE/SUG_USW/SUG_EU/SUG_AP`). Bridges added into §7, §8, §9, §10, §11, §12, §13 |
+| 8 | `markdown/system-design/redis-distributed-systems-hld.md` | posted-for-review | `claude/laughing-ramanujan-hw6yi9` | 2026-07-09 | New `## Progressive Walkthrough — From 1K Users to 200M` inserted between `## What Redis Is Good At` and `## Staff-Level Requirements`. Running example is **Pixie Chat** — same Pixie universe used across the rate-limiter, object-storage, ride-matching, and notification-system files, now launching a group-chat product. Four phases: **1K users / 50 RPS** → **100K / 5K** → **10M / 100K** → **200M / 5M multi-region**. Bridges added into `## Sharding`, `## Replication`, `## Hot Keys`, `## Multi-Region Redis`, `## Rate Limiter Pattern`, `## Memory Management`. Standing Mermaid patterns applied pre-emptively (labels quoted, ASCII-only, no id collisions). Cross-links added to `distributed-rate-limiter-hld.md` and `data-structures-for-scale/consistent-hashing.md` |
 
 ## Per-file Review Threads
 
@@ -147,6 +149,37 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 
 **Final approval:** _(pending)_
 
+### `markdown/system-design/redis-distributed-systems-hld.md`
+
+**Improvements made (Round 1, 2026-07-09):**
+- Inserted a new `## Progressive Walkthrough — From 1K Users to 200M` section between `## What Redis Is Good At` and `## Staff-Level Requirements`. Running example is **Pixie Chat**, extending the Pixie universe from the rate-limiter, object-storage, ride-matching, and notification-system files (this is the *dependency* HLD Redis plays for each of those products — a deliberate framing).
+- Phase axes: users × peak RPS. Progression: **1K / 50 RPS** → **100K / 5K** → **10M / 100K** → **200M / 5M multi-region**.
+- Each phase states: (a) what we want at this scale, (b) the simplest correct Redis design, (c) why it works, (d) the *single thing* that breaks and forces the next phase, plus a Mermaid diagram of the architecture for that phase.
+- Phase 1 introduces "one Redis + cache-aside + TTL" as the kernel that survives all four phases — only the surrounding structure changes.
+- Phase 2 seeds two durable moves: **primary+replica with Sentinel** and the **two-cluster split** (`cache-cluster` vs `state-cluster`) — so `## Memory Management` and `### Sentinel Failover` read as formal versions of decisions the reader has already lived. Phase 2 also introduces the Lua rate-limiter as the shape that survives to Phase 4.
+- Phase 3 stacks six moves in a "symptom → move → section that proves it" table: Redis Cluster with 16,384 slots, cluster-aware client with `MOVED`/`ASK`, hash tags for atomic multi-key ops, sharded counters, read-replica keys, big-key page-splitting. Includes a worked hot-key example (`counter:trending:global`) with both read-hot and write-hot fixes.
+- Phase 4 enumerates seven engineered responses to Phase-3 breaks — workload-isolated clusters, home-region routing, quota leasing for exact global limits, DB-as-source-of-truth, persistence isolation on replicas, script budgets and slowlog kill switches, proxy tier for connection storms. Each row links back to the section that owns it (`## Multi-Region Redis`, `## Memory Management`, `### Mitigate Hot Global Rate Limits`, `## Persistence Story`, `## Observability`, `## Client Routing`).
+- Added a four-phase summary table at the top of the walkthrough so a reader can locate themselves before diving in.
+- Added a "Carrying it forward" recap at the bottom with a three-arrow ASCII picture compressing the whole progression.
+- Wrote one-sentence "From the walkthrough:" bridges into `## Sharding And Hash Slots`, `## Replication`, `## Hot Keys`, `## Multi-Region Redis`, `## Rate Limiter Pattern`, `## Memory Management` — each ties the abstract section back to the phase the reader just lived through.
+- Cross-linked to `distributed-rate-limiter-hld.md` (for the full rate-limiter HLD) and `data-structures-for-scale/consistent-hashing.md` (to contrast with hash-slot sharding).
+- Did NOT delete or rewrite any existing content. The progressive narrative is additive scaffolding.
+
+**Standing patterns applied pre-emptively (from prior rounds):**
+- Every Mermaid node label and edge label quoted (`X["..."]`, `-->|"..."|`) — labels contain `(`, `)`, `,`, `:`, `/`, `-`, `%`.
+- ASCII only inside diagram labels: no unicode `→`, `×`, `≤`; used `->`, `x3`, plain colons.
+- No node/subgraph identifier collisions. Phase 2 uses `Sentinels` as a subgraph, with `S1`/`S2`/`S3` as inner nodes — no collision with the storage cluster node ids `CachePrim`/`StatePrim`. Phase 4 uses `US`/`EU`/`AUTH` as subgraph ids with `GWU`/`GWE` and `RLU`/`RLE`/`SU`/`SE`/`CU`/`CE`/`QU`/`QE` as inner nodes — same disambiguation pattern as the ride-matching Phase 4 (US_EAST/US_WEST/EU / _E/_W/_EU).
+- Phase 2 Lua script embedded as a fenced `lua` code block (not a Mermaid diagram) — parser-safe and language-tagged.
+
+**Open questions for reviewer:**
+- This file is unusual in the pass: it's a **dependency HLD** (Redis) rather than a product HLD (rate-limiter, object-storage, ride-matching, notifications). I framed Pixie Chat as "the *product* that would sit on top of this Redis stack" so the running example still fits. Confirm this framing is right, or should dependency HLDs use a different structural convention?
+- Mermaid renders inline on GitHub but not in the PDF pipeline (same standing follow-up #2). The four new Phase diagrams currently only have Mermaid. Commit static SVG twins under `assets/redis-distributed-systems/phase-{1..4}.svg`?
+- Phase 3 introduces both the read-hot fix (local cache + N replica keys) and the write-hot fix (sharded counter) in one worked example. Is that too dense for one Phase, or the right level of density?
+- Phase 4's "quota leasing" mention foreshadows `### Mitigate Hot Global Rate Limits` and cross-links to it. Acceptable, or does it spoil the later section?
+- Adding a numerical spine (RAM, RPS, $/mo per phase) would sharpen the progression. Follow-up for a Round 2?
+
+**Round 1 comments received:** _(awaiting review)_
+
 ### `markdown/system-design/buckets/notification-system-hld.md`
 
 **Improvements made (Round 1, 2026-06-28):**
@@ -208,6 +241,39 @@ Tracking ledger for the "progressive-learning enhancement" pass over `prep/markd
 
 **Round 1 comments received:** _(awaiting review)_
 
+### `markdown/system-design/buckets/search-autocomplete-hld.md`
+
+**Improvements made (Round 1, 2026-07-01):**
+- Inserted a new "§3.5 Progressive Walkthrough — From One Office To A Billion Keystrokes A Day" section between *§3 Sizing* and *§4 Core Entities*. Four labeled phases using a single running example (**Pixie Search** — a deliberate extension of the Pixie universe from `distributed-rate-limiter-hld.md`, `object-storage-hld.md`, `ride-matching-hld.md`, and `notification-system-hld.md`).
+- Phase axes: users × vocab size × autocomplete rps. Progression: **10K / 100K terms / ~50 rps** → **10M / 1M / ~20K rps** → **100M / 10M / ~200K rps** → **1B / 100M / ~2M rps**.
+- Each phase states: (a) what we want at this scale, (b) the simplest correct design, (c) why it works for the current size, (d) the *single thing* that breaks and forces the next phase, plus a Mermaid diagram of the architecture for that phase.
+- Phase 1 anchors the kernel "walk a prefix → return a precomputed top-K in single-digit ms" as the API contract that survives all four phases — only the implementation underneath changes. Establishes the interview-critical distinction between what to keep (the contract) and what to swap (the storage).
+- Phase 2 seeds three durable Option-B decisions — precomputed top-K per prefix, immutable versioned FST snapshots, atomic pointer-flip swap, replicate-don't-shard — so §8 and §9 land as formal versions of decisions the reader has already lived.
+- Phase 3 stacks four overlays explicitly in a "symptom → move → section that owns it" table — trending (Count-Min + decay), typo (deletion-neighborhood), personalization (candidate-gen + re-rank), safety (suppression + abuse detector) — then walks a *single request* through all four to make the interleave concrete.
+- Phase 4 lists nine engineered moves, each anchored to the §-number that owns it (§9 canary + shadow eval, §10 regional re-rank, §11 layered fuzzy + CJK segmenter, §12 PID climb-rate cap, §13/§15 fail-open protocol, §16.2 team boundaries).
+- Added a four-phase summary table at the top of §3.5 (scale, add, keep, break-next).
+- Added a "Carrying it forward" recap at the bottom of §3.5 with a four-arrow ASCII picture compressing the whole progression plus three principles that survive every transition (precompute the answer / overlay the freshness; replicate the small artifact / personalize per-request; fail-open in a defined order).
+- Wrote one-sentence bridges into §7 (Latency Budget), §8 (Index), §9 (Build-and-Swap), §10 (Personalization), §11 (Typo), §12 (Trending), §13 (Consistency Model) — each ties the abstract section back to the phase the reader just lived through. §17 (Mental Models) already exists and absorbs the same shape, so no duplicate added.
+- Did NOT delete or rewrite any existing content. The progressive narrative is additive scaffolding.
+
+**Standing patterns applied pre-emptively (from prior rounds):**
+- Every Mermaid node label and edge label quoted (`X["..."]`, `-->|"..."|`) — labels in this file contain `(`, `)`, `,`, `:`, `/`, `-`, `%`, `+`, `->`.
+- ASCII only inside diagram labels: `->` not `→`, plain `<=k` not `≤k`, plain `alpha`/`beta` not `α`/`β`, `--` not em-dash.
+- No node/subgraph identifier collisions. Four regional subgraphs deliberately use distinct ids from their inner nodes: subgraph ids `USE_R` / `USW_R` / `EU_R` / `AP_R`; inner node ids `SUG_USE` / `SUG_USW` / `SUG_EU` / `SUG_AP` (and matching `CDN_*`, `RR_*`, `SAFE_*`, `TREND_*`). This avoids the `USE` hazard from the partitioning file and the `Place` / `EU` collision hazards from earlier rounds — the subgraph id and every inner node id are always distinct strings.
+- Phase 3 diagram uses `alpha*static + beta*trending` in prose (not the edge label) rather than trying to render Greek in Mermaid.
+- Phase 4 diagram uses `<-->|"..."|` for bidirectional edges (trend ↔ suggest) with quoted labels.
+
+**Open questions for reviewer:**
+- Pixie is now the running example across five HLDs (rate-limiter, object-storage, ride-matching, notifications, search-autocomplete). This file makes the pattern feel like a standing convention. Recommend promoting it to a top-level `prep/README` or `markdown/system-design/index.md` callout — the same open follow-up #1 has been carried since Round 1 of the rate-limiter file. Owner decision needed to close it.
+- Same open follow-up #2 as prior four files: the four new Mermaid diagrams render inline on GitHub but not in the PDF pipeline. Existing §7–§12 already have SVG assets under `assets/search-autocomplete-hld/`. Commit static SVG twins under `assets/search-autocomplete-hld/phase-1.svg` … `phase-4.svg`?
+- §3.5 slots between §3 and §4 — mirrors the §1.5 / §3.5 / §10.5 pattern used in the prior four files. Acceptable, or renumber from §4 onward?
+- Phase 4 talks about regional isolation in a paragraph + diagram. Should it cross-link more aggressively to `../foundations/multi-region-and-disaster-recovery.md`, or stay terse to avoid duplicating that note? (Fifth file raising this — worth a single owner decision.)
+- Phase 3's numbered single-request walkthrough runs seven steps and covers all four overlays. Acceptable density, or split into a numbered diagram with callouts (same open question as the notification-system file's Phase 3 LIKE-event trace)?
+- The Phase 1 → Phase 2 jump is 1000× on users, 10× on vocab, 400× on rps. Is that the right jump, or should we introduce a Phase 1.5 for the ~1M user "consumer launch, still one region" step where the LIKE stops working but before we build the full FST pipeline?
+- Phase 4's "Where the next break would come from" preview names prefix-range sharding for entity autocomplete (Maps, product catalog). Should we sketch a Phase 5 for it, or leave it as forward-pointing in §16.1 as done?
+
+**Round 1 comments received:** _(awaiting owner)_
+
 **Round 1 fixes:** _(none yet)_
 
 **Final approval:** _(pending)_
@@ -224,7 +290,9 @@ _Empty until first round of reviews comes back. Once patterns repeat across file
 
 ## Open follow-ups across the prep folder
 
-- [~] **Partially answered (2026-06-29, ride-matching-hld.md Round 1; reinforced 2026-06-30, read-heavy-feeds-hld.md Round 1):** Pixie is now the cross-file universe across **five** files — rate-limiter, object-storage, ride-matching, notification-system, and read-heavy-feeds — explicitly named as Pixie/Pixie Rides/Pixie Notifications/Pixie Feeds. Five files in, this is no longer a hypothesis; it is the de facto convention. Still pending owner confirmation that this becomes the *standing* convention for the remaining HLDs, plus a one-paragraph callout in `markdown/system-design/index.md` (and possibly `prep/README.md`) introducing the universe and the canonical product line.
-- [ ] Confirm whether Mermaid is rendered in the PDF pipeline or whether each diagram needs a static SVG twin. (Now **five** files raising this; promote to a single owner decision rather than re-asking per file.)
+- [~] **Partially answered (2026-06-29, ride-matching-hld.md Round 1; reinforced 2026-06-30, read-heavy-feeds-hld.md Round 1; reinforced 2026-07-01, search-autocomplete-hld.md Round 1; reinforced 2026-07-09, redis-distributed-systems-hld.md Round 1):** Pixie is now the cross-file universe across **seven** files — rate-limiter, object-storage, ride-matching, notification-system, read-heavy-feeds, search-autocomplete, and redis-distributed-systems. The Redis file is the first to frame the universe from the *dependency* HLD side — "the dependency HLD under Pixie Chat, Pixie Rides, Pixie photo-sharing, and Pixie notifications" — rather than a product HLD. Seven files in, this is no longer a hypothesis; it is the de facto convention. Still pending owner confirmation that this becomes the *standing* convention for the remaining HLDs, plus a one-paragraph callout in `markdown/system-design/index.md` (and possibly `prep/README.md`) introducing the universe and the canonical product line.
+- [ ] Confirm whether Mermaid is rendered in the PDF pipeline or whether each diagram needs a static SVG twin. (Now **seven** files raising this; promote to a single owner decision rather than re-asking per file.)
 - [ ] Consider a top-level `prep/README` callout pointing readers to the four-phase structure as the canonical reading order for HLD files.
-- [ ] Document the §x.5 numbering convention for the progressive-walkthrough insertion so the next file's author doesn't have to re-decide (current pattern across all four files: insert immediately *before* the section that introduces the formal abstraction the walkthrough motivates).
+- [ ] Document the §x.5 (or `##` for files without numbered sections) numbering convention for the progressive-walkthrough insertion so the next file's author doesn't have to re-decide. Current pattern: insert immediately *before* the section that introduces the formal abstraction the walkthrough motivates. Redis file uses `##` because the source file has no numbered sections.
+- [ ] Consider whether the Phase 1 → Phase 2 jump should always be a specific ratio (e.g., 100× or 1000×) across files, or scale-appropriate per system. Current files vary — search-autocomplete jumps 1000×, ride-matching jumps 100×. Standardize or document that phase ratios are per-system.
+- [ ] **Convention for dependency HLDs (new, 2026-07-09):** The Redis file frames the running example as "the *products* that would use this Redis". Confirm this is the correct pattern for the remaining dependency HLDs (`caching-and-read-scaling-hld.md`, `database-storage-engines.md`, `lsm-trees.md`, `transaction-isolation-and-mvcc.md`), or should each dependency HLD invent its own scale axis?

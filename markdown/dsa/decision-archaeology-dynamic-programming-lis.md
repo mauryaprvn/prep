@@ -94,7 +94,7 @@ func lengthOfLIS(nums []int) int {
 - **Duplicates are excluded correctly, without any extra code.** `nums = [2, 2]`: the strict test `nums[j] < nums[i]` is false for two equal values, so `dp = [1, 1]`, answer `1` — matching the problem's own "strictly increasing" wording. No special-casing needed; the gate that Attempt 2 dropped is exactly what handles this for free once it's back in place.
 - **Sign and distinctness never matter.** The gate only ever compares two values' relative order (`<`), never their sign or magnitude directly — a variant with negative or mixed-sign values needs no change to the recurrence, only to whatever type carries the numbers.
 
-**Patterns surfaced:** P24 *(new, see below)* — an "ending at `i`" subsequence recurrence needs an unbounded scan over every qualifying earlier index, not a fixed one-step lookback. P12 (the ungated attempt computes the objective from "how many predecessors exist" without modeling the eligibility test that decides whether extending is even legal — the same shape as ranking projects by profit alone with no capital gate). P25 *(new, see below)* — the objective can terminate at any state, so the readout has to be a `max` over every state, not the DP's last-filled cell.
+**Patterns surfaced:** P37 *(new, see below)* — an "ending at `i`" subsequence recurrence needs an unbounded scan over every qualifying earlier index, not a fixed one-step lookback. P12 (the ungated attempt computes the objective from "how many predecessors exist" without modeling the eligibility test that decides whether extending is even legal — the same shape as ranking projects by profit alone with no capital gate). P38 *(new, see below)* — the objective can terminate at any state, so the readout has to be a `max` over every state, not the DP's last-filled cell.
 
 ---
 
@@ -249,7 +249,7 @@ func findNumberOfLIS(nums []int) int {
 
 - **The base case `count[i] = 1` is itself a "restart," not an addend.** Every index starts by representing exactly one way to form a length-`1` chain (itself, alone) — that's the same restart-not-accumulate discipline applied to the index's own trivial predecessor-free case, before any `j` is even considered.
 
-**Patterns surfaced:** P26 *(new, see below)* — counting the number of ways to reach an optimum needs the recurrence to distinguish "this branch just became strictly better" (restart the count) from "this branch tied the existing best" (accumulate into it); treating every valid contribution as automatically additive folds in branches that never reach the true optimum at all.
+**Patterns surfaced:** P39 *(new, see below)* — counting the number of ways to reach an optimum needs the recurrence to distinguish "this branch just became strictly better" (restart the count) from "this branch tied the existing best" (accumulate into it); treating every valid contribution as automatically additive folds in branches that never reach the true optimum at all.
 
 ---
 
@@ -335,21 +335,21 @@ Sorted first, `nums` becomes `[2, 4, 8]`: `dp[0]=1`; `dp[1]` (`4`): `4 % 2 == 0`
 
 ## New catalog entries
 
-### P24 — A subsequence recurrence needs an unbounded scan over qualifying predecessors, not a fixed one-step lookback
+### P37 — A subsequence recurrence needs an unbounded scan over qualifying predecessors, not a fixed one-step lookback
 
 **The instinct:** define a state as "the best answer ending at `i`," then fill it by checking only the immediately preceding index — because "ending at `i`" sounds like it's about what's adjacent to `i`, and a fixed one-step lookback is exactly how a *contiguous*-run DP (Kadane and its relatives) is supposed to work.
 **Why it fails:** a subsequence, unlike a contiguous run, is allowed to skip elements — "ending at `i`" has to mean "the best chain, built from *any* earlier index that legally precedes `i`," which requires scanning every earlier index that satisfies the transition condition, not just the one physically next to it. A fixed-offset lookback silently turns the subsequence problem into a different, adjacency-based problem that happens to share a name.
 **Seen in:** Longest Increasing Subsequence — checking only `nums[i-1]` instead of every `j < i` with `nums[j] < nums[i]`: `nums=[1,3,2,4]` reports `2` (missing that `4` could extend the earlier chain `[1,3]`) instead of the true `3`.
 **The tell:** ask "does this problem let me skip elements between the ones I pick?" If yes, the lookback set for "ending at `i`" is every earlier index satisfying the transition test, not a fixed distance back — restate the transition as a scan with a condition, not a single indexed read.
 
-### P25 — The objective can end anywhere; read off the max over every state, not the DP's last-filled cell
+### P38 — The objective can end anywhere; read off the max over every state, not the DP's last-filled cell
 
 **The instinct:** once a table is filled left to right (or forward through whatever the natural fill order is), assume the final cell holds the answer — it's the last thing computed, and "last computed" easily gets conflated with "the answer."
 **Why it fails:** a DP state anchored to "ending exactly at index `i`" only describes chains that terminate at `i`; when the objective is allowed to end at *any* index, the true answer is the best value across every state the table holds, and the specific index it happens to end at is not guaranteed to be the array's last one.
 **Seen in:** Longest Increasing Subsequence — `dp[n-1]` on `nums=[3,4,1]` reads `1`, but the true LIS length is `2` (`[3,4]`), which ends at index `1`, not `2`. The tutorial's own recall card names the identical shape recurring in Kadane's max subarray, max-sum increasing subsequence, and longest common substring — anywhere a DP state is anchored to an endpoint but the objective isn't.
 **The tell:** ask "does my state definition fix where the answer has to end, and does the problem's objective actually require that same ending point?" If the state says "ending at `i`" and the objective says "anywhere," the readout is a `max`/`min` over the whole table, never a single indexed cell.
 
-### P26 — Counting optima needs restart-vs-accumulate, not blanket accumulation
+### P39 — Counting optima needs restart-vs-accumulate, not blanket accumulation
 
 **The instinct:** when a recurrence takes a `max` over several qualifying predecessors and also needs to count *how many* ways reach that max, sum every qualifying predecessor's count into the current count — each one represents a genuinely valid way to arrive, so it feels ungenerous to leave any of them out of the tally.
 **Why it fails:** a predecessor that sets a *strictly new best* length invalidates every count accumulated from shorter-length predecessors before it — those counted a best that's no longer the best, and have to be replaced (restart), not added to. Only a predecessor that *ties* the already-established best length is a genuinely additional way to reach that same best, and should be accumulated. Summing both cases identically double-counts stale bests and folds in predecessors whose extended chain never reaches the true optimum at all.
@@ -358,4 +358,4 @@ Sorted first, `nums` becomes `[2, 4, 8]`: `dp[0]=1`; `dp[1]` (`4`): `4 % 2 == 0`
 
 ---
 
-More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, and `decision-archaeology-dynamic-programming-lis.md` grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P27`.
+More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, `stack-queue-decision-archaeology.md`, and `decision-archaeology-dynamic-programming-lis.md` grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P40`.

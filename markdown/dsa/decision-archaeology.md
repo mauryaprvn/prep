@@ -1205,4 +1205,234 @@ func coinChange(coins []int, amount int) int {
 
 ---
 
-*This note covers every problem in `greedy-staff-interview-prep-go.md`'s "Problem set created" lists across Beats 1 through 9. `pitfall-patterns.md` holds the reusable shapes extracted along the way — that catalog keeps growing as this note (or a future one, on a different tutorial) surfaces new ones. `decision-archaeology-monotonic-stack-queue.md` is that next one, doing the same dissection for `monotonic-stack-queue-recreated.md`.*
+## Beat 10 — Guess The Answer, Verify Greedily
+
+### Koko Eating Bananas ([LeetCode 875](https://leetcode.com/problems/koko-eating-bananas/))
+
+Piles `piles[i]`, a deadline of `h` hours. Each hour Koko picks one pile and eats up to `k` bananas from it; a pile with fewer than `k` left just finishes and the hour is still spent. Find the smallest speed `k` that clears every pile within `h` hours.
+
+**Attempt 1 — compute the "right" speed algebraically from the totals.** Every other pacing problem in daily life — average speed to cover a distance in a deadline, average rate to drain a queue — is `total work / total time`, so the pull here is to skip searching entirely and set `k = ceil(sum(piles) / h)`.
+
+Counterexample (verified): `piles = [30, 11, 23, 4, 20]`, `h = 5`. `sum = 88`, `ceil(88/5) = 18`. Hours needed at speed 18: `ceil(30/18)+ceil(11/18)+ceil(23/18)+ceil(4/18)+ceil(20/18) = 2+1+2+1+2 = 8`, which overshoots `h = 5`. The true minimum feasible speed is 30 — verified: at `k=30` every pile finishes in exactly one hour (`5 <= 5`), and at `k=29`, `ceil(30/29)=2` alone already pushes the total past 5. **Why it fails:** eating happens pile-by-pile with its own ceiling; leftover "slack" from a fast pile can't be lent to another pile's hour count. Work here isn't fungible the way total-distance-over-total-time assumes — five piles competing for only five hours (`h` equals `piles.length`) forces every pile into exactly one hour each, so the answer is dictated by the *single largest pile*, not the average.
+
+**What survives: binary-search the speed, with a greedy per-pile hour count as the feasibility check.** Faster speed never needs more hours, so feasibility flips exactly once as `k` increases — binary-search that boundary.
+
+```go
+func minEatingSpeed(piles []int, h int) int {
+	hi := 0
+	for _, p := range piles {
+		hi = max(hi, p)
+	}
+	lo := 1
+	for lo < hi {
+		k := (lo + hi) / 2
+		hours := 0
+		for _, p := range piles {
+			hours += (p + k - 1) / k // ceil(p / k)
+		}
+		if hours <= h {
+			hi = k // k works, try slower
+		} else {
+			lo = k + 1 // too slow, speed up
+		}
+	}
+	return lo
+}
+```
+
+**Remaining implementation details:**
+
+- **Ceiling division, not truncation.** `p/k` truncates; the hour count needs `ceil(p/k)` — `(p+k-1)/k`. Verified: `piles=[3,6,7,11], h=8` (true answer 4). At `k=3`, truncated hours `= 3//3+6//3+7//3+11//3 = 1+2+2+3 = 8 <= 8`, reporting `k=3` feasible; the correct ceiling-based hours at `k=3` are `1+2+3+4 = 10 > 8`, truly infeasible. Tracing the full binary search with the truncated check converges to `3`, one below the true answer of `4` — a silent off-by-one with no crash to flag it.
+- **Narrowing direction: keep the tested candidate, don't discard it.** The feasible branch must set `hi = k`, not `hi = k - 1` — the candidate you just confirmed feasible has to stay eligible, or a later branch can walk right past it. Verified: `piles=[10,10], h=4` (true minimum speed 5, since `ceil(10/5)*2=4<=4` while `ceil(10/4)*2=6>4`). With `hi = k-1` on the feasible branch: `lo=1,hi=10` → `mid=5` feasible → buggy `hi=4` (discarding the confirmed-feasible 5) → `mid=2` infeasible → `lo=3` → `mid=3` infeasible → `lo=4` → loop exits, returns `4`. But `k=4` is infeasible (`6>4`) — the algorithm returns a speed that doesn't actually work, with no signal that anything went wrong. The confirmed-feasible candidate has to remain the current best (`hi=k`), because nothing later in the search re-tests it.
+- **Domain.** LeetCode guarantees `h >= piles.length`, so the problem is always solvable — worth restating explicitly (the same shape as Jump Game II leaning on a reachability guarantee it never checks) rather than silently assuming a fed-in `h` is large enough.
+
+**Patterns surfaced:** P35 (new — see `pitfall-patterns.md`: binary-search-the-boundary mechanics — narrowing direction). P6 (domain guarantee relied on, not checked).
+
+### Split Array Largest Sum ([LeetCode 410](https://leetcode.com/problems/split-array-largest-sum/))
+
+Split an array into `k` non-empty *contiguous* pieces so the largest piece-sum is as small as possible.
+
+**Attempt 1 — cut the array into `k` roughly equal-length pieces.** "Split into k pieces" reads literally as a statement about array length, and equal-length cuts feel like the fair, natural way to divide anything into k parts.
+
+Counterexample (verified): `nums = [10,1,1,1,1,1,1,1,1,1]` (one 10, nine 1s), `k = 2`. Equal-length halves (5 and 5): `[10,1,1,1,1]` sums to 14, `[1,1,1,1,1]` sums to 5 — max 14. The true optimum cuts right after the 10: `[10] | [1,1,1,1,1,1,1,1,1]`, sums 10 and 9, max 10. **Why it fails:** cutting the *array* evenly confuses length with value — one oversized element early can dominate any length-balanced piece it lands in. Length is a property of position; the objective is a property of value, and the two only coincide by accident (which is exactly why the tutorial's own worked example, an increasing-ish sequence, doesn't expose the gap — a skewed array does).
+
+**Attempt 2 — once value is the right axis, use the average as a fixed cap, no search.** The natural next idea: compute `cap = ceil(sum/k)` once and greedily cut whenever the running sum would exceed it, with no binary search at all — it feels like it should directly produce a balanced partition.
+
+Counterexample (verified): `nums=[7,2,5,10,8], k=2` (`sum=32`, average cap `=16`). Greedy cut at cap 16: `[7,2,5]` (sum 14, adding 10 would make 24), then `[10]` (sum 10, adding 8 would make 18), then `[8]` left over — **three** pieces, not two. The naive average cap is *infeasible*: it forces more cuts than `k` allows. (The tutorial's own answer, 18, is higher than the naive average of 16 — the average is a lower bound on the answer, never a shortcut to it.) **Why it fails:** the average is only a floor (`lo = max(lo, v)` still has to start even lower in principle, and `hi` needs the full sum) — there's no guarantee the average itself lands on a cap that partitions into exactly `k` pieces. You need to *search* upward from a lower bound for the smallest cap that keeps the piece count at or under `k`, which is exactly what binary search does — a single computed constant isn't a substitute for that search.
+
+**What survives: binary-search the cap; the greedy check counts pieces at a fixed cap.**
+
+```go
+func splitArray(nums []int, k int) int {
+	lo, hi := 0, 0
+	for _, v := range nums {
+		lo = max(lo, v) // no piece can be smaller than the biggest element
+		hi += v         // one piece holding everything
+	}
+	for lo < hi {
+		cap := (lo + hi) / 2
+		pieces, cur := 1, 0
+		for _, v := range nums {
+			if cur+v > cap {
+				pieces++ // cut a new piece
+				cur = 0
+			}
+			cur += v
+		}
+		if pieces <= k {
+			hi = cap
+		} else {
+			lo = cap + 1
+		}
+	}
+	return lo
+}
+```
+
+**Remaining implementation details:**
+
+- **The lower bound isn't an optimization — it's load-bearing for the check function.** The piece-counting check above only ever fires a cut when adding the *next* element would overflow; it never re-validates the piece that's still open when the loop ends. If a single element already exceeds `cap`, that element still gets folded into some piece — the check just never catches that the piece is invalid, because nothing checks a piece's sum after it closes on the final element. Verified: `nums=[1,1,5], k=2` (true answer 5, since one piece must hold the 5 alone or with company, and `[1]|[1,5]` gives max 6, `[1,1]|[5]` gives max 5). Starting the search from `lo=0` instead of `lo=max(nums)=5`: at `cap=3`, the walk accumulates `1,1` (`cur=2`), then adding `5` overflows (`2+5=7>3`), cutting a new piece and leaving `cur=5` as the *final* piece — closed by end-of-array, never re-checked, so the function reports `pieces=2 <= k`, "feasible," even though that final piece's actual sum (5) blows past the cap (3). Tracing the full binary search from `lo=0,hi=7`: `mid=3` reports feasible (bug) → `hi=3`; `mid=1` reports infeasible → `lo=2`; `mid=2` reports feasible (same bug, final piece still sums to 5) → `hi=2`; loop exits at `2`. The algorithm returns cap `2`, when the true answer is `5` — the check function has a blind spot for any cap below the largest single element, and it's `lo := max(lo, v)` alone that keeps the search from ever entering that blind spot. Simplifying the initialization to `lo := 0` looks harmless and silently reopens it.
+- **Any two elements can always be paired into one piece** is implicitly assumed by "cut wherever," and it's true here because pieces are contiguous by construction, not a free choice of any two array entries — worth naming, because [Minimum Cost to Merge Stones (LeetCode 1000)](https://leetcode.com/problems/minimum-cost-to-merge-stones/) (see Beat 12) looks similar on the surface and does restrict which merges are legal.
+
+**Patterns surfaced:** P1 (Attempt 1 — length instead of value is a fresh flavor of "the item's own property, not its effect on the remaining problem"). P35 (a second instance: this time the boundary bug lives in a *precondition the search bounds are responsible for enforcing*, not in the narrowing direction). P6 (the merge-adjacency assumption, restated as a check before reaching for this template).
+
+---
+
+## Beat 11 — Value First, Latest Free Slot
+
+### Job Sequencing Problem ([GeeksforGeeks](https://www.geeksforgeeks.org/dsa/job-sequencing-problem/))
+
+Each job has a deadline and a profit and takes one unit of time; only one job runs per unit. Schedule a subset to maximize total profit — a job earns its profit only if it finishes on or before its deadline.
+
+**Attempt 1 — sort by deadline, not profit.** Beat 2 taught "sort intervals by the finish line" for scheduling problems, and this problem is also deadline-flavored — carrying that key over verbatim, while still correctly searching backward for the latest free day, feels like the same lesson applied to a new problem.
+
+Counterexample (verified): jobs `(deadline, profit)` = `(1,5), (2,5), (2,1000)`, given in that order. Only two days exist (max deadline 2) for three jobs. Deadline order processes `(1,5)` first (day 1, only option, taken), then `(2,5)` (backward from day 2, free, taken), then `(2,1000)` (backward from day 2 → taken → day 1 → taken → dropped entirely). Total profit **10**, and the single most valuable job never runs. The true optimum keeps the 1000-profit job and pairs it with whichever of the two profit-5 jobs fits the remaining day: total **1005**. **Why it fails:** deadline carries zero information about value — among jobs that could share a day, deadline order lets whichever one happens to be processed first claim the slot, which is exactly backward when the slots are scarce and the profits aren't equal.
+
+**Attempt 2 — sort by profit correctly, but place each job at the earliest free day.** With the key fixed, the next natural mistake is in placement: scan forward from day 1 and take the first open slot, the default "assign the next available resource" rule from most scheduling problems.
+
+Counterexample (verified): jobs `(2,100), (1,50)`, profit order already correct (100 before 50). Earliest-free-day placement: `(2,100)` scans from day 1, finds it free, takes day 1; `(1,50)` needs day ≤ 1, finds day 1 taken, is dropped. Total **100**. Latest-free-slot placement: `(2,100)` searches backward from day 2, takes day 2; `(1,50)` searches backward from day 1, takes day 1. Total **150**. **Why it fails:** placing a flexible job (wide deadline range) at the nearest day spends flexibility exactly where a rigid job (narrow range) might have nowhere else to go. This is the same "preserve what the remaining problem needs" mechanism as sorting by finish line, just applied to a placement decision instead of a sort key — see P1.
+
+**What survives: richest job first, placed at the latest day it can still make.**
+
+```go
+type Job struct{ deadline, profit int }
+
+func jobScheduling(jobs []Job) (count, profit int) {
+	sort.Slice(jobs, func(i, j int) bool {
+		return jobs[i].profit > jobs[j].profit // richest first
+	})
+	maxD := 0
+	for _, j := range jobs {
+		maxD = max(maxD, j.deadline)
+	}
+	day := make([]bool, maxD+1) // day[t] true once day t is taken
+	for _, j := range jobs {
+		for t := j.deadline; t >= 1; t-- { // latest free day at or before the deadline
+			if !day[t] {
+				day[t] = true
+				count++
+				profit += j.profit
+				break
+			}
+		}
+	}
+	return
+}
+```
+
+**Remaining implementation details:**
+
+- **Boundary — the backward walk must include day 1.** Writing the loop as `t > 1` instead of `t >= 1` silently drops every deadline-1 job. Verified: a single job `(1, 50)` — with `t > 1`, the loop body never executes at all (`t` starts at 1, `1 > 1` is false), so the job is never scheduled and profit stays 0, versus the obvious correct answer of scheduling it for 50.
+- **Size the day array by the maximum deadline seen, not by the job count.** `maxD` has to be a max over every job's deadline; sizing the array as `len(jobs)+1` instead assumes deadlines never exceed how many jobs there are. Verified, loud: a single job `(5, 10)` with the array sized `len(jobs)+1 = 2` — the backward walk starts at `t=5` and immediately indexes `day[5]` against a length-2 slice, panicking with an out-of-range index. Job count and deadline range are unrelated quantities; nothing about "5 jobs" bounds "the biggest deadline among them."
+- **Domain — profit is assumed non-negative, exactly like IPO's capital gate (P6).** The code takes any job it finds a free slot for, with no sign check. Verified: a single job `(1, -5)` gets scheduled unconditionally (day 1 is free), landing on profit `-5` — strictly worse than scheduling nothing, which would score 0. The greedy is correct *because* the problem guarantees profit can't hurt you, not because the algorithm defends against it.
+- **Ties are safe, verified.** Two jobs tied on profit but with different deadlines — say `(2,50)` and `(3,50)`, alongside a lower-value `(1,10)` — score the same total (110) whichever tied job is processed first, because latest-slot placement means a job never claims an earlier day than it needs regardless of processing order; it can't block a same-or-lower-value rival it wasn't going to yield to anyway.
+
+**Patterns surfaced:** P1 (Attempt 1: deadline instead of value is the sort-key flavor; Attempt 2: earliest instead of latest is the *placement-direction* flavor of the identical mechanism — noted in P1's own scope). P5 (backward-loop boundary). P6 (array sizing tied to the wrong quantity; profit-sign assumption). P7 (profit ties confirmed safe).
+
+---
+
+## Beat 12 — Fuse The Two Cheapest
+
+### Minimum Cost to Connect Sticks ([LeetCode 1167](https://leetcode.com/problems/minimum-cost-to-connect-sticks/))
+
+Combine two sticks of lengths `x` and `y` into one of length `x + y` at cost `x + y`. Repeat until a single stick remains. Minimize total cost.
+
+**Attempt 1 — fold the sticks in the order given.** "Combine sticks" reads like a plain left-to-right reduction — no sorting, no heap, just accumulate pairwise through the array.
+
+Counterexample (verified): `sticks=[2,4,3]`. In-order fold: `2+4=6` (cost 6), then `6+3=9` (cost 9), total `15`. Smallest-two-first: `2+3=5` (cost 5), then `5+4=9` (cost 9), total `14`. **Why it fails:** every stick's length gets charged again at every merge level above it — a stick merged early sits inside more subsequent sums than one merged late. Folding in whatever order the array happens to hold ignores this multiplier entirely; it just got lucky that `[2,4,3]`'s in-order cost (15) isn't dramatically worse than optimal (14) here.
+
+**Attempt 2 — repeatedly combine the two *largest* remaining sticks.** [Last Stone Weight (LeetCode 1046)](https://leetcode.com/problems/last-stone-weight/) — a genuinely similar-looking repeated-pairwise-heap problem — uses a max-heap. Pattern-matching the mechanism (heap, repeated combine) from that sibling problem without re-deriving *which extreme this objective wants* pulls straight toward a max-heap here too.
+
+Counterexample (verified): `sticks=[2,4,3]`. Two-largest-first: `4+3=7` (cost 7), then `7+2=9` (cost 9), total `16` — worse than even the naive in-order fold (15), and worse than optimal (14). **Why it fails:** this is the exact mirror of the correct proof. Combining the two largest first pays the most expensive pieces immediately *and* folds that large sum back in to be charged again at every later level — maximizing the multiplier on the biggest costs instead of minimizing it. Last Stone Weight's max-heap is right for *its* objective (repeatedly cancel the two heaviest stones against each other); borrowing the mechanic without checking that this objective wants the same extreme is the mistake, not the heap itself.
+
+**What survives: min-heap, fuse the two smallest, repeat.**
+
+```go
+func connectSticks(sticks []int) int {
+	h := &minHeap{}
+	*h = append(*h, sticks...)
+	heap.Init(h)
+	cost := 0
+	for h.Len() > 1 {
+		a := heap.Pop(h).(int)
+		b := heap.Pop(h).(int)
+		cost += a + b
+		heap.Push(h, a+b)
+	}
+	return cost
+}
+```
+
+**Remaining implementation details:**
+
+- **Loop guard boundary — `> 1`, not `>= 1`.** A single stick needs zero merges. Verified, loud: `sticks=[5]` under a mistakenly-relaxed guard `h.Len() >= 1` enters the loop once, pops the only element (`Len` now 0), then tries to pop a second element from an empty heap — panics. The smallest possible input (one stick) is exactly the input that exposes a boundary slip a multi-stick test would never trigger.
+- **Free choice of any pair is the load-bearing assumption.** The proof depends on being able to fuse *any* two remaining pieces, not just adjacent ones. [Minimum Cost to Merge Stones (LeetCode 1000)](https://leetcode.com/problems/minimum-cost-to-merge-stones/) looks identical on the surface but restricts merges to adjacent piles — the same greedy mechanic no longer applies, and the problem pushes to DP instead. Worth checking explicitly ("can I fuse any two, or only some?") before reaching for the heap, rather than assuming the free-pairing property just because the problem statement talks about combining pieces.
+- **Magnitude.** Cost accumulates with merge *depth*, not just input size — a stick's length gets re-summed once per level above it, so total cost can grow well past what "n sticks, each up to `L`" suggests at a glance. Go's `int` absorbs this comfortably at the given constraints, but the growth is multiplicative with tree depth, not merely additive with `n`, and that's worth stating rather than assuming "small inputs, small totals."
+
+**Patterns surfaced:** P8 (Attempt 2 — borrowing Last Stone Weight's max-heap mechanic without re-deriving which extreme this objective wants). P5 (loop-guard boundary). P6 (the free-pairing assumption, and the multiplicative-cost magnitude note).
+
+---
+
+## Beat 13 — Reduce To A Short List Of Candidates
+
+### Minimum Score by Changing Two Elements ([LeetCode 2567](https://leetcode.com/problems/minimum-score-by-changing-two-elements/))
+
+For an array, `low` is the smallest difference between any two elements and `high` is the largest. `score = low + high`. You may change any two elements to anything you like (each is a full rewrite, not a nudge). Minimize the score.
+
+This is a different family from Beats 1-12: there's no walk to prove safe. The whole exercise is realizing the optimum can only take one of a few explicit shapes, computing each, and taking the best — so the wrong turns here are about *misreading how many resources you actually have*, not about picking the wrong sort key.
+
+**Attempt 1 — spend one change on `low`, the other on `high`, as if the score's two terms need two separate changes.** The score is a sum of two independent-looking quantities, and the problem hands you exactly two changes — one clean-looking plan is to dedicate one change to killing `low` (make the closest pair equal) and the other to trimming `high` (nudge whichever endpoint sits furthest from the rest inward). It reads like matching resources to needs, one-for-one.
+
+Counterexample (verified): `nums = [1,2,3,4,5,100,101]`. Spend change #1 on the closest adjacent pair (gap 1, e.g. `1` and `2`) to make them equal — `low = 0`. Spend change #2 on the single most extreme value, `101`, pulling it down to `100` — the *other* huge outlier, `100`, is left untouched, so `high` is still governed by it against the low end: `100 - 1 = 99`. Brute force over every way to spend the two changes (equivalently, every pair of positions "removed" from the range computation) finds the true optimum is `4` — this plan is off by more than 20x. **Why it fails:** the two changes aren't earmarked for `low` and `high` separately. The *same* two changed elements can do both jobs at once: any value assigned to a changed element can simultaneously equal its changed partner (killing `low` for free) *and* sit inside whatever range the untouched elements span (adding nothing to `high`). Treating "fix low" and "fix high" as two different budgets wastes one of only two changes you have.
+
+**What actually reduces the problem: changing an element is the same as deleting it from the range computation.** Set both changed elements to any single value already present among the untouched ones — `low` is 0 (they're equal to each other) and `high` is exactly the spread of the `n - 2` elements left alone, because the duplicate you inserted sits inside their range by construction. So the only real question is *which two elements to leave out*. Sort the array; leaving out any two elements that aren't at an end can't shrink `high` at all (the true min and max both still sit in the remaining set, untouched), so only three exclusions are ever worth computing: the two smallest, the two largest, or one of each — the three ways there are to delete two elements off the ends of a sorted array.
+
+```go
+func minimizeSum(nums []int) int {
+	sort.Ints(nums)
+	n := len(nums)
+	dropTwoSmall := nums[n-1] - nums[2] // exclude the two smallest
+	dropTwoLarge := nums[n-3] - nums[0] // exclude the two largest
+	dropOneEach := nums[n-2] - nums[1]  // exclude one from each end
+	return min(dropTwoSmall, min(dropTwoLarge, dropOneEach))
+}
+```
+
+Verified against both official examples (`[1,4,3,3] -> 0`, `[1,4,7,8,5] -> 3`) and against brute force — every pair of positions excluded from the range computation, 3,000 random arrays sized 3-8 — with zero mismatches.
+
+**Attempt 2, after the reduction is understood: assume the "fair" one-from-each-end exclusion is always the answer, and skip computing the other two.** Once "exclude two elements" replaces "spend two changes," dropping one off each end looks like the obviously safe, symmetric default — why prefer a lopsided, both-from-the-same-side exclusion when both-sides feels balanced?
+
+Counterexample (verified): the same `[1,2,3,4,5,100,101]`. Sorted, `dropOneEach = nums[5] - nums[1] = 100 - 2 = 98`. `dropTwoLarge = nums[4] - nums[0] = 5 - 1 = 4` — dropping *both* outliers (`100` and `101`) off the same, heavy side beats the symmetric choice by 94. **Why it fails:** "one from each end" only wins when the array's mass is roughly balanced around its middle. The moment the outlier weight sits lopsided on one side (a cluster of small values, then a cluster of huge ones, as here), excluding two off the heavy side clears far more range than a token exclusion from each side does. All three candidates have to be computed and compared — none dominates the others in general.
+
+**Remaining implementation details:**
+
+- **Small `n` is safe, verified.** `nums.length >= 3` is the stated constraint. At `n = 3`, all three formulas collapse to comparing an element against itself, giving `0` for every input — correct, since changing 2 of 3 elements always leaves exactly one element standing, whose range against itself is 0. Verified on `[5,1,9]`, `[7,7,7]`, `[1,2,3]`.
+- **Sign is irrelevant, verified — even though the problem never exercises it.** LeetCode constrains `1 <= nums[i] <= 1e9`; the proof never uses sign, only relative order, so it holds unchanged on `[-50,-3,-2,-1,0,1,90]` and across 2,000 random negative/mixed-sign trials. Worth stating explicitly, same as Non-overlapping Intervals' sign-agnostic proof (P6) — the difference here is the input domain never actually tests it, so nothing in the given examples would catch a sign-dependent bug if one existed.
+- **Descending sort without re-deriving the indices breaks in a self-announcing way.** Sorting descending and leaving the formulas as `nums[n-1]-nums[2]` etc. untouched (P3's half-reversal, verified) produces `-98` on the counterexample above — a negative score, which is impossible by definition (`high >= 0`, `low >= 0`). Unlike Non-overlapping Intervals' descending-sort bug (also P3), which silently returns a wrong-but-plausible count, this one hands you an impossible value — a rare case where the half-reversal pitfall is self-flagging rather than silent.
+- **Ties are safe, verified.** Arrays with heavy duplication (values drawn from a 5-value range, 2,000 random trials, sizes 3-10) never diverged from brute force — whichever duplicate copies land at the boundary indices, the three candidate values are unaffected, because the formulas only ever read off sorted positions, not identities.
+
+**Patterns surfaced:** P36 (new — see `pitfall-patterns.md`: the score's two terms look like they need two separate changes, but the same action can zero one term and shrink the other at once), P1 (the "fair, one-from-each-end" exclusion is itself an intrinsic/symmetry-looking heuristic that doesn't measure which exclusion actually shrinks the remaining range the most — verified beaten by an all-from-one-side exclusion), P3 (descending sort without re-deriving the indices, this time failing loudly with an impossible negative score instead of silently), P6 (sign-agnostic proof, confirmed even though the problem's own domain never forces the check), P7 (safe tie, duplicate-heavy stress test).
+
+---
+
+*This note covers every problem in `greedy-staff-interview-prep-go.md`'s "Problem set created" lists across Beats 1 through 12, plus Beat 13 (Minimum Score by Changing Two Elements) drawn from the tutorial's broader candidate-listing family — full coverage of that tutorial's twelve sections plus its closing DP-boundary section, with one extra dissection layered on top. `pitfall-patterns.md` holds the reusable shapes extracted along the way — that catalog keeps growing as this note (or a future one, on a different tutorial) surfaces new ones. `decision-archaeology-monotonic-stack-queue.md` does the same dissection for `monotonic-stack-queue-recreated.md`.*
