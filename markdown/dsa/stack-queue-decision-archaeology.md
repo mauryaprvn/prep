@@ -61,7 +61,7 @@ func isValid(s string) bool {
 - **Boundary — a closer with nothing open must fail immediately, not be skipped.** `len(st) == 0` has to short-circuit before indexing `st[len(st)-1]`; skipping the check and only comparing counts at the end (`")"` alone) would misreport it as balanced-by-count instead of invalid. Verified: `")"` returns `false` with the guard, would need special-casing without it.
 - **Final emptiness check is not optional.** `"((("` never fails the loop (nothing ever mismatches — there's nothing to compare against yet), so `len(st) == 0` at the end is what catches unclosed openers. Verified: without it, `"((("` would report `true`.
 
-**Patterns surfaced:** new — see P13 in `pitfall-patterns.md` (aggregate count standing in for matched, typed structure). Confirmed a second time immediately below.
+**Patterns surfaced:** new — see P27 in `pitfall-patterns.md` (aggregate count standing in for matched, typed structure). Confirmed a second time immediately below.
 
 ### Minimum Add to Make Parentheses Valid ([LeetCode 921](https://leetcode.com/problems/minimum-add-to-make-parentheses-valid/))
 
@@ -96,7 +96,7 @@ func minAddToMakeValid(s string) int {
 - **This is the same failure Beat 1's single running balance was aiming to fix, one level short.** Tracking one net balance and reporting `abs(final)` gets the *end* right but throws away *when* it went wrong; splitting into `need` (locked in immediately, never recoverable by later characters) and `opens` (still recoverable) is what a plain balance variable can't distinguish.
 - **Domain.** LeetCode guarantees only `(`/`)` characters; the running-balance proof never uses anything about the alphabet beyond "exactly two symbols, one opens, one closes."
 
-**Patterns surfaced:** P13, confirmed a second time (see catalog) — a second, genuinely different aggregate (a signed difference instead of a same-type tally) making the identical mistake of discarding position/order information the objective actually depends on.
+**Patterns surfaced:** P27, confirmed a second time (see catalog) — a second, genuinely different aggregate (a signed difference instead of a same-type tally) making the identical mistake of discarding position/order information the objective actually depends on.
 
 ### Minimum Remove to Make Valid Parentheses ([LeetCode 1249](https://leetcode.com/problems/minimum-remove-to-make-valid-parentheses/))
 
@@ -146,7 +146,7 @@ func minRemoveToMakeValid(s string) string {
 - **This is a one-sided fix to a two-sided problem, not a wrong algorithm.** The scan-time check (empty stack on `)`) and the post-scan check (leftover stack) are not redundant with each other — they catch symmetric but disjoint failure modes, and dropping either one silently under-removes.
 - **Letters pass through untouched.** The `switch` only branches on `(`/`)`; the `default` (falling through to neither case) leaves letters alone, which is exactly right since the removal set never gets an entry for them.
 
-**Patterns surfaced:** this is a first, single-instance cousin of P13's shape — not a full-aggregate collapse, but a *partial* one: the scan-time check is a complete answer for one direction of imbalance and is easy to mistake for a complete answer to the whole problem. Filed under P13's "Seen in" as a boundary-flavored variant, not a new pattern, since promoting a one-off variant would violate the catalog's own two-instances rule.
+**Patterns surfaced:** this is a first, single-instance cousin of P27's shape — not a full-aggregate collapse, but a *partial* one: the scan-time check is a complete answer for one direction of imbalance and is easy to mistake for a complete answer to the whole problem. Filed under P27's "Seen in" as a boundary-flavored variant, not a new pattern, since promoting a one-off variant would violate the catalog's own two-instances rule.
 
 ---
 
@@ -189,7 +189,7 @@ func scoreOfParentheses(s string) int {
 - **The bottom sentinel isn't decorative — removing it crashes, not just miscounts.** The stack starts as `[]int{0}`, a sentinel entry standing in for "the score outside every real pair." Verified: initialize `st` as `nil` instead (no sentinel) and run `"()"` — the close event pops the only frame that existed (`inner`), leaving `len(st) == 0`, and the next line, `st[len(st)-1] += contribution`, panics with `runtime error: index out of range [-1]`. This is a different failure mode from the missing-base-case bug above: that one silently returns a plausible-looking wrong number; this one crashes outright, because the merge step has no parent frame left to fold into. The reusable idea — an artificial frame at the bottom absorbs the outermost close so it never needs a special "am I the last one" branch — is the exact same move `math.MinInt` plays as the initial `end` in `decision-archaeology.md`'s Non-overlapping Intervals dissection, in a different tutorial, for the same reason: remove the sentinel and the first (or, here, outermost) case needs code of its own.
 - **Side-by-side pairs need no special handling, and that's a feature of the frame model, not an oversight.** `"()()"`: after the first pair closes, its `1` is folded into the (shared) parent frame; the second pair opens and closes against the *same* parent frame, adding its own `1` on top. Two siblings landing in the same frame and simply accumulating is exactly what "`AB = A + B`" means — no extra bookkeeping earns its keep here.
 
-**Patterns surfaced:** new — see P14 (a merge/contribution rule correct for the general case still needs its own explicit branch for the rule's stated degenerate case; the general formula does not automatically specialize correctly). New — see P16 (omitting a sentinel that absorbs the first/outermost operation turns a would-be special case into a crash, not silently wrong output — the loud/silent split P5 already tracks for boundary conventions, now for sentinels).
+**Patterns surfaced:** new — see P28 (a merge/contribution rule correct for the general case still needs its own explicit branch for the rule's stated degenerate case; the general formula does not automatically specialize correctly). New — see P30 (omitting a sentinel that absorbs the first/outermost operation turns a would-be special case into a crash, not silently wrong output — the loud/silent split P5 already tracks for boundary conventions, now for sentinels).
 
 ### Decode String ([LeetCode 394](https://leetcode.com/problems/decode-string/))
 
@@ -217,7 +217,7 @@ case c == '[':
 - **`cur` needs the identical reset, for the identical reason, and it's asymmetric with `k` in one respect.** `cur = []byte{}` on `[` throws away nothing — the text built so far is already safely captured in `frame.prev`. Skipping *that* reset (but correctly resetting `k`) would splice the outer text in front of the inner text prematurely, a different-looking but same-shaped bug: forgetting that a scratch variable's old value is now spoken for by the frame that just captured it.
 - **This is the same species of mistake as Beat 4's Circular Queue rear-pointer bug below, in miniature:** both are about a piece of mutable state whose *meaning* silently changes the instant it's captured or consumed, without the code marking that transition explicitly.
 
-**Patterns surfaced:** new — see P15 (a shared mutable accumulator captured into a frame at push time must be reset immediately, or the next entity that reuses the variable silently inherits stale state).
+**Patterns surfaced:** new — see P29 (a shared mutable accumulator captured into a frame at push time must be reset immediately, or the next entity that reuses the variable silently inherits stale state).
 
 ---
 
@@ -269,7 +269,7 @@ Counterexample (verified): `[5, -5]`. The correct result is `[]` — equal magni
 - **The inner loop is still O(n) total, not accidentally quadratic.** Every asteroid is pushed at most once and popped at most once across the entire outer scan, so the nested loop looks like it could be expensive per-element but amortizes to linear overall — worth stating explicitly rather than assuming a nested loop is automatically a complexity problem.
 - **Only a negative asteroid meeting a positive top is ever a collision.** Two positives, two negatives, or a negative top under a positive incomer never trigger the inner loop's guard (`x < 0 && st[len(st)-1] > 0`) at all — they always just stack, which matches the physical picture (same-direction or already-diverging asteroids never meet).
 
-**Patterns surfaced:** new — see P17 (a current element that can interact with more than one existing frame needs the interaction check to loop/cascade, not fire once). P7, confirmed in a new domain (equal-magnitude collision is an unsafe "tie" needing its own branch, not a case that falls safely into either neighboring outcome).
+**Patterns surfaced:** new — see P31 (a current element that can interact with more than one existing frame needs the interaction check to loop/cascade, not fire once). P7, confirmed in a new domain (equal-magnitude collision is an unsafe "tie" needing its own branch, not a case that falls safely into either neighboring outcome).
 
 ---
 
@@ -308,7 +308,7 @@ Counterexample (verified): same capacity-`3` queue after enqueuing `1, 2, 3` (`t
 - **Both bugs above are the same shape wearing different clothes.** Attempt 1 under-specifies what `head == tail` means; Attempt 2 over-trusts what `tail` names. Neither is a logic error in the traditional sense — both are cases where an index or a comparison *looks* self-explanatory and isn't, and nothing about the code will complain; it just silently reads or writes the wrong thing.
 - **`Front()` doesn't have Attempt 2's problem, and it's worth saying why.** `head` genuinely does name "the oldest element's index" directly — no off-by-one adjustment needed — because dequeue always advances `head` *after* consuming the element there, matching "index of the next thing to read" to "index of the last unread thing" by construction. `tail`'s asymmetry (advanced *before* the next write can use it) is what creates the `Rear()` gap that `Front()` never has.
 
-**Patterns surfaced:** new — see P18 (a pointer's role — next-free-slot vs. last-occupied-slot, or "empty" vs. "full" collapsing onto the same raw comparison — must be stated precisely, or the arithmetic silently reads or writes the wrong slot, with nothing to flag it).
+**Patterns surfaced:** new — see P32 (a pointer's role — next-free-slot vs. last-occupied-slot, or "empty" vs. "full" collapsing onto the same raw comparison — must be stated precisely, or the arithmetic silently reads or writes the wrong slot, with nothing to flag it).
 
 ---
 
@@ -353,7 +353,7 @@ func shortestPathBinaryMatrix(g [][]int) int {
 - **Mutating the input grid as the visited set saves an explicit `O(n²)` allocation** — legitimate here because the problem doesn't forbid it, but worth naming as a deliberate trade rather than assuming every grid problem may destroy its input.
 - **This result — same answer, different cost — is the calibration point for Beat 6 below, where the exact same "mark late" instinct, applied to a problem where the deferred mutation is itself the thing a counter depends on, does *not* survive.**
 
-**Patterns surfaced:** new — see P19 (deferring when a discovery is committed past the moment it's found is safe exactly when what it's protecting is idempotently re-checked later; whether "wasteful" or "wrong" depends on that, not on the timing choice alone). First half of a two-part demonstration completed in Beat 6.
+**Patterns surfaced:** new — see P33 (deferring when a discovery is committed past the moment it's found is safe exactly when what it's protecting is idempotently re-checked later; whether "wasteful" or "wrong" depends on that, not on the timing choice alone). First half of a two-part demonstration completed in Beat 6.
 
 ### Rotting Oranges ([LeetCode 994](https://leetcode.com/problems/rotting-oranges/))
 
@@ -384,9 +384,9 @@ for i := 0; i < width; i++ {
 **Remaining implementation details:**
 
 - **The bug needed a *shared* fresh cell to manifest — a grid where every fresh orange has exactly one rotten neighbor would have hidden it entirely.** Worth naming explicitly: a candidate could ship this bug, test it against a hand-picked small example with no shared neighbors, watch it return the right number, and conclude it's correct. The counterexample above was deliberately built to force two rotten sources onto one shared fresh cell — the class of input the bug depends on to surface at all.
-- **This is Beat 5's P19 in its "wrong," not "merely slow," flavor** — same instinct (defer the commit past the moment of discovery), same mechanism (duplicates flood in before the commit lands), opposite verdict, because what's being protected differs.
+- **This is Beat 5's P33 in its "wrong," not "merely slow," flavor** — same instinct (defer the commit past the moment of discovery), same mechanism (duplicates flood in before the commit lands), opposite verdict, because what's being protected differs.
 
-**Patterns surfaced:** P19, confirmed in its second flavor (see catalog: the "silently wrong" counterpart to Shortest Path in Binary Matrix's "silently slower").
+**Patterns surfaced:** P33, confirmed in its second flavor (see catalog: the "silently wrong" counterpart to Shortest Path in Binary Matrix's "silently slower").
 
 ---
 
@@ -429,4 +429,4 @@ if nd < dist[nr][nc] {
 
 ---
 
-*This note covers a representative slice of `stack-queue-staff-interview-prep-go.md` — the frame-identity family (S1), the frame-ownership and degenerate-base-case family (S2/S3), the cascading-interaction family (S4), fixed-capacity pointer semantics (Q1), and the visited-timing / multi-cost BFS families (Q3, Q4, Q6). It is not exhaustive the way the greedy note is over its own tutorial; the remaining sections (S5–S9, Q2, Q5, Q7, Q8) are open ground for a future pass. `pitfall-patterns.md` holds the reusable shapes this note contributed — several of them (P13, P19) recur within this note alone, satisfying the catalog's own bar for a new entry without waiting on a second tutorial to confirm them.*
+*This note covers a representative slice of `stack-queue-staff-interview-prep-go.md` — the frame-identity family (S1), the frame-ownership and degenerate-base-case family (S2/S3), the cascading-interaction family (S4), fixed-capacity pointer semantics (Q1), and the visited-timing / multi-cost BFS families (Q3, Q4, Q6). It is not exhaustive the way the greedy note is over its own tutorial; the remaining sections (S5–S9, Q2, Q5, Q7, Q8) are open ground for a future pass. `pitfall-patterns.md` holds the reusable shapes this note contributed — several of them (P27, P33) recur within this note alone, satisfying the catalog's own bar for a new entry without waiting on a second tutorial to confirm them.*
