@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="240" viewBox="0 0 660 240" role="img" aria-labelledby="t d">
+  <title id="t">Iterator UML class diagram</title>
+  <desc id="d">Iterator of T is an interface with Next returning a value and a boolean. A note lists Go's three flavors: range, channel iterator, and iter.Seq.</desc>
+  <defs>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .box{fill:#fff;stroke-width:1.6}.if{stroke:#4f78b8}
+      .div{stroke:#dfe3e8;stroke-width:1}
+      .note{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.2}.note-e{stroke:#cbd5e1;stroke-width:1.2;stroke-dasharray:4 3;fill:none}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}.stereo{font-size:11.5px;fill:#526077;font-style:italic}
+      .name{font-size:15px;font-weight:700}.mem{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;fill:#172033}
+      .lab{font-size:12px;fill:#526077}.code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;fill:#172033}.c{text-anchor:middle}
+    </style>
+  </defs>
+  <rect fill="#fff" width="660" height="240"/>
+  <rect class="card" x="8" y="8" width="644" height="224" rx="10"/>
+  <text class="t title" x="24" y="34">Iterator — advance (value, ok) through a collection</text>
+
+  <!-- Iterator interface -->
+  <rect class="box if" x="48" y="86" width="230" height="80" rx="3"/>
+  <text class="t stereo c" x="163" y="108">«interface»</text>
+  <text class="t name c" x="163" y="127">Iterator&lt;T&gt;</text>
+  <line class="div" x1="48" y1="136" x2="278" y2="136"/>
+  <text class="t mem c" x="163" y="156">+ Next() (T, bool)</text>
+
+  <!-- note: three flavors -->
+  <path class="note" d="M348 76 H588 L608 96 V184 H348 Z"/>
+  <path class="note-e" d="M588 76 V96 H608" fill="none"/>
+  <text class="t lab" x="362" y="104">Three idiomatic flavors:</text>
+  <text class="t code" x="362" y="126">• range   — built-in collections</text>
+  <text class="t code" x="362" y="146">• chan    — lazy / cross-goroutine</text>
+  <text class="t code" x="362" y="166">• iter.Seq — push, no goroutine (1.23+)</text>
+  <path class="note-e" d="M348 130 L278 130"/>
+
+  <text class="t lab" x="24" y="216">Channel iterators leak goroutines if the consumer breaks without cancelling — always plumb a ctx.</text>
+</svg>

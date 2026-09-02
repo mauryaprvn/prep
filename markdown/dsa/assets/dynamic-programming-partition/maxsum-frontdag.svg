@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="252" viewBox="0 0 760 252" role="img" aria-labelledby="t d">
+  <title id="t">The front-partition DAG is one dimensional, filled left to right</title>
+  <desc id="d">For Max-Sum Partition the state dp[i] is the best score for the prefix of length i. dp values are 0,1,30,45,54,63,72,84 for i from 0 to 7. dp[7] reads dp[6], dp[5], dp[4], corresponding to a last chunk of length 1, 2, or 3, adding 10, 20, or 30; the best is length 3 adding 30 for the total 84. Every dependency lies to the left of i, so there is no triangle and no rotation: a single forward pass from left to right fills the array.</desc>
+  <defs>
+    <marker id="ar7" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L8,3 z" fill="#d97706"/></marker>
+    <marker id="dp7m" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L7,3 z" fill="#7c3aed"/></marker>
+    <marker id="fw7" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker>
+  </defs>
+  <style>
+    .h{font:600 15px system-ui,sans-serif;fill:#0f172a}
+    .cell{fill:#fff;stroke:#cbd5e1;stroke-width:1.5}
+    .base{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .dep{fill:#dbeafe;stroke:#60a5fa;stroke-width:1.8}
+    .tgt{fill:#fff7ed;stroke:#f97316;stroke-width:2.3}
+    .idx2{font:9px ui-monospace,Menlo,monospace;fill:#94a3b8;text-anchor:middle}
+    .val{font:700 14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .valb{font:700 15px ui-monospace,Menlo,monospace;fill:#c2410c;text-anchor:middle}
+    .arc{stroke:#7c3aed;stroke-width:1.6;stroke-dasharray:4 3;fill:none;marker-end:url(#dp7m)}
+    .arcw{stroke:#f97316;stroke-width:2.2;fill:none;marker-end:url(#ar7)}
+    .al{font:600 10px ui-monospace,Menlo,monospace;fill:#7c3aed;text-anchor:middle}
+    .alw{font:700 11px ui-monospace,Menlo,monospace;fill:#c2410c;text-anchor:middle}
+    .fw{stroke:#334155;stroke-width:2.2;fill:none;marker-end:url(#fw7)}
+    .dir{font:600 12px system-ui,sans-serif;fill:#334155;text-anchor:middle}
+    .cap{font:12px system-ui,sans-serif;fill:#475569}
+    .capb{font:600 12px system-ui,sans-serif;fill:#c2410c}
+  </style>
+
+  <text class="h" x="20" y="24">The front-partition DAG is 1-D — every dependency is to the LEFT</text>
+
+  <!-- winning arc (drawn first, under) -->
+  <path class="arcw" d="M424 108 Q556 40 682 106"/>
+  <path class="arc"  d="M512 108 Q600 58 684 106"/>
+  <path class="arc"  d="M600 108 Q644 72 686 106"/>
+  <text class="alw" x="548" y="44">len 3 · +30 ✓</text>
+  <text class="al"  x="596" y="56">len 2 · +20</text>
+  <text class="al"  x="648" y="68">len 1 · +10</text>
+
+  <!-- dp nodes -->
+  <rect class="base" x="40"  y="110" width="64" height="42" rx="6"/><text class="idx2" x="72"  y="124">dp0</text><text class="val" x="72"  y="141">0</text>
+  <rect class="cell" x="128" y="110" width="64" height="42" rx="6"/><text class="idx2" x="160" y="124">dp1</text><text class="val" x="160" y="141">1</text>
+  <rect class="cell" x="216" y="110" width="64" height="42" rx="6"/><text class="idx2" x="248" y="124">dp2</text><text class="val" x="248" y="141">30</text>
+  <rect class="cell" x="304" y="110" width="64" height="42" rx="6"/><text class="idx2" x="336" y="124">dp3</text><text class="val" x="336" y="141">45</text>
+  <rect class="dep"  x="392" y="110" width="64" height="42" rx="6"/><text class="idx2" x="424" y="124">dp4</text><text class="val" x="424" y="141">54</text>
+  <rect class="dep"  x="480" y="110" width="64" height="42" rx="6"/><text class="idx2" x="512" y="124">dp5</text><text class="val" x="512" y="141">63</text>
+  <rect class="dep"  x="568" y="110" width="64" height="42" rx="6"/><text class="idx2" x="600" y="124">dp6</text><text class="val" x="600" y="141">72</text>
+  <rect class="tgt"  x="656" y="110" width="64" height="42" rx="6"/><text class="idx2" x="688" y="124">dp7</text><text class="valb" x="688" y="141">84</text>
+
+  <!-- forward fill arrow -->
+  <path class="fw" d="M50 178 H700"/>
+  <text class="dir" x="375" y="196">fill  i = 1 → n   (left → right)</text>
+
+  <text class="cap" x="20" y="224">dp[i] reads dp[i-1], dp[i-2], dp[i-3] — last-chunk length ≤ k=3, <tspan class="capb">all to the left</tspan>.</text>
+  <text class="cap" x="20" y="242">no triangle, no rotation: deps already sit behind i, so one forward pass fills it. dp[i] = max<tspan class="capb">ₗ</tspan> dp[i-L] + max(chunk)·L.</text>
+</svg>

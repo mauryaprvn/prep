@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="250" viewBox="0 0 640 250" role="img" aria-labelledby="t d">
+  <title id="t">Command: the request is a value</title>
+  <desc id="d">A queue holds MoveCmd, OpenCmd, and a bare func. An invoker pops and runs them against Robot and Door receivers, without knowing what each does.</desc>
+  <defs>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.g{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.a{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}.code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="250"/>
+  <rect class="card" x="8" y="8" width="624" height="234" rx="12"/>
+  <text class="t title" x="26" y="38">Command: the request is a value</text>
+
+  <rect class="card" x="40" y="66" width="190" height="140" rx="10"/>
+  <text class="t lab c" x="135" y="84">queue</text>
+  <rect class="b" x="54" y="96"  width="162" height="28" rx="6"/><text class="t code c" x="135" y="110">MoveCmd{to: B4}</text>
+  <rect class="b" x="54" y="130" width="162" height="28" rx="6"/><text class="t code c" x="135" y="144">OpenCmd{door: 7}</text>
+  <rect class="b" x="54" y="164" width="162" height="28" rx="6"/><text class="t code c" x="135" y="178">func() error</text>
+
+  <rect class="a" x="300" y="106" width="140" height="56" rx="8"/>
+  <text class="t val c" x="370" y="127">invoker</text>
+  <text class="t lab c" x="370" y="148">pops, runs, retries</text>
+
+  <rect class="g" x="510" y="80"  width="100" height="40" rx="8"/><text class="t val c" x="560" y="100">Robot</text>
+  <rect class="g" x="510" y="150" width="100" height="40" rx="8"/><text class="t val c" x="560" y="170">Door</text>
+
+  <path class="dash" d="M230 134 L 296 134"/>
+  <path class="dash" d="M440 122 C 470 114, 480 108, 506 102"/>
+  <path class="dash" d="M440 146 C 470 154, 480 160, 506 166"/>
+
+  <text class="t lab" x="26" y="228">Each value carries all its arguments, so it can wait, persist, replay, or carry its own undo.</text>
+</svg>

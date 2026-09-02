@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="240" viewBox="0 0 640 240" role="img" aria-labelledby="t d">
+  <title id="t">Factory: one seam knows the concrete types</title>
+  <desc id="d">A caller invokes NewShape(kind) and receives the Shape interface. The circle and square structs sit behind a dashed package-private fence.</desc>
+  <defs>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <marker id="go" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#479a74"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.g{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.a{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .ghost{fill:#f4f6f8;stroke:#9fb1c3;stroke-width:1.4;stroke-dasharray:4 4}
+      .fence{fill:none;stroke:#9fb1c3;stroke-width:1.2;stroke-dasharray:6 5}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}.code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
+      .ret{stroke:#479a74;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#go)}
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="240"/>
+  <rect class="card" x="8" y="8" width="624" height="224" rx="12"/>
+  <text class="t title" x="26" y="38">Factory: one seam knows the concrete types</text>
+
+  <rect class="b" x="40" y="104" width="100" height="44" rx="8"/>
+  <text class="t val c" x="90" y="126">caller</text>
+
+  <rect class="a" x="220" y="98" width="180" height="56" rx="8"/>
+  <text class="t code c" x="310" y="120">NewShape(kind)</text>
+  <text class="t lab c" x="310" y="140">the seam</text>
+
+  <rect class="fence" x="450" y="66" width="160" height="140" rx="10"/>
+  <text class="t lab c" x="530" y="86">unexported</text>
+  <rect class="ghost" x="470" y="100" width="120" height="36" rx="8"/><text class="t code c" x="530" y="118">circle{}</text>
+  <rect class="ghost" x="470" y="150" width="120" height="36" rx="8"/><text class="t code c" x="530" y="168">square{}</text>
+
+  <path class="dash" d="M140 120 L 216 120"/>
+  <path class="ret" d="M220 146 C 170 168, 140 168, 106 152"/>
+  <text class="t lab c" x="168" y="188">returns Shape, an interface</text>
+
+  <text class="t lab" x="26" y="220">Callers and tests see only the interface; swapping the concrete type touches one line.</text>
+</svg>

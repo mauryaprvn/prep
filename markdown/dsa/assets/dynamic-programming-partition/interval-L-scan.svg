@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="430" viewBox="0 0 620 430" role="img" aria-labelledby="t d">
+  <title id="t">Interval DP: each cell eats its L, grow from diagonal to corner</title>
+  <desc id="d">The dp[i][j] table is an upper triangle. The main diagonal holds single matrices with cost 0. The top-right corner holds the full-chain answer. To fill a cell you read its L: the cells to its left in the same row, and the cells below it in the same column — both always closer to the diagonal, hence already filled. So fill diagonals outward from the base to the corner.</desc>
+  <style>
+    .h{font:600 15px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .sub{font:13px system-ui,sans-serif;fill:#475569}
+    .hdr{font:600 12px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .base{fill:#e2e8f0;stroke:#94a3b8;stroke-width:1.5}
+    .row{fill:#dbeafe;stroke:#3b82f6;stroke-width:1.5}
+    .col{fill:#ffedd5;stroke:#f97316;stroke-width:1.5}
+    .tg{fill:#ede9fe;stroke:#7c3aed;stroke-width:2.5}
+    .ans{fill:#fef9c3;stroke:#ca8a04;stroke-width:2.5}
+    .plain{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .z{font:600 15px ui-monospace,Menlo,monospace;fill:#475569;text-anchor:middle}
+    .qt{font:700 18px ui-monospace,Menlo,monospace;fill:#7c3aed;text-anchor:middle}
+    .at{font:700 12px ui-monospace,Menlo,monospace;fill:#a16207;text-anchor:middle}
+    .lo{fill:none;stroke:#7c3aed;stroke-width:3;opacity:.55}
+    .lbl{font:600 12px system-ui,sans-serif;fill:#334155}
+    .note{font:12px system-ui,sans-serif;fill:#334155}
+    .noteb{font:700 12px system-ui,sans-serif;fill:#0f172a}
+    .lg{font:12px system-ui,sans-serif;fill:#334155}
+    .fa{fill:none;stroke:#0f766e;stroke-width:2.5;marker-end:url(#af)}
+  </style>
+  <defs>
+    <marker id="af" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L8,3 z" fill="#0f766e"/></marker>
+  </defs>
+
+  <text class="h" x="20" y="26">Grow the triangle from its diagonal to its corner</text>
+  <text class="sub" x="20" y="46">to fill a cell, read its L — the row to its left and the column below it</text>
+
+  <!-- column headers j -->
+  <text class="hdr" x="156" y="66">j=1</text>
+  <text class="hdr" x="216" y="66">2</text>
+  <text class="hdr" x="276" y="66">3</text>
+  <text class="hdr" x="336" y="66">4</text>
+  <text class="hdr" x="396" y="66">5</text>
+
+  <!-- row 1 -->
+  <rect class="row"   x="130" y="74"  width="52" height="52" rx="6"/><text class="z"  x="156" y="106">0</text>
+  <rect class="row"   x="190" y="74"  width="52" height="52" rx="6"/>
+  <rect class="row"   x="250" y="74"  width="52" height="52" rx="6"/>
+  <rect class="tg"    x="310" y="74"  width="52" height="52" rx="6"/><text class="qt" x="336" y="107">?</text>
+  <rect class="ans"   x="370" y="74"  width="52" height="52" rx="6"/><text class="at" x="396" y="105">ANS</text>
+  <!-- row 2 -->
+  <rect class="base"  x="190" y="134" width="52" height="52" rx="6"/><text class="z"  x="216" y="166">0</text>
+  <rect class="plain" x="250" y="134" width="52" height="52" rx="6"/>
+  <rect class="col"   x="310" y="134" width="52" height="52" rx="6"/>
+  <rect class="plain" x="370" y="134" width="52" height="52" rx="6"/>
+  <!-- row 3 -->
+  <rect class="base"  x="250" y="194" width="52" height="52" rx="6"/><text class="z"  x="276" y="226">0</text>
+  <rect class="col"   x="310" y="194" width="52" height="52" rx="6"/>
+  <rect class="plain" x="370" y="194" width="52" height="52" rx="6"/>
+  <!-- row 4 -->
+  <rect class="col"   x="310" y="254" width="52" height="52" rx="6"/><text class="z"  x="336" y="286">0</text>
+  <rect class="plain" x="370" y="254" width="52" height="52" rx="6"/>
+  <!-- row 5 -->
+  <rect class="base"  x="370" y="314" width="52" height="52" rx="6"/><text class="z"  x="396" y="346">0</text>
+
+  <!-- row i headers -->
+  <text class="hdr" x="118" y="105" text-anchor="end">i=1</text>
+  <text class="hdr" x="118" y="165" text-anchor="end">2</text>
+  <text class="hdr" x="118" y="225" text-anchor="end">3</text>
+  <text class="hdr" x="118" y="285" text-anchor="end">4</text>
+  <text class="hdr" x="118" y="345" text-anchor="end">5</text>
+
+  <!-- the L outline around row-left + target + column-below -->
+  <path class="lo" d="M130,74 L362,74 L362,306 L310,306 L310,126 L130,126 Z"/>
+  <text class="lbl" x="150" y="150" fill="#2563eb">row-left</text>
+  <text class="lbl" x="370" y="300" fill="#c2410c" text-anchor="middle">column-below</text>
+
+  <!-- fill-order arrow in the empty lower-left region -->
+  <path class="fa" d="M150,360 L250,270"/>
+  <text class="noteb" x="60" y="392">Fill order</text>
+  <text class="note" x="60" y="410">diagonal (all 0)  ⟶  corner (the answer), diagonals outward</text>
+
+  <!-- legend, right side -->
+  <rect class="base" x="452" y="86"  width="20" height="14" rx="3"/><text class="lg" x="480" y="98">diagonal = single matrix = 0</text>
+  <rect class="ans"  x="452" y="110" width="20" height="14" rx="3"/><text class="lg" x="480" y="122">corner = answer</text>
+  <rect class="tg"   x="452" y="134" width="20" height="14" rx="3"/><text class="lg" x="480" y="146">cell being filled</text>
+  <rect class="row"  x="452" y="158" width="20" height="14" rx="3"/><text class="lg" x="480" y="170">L: row-left pieces</text>
+  <rect class="col"  x="452" y="182" width="20" height="14" rx="3"/><text class="lg" x="480" y="194">L: column-below pieces</text>
+  <text class="note" x="452" y="224">split k zips them:</text>
+  <text class="note" x="452" y="242">1st-left with 1st-below,</text>
+  <text class="note" x="452" y="260">2nd-left with 2nd-below, …</text>
+</svg>

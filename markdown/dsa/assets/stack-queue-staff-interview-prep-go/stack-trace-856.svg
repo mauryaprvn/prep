@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="256" viewBox="0 0 850 256" role="img" aria-labelledby="t d">
+  <title id="t">The score stack evolving character by character on (()(()))</title>
+  <desc id="d">Scanning (()(())) left to right. Every open paren pushes a fresh 0 on top of the stack — the box currently being filled. Every close paren turns the top box into its score, one for an empty pair or double otherwise, and adds it into the box below. The stack goes 0,0 then 0,0,0 then 0,1 then 0,1,0 then 0,1,0,0 then 0,1,1 then 0,3 then finally 6.</desc>
+  <defs>
+    <style>
+      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
+      .title{font-size:15.5px;font-weight:700}
+      .lab{font-size:12px;fill:#526077}
+      .val{font-family:ui-monospace,Menlo,monospace;font-size:14px;font-weight:700;fill:#172033}
+      .hd{font-family:ui-monospace,Menlo,monospace;font-size:17px;font-weight:700}
+      .open{fill:#4f78b8}
+      .close{fill:#c98524}
+      .paused{fill:#f8fafc;stroke:#a7b0bf;stroke-width:1.2}
+      .active{fill:#fff7e6;stroke:#c98524;stroke-width:1.5}
+      .result{fill:#ecfdf5;stroke:#36856b;stroke-width:1.7}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#a7b0bf;stroke-width:1;stroke-dasharray:4 4}
+    </style>
+  </defs>
+  <rect width="850" height="256" fill="#ffffff"/>
+  <text class="t title" x="28" y="26">Scanning (()(())) — every ( pushes a fresh box; every ) doubles the top box and folds it down</text>
+
+  <!-- close-step annotations -->
+  <text class="t lab c" x="277" y="88">() → +1</text>
+  <text class="t lab c" x="573" y="88">() → +1</text>
+  <text class="t lab c" x="672" y="88">2×1 → +2</text>
+  <text class="t lab c" x="770" y="88">2×3 → +6</text>
+
+  <!-- col0 '(' -->
+  <text class="t hd open c" x="79" y="56">(</text><text class="t lab c" x="79" y="72">open</text>
+  <rect class="paused" x="51" y="176" width="56" height="24" rx="5"/><text class="t val c" x="79" y="188">0</text>
+  <rect class="active" x="51" y="149" width="56" height="24" rx="5"/><text class="t val c" x="79" y="161">0</text>
+
+  <!-- col1 '(' -->
+  <text class="t hd open c" x="178" y="56">(</text><text class="t lab c" x="178" y="72">open</text>
+  <rect class="paused" x="150" y="176" width="56" height="24" rx="5"/><text class="t val c" x="178" y="188">0</text>
+  <rect class="paused" x="150" y="149" width="56" height="24" rx="5"/><text class="t val c" x="178" y="161">0</text>
+  <rect class="active" x="150" y="122" width="56" height="24" rx="5"/><text class="t val c" x="178" y="134">0</text>
+
+  <!-- col2 ')' -->
+  <text class="t hd close c" x="277" y="56">)</text><text class="t lab c" x="277" y="72">close</text>
+  <rect class="paused" x="249" y="176" width="56" height="24" rx="5"/><text class="t val c" x="277" y="188">0</text>
+  <rect class="result" x="249" y="149" width="56" height="24" rx="5"/><text class="t val c" x="277" y="161">1</text>
+
+  <!-- col3 '(' -->
+  <text class="t hd open c" x="375" y="56">(</text><text class="t lab c" x="375" y="72">open</text>
+  <rect class="paused" x="347" y="176" width="56" height="24" rx="5"/><text class="t val c" x="375" y="188">0</text>
+  <rect class="paused" x="347" y="149" width="56" height="24" rx="5"/><text class="t val c" x="375" y="161">1</text>
+  <rect class="active" x="347" y="122" width="56" height="24" rx="5"/><text class="t val c" x="375" y="134">0</text>
+
+  <!-- col4 '(' -->
+  <text class="t hd open c" x="474" y="56">(</text><text class="t lab c" x="474" y="72">open</text>
+  <rect class="paused" x="446" y="176" width="56" height="24" rx="5"/><text class="t val c" x="474" y="188">0</text>
+  <rect class="paused" x="446" y="149" width="56" height="24" rx="5"/><text class="t val c" x="474" y="161">1</text>
+  <rect class="paused" x="446" y="122" width="56" height="24" rx="5"/><text class="t val c" x="474" y="134">0</text>
+  <rect class="active" x="446" y="95" width="56" height="24" rx="5"/><text class="t val c" x="474" y="107">0</text>
+
+  <!-- col5 ')' -->
+  <text class="t hd close c" x="573" y="56">)</text><text class="t lab c" x="573" y="72">close</text>
+  <rect class="paused" x="545" y="176" width="56" height="24" rx="5"/><text class="t val c" x="573" y="188">0</text>
+  <rect class="paused" x="545" y="149" width="56" height="24" rx="5"/><text class="t val c" x="573" y="161">1</text>
+  <rect class="result" x="545" y="122" width="56" height="24" rx="5"/><text class="t val c" x="573" y="134">1</text>
+
+  <!-- col6 ')' -->
+  <text class="t hd close c" x="672" y="56">)</text><text class="t lab c" x="672" y="72">close</text>
+  <rect class="paused" x="644" y="176" width="56" height="24" rx="5"/><text class="t val c" x="672" y="188">0</text>
+  <rect class="result" x="644" y="149" width="56" height="24" rx="5"/><text class="t val c" x="672" y="161">3</text>
+
+  <!-- col7 ')' -->
+  <text class="t hd close c" x="770" y="56">)</text><text class="t lab c" x="770" y="72">close</text>
+  <rect class="result" x="742" y="176" width="56" height="24" rx="5"/><text class="t val c" x="770" y="188">6</text>
+
+  <!-- root floor -->
+  <line class="dash" x1="40" y1="201" x2="810" y2="201"/>
+  <text class="t lab" x="40" y="216">bottom row = root, outside all parentheses (the sentinel 0)</text>
+
+  <!-- legend -->
+  <rect class="active" x="430" y="226" width="14" height="14" rx="3"/><text class="t lab" x="450" y="237">filling now</text>
+  <rect class="result" x="540" y="226" width="14" height="14" rx="3"/><text class="t lab" x="560" y="237">just folded into parent</text>
+  <rect class="paused" x="710" y="226" width="14" height="14" rx="3"/><text class="t lab" x="730" y="237">waiting</text>
+</svg>

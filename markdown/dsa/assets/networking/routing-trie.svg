@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420" role="img" aria-labelledby="t d">
+  <title id="t">A routing table is a binary trie; the answer is the deepest prefix on the walk</title>
+  <desc id="d">Each stored prefix is a path from the root, where going left reads a 0 bit and going right reads a 1 bit. A green node marks a prefix that has a next hop. Looking up the address 1011 walks root, 1, 10, 101, 1011, and the answer is the deepest green node passed, which is 101 mapped to next hop B. That is longest-prefix match.</desc>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .edge{stroke:#cbd5e1;stroke-width:2}
+    .walk{stroke:#f97316;stroke-width:3.5;fill:none}
+    .node{fill:#f1f5f9;stroke:#94a3b8;stroke-width:2}
+    .term{fill:#dcfce7;stroke:#22c55e;stroke-width:2.5}
+    .onwalk{fill:#fff7ed;stroke:#f97316;stroke-width:2.5}
+    .best{fill:#dcfce7;stroke:#16a34a;stroke-width:4}
+    .v{font:600 14px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle;dominant-baseline:central}
+    .bit{font:600 13px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .hop{font:12px system-ui,sans-serif;fill:#166534;text-anchor:middle}
+    .note{font:13px system-ui,sans-serif;fill:#475569}
+  </style>
+  <text class="h" x="30" y="30">Look up 1011: walk the bits, keep the deepest prefix that has a next hop</text>
+
+  <!-- edges: root(450,80) -> 1(600,160) [right], root->0(300,160) -->
+  <line class="edge" x1="450" y1="80" x2="300" y2="160"/>
+  <path  class="walk" d="M450 80 L600 160"/>
+  <!-- 1(600,160) -> 10(510,250) [left=0], 1->11(700,250)[right] -->
+  <path  class="walk" d="M600 160 L510 250"/>
+  <line class="edge" x1="600" y1="160" x2="700" y2="250"/>
+  <!-- 10(510,250) -> 101(600,335)[right], 10->100(410,335)[left] -->
+  <path  class="walk" d="M510 250 L600 335"/>
+  <line class="edge" x1="510" y1="250" x2="410" y2="335"/>
+  <!-- 101(600,335) -> 1011(690,400)[right] shown as leaf query end -->
+  <path  class="walk" d="M600 335 L672 392"/>
+
+  <!-- bit labels on walk edges -->
+  <text class="bit" x="530" y="118">1</text>
+  <text class="bit" x="548" y="205">0</text>
+  <text class="bit" x="565" y="292">1</text>
+  <text class="bit" x="650" y="372">1</text>
+
+  <!-- nodes -->
+  <circle class="onwalk" cx="450" cy="80" r="24"/><text class="v" x="450" y="80">root</text>
+  <text class="hop" x="450" y="46">default -&gt; A</text>
+  <circle class="term onwalk" cx="450" cy="80" r="24" fill="none" stroke="#16a34a" stroke-width="2"/>
+
+  <circle class="node" cx="300" cy="160" r="22"/><text class="v" x="300" y="160">0</text>
+  <circle class="onwalk" cx="600" cy="160" r="22"/><text class="v" x="600" y="160">1</text>
+
+  <circle class="onwalk" cx="510" cy="250" r="22"/><text class="v" x="510" y="250">10</text>
+  <circle class="node" cx="700" cy="250" r="22"/><text class="v" x="700" y="250">11</text>
+  <text class="hop" x="700" y="222">/2 -&gt; C</text>
+  <circle cx="700" cy="250" r="22" fill="none" stroke="#22c55e" stroke-width="2.5"/>
+
+  <circle class="node" cx="410" cy="335" r="22"/><text class="v" x="410" y="335">100</text>
+  <circle class="best" cx="600" cy="335" r="24"/><text class="v" x="600" y="335">101</text>
+  <text class="hop" x="600" y="303">/3 -&gt; B  &#9733;</text>
+
+  <circle class="node" cx="690" cy="400" r="18" stroke-dasharray="4 3"/><text class="v" x="690" y="400" style="font-size:12px">1011</text>
+
+  <!-- answer box -->
+  <rect x="40" y="250" width="250" height="120" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="note" x="58" y="278" style="font-weight:600;fill:#334155">walk 1 -&gt; 0 -&gt; 1 -&gt; 1</text>
+  <text class="note" x="58" y="302">green nodes seen: root(A), 101(B)</text>
+  <text class="note" x="58" y="326" style="fill:#166534;font-weight:600">deepest wins: 101 -&gt; B</text>
+  <text class="note" x="58" y="352">1011 has no node, so B is</text>
+  <text class="note" x="58" y="368">the most specific match.</text>
+</svg>

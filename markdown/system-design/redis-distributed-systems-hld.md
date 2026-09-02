@@ -43,6 +43,257 @@ Avoid Redis as the default choice when:
 - Traffic is dominated by one or a few hot keys.
 - The workload is an analytical scan rather than key lookup.
 
+## Progressive Walkthrough — From 1K Users to 200M
+
+The rest of this note is dense with individual mechanisms (hash slots, Lua, AOF, hot keys, active-active). Before pulling them apart, walk one product from a Friday-night launch to a global rollout. Same product, four scales. Each phase states what we want, the simplest correct Redis design at that scale, and the *single thing that breaks* and forces the next phase. Every downstream section — sharding, replication, persistence, hot keys, multi-region — first appears here as the answer to a concrete pain.
+
+> **Why Pixie Chat?** Same fictional company as the [distributed-rate-limiter](distributed-rate-limiter-hld.md), [object-storage](object-storage-hld.md), [ride-matching](ride-matching-hld.md), and [notification-system](buckets/notification-system-hld.md) walkthroughs — this time launching a group-chat product. Behind the scenes, **Pixie Chat** needs everything Redis is famous for: **caching** hot user/channel lookups, a **rate limiter** on the send API, a **session store** for auth tokens, **counters** for unread badges, and a **leaderboard** of trending channels. If you can defend Pixie Chat's Redis stack at 200M users, you can defend most Redis HLD prompts.
+
+| Phase | Scale | Users | Peak RPS | New Problem | New Move |
+| --- | --- | ---: | ---: | --- | --- |
+| **1 — MVP** | Garage | 1K | ~50 | "reads hit Postgres every time; profile page is slow" | one Redis, cache-aside, TTL |
+| **2 — First Wave** | Startup | 100K | ~5K | node restart evicts the cache; primary reboot kills the app | primary+replica, Sentinel, persistence choice, dedicated session cluster |
+| **3 — Viral** | Product-market fit | 10M | ~100K | one Redis primary saturates; hot key on `#general` melts one shard | Redis Cluster (16,384 slots), Lua rate limiter, hash tags, hot-key mitigations |
+| **4 — Global** | Scale-up | 200M | ~5M | one region can't serve Europe at 20 ms; a global counter can't shard | multi-region topology, sharded counters, quota leases, blast-radius isolation, active-active or DB-as-source |
+
+### Phase 1 — Garage MVP (1K users, ~50 RPS)
+
+**What we want.** A user opens a channel; we look up their profile and the channel metadata (name, description, last-active) and render. That is 2–4 Postgres round trips per page load. P50 needs to be under 100 ms; if Redis dies overnight we shrug and rely on Postgres.
+
+**Simplest correct design.** A single Redis node on the same VM as the app (or a $10/mo managed instance). Cache-aside pattern: read Redis, on miss read Postgres, populate Redis with a 5-minute TTL. That is the entire Redis surface.
+
+```mermaid
+flowchart LR
+    Client["Pixie Chat client"] --> App["App server (Go)"]
+    App -->|"1. GET profile:42"| R[("Redis (single node)")]
+    R -.->|"miss"| App
+    App -->|"2. SELECT ... FROM users"| PG[("Postgres")]
+    PG --> App
+    App -->|"3. SETEX profile:42 300 {json}"| R
+    App --> Client
+```
+
+**Why this is fine for now.** 1K users × 10 keys × 200 bytes ≈ 2 MB — fits in Redis's default memory. ~50 RPS fits one CPU core. Read-after-write on a single Redis node is trivially strong (single-threaded event loop, one shard).
+
+**What breaks.**
+
+1. **Restart empties the cache.** A deploy or kernel patch reboots the Redis process; every profile page hits Postgres for the next hour. At 50 RPS this is a hiccup — at 5K RPS it will topple Postgres.
+2. **Node loss is data loss.** No replica means a disk crash takes both the cache and any *session tokens* we start putting there. As soon as any Redis key becomes user-facing state, "one node" is insufficient.
+3. **No isolation.** Sessions, cache, rate-limit counters — all one keyspace, one eviction policy, one blast radius.
+
+> **The lesson Phase 1 teaches.** "Redis in front of Postgres, cache-aside, TTL" is the *kernel* of every Redis deployment. What's missing is **survivability** (a replica so a reboot doesn't lose everything) and **workload isolation** (sessions ≠ cache ≠ rate-limit counters). Phase 2 fixes both.
+>
+> **→ Later sections that formalize this phase:** [`## Cache Patterns`](#cache-patterns) proves cache-aside is the correct default; [`## Low Latency Design`](#low-latency-design) sets the P99 budget.
+
+### Phase 2 — First Wave (100K users, ~5K RPS)
+
+**What we want.** Survive one node loss with no user-visible impact. Add a **login session store** (5-minute idle expiry) and a **rate limiter** (100 messages/min per user). Stay under 100 ms P99. If a background job resets Redis, the app should not fall over.
+
+**New moves — three, each pointed at one Phase 1 pain.**
+
+| Symptom | Move | Section that proves it |
+| --- | --- | --- |
+| Reboot empties cache; Postgres stampede | **Primary + replica** (async replication); replica warms from RDB snapshot on start | [`## Replication`](#replication), [`## Persistence Story`](#persistence-story) |
+| Primary crash halts the app | **Sentinel** (3 sentinels, quorum=2) monitors, elects, and updates client's known primary | [`### Sentinel Failover`](#sentinel-failover) |
+| Sessions & cache share an eviction policy | **Two clusters**: `cache-cluster` (allkeys-lru, no persistence) and `state-cluster` (noeviction, AOF everysec) for sessions + rate-limit counters | [`## Memory Management`](#memory-management) |
+
+```mermaid
+flowchart TB
+    App["App tier (x4)"] -->|"cache reads/writes"| CachePrim[("cache-cluster primary")]
+    App -->|"session + rate-limit"| StatePrim[("state-cluster primary")]
+    CachePrim -->|"async"| CacheRep[("cache replica")]
+    StatePrim -->|"async"| StateRep[("state replica")]
+    StatePrim -.->|"AOF everysec"| Disk[("Disk (AOF + RDB)")]
+    subgraph Sentinels["Sentinel quorum (3)"]
+      S1["s1"]
+      S2["s2"]
+      S3["s3"]
+    end
+    Sentinels -.->|"monitor + promote"| CachePrim
+    Sentinels -.->|"monitor + promote"| StatePrim
+```
+
+**The two clusters, and why.** This is the single most important design move at this phase.
+
+| Cluster | Data | Eviction | Persistence | If lost | Why separated |
+| --- | --- | --- | --- | --- | --- |
+| `cache-cluster` | profiles, channel metadata, hot lookups | **allkeys-lru** | none | cold miss → Postgres | evictions are *expected*; a stampede is a caching problem |
+| `state-cluster` | sessions, rate-limit tokens, unread counts | **noeviction** | **AOF everysec + RDB** | users logged out; limits reset | evictions here would silently log users out or bypass the limiter |
+
+Junior designs put everything in one Redis. Staff designs **separate what may vanish from what must not** before scale forces the split.
+
+**The atomic rate limiter — the pattern that survives to Phase 4.** Do not do `GET → compute → SET`; two concurrent requests race and both pass. Use Lua for a single atomic script:
+
+```lua
+-- KEYS[1] = "rl:user:42:msg", ARGV[1] = now_ms, ARGV[2] = window_ms, ARGV[3] = limit
+local count = redis.call("INCR", KEYS[1])
+if count == 1 then redis.call("PEXPIRE", KEYS[1], ARGV[2]) end
+if count > tonumber(ARGV[3]) then return {0, count} end
+return {1, count}
+```
+
+One command, atomic on the shard's event loop. This *is* the "server-side atomic mutation with TTL" that makes Redis the standard rate-limit substrate.
+
+**Why this works for 100K users.** ~5K RPS × ~1 KB values ≈ 5 MB/s of network — one gigabit link handles it 20×. Two clusters × two nodes each × ~4 GB RAM = ~$300/mo. Sentinel failover is 5–30 s of degraded writes, acceptable for a chat product.
+
+**What breaks.**
+
+1. **One primary caps writes.** At 5K RPS we're fine; at 100K RPS the single-threaded event loop saturates.
+2. **Sequential/global keys emerge.** As channels grow, `channel:general:members` becomes a set of 500K users — a **big key**. And `counter:trending:global` becomes a **hot key** — every impression increments the same integer, all requests hit one shard.
+3. **The rate-limit key `rl:api:/v1/send` is one string on one shard.** As soon as `/v1/send` accepts 20K RPS, that shard burns.
+4. **Session cluster fills up.** noeviction + AOF works until 100M keys × 200 bytes = 20 GB, which won't fit one node's RAM.
+
+> **The lesson Phase 2 teaches.** Replication buys survivability cheaply. Sentinel automates failover for a *single* dataset. Splitting cache from state is free correctness. But the moment one key becomes hot or the dataset outgrows one primary, no amount of replication saves you — you need to *shard*. Phase 3 introduces Redis Cluster.
+>
+> **→ Later sections that formalize this phase:** [`## Persistence Story`](#persistence-story) (why AOF everysec, not always), [`### Sentinel Failover`](#sentinel-failover) (why quorum is odd), [`## Memory Management`](#memory-management) (why separate clusters).
+
+### Phase 3 — Viral (10M users, ~100K RPS)
+
+**What we want.** Sustain 100K RPS across the API, most of which touches Redis (rate limit + session + cache + counter). Contain hot keys before they contain us. Keep P99 under 20 ms. Support atomic multi-key ops for "delete user + all their sessions".
+
+**New moves — six of them, each pointed at one symptom of Phase 2.**
+
+| Symptom | Move | Section that proves it |
+| --- | --- | --- |
+| One primary at write ceiling | **Redis Cluster**: 16,384 hash slots across N primaries; each primary owns a slot range and has its own replica; failover votes are per-primary quorum | [`## Sharding And Hash Slots`](#sharding-and-hash-slots), [`### Redis Cluster Failover`](#redis-cluster-failover) |
+| Client doesn't know where to send `GET k` | **Cluster-aware client**: caches `slot → node` map; follows `MOVED`/`ASK` redirects; refreshes on resharding | [`## Client Routing`](#client-routing) |
+| Need `MULTI/EXEC` across a user's keys | **Hash tags**: `session:{user:42}:token`, `session:{user:42}:refresh` share a slot via `{user:42}` | [`### Hash Tags`](#hash-tags) |
+| `counter:trending:global` melts one shard | **Sharded counter**: `counter:trending:global:0..63` across many keys; sum in background | [`### Mitigate Write Hot Keys`](#mitigate-write-hot-keys) |
+| `homepage:config` read by every user | **Local in-process cache + N read-replicas of the value key** (`homepage:config:0..7`) | [`### Mitigate Read Hot Keys`](#mitigate-read-hot-keys) |
+| `channel:general:members` big-key latency | **Split by page**: `channel:general:members:page:0..N`; use `SSCAN`, never `SMEMBERS` on the hot path | [`## Big Keys`](#big-keys) |
+
+```mermaid
+flowchart TB
+    Client["Pixie Chat client"] --> LB["Cluster-aware smart client"]
+    LB -->|"slot map (cached)"| SlotMap["16,384 slots -> primaries"]
+    LB -->|"CRC16(k) % 16384 = slot 1282 -> A"| PA[("Primary A -- slots 0..5460")]
+    LB -->|"slot 9911 -> B"| PB[("Primary B -- slots 5461..10922")]
+    LB -->|"slot 14200 -> C"| PC[("Primary C -- slots 10923..16383")]
+    PA -->|"async"| RA[("Replica A1 (other AZ)")]
+    PB -->|"async"| RB[("Replica B1 (other AZ)")]
+    PC -->|"async"| RC[("Replica C1 (other AZ)")]
+    PA -.->|"MOVED reply on wrong shard"| LB
+    subgraph HotFixes["Hot-key mitigations"]
+      direction LR
+      SC["sharded counter: counter:trending:global:0..63"]
+      RR["read-replica keys: homepage:config:0..7"]
+      LC["local L1 cache (2 s TTL)"]
+    end
+```
+
+**The atomic multi-key trick.** Rate-limit tokens for a single user must be atomic across sub-limits (`per-minute`, `per-day`, `burst-bucket`). Naming them:
+
+```text
+rl:{user:42}:min
+rl:{user:42}:day
+rl:{user:42}:burst
+```
+
+All three keys hash to the same slot because Redis Cluster hashes **only what's inside `{ }`**. One Lua script atomically reads, refills, and decrements all three. **Rule: the `{ }` becomes hot if you overuse it.** Never `{global}`; never `{shard}`. Group only *what must be atomic together*.
+
+**The hot-key playbook, worked example.** Say `counter:trending:global` receives 200K INCRs/sec — twice one shard's ceiling. Two dimensions of fix:
+
+- **Read hot** (feed reads it 1M/sec): local cache with 1–2 s TTL + `counter:trending:global:replica:0..7` (write to all 8; readers hit a random one) → each replica takes ~125K reads/sec.
+- **Write hot** (200K INCRs/sec): shard the counter into `counter:trending:global:shard:0..63`. Each `INCR` picks a random shard; a background job SUMs the 64 shards every 10 s and stores the total under `counter:trending:global:total` (approximate, but bounded stale). The counter is no longer *exact at request time* — a product tradeoff that must be explicit.
+
+**Why this holds at 10M users.** 6 primaries × 16 GB = 96 GB RAM; slot map ~16 KB per client; failover budgeted at <30 s. `MOVED` redirects during resharding cost one extra RTT per stale slot — clients refresh their map and it heals. Rate-limit shard split absorbs the `/v1/send` traffic.
+
+**What breaks.**
+
+1. **Europe reads over a transatlantic link.** London → us-east-1 is 80 ms RTT. Even a 1 ms Redis GET becomes 82 ms wall clock. Regional Redis is now mandatory.
+2. **A single deploy of a bad Lua script can freeze every shard for seconds.** Blast radius = the whole cluster. A per-workload split (limits vs sessions vs cache) is no longer optional.
+3. **The sharded counter's approximate total is fine for "trending"** but not for **quota** (e.g., "1M free API calls per month"). Approximation can't defend a contractual limit; we need **quota leasing** — an authoritative shard hands out 1000-request leases to app servers, who deplete locally and refill.
+4. **AOF fork under load** on the busiest shard causes 200 ms latency spikes every rewrite. Persistence tuning is now a P99 concern.
+
+> **The lesson Phase 3 teaches.** Redis Cluster shards the *keyspace*, not any individual key — so the two enemies that survive sharding are the **hot key** and the **big key**, and the fixes for both are data-model changes, not infra. And every shared cluster has an implicit *blast radius*: one bad script, one bad key design, one bad deploy affects every workload sharing that cluster. Phase 4 attacks both.
+>
+> **→ Later sections that formalize this phase:** [`## Sharding And Hash Slots`](#sharding-and-hash-slots), [`## Hot Keys`](#hot-keys), [`## Big Keys`](#big-keys), [`## Rate Limiter Pattern`](#rate-limiter-pattern), [`## Consistency Model`](#consistency-model).
+
+### Phase 4 — Global Scale (200M users, ~5M RPS, multi-region)
+
+**What we want.** Sub-20 ms P99 in every continent. Survive a full region loss. A single bad script or bad tenant cannot take down the fleet. Exact global quotas (contractual limits) must be defended — approximate is no longer acceptable. And every mechanism must degrade gracefully when a piece fails.
+
+**New moves — each engineered against a Phase 3 break.**
+
+| Break | Engineered Response | Section |
+| --- | --- | --- |
+| Transatlantic latency | **Regional Redis Clusters** with **home-region routing** by user/tenant; cross-region async replication for warm standby | [`## Multi-Region Redis`](#multi-region-redis) |
+| Cluster blast radius = whole product | **Workload-isolated clusters**: `rate-limit-cluster`, `session-cluster`, `cache-cluster`, `queue-cluster`, `feature-flag-cluster` — each with independent capacity, SLO, and eviction policy | [`## Memory Management`](#memory-management), [`### Cache Vs System Of Record`](#cache-vs-system-of-record) |
+| Contractual global quota, approximate not OK | **Quota leasing**: one authoritative shard owns the counter; gateways lease 1000-req chunks, deplete locally, refill; bounded overshoot ≤ lease size | [`### Mitigate Hot Global Rate Limits`](#mitigate-hot-global-rate-limits) |
+| Region loss = data loss on non-cache | **DB-as-source-of-truth pattern**: durable DB (Spanner/CockroachDB) holds the truth; regional Redis clusters are per-region derived caches, refilled from CDC | [`## Multi-Region Redis`](#multi-region-redis) |
+| AOF fork spikes P99 | **Persistence isolation**: put persistence on replicas only; primaries stay latency-clean; RDB from replica → S3 for backup | [`## Persistence Story`](#persistence-story) |
+| One bad Lua script kills the shard | **Script budgets + slowlog alerts + kill switches** per workload; scripts version-pinned; feature-flagged rollout | [`## Observability`](#observability) |
+| Deploy connection storm | **Proxy tier** (Envoy/Twemproxy) in front to bound client connections; jittered client reconnects | [`## Client Routing`](#client-routing) |
+
+```mermaid
+flowchart TB
+    subgraph US["us-east-1 (primary for US users)"]
+      direction TB
+      GWU["Gateway (owns lease)"]
+      RLU[("rate-limit-cluster")]
+      SU[("session-cluster")]
+      CU[("cache-cluster")]
+      QU[("queue-cluster")]
+      GWU --> RLU
+      GWU --> SU
+      GWU --> CU
+      GWU --> QU
+    end
+    subgraph EU["eu-west-1 (primary for EU users)"]
+      direction TB
+      GWE["Gateway"]
+      RLE[("rate-limit-cluster")]
+      SE[("session-cluster")]
+      CE[("cache-cluster")]
+      QE[("queue-cluster")]
+      GWE --> RLE
+      GWE --> SE
+      GWE --> CE
+      GWE --> QE
+    end
+    subgraph AUTH["Global Authority (Spanner/CockroachDB)"]
+      DB[("Durable DB (source of truth)")]
+      QA[("quota authority (1 shard)")]
+    end
+    RLU -.->|"lease 1000 tokens"| QA
+    RLE -.->|"lease 1000 tokens"| QA
+    CU -.->|"CDC refill"| DB
+    CE -.->|"CDC refill"| DB
+    SU -.->|"async replicate"| SE
+    SE -.->|"async replicate"| SU
+    Client_US["US user"] --> GWU
+    Client_EU["EU user"] --> GWE
+    Client_US -.->|"failover"| GWE
+```
+
+**Where the guarantees come from, written out.**
+
+- **Latency**: users are pinned to their home region by consistent-hashing on `user_id`; ~5 ms Redis GET locally instead of 80 ms across an ocean.
+- **Survivability**: DB owns the truth. Session-cluster async replicates cross-region so a region loss = users re-authenticate at worst, not lost sessions.
+- **Exactness for contractual limits**: quota authority is one Redis shard globally; gateways lease `min(1000, remaining/N_gateways)` tokens at a time; overshoot bounded by *sum of active leases* — a defensible number in a compliance conversation.
+- **Blast-radius bound**: a bad Lua deploy to `rate-limit-cluster` never touches `session-cluster`. A memory blowup in `cache-cluster` doesn't evict user sessions. Independent SLOs, independent runbooks, independent oncall rotation.
+
+**The two nuances staff candidates name.**
+
+1. **Active-active Redis exists but conflict resolution is not free.** CRDT-based active-active Redis products auto-merge writes, but only for data types where merge semantics fit (counters yes, arbitrary JSON no). Prefer *async replicate + home-region routing* until the product truly requires cross-region writes on the same key.
+2. **Regional Redis is a derived cache, not a global truth.** Any correctness-sensitive value (subscription tier, quota, ban list) reads through the DB or through the quota authority; Redis accelerates but never *is* the answer.
+
+> **The lesson Phase 4 teaches.** At global scale, Redis is a **latency substrate under a durable authority** — not a database. The four levers that turn Phase 3's cluster into an *actual* 200M-user platform are **workload isolation, home-region routing, quota leasing, and DB-as-source-of-truth**. Everything in [`## Multi-Region Redis`](#multi-region-redis) and [`## Design Recipes`](#design-recipes) is one of those four.
+
+### Carrying it forward
+
+If you take only one picture from this walkthrough into the rest of the note, take this:
+
+```text
+Phase 1: one Redis + cache-aside                    → Phase 2: primary+replica + Sentinel + split cache/state
+Phase 2: single-primary ceiling + hot keys emerging → Phase 3: Redis Cluster + hash tags + hot/big-key playbook + Lua
+Phase 3: shared cluster blast radius + region latency → Phase 4: workload-isolated clusters + regional Redis + quota leases + DB as truth
+```
+
+Each arrow is one section in the rest of this note. The progression also gives you a clean interview answer to "walk me through your Redis design": **start at Phase 1, justify each move by what broke, and you arrive at Phase 4 without having memorized it.**
+
+---
+
 ## Staff-Level Requirements
 
 ### Functional
@@ -121,6 +372,8 @@ Staff nuance:
 - Managed Redis often hides control-plane complexity, but the application still owns key design, hot-key risk, durability choice, and fallback behavior.
 
 ## Sharding And Hash Slots
+
+> **From the walkthrough:** Phase 2 hits the single-primary write ceiling and the emerging hot key. This section is the mechanism Phase 3 reaches for — 16,384 slots so the cluster can move *some* slots to a new node instead of rebalancing every key. See also [Consistent Hashing](../../markdown/system-design/data-structures-for-scale/consistent-hashing.md) for how this differs from the ring approach.
 
 Redis Cluster uses hash-slot sharding, not classic consistent hashing.
 
@@ -298,6 +551,8 @@ long Lua loop          dangerous
 ```
 
 ## Replication
+
+> **From the walkthrough:** Phase 1 lost the whole cache on reboot. Phase 2 added a replica so a primary reboot is a failover, not a stampede. This section is what "replica" really costs — asynchronous, so an ack'd write can vanish under failover.
 
 Redis replication is primary-to-replica. The primary accepts writes and streams changes to replicas.
 
@@ -600,6 +855,8 @@ Capacity planning checklist:
 
 ## Hot Keys
 
+> **From the walkthrough:** Phase 3's `counter:trending:global` melts one shard because 16,384-slot sharding shards the *keyspace*, not any individual key. The two-dimensional playbook below — split read fan-out, split write fan-out — is what Phase 3 uses to survive Pixie Chat going viral.
+
 A hot key is a key that receives disproportionate traffic.
 
 Examples:
@@ -732,6 +989,8 @@ Mitigations:
 
 ## Memory Management
 
+> **From the walkthrough:** Phase 2's single most important move was splitting cache from state so that "evictions are expected" (cache) and "evictions silently log users out" (sessions) never share a policy. Phase 4 fully generalizes this — one cluster per workload — because the blast radius of *any* memory misconfiguration is the whole cluster.
+
 Memory is Redis's product surface. Treat it as a first-class requirement.
 
 Controls:
@@ -814,6 +1073,8 @@ Use carefully:
 For interviews, default to cache-aside unless the use case demands stronger cache freshness.
 
 ## Rate Limiter Pattern
+
+> **From the walkthrough:** Phase 2 introduced the atomic Lua rate-limit script; Phase 3 wrapped it in hash-tagged multi-key atomicity per user; Phase 4 wrapped *that* in quota leasing so a contractual global limit stays exact without one authoritative shard being the ceiling. This section is the Phase 2 kernel; see [distributed-rate-limiter-hld.md](distributed-rate-limiter-hld.md) for the full HLD.
 
 Redis is common for rate limiting because it supports atomic counters and TTLs.
 
@@ -905,6 +1166,8 @@ Staff answer:
 > Redis can be a queue, but do not accidentally design Kafka out of Redis lists.
 
 ## Multi-Region Redis
+
+> **From the walkthrough:** Phase 4 pins users to their home region because 80 ms transatlantic RTT dominates a 1 ms Redis GET. This section names the four patterns and which one to reach for by default (spoiler: **DB-as-source-of-truth + regional Redis caches**).
 
 Most Redis OSS designs are regional:
 

@@ -39,6 +39,7 @@ Why `min` and not `max`? Because the new square has to fit inside *all three* di
 ## Problem 1: Maximal Square
 
 > **Problem.** Given an `m × n` binary matrix, find the largest square containing only `1`s and return its **area**. ([LeetCode 221](https://leetcode.com/problems/maximal-square/).)
+> **Example.** `matrix = [["1","0","1","0","0"],["1","0","1","1","1"],["1","1","1","1","1"],["1","0","0","1","0"]]` → `4` — a `2×2` square of `1`s.
 
 The state and recurrence are the invariant above. The answer is not a single `dp` cell — the best square can end anywhere — so we track the **maximum side seen** and square it at the end.
 
@@ -181,6 +182,7 @@ func maximalSquare1Row(matrix [][]byte) int {
 ## Problem 2: Count Square Submatrices with All Ones
 
 > **Problem.** Given an `m × n` binary matrix, count **how many** square submatrices have all `1`s — of every size. ([LeetCode 1277](https://leetcode.com/problems/count-square-submatrices-with-all-ones/).)
+> **Example.** `matrix = [[0,1,1,1],[1,1,1,1],[0,1,1,1]]` → `15` — ten `1×1`, four `2×2`, one `3×3`.
 
 This is the **contribution-counting** twin of Maximal Square: same `dp` table, different readout. The single observation that makes it free:
 

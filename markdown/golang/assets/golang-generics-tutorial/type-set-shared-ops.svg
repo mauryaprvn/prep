@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="312" viewBox="0 0 720 312" role="img" aria-labelledby="t d">
+  <title id="t">The body may use only what every member can do</title>
+  <desc id="d">Constraint int | float64 | string. Each member card lists its operators. int has + - * / % less-than and equals. float64 has + - * / less-than and equals. string has + less-than and equals. The operations shared by all three — plus, less-than, equals — are the only ones the generic body may use. Minus, times, divide, and modulo fail because string cannot do them.</desc>
+  <defs>
+    <style>
+      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
+      .title{font-size:15px;font-weight:700}
+      .sub{font-size:12px;fill:#526077}
+      .lab{font-size:12px;fill:#526077}
+      .code{font-family:ui-monospace,Menlo,monospace;font-size:13px;fill:#172033}
+      .name{font-family:ui-monospace,Menlo,monospace;font-size:15px;font-weight:700;fill:#172033}
+      .arrow{fill:#64748b;font-size:18px}
+      .box{fill:#eff6ff;stroke:#4f78b8;stroke-width:1.5}
+      .okbar{fill:#ecfdf5;stroke:#15803d;stroke-width:1.5}
+      .bad{fill:#b91c1c}
+      .mid{text-anchor:middle;dominant-baseline:middle}
+    </style>
+  </defs>
+  <rect width="720" height="312" fill="#ffffff"/>
+  <text class="t title" x="28" y="26">The body may use only what every member can do</text>
+  <text class="t sub" x="28" y="45">constraint  int | float64 | string  —  the compiler checks each operation against all three members</text>
+
+  <!-- member cards -->
+  <rect class="box" x="28" y="62" width="196" height="92" rx="10"/>
+  <text class="name" x="44" y="90">int</text>
+  <text class="code" x="44" y="122">+ - * / % &lt; ==</text>
+
+  <rect class="box" x="254" y="62" width="196" height="92" rx="10"/>
+  <text class="name" x="270" y="90">float64</text>
+  <text class="code" x="270" y="122">+ - * / &lt; ==</text>
+
+  <rect class="box" x="480" y="62" width="196" height="92" rx="10"/>
+  <text class="name" x="496" y="90">string</text>
+  <text class="code" x="496" y="122">+ &lt; ==</text>
+
+  <text class="t arrow mid" x="360" y="180">&#8595;</text>
+
+  <!-- shared operations -->
+  <rect class="okbar" x="200" y="196" width="320" height="42" rx="10"/>
+  <text class="name mid" x="360" y="218">shared:  +   &lt;   ==</text>
+
+  <text class="t lab" x="28" y="264">these pass the vote — every member has them, so the body may use them</text>
+  <text class="code bad" x="28" y="288">- * / %</text>
+  <text class="t lab" x="102" y="288">fail — string can't do them; one missing member removes the operation for everyone</text>
+</svg>
