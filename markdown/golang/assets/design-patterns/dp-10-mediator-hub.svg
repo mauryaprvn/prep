@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="260" viewBox="0 0 640 260" role="img" aria-labelledby="t d">
+  <title id="t">Mediator: peer mesh collapses into a hub</title>
+  <desc id="d">Left: four peers wired to each other with six edges. Right: the same four peers each wired only to a centre Room hub, four edges.</desc>
+  <defs>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.a{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .mesh{stroke:#9fb1c3;stroke-width:1.4;fill:none}
+      .spoke{stroke:#d29a3d;stroke-width:1.8;fill:none}
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="260"/>
+  <rect class="card" x="8" y="8" width="624" height="244" rx="12"/>
+  <text class="t title" x="26" y="38">Mediator: peer mesh collapses into a hub</text>
+
+  <path class="mesh" d="M100 100 L 220 100"/>
+  <path class="mesh" d="M100 100 L 100 200"/>
+  <path class="mesh" d="M100 100 L 220 200"/>
+  <path class="mesh" d="M220 100 L 100 200"/>
+  <path class="mesh" d="M220 100 L 220 200"/>
+  <path class="mesh" d="M100 200 L 220 200"/>
+  <circle class="b" cx="100" cy="100" r="18"/><text class="t val c" x="100" y="100">A</text>
+  <circle class="b" cx="220" cy="100" r="18"/><text class="t val c" x="220" y="100">B</text>
+  <circle class="b" cx="100" cy="200" r="18"/><text class="t val c" x="100" y="200">C</text>
+  <circle class="b" cx="220" cy="200" r="18"/><text class="t val c" x="220" y="200">D</text>
+  <text class="t lab c" x="160" y="234">6 edges; each peer knows 3 others</text>
+
+  <path class="spoke" d="M420 100 L 470 150"/>
+  <path class="spoke" d="M540 100 L 490 150"/>
+  <path class="spoke" d="M420 200 L 470 150"/>
+  <path class="spoke" d="M540 200 L 490 150"/>
+  <circle class="a" cx="480" cy="150" r="26"/><text class="t val c" x="480" y="150">Room</text>
+  <circle class="b" cx="420" cy="100" r="18"/><text class="t val c" x="420" y="100">A</text>
+  <circle class="b" cx="540" cy="100" r="18"/><text class="t val c" x="540" y="100">B</text>
+  <circle class="b" cx="420" cy="200" r="18"/><text class="t val c" x="420" y="200">C</text>
+  <circle class="b" cx="540" cy="200" r="18"/><text class="t val c" x="540" y="200">D</text>
+  <text class="t lab c" x="480" y="234">4 edges; peers know only the hub</text>
+
+  <text class="t lab c" x="316" y="142">a fifth peer:</text>
+  <text class="t lab c" x="316" y="160">+4 edges vs +1</text>
+</svg>

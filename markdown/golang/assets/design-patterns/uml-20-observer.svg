@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="270" viewBox="0 0 620 270" role="img" aria-labelledby="t d">
+  <title id="t">Observer UML class diagram</title>
+  <desc id="d">Observer is an interface with update. Subject aggregates many Observers and notifies them; ConcreteObserver realizes Observer.</desc>
+  <defs>
+    <marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M1 1 L13 7 L1 13 Z" fill="#fff" stroke="#5b6675" stroke-width="1.2"/></marker>
+    <marker id="diamond" viewBox="0 0 20 12" refX="1" refY="6" markerWidth="18" markerHeight="12" orient="auto-start-reverse"><path d="M1 6 L9 1 L17 6 L9 11 Z" fill="#fff" stroke="#5b6675" stroke-width="1.2"/></marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .ifbox{fill:#eef3fb;stroke:#3f6aa8;stroke-width:1.8}
+      .clsbox{fill:#fff;stroke:#98a2b3;stroke-width:1.5}
+      .div{stroke:#c7d2e0;stroke-width:1}.divc{stroke:#d9dee5;stroke-width:1}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#1a2432}
+      .title{font-size:15.5px;font-weight:700}
+      .stereo{font-size:11.5px;fill:#3f6aa8;font-style:italic}
+      .iname{font-size:15px;font-weight:700}.name{font-size:14px;font-weight:600;fill:#334155}
+      .mem{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#334155}
+      .role{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;fill:#64748b}
+      .foot{font-size:11.5px;fill:#8a94a3}.c{text-anchor:middle}
+      .realh{stroke:#5b6675;stroke-width:1.5;stroke-dasharray:6 4;fill:none;marker-end:url(#tri)}
+      .agg{stroke:#5b6675;stroke-width:1.5;fill:none;marker-start:url(#diamond)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="620" height="270"/>
+  <rect class="card" x="8" y="8" width="604" height="254" rx="10"/>
+  <text class="t title" x="24" y="34">Observer</text>
+
+  <rect class="clsbox" x="48" y="66" width="200" height="90" rx="3"/>
+  <text class="t name c" x="148" y="88">Subject</text>
+  <line class="divc" x1="48" y1="98" x2="248" y2="98"/>
+  <text class="t mem" x="60" y="118">- observers: Observer[]</text>
+  <line class="divc" x1="48" y1="128" x2="248" y2="128"/>
+  <text class="t mem" x="60" y="147">+ attach(o) · notify()</text>
+
+  <rect class="ifbox" x="372" y="46" width="200" height="70" rx="3"/>
+  <text class="t stereo c" x="472" y="66">«interface»</text>
+  <text class="t iname c" x="472" y="86">Observer</text>
+  <line class="div" x1="372" y1="95" x2="572" y2="95"/>
+  <text class="t mem c" x="472" y="111">+ update(e)</text>
+
+  <rect class="clsbox" x="382" y="200" width="180" height="48" rx="3"/>
+  <text class="t name c" x="472" y="229">ConcreteObserver</text>
+
+  <path class="agg" d="M248 88 L372 88"/>
+  <text class="t role c" x="310" y="82">observers  *</text>
+
+  <path class="realh" d="M472 200 L472 116"/>
+
+  <text class="t foot c" x="310" y="266">Subject broadcasts to Observers (Composite reduces).  Go: Broker with channel subscribers</text>
+</svg>

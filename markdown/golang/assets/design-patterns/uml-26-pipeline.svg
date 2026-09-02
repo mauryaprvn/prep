@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="210" viewBox="0 0 760 210" role="img" aria-labelledby="t d">
+  <title id="t">A request pipeline layering many patterns</title>
+  <desc id="d">A request flows through a factory-built stack: Logging as a decorator, Auth as chain of responsibility, Cache as a proxy, Retry as a strategy, then the handler, which fans out to observers.</desc>
+  <defs>
+    <marker id="open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#64748b" stroke-width="1.5"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .box{fill:#fff;stroke:#64748b;stroke-width:1.6}.real{fill:#fff;stroke:#15803d;stroke-width:1.6}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}
+      .name{font-size:12.5px;font-weight:700;fill:#172033}.pat{font-size:10.5px;fill:#4f78b8}.lab{font-size:12px;fill:#526077}.c{text-anchor:middle}
+      .edge{stroke:#64748b;stroke-width:1.6;fill:none;marker-end:url(#open)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="760" height="210"/>
+  <rect class="card" x="8" y="8" width="744" height="194" rx="10"/>
+  <text class="t title" x="24" y="34">One request pipeline, six patterns</text>
+
+  <text class="t lab" x="20" y="98">Req</text>
+
+  <rect class="box" x="48"  y="78" width="92" height="42" rx="3"/><text class="t name c" x="94"  y="98">Logging</text><text class="t pat c" x="94"  y="112">Decorator</text>
+  <rect class="box" x="156" y="78" width="92" height="42" rx="3"/><text class="t name c" x="202" y="98">Auth</text><text class="t pat c" x="202" y="112">CoR</text>
+  <rect class="box" x="264" y="78" width="92" height="42" rx="3"/><text class="t name c" x="310" y="98">Cache</text><text class="t pat c" x="310" y="112">Proxy</text>
+  <rect class="box" x="372" y="78" width="92" height="42" rx="3"/><text class="t name c" x="418" y="98">Retry</text><text class="t pat c" x="418" y="112">Strategy</text>
+  <rect class="real" x="480" y="78" width="92" height="42" rx="3"/><text class="t name c" x="526" y="98">Handler</text><text class="t pat c" x="526" y="112">core</text>
+  <rect class="box" x="612" y="78" width="112" height="42" rx="3"/><text class="t name c" x="668" y="98">Audit log</text><text class="t pat c" x="668" y="112">Observer</text>
+
+  <path class="edge" d="M42 96 L48 96"/>
+  <path class="edge" d="M140 99 L156 99"/>
+  <path class="edge" d="M248 99 L264 99"/>
+  <path class="edge" d="M356 99 L372 99"/>
+  <path class="edge" d="M464 99 L480 99"/>
+  <path class="edge" d="M572 99 L612 99"/>
+
+  <text class="t lab" x="24" y="176">The whole stack is built by a Factory (NewServerWithMiddleware). Naming the patterns helps reviewers —</text>
+  <text class="t lab" x="24" y="192">but the architecture is your module boundaries, not the patterns inside them.</text>
+</svg>

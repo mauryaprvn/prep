@@ -185,7 +185,7 @@ func minEatingSpeed(piles []int, h int) int {
 
 This is worth stress-testing with the *exact* bug from section 2, because it is not a coincidence that it reappears: swap this function's loop shell for the closed-interval convention (`lo, hi := 1, maxPile(piles)`, `for lo <= hi`) while keeping `hi = mid` unchanged, and it hangs for the identical reason — verified on `piles=[3,6,7,11], h=8` (correct answer `4`): the buggy closed-interval version converges to `lo=hi=mid=4` and then repeats that exact state forever. The bug in section 2 was never really about array indices; it was about the loop condition and the shrink rule being one invariant. Moving from index space to value space carries the bug over unchanged, because nothing about the fix (or the failure) was specific to searching an array.
 
-That's also the signal for when a wrong turn earns a slot in `pitfall-patterns.md` rather than staying a one-off note in this file: it has now shown up in two problems with a genuinely different surface (searching a sorted array vs. searching a feasibility threshold) but the identical mechanism. See P16 there.
+That's also the signal for when a wrong turn earns a slot in `pitfall-patterns.md` rather than staying a one-off note in this file: it has now shown up in two problems with a genuinely different surface (searching a sorted array vs. searching a feasibility threshold) but the identical mechanism. See P34 there.
 
 ---
 

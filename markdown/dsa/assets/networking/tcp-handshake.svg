@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" role="img" aria-labelledby="t d">
+  <title id="t">The TCP three-way handshake is a small state machine on each side</title>
+  <desc id="d">The client moves CLOSED to SYN_SENT to ESTABLISHED as it sends SYN and receives SYN-ACK then sends ACK. The server moves LISTEN to SYN_RCVD to ESTABLISHED as it receives SYN, replies SYN-ACK, and receives the final ACK. Each message is an edge that advances a state, so simulating the handshake is walking a state machine where an unexpected message is an illegal transition.</desc>
+  <style>
+    .h{font:600 16px system-ui,sans-serif;fill:#0f172a}
+    .life{stroke:#cbd5e1;stroke-width:2;stroke-dasharray:4 4}
+    .who{font:600 15px system-ui,sans-serif;fill:#0f172a;text-anchor:middle}
+    .msg{stroke:#3b82f6;stroke-width:2.5;fill:none}
+    .msgtxt{font:600 13px ui-monospace,Menlo,monospace;fill:#1d4ed8;text-anchor:middle}
+    .state{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .stxt{font:600 12px ui-monospace,Menlo,monospace;fill:#166534;text-anchor:middle}
+    .note{font:12px system-ui,sans-serif;fill:#475569;text-anchor:middle}
+  </style>
+  <text class="h" x="30" y="30">SYN, SYN-ACK, ACK: three messages, each one a legal state transition</text>
+
+  <!-- lifelines -->
+  <text class="who" x="180" y="70">client</text>
+  <text class="who" x="720" y="70">server</text>
+  <line class="life" x1="180" y1="82" x2="180" y2="330"/>
+  <line class="life" x1="720" y1="82" x2="720" y2="330"/>
+
+  <!-- initial states -->
+  <rect class="state" x="120" y="90" width="120" height="30" rx="15"/><text class="stxt" x="180" y="110">CLOSED</text>
+  <rect class="state" x="660" y="90" width="120" height="30" rx="15"/><text class="stxt" x="720" y="110">LISTEN</text>
+
+  <!-- SYN -->
+  <path class="msg" d="M195 150 L705 175" marker-end="url(#b)"/>
+  <defs><marker id="b" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3b82f6"/></marker></defs>
+  <text class="msgtxt" x="450" y="152">SYN  (seq=x)</text>
+  <rect class="state" x="120" y="158" width="120" height="30" rx="15"/><text class="stxt" x="180" y="178">SYN_SENT</text>
+  <rect class="state" x="660" y="185" width="120" height="30" rx="15"/><text class="stxt" x="720" y="205">SYN_RCVD</text>
+
+  <!-- SYN-ACK -->
+  <path class="msg" d="M705 240 L195 240" marker-end="url(#b)"/>
+  <text class="msgtxt" x="450" y="230">SYN-ACK  (seq=y, ack=x+1)</text>
+  <rect class="state" x="120" y="252" width="120" height="30" rx="15"/><text class="stxt" x="180" y="272">ESTABLISHED</text>
+
+  <!-- ACK -->
+  <path class="msg" d="M195 305 L705 305" marker-end="url(#b)"/>
+  <text class="msgtxt" x="450" y="296">ACK  (ack=y+1)</text>
+  <rect class="state" x="660" y="313" width="120" height="30" rx="15"/><text class="stxt" x="720" y="333">ESTABLISHED</text>
+
+  <text class="note" x="450" y="352">An out-of-order or duplicate message = a transition the current state does not allow.</text>
+</svg>

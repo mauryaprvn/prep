@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="280" viewBox="0 0 640 280" role="img" aria-labelledby="t d">
+  <title id="t">Composite: one call fans out and folds back to one answer</title>
+  <desc id="d">Size() is called on a root folder holding two files and a subfolder with one file. Sizes 12, 8, and 30 fold back up to 50 at the root.</desc>
+  <defs>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <marker id="so" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#26323d"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.g{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.a{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}
+      .grn{fill:#3a8a64;font-weight:700;font-size:13px}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
+      .edge{stroke:#9fb1c3;stroke-width:1.5;fill:none}
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="280"/>
+  <rect class="card" x="8" y="8" width="624" height="264" rx="12"/>
+  <text class="t title" x="26" y="38">Composite: one call fans out and folds back to one answer</text>
+
+  <text class="t lab" x="60" y="66">root.Size()</text>
+  <path class="dash" d="M130 62 C 180 58, 230 62, 264 74"/>
+
+  <rect class="a" x="268" y="62" width="150" height="44" rx="8"/>
+  <text class="t val c" x="343" y="79">Folder</text>
+  <text class="t lab c" x="343" y="96">holds []Node</text>
+
+  <rect class="g" x="90"  y="150" width="110" height="40" rx="8"/><text class="t val c" x="145" y="170">File 12 KB</text>
+  <rect class="b" x="288" y="150" width="110" height="40" rx="8"/><text class="t val c" x="343" y="170">Folder</text>
+  <rect class="g" x="480" y="150" width="110" height="40" rx="8"/><text class="t val c" x="535" y="170">File 30 KB</text>
+  <rect class="g" x="288" y="206" width="110" height="40" rx="8"/><text class="t val c" x="343" y="226">File 8 KB</text>
+
+  <path class="edge" d="M300 106 L 160 148"/>
+  <path class="edge" d="M343 106 L 343 148"/>
+  <path class="edge" d="M386 106 L 520 148"/>
+  <path class="edge" d="M343 190 L 343 204"/>
+
+  <text class="t grn" x="212" y="124">12</text>
+  <text class="t grn" x="352" y="130">8</text>
+  <text class="t grn" x="452" y="124">30</text>
+  <text class="t grn" x="352" y="201">8</text>
+  <text class="t grn" x="432" y="79">= 50</text>
+
+  <text class="t lab" x="26" y="262">A Folder is a Node and holds []Node; leaf and tree answer the same call.</text>
+</svg>

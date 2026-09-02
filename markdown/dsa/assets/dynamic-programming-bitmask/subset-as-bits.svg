@@ -33,7 +33,7 @@
   <text class="map" x="420" y="132">{ 0, 2, 3 }</text>
 
   <text class="map"  x="60" y="196">popcount(13) = 3</text>
-  <text class="note" x="240" y="196">three items chosen &#8594; in assignment, worker #3 is up next</text>
+  <text class="note" x="240" y="196">three chosen &#8594; positions 0,1,2 are filled, position 3 is up next</text>
 
   <!-- remove a bit -->
   <text class="panel" x="60" y="244">remove item 2:   mask ^ (1&lt;&lt;2)</text>

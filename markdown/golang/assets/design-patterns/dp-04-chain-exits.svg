@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="250" viewBox="0 0 640 250" role="img" aria-labelledby="t d">
+  <title id="t">Chain of Responsibility: any link may end the request</title>
+  <desc id="d">A request flows through validator, authz, and cache links toward the backend. Each link has a downward exit: 400, 403, or a cached 200.</desc>
+  <defs>
+    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
+    <style>
+      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
+      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.g{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.a{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14.5px;font-weight:700}
+      .c{text-anchor:middle;dominant-baseline:middle}
+      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="250"/>
+  <rect class="card" x="8" y="8" width="624" height="234" rx="12"/>
+  <text class="t title" x="26" y="38">Chain of Responsibility: any link may end the request</text>
+
+  <rect class="b" x="60"  y="88" width="122" height="46" rx="8"/><text class="t val c" x="121" y="111">validator</text>
+  <rect class="b" x="222" y="88" width="122" height="46" rx="8"/><text class="t val c" x="283" y="111">authz</text>
+  <rect class="b" x="384" y="88" width="122" height="46" rx="8"/><text class="t val c" x="445" y="111">cache</text>
+  <rect class="g" x="546" y="88" width="64" height="46" rx="8"/><text class="t val c" x="578" y="111">app</text>
+
+  <text class="t lab" x="26" y="70">request</text>
+  <path class="dash" d="M28 76 C 32 88, 40 98, 56 104"/>
+  <path class="dash" d="M182 111 L 218 111"/>
+  <path class="dash" d="M344 111 L 380 111"/>
+  <path class="dash" d="M506 111 L 542 111"/>
+
+  <path class="dash" d="M121 134 L 121 168"/>
+  <path class="dash" d="M283 134 L 283 168"/>
+  <path class="dash" d="M445 134 L 445 168"/>
+
+  <rect class="a" x="72"  y="172" width="98" height="32" rx="16"/><text class="t val c" x="121" y="188">400</text>
+  <rect class="a" x="234" y="172" width="98" height="32" rx="16"/><text class="t val c" x="283" y="188">403</text>
+  <rect class="a" x="396" y="172" width="98" height="32" rx="16"/><text class="t val c" x="445" y="188">200 cached</text>
+
+  <text class="t lab" x="26" y="228">Each link may answer instead of forwarding; only survivors reach the end.</text>
+</svg>

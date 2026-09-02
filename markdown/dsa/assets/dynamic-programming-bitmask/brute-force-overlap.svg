@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500" viewBox="0 0 900 500" role="img" aria-labelledby="t d">
+  <title id="t">The brute-force tree: six runs, three distinct situations</title>
+  <desc id="d">Full brute-force tree for nums1 = [1,0,3], nums2 = [5,3,4]. Root branches on position 0's choice, then position 1's. The six second-level nodes carry only three distinct used-sets, shown by color: {5,3} twice, {5,4} twice, {3,4} twice. The leftover subtree below same-colored nodes is identical, so brute force solves each one twice. Storing the cheapest arrival per set runs each leftover once: dp of {5,3} is 7, dp of {5,4} is min(8,10)=8, dp of {3,4} is min(6,8)=6.</desc>
+  <style>
+    .h{font:600 16px system-ui,sans-serif;fill:#0f172a}
+    .box{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .amber{fill:#fef3c7;stroke:#f59e0b;stroke-width:2}
+    .green{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .blue{fill:#dbeafe;stroke:#3b82f6;stroke-width:2}
+    .tri{fill:#f1f5f9;stroke-width:1.8}
+    .nd{font:600 12.5px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .sub{font:12px ui-monospace,Menlo,monospace;fill:#475569;text-anchor:middle}
+    .edge{stroke:#94a3b8;stroke-width:1.8;fill:none}
+    .elbl{font:11px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .tot{font:600 13px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .totg{font:700 13px ui-monospace,Menlo,monospace;fill:#15803d;text-anchor:middle}
+    .mark{font:600 11px system-ui,sans-serif;fill:#b91c1c;text-anchor:middle}
+    .markg{font:600 11px system-ui,sans-serif;fill:#15803d;text-anchor:middle}
+    .same{stroke:#16a34a;stroke-width:2;stroke-dasharray:6 5;fill:none}
+    .samelbl{font:600 12.5px system-ui,sans-serif;fill:#15803d;text-anchor:middle}
+    .note{font:13px system-ui,sans-serif;fill:#475569}
+    .dp{font:600 13.5px ui-monospace,Menlo,monospace;fill:#0f172a}
+  </style>
+  <text class="h" x="24" y="28">All six brute-force runs &#183; nums1 = [1,0,3], nums2 = [5,3,4] &#183; same color = same used-set</text>
+
+  <!-- root -->
+  <rect class="box" x="390" y="48" width="120" height="34" rx="8"/>
+  <text class="nd" x="450" y="70">{} &#183; spent 0</text>
+
+  <!-- root -> L1 -->
+  <path class="edge" d="M450 82 L165 136"/><text class="elbl" x="272" y="102">pos 0 takes 5</text>
+  <path class="edge" d="M450 82 L445 136"/><text class="elbl" x="497" y="112">takes 3</text>
+  <path class="edge" d="M450 82 L725 136"/><text class="elbl" x="628" y="102">takes 4</text>
+
+  <!-- L1 -->
+  <rect class="box" x="100" y="138" width="130" height="44" rx="8"/>
+  <text class="nd" x="165" y="156">used {5}</text><text class="sub" x="165" y="174">spent 4</text>
+  <rect class="box" x="380" y="138" width="130" height="44" rx="8"/>
+  <text class="nd" x="445" y="156">used {3}</text><text class="sub" x="445" y="174">spent 2</text>
+  <rect class="box" x="660" y="138" width="130" height="44" rx="8"/>
+  <text class="nd" x="725" y="156">used {4}</text><text class="sub" x="725" y="174">spent 5</text>
+
+  <!-- L1 -> L2 -->
+  <path class="edge" d="M165 182 L95 244"/><text class="elbl" x="105" y="212">pos 1 takes 3</text>
+  <path class="edge" d="M165 182 L235 244"/><text class="elbl" x="237" y="228">takes 4</text>
+  <path class="edge" d="M445 182 L375 244"/><text class="elbl" x="385" y="212">takes 5</text>
+  <path class="edge" d="M445 182 L515 244"/><text class="elbl" x="517" y="228">takes 4</text>
+  <path class="edge" d="M725 182 L655 244"/><text class="elbl" x="665" y="212">takes 5</text>
+  <path class="edge" d="M725 182 L795 244"/><text class="elbl" x="797" y="228">takes 3</text>
+
+  <!-- L2: six nodes, three colors -->
+  <rect class="amber" x="35"  y="246" width="120" height="46" rx="8"/>
+  <text class="nd" x="95"  y="265">used {5,3}</text><text class="sub" x="95"  y="283">spent 7</text>
+  <rect class="green" x="175" y="246" width="120" height="46" rx="8"/>
+  <text class="nd" x="235" y="265">used {5,4}</text><text class="sub" x="235" y="283">spent 8</text>
+  <rect class="amber" x="315" y="246" width="120" height="46" rx="8"/>
+  <text class="nd" x="375" y="265">used {5,3}</text><text class="sub" x="375" y="283">spent 7</text>
+  <rect class="blue" x="455" y="246" width="120" height="46" rx="8"/>
+  <text class="nd" x="515" y="265">used {3,4}</text><text class="sub" x="515" y="283">spent 6</text>
+  <rect class="green" x="595" y="246" width="120" height="46" rx="8"/>
+  <text class="nd" x="655" y="265">used {5,4}</text><text class="sub" x="655" y="283">spent 10</text>
+  <rect class="blue" x="735" y="246" width="120" height="46" rx="8"/>
+  <text class="nd" x="795" y="265">used {3,4}</text><text class="sub" x="795" y="283">spent 8</text>
+
+  <!-- same-set arc between the two green nodes -->
+  <path class="same" d="M235 296 C360 338, 530 338, 655 296"/>
+  <text class="samelbl" x="445" y="314">same set &#8594; the leftover below is identical</text>
+
+  <!-- leftover subtrees (triangles) + totals -->
+  <path class="tri" stroke="#f59e0b" d="M95 344 L65 392 L125 392 Z"/><path class="edge" d="M95 292 L95 342"/>
+  <path class="tri" stroke="#22c55e" d="M235 344 L205 392 L265 392 Z"/><path class="edge" d="M235 296 L235 342"/>
+  <path class="tri" stroke="#f59e0b" d="M375 344 L345 392 L405 392 Z"/><path class="edge" d="M375 292 L375 342"/>
+  <path class="tri" stroke="#3b82f6" d="M515 344 L485 392 L545 392 Z"/><path class="edge" d="M515 292 L515 342"/>
+  <path class="tri" stroke="#22c55e" d="M655 344 L625 392 L685 392 Z"/><path class="edge" d="M655 296 L655 342"/>
+  <path class="tri" stroke="#3b82f6" d="M795 344 L765 392 L825 392 Z"/><path class="edge" d="M795 292 L795 342"/>
+
+  <text class="sub" x="95"  y="381">finish</text>
+  <text class="sub" x="235" y="381">finish</text>
+  <text class="sub" x="375" y="381">finish</text>
+  <text class="sub" x="515" y="381">finish</text>
+  <text class="sub" x="655" y="381">finish</text>
+  <text class="sub" x="795" y="381">finish</text>
+
+  <text class="tot"  x="95"  y="412">7 + 7 = 14</text>
+  <text class="totg" x="235" y="412">8 + 0 = 8</text>
+  <text class="tot"  x="375" y="412">7 + 7 = 14</text>
+  <text class="tot"  x="515" y="412">6 + 6 = 12</text>
+  <text class="tot"  x="655" y="412">10 + 0 = 10</text>
+  <text class="tot"  x="795" y="412">8 + 6 = 14</text>
+
+  <text class="markg" x="235" y="428">cheapest &#10003;</text>
+  <text class="mark"  x="515" y="428">greedy's route</text>
+
+  <!-- takeaway -->
+  <text class="note" x="24" y="454">Every total = spent + finish. Finish is fixed per color: amber +7, green +0, blue +6 &#8212; the set decides it, the route never does.</text>
+  <text class="dp"   x="24" y="476">dp[{5,3}] = 7&#160;&#160;&#160;&#160;dp[{5,4}] = min(8,10) = 8&#160;&#160;&#160;&#160;dp[{3,4}] = min(6,8) = 6</text>
+  <text class="note" x="24" y="496">At n = 3 each triangle is one step. At n = 14 it is a 12-level tree, duplicated at every level of the recursion &#8212; that is the n! &#8594; 2&#8319; win.</text>
+</svg>

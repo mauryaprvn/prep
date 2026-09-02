@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" viewBox="0 0 720 300" role="img" aria-labelledby="t d">
+  <title id="t">Command UML class diagram</title>
+  <desc id="d">Command is an interface with Execute and Undo. MoveCmd and OpenCmd realize it, each holding its receiver. Invoker holds a queue of Commands.</desc>
+  <defs>
+    <marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+      <path d="M1 1 L13 7 L1 13 Z" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+    </marker>
+    <marker id="diamond" viewBox="0 0 20 12" refX="1" refY="6" markerWidth="17" markerHeight="11" orient="auto-start-reverse">
+      <path d="M1 6 L9 1 L17 6 L9 11 Z" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .box{fill:#fff;stroke-width:1.6}.if{stroke:#4f78b8}.cls{stroke:#64748b}
+      .div{stroke:#dfe3e8;stroke-width:1}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}.stereo{font-size:11.5px;fill:#526077;font-style:italic}
+      .name{font-size:15px;font-weight:700}.mem{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#172033}
+      .lab{font-size:12px;fill:#526077}.role{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;fill:#526077}.c{text-anchor:middle}
+      .real-e{stroke:#64748b;stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+      .real-h{stroke:#64748b;stroke-width:1.5;stroke-dasharray:6 4;fill:none;marker-end:url(#tri)}
+      .agg-e{stroke:#64748b;stroke-width:1.6;fill:none;marker-start:url(#diamond)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="720" height="300"/>
+  <rect class="card" x="8" y="8" width="704" height="284" rx="10"/>
+  <text class="t title" x="26" y="34">Command — a request captured as an object (or a func)</text>
+
+  <!-- Command interface -->
+  <rect class="box if" x="250" y="50" width="200" height="82" rx="3"/>
+  <text class="t stereo c" x="350" y="70">«interface»</text>
+  <text class="t name c" x="350" y="89">Command</text>
+  <line class="div" x1="250" y1="98" x2="450" y2="98"/>
+  <text class="t mem" x="262" y="116">+ Execute() error</text>
+  <text class="t mem" x="262" y="130">+ Undo() error</text>
+
+  <!-- Invoker -->
+  <rect class="box cls" x="512" y="54" width="180" height="80" rx="3"/>
+  <text class="t name c" x="602" y="78">Invoker</text>
+  <line class="div" x1="512" y1="88" x2="692" y2="88"/>
+  <text class="t mem" x="524" y="108">- queue: []Command</text>
+  <text class="t mem" x="524" y="126">+ Run() error</text>
+
+  <!-- concretes -->
+  <rect class="box cls" x="86" y="206" width="192" height="80" rx="3"/>
+  <text class="t name c" x="182" y="230">MoveCmd</text>
+  <line class="div" x1="86" y1="240" x2="278" y2="240"/>
+  <text class="t mem" x="98" y="259">- robot: *Robot</text>
+  <text class="t mem" x="98" y="277">- from, to: Point</text>
+
+  <rect class="box cls" x="322" y="206" width="176" height="66" rx="3"/>
+  <text class="t name c" x="410" y="230">OpenCmd</text>
+  <line class="div" x1="322" y1="240" x2="498" y2="240"/>
+  <text class="t mem" x="334" y="259">- door: *Door</text>
+
+  <!-- realization rake -->
+  <path class="real-h" d="M350 168 L350 132"/>
+  <path class="real-e" d="M182 168 L410 168"/>
+  <path class="real-e" d="M182 168 L182 206"/>
+  <path class="real-e" d="M410 168 L410 206"/>
+
+  <!-- invoker holds many commands -->
+  <path class="agg-e" d="M512 92 L450 92"/>
+  <text class="t role c" x="481" y="84">queue  *</text>
+
+  <text class="t lab" x="26" y="298">In Go, often just func() error. Promote to a struct when you need undo, queue, log, serialize, or replay.</text>
+</svg>

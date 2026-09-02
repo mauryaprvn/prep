@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="400" viewBox="0 0 900 400" role="img" aria-labelledby="t d">
+  <title id="t">Rearranging nums2 is choosing the wires</title>
+  <desc id="d">nums1 = [1,0,3] on top, nums2 = [5,3,4] below. A rearrangement of nums2 is one way of wiring each position to one element, every element used once. The wiring 1 to 5, 0 to 4, 3 to 3 pays XOR costs 4, 4, 0 for a total of 8.</desc>
+  <style>
+    .h{font:600 17px system-ui,sans-serif;fill:#0f172a}
+    .box{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+    .boxg{fill:#dcfce7;stroke:#22c55e;stroke-width:2}
+    .val{font:600 22px ui-monospace,Menlo,monospace;fill:#0f172a;text-anchor:middle}
+    .pos{font:12px ui-monospace,Menlo,monospace;fill:#64748b;text-anchor:middle}
+    .row{font:600 14px system-ui,sans-serif;fill:#334155}
+    .wire{stroke:#334155;stroke-width:2.5;fill:none}
+    .wireg{stroke:#16a34a;stroke-width:3;fill:none}
+    .cost{font:600 14px ui-monospace,Menlo,monospace;fill:#0f172a}
+    .costg{font:600 14px ui-monospace,Menlo,monospace;fill:#15803d}
+    .note{font:13px system-ui,sans-serif;fill:#475569}
+  </style>
+  <text class="h" x="24" y="32">Rearranging nums2 never changes the elements &#8212; only who faces whom. A rearrangement = a wiring.</text>
+
+  <!-- nums1 row -->
+  <text class="row" x="70" y="94">nums1</text>
+  <rect class="box" x="200" y="66" width="56" height="56" rx="8"/><text class="val" x="228" y="102">1</text><text class="pos" x="228" y="56">position 0</text>
+  <rect class="box" x="440" y="66" width="56" height="56" rx="8"/><text class="val" x="468" y="102">0</text><text class="pos" x="468" y="56">position 1</text>
+  <rect class="box" x="680" y="66" width="56" height="56" rx="8"/><text class="val" x="708" y="102">3</text><text class="pos" x="708" y="56">position 2</text>
+
+  <!-- wires: pos0-5 straight, pos1-4 diagonal right, pos2-3 diagonal left -->
+  <path class="wire"  d="M228 122 L228 264"/>
+  <path class="wire"  d="M468 122 L708 264"/>
+  <path class="wireg" d="M708 122 L468 264"/>
+
+  <text class="cost"  x="240" y="196">1^5 = 4</text>
+  <text class="cost"  x="530" y="141">0^4 = 4</text>
+  <text class="costg" x="516" y="252">3^3 = 0  &#8592; perfect match</text>
+
+  <!-- nums2 row -->
+  <text class="row" x="70" y="298">nums2</text>
+  <rect class="box"  x="200" y="264" width="56" height="56" rx="8"/><text class="val" x="228" y="300">5</text><text class="pos" x="228" y="338">element j=0</text>
+  <rect class="boxg" x="440" y="264" width="56" height="56" rx="8"/><text class="val" x="468" y="300">3</text><text class="pos" x="468" y="338">element j=1</text>
+  <rect class="box"  x="680" y="264" width="56" height="56" rx="8"/><text class="val" x="708" y="300">4</text><text class="pos" x="708" y="338">element j=2</text>
+
+  <text class="cost" x="200" y="376">total = 4 + 4 + 0 = 8</text>
+  <text class="note" x="440" y="368">read the wires top-down &#8594; the rearranged array [5, 4, 3]</text>
+  <text class="note" x="440" y="388">3! = 6 possible wirings &#8212; this one is the cheapest</text>
+</svg>

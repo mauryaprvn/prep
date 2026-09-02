@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="220" viewBox="0 0 700 220" role="img" aria-labelledby="t d">
+  <title id="t">State vs Strategy</title>
+  <desc id="d">Both have a context holding an interface. In Strategy the caller picks the algorithm; in State the object transitions itself by returning the next state.</desc>
+  <defs>
+    <marker id="open" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#64748b" stroke-width="1.5"/>
+    </marker>
+    <marker id="diamond" viewBox="0 0 20 12" refX="1" refY="6" markerWidth="16" markerHeight="10" orient="auto-start-reverse">
+      <path d="M1 6 L9 1 L17 6 L9 11 Z" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+    </marker>
+    <style>
+      .card{fill:#fff;stroke:#e6e8ec;stroke-width:1.2}
+      .panel{fill:#fbfcfd;stroke:#e6e8ec;stroke-width:1.1}
+      .box{fill:#fff;stroke:#64748b;stroke-width:1.6}.if{fill:#fff;stroke:#4f78b8;stroke-width:1.6}
+      .t{font-family:Inter,system-ui,sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}.h{font-size:13.5px;font-weight:700;fill:#172033}
+      .name{font-size:12.5px;font-weight:700;fill:#172033}.lab{font-size:11.5px;fill:#526077}.key{font-size:12px;font-weight:700;fill:#4f78b8}.c{text-anchor:middle}
+      .agg{stroke:#64748b;stroke-width:1.6;fill:none;marker-start:url(#diamond)}
+      .dep{stroke:#64748b;stroke-width:1.5;stroke-dasharray:5 4;fill:none;marker-end:url(#open)}
+    </style>
+  </defs>
+  <rect fill="#fff" width="700" height="220"/>
+  <rect class="card" x="8" y="8" width="684" height="204" rx="10"/>
+  <text class="t title" x="24" y="34">Same UML (context holds an interface) — who chooses differs</text>
+
+  <!-- Strategy -->
+  <rect class="panel" x="24" y="48" width="316" height="132" rx="8"/>
+  <text class="t h c" x="182" y="70">Strategy</text>
+  <rect class="box" x="52" y="92" width="110" height="40" rx="3"/><text class="t name c" x="107" y="116">Context</text>
+  <rect class="if" x="216" y="92" width="110" height="40" rx="3"/><text class="t name c" x="271" y="116">Strategy</text>
+  <path class="agg" d="M162 112 L216 112"/>
+  <text class="t key c" x="182" y="164">the caller picks</text>
+
+  <!-- State -->
+  <rect class="panel" x="360" y="48" width="316" height="132" rx="8"/>
+  <text class="t h c" x="518" y="70">State</text>
+  <rect class="box" x="388" y="92" width="110" height="40" rx="3"/><text class="t name c" x="443" y="116">Context</text>
+  <rect class="if" x="552" y="92" width="110" height="40" rx="3"/><text class="t name c" x="607" y="116">State</text>
+  <path class="agg" d="M498 112 L552 112"/>
+  <path class="dep" d="M662 100 L676 100 L676 128 L662 128"/>
+  <text class="t key c" x="518" y="164">the object transitions itself</text>
+
+  <text class="t lab" x="24" y="204" opacity="0">.</text>
+</svg>
