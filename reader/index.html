@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prep Reader</title>
+<link rel="stylesheet" href="app.css">
+<script>
+  // Set the theme before first paint so the page never flashes the wrong ground.
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem('prep.theme'); } catch (e) {}
+    var mode = saved || 'auto';
+    var dark = mode === 'dark' ||
+      (mode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.themeMode = mode;
+  })();
+</script>
+</head>
+<body>
+
+<div id="shell">
+
+  <header class="topbar">
+    <div class="wordmark">PREP<span>.</span></div>
+    <div class="crumb" id="crumb">Loading the library…</div>
+    <div class="tools">
+      <button class="tool" id="t-rail" title="Toggle library (\)" hidden>☰</button>
+      <button class="tool" id="t-smaller" title="Smaller text">A−</button>
+      <button class="tool" id="t-bigger" title="Larger text">A+</button>
+      <button class="tool" id="t-width" title="Reading width (w)">Width</button>
+      <div class="tool-sep"></div>
+      <button class="tool" id="t-theme" title="Theme (t)">Auto</button>
+      <button class="tool" id="t-focus" title="Focus mode (f) — hide both rails" aria-pressed="false">Focus</button>
+    </div>
+    <div class="progress"><i id="progress-bar"></i></div>
+  </header>
+
+  <nav class="rail" id="rail" aria-label="Library">
+    <button class="searchbtn" id="open-palette">
+      <span id="search-label">Search notes</span>
+      <kbd>⌘K</kbd>
+    </button>
+    <p class="rail-label">Library</p>
+    <div id="topics"></div>
+  </nav>
+
+  <main class="pane" id="pane">
+    <article class="doc" id="doc">
+      <div class="notice">
+        <h2>Loading…</h2>
+        <p>Reading <code>reader/data/index.json</code>.</p>
+      </div>
+    </article>
+  </main>
+
+  <aside class="outline" id="outline" aria-label="Contents"></aside>
+
+</div>
+
+<div class="palette-veil" id="palette-veil" hidden>
+  <div class="palette" role="dialog" aria-label="Search">
+    <input id="palette-input" type="text" placeholder="Search titles, sections, and note text…"
+           autocomplete="off" spellcheck="false">
+    <div class="results" id="palette-results"></div>
+    <div class="foot">
+      <span>↑↓ move</span><span>↵ open</span><span>esc close</span>
+      <span id="palette-scope">titles &amp; sections</span>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/highlight.min.js"></script>
+<script src="vendor/hljs-lang/go.min.js"></script>
+<script src="vendor/hljs-lang/sql.min.js"></script>
+<script src="vendor/hljs-lang/diff.min.js"></script>
+<script src="vendor/hljs-lang/http.min.js"></script>
+<script src="vendor/hljs-lang/json.min.js"></script>
+<script src="vendor/hljs-lang/yaml.min.js"></script>
+<script src="vendor/hljs-lang/java.min.js"></script>
+<script src="vendor/hljs-lang/markdown.min.js"></script>
+<script src="vendor/hljs-lang/bash.min.js"></script>
+<script src="vendor/hljs-lang/python.min.js"></script>
+<script src="vendor/hljs-lang/protobuf.min.js"></script>
+<script src="vendor/hljs-lang/c.min.js"></script>
+<script src="vendor/hljs-lang/javascript.min.js"></script>
+<script src="vendor/hljs-lang/typescript.min.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>

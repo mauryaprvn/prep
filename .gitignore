@@ -8,3 +8,6 @@ cheatsheets/**/*.pdf
 rate-limiter-lld-sample.pdf
 markdown/**/*-preview.html
 markdown/**/assets/*/mermaid/
+
+# reader index is generated from markdown/
+reader/data/
