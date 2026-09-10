@@ -28,6 +28,34 @@ brew install pandoc basictex
 
 After installing BasicTeX, restart the terminal or make sure the TeX binaries are on your `PATH`.
 
+## Read The Notes
+
+`reader/` is a local reading site for everything under `markdown/`. It renders the
+Markdown at runtime and never modifies a note.
+
+```bash
+./scripts/serve-reader.sh
+```
+
+That builds the index if it is missing, serves the repo on port 8787, and opens
+the reader. Add a note to `markdown/` and rerun the index to pick it up:
+
+```bash
+python3 scripts/build-reader.py
+```
+
+The reader has to be served from the repo root, because notes reference their
+assets with paths relative to `markdown/`.
+
+Keys: `⌘K` or `/` search titles, sections, and full note text · `f` focus mode
+hides both rails · `t` theme · `w` reading width · `[` and `]` move between notes
+· `\` toggles the library on narrow screens.
+
+Layout: `reader/index.html` is the shell, `reader/app.js` renders and navigates,
+`reader/app.css` holds the design, `reader/vendor/` holds pinned copies of
+marked, highlight.js, and mermaid so the reader works offline, and
+`reader/data/` is generated and ignored by Git.
+
 ## Build PDFs
 
 ```bash
