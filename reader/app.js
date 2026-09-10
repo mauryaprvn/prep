@@ -263,15 +263,47 @@
       }
     });
 
-    // Internal .md links become routes so cross-note references stay in the app.
+    /* Every link has to be re-pointed, because the reader lives at /reader/ and
+       routes on the URL hash. Left alone, an in-page "#section" link would be
+       read as a route to a note called "section", and a repo-relative path
+       would resolve against /reader/ instead of the repo root. */
     host.querySelectorAll('a[href]').forEach(function (a) {
       var href = a.getAttribute('href');
-      if (!href || /^([a-z]+:|#)/i.test(href)) return;
-      var clean = href.split('#')[0];
-      if (!/\.md$/i.test(clean)) return;
-      var target = joinPath(note.dir, clean).replace(/^markdown\//, '').replace(/\.md$/i, '');
-      if (!state.byId[target]) return;
-      a.setAttribute('href', '#/' + target);
+      if (!href) return;
+
+      // External: open in a new tab so a LeetCode link doesn't close the reader.
+      if (/^(https?:|mailto:)/i.test(href)) {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        return;
+      }
+
+      // In-page anchor: rewrite onto this note's own route.
+      if (href.charAt(0) === '#') {
+        a.setAttribute('href', '#/' + note.id + '::' + href.slice(1));
+        return;
+      }
+
+      var bits = href.split('#');
+      var clean = bits[0];
+      var frag = bits[1] || '';
+
+      // Another note: route to it, and mark it if that note does not exist yet.
+      if (/\.md$/i.test(clean)) {
+        var target = joinPath(note.dir, clean)
+          .replace(/^markdown\//, '').replace(/\.md$/i, '');
+        a.setAttribute('href', '#/' + target + (frag ? '::' + frag : ''));
+        if (!state.byId[target]) {
+          a.classList.add('missing');
+          a.title = 'No note at ' + clean + ' yet';
+        }
+        return;
+      }
+
+      // Anything else in the repo — a folder, a PDF, an asset.
+      a.setAttribute('href', '../' + joinPath(note.dir, clean) + (frag ? '#' + frag : ''));
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
     });
 
     return host;
