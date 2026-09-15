@@ -18,7 +18,7 @@ where two nodes are in the same set iff they are connected.
 adding an edge merges two sets; a query compares set identities.
 ```
 
-This is the union-find (disjoint set union, DSU) structure. It does not store the graph — it stores *which component each node belongs to*, and updates that in near-constant time per edge. It is the foundation for Kruskal's MST and for any "incremental connectivity" question.
+This is the union-find (disjoint set union, DSU) structure. It doesn't store the graph. It stores *which component each node belongs to* and updates that in near-constant time per edge. Kruskal's MST uses it, and so does any problem where edges keep being added and you keep asking about connectivity.
 
 ## Variation: union-find with a parent forest
 
@@ -76,7 +76,7 @@ func (d *DSU) Union(a, b int) bool {
 }
 ```
 
-`Union` returning a boolean is the workhorse: `true` means "these were separate and I just merged them," `false` means "already connected." Component count starts at `n` and drops by one on every successful union.
+`Union` returns a boolean: `true` means "these were separate and I just merged them," `false` means "already connected." Component count starts at `n` and drops by one on every successful union.
 
 ### Variation: union by rank instead of by size
 
@@ -114,7 +114,7 @@ func (d *DSU) Union(a, b int) bool {
 }
 ```
 
-The diff from union-by-size is only the tie-break dimension and its update rule:
+The only difference from union-by-size is what decides which root goes on top, and how it is updated:
 
 ```diff
 - size   []int
@@ -138,12 +138,12 @@ union(1,3)  find(1)=0 (r1), find(3)=2 (r1); ranks tie
 find(3)     walks 3 → 2 → 0, halving as it goes, and returns root 0
 ```
 
-Two subtleties worth saying out loud in an interview:
+Two details to mention in an interview:
 
 - **With path compression, `rank` is only an *upper bound* on height, not the exact height** — compression flattens trees but never updates `rank`. That is fine: the height-bound proof only needs an upper bound, so the `α(n)` guarantee holds.
-- **By-rank vs by-size is a wash for correctness and complexity** — both give the same near-constant `α(n)` amortized cost. Prefer **by size** when the problem also wants component sizes (e.g. "size of the largest group"); prefer **by rank** when you want the leanest state (a small int that never changes during `find`).
+- **By rank and by size are the same for correctness and complexity.** Both give near-constant `α(n)` amortized cost. Prefer **by size** when the problem also wants component sizes (e.g. "size of the largest group"); prefer **by rank** when you want the smallest state (a small int that never changes during `find`).
 
-(Note: this `rank` — a tree height — is unrelated to the `rank` in the weighted-DSU section below, which stores a relative value/offset. Same word, different idea.)
+(Note: this `rank`, a tree height, is unrelated to the `rank` in the weighted-DSU section below, which stores a relative value or offset.)
 
 ### When DSU beats DFS
 
@@ -157,7 +157,7 @@ Kruskal's MST                              -> DSU decides if an edge joins two t
 - [Number of Connected Components (LC 323)](https://leetcode.com/problems/number-of-connected-components-in-an-undirected-graph/) — `n` minus successful unions.
 - [Redundant Connection (LC 684)](https://leetcode.com/problems/redundant-connection/) — the edge whose `Union` returns `false`.
 - [Accounts Merge (LC 721)](https://leetcode.com/problems/accounts-merge/) — union accounts sharing an email.
-- [Number of Operations to Make Network Connected (LC 1319)](https://leetcode.com/problems/number-of-operations-to-make-network-connected/) — wire up `c` server clusters into one. Each successful `Union` already frees a redundant cable (an edge whose `Union` returns `false`), and joining `c` components needs `c-1` cables, so the answer is `c-1` — but only if you had spares to move, which requires `len(edges) >= n-1`. Fewer cables than that and no rewiring can ever connect `n` machines, so return `-1`. The count of components is the whole answer; the redundant edges just have to exist to pay for it.
+- [Number of Operations to Make Network Connected (LC 1319)](https://leetcode.com/problems/number-of-operations-to-make-network-connected/): connect `c` server clusters into one. Every edge whose `Union` returns `false` is a redundant cable you can move, and joining `c` components needs `c-1` cables, so the answer is `c-1`. That only works if there are enough cables, which requires `len(edges) >= n-1`. With fewer, no rewiring can connect all `n` machines, so return `-1`.
 
 ## Variation: DSU with weights / offsets
 
@@ -186,7 +186,7 @@ the cheapest edge crossing the split is in some MST.
 
 ![Cut property: the cheapest edge crossing any cut is safe to add](assets/graph/mst-cut.svg)
 
-Kruskal and Prim are just two schedules for repeatedly applying that property:
+Kruskal and Prim apply that property in two different orders:
 
 ```text
 Kruskal: consider edges globally cheapest-first; add an edge if it joins two
@@ -215,7 +215,7 @@ func kruskal(n int, edges [][3]int) (int, bool) {
 }
 ```
 
-The cut property guarantees correctness: when you reach the cheapest edge that crosses between two not-yet-joined components, no cheaper crossing edge exists (you would have processed it first), so adding it is safe. Cost is `O(E log E)`, dominated by the sort. Kruskal shines on sparse, edge-list graphs.
+The cut property guarantees correctness: when you reach the cheapest edge that crosses between two not-yet-joined components, no cheaper crossing edge exists (you would have processed it first), so adding it is safe. Cost is `O(E log E)`, dominated by the sort. Kruskal works best on sparse graphs given as an edge list.
 
 - [Min Cost to Connect All Points (LC 1584)](https://leetcode.com/problems/min-cost-to-connect-all-points/) — build all pairwise edges, then Kruskal (or Prim).
 - [Connecting Cities With Minimum Cost (LC 1135)](https://leetcode.com/problems/connecting-cities-with-minimum-cost/)
@@ -224,7 +224,7 @@ The cut property guarantees correctness: when you reach the cheapest edge that c
 
 **What we tweak:** take the Dijkstra frontier from Part 3 and change the relaxation key from "distance from source" to "cheapest edge into the tree."
 
-Prim grows one tree. The min-heap holds candidate edges crossing the current cut; popping the smallest applies the cut property. The code is Dijkstra with exactly one line different — what you compare.
+Prim grows one tree. The min-heap holds candidate edges crossing the current cut; popping the smallest applies the cut property. The code is Dijkstra with one line changed: what you compare.
 
 ```go
 func prim(g [][]Edge, n int) (int, bool) {
@@ -260,14 +260,14 @@ The diff from Dijkstra is the relaxation key:
 + heap.Push(pq, Item{e.to, e.weight})
 ```
 
-Dijkstra accumulates path cost (`dist[u] + e.weight`); Prim cares only about the single crossing edge (`e.weight`). Same heap, same loop, one different number. Cost `O(E log V)`. Prim suits dense graphs given as an adjacency list.
+Dijkstra adds up path cost (`dist[u] + e.weight`); Prim only uses the crossing edge (`e.weight`). Cost `O(E log V)`. Prim suits dense graphs given as an adjacency list.
 
 ### When to pick each
 
 | | Kruskal | Prim |
 | --- | --- | --- |
 | Input shape | edge list | adjacency list |
-| Engine | sort + DSU | min-heap (Dijkstra shape) |
+| Uses | sort + DSU | min-heap (like Dijkstra) |
 | Best for | sparse graphs | dense graphs |
 | Cost | O(E log E) | O(E log V) |
 
@@ -275,7 +275,7 @@ Dijkstra accumulates path cost (`dist[u] + e.weight`); Prim cares only about the
 
 **What we tweak:** during a single DFS, record each node's discovery time and the earliest discovery time reachable from its subtree (its **low-link**). Comparing the two exposes bridges, articulation points, and strongly connected components.
 
-This is Part 2's "DFS has two clocks" pushed one step further: assign an increasing `disc[u]` on entry, and compute `low[u]` as the minimum of its own `disc` and what its subtree can climb back to via tree and back edges.
+This extends Part 2's "DFS has two clocks": assign an increasing `disc[u]` on entry, and compute `low[u]` as the minimum of its own `disc` and what its subtree can climb back to via tree and back edges.
 
 ```text
 disc[u]: the time u was first discovered (a DFS counter)
@@ -330,11 +330,11 @@ func bridges(n int, g [][]int) [][2]int {
 }
 ```
 
-- [Critical Connections in a Network (LC 1192)](https://leetcode.com/problems/critical-connections-in-a-network/) — bridges, verbatim.
+- [Critical Connections in a Network (LC 1192)](https://leetcode.com/problems/critical-connections-in-a-network/): the bridges code above, unchanged.
 
 ### Articulation points
 
-**What we tweak:** the seal condition becomes `>=`, and the DFS root is special.
+**What we tweak:** the bridge test `low[v] > disc[u]` becomes `low[v] >= disc[u]`, and the DFS root gets its own rule.
 
 A non-root node `u` is an articulation point (its removal disconnects the graph) iff it has a child `v` with `low[v] >= disc[u]` — the child's subtree cannot bypass `u`. The DFS root is an articulation point iff it has more than one DFS child.
 
@@ -446,7 +446,7 @@ func findRedundantConnection(edges [][]int) []int {
 >
 > Given points on a plane, the cost to connect two points is their Manhattan distance. Return the minimum total cost to connect all points.
 
-A complete graph's MST. Build all `O(n²)` candidate edges and run Kruskal.
+This is the MST of a complete graph. Build all `O(n²)` candidate edges and run Kruskal.
 
 ```go
 func minCostConnectPoints(points [][]int) int {
@@ -537,4 +537,4 @@ func criticalConnections(n int, connections [][]int) [][]int {
 | vertex whose removal disconnects | articulation points via low-link |
 | mutual reachability in a directed graph | Tarjan SCC, then condense to a DAG |
 
-This closes the series. The whole of graphs reduced to a small number of moving parts: a frontier whose ordering you choose, a relaxation rule you adapt to the weight model, and — when the question is connectivity rather than distance — a disjoint-set invariant that answers merges and queries faster than any walk. See the [index](graph.md) for the master table.
+That is the end of the series. Every algorithm here is built from a frontier with an ordering you choose, a relaxation rule that matches the weights, and, when the question is connectivity rather than distance, a disjoint-set structure that answers merges and queries faster than a traversal. See the [index](graph.md) for the full table.

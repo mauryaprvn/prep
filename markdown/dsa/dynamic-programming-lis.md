@@ -1,6 +1,6 @@
 # Dynamic Programming — Longest Increasing Subsequence
 
-Continues the series ([hub](dynamic-programming.md) · [subsequences](dynamic-programming-subsequences.md) · [stocks](dynamic-programming-stocks.md)). LIS is the **take/skip subsequence** move from House Robber, but the "can I take this element?" test now depends on **what you took last**. Once you see that, a whole cluster of named problems is just *"longest chain under some predecessor rule."*
+Continues the series ([hub](dynamic-programming.md) · [subsequences](dynamic-programming-subsequences.md) · [stocks](dynamic-programming-stocks.md)). LIS is the **take/skip subsequence** move from House Robber, but whether you can take an element now depends on **what you took last**. Several named problems are the same idea: the longest chain under some rule about the previous element.
 
 ![The LIS family](assets/dynamic-programming-lis/lis-map.svg)
 
@@ -192,7 +192,7 @@ Each new `x` does one of two things (find the first tail `≥ x`):
 - **`x` is bigger than every tail** → **append**. A longer chain just became possible; the length grows by one.
 - **a tail at index `p` is `≥ x`** → **overwrite** `tails[p] = x`.
 
-Read the overwrite as *opening a door, not closing one*. It only touches slot `p`, giving length-`(p+1)` chains a lower, more-extendable ending; every longer tail to its right is left alone. Nothing is ever removed, so the array only holds or grows — and that is why `len(tails)` at any moment is the **longest increasing subsequence seen so far**.
+An overwrite only touches slot `p`, giving length-`(p+1)` chains a lower ending that is easier to extend; every longer tail to its right is left alone. Nothing is ever removed, so the array only holds or grows, and that is why `len(tails)` at any moment is the **longest increasing subsequence seen so far**.
 
 Trace `nums = [10, 9, 2, 5, 1, 7, 101, 18]` (green = append, orange = overwrite):
 
@@ -224,7 +224,7 @@ func lengthOfLIS(nums []int) int {
 }
 ```
 
-`O(n log n)` time. Two gotchas interviewers poke at:
+`O(n log n)` time. Two details to get right:
 
 - **`tails` isn't the subsequence — only its length is.** It holds best-tails that may never co-occur: above it ends `[1, 5, 7, 18]`, but the `1` came *after* the `5`, so that's not a real subsequence. Length `4` is correct; the contents are just bookkeeping. For the actual sequence, keep parent pointers.
 - **Strict vs non-strict is one bound.** Strictly increasing → first tail **`≥ x`** (`lower_bound`); non-decreasing → first tail **`> x`** (`upper_bound`), so equal values extend instead of overwrite.
@@ -277,7 +277,7 @@ func findNumberOfLIS(nums []int) int {
 }
 ```
 
-The "restart vs accumulate" branch is the whole trick, and it's the same shape used to *count* optimal solutions in any path DP.
+The "restart vs accumulate" branch is the key step, and the same shape counts optimal solutions in any path DP.
 
 ---
 

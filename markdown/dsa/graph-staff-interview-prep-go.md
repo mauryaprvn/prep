@@ -4,13 +4,13 @@ Audience: Senior and staff interviews
 Language: Go 1.22
 Goal: build every graph algorithm as a controlled variation of one traversal skeleton, then layer relaxation, union, and time-stamps on top.
 
-This note is intentionally not a list of named problems. The flow is:
+The note follows this order:
 
 ```text
 relation -> representation -> traversal skeleton -> variation -> named problems -> code
 ```
 
-Each section assumes the previous one. The shortest-path section reuses the BFS skeleton with a relaxation rule; the MST section reuses Dijkstra's to-visit list; the SCC section reuses DFS time-stamps. When you understand the spine, the named problems fall out one variation at a time.
+Each section assumes the previous one. The shortest-path section reuses the BFS skeleton with a relaxation rule; the MST section reuses Dijkstra's to-visit list; the SCC section reuses DFS time-stamps. Once the traversal loop is clear, each named problem is one variation on it.
 
 ---
 
@@ -26,9 +26,9 @@ A graph is a pair `(V, E)` where `V` is a set of entities and `E ⊆ V × V` is 
 
 ![Graph as a relation](assets/graph-staff-interview-prep-go/graph-as-relation.svg)
 
-The first staff-level move is to recognize when a problem is secretly a graph problem. The trigger words are: *dependency*, *prerequisite*, *reach*, *connected*, *cycle*, *path*, *transform one state to another*, *minimum cost / fewest steps*, *islands*, *flood*, *order*.
+First, recognize when a problem is really a graph problem. The trigger words are: *dependency*, *prerequisite*, *reach*, *connected*, *cycle*, *path*, *transform one state to another*, *minimum cost / fewest steps*, *islands*, *flood*, *order*.
 
-The second move is to choose the right vertex and edge definition. In *Word Ladder*, the vertex is a 5-letter string and the edge is "differs by one letter." In *Cheapest Flights Within K Stops*, the vertex is `(city, hops_used)` because the constraint cannot be folded into a pure city graph. Pick the wrong state and the algorithm collapses.
+Second, choose the right vertex and edge definition. In *Word Ladder*, the vertex is a 5-letter string and the edge is "differs by one letter." In *Cheapest Flights Within K Stops*, the vertex is `(city, hops_used)` because the constraint cannot be folded into a pure city graph. If you pick the wrong state, the algorithm doesn't work.
 
 ```text
 hidden-graph clues:
@@ -56,7 +56,7 @@ The same relation has three storage shapes. They are not interchangeable; they t
 
 Defaults:
 
-- **Adjacency list** is the workhorse. Use it unless the problem says otherwise.
+- **Adjacency list** is the default. Use it unless the problem says otherwise.
 - **Adjacency matrix** when `V ≤ ~500`, you need `O(1)` edge lookup, or the algorithm is Floyd-Warshall.
 - **Edge list** when the algorithm scans edges as a batch (Bellman-Ford, Kruskal's MST).
 - **Implicit graph** when the vertex is a state (grid cell, string, board) and edges are computed on the fly. No allocation.
@@ -79,15 +79,15 @@ type EdgeRec struct {
 edges := []EdgeRec{{u, v, w}, ...}
 ```
 
-Storage decision is not cosmetic. It changes the algorithm's complexity directly. Bellman-Ford on an edge list is `O(V·E)`. On a matrix it is `O(V³)`. On the wrong list it is wrong.
+The storage choice changes the algorithm's complexity directly. Bellman-Ford on an edge list is `O(V·E)`. On a matrix it is `O(V³)`. On the wrong list it is wrong.
 
 ---
 
 ## 3. The Universal Traversal Skeleton
 
-Every graph traversal — BFS, DFS, Dijkstra, Prim, Bellman-Ford-via-queue, 0-1 BFS — is the same loop with two structures: a *seen* set so we don't loop forever, and a *to-visit list* of vertices we have discovered but not yet processed.
+Every graph traversal (BFS, DFS, Dijkstra, Prim, Bellman-Ford-via-queue, 0-1 BFS) is the same loop with two structures: a *seen* set so we don't loop forever, and a *to-visit list* of vertices we have discovered but not yet processed.
 
-> Textbooks call the to-visit list the **frontier**. It's the same thing: the boundary between "already explored" and "not yet touched". We'll use "to-visit list" in this note because it makes the next decision obvious — *in what order do we pop the next item?*
+> Textbooks call the to-visit list the **frontier**. It's the same thing: the boundary between "already explored" and "not yet touched". We'll use "to-visit list" in this note because it makes the next question clear: *in what order do we pop the next item?*
 
 ```text
 seen      := { source }
@@ -113,7 +113,7 @@ What changes between algorithms is exactly two things: **which end of the to-vis
 | Bellman-Ford | edge list, scanned V−1 times | no ordering — relax everything every round | same relaxation, no list ordering |
 | Prim's MST | min-heap by edge weight | cheapest border edge first | `w(u,v) < bestEdgeInto[v]` |
 
-The variation dimension is *what does the to-visit list hand you next*. Swap the container, you get a new algorithm. This is the spine of the rest of the note.
+The variation dimension is *what does the to-visit list hand you next*. Swap the container, you get a new algorithm. The rest of the note builds on this.
 
 ```go
 // Skeleton: the only thing that changes is `toVisit` and the `better` check.
@@ -167,7 +167,7 @@ func bfs(adj [][]int, src, n int) []int {
 }
 ```
 
-The next four subsections are *one-dimensional changes* to this loop.
+Each of the next four subsections changes one thing in this loop.
 
 ### 4.1 Variation: Multi-Source BFS
 
@@ -179,9 +179,9 @@ The next four subsections are *one-dimensional changes* to this loop.
 
 ![Multi-source BFS: all sources start at distance zero](assets/graph-staff-interview-prep-go/multi-source-bfs.svg)
 
-**Why this is one BFS and not many.** Look back at the BFS correctness condition: "when we pop `u`, `dist[u]` is final." The only thing the proof actually needs is that *every vertex currently in the to-visit list has the smallest known distance*. With one source that bootstraps trivially. With many sources all seeded at 0, the same condition is true on day zero — the to-visit list contains a bag of dist-0 vertices, then expands outward as one combined wave. Every cell is reached by *the closest source's* wave because the closest source's wave gets there first.
+**Why this is one BFS and not many.** Look back at the BFS correctness condition: "when we pop `u`, `dist[u]` is final." The only thing the proof actually needs is that *every vertex currently in the to-visit list has the smallest known distance*. With one source that holds trivially. With many sources all seeded at 0, it holds from the start: the to-visit list begins with all the distance-0 vertices, then expands outward as one combined wave. Every cell is reached by *the closest source's* wave because the closest source's wave gets there first.
 
-Think of it as `S` ripples expanding through the same pond. They run in lockstep at one cell per second. Every cell records the first ripple that touches it — which is, by definition, the ripple from its nearest source. Total work: `O(N)`, not `O(S · N)`.
+All `S` sources expand together, one layer at a time. Each cell gets its distance from the first wave that reaches it, which is the wave from its nearest source. Total work: `O(N)`, not `O(S · N)`.
 
 **Implementation subtlety.** Seed every source at dist 0 *before* the loop, not as you discover them. If you push the second source while processing the first, it goes in at distance 1, not 0, and the answer is wrong for cells closer to the second source.
 
@@ -206,7 +206,7 @@ for r := 0; r < rows; r++ {
 
 ### 4.2 Variation: BFS On An Implicit Graph
 
-**The problem shape.** "Transform string A into string B in fewest one-letter mutations, where every intermediate string must be in a given dictionary" (LC 127 Word Ladder). The graph is enormous — for length-5 words there could be `26^5 ≈ 12M` vertices — and the problem hands you a wordlist of maybe 5,000 words. Building an adjacency list by comparing every pair of words is `O(W² · L)`. There has to be a better way.
+**The problem shape.** "Transform string A into string B in fewest one-letter mutations, where every intermediate string must be in a given dictionary" (LC 127 Word Ladder). The graph is enormous — for length-5 words there could be `26^5 ≈ 12M` vertices — and the problem hands you a wordlist of maybe 5,000 words. Building an adjacency list by comparing every pair of words is `O(W² · L)`.
 
 **What we tweak:** how we enumerate neighbors. Instead of looking up `adj[u]` in a stored table, we *compute* `next(u)` on demand from the structure of the problem itself. The graph never exists in memory; we materialize one vertex's edges only when we pop that vertex.
 
@@ -227,7 +227,7 @@ The same idea generalizes:
 - **Sliding Puzzle (LC 773)** — `next(board)` swaps the blank with each of its 2–4 orthogonal neighbors. Encode the 2×3 board as a 6-character string so the seen-set is hashable.
 - **Snakes and Ladders (LC 909)** — `next(square)` is `square+1 … square+6`, then redirect through any snake or ladder. The dice is your edge generator.
 
-**The deeper trick: pattern buckets.** For Word Ladder specifically, `O(W · L · 26)` is fine but a tighter `O(W · L)` solution pre-buckets every word under each "wildcard pattern" it matches. `"hot"` belongs to patterns `*ot`, `h*t`, `ho*`. Then `next("hot")` is the union of those three buckets minus `"hot"` itself. The same bucket lookup is also what makes bidirectional BFS (§4.4) on Word Ladder fast.
+**Pattern buckets.** For Word Ladder specifically, `O(W · L · 26)` is fine but a tighter `O(W · L)` solution pre-buckets every word under each "wildcard pattern" it matches. `"hot"` belongs to patterns `*ot`, `h*t`, `ho*`. Then `next("hot")` is the union of those three buckets minus `"hot"` itself. The same bucket lookup is also what makes bidirectional BFS (§4.4) on Word Ladder fast.
 
 ```text
 bucket "h*t" : { hat, hbt? no, hit, hot, hut }
@@ -235,7 +235,7 @@ bucket "*ot" : { bot? no, cot? no, dot, got? no, hot, lot, not? no, pot, rot, so
 bucket "ho*" : { hoe? no, hop, hot, how? }
 ```
 
-Now back to the original framing: **we don't store edges, we generate them**. The cost of materializing a vertex's edges is the cost of one neighbor-generation call. We pay only for the part of the graph we actually explore.
+In short, **we don't store edges; we generate them**. The cost of materializing a vertex's edges is the cost of one neighbor-generation call. We pay only for the part of the graph we actually explore.
 
 ```go
 // LC 127: Word Ladder. Vertex = word, edge = one-letter mutation.
@@ -307,7 +307,7 @@ Notice the layer-by-layer drain (the `q[:0]` reuse). When you want to know which
 
 Push `s` (dist 0). Process `s`, push `a` with dist 0 to the back, push `b` with dist 1 to the back. Queue: `[a, b]`. Pop `a` (dist 0) ✓. From `a` we relax edge `a→c` (weight 0); set `dist[c] = 0`, push `c`. Queue: `[b, c]`. Pop `b` (dist 1). We were about to pop `c` (dist 0) *after* `b` (dist 1) — the queue is no longer distance-monotone. If `b` had any outgoing edge to a vertex we have not yet relaxed, the algorithm would compute a stale distance from `b` before seeing `c`'s shorter route.
 
-The deeper failure: a normal BFS marks a vertex "seen" on first push. With 0-edges, the *first* push of `v` is not necessarily its best distance. To fix it we either (a) allow re-visits — which is Dijkstra — or (b) reorder the to-visit list so the rule "smallest distance first" holds again. Option (b) is 0-1 BFS.
+The underlying problem: a normal BFS marks a vertex "seen" on first push. With 0-edges, the *first* push of `v` is not necessarily its best distance. To fix it we either (a) allow re-visits — which is Dijkstra — or (b) reorder the to-visit list so the rule "smallest distance first" holds again. Option (b) is 0-1 BFS.
 
 **The deque rule.** Use a double-ended queue. When relaxing edge `(u, v, w)` and the new distance is better:
 
@@ -363,7 +363,7 @@ func zeroOneBFS(adj [][]Edge, src, n int) []int {
 
 **The problem shape.** Same as plain BFS — shortest unweighted path from `s` to `t` — but the branching factor is large and we know *both* endpoints up front.
 
-**The motivation, with arithmetic.** Each BFS layer explores `b` times as many vertices as the previous one. To reach depth `d` we touch `b^0 + b^1 + ... + b^d ≈ b^d` vertices. If instead two BFS waves grow from both ends and meet in the middle at depth `d/2`, the total work is `2 · b^(d/2)`. For Word Ladder with `b ≈ 50` (legal one-letter mutations) and `d = 10`, that's the difference between `10^17` and `2 · 10^8` — about a billion-fold speedup.
+**Why it helps.** Each BFS layer explores `b` times as many vertices as the previous one. To reach depth `d` we touch `b^0 + b^1 + ... + b^d ≈ b^d` vertices. If instead two BFS waves grow from both ends and meet in the middle at depth `d/2`, the total work is `2 · b^(d/2)`. For Word Ladder with `b ≈ 50` (legal one-letter mutations) and `d = 10`, that's the difference between `10^17` and `2 · 10^8`.
 
 **What we tweak:** run *two* BFSs simultaneously, one growing forward from `begin` and one growing backward from `end`. Stop the instant the two waves touch.
 
@@ -680,7 +680,7 @@ A shortest-path algorithm is a strategy for installing this invariant on every e
 
 **Invariant:** when Dijkstra pops `u` from the heap with key `dist[u]`, that value is final. Any other path to `u` would have to leave the already-settled set, cross a non-negative edge, and re-enter — strictly longer.
 
-Negative weights break this invariant. Negative weights kill Dijkstra. Use Bellman-Ford.
+Negative weights break this invariant, so Dijkstra doesn't work with them. Use Bellman-Ford.
 
 ![Dijkstra: greedy pop, then relax outgoing edges](assets/graph-staff-interview-prep-go/dijkstra-relaxation.svg)
 
@@ -726,7 +726,7 @@ func dijkstra(adj [][]Edge, src, n int) []int {
 }
 ```
 
-The lazy-deletion trick (`if it.Dist > dist[it.Node]: continue`) is what every staff-level review asks about. We never *decrease-key* in the heap because Go's `container/heap` does not expose it cheaply. We push duplicate entries and discard stale pops. Total heap work is still `O((V+E) log V)`.
+The lazy-deletion trick (`if it.Dist > dist[it.Node]: continue`) is a common interview question. We never *decrease-key* in the heap because Go's `container/heap` does not expose it cheaply. We push duplicate entries and discard stale pops. Total heap work is still `O((V+E) log V)`.
 
 **Problem family**
 
@@ -750,9 +750,9 @@ The lazy-deletion trick (`if it.Dist > dist[it.Node]: continue`) is what every s
 | [LC 1514 Path with Maximum Probability](https://leetcode.com/problems/path-with-maximum-probability/) | `dist[u] · w`, `w ∈ [0, 1]` | max | product of `[0,1]` values is monotone non-increasing — use a max-heap |
 | [LC 787 Cheapest Flights (K stops)](https://leetcode.com/problems/cheapest-flights-within-k-stops/) | `dist[u] + w`, state = `(city, hops)` | min | sum + state augmentation (see §6.3) |
 
-**The staff-level point.** Dijkstra is not "the shortest-path algorithm." It is *"the algorithm that settles vertices in monotone order of any non-decreasing cost combiner."* The proof that "popped cost is final" only uses one property: combining with an edge weight cannot make the cost smaller. Replace the combiner with anything that has that property (sum of non-negatives, max, multiplication by values ≤ 1) and the algorithm transfers without modification.
+**The general point.** Dijkstra works for any cost combiner that never decreases along a path, not only for sums. It settles vertices in increasing order of that cost. The proof that "popped cost is final" only uses one property: combining with an edge weight cannot make the cost smaller. Replace the combiner with anything that has that property (sum of non-negatives, max, multiplication by values ≤ 1) and the algorithm transfers without modification.
 
-**The trap.** If the combiner can decrease (e.g., negative weights, or multiplication by values > 1), the proof breaks and Dijkstra is wrong. That is the line between Dijkstra and Bellman-Ford, and it is what an interviewer is testing when they hand you something that *looks* like Dijkstra. Ask: "can my cost ever go *down* as I extend the path?"
+**The trap.** If the combiner can decrease (e.g., negative weights, or multiplication by values > 1), the proof breaks and Dijkstra is wrong. That is the line between Dijkstra and Bellman-Ford, and it is worth checking whenever a problem *looks* like Dijkstra. Ask: "can my cost ever go *down* as I extend the path?"
 
 **Worked example — Path With Minimum Effort.** Each cell has an elevation `h[r][c]`. The "effort" of a path is the maximum `|h[a] − h[b]|` along it. We want the path from top-left to bottom-right minimizing that maximum. Relax `(r, c) → (r', c')` with cost `max(dist[r][c], |h[r][c] − h[r'][c']|)`. A popped cell's value is the lowest achievable max-step to reach it; extending it can only keep that value or raise it. Dijkstra applies directly.
 
@@ -774,7 +774,7 @@ LC 864  vertex = (row, col, keysCollectedMask); pickup edge flips a key bit
 LC 1293 vertex = (row, col, obstaclesRemoved) ; through-wall edge adds 1
 ```
 
-**Why "now it works."** Two visits to the same city via routes with different hops are *different* graph vertices. Dijkstra is allowed to give them different distances. The constraint "at most K hops" becomes "ignore neighbors whose hops dimension would exceed K." All you really did was lift the constraint into the graph itself.
+**Why this works.** Two visits to the same city via routes with different hops are *different* graph vertices. Dijkstra is allowed to give them different distances. The constraint "at most K hops" becomes "ignore neighbors whose hops dimension would exceed K." The constraint is now part of the graph.
 
 **Tradeoff.** The state space multiplies by the size of the hidden dimension. LC 864 has up to 6 keys → 64× more vertices. LC 1293 has at most `W+1` elimination states. As long as that factor is small, Dijkstra on the bigger graph is faster than any custom algorithm.
 
@@ -818,7 +818,7 @@ func bellmanFord(edges []EdgeRec, n, src int) ([]int, bool) {
 }
 ```
 
-The "at most `k` edges" invariant is exactly what *Cheapest Flights Within K Stops* needs. A staff-level answer is: "this is a constrained shortest path with an edge-count budget; the cleanest algorithm is Bellman-Ford run for `k+1` rounds, not Dijkstra with state augmentation."
+The "at most `k` edges" invariant is exactly what *Cheapest Flights Within K Stops* needs. A good answer is: "this is a constrained shortest path with an edge-count budget; the cleanest algorithm is Bellman-Ford run for `k+1` rounds, not Dijkstra with state augmentation."
 
 ```go
 // LC 787 with Bellman-Ford: K+1 rounds, fresh copy each round to enforce
@@ -912,7 +912,7 @@ unweighted?
       yes -> Bellman-Ford for K+1 rounds, or Dijkstra on (node, hops) state
 ```
 
-This is the question that decides the interview. Memorize the table.
+Memorize this table.
 
 ---
 
@@ -959,7 +959,7 @@ func (d *DSU) Union(a, b int) bool {
 }
 ```
 
-Two micro-optimizations matter and you must mention them out loud:
+Two optimizations matter, and you should mention both:
 
 - **Path compression** in `Find`: makes the trees flat over time.
 - **Union by rank (or size)**: keeps trees shallow.
@@ -1076,7 +1076,7 @@ Compare to Dijkstra: identical heap shape, *different* relaxation:
 + nd := e.Weight                  // Prim only compares the edge weight
 ```
 
-This is the variation. Both algorithms greedily extend a to-visit list in non-decreasing key order. The key changes meaning.
+That is the only difference. Both algorithms extend a to-visit list in non-decreasing key order; only the meaning of the key changes.
 
 ### 8.3 When To Pick Each
 
@@ -1091,7 +1091,7 @@ This is the variation. Both algorithms greedily extend a to-visit list in non-de
 - [LC 1135 — Connecting Cities With Minimum Cost](https://leetcode.com/problems/connecting-cities-with-minimum-cost/): plain MST on a connected weighted graph; return `−1` if disconnected.
 - [LC 1168 — Optimize Water Distribution in a Village](https://leetcode.com/problems/optimize-water-distribution-in-a-village/): wells and pipes — add a virtual vertex `0` connected to each house with the well cost; now it is one MST.
 - [LC 1584 — Min Cost to Connect All Points](https://leetcode.com/problems/min-cost-to-connect-all-points/): complete graph of `n` points with Manhattan-distance edges — Prim (matrix or heap) is the natural fit on dense graphs.
-- [LC 1489 — Find Critical and Pseudo-Critical Edges in MST](https://leetcode.com/problems/find-critical-and-pseudo-critical-edges-in-minimum-spanning-tree/): rerun Kruskal with each edge force-included or excluded, compare totals — staff-level MST stress test.
+- [LC 1489 — Find Critical and Pseudo-Critical Edges in MST](https://leetcode.com/problems/find-critical-and-pseudo-critical-edges-in-minimum-spanning-tree/): rerun Kruskal with each edge force-included or excluded, compare totals; a harder MST problem.
 - TakeUForward: MST Prim's / Kruskal's — back-to-back implementations to internalize the two perspectives.
 
 ---
@@ -1154,7 +1154,7 @@ func bridges(adj [][]int, n int) [][2]int {
 
 **Problem family**
 
-- [LC 1192 — Critical Connections in a Network](https://leetcode.com/problems/critical-connections-in-a-network/): list edges whose removal disconnects the graph — verbatim bridge detection with Tarjan's `low`.
+- [LC 1192 — Critical Connections in a Network](https://leetcode.com/problems/critical-connections-in-a-network/): list edges whose removal disconnects the graph — direct bridge detection with Tarjan's `low`.
 - Codeforces problems on robustness of communication networks — same algorithm, framed as "which links are single points of failure?"
 
 ### 9.2 Articulation Points (Undirected)
@@ -1290,7 +1290,7 @@ After finding SCCs, contract each SCC to a single super-vertex. The result is a 
 - Longest path becomes a topological-order DP
 - "Is the graph strongly connected?" is "does the DAG have one node?"
 
-This is a staff-level move. When you face a directed-graph problem with cycles, ask: *would the problem be easy on a DAG?* If yes, condense first.
+When you face a directed-graph problem with cycles, ask: *would the problem be easy on a DAG?* If yes, condense first.
 
 ---
 
@@ -1298,17 +1298,17 @@ This is a staff-level move. When you face a directed-graph problem with cycles, 
 
 **The problem shape.** Can the vertices be split into two groups so that every edge crosses the split? "Schedule people into A/B teams where dislikers must be apart." "Assign documents to two review queues where conflicting ones go to different queues." Many constraint-satisfaction problems reduce to this single yes/no question.
 
-**The classical characterization.** An undirected graph is bipartite **iff it contains no odd-length cycle**. Take a moment with this — it is the entire reason 2-coloring works.
+**The classical characterization.** An undirected graph is bipartite **iff it contains no odd-length cycle**. This is why 2-coloring works.
 
 Suppose a coloring exists. Walk any cycle and alternate colors at each step. After traversing every edge you must end on the same color you started — that requires an even number of steps. So an odd cycle is incompatible with a 2-coloring. Conversely, if every cycle is even, you can DFS from any starting vertex, color it `0`, color every neighbor `1`, every grand-neighbor `0`, and consistency is guaranteed.
 
-**The algorithm — a BFS/DFS with one extra array.** Pick any uncolored vertex, color it `0`, BFS outward and flip colors at every edge. The conflict test is brutally simple: when you reach an already-colored neighbor, its color must be the *opposite* of yours. If it equals yours, you have just walked a closed odd-length cycle and the graph is not bipartite.
+**The algorithm — a BFS/DFS with one extra array.** Pick any uncolored vertex, color it `0`, BFS outward and flip colors at every edge. The conflict test is simple: when you reach an already-colored neighbor, its color must be the *opposite* of yours. If it equals yours, you have just walked a closed odd-length cycle and the graph is not bipartite.
 
 ![BFS coloring: alternating layers, and a same-color edge means odd cycle](assets/graph-staff-interview-prep-go/bipartite-coloring.svg)
 
 **Why one BFS per component.** A disconnected graph could be bipartite in one component and not in another. Wrap the BFS in an outer loop over uncolored vertices to handle every component.
 
-**The "two layers" mental model.** Visualize the BFS as building horizontal layers from the source. Even layers are color `0`; odd layers are color `1`. A bipartite graph has *no* edge that stays within a layer (a same-layer edge means two equidistant vertices are connected — i.e., an odd cycle through the source). The algorithm is literally asking: "is every edge a layer-crossing edge?"
+**The "two layers" mental model.** Visualize the BFS as building horizontal layers from the source. Even layers are color `0`; odd layers are color `1`. A bipartite graph has *no* edge that stays within a layer (a same-layer edge means two equidistant vertices are connected — i.e., an odd cycle through the source). The algorithm asks: "is every edge a layer-crossing edge?"
 
 ```go
 func isBipartite(adj [][]int, n int) bool {
@@ -1510,7 +1510,7 @@ func shortestPathLength(graph [][]int) int {
 }
 ```
 
-This is the canonical "graph + bitmask DP" pattern. Anytime `V ≤ 20` and the problem mentions "visit all" or "permutation," expect a bitmask state.
+This is the standard "graph + bitmask DP" pattern. Anytime `V ≤ 20` and the problem mentions "visit all" or "permutation," expect a bitmask state.
 
 ---
 
@@ -1545,7 +1545,7 @@ When a graph problem hits the whiteboard, walk this decision tree in order:
 
 ## 14. Staff-Level Synthesis
 
-The interviewer is not testing whether you can code Dijkstra. They are testing whether you choose Dijkstra over BFS for the right reason, whether you can describe the invariant in one sentence, whether you can recognize a graph problem in disguise, and whether you can predict failure modes before writing any code.
+Knowing how to code Dijkstra is not enough. You need to know when to choose it over BFS, state its invariant in one sentence, recognize a graph problem that isn't described as one, and predict failure modes before writing code.
 
 Five questions to answer out loud, every time:
 
@@ -1555,20 +1555,19 @@ Five questions to answer out loud, every time:
 4. **What ordering does my container give me?** (FIFO, LIFO, min-heap, deque, edge-list sweep)
 5. **What edge case kills my chosen algorithm?** (negative weights, multi-edges, disconnected components, self-loops, dense vs sparse)
 
-Concrete examples of staff-level reframings:
+Examples of problems that turn out to be graph problems:
 
 - *"Find the cheapest way to buy K stocks across N exchanges with bridges that cost money to cross."* This is shortest path on a meta-graph where each vertex is `(exchange, stocks_owned)`.
 - *"Detect arbitrage in a currency market."* Negative cycle in `G` where `w(u,v) = -log(rate(u,v))`. Bellman-Ford.
 - *"Given a release-graph of microservices, which service breakages are catastrophic?"* Articulation points in the dependency DAG's undirected projection — or single-points-of-failure in the SCC condensation.
 - *"Eventually consistent system: which replicas can converge?"* SCCs in the gossip graph; condensation tells you the convergence DAG.
 
-Each of these maps back to a single algorithm in this note. The variation framework is the point: once you internalize that BFS, DFS, Dijkstra, Prim, Bellman-Ford, and Tarjan are *one skeleton with different containers and different invariants*, every problem reduces to:
+Each of these maps back to a single algorithm in this note. Once you see BFS, DFS, Dijkstra, Prim, Bellman-Ford, and Tarjan as *one loop with different containers and different invariants*, every problem comes down to:
 
 ```text
 identify the relation -> name the invariant -> pick the container -> handle the edge cases
 ```
 
-That is the staff bar.
 
 ---
 
@@ -1595,7 +1594,7 @@ That is the staff bar.
 
 ## Appendix B: Curated Problem List
 
-Grouped by section, sourced from LeetCode, TakeUForward, Educative, and Coding Ninjas. Each line names the *variation* the problem teaches; solve in this order and the variations compound.
+Grouped by section, sourced from LeetCode, TakeUForward, Educative, and Coding Ninjas. Each line names the *variation* the problem teaches; solve them in this order, since each builds on the previous ones.
 
 **§4 BFS**
 
@@ -1681,4 +1680,4 @@ Grouped by section, sourced from LeetCode, TakeUForward, Educative, and Coding N
 - [LC 847 — Shortest Path Visiting All Nodes](https://leetcode.com/problems/shortest-path-visiting-all-nodes/) — Hamilton on small graphs via `(node, mask)` BFS.
 - [LC 943 — Find the Shortest Superstring](https://leetcode.com/problems/find-the-shortest-superstring/) — Hamilton bitmask DP on a string-overlap graph.
 
-Practice tip: when you complete a problem, write one sentence describing *which variation of which skeleton* it is. After 30 problems, the skeleton list collapses to about six. That is the goal.
+Practice tip: when you complete a problem, write one sentence describing *which variation of which skeleton* it is. After about 30 problems, you'll find they reduce to about six skeletons.

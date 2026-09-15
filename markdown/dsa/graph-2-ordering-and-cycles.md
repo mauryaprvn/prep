@@ -17,9 +17,9 @@ pre-order  (push):  "I am entering u for the first time"
 post-order (pop):   "u and its whole subtree are finished"
 ```
 
-Every algorithm in this part is "watch one of those two moments and record something." Cycle detection watches what is *currently on the stack*. Topological sort watches the *order nodes finish*. Bipartite checking watches a *color assigned on entry*. The traversal is unchanged; only the bookkeeping moves.
+Each algorithm in this part records something at one of those two moments. Cycle detection checks what is *currently on the stack*. Topological sort records the *order nodes finish*. Bipartite checking assigns a *color on entry*. The traversal doesn't change; only what you record does.
 
-To watch these moments precisely, upgrade `seen []bool` (two states) into three states. This is the single most useful refinement in the whole part.
+To tell these moments apart, replace `seen []bool` (two states) with three states.
 
 ```text
 WHITE (0): unseen
@@ -35,7 +35,7 @@ A node is GRAY for exactly the span between its pre-order and post-order moments
 
 **What we tweak:** while expanding `u`, an edge back to an already-seen neighbor means a cycle — *unless* that neighbor is the parent you just came from.
 
-In an undirected graph every edge `u–v` is stored both ways, so when you stand at `v` you will always see `u` again. That re-sighting of the immediate parent is not a cycle; it is the same edge viewed from the other end. Any *other* back-sighting is a real cycle.
+In an undirected graph every edge `u–v` is stored both ways, so when you stand at `v` you will always see `u` again. Seeing the parent again is not a cycle; it is the same edge from the other end. Seeing any *other* visited neighbor is a real cycle.
 
 ```go
 func hasCycleUndirected(g [][]int) bool {
@@ -90,7 +90,7 @@ The diff from a plain component-covering DFS is two things: thread the parent th
 
 **What we tweak:** the parent trick does not work on directed graphs, because a re-sighting could be a valid cross edge, not a cycle. Instead, a cycle exists iff DFS finds an edge into a node that is **currently GRAY** — still on the active recursion path.
 
-Here is exactly where the undirected rule breaks. Recall the Part-1/undirected test: "I re-saw a node that is not my parent, so it's a cycle." Run that on this directed graph:
+Here is where the undirected rule fails. The undirected test says: "I saw a visited node that is not my parent, so it's a cycle." Run that on this directed graph:
 
 ```text
 edges:  a -> b,  b -> c,  a -> c     (a diamond / DAG, no cycle)
@@ -103,7 +103,7 @@ DFS from a:
   back at a, scan a -> c   <-- c was already visited
 ```
 
-The edge `a -> c` re-sights an already-visited node `c`, and `c` is not `a`'s parent. The undirected rule shouts "cycle!" — but there is none. `a -> c` is a **forward edge** into a node whose work is already *done*. The graph is a perfectly valid DAG.
+The edge `a -> c` reaches `c`, which is already visited and is not `a`'s parent. The undirected rule reports a cycle, but there isn't one. `a -> c` is a **forward edge** into a node that is already *finished*, and the graph is a valid DAG.
 
 ![Forward edge into a BLACK node is not a cycle; only a back edge into a GRAY node is](assets/graph/directed-cycle-vs-forward.svg)
 
@@ -114,9 +114,9 @@ edge u -> v, and v is GRAY  => v is an ancestor of u on the current path => cycl
 edge u -> v, and v is BLACK => v finished long ago, no cycle through it
 ```
 
-Apply it to the diamond: `a -> c` finds `c` BLACK, so it is ignored — correct. Now change the graph to `a -> b -> c -> a`: when DFS reaches `c` and scans `c -> a`, node `a` is still GRAY (you are literally inside `a`'s call, deep on the path `a → b → c`). GRAY target, so it is a back edge into an ancestor — a real cycle. Same re-sighting mechanic, opposite verdict, decided purely by color.
+Apply it to the diamond: `a -> c` finds `c` BLACK, so it is ignored, which is correct. Now change the graph to `a -> b -> c -> a`. When DFS reaches `c` and scans `c -> a`, node `a` is still GRAY, because you are still inside `a`'s call on the path `a → b → c`. The target is GRAY, so this is a back edge into an ancestor and a real cycle. Both cases see an already-visited node; the color decides which one is a cycle.
 
-Why doesn't this ambiguity exist undirected? Because an undirected edge has no direction: the only way to re-see a non-parent neighbor is along an edge that closes a loop. Direction is what creates "finished but reachable again" nodes, and that is precisely the case BLACK distinguishes from GRAY.
+Why doesn't this problem exist in undirected graphs? An undirected edge has no direction, so the only way to see a visited non-parent neighbor is along an edge that closes a loop. Direction is what creates nodes that are finished but reachable again, and that is the case BLACK separates from GRAY.
 
 This is why three colors exist. A two-state `seen` cannot tell "on my path right now" from "done in some earlier branch."
 
@@ -158,7 +158,7 @@ func hasCycleDirected(g [][]int) bool {
 
 ## The full edge taxonomy: every edge is one of four kinds
 
-The diamond example just showed two kinds of non-tree edge (back and forward). It is worth stepping back and naming **all** of them, because nearly every Part 2 and Part 4 algorithm is really "react to one specific edge type." A single DFS over a directed graph labels every edge the instant it first examines `u -> v`, using only `v`'s color plus one timestamp:
+The diamond example showed two kinds of non-tree edge (back and forward). There are four in total, and most Part 2 and Part 4 algorithms react to one specific kind. A single DFS over a directed graph labels every edge the first time it examines `u -> v`, using only `v`'s color plus one timestamp:
 
 ```text
 edge u -> v at the moment DFS scans it:
@@ -168,7 +168,7 @@ edge u -> v at the moment DFS scans it:
   v is BLACK and disc[u] > disc[v] -> cross edge   (v finished in an earlier subtree)
 ```
 
-To separate forward from cross you need each node's **discovery time** `disc[u]` (and finish time `fin[u]`) — the timestamps that bracket its GRAY window. The single guarantee that makes the four cases exhaustive is the **parenthesis theorem**: for any two nodes, their `[disc, fin]` intervals are either fully nested or fully disjoint, never partially overlapping. Nesting means ancestor/descendant; disjoint means different subtrees.
+To separate forward from cross you need each node's **discovery time** `disc[u]` (and finish time `fin[u]`), the timestamps at the start and end of its GRAY window. The four cases cover every edge because of the **parenthesis theorem**: for any two nodes, their `[disc, fin]` intervals are either fully nested or fully disjoint, never partly overlapping. Nested means ancestor and descendant; disjoint means different subtrees.
 
 ![A DFS labels each edge tree, back, forward, or cross; intervals are nested or disjoint](assets/graph/edge-taxonomy.svg)
 
@@ -216,12 +216,12 @@ func classifyEdges(g [][]int) (tree, back, forward, cross int) {
 
 | Edge type | What it proves | Problem family | How it is used |
 | --- | --- | --- | --- |
-| **Tree** | the DFS forest itself: parent, depth, subtree | components, DFS order, tree DP | the backbone every other edge is measured against |
+| **Tree** | the DFS forest itself: parent, depth, subtree | components, DFS order, tree DP | every other edge is classified relative to these |
 | **Back** | a cycle (the target is an ancestor still on the path) | cycle detection, "can you finish", DAG check | a directed graph is a DAG **iff it has zero back edges**; topo sort exists iff none |
 | **Forward** | a shortcut to an already-finished descendant | path counting in a DAG, transitive reduction | harmless for acyclicity; it is why a DAG need not be a tree |
 | **Cross** | a link between two disjoint subtrees | SCC detection, reachability | Tarjan/Kosaraju relax low-link along a cross edge **only if the target is still on the SCC stack** |
 
-The single most useful consequence: **an undirected DFS produces only tree and back edges — never forward or cross.** When you stand at `u` and see an already-visited neighbor `v`, `v` cannot be a finished node in another subtree, because the undirected edge `u–v` would have been walked from `v`'s side first and pulled `u` in as a descendant. So every non-tree undirected edge climbs *upward* to an ancestor. That is exactly why:
+The most useful result: **an undirected DFS produces only tree and back edges, never forward or cross edges.** When you stand at `u` and see an already-visited neighbor `v`, `v` can't be a finished node in another subtree, because the undirected edge `u–v` would have been walked from `v`'s side first and pulled `u` in as a descendant. So every non-tree undirected edge goes *up* to an ancestor. That is why:
 
 ```text
 undirected cycle detection   = "any back edge to a non-parent"      (this part)
@@ -229,13 +229,13 @@ bridges & articulation points = how high a back edge lets a subtree climb (Part 
 bipartite / 2-coloring        = a back edge of odd length is the only failure  (later this part)
 ```
 
-and why the directed case needed the full GRAY/BLACK machinery: direction is what introduces forward and cross edges, the two kinds that "already seen" cannot tell apart without color and timestamps.
+and why the directed case needs GRAY and BLACK: direction is what introduces forward and cross edges, and "already seen" can't tell those apart without color and timestamps.
 
-So the rest of Part 2 and Part 4 are not new ideas — they are each a reaction to one row of that table. Topological sort, next, is simply "a valid order exists precisely when the back-edge count is zero."
+The rest of Part 2 and Part 4 each react to one row of that table. Topological sort, next, relies on this: a valid order exists exactly when there are no back edges.
 
 ## Variation: topological sort by post-order
 
-**What we tweak:** nothing in the traversal. Just record each node when it turns BLACK, then reverse.
+**What we tweak:** the traversal is unchanged. Append each node to a list when it turns BLACK, then reverse the list.
 
 A topological order lists nodes so that every edge points forward. Claim: in a DAG, if you append each node at its **post-order** moment, the reversed list is a valid topological order.
 
@@ -345,7 +345,7 @@ func topoKahn(g [][]int) ([]int, bool) {
 }
 ```
 
-Kahn's gives a second, free benefit: **cycle detection by counting**. If fewer than `n` nodes ever leave the queue, the leftover nodes form a cycle, because each held the other's in-degree above zero forever. Use Kahn's when you also want the lexicographically smallest order (swap the queue for a min-heap) or a layer count; use DFS topo when recursion is already in hand.
+Kahn's also gives you **cycle detection by counting**. If fewer than `n` nodes ever leave the queue, the nodes left over contain a cycle, because their in-degrees never reach zero. Use Kahn's when you also want the lexicographically smallest order (swap the queue for a min-heap) or a layer count; use DFS topo when you are already writing recursion.
 
 | | DFS topo | Kahn's (BFS) |
 | --- | --- | --- |
@@ -358,7 +358,7 @@ Kahn's gives a second, free benefit: **cycle detection by counting**. If fewer t
 
 **What we tweak:** assign a color on entry (pre-order) and demand neighbors take the opposite color.
 
-A graph is bipartite iff its nodes split into two sets with no edge inside a set — equivalently, it is 2-colorable, equivalently it has no odd-length cycle. The traversal paints the source one color and every neighbor the other. A conflict (a neighbor already wearing your color) means an odd cycle, so it is not bipartite.
+A graph is bipartite iff its nodes split into two sets with no edge inside a set. That is the same as being 2-colorable, and the same as having no odd-length cycle. The traversal colors the source one color and every neighbor the other. A conflict (a neighbor that already has your color) means an odd cycle, so the graph is not bipartite.
 
 ```text
 color[src] = 0
@@ -400,7 +400,7 @@ func isBipartite(g [][]int) bool {
 
 This is BFS from Part 1 with a `color` array replacing `seen`: a node is "seen" once it has any color, and the relaxation assigns the opposite color instead of just a flag.
 
-**Same check with DFS.** Coloring does not care about traversal order, so swapping the queue for recursion changes nothing about correctness — only the frontier:
+**Same check with DFS.** Coloring doesn't depend on traversal order, so swapping the queue for recursion is still correct. Only the frontier changes:
 
 ```go
 func isBipartiteDFS(g [][]int) bool {
@@ -434,7 +434,7 @@ func isBipartiteDFS(g [][]int) bool {
 }
 ```
 
-The diff from the BFS version is purely the frontier — recursion stack instead of a queue:
+The only difference from the BFS version is the frontier, a recursion stack instead of a queue:
 
 ```diff
 - color[s] = 0
@@ -451,9 +451,9 @@ The diff from the BFS version is purely the frontier — recursion stack instead
 + if !dfs(s, 0) { return false }
 ```
 
-Why both are correct ties straight back to the edge taxonomy: an undirected DFS produces only **tree** and **back** edges. Tree edges always connect a node to a freshly colored child, so they never conflict. The only edge that can fail is a back edge to an already-colored ancestor, and a same-color conflict there means the cycle it closes has **odd length** — exactly the definition of "not bipartite." So the conflict check is precisely "is there an odd back edge," however you reach it.
+Both are correct because of the edge types above: an undirected DFS produces only **tree** and **back** edges. Tree edges always connect a node to a newly colored child, so they never conflict. The only edge that can fail is a back edge to an already-colored ancestor, and a same-color conflict there means the cycle it closes has **odd length**, which is the definition of not bipartite. So the conflict check finds an odd cycle, whichever traversal you use.
 
-Two differences worth naming:
+The two versions differ in two ways:
 
 | | BFS version | DFS version |
 | --- | --- | --- |
@@ -561,7 +561,7 @@ func canFinish(numCourses int, prerequisites [][]int) bool {
 >
 > Given a list of words sorted by an unknown alphabet, return any letter order consistent with the sorting, or `""` if none exists.
 
-Two design moves make this a topological sort: (1) the *first differing character* between adjacent words is one ordering edge, and (2) if a longer word precedes its own prefix, the input is invalid.
+Two observations turn this into a topological sort: (1) the *first differing character* between adjacent words is one ordering edge, and (2) if a longer word precedes its own prefix, the input is invalid.
 
 ```go
 func alienOrder(words []string) string {
@@ -636,4 +636,4 @@ func alienOrder(words []string) string {
 | 2 groups, no edge inside a group | bipartite 2-coloring |
 | derive an order from comparisons | build edges, then topological sort |
 
-The recurring trick: a single DFS plus a small amount of recorded state (a color, a finish list, an in-degree count) answers a whole family of ordering questions. Part 3 generalizes the simplest record — distance — into a relaxation rule and unlocks weighted shortest paths.
+In this part, one DFS plus a little recorded state (a color, a finish list, an in-degree count) answers each ordering question. Part 3 takes the simplest recorded value, distance, turns it into a relaxation rule, and uses it for weighted shortest paths.

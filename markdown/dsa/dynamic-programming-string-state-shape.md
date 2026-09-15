@@ -4,7 +4,7 @@ Continues the DP series ([hub](dynamic-programming.md) · [strings](dynamic-prog
 
 > When a string problem is not LCS, what pattern is it?
 
-The answer is not "learn twenty unrelated string tricks." The answer is: identify the **state shape**, then ask what last move created that state.
+Identify the **state shape**, then ask what last move created that state.
 
 ![String DP state shapes](assets/dynamic-programming-string-state-shape/state-shape-map.svg)
 
@@ -29,7 +29,7 @@ That is what "state shape" means: **what one cell represents, and which smaller 
 
 ## LeetCode practice map
 
-Use the links below as anchors while reading. The point is not to grind them in this order; the point is to notice which state shape each problem forces.
+Use the links below while reading. They aren't a practice order; notice which state shape each problem needs.
 
 | Pattern | Practice questions |
 | --- | --- |
@@ -50,7 +50,7 @@ Recursion asks for the final answer and dives toward base cases. Bottom-up tabul
 
 ![Recursion to table depends on state shape](assets/dynamic-programming-string-state-shape/recursion-to-table-shapes.svg)
 
-The trick is not to memorize loop nests. Derive them from the recursive calls. In an interview, say this out loud:
+Don't memorize loop nests. Derive them from the recursive calls. In an interview, say this out loud:
 
 ```text
 I will first write f(...) top-down.
@@ -65,7 +65,7 @@ The loop order is just the order that makes those reads already available.
 | `f(l, r)` depends on shorter ranges like `f(l+1, r-1)` | loop by increasing substring length |
 | `f(i, j)` depends on target index `i+j-1` | loop a grid, but guard each move by the target char |
 
-In interviews, this is the senior signal: you are not guessing the table. You are choosing the only fill order that respects the recursion.
+You aren't guessing the table; you are choosing the fill order the recursion requires.
 
 ---
 
@@ -143,7 +143,7 @@ The full deep version lives in [Dynamic Programming: Strings](dynamic-programmin
 
 ## Pattern 2: substring reset
 
-This is the smallest but most important diff from LCS.
+This is the smallest change from LCS, and an important one.
 
 Subsequence problems can skip characters. Substring problems cannot. That means the state is stricter:
 
@@ -228,7 +228,7 @@ func longestCommonSubstring(a, b string) int {
 
 ## Pattern 3: pattern alignment
 
-Wildcard Matching and Regular Expression Matching still use a two-prefix table, but the second string is no longer just a string. It is a tiny program.
+Wildcard Matching and Regular Expression Matching still use a two-prefix table, but the second string is no longer plain characters: it contains operators.
 
 ```text
 dp[i][j] = whether text[0..i-1] matches pattern[0..j-1]
@@ -323,7 +323,7 @@ func wildcardMatch(text, pattern string) bool {
 
 ### Regular Expression Matching
 
-For regex matching, `.` matches one character, and `x*` means zero or more copies of the **previous token** `x`. This is where many candidates accidentally reuse the wildcard recurrence. Do not. Wildcard `*` owns itself. Regex `*` modifies the token before it.
+For regex matching, `.` matches one character, and `x*` means zero or more copies of the **previous token** `x`. It's easy to reuse the wildcard recurrence here by mistake, but it doesn't work. Wildcard `*` owns itself. Regex `*` modifies the token before it.
 
 #### Step 1: recursion
 
@@ -532,7 +532,7 @@ if s[i-1:i] is valid: f(i) += f(i-1)
 if s[i-2:i] is valid: f(i) += f(i-2)
 ```
 
-Bottom-up is just the same inversion: seed `dp[0] = 1`, then fill `i = 1..n` because every read is a smaller prefix. Word Break tries every split `k`; Decode Ways tries only `i-1` and `i-2`; extra-character minimization tries every split plus the one-character skip.
+Bottom-up is the same inversion: seed `dp[0] = 1`, then fill `i = 1..n` because every read is a smaller prefix. Word Break tries every split `k`; Decode Ways tries only `i-1` and `i-2`; extra-character minimization tries every split plus the one-character skip.
 
 ---
 
@@ -731,7 +731,7 @@ func palindromeTable(s string) [][]bool {
 
 ### Where palindrome min cuts actually fit
 
-Palindrome min cuts is a useful interview trap because it mixes two shapes:
+Palindrome min cuts is easy to get wrong because it mixes two shapes:
 
 ```text
 pal[l][r] = whether s[l..r] is a palindrome     // interval table
@@ -747,7 +747,7 @@ cuts(i) = min over k < i:
 base: cuts(0) = -1
 ```
 
-The `-1` base looks odd until you see what it buys: if the whole prefix `s[0:i]` is already a palindrome, then `cuts(i) = cuts(0) + 1 = 0`.
+The `-1` base looks odd, but it makes this work: if the whole prefix `s[0:i]` is already a palindrome, then `cuts(i) = cuts(0) + 1 = 0`.
 
 Bottom-up first builds `pal` by increasing interval length. Then it inverts `cuts(i)` left to right:
 
@@ -804,7 +804,7 @@ When a string DP problem appears, ask these in order:
 | Are two sources merged into one target? | yes | merge-prefix grid |
 | Does the natural subproblem look like `s[l..r]`? | yes | interval string DP |
 
-This is the missing map: **LCS is not the parent of every string DP. The parent is the state-shape question.**
+**Not every string DP comes from LCS. Start from the state shape.**
 
 ---
 
@@ -845,7 +845,7 @@ DIFFS
 
 Read this after [Dynamic Programming: Strings](dynamic-programming-strings.md). The strings note teaches one state shape deeply. This note teaches how to recognize when the state shape has changed.
 
-The next durable notes should be separate deep dives:
+Planned follow-up notes:
 
 - `dynamic-programming-string-pattern-matching.md`
 - `dynamic-programming-string-segmentation.md`

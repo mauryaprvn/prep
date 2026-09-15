@@ -2,11 +2,11 @@
 
 Audience: staff interview prep
 Companion to: `greedy-staff-interview-prep-go.md` section 2, `merge-intervals-line-sweep.md` section 11
-Goal: take one already-solved problem and make every rejected decision explicit, so the reasons a wrong fork fails are as memorized as the solution itself.
+Goal: take one already-solved problem and make every rejected decision explicit, so you remember why each wrong choice fails as well as you remember the solution.
 
-Most tutorials show the one comparator that works. They rarely show the five that were silently rejected, or the boundary values that quietly break the working one. This note picks a single problem, **Non-overlapping Intervals** ([LeetCode 435](https://leetcode.com/problems/non-overlapping-intervals/)), and walks every fork a developer plausibly hits while deriving the greedy solution: the sort key, the scan direction, the comparator strictness, the tie-break, the sentinel value, the framing (keep vs remove), and the correctness method (greedy vs DP).
+Most tutorials show the one comparator that works, not the ones that were rejected or the boundary values that break the working one. This note picks a single problem, **Non-overlapping Intervals** ([LeetCode 435](https://leetcode.com/problems/non-overlapping-intervals/)), and walks every fork a developer plausibly hits while deriving the greedy solution: the sort key, the scan direction, the comparator strictness, the tie-break, the sentinel value, the framing (keep vs remove), and the correctness method (greedy vs DP).
 
-The point is not this one problem. The point is the audit process: for any greedy or interval problem, name the fork, name the counterexample that kills the wrong branch, and name the invariant that saves the right one.
+The process matters more than this one problem: for any greedy or interval problem, name the fork, name the counterexample that kills the wrong branch, and name the invariant that saves the right one.
 
 ---
 
@@ -58,7 +58,7 @@ The fork to notice: length feels like a reasonable proxy for "frees the timeline
 
 ## 2. The Scan-Direction Fork: Increasing Frontier Vs Decreasing Frontier
 
-This is the fork closest to "why increasing and not decreasing." The honest answer is: **the direction is not the invariant, matching it to the sort key is**. Sorting by end and scanning left to right is not privileged over sorting by start and scanning right to left. Both are the same algorithm mirrored, provided every piece flips together.
+This is the fork closest to "why increasing and not decreasing." The answer: **the direction is not the invariant, matching it to the sort key is**. Sorting by end and scanning left to right is not privileged over sorting by start and scanning right to left. Both are the same algorithm mirrored, provided every piece flips together.
 
 ```text
 forward version:  sort by end ascending,  track lastEnd (grows),   keep when start >= lastEnd
@@ -81,7 +81,7 @@ func eraseOverlapIntervalsMirrored(intervals [][]int) int {
 }
 ```
 
-Both versions track a monotonic frontier: `lastEnd` only ever grows in the forward version, `lastStart` only ever shrinks in the mirrored one. That monotonicity is not a stylistic choice, it falls straight out of the sort order: once you commit to processing intervals in end-ascending order, every kept end is at least the previous kept end, so the frontier cannot un-grow.
+Both versions track a monotonic frontier: `lastEnd` only ever grows in the forward version, `lastStart` only ever shrinks in the mirrored one. That monotonicity follows from the sort order: once you commit to processing intervals in end-ascending order, every kept end is at least the previous kept end, so the frontier cannot un-grow.
 
 The actual bug this fork produces: sorting by end ascending but scanning for the **maximum** end instead of the **last** kept end, on the theory that "wider coverage is better." That breaks the exchange argument outright, because the safe pick is specifically the one that frees the timeline soonest, not the one that reaches furthest.
 
@@ -105,7 +105,7 @@ iv[0] >= end (current code): 2 >= 2 is true  -> both kept, answer = 0
 iv[0] >  end (stricter):      2 >  2 is false -> only one kept, answer = 1
 ```
 
-This is the same closed-vs-half-open decision covered in `merge-intervals-line-sweep.md` section 1, and it is a decision the problem statement makes for you, not a free implementation choice. LeetCode 435 states intervals only need to be non-overlapping, and touching at a single point is not overlapping, so `>=` is correct. A developer who ports the comparator from a half-open meeting-room problem without re-reading this problem's definition of "overlap" silently flips the answer on every touching pair.
+This is the same closed-vs-half-open decision covered in `merge-intervals-line-sweep.md` section 1, and it is a decision the problem statement makes for you, not a free implementation choice. LeetCode 435 states intervals only need to be non-overlapping, and touching at a single point is not overlapping, so `>=` is correct. A developer who ports the comparator from a half-open meeting-room problem without re-reading this problem's definition of "overlap" flips the answer on every touching pair.
 
 ---
 
@@ -128,7 +128,7 @@ The fork matters elsewhere, and it is worth stating out loud specifically becaus
 
 ## 5. The Sentinel Fork: Negative And Positive Coordinates
 
-`end := math.MinInt` is not decoration, it is load-bearing. A developer who has only tested with positive coordinates often reaches for `end := 0` instead, since it reads as "nothing kept yet." That substitution is silently wrong the moment any interval has a negative start.
+`end := math.MinInt` is required. A developer who has only tested with positive coordinates often reaches for `end := 0` instead, since it reads as "nothing kept yet." That substitution is wrong as soon as any interval has a negative start.
 
 ```go
 // WRONG: sentinel assumes all intervals start at or after 0

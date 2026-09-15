@@ -4,7 +4,7 @@ Continues the series ([hub](dynamic-programming.md) · [strings](dynamic-program
 
 ![The partition DP family](assets/dynamic-programming-partition/partition-map.svg)
 
-There are two state shapes, and recognising which you need is most of the battle:
+There are two state shapes, and most of the work is recognising which one you need:
 
 ![Front partition vs interval partition](assets/dynamic-programming-partition/partition-front-vs-interval.svg)
 
@@ -20,7 +20,7 @@ There are two state shapes, and recognising which you need is most of the battle
 > **Problem.** Matrices `A₁…A_{n-1}`, where `Aᵢ` has dimensions `p[i-1] × p[i]`. Matrix multiplication is associative, so the *result* is fixed but the *cost* depends on the parenthesization. Find the minimum number of scalar multiplications.
 > **Example.** `p = [10, 30, 5, 60]` (matrices `10×30`, `30×5`, `5×60`) → `4500` — parenthesize as `(A·B)·C`: `10·30·5 + 10·5·60 = 1500 + 3000`.
 
-This is the archetypal interval partition. The split `k` is the **outermost multiplication**: first reduce `A_i…A_k` to a single matrix and `A_{k+1}…A_j` to a single matrix, then multiply those two results together.
+This is the standard interval partition. The split `k` is the **outermost multiplication**: first reduce `A_i…A_k` to a single matrix and `A_{k+1}…A_j` to a single matrix, then multiply those two results together.
 
 **Where does the join cost `p[i-1] · p[k] · p[j]` come from?** 
 
@@ -238,7 +238,7 @@ Same triangular fill; the only new idea is **adding boundary sentinels** so the 
 > **Problem.** Bursting balloon `i` earns `nums[i-1] · nums[i] · nums[i+1]` (treating out-of-range as `1`). After it bursts, its neighbours become adjacent. Maximize total coins. ([LeetCode 312](https://leetcode.com/problems/burst-balloons/).)
 > **Example.** `nums = [3, 1, 5, 8]` → `167` — burst order `1, 5, 3, 8` yields `3·1·5 + 3·5·8 + 1·3·8 + 1·8·1`.
 
-The naive instinct — *"which balloon do I burst first?"* — fails, because bursting changes the neighbours of everything else, so the two sides are **coupled**. The fix is to ask **which balloon bursts *last*** in a range:
+The first idea, *"which balloon do I burst first?"*, fails because bursting changes the neighbours of everything else, so the two sides are **coupled**. Instead, ask **which balloon bursts *last*** in a range:
 
 ![Reason about the last balloon, not the first](assets/dynamic-programming-partition/burst-balloons-last.svg)
 
@@ -316,7 +316,7 @@ base:  f(0) = 0          (empty prefix)
 answer: f(n)
 ```
 
-The inner scan over `k` is literally *"where does the final piece start?"* Each `k` fixes a concrete last chunk whose value you read off directly — *is `[k..i)` a palindrome? what is its `max × length`?* — then you add the already-solved prefix `f(k)`. The memo→table flip is the easy one (no index reversal, like the [1-D note](dynamic-programming-1d.md)): fill `dp[0..n]` forward.
+The inner scan over `k` asks *"where does the final piece start?"* Each `k` fixes a concrete last chunk whose value you read off directly (*is `[k..i)` a palindrome? what is its `max × length`?*), then you add the already-solved prefix `f(k)`. The memo-to-table flip is the easy one (no index reversal, like the [1-D note](dynamic-programming-1d.md)): fill `dp[0..n]` forward.
 
 **Palindrome Partitioning II** ([LeetCode 132](https://leetcode.com/problems/palindrome-partitioning-ii/)) — minimum cuts so every piece is a palindrome. Here the chunk "value" is **`+1` cut when `[k..i-1]` is a palindrome, and forbidden otherwise**. Precompute a palindrome table by length (an interval DP!), then run the front partition:
 

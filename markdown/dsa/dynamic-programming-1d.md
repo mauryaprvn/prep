@@ -1,6 +1,6 @@
 # Dynamic Programming — 1-D Patterns
 
-This note continues [`dynamic-programming.md`](dynamic-programming.md), which establishes the four-step pipeline (`recursion → memoization → tabulation → space optimization`) and the index-inversion calculation. Read that first — here we *apply* it, changing exactly one dimension of **Climbing Stairs** per problem so the method stays automatic and only the new idea needs thought.
+This note continues [`dynamic-programming.md`](dynamic-programming.md), which covers the four-step pipeline (`recursion → memoization → tabulation → space optimization`) and the index inversion. Read that first. Here we *apply* it, changing one thing about **Climbing Stairs** per problem so the method stays the same and only the new idea needs thought.
 
 ![How the 1-D problems derive from Climbing Stairs](assets/dynamic-programming-1d/dp-1d-map.svg)
 
@@ -135,7 +135,7 @@ func frogJump(h []int) int {
 }
 ```
 
-`O(n)` time, `O(1)` space. **The pipeline did not change at all** — only `+` became `min` and edges gained a cost. That is the entire lesson of this problem.
+`O(n)` time, `O(1)` space. **The pipeline did not change at all**: only `+` became `min`, and edges gained a cost.
 
 ---
 
@@ -274,7 +274,7 @@ So the advanced version needs range-min queries by height over the last `k` indi
 > **Problem.** Given house values `nums`, choose a subset with **maximum sum such that no two chosen houses are adjacent**. ([LeetCode 198](https://leetcode.com/problems/house-robber/).)
 > **Example.** `nums = [2, 7, 9, 3, 1]` → `12` — rob houses `2 + 9 + 1`.
 
-**The change in framing:** instead of "how did I arrive at `i`", we ask "**do I take house `i` or not?**" — the **pick / skip** decision. This is the single most important pattern in DP, because every subsequence / knapsack problem is built on it.
+**The change in framing:** instead of "how did I arrive at `i`", we ask "**do I take house `i` or not?**" This **pick / skip** decision is the basis of every subsequence and knapsack problem.
 
 1. **State.** `f(i)` = max sum robbing among houses `0..i`.
 2. **Choices.**
@@ -348,7 +348,7 @@ func rob(nums []int) int {
 }
 ```
 
-`O(n)` time, `O(1)` space. `prev2 + x` is *take*, `prev1` is *skip* — the whole problem in one line.
+`O(n)` time, `O(1)` space. `prev2 + x` is *take* and `prev1` is *skip*.
 
 ---
 
@@ -404,7 +404,7 @@ Once the base pipeline is automatic, most new 1-D DP problems come from changing
 | Sum over previous range | recurrence sums many previous states | prefix-sum optimized DP, counting variants |
 | Need the last property | state must remember parity, sign, holding/not holding, or last move | finite-state 1-D DP |
 
-The interview move is to name the tweak out loud. For example: "This is not just K-window DP; the transition also depends on `h[i]`, so a plain monotonic deque is not enough."
+Say the tweak out loud. For example: "This is not just K-window DP; the transition also depends on `h[i]`, so a plain monotonic deque is not enough."
 
 ---
 

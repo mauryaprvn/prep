@@ -1,6 +1,6 @@
 # Dynamic Programming — DP on Squares
 
-The final note in the series ([hub](dynamic-programming.md) · [grids](dynamic-programming-grids.md) · [partition](dynamic-programming-partition.md)). This is a **grid DP** — two indices `(i, j)`, the same pipeline — but with one specialized invariant that makes a whole class of "largest / count of all-ones squares" problems collapse to a single recurrence.
+The final note in the series ([hub](dynamic-programming.md) · [grids](dynamic-programming-grids.md) · [partition](dynamic-programming-partition.md)). This is a **grid DP** with two indices `(i, j)` and the same pipeline, plus one invariant that reduces the "largest / count of all-ones squares" problems to a single recurrence.
 
 ![One invariant, two readouts](assets/dynamic-programming-squares/squares-map.svg)
 
@@ -8,7 +8,7 @@ The whole family rests on one definition:
 
 > **`dp[i][j]` = the side length of the largest all-ones square whose *bottom-right corner* sits exactly at `(i, j)`.**
 
-Anchoring the square at its **bottom-right corner** is the entire trick. It turns a 2-D "find a square somewhere" search into a local recurrence that reads only the three already-computed neighbours **up**, **left**, and **diagonal-up-left**.
+The key step is anchoring the square at its **bottom-right corner**. It turns a 2-D "find a square somewhere" search into a local recurrence that reads only the three already-computed neighbours **up**, **left**, and **diagonal-up-left**.
 
 > Go 1.21+ has builtin `min`/`max`. Both problems read a `[][]byte` or `[][]int` grid of 0/1.
 
@@ -30,7 +30,7 @@ dp[i][j] = 1 + min(dp[i-1][j],                    up
 base: first row and first column = the cell value itself (no room to grow)
 ```
 
-Why `min` and not `max`? Because the new square has to fit inside *all three* directions at once. If the left neighbour can only support a `1×1` square, then growing past `2×2` would poke through the left edge no matter how tall the up/diagonal squares are. The most constrained direction wins — that is the signature of every "square" recurrence and the one thing that distinguishes it from the additive [grid DPs](dynamic-programming-grids.md).
+Why `min` and not `max`? Because the new square has to fit inside *all three* directions at once. If the left neighbour can only support a `1×1` square, then growing past `2×2` would poke through the left edge no matter how tall the up/diagonal squares are. The most constrained direction wins. Every square recurrence uses this `min`, and that is what separates it from the additive [grid DPs](dynamic-programming-grids.md).
 
 > Contrast with grids: there a cell **combines** two neighbours (sum, or min-plus-cost). Here it is gated by **three** neighbours through a `min`, because we are bounding a 2-D extent, not accumulating a 1-D path.
 
@@ -175,7 +175,7 @@ func maximalSquare1Row(matrix [][]byte) int {
 }
 ```
 
-`O(m·n)` time, `O(n)` space. The `prevDiag` rescue is the only new idea over the [grid space trick](dynamic-programming-grids.md) — the diagonal dependency forces you to stash the up-value before it is overwritten.
+`O(m·n)` time, `O(n)` space. Saving `prevDiag` is the only new idea over the [grid space trick](dynamic-programming-grids.md): the diagonal dependency means you have to save the up-value before it is overwritten.
 
 ---
 
@@ -184,7 +184,7 @@ func maximalSquare1Row(matrix [][]byte) int {
 > **Problem.** Given an `m × n` binary matrix, count **how many** square submatrices have all `1`s — of every size. ([LeetCode 1277](https://leetcode.com/problems/count-square-submatrices-with-all-ones/).)
 > **Example.** `matrix = [[0,1,1,1],[1,1,1,1],[0,1,1,1]]` → `15` — ten `1×1`, four `2×2`, one `3×3`.
 
-This is the **contribution-counting** twin of Maximal Square: same `dp` table, different readout. The single observation that makes it free:
+This is the **contribution-counting** twin of Maximal Square: same `dp` table, different readout. One observation makes it work:
 
 > If `dp[i][j] = k`, then there is exactly one all-ones square of each side `1, 2, …, k` ending at `(i, j)` — so this corner contributes **`k`** squares.
 
@@ -217,7 +217,7 @@ func countSquares(matrix [][]int) int {
 }
 ```
 
-The only two edits versus Maximal Square: `best = max(...)` becomes `total += ...`, and the final return drops the squaring. The same `O(n)` one-row compression applies verbatim — swap the accumulator.
+The only two edits versus Maximal Square: `best = max(...)` becomes `total += ...`, and the final return drops the squaring. The same `O(n)` one-row compression applies unchanged; only the accumulator differs.
 
 Worked example (the diagram's grid):
 
@@ -269,7 +269,7 @@ That closes the **core** dynamic-programming series. The arc, in one line each:
 - **[Partition / MCM](dynamic-programming-partition.md)** — split a range at `k`.
 - **DP on squares** (this note) — anchor a 2-D shape at its corner.
 
-Every note re-skinned the same four-step diagram; only *the state* changed shape. Once "what is the state, and what are the choices?" is reflexive, the pipeline writes the rest.
+Every note used the same four steps; only *the state* changed shape. Once you can answer "what is the state, and what are the choices?" quickly, the rest follows.
 
 ## Going further — advanced state shapes
 

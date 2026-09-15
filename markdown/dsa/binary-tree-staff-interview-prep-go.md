@@ -13,7 +13,7 @@ Source scan used for this tutorial:
 - [Hello Interview binary trees overview](https://www.hellointerview.com/learn/code/binary-trees/overview) for the recursive return-value framing.
 - [takeUforward binary tree blogs](https://takeuforward.org/blogs/binary-tree) for the practical Striver-style spread: traversals, views, diameter, LCA, distance K, serialization, and construction.
 
-This note is a synthesis. It avoids copying solution text. The point is to build a reusable mental model from the tagged problem universe.
+The explanations and code here are original, not copied from those sources.
 
 ---
 
@@ -43,7 +43,7 @@ Read a new problem through these questions:
 | Does it modify pointers? | mutation with postorder or preorder rewiring |
 | Does it compare subtrees? | canonical form / serialization / hashing |
 
-Staff-level habit:
+Before coding:
 
 ```text
 Do not ask "which template?"
@@ -178,7 +178,7 @@ What changed from "visit every node":
 + dfs(node, maxSoFar)
 ```
 
-That single added variable creates this family:
+Changing that one variable gives these problems:
 
 | State carried down | Problem family | Examples |
 | --- | --- | --- |
@@ -292,7 +292,7 @@ Use both directions when the child needs ancestor context and the parent still n
 
 If there is no ancestor context, keep the function simpler and return only the subtree summary.
 
-This creates the largest binary tree problem family.
+Most binary tree problems use this pattern.
 
 ### Height
 
@@ -382,7 +382,7 @@ func diameterOfBinaryTree(root *TreeNode) int {
 }
 ```
 
-This distinction appears everywhere:
+This distinction comes up often:
 
 ```text
 return value: what can extend upward through the parent
@@ -451,7 +451,7 @@ That turns pass-down sum into prefix-sum counting.
 
 ![Prefix state turns an ancestor-to-current segment into a subtraction](assets/binary-tree-staff-interview-prep-go/prefix-pathsum-any-ancestor.svg)
 
-Think of `prefix` as the total weight from the root to the current node. Every ancestor prefix is a bookmark just before a possible path start.
+Think of `prefix` as the total weight from the root to the current node. Every ancestor's prefix marks a point just before where a path could start.
 
 For target `8` at node `3` in the diagram:
 
@@ -506,7 +506,7 @@ If currentPrefix - oldPrefix = target, the path after oldPrefix to current node 
 
 Tree-specific trap: backtrack the map after leaving the node. Sibling branches must not see each other's prefixes.
 
-This creates a reusable family:
+The same idea works for other path properties:
 
 | Path property | Prefix state |
 | --- | --- |
@@ -520,9 +520,9 @@ This creates a reusable family:
 
 ## Pattern 4: Traversal Order Is A Constraint
 
-Traversal problems are not about remembering preorder/inorder/postorder names. They are about when a node is processed relative to children.
+Traversal problems are about when a node is processed relative to its children.
 
-Traversal order is the answer-timing contract:
+Traversal order decides when the node's work happens:
 
 ```text
 preorder:  process node before children
@@ -781,7 +781,7 @@ row 2       1       .       6       .       14
 row 3       .       4       .       7,13    .
 ```
 
-This is not a real array allocation requirement. It is a mental model for grouping nodes.
+You don't allocate this grid. It's a way to picture how nodes are grouped.
 
 | Problem | Keep per coordinate | Answer from the diagram |
 | --- | --- | --- |
@@ -870,7 +870,7 @@ Classic LCA gives an important guarantee: both `p` and `q` exist in the tree. Th
 
 ![Early return is safe in classic LCA because both targets exist](assets/binary-tree-staff-interview-prep-go/lca-early-return-safe.svg)
 
-The SVG above is the shortcut: if the other target is below the target you just found, that target is the LCA; if the other target is elsewhere, this target bubbles upward until an ancestor receives both sides.
+The SVG above shows the shortcut: if the other target is below the target you just found, that target is the LCA; if the other target is elsewhere, this target is passed upward until an ancestor receives both sides.
 
 ```go
 func lowestCommonAncestor(root, p, q *TreeNode) *TreeNode {
@@ -1073,9 +1073,9 @@ func lowestCommonAncestorParentMap(root, p, q *TreeNode) *TreeNode {
 }
 ```
 
-This is also `O(n)` time and `O(n)` space. The useful shift is mental: once you materialize ancestors, you can stop thinking of the tree as only recursive children.
+This is also `O(n)` time and `O(n)` space. Once you store each node's ancestors, you no longer have to think of the tree as only children below each node.
 
-That shift creates the rest of this pattern family:
+That leads to the rest of these problems:
 
 | Tweak | Problem shape |
 | --- | --- |
@@ -1105,7 +1105,7 @@ target = 5, k = 2
 answer = [7, 4, 1]
 ```
 
-The key twist is that the tree only stores child pointers, but the shortest path may need to move from child to parent. Build a parent map, then BFS from `target` as if the tree were an undirected graph.
+The problem is that the tree only stores child pointers, but the shortest path may need to move from child to parent. Build a parent map, then BFS from `target` as if the tree were an undirected graph.
 
 ```go
 func distanceK(root, target *TreeNode, k int) []int {
@@ -1153,7 +1153,7 @@ func distanceK(root, target *TreeNode, k int) []int {
 }
 ```
 
-This same tweak creates:
+The same change solves:
 
 | Problem | Graph interpretation |
 | --- | --- |
@@ -1166,7 +1166,7 @@ This same tweak creates:
 
 ## Pattern 8: BST Is Binary Tree Plus Ordering
 
-BST deserves its own focused progression because the useful intuition starts from sorted inorder traversal, then turns into validation, search-path pruning, range pruning, predecessor/successor reasoning, subtree summaries, and sorted rebuilds.
+BSTs get their own note, because the reasoning starts from sorted inorder traversal and then moves to validation, search-path pruning, range pruning, predecessor/successor reasoning, subtree summaries, and sorted rebuilds.
 
 See [BST Staff Interview Prep In Go](bst-staff-interview-prep-go.md) for the dedicated tutorial with diagrams and Go implementations.
 
@@ -1280,7 +1280,7 @@ Add null markers or add another traversal/boundary source.
 
 ## Pattern 10: Mutation And Rewiring
 
-Mutation problems are dangerous because traversal order decides whether you lose a pointer before using it.
+Mutation problems are easy to get wrong because traversal order decides whether you lose a pointer before using it.
 
 | Operation | Safe traversal |
 | --- | --- |
@@ -1443,7 +1443,7 @@ func findDuplicateSubtrees(root *TreeNode) []*TreeNode {
 
 ## Pattern 12: Complete And Perfect Tree Math
 
-Complete/perfect tree problems use structural guarantees. Do not solve them like arbitrary trees if the guarantee is the point.
+Complete/perfect tree problems use structural guarantees. Use the guarantee instead of solving them like arbitrary trees.
 
 | Guarantee | Useful fact |
 | --- | --- |
@@ -1490,7 +1490,7 @@ This is not valid for arbitrary binary trees.
 
 Some problems require each node to return multiple states, not one scalar.
 
-The staff-level move:
+The approach:
 
 ```text
 Name each state as a contract with the parent.
@@ -1626,7 +1626,7 @@ This is validate-BST plus postorder aggregation.
 
 ## The Pattern Ladder
 
-Use this sequence to recollect the whole space. Each row changes exactly one major idea.
+Use this sequence to review the whole topic. Each row changes one main idea.
 
 | Step | New question | New pattern | Representative problems |
 | --- | --- | --- | --- |
@@ -1684,7 +1684,7 @@ Use this sequence to recollect the whole space. Each row changes exactly one maj
 
 ## Staff-Level Problem Set By Tweak
 
-Do not grind these randomly. Move down the table and say aloud what changed from the previous row.
+Work down the table in order and say what changed from the previous row.
 
 | Tweak | Problems to practice |
 | --- | --- |
@@ -1769,4 +1769,4 @@ Before coding, say this:
 5. Do I need order, coordinates, parent links, BST bounds, or mutation safety?
 ```
 
-If you can answer those five questions, the implementation is usually mechanical.
+If you can answer those five questions, the code usually follows directly.

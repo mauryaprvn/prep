@@ -2,7 +2,7 @@
 
 Audience: Senior and staff interviews
 Language: Go 1.22
-Prerequisite: none. This is the spine. Parts [2](graph-2-ordering-and-cycles.md), [3](graph-3-shortest-paths.md), and [4](graph-4-connectivity-mst.md) are variations of this file.
+Prerequisite: none. Parts [2](graph-2-ordering-and-cycles.md), [3](graph-3-shortest-paths.md), and [4](graph-4-connectivity-mst.md) build on the loop in this file.
 
 ```text
 definition -> invariant -> variation -> problem family -> code
@@ -10,14 +10,14 @@ definition -> invariant -> variation -> problem family -> code
 
 ## A graph is a relation
 
-A graph is a set of nodes and a set of edges, where an edge is an ordered or unordered pair of nodes. That is the whole definition. Everything else is a question you ask about that relation:
+A graph is a set of nodes and a set of edges, where an edge is an ordered or unordered pair of nodes. Everything else is a question about those nodes and edges:
 
 - Can I get from `a` to `b`? (reachability)
 - What is the fewest edges from `a` to `b`? (unweighted shortest path)
 - What is the cheapest route? (weighted shortest path)
 - Is there a cycle? Is it connected? Can it be 2-colored?
 
-The reason graphs feel like many different algorithms is that each question changes the **order** you visit nodes and **what you record** when you arrive. The traversal underneath is one loop.
+Graphs seem to need many different algorithms because each question changes the **order** you visit nodes and **what you record** when you arrive. Underneath, the traversal is the same loop.
 
 ```text
 directed:    a -> b      edge goes one way
@@ -27,7 +27,7 @@ weighted:    a -3-> b    the edge carries a number
 
 ## The invariant: frontier plus visited
 
-Pick any node, then repeatedly expand the boundary of what you have discovered. Two pieces of state keep this honest:
+Pick any node, then repeatedly expand the boundary of what you have discovered. You need two pieces of state:
 
 - a **frontier**: nodes that are discovered but whose neighbors are not fully explored yet,
 - a **visited** marker: so a node is never put into the frontier twice.
@@ -42,11 +42,11 @@ every node is in exactly one of three states:
 once a node leaves "unseen" it never returns to it
 ```
 
-That last line is the entire reason a traversal terminates on a finite graph and runs in linear time: each node is discovered once, and each edge is examined a bounded number of times.
+That last line is why a traversal ends on a finite graph and runs in linear time: each node is discovered once, and each edge is examined a bounded number of times.
 
 ![A traversal moves nodes unseen to frontier to done, exactly once each](assets/graph/traversal-spine.svg)
 
-The only design choice is: **when I take a node out of the frontier, which one do I take?** That single choice is the difference between BFS and DFS, and later between Dijkstra and Prim.
+The only choice left is which node to take out of the frontier next. That choice is the difference between BFS and DFS, and later between Dijkstra and Prim.
 
 ## Representations: choose by what you will ask
 
@@ -114,18 +114,18 @@ func traverse(g [][]int, src int) {
 }
 ```
 
-Two lines carry the whole series:
+Two lines matter for the rest of the series:
 
 ```text
 pop  -> "which discovered node do I expand next?"   = ordering rule
 push  + the marking next to it -> "what do I record about v?" = relaxation rule
 ```
 
-A subtle but load-bearing decision: **mark `seen[v] = true` when you push, not when you pop.** If you mark on pop, the same node can be pushed many times before it is ever expanded, and the frontier can blow up. Mark on discovery and each node enters the frontier exactly once.
+One detail matters a lot: **mark `seen[v] = true` when you push, not when you pop.** If you mark on pop, the same node can be pushed many times before it is expanded, and the frontier can grow very large. Mark on discovery and each node enters the frontier exactly once.
 
 ### Why a traversal is O(V + E)
 
-The runtime falls straight out of the invariant, no summation gymnastics required. Charge the work to two separate accounts:
+The runtime follows directly from the invariant. Count the work in two separate parts:
 
 ```text
 per-node work: each node is pushed once, popped once, expanded once.
@@ -136,7 +136,7 @@ per-edge work: expanding u scans its adjacency list g[u], which has deg(u) entri
                number of times: once per direction.                -> O(E) total
 ```
 
-The key realization is that the inner `for _, v := range g[u]` loop is **not** "V work per node." A node with 1000 neighbors costs 1000, a node with 2 neighbors costs 2 — the cost is the *degree*, and degrees add up to the edge count, not to V × V:
+The inner `for _, v := range g[u]` loop does not cost V per node. A node with 1000 neighbors costs 1000 and a node with 2 neighbors costs 2. The cost is the node's *degree*, and degrees add up to the edge count, not to V × V:
 
 ```text
 sum over all nodes of deg(u) = 2E   (undirected: every edge has two endpoints)
@@ -147,7 +147,7 @@ So the total is `O(V) + O(E) = O(V + E)`. The `V` term is real and cannot be dro
 
 ![Per-node work sums to O(V); per-edge scans sum to O(E) because degrees add up to 2E](assets/graph/traversal-complexity.svg)
 
-Two things this bound quietly depends on:
+The bound depends on two things:
 
 ```text
 1. Adjacency list, not matrix. With a matrix, "neighbors of u" costs O(V) to
@@ -158,7 +158,7 @@ Two things this bound quietly depends on:
    add a log factor: O((V + E) log V).
 ```
 
-This is the budget every algorithm in the series is measured against. BFS and DFS hit it exactly; Dijkstra adds a `log V` heap factor on top of the same edge scans (Part 3); union-find beats it for pure connectivity queries (Part 4).
+Every algorithm in the series is compared against this bound. BFS and DFS match it; Dijkstra adds a `log V` heap factor on top of the same edge scans (Part 3); union-find beats it for pure connectivity queries (Part 4).
 
 ## Variation: BFS = make the frontier a FIFO queue
 
@@ -196,7 +196,7 @@ nodes leave the queue in non-decreasing order of distance from src
 => the first time you see v, you have found a shortest (fewest-edge) path to v
 ```
 
-That is why BFS computes unweighted shortest distance for free. Part 3 starts exactly here.
+That is why BFS gives unweighted shortest distances without extra work. Part 3 starts from here.
 
 ## Variation: process the frontier one layer at a time
 
@@ -222,7 +222,7 @@ for len(queue) > 0 {
 }
 ```
 
-This layer batching is the engine behind level-order problems and is reused for multi-source BFS in Part 3. Problem family: anything phrased "minimum number of steps."
+Level-order problems use this layer batching, and Part 3 reuses it for multi-source BFS. It fits any problem that asks for the minimum number of steps.
 
 - [Rotting Oranges (LC 994)](https://leetcode.com/problems/rotting-oranges/)
 - [Word Ladder (LC 127)](https://leetcode.com/problems/word-ladder/)
@@ -250,7 +250,7 @@ func dfs(g [][]int, u int, seen []bool) {
 }
 ```
 
-The explicit-stack version makes the "same skeleton, different container" point concrete. It is the BFS code with one word changed:
+The explicit-stack version shows that only the container changes. It is the BFS code with one word changed:
 
 ```diff
 - u := queue[0]           // oldest first: FIFO -> BFS
@@ -259,7 +259,7 @@ The explicit-stack version makes the "same skeleton, different container" point 
 + stack = stack[:len(stack)-1]
 ```
 
-Written out in full, the iterative DFS is the traversal skeleton with a slice used as a stack — `append` to push, slice off the last element to pop:
+Written out in full, the iterative DFS is the traversal skeleton with a slice used as a stack: `append` to push, and slice off the last element to pop:
 
 ```go
 func dfsIterative(g [][]int, src int) {
@@ -283,7 +283,7 @@ func dfsIterative(g [][]int, src int) {
 }
 ```
 
-Two honest caveats so this matches the recursive version's behavior:
+Two things to watch if you want it to behave like the recursive version:
 
 ```text
 1. Neighbor order is reversed. A slice-stack visits the LAST neighbor first,
@@ -298,30 +298,30 @@ Two honest caveats so this matches the recursive version's behavior:
    machinery recursion gives you for free.
 ```
 
-The second caveat is worth seeing rather than just reading. The picture below puts the two stacks side by side at the same moment — right after node `a` has expanded its children — and shows why only the recursive one can fire post-order, plus how the two-marker trick rebuilds it on an explicit stack.
+The picture below shows the second one. It puts the two stacks side by side right after node `a` has expanded its children, shows why only the recursive stack can run post-order code, and shows how pushing two markers per node fixes the explicit stack.
 
 ![Recursive call stack keeps a's frame open until children return; a slice-stack pops a at the start, so post-order needs an enter/leave marker per node](assets/graph/dfs-postorder-stack.svg)
 
-In the recursive stack, `a`'s frame sits *below* its children and pops last, so the code after `a`'s loop runs exactly when its subtree is finished. In the slice-stack, `a` is removed the instant it is started, so nothing on the stack still represents `a` when its descendants complete. Pushing each node as two entries — `(a, leave)` underneath `(a, enter)` — restores the ordering: the `leave` marker can only surface after every descendant's `enter` and `leave` have been popped, and that surfacing *is* the post-order moment.
+In the recursive stack, `a`'s frame sits *below* its children and pops last, so the code after `a`'s loop runs exactly when its subtree is finished. In the slice-stack, `a` is removed as soon as it starts, so nothing on the stack still represents `a` when its descendants finish. Pushing each node as two entries, `(a, leave)` underneath `(a, enter)`, restores the order. The `leave` marker only reaches the top after every descendant's `enter` and `leave` have been popped, and that is the post-order moment.
 
-That second caveat is the whole reason recursion dominates DFS, and it is not about style. DFS has two natural moments — **entering** a node (pre-order) and **leaving** it (post-order) — and the language's call stack hands you both automatically:
+This is the main reason DFS is usually written with recursion. DFS has two moments, **entering** a node (pre-order) and **leaving** it (post-order), and the call stack gives you both without extra code:
 
 ```text
 pre-order  (on the way down): "I have just discovered u"     -> code before the loop
 post-order (on the way up):   "u's whole subtree is finished" -> code after the loop
 ```
 
-Part 2 is built entirely on that post-order moment (topological sort, cycle colors, low-link), so there it is recursion every time.
+Part 2 depends on that post-order moment (topological sort, cycle colors, low-link), so it uses recursion throughout.
 
 **When to prefer recursion vs an explicit stack:**
 
 | Prefer recursion when... | Prefer an explicit stack when... |
 | --- | --- |
 | you need post-order / enter-and-leave work | you only need to *reach* nodes (reachability, flood fill, components) |
-| the algorithm is naturally recursive (topo sort, cycle colors, tree DP, Tarjan) | recursion depth could blow the call stack — a path of ~10⁵+ nodes (a long chain or a huge grid) risks a stack overflow |
+| the algorithm is naturally recursive (topo sort, cycle colors, tree DP, Tarjan) | recursion depth could overflow the call stack: a path of ~10⁵+ nodes (a long chain or a huge grid) is enough |
 | readability matters and depth is bounded | you must control memory or pause/resume the traversal explicitly |
 
-The rule of thumb: reach for recursion first because it gives pre-order and post-order for free, and switch to an explicit stack only when the recursion depth is a real risk or you genuinely just need "did I touch every node." For the common interview grid (say up to a few thousand cells per path), recursion is fine; for an adversarial single chain of 10⁵ nodes, convert to a stack.
+Use recursion first, because it gives you pre-order and post-order directly. Switch to an explicit stack only when recursion depth is a real risk, or when you only need to know which nodes you reached. For the common interview grid (say up to a few thousand cells per path), recursion is fine; for an adversarial single chain of 10⁵ nodes, convert to a stack.
 
 ## Variation: visit every component, not just one
 
@@ -362,7 +362,7 @@ Problem family:
 
 **What we tweak:** the representation. The node is not an integer index into `g`; it is a coordinate or a configuration, and neighbors are *computed* instead of stored.
 
-A grid is a graph where each cell `(r,c)` is a node and its neighbors are the in-bounds, walkable adjacent cells. You never build an adjacency list — you generate neighbors on demand. The traversal loop is byte-for-byte the same; only `for _, v := range g[u]` is replaced by a neighbor generator.
+A grid is a graph where each cell `(r,c)` is a node and its neighbors are the in-bounds, walkable adjacent cells. You never build an adjacency list; you generate neighbors when you need them. The traversal loop is the same, except `for _, v := range g[u]` is replaced by a neighbor generator.
 
 ```go
 var dirs = [4][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
@@ -406,7 +406,7 @@ The diff from the integer-node BFS is only the neighbor step:
 +     if inBounds(nr, nc) && !seen[nr][nc] && grid[nr][nc] != '#' {
 ```
 
-The same trick covers state-space search, where a "node" is a board configuration, a lock combination, or a tuple of positions, and an "edge" is a legal move. Once you can write `neighbors(state)`, BFS and DFS apply unchanged.
+The same approach covers state-space search, where a "node" is a board configuration, a lock combination, or a tuple of positions, and an "edge" is a legal move. Once you can write `neighbors(state)`, BFS and DFS apply unchanged.
 
 - [Number of Islands (LC 200)](https://leetcode.com/problems/number-of-islands/)
 - [Flood Fill (LC 733)](https://leetcode.com/problems/flood-fill/)
@@ -457,7 +457,7 @@ func numIslands(grid [][]byte) int {
 >
 > In a grid, `2` is a rotten orange, `1` is fresh, `0` is empty. Each minute, a fresh orange adjacent to a rotten one rots. Return the minutes until none are fresh, or `-1` if impossible.
 
-This is layer-batched BFS with **many sources** (every rotten orange starts at distance 0). The layer count is the answer. Multi-source BFS is treated in full in Part 3; here it is the natural consequence of seeding the queue with more than one node.
+This is layer-batched BFS with **many sources** (every rotten orange starts at distance 0). The layer count is the answer. Part 3 covers multi-source BFS in full; here it only means putting more than one node in the queue at the start.
 
 ```go
 func orangesRotting(grid [][]int) int {
@@ -504,7 +504,7 @@ func orangesRotting(grid [][]int) int {
 }
 ```
 
-**Where did `seen` go?** This solution never allocates a `seen` array, yet the traversal invariant still holds. The trick: the grid *is* the `seen` array. The skeleton needs `seen` only to guarantee "once a node leaves `unseen`, it never returns," so each cell is enqueued exactly once. Here the cell's own value carries that state:
+**Where did `seen` go?** This solution never allocates a `seen` array, but the traversal invariant still holds, because the grid does the same job. The skeleton needs `seen` only to guarantee "once a node leaves `unseen`, it never returns," so each cell is enqueued exactly once. Here the cell's own value carries that state:
 
 ```text
 grid[r][c] == 1  -> unseen      (a fresh orange, still enqueueable)
@@ -512,9 +512,9 @@ grid[r][c] == 2  -> seen/done   (rotten: source or just-rotted)
 grid[r][c] == 0  -> not a node  (empty cell, never a candidate)
 ```
 
-The line `grid[nr][nc] = 2` is doing exactly what `seen[v] = true` does in the integer-node BFS, and the guard `grid[nr][nc] != 1` is exactly the `if !seen[v]` check. A fresh cell flips to `2` the instant it is enqueued, so the `!= 1` test rejects it forever after — no cell is ever enqueued twice. A separate `seen` would just restate what the grid already records.
+The line `grid[nr][nc] = 2` does what `seen[v] = true` does in the integer-node BFS, and the guard `grid[nr][nc] != 1` is the `if !seen[v]` check. A fresh cell becomes `2` as soon as it is enqueued, so the `!= 1` test rejects it from then on and no cell is enqueued twice. A separate `seen` would only repeat what the grid already records.
 
-The general move:
+In general:
 
 ```text
 explicit:  seen []bool        + enqueue when !seen[v]
@@ -570,4 +570,4 @@ func cloneGraph(node *Node) *Node {
 | grid / lock / word / board | implicit graph, write `neighbors(state)` |
 | multiple starting points | seed the BFS queue with all of them |
 
-The frontier's data structure is the algorithm. A queue gives you layers; a stack gives you depth. The next part keeps the stack and reads it two different ways.
+The frontier's data structure decides the algorithm: a queue gives you layers, a stack gives you depth. Part 2 keeps the stack and uses its enter and leave moments.

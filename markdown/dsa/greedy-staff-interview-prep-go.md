@@ -27,7 +27,7 @@ With coins `{1, 2, 5}` this returns 2, which is right: `6 = 5 + 1`. With coins `
 
 ![Greedy commits to one branch; the winner was on another](assets/greedy-staff-interview-prep-go/greedy-01-commit-vs-explore.svg)
 
-Same code, different coin set, wrong answer, and nothing in the loop failed. Greedy walks a single branch of the choice tree. DP walks all of them and keeps the best. Whether a single branch is enough is a property of the problem, not the code. So the thing you actually deliver in an interview is the argument that the skipped branches never win.
+Same code, different coin set, wrong answer, and nothing in the loop failed. Greedy walks a single branch of the choice tree. DP walks all of them and keeps the best. Whether a single branch is enough is a property of the problem, not the code. So in an interview, what you need to show is that the skipped branches never win.
 
 ### Two ways to prove a greedy is safe
 

@@ -2,7 +2,7 @@
 
 Audience: Senior and staff interviews
 Language: Go 1.22
-Goal: learn what the pop and dequeue actually prove, then watch every named problem fall out as a small change.
+Goal: learn what a pop and a dequeue tell you, then solve each named problem as a small change.
 
 This note deliberately excludes:
 
@@ -10,13 +10,13 @@ This note deliberately excludes:
 - priority queue / heap (covered in `priority-queue.md`)
 - sliding window arithmetic (covered in `sliding-window.md`)
 
-What remains is the larger, often under-taught half. A stack holds work that cannot finish yet. A queue holds work that has to finish in the order it arrived. Every section from here on tweaks one thing about that definition and a new problem family drops out.
+What remains is the rest. A stack holds work that cannot finish yet. A queue holds work that has to finish in the order it arrived. Each section below changes one thing about that definition.
 
 ## Part I: Stack
 
 ### S0. A stack holds paused work; each entry is called a frame
 
-Forget "list with Push and Pop". Think of a stack as a **stand of paused work**. You're scanning input, and every so often you start a new piece of work — but the event that closes that piece hasn't arrived yet (a matching `)`, a matching `]`, an `end` log entry). So the work sits on hold on the stack.
+Think of a stack as **paused work**. You're scanning input, and every so often you start a new piece of work, but the event that closes it hasn't arrived yet (a matching `)`, a matching `]`, an `end` log entry). So the work waits on the stack.
 
 One paused entry is called a **frame**. Same word as "stack frame" in a function call. What's *in* the frame is whatever you need to remember about that piece of work so you can resume it later.
 
@@ -29,7 +29,7 @@ Concrete: scanning `(a+(b+c))` left to right, once the scanner is inside the inn
 
 You're always inside the top frame; every frame below is on hold.
 
-What a frame *contains* depends on the problem. That's the entire variety in Part I:
+What a frame *contains* depends on the problem. That is what varies across Part I:
 
 | Problem                    | Frame holds                    | What event closes it     |
 | -------------------------- | ------------------------------ | ------------------------ |
@@ -48,7 +48,7 @@ Every section below changes exactly one thing: what a frame holds, what event cl
 
 One habit to lock in early: when the input is an array, **store indexes, not values**. An index still lets you read the value, and it also gives you position, distance, width, and a way to write back into a result slot. A raw value can't do any of that.
 
-The canonical Go stack — no library, just a slice:
+The standard Go stack is just a slice:
 
 ```go
 st := []int{}            // stack of ints
@@ -141,15 +141,15 @@ Same loop, frame swapped from `byte` to `int`, because now you have to reach bac
 + for _, i := range st { remove[i] = true }  // unmatched '(' left over
 ```
 
-Identity vs position. That is the only decision in this family, and it recurs everywhere.
+Store the character or the index: that is the only decision in this family, and it comes up again later.
 
 ---
 
 ### S2. When each frame carries a running number
 
-The push/pop shape is exactly S1's; the one change is that a frame now carries a value that folds into the frame below when it closes. To *see* why that works — and to see it for every problem in this family — stop scanning the string left to right and **redraw it as nested boxes.**
+The push/pop shape is exactly S1's; the one change is that a frame now carries a value that folds into the frame below when it closes. To see why that works for every problem in this family, **redraw the string as nested boxes.**
 
-Every `(` opens a box. Only `(` opens a box, so a letter just drops into whatever box is currently open, and a `)` closes the top box. Boxes side by side are siblings; a box inside a box is nesting. That single redraw is the whole trick: in `(u(love)i)` you can now see `u`, the box `(love)`, and `i` sitting side by side in the outer box — `love` is not inside `u`.
+Every `(` opens a box. Only `(` opens a box, so a letter just drops into whatever box is currently open, and a `)` closes the top box. Boxes side by side are siblings; a box inside a box is nesting. Drawn this way, `(u(love)i)` shows `u`, the box `(love)`, and `i` side by side in the outer box; `love` is not inside `u`.
 
 ![Reading a parenthesis string as nested boxes: every ( is a box, side-by-side boxes are siblings, a box inside a box is nesting; (()(())) is an outer box holding an empty box and a box wrapping an empty box, and (u(love)i) is an outer box holding u, the box (love), and i](assets/stack-queue-staff-interview-prep-go/parens-as-boxes.svg)
 
@@ -158,7 +158,7 @@ The boxes are only the skeleton, the same for every problem. Each problem just d
 - **Scoring (LC 856):** a box holds a **number**, and closing it **doubles** that number before folding it into the parent.
 - **Word reversal (LC 1190):** a box holds **letters**, and closing it **reverses** them before folding them into the parent.
 
-So the engine never changes — three moves, the same everywhere:
+So the loop never changes. It uses the same three moves every time:
 
 ```text
 (   push a fresh empty box onto the stack
@@ -166,7 +166,7 @@ So the engine never changes — three moves, the same everywhere:
 )   close: transform the top box, then fold it into the box below
 ```
 
-**Sanity check — carry this to every problem in the family.** At each step the number of open boxes on the stack must equal the number of `)` still owed — which is nothing but S1's balance count, `(# '(' so far) − (# ')' so far)`. You can never have three open boxes with only two closes left to come. Because the input here is guaranteed balanced this holds for free, so use it in reverse, as a check on *your* code: if the open-box count ever drifts from the closes still owed, your push/pop is wrong — a `(` that forgot to push, or a `)` that folded the wrong number of times — not the string. Letters never move the count; only `(` opens a box.
+**A check that works for every problem in the family.** At each step the number of open boxes on the stack must equal the number of `)` still owed — which is nothing but S1's balance count, `(# '(' so far) − (# ')' so far)`. You can never have three open boxes with only two closes left to come. Because the input here is guaranteed balanced this holds for free, so use it in reverse, as a check on *your* code: if the open-box count ever drifts from the closes still owed, your push/pop is wrong — a `(` that forgot to push, or a `)` that folded the wrong number of times — not the string. Letters never move the count; only `(` opens a box.
 
 ```text
 scanning (u(love)i)     open = boxes on the stack, owed = ) still to arrive
@@ -213,7 +213,7 @@ Each frame answers one question: **how much have the completed boxes inside this
 - On `(`, push `0`: the new box has nothing completed inside it yet.
 - On `)`, the top box is finished. Turn its inside score into the whole box's score — `0 → 1` for `()`, otherwise `x → 2x` — and add that into the box below, because the box that just closed is now one completed child of its parent.
 
-The distinction to hold onto: **a frame stores the score *inside* an open box, not the box's final score.** Closing is what converts inside-score into whole-box-score.
+The important distinction: **a frame stores the score *inside* an open box, not the box's final score.** Closing is what converts inside-score into whole-box-score.
 
 Now watch the stack build character by character on `(()(()))` — the bottom row is the sentinel root outside all parentheses:
 
@@ -241,16 +241,16 @@ func scoreOfParentheses(s string) int {
 }
 ```
 
-The sentinel `0` at the bottom is the one trick to keep. Without it, closing the outermost box would find an empty stack and need an `if empty { ... }` branch. With it, every close has a parent to fold into.
+Keep the sentinel `0` at the bottom. Without it, closing the outermost box would find an empty stack and need an `if empty { ... }` branch. With it, every close has a parent to fold into.
 
 > **LC 1190 — Reverse Substrings Between Each Pair of Parentheses.** Reverse the substring between each matched pair, then drop all parens.
 > Sample: `"(u(love)i)"` → `"iloveu"`. `"(ed(et(oc))el)"` → `"leetcode"`.
 
-Same machine, two knobs turned: a box now fills with **letters** instead of a number, and closing **reverses** the box instead of doubling it. Watch the identical stack on `(u(love)i)`:
+Same loop with two changes: a box now fills with **letters** instead of a number, and closing **reverses** the box instead of doubling it. Watch the identical stack on `(u(love)i)`:
 
 ![Stack trace on (u(love)i): each ( pushes an empty buffer; letters append to the top buffer; each ) reverses the top buffer and appends it to the buffer below, ending at iloveu](assets/stack-queue-staff-interview-prep-go/stack-trace-1190.svg)
 
-`u` drops into the outer box; `(love)` fills its own box; closing it reverses `love → evol` and appends, so the outer box now reads `uevol`; then `i` appends and the final close reverses `uevoli → iloveu`. Same amber-fill, green-fold rhythm as LC 856 — only the cell contents and the close rule differ.
+`u` drops into the outer box; `(love)` fills its own box; closing it reverses `love → evol` and appends, so the outer box now reads `uevol`; then `i` appends and the final close reverses `uevoli → iloveu`. The same fill-then-fold steps as LC 856 — only the cell contents and the close rule differ.
 
 The whole change from the score code is the frame type and the transform on close:
 
@@ -264,13 +264,13 @@ The whole change from the score code is the frame type and the transform on clos
 + // letter c : append c to the top []byte
 ```
 
-Nothing else moves. That is the recall line for the family: **each `(` opens a box; on close, transform the box and fold it into its parent — decide what fills a box and what closing does, and the problem falls out.**
+Nothing else moves. To remember the family: **each `(` opens a box; on close, transform the box and fold it into its parent — decide what fills a box and what closing does, and the problem falls out.**
 
 ---
 
 ### S3. When each frame is a struct with several fields
 
-Same engine again. The frame is now a small struct — it carries multiple things you'll need at pop time (a partial buffer, a multiplier, a pending sign).
+Same loop again. The frame is now a small struct — it carries multiple things you'll need at pop time (a partial buffer, a multiplier, a pending sign).
 
 ![Decode String: nested frames carry prev and k](assets/stack-queue-staff-interview-prep-go/nested-decode-frames.svg)
 
@@ -377,13 +377,13 @@ func calculate(s string) int {
 }
 ```
 
-`+ -` push terms onto the stack; `* /` fold into the current top. So the stack ends up as a list of additive terms and the answer is just their sum. That's what makes precedence disappear without a parser.
+`+ -` push terms onto the stack; `* /` fold into the current top. So the stack ends up as a list of additive terms and the answer is just their sum. That handles precedence without a parser.
 
 ---
 
 ### S4. When the arriving element can destroy tops before it lands
 
-So far, whatever arrived went straight onto the stack. Change that. The new element is an actor: it may pop one or more tops as it collides with them, and it may itself die in the process. There's a small collision loop *inside* the per-element step.
+So far, whatever arrived went straight onto the stack. Change that. The new element can act: it may pop one or more tops as it collides with them, and it may itself die in the process. There's a small collision loop *inside* the per-element step.
 
 ![Asteroid Collision: the current pops tops until it lands or dies](assets/stack-queue-staff-interview-prep-go/asteroid-collision.svg)
 
@@ -481,7 +481,7 @@ func simplifyPath(p string) string {
 }
 ```
 
-The reusable move: **the stack stores the result, not the input**. Whatever is left on it at the end IS the answer. Many "string normalization" problems collapse into this once you notice.
+Here **the stack stores the result, not the input**: whatever is left on it at the end is the answer. Many string-normalization problems work this way.
 
 ---
 
@@ -557,7 +557,7 @@ func (f *FreqStack) Pop() int {
 }
 ```
 
-Each occurrence of `x` sits in a *different* group `g = freq[x]`, in the order it arrived. Reading from `groups[maxFreq]` therefore gives the most recent occurrence of the most-frequent element — exactly the spec.
+Each occurrence of `x` sits in a *different* group `g = freq[x]`, in the order it arrived. Reading from `groups[maxFreq]` therefore gives the most recent occurrence of the most-frequent element , which is what the problem asks for.
 
 ---
 
@@ -722,7 +722,7 @@ func (it *NestedIterator) Next() int {
 }
 ```
 
-The stack here is a generator, hand-rolled. In a language with coroutines you'd `yield`; in Go you maintain the yield state on this stack.
+The stack here acts as a hand-written generator. In a language with coroutines you'd `yield`; in Go you keep the yield state on this stack.
 
 ---
 
@@ -771,13 +771,13 @@ func exclusiveTime(n int, logs []string) []int {
 }
 ```
 
-`prev` is not the top frame's start time. It's the timestamp when the top frame most recently started running (which resets every time another function pauses it). Missing that off-by-one is where this problem eats candidates.
+`prev` is not the top frame's start time. It's the timestamp when the top frame most recently started running (which resets every time another function pauses it). This off-by-one is the most common mistake on this problem.
 
 ---
 
 ## Part II: Queue
 
-The queue half tweaks one word from the stack definition: the pop rule fires in **arrival order**, not reverse.
+The queue half changes one thing from the stack definition: the pop rule fires in **arrival order**, not reverse.
 
 ### Q0. A queue is a promise to serve work in the order it arrived
 
@@ -785,9 +785,9 @@ Every enqueue schedules a future commitment. Every dequeue proves the oldest out
 
 ![Queue: a commitment to honor work in arrival order](assets/stack-queue-staff-interview-prep-go/queue-as-commitments.svg)
 
-BFS is the direct payoff: a node at distance `d` cannot leave the queue before every node at distance `< d`. That is the whole reason BFS finds shortest paths in unweighted graphs.
+BFS is the direct payoff: a node at distance `d` cannot leave the queue before every node at distance `< d`. That is why BFS finds shortest paths in unweighted graphs.
 
-The three knobs are the same as before, retuned: what "arrival" means, when the front is allowed to leave, and what a node stands for.
+The same three things can change: what "arrival" means, when the front is allowed to leave, and what a node stands for.
 
 Go's canonical queue is a slice with drop-and-reslice:
 
@@ -862,7 +862,7 @@ func (q *MyCircularQueue) IsEmpty() bool { return q.size == 0 }
 func (q *MyCircularQueue) IsFull() bool  { return q.size == q.cap }
 ```
 
-Two things reviewers dig into:
+Two details to explain:
 
 - **Why store `size`?** `head == tail` means empty *or* full otherwise. Storing `size` disambiguates and gives you the full capacity.
 - **Why `(tail-1+cap)%cap` for `Rear`?** `tail` is the write slot, not the last written index. The `+cap` keeps `%` non-negative in Go (Go's `%` takes the sign of the dividend).
@@ -1068,7 +1068,7 @@ func orangesRotting(g [][]int) int {
 
 LC 542 (01 Matrix) is the same skeleton with sources = all the `0`s; write the distance grid as BFS proceeds. LC 286 flips it: sources = gates, targets = empty rooms.
 
-Recognizing the pattern: whenever a problem asks "for each X, distance to the nearest Y", flip it. BFS from every Y at once, and the distance you land at X is the answer. This is the single move to remember for grid problems.
+Recognizing the pattern: whenever a problem asks "for each X, distance to the nearest Y", flip it. BFS from every Y at once, and the distance you land at X is the answer. Remember this for grid problems.
 
 ---
 
@@ -1240,7 +1240,7 @@ func (s *MyStack) Top() int    { return s.q[0] }
 func (s *MyStack) Empty() bool { return len(s.q) == 0 }
 ```
 
-Two-queue version dances on push instead: push to the empty queue, then drain the other into it. Same O(n) per push, O(1) per pop. Worth knowing both — pop-heavy variants flip which side rotates.
+The two-queue version does the work on push instead: push to the empty queue, then drain the other into it. Same O(n) per push, O(1) per pop. Worth knowing both — pop-heavy variants flip which side rotates.
 
 > **LC 649 — Dota2 Senate.** String of `R` and `D` — senators voting in a round-robin. In each turn a senator may ban one senator from the other party. The last party with a senator standing wins.
 > Sample: `"RD"` → `"Radiant"`. `"RDD"` → `"Dire"`.
@@ -1310,7 +1310,7 @@ func deckRevealedIncreasing(deck []int) []int {
 }
 ```
 
-The queue's rotation mirrors the reveal-and-bottom rotation of the actual procedure. Without seeing the inverse, this problem looks unreachable; with the queue invariant, it lands in five lines.
+The queue's rotation mirrors the reveal-and-bottom rotation of the actual procedure. Once you see the inverse, it takes about five lines.
 
 ---
 

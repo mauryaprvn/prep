@@ -16,7 +16,7 @@ A BST is a binary tree with this extra rule:
 left subtree values < node.Val < right subtree values
 ```
 
-The first thing to internalize is not search. It is inorder.
+Start with inorder traversal, not search.
 
 ```text
 inorder(node) = inorder(left), node, inorder(right)
@@ -191,7 +191,7 @@ Common problems:
 
 ![BST search path family](assets/bst-staff-interview-prep-go/03-search-path-tweaks.svg)
 
-The move is to stop thinking "DFS both children." At each node, one comparison decides which side can still contain the answer.
+You don't need to DFS both children. At each node, one comparison decides which side can still contain the answer.
 
 ### Search In BST
 
