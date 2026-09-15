@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="330" viewBox="0 0 720 330" role="img" aria-labelledby="t d">
+  <title id="t">sql.DB is a pool of connections shared by goroutines</title>
+  <desc id="d">Three goroutines use one *sql.DB. Inside it, a pool holds connections: two are in use, borrowed by goroutine 1 and goroutine 2 while their queries run, and one is idle. Goroutine 3 wants a connection; it takes the idle one, or opens a new one if the pool is below MaxOpenConns, or waits. Each connection is a real network connection to the database server. A connection goes back to the pool when Exec finishes, when Scan on a QueryRow finishes, or when rows.Close is called.</desc>
+  <defs>
+    <style>
+      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
+      .title{font-size:15px;font-weight:700}
+      .h{font-size:13px;font-weight:700;fill:#172033}
+      .lab{font-size:12px;fill:#526077}
+      .code{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#172033}
+      .g{fill:#f8fafc;stroke:#64748b;stroke-width:1.5}
+      .pool{fill:#eff6ff;stroke:#4f78b8;stroke-width:1.8}
+      .busy{fill:#fee2e2;stroke:#b91c1c;stroke-width:1.4}
+      .idle{fill:#ecfdf5;stroke:#15803d;stroke-width:1.4}
+      .srv{fill:#f1f5f9;stroke:#475569;stroke-width:1.5}
+      .ln{stroke:#64748b;stroke-width:1.5}
+      .dash{stroke:#64748b;stroke-width:1.5;stroke-dasharray:5 4}
+      .mid{text-anchor:middle}
+    </style>
+    <marker id="ah" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="720" height="330" fill="#ffffff"/>
+  <text class="t title" x="28" y="28">*sql.DB is a pool, not a connection</text>
+
+  <!-- goroutines -->
+  <rect class="g" x="28" y="60" width="150" height="40" rx="8"/>
+  <text class="t h mid" x="103" y="85">goroutine 1</text>
+  <rect class="g" x="28" y="130" width="150" height="40" rx="8"/>
+  <text class="t h mid" x="103" y="155">goroutine 2</text>
+  <rect class="g" x="28" y="200" width="150" height="40" rx="8"/>
+  <text class="t h mid" x="103" y="225">goroutine 3</text>
+
+  <!-- pool -->
+  <rect class="pool" x="240" y="46" width="250" height="210" rx="12"/>
+  <text class="t h" x="256" y="68">*sql.DB</text>
+
+  <rect class="busy" x="272" y="66" width="190" height="36" rx="7"/>
+  <text class="t h mid" x="367" y="89">conn A: in use</text>
+  <rect class="busy" x="272" y="136" width="190" height="36" rx="7"/>
+  <text class="t h mid" x="367" y="159">conn B: in use</text>
+  <rect class="idle" x="272" y="206" width="190" height="36" rx="7"/>
+  <text class="t h mid" x="367" y="229">conn C: idle</text>
+
+  <line class="ln" x1="178" y1="80" x2="270" y2="84" marker-end="url(#ah)"/>
+  <line class="ln" x1="178" y1="150" x2="270" y2="154" marker-end="url(#ah)"/>
+  <line class="dash" x1="178" y1="220" x2="270" y2="224" marker-end="url(#ah)"/>
+
+  <!-- server -->
+  <rect class="srv" x="560" y="46" width="132" height="210" rx="12"/>
+  <text class="t h mid" x="626" y="146">database</text>
+  <text class="t h mid" x="626" y="164">server</text>
+  <line class="ln" x1="462" y1="84" x2="558" y2="84"/>
+  <line class="ln" x1="462" y1="154" x2="558" y2="154"/>
+  <line class="ln" x1="462" y1="224" x2="558" y2="224"/>
+  <text class="t lab mid" x="510" y="78">TCP</text>
+
+  <text class="t lab" x="28" y="282">A call borrows a free connection, opens a new one (up to MaxOpenConns), or waits for one.</text>
+  <text class="t lab" x="28" y="302">The connection goes back when ExecContext returns, when QueryRow's Scan returns,</text>
+  <text class="t lab" x="28" y="320">or when rows.Close is called. Forget rows.Close and it never comes back.</text>
+</svg>

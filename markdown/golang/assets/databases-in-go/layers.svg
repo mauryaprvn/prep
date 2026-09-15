@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="330" viewBox="0 0 720 330" role="img" aria-labelledby="t d">
+  <title id="t">The layers between your Go code and a database</title>
+  <desc id="d">Left column, for SQL databases: your code calls database/sql, which manages a pool of connections and calls a driver such as pgx, go-sql-driver/mysql, or go-sqlite3. The driver speaks the database's network protocol to PostgreSQL or MySQL, or calls the SQLite library in the same process. Right column, for MongoDB and Redis: your code calls the database's own client library, which has its own pool and talks to the server directly. database/sql is not involved.</desc>
+  <defs>
+    <style>
+      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
+      .title{font-size:15px;font-weight:700}
+      .h{font-size:13px;font-weight:700;fill:#172033}
+      .lab{font-size:12px;fill:#526077}
+      .code{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#172033}
+      .you{fill:#f8fafc;stroke:#64748b;stroke-width:1.5}
+      .std{fill:#eff6ff;stroke:#4f78b8;stroke-width:1.5}
+      .drv{fill:#fefce8;stroke:#a16207;stroke-width:1.5}
+      .srv{fill:#ecfdf5;stroke:#15803d;stroke-width:1.5}
+      .ln{stroke:#64748b;stroke-width:1.5}
+      .mid{text-anchor:middle}
+    </style>
+    <marker id="ah" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="720" height="330" fill="#ffffff"/>
+  <text class="t title" x="28" y="28">SQL databases</text>
+  <text class="t title" x="420" y="28">MongoDB and Redis</text>
+
+  <!-- left column -->
+  <rect class="you" x="28" y="44" width="340" height="44" rx="8"/>
+  <text class="t h mid" x="198" y="64">your code</text>
+  <text class="code mid" x="198" y="80">db.QueryContext(ctx, "SELECT ...")</text>
+  <line class="ln" x1="198" y1="88" x2="198" y2="106" marker-end="url(#ah)"/>
+
+  <rect class="std" x="28" y="108" width="340" height="52" rx="8"/>
+  <text class="t h mid" x="198" y="128">database/sql (standard library)</text>
+  <text class="t lab mid" x="198" y="148">one API for every SQL database, plus the connection pool</text>
+  <line class="ln" x1="198" y1="160" x2="198" y2="178" marker-end="url(#ah)"/>
+
+  <rect class="drv" x="28" y="180" width="340" height="52" rx="8"/>
+  <text class="t h mid" x="198" y="200">driver (third-party module)</text>
+  <text class="code mid" x="198" y="220">pgx   go-sql-driver/mysql   go-sqlite3</text>
+  <line class="ln" x1="198" y1="232" x2="198" y2="250" marker-end="url(#ah)"/>
+
+  <rect class="srv" x="28" y="252" width="340" height="52" rx="8"/>
+  <text class="t h mid" x="198" y="272">database</text>
+  <text class="t lab mid" x="198" y="292">PostgreSQL, MySQL (network)   SQLite (a file)</text>
+
+  <!-- right column -->
+  <rect class="you" x="420" y="44" width="272" height="44" rx="8"/>
+  <text class="t h mid" x="556" y="64">your code</text>
+  <text class="code mid" x="556" y="80">coll.FindOne(ctx, filter)</text>
+  <line class="ln" x1="556" y1="88" x2="556" y2="178" marker-end="url(#ah)"/>
+  <text class="t lab" x="566" y="130">no database/sql</text>
+
+  <rect class="drv" x="420" y="180" width="272" height="52" rx="8"/>
+  <text class="t h mid" x="556" y="200">client library with its own pool</text>
+  <text class="code mid" x="556" y="220">mongo-driver   go-redis</text>
+  <line class="ln" x1="556" y1="232" x2="556" y2="250" marker-end="url(#ah)"/>
+
+  <rect class="srv" x="420" y="252" width="272" height="52" rx="8"/>
+  <text class="t h mid" x="556" y="272">database</text>
+  <text class="t lab mid" x="556" y="292">MongoDB, Redis (network)</text>
+
+  <text class="t lab" x="28" y="322">Same habits on both sides: one client for the whole program, a context on every call.</text>
+</svg>

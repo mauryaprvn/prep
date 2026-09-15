@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="290" viewBox="0 0 720 290" role="img" aria-labelledby="t d">
+  <title id="t">A transaction lives on one connection</title>
+  <desc id="d">BeginTx takes connection A out of the pool and keeps it until Commit or Rollback. Calls on tx, such as tx.ExecContext for the stock update and the order insert, run on connection A inside the transaction. A call on db in the middle, such as db.QueryRowContext, borrows a different connection B, so it runs outside the transaction and cannot see the uncommitted changes. If the pool has only one connection, that call waits forever for connection A.</desc>
+  <defs>
+    <style>
+      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
+      .title{font-size:15px;font-weight:700}
+      .h{font-size:13px;font-weight:700;fill:#172033}
+      .lab{font-size:12px;fill:#526077}
+      .code{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#172033}
+      .tx{fill:#eff6ff;stroke:#4f78b8;stroke-width:1.8}
+      .step{fill:#ffffff;stroke:#4f78b8;stroke-width:1.2}
+      .bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:1.4}
+      .badt{fill:#b91c1c;font-size:12px}
+      .ln{stroke:#64748b;stroke-width:1.5}
+      .mid{text-anchor:middle}
+    </style>
+    <marker id="ah" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="720" height="290" fill="#ffffff"/>
+  <text class="t title" x="28" y="28">A transaction lives on one connection</text>
+
+  <rect class="tx" x="28" y="48" width="664" height="110" rx="12"/>
+  <text class="t h" x="44" y="70">connection A, taken out of the pool by BeginTx</text>
+
+  <rect class="step" x="44" y="84" width="136" height="54" rx="7"/>
+  <text class="code mid" x="112" y="108">db.BeginTx</text>
+  <text class="t lab mid" x="112" y="126">start</text>
+  <line class="ln" x1="180" y1="111" x2="200" y2="111" marker-end="url(#ah)"/>
+
+  <rect class="step" x="202" y="84" width="150" height="54" rx="7"/>
+  <text class="code mid" x="277" y="108">tx.ExecContext</text>
+  <text class="t lab mid" x="277" y="126">UPDATE stock</text>
+  <line class="ln" x1="352" y1="111" x2="372" y2="111" marker-end="url(#ah)"/>
+
+  <rect class="step" x="374" y="84" width="150" height="54" rx="7"/>
+  <text class="code mid" x="449" y="108">tx.ExecContext</text>
+  <text class="t lab mid" x="449" y="126">INSERT order</text>
+  <line class="ln" x1="524" y1="111" x2="544" y2="111" marker-end="url(#ah)"/>
+
+  <rect class="step" x="546" y="84" width="130" height="54" rx="7"/>
+  <text class="code mid" x="611" y="108">tx.Commit</text>
+  <text class="t lab mid" x="611" y="126">A goes back</text>
+
+  <line class="ln" x1="362" y1="158" x2="362" y2="190" marker-end="url(#ah)"/>
+  <rect class="bad" x="196" y="192" width="332" height="50" rx="8"/>
+  <text class="code mid" x="362" y="212">db.QueryRowContext  (a mistake)</text>
+  <text class="t lab mid" x="362" y="230">borrows connection B, outside the transaction</text>
+
+  <text class="t badt" x="28" y="266">It cannot see the uncommitted UPDATE. With SetMaxOpenConns(1) there is no B, so it waits forever.</text>
+  <text class="t lab" x="28" y="284">Inside a transaction, call every method on tx, never on db.</text>
+</svg>

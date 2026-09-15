@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="270" viewBox="0 0 720 270" role="img" aria-labelledby="t d">
+  <title id="t">Cache-aside: read from Redis first, fall back to the SQL database</title>
+  <desc id="d">Step 1: the service calls rdb.Get for key product:42. If Redis has the key, the service returns the cached value. Step 2: if Get returns redis.Nil, the key is missing, so the service reads the product from the SQL database. Step 3: the service stores the result in Redis with rdb.Set and a TTL, then returns it. Any other error from Redis means Redis itself failed.</desc>
+  <defs>
+    <style>
+      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
+      .title{font-size:15px;font-weight:700}
+      .h{font-size:13px;font-weight:700;fill:#172033}
+      .lab{font-size:12px;fill:#526077}
+      .code{font-family:ui-monospace,Menlo,monospace;font-size:12px;fill:#172033}
+      .svc{fill:#f8fafc;stroke:#64748b;stroke-width:1.5}
+      .redis{fill:#fee2e2;stroke:#b91c1c;stroke-width:1.5}
+      .sql{fill:#eff6ff;stroke:#4f78b8;stroke-width:1.5}
+      .ln{stroke:#64748b;stroke-width:1.5}
+      .num{font-size:12px;font-weight:700;fill:#ffffff}
+      .dot{fill:#334155}
+      .mid{text-anchor:middle}
+    </style>
+    <marker id="ah" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="720" height="270" fill="#ffffff"/>
+  <text class="t title" x="28" y="28">Cache-aside with Redis in front of SQL</text>
+
+  <rect class="svc" x="28" y="100" width="170" height="70" rx="10"/>
+  <text class="t h mid" x="113" y="130">your service</text>
+  <text class="code mid" x="113" y="150">product 42</text>
+
+  <rect class="redis" x="330" y="50" width="200" height="64" rx="10"/>
+  <text class="t h mid" x="430" y="76">Redis</text>
+  <text class="code mid" x="430" y="96">key product:42</text>
+
+  <rect class="sql" x="330" y="160" width="200" height="64" rx="10"/>
+  <text class="t h mid" x="430" y="186">SQL database</text>
+  <text class="code mid" x="430" y="206">products row 42</text>
+
+  <!-- 1: get -->
+  <line class="ln" x1="198" y1="112" x2="328" y2="74" marker-end="url(#ah)"/>
+  <circle class="dot" cx="258" cy="80" r="10"/><text class="t num mid" x="258" y="84">1</text>
+  <!-- 3: set -->
+  <line class="ln" x1="200" y1="134" x2="328" y2="96" marker-end="url(#ah)"/>
+  <circle class="dot" cx="282" cy="124" r="10"/><text class="t num mid" x="282" y="128">3</text>
+  <!-- 2: sql -->
+  <line class="ln" x1="198" y1="158" x2="328" y2="190" marker-end="url(#ah)"/>
+  <circle class="dot" cx="258" cy="186" r="10"/><text class="t num mid" x="258" y="190">2</text>
+
+  <circle class="dot" cx="566" cy="76" r="10"/><text class="t num mid" x="566" y="80">1</text>
+  <text class="t lab" x="584" y="72">rdb.Get. Found:</text>
+  <text class="t lab" x="584" y="88">return it.</text>
+  <circle class="dot" cx="566" cy="124" r="10"/><text class="t num mid" x="566" y="128">2</text>
+  <text class="t lab" x="584" y="120">redis.Nil: read</text>
+  <text class="t lab" x="584" y="136">from SQL.</text>
+  <circle class="dot" cx="566" cy="172" r="10"/><text class="t num mid" x="566" y="176">3</text>
+  <text class="t lab" x="584" y="168">rdb.Set with a</text>
+  <text class="t lab" x="584" y="184">TTL, return it.</text>
+
+  <text class="t lab" x="28" y="256">redis.Nil means the key does not exist. Any other error means Redis itself failed.</text>
+</svg>
