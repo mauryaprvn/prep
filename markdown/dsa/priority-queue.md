@@ -16,7 +16,7 @@ Source scan used for this tutorial:
 - [TakeUForward priority queue using binary heaps](https://takeuforward.org/data-structure/introduction-to-priority-queues-using-binary-heaps/) for prerequisite heap operations and common variations.
 - [Go `container/heap`](https://pkg.go.dev/container/heap) for the exact Go API.
 
-The important habit is not "use a heap." It is:
+Before reaching for a heap, answer these:
 
 ```text
 What does one heap entry represent?
@@ -78,7 +78,7 @@ func (h *MinHeap) Pop() any {
 }
 ```
 
-Critical Go rule:
+The Go rule to remember:
 
 ```text
 Call heap.Push(h, x) and heap.Pop(h).
@@ -124,7 +124,7 @@ func (h EntryHeap) Less(i, j int) bool {
 }
 ```
 
-This is the transition from "heap of numbers" to real interview problems:
+Most interview problems need this:
 
 - top k frequent: `priority = frequency`
 - k closest points: `priority = distance`
@@ -155,7 +155,7 @@ Root meaning: kth largest, also the weakest kept value
 
 ![Top-K pattern: fixed-size min-heap maintaining K largest](assets/priority-queue/top-k-pattern.svg)
 
-The key mental shift: the root is not always "the answer to return immediately." Sometimes it is the boundary that tells you what no longer belongs.
+The root isn't always the answer to return. Sometimes it is the boundary that tells you what to evict.
 
 ### 5. Variation: One Heap To Two Heaps
 
@@ -188,7 +188,7 @@ if hi.Len() > lo.Len() {
 
 ![Two heaps: balanced partition for running median](assets/priority-queue/two-heaps-partition.svg)
 
-This is not "two priority queues because the problem is hard." It is a partition:
+The two heaps split the data into two halves:
 
 - `lo.root` is the largest value in the lower half.
 - `hi.root` is the smallest value in the upper half.
@@ -221,7 +221,7 @@ for heap not empty:
 
 ![K-Way Merge: cursor per stream in a min-heap](assets/priority-queue/k-way-merge-cursors.svg)
 
-The invariant is precise: **one active cursor per stream**. The root is the next globally smallest candidate across all streams.
+The invariant: **one active cursor per stream**. The root is the next globally smallest candidate across all streams.
 
 ### 7. Variation: Available-Now Heap
 
@@ -253,7 +253,7 @@ time=9:    task 1 is available; task 2 is still future
 time=10:   task 2 becomes available
 ```
 
-If you put all tasks into the heap immediately by duration, you would incorrectly run the duration-1 task before it has arrived. The heap is not solving "global best." It is solving **best among currently eligible candidates**.
+If you put all tasks into the heap immediately by duration, you would incorrectly run the duration-1 task before it has arrived. The heap finds the **best among currently eligible candidates**, not the best overall.
 
 Examples:
 
@@ -264,7 +264,7 @@ Examples:
 | Single-Threaded CPU ([LC 1834](https://leetcode.com/problems/single-threaded-cpu/)) | tasks whose enqueue time is in the future | shortest available task |
 | Task Scheduler ([LC 621](https://leetcode.com/problems/task-scheduler/)) | task types still in cooldown | highest remaining available frequency |
 
-The staff-level proof is usually an exchange argument: once eligibility is respected, choosing a worse available candidate cannot improve the future compared with choosing the best available candidate.
+The proof is usually an exchange argument: once eligibility is respected, choosing a worse available candidate cannot improve the future compared with choosing the best available candidate.
 
 ### 8. Variation: Lazy Deletion
 
@@ -318,7 +318,7 @@ root is 7
 delayed[7] > 0, so pop and discard it
 ```
 
-The heap may contain stale values, but the root is cleaned before use. That is the invariant: **the root is valid after pruning**, not "the heap contains only valid values."
+The heap may contain stale values, but the root is cleaned before use. So the invariant is **the root is valid after pruning**, not that every value in the heap is valid.
 
 Use lazy deletion when:
 
@@ -528,7 +528,7 @@ Complexity: O(n log k) time, O(n + k) space. Bucket sort can reach O(n) time whe
 
 ### LC 347 Follow-Up: Top K Frequent Over A Stream
 
-The array solution counts everything first, then builds one heap. The common interview follow-up removes that luxury: elements arrive one at a time and never stop, and after each `Add(x)` you may be asked for the current k most frequent. A stream has no "count everything first" step, because frequencies keep moving.
+The array solution counts everything first, then builds one heap. The common interview follow-up takes that away: elements arrive one at a time and never stop, and after each `Add(x)` you may be asked for the current k most frequent. A stream has no "count everything first" step, because frequencies keep moving.
 
 Reusing the size-k heap from the array version directly breaks in three ways:
 
@@ -536,7 +536,7 @@ Reusing the size-k heap from the array version directly breaks in three ways:
 - **Stale priority.** Even one entry per element goes wrong: an `x` sitting in the heap at frequency 2 that later climbs to 9 stays ordered as 2 until you re-sift it, and re-sifting needs `x`'s current index.
 - **Evicted then hot.** An `x` you dropped while it was rare can later become the most frequent thing in the stream. A bare size-k heap threw it away and has no way to bring it back.
 
-The last failure forces the key decision: you must keep a count for **every** distinct element, not just the k in the heap. The heap becomes a *view* onto those counts, not the source of truth.
+The last failure decides the design: you must keep a count for **every** distinct element, not just the k in the heap. The heap becomes a *view* onto those counts, not the source of truth.
 
 **Exact, insert-only stream.** Keep `count[x]` for all elements and a size-`k` min-heap of just the current top-k values, ordered by their live count. The root is the weakest kept element. The heap stores only values and reads each value's frequency from the shared `count` map, so a bump is visible to `Less` immediately and `heap.Fix` can re-sift in place.
 
@@ -614,11 +614,11 @@ func (fs *FreqStream) TopK() []int {
 }
 ```
 
-This stays exact because a counting stream only ever increments. An outside element can cross into the top-k only through its own `Add`, and that add compares it against the current weakest, so it enters exactly when it first passes the boundary. `heap.Fix` keeps an already-tracked element ordered when its count rises. `Add` is O(log k); the count map is O(D) for D distinct elements, which is the unavoidable price of an exact answer. This is the indexed heap from the Lazy Deletion section applied to a live frequency: `heap.Fix` at a tracked index replaces the array version's "push once, never update."
+This stays exact because a counting stream only ever increments. An outside element can cross into the top-k only through its own `Add`, and that add compares it against the current weakest, so it enters exactly when it first passes the boundary. `heap.Fix` keeps an already-tracked element ordered when its count rises. `Add` is O(log k); the count map is O(D) for D distinct elements, which you can't avoid if the answer must be exact. This is the indexed heap from the Lazy Deletion section applied to a live frequency: `heap.Fix` at a tracked index replaces the array version's "push once, never update."
 
-**O(1) increment.** If adds dominate and you want no `log k` per element, drop the heap for frequency buckets: `count[x]` plus a doubly linked list of frequency nodes, each holding the set of elements at that frequency. `Add(x)` unlinks `x` from bucket `f` and moves it to bucket `f+1`, creating that bucket next door if missing — amortized O(1), because you only ever step to the adjacent bucket. Reading the top k walks from the highest-frequency bucket downward, O(k). This is exactly the LFU cache mechanism ([LC 460](https://leetcode.com/problems/lfu-cache/)); a trending-topics feed reads the top bucket instead of evicting the bottom one.
+**O(1) increment.** If adds dominate and you want no `log k` per element, drop the heap for frequency buckets: `count[x]` plus a doubly linked list of frequency nodes, each holding the set of elements at that frequency. `Add(x)` unlinks `x` from bucket `f` and moves it to bucket `f+1`, creating that bucket next to `f` if it's missing. That is amortized O(1), because you only ever move to the adjacent bucket. Reading the top k walks from the highest-frequency bucket downward, O(k). This is the same mechanism as the LFU cache ([LC 460](https://leetcode.com/problems/lfu-cache/)); a trending-topics feed reads the top bucket instead of evicting the bottom one.
 
-**Unbounded stream, bounded memory.** Exact top-k needs O(D) space. When D is astronomically large — every URL, every search query — you cannot afford a counter per distinct element, so you trade exactness for a fixed number of counters. **Space-Saving** keeps `m` counters (`m` a small multiple of `k`) plus an overestimate per counter:
+**Unbounded stream, bounded memory.** Exact top-k needs O(D) space. When D is very large (every URL, every search query), you can't afford a counter per distinct element, so you trade exactness for a fixed number of counters. **Space-Saving** keeps `m` counters (`m` a small multiple of `k`) plus an overestimate per counter:
 
 ```text
 on x:
@@ -632,9 +632,9 @@ on x:
 answer: the k highest counters
 ```
 
-Any element whose true frequency exceeds `total/m` is guaranteed to still be monitored, and each stored count is an overestimate no larger than the current minimum counter. The min-count lookup is a min-heap (O(log m)) or the Stream-Summary bucket list (O(1)) — the same "root is the item to evict" idea from the fixed-size top-k pattern. Count-Min Sketch plus a size-k heap is the other standard sketch: hash-based approximate counts in sublinear space, with a size-k min-heap tracking the heavy hitters.
+Any element whose true frequency exceeds `total/m` is guaranteed to still be monitored, and each stored count is an overestimate no larger than the current minimum counter. The min-count lookup is a min-heap (O(log m)) or the Stream-Summary bucket list (O(1)), the same "root is the item to evict" idea as the fixed-size top-k pattern. Count-Min Sketch plus a size-k heap is the other standard sketch: hash-based approximate counts in sublinear space, with a size-k min-heap tracking the heavy hitters.
 
-**Sliding window ("top k in the last W").** Now counts also *decrease* as items leave the window, so the insert-only argument fails and the size-k min-heap is no longer exact — an evicted element's true count can drop below a stale heap entry. Keep per-window counts and fall back to lazy deletion, or rebuild a fresh structure per window.
+**Sliding window ("top k in the last W").** Now counts also *decrease* as items leave the window, so the insert-only argument fails and the size-k min-heap is no longer exact: an evicted element's true count can drop below a stale heap entry. Keep per-window counts and fall back to lazy deletion, or rebuild a fresh structure per window.
 
 ### [LC 295](https://leetcode.com/problems/find-median-from-data-stream/): Find Median From Data Stream
 
@@ -701,7 +701,7 @@ func (mf *MedianFinder) FindMedian() float64 {
 }
 ```
 
-Staff-level follow-up: sliding window median adds expiry. Use two heaps plus lazy deletion and logical sizes, or use an indexed heap / balanced tree if deletes dominate.
+Follow-up: sliding window median adds expiry. Use two heaps plus lazy deletion and logical sizes, or use an indexed heap / balanced tree if deletes dominate.
 
 ### [LC 480](https://leetcode.com/problems/sliding-window-median/): Sliding Window Median
 
@@ -845,7 +845,7 @@ func medianSlidingWindow(nums []int, k int) []float64 {
 }
 ```
 
-The important detail is `loSize` and `hiSize`: they count logically valid elements. The physical heap lengths may be larger because stale values remain until they reach the root.
+Note `loSize` and `hiSize`: they count logically valid elements. The physical heap lengths may be larger because stale values remain until they reach the root.
 
 ### [LC 23](https://leetcode.com/problems/merge-k-sorted-lists/): Merge K Sorted Lists
 

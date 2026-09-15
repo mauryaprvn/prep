@@ -10,7 +10,7 @@ definition -> invariant -> variation -> problem family -> code
 
 ## The idea: "first time seen" was a relaxation all along
 
-In Part 1, BFS set a distance the first time it discovered a node, and that was correct because the FIFO queue handed out nodes in distance order. Generalize that hidden step into a named operation:
+In Part 1, BFS set a distance the first time it discovered a node, and that was correct because the FIFO queue handed out nodes in distance order. Give that step a name:
 
 ```text
 relax(u, v, w):
@@ -28,7 +28,7 @@ A shortest-path algorithm is now fully described by two choices:
 
 ![Relaxation: an edge offers v a cheaper route through u](assets/graph/relaxation.svg)
 
-BFS is the special case where every weight is 1, so distance order equals discovery order and `dist[u]` is final the moment `u` is dequeued. The rest of this part relaxes that assumption one weight model at a time.
+BFS is the special case where every weight is 1, so distance order equals discovery order and `dist[u]` is final the moment `u` is dequeued. The rest of this part drops that assumption, one weight model at a time.
 
 ```text
 all weights = 1        -> BFS (queue)
@@ -66,7 +66,7 @@ func bfsDist(g [][]int, src int) []int {
 }
 ```
 
-`dist[v] == -1` is doing double duty as the visited check and the relaxation guard. With unit weights, the first relaxation is always the best, so no node is ever relaxed twice. That stops being true the moment weights vary.
+`dist[v] == -1` works as both the visited check and the relaxation guard. With unit weights, the first relaxation is always the best, so no node is ever relaxed twice. That stops being true once weights differ.
 
 - [Shortest Path in Binary Matrix (LC 1091)](https://leetcode.com/problems/shortest-path-in-binary-matrix/)
 
@@ -104,7 +104,7 @@ func multiSourceBFS(g [][]int, sources []int) []int {
 }
 ```
 
-The diff from single-source BFS is only the seeding loop. Conceptually it is identical to adding a virtual super-source connected to every real source with a zero-cost edge.
+The diff from single-source BFS is only the seeding loop. It is the same as adding a virtual source connected to every real source with a zero-cost edge.
 
 ```diff
 - dist[src] = 0
@@ -127,7 +127,7 @@ A plain queue assumes every edge advances the distance by the same amount. With 
 
 ![0-1 BFS: 0-edges go to the front, 1-edges to the back of a deque](assets/graph/01-bfs-deque.svg)
 
-First, one new building block. This is the first **weighted** section, and an unweighted adjacency list cannot carry costs. In Part 1 the graph was `g [][]int`, where `g[u]` simply listed the neighbor ids reachable from `u`. A weighted graph needs one extra number per neighbor — the edge's cost — so each adjacency entry becomes a tiny struct instead of a bare `int`:
+This is the first **weighted** section, and an unweighted adjacency list can't hold costs. In Part 1 the graph was `g [][]int`, where `g[u]` listed the neighbor ids reachable from `u`. A weighted graph needs one more number per neighbor, the edge's cost, so each adjacency entry becomes a small struct instead of an `int`:
 
 ```go
 // One outgoing edge from some node: where it leads, and what it costs.
@@ -137,7 +137,7 @@ type Edge struct {
 }
 ```
 
-Then `g [][]Edge` is just the weighted twin of Part 1's `g [][]int`: `g[u]` is the slice of edges leaving `u`, and inside the loop `e.to` is the neighbor and `e.weight` is its cost. The same `Edge` type carries every weighted algorithm from here on (Dijkstra, then Prim in Part 4) — it is defined once and reused.
+Then `g [][]Edge` is the weighted version of Part 1's `g [][]int`: `g[u]` is the slice of edges leaving `u`, and inside the loop `e.to` is the neighbor and `e.weight` is its cost. Every weighted algorithm from here on (Dijkstra, then Prim in Part 4) uses this same `Edge` type.
 
 ```go
 func zeroOneBFS(g [][]Edge, src, n int) []int {
@@ -174,7 +174,7 @@ The diff from BFS is the explicit relaxation (`dist[u]+cost < dist[neighbor]`) p
 
 One implementation caveat: `append([]int{e.to}, deque...)` reads cleanly but copies the whole deque, so each front-push is O(n). To actually hit O(V+E), back the deque with a ring buffer or a head/tail index pair (or `container/list`) so both ends are O(1). The slice form above is for readability only.
 
-**Is this just a segue into Dijkstra?** No — it is a real technique you reach for on its own. 0-1 BFS is the *specialization* of Dijkstra for the case where every edge is 0 or 1: it gives the same shortest distances but drops the `log V` heap factor, running in **O(V+E)** instead of **O((V+E) log V)**. Whenever a problem's "cost" is binary — a move is either free or costs one unit — prefer it over a heap. The tell is a grid or graph where some transitions are free and others charge exactly one:
+**Is this only a step toward Dijkstra?** No, you use it on its own. 0-1 BFS is Dijkstra for the case where every edge costs 0 or 1: it gives the same shortest distances without the `log V` heap factor, running in **O(V+E)** instead of **O((V+E) log V)**. When every move is either free or costs one unit, use it instead of a heap. Look for a grid or graph where some moves are free and others cost exactly one:
 
 ```text
 free move (cost 0)            charged move (cost 1)
@@ -183,18 +183,18 @@ free move (cost 0)            charged move (cost 1)
 - stay in the same component    - cross into a different one
 ```
 
-This is genuinely common on grids: the `0`/`1` weights fall out of the rules, and a `log V` saving matters at grid sizes of 10⁶ cells. It only stops working the moment a weight that is not 0 or 1 appears — then you must move up to the full heap (the very next variation).
+This is common on grids: the rules give you the `0`/`1` weights, and saving `log V` matters on grids with 10⁶ cells. It stops working as soon as a weight other than 0 or 1 appears. Then you need the full heap, which is the next variation.
 
 - [Minimum Obstacle Removal to Reach Corner (LC 2290)](https://leetcode.com/problems/minimum-obstacle-removal-to-reach-corner/) — stepping onto an obstacle costs 1, a free cell costs 0.
 - [Minimum Cost to Make at Least One Valid Path in a Grid (LC 1368)](https://leetcode.com/problems/minimum-cost-to-make-at-least-one-valid-path-in-a-grid/) — following the existing arrow is free, turning costs 1.
 
-(Contrast: [Shortest Path in a Grid with Obstacles Elimination (LC 1293)](https://leetcode.com/problems/shortest-path-in-a-grid-with-obstacles-elimination/) looks similar but every step costs 1 — it is plain BFS with the state-augmentation idea below, not 0-1 BFS.)
+(Contrast: [Shortest Path in a Grid with Obstacles Elimination (LC 1293)](https://leetcode.com/problems/shortest-path-in-a-grid-with-obstacles-elimination/) looks similar, but every step costs 1, so it is plain BFS with the state augmentation described below, not 0-1 BFS.)
 
 ## Variation: Dijkstra = order the frontier by `dist[u]`
 
 **What we tweak:** weights are now arbitrary non-negatives, so the frontier becomes a **min-heap keyed by current distance**. Always expand the closest unsettled node.
 
-With general non-negative weights you cannot expand in insertion order; a later-discovered node might be closer. A min-heap always hands you the globally smallest tentative distance, and that is the key to the correctness invariant:
+With general non-negative weights you cannot expand in insertion order; a later-discovered node might be closer. A min-heap always hands you the smallest tentative distance, and that gives the invariant that makes it correct:
 
 ```text
 when a node u is popped with the minimum tentative distance,
@@ -252,7 +252,7 @@ func dijkstra(g [][]Edge, src, n int) []int {
 
 ### Dissecting the loop, one pop at a time
 
-The whole algorithm is three moves repeated until the heap drains:
+The algorithm repeats three moves until the heap is empty:
 
 ```text
 1. pop the smallest (node u, tentative distance d) from the heap
@@ -261,11 +261,11 @@ The whole algorithm is three moves repeated until the heap drains:
    pushing a fresh heap entry for every neighbor that improves
 ```
 
-Move 2 is the line everyone squints at — `if it.dist > dist[u] { continue }`. To see *why it exists and when it fires*, you have to know one thing about Go's heap: `container/heap` gives you push and pop but **no decrease-key**. There is no O(log V) way to reach into the heap, find the existing entry for a node, and lower its key. So Dijkstra uses **lazy deletion**: when a neighbor's distance improves, you push a brand-new entry and leave the old, now-worse one sitting in the heap. A node can therefore appear in the heap several times — once per improvement.
+Move 2, `if it.dist > dist[u] { continue }`, is the confusing line. To see why it exists and when it runs, you need one fact about Go's heap: `container/heap` gives you push and pop but **no decrease-key**. There is no O(log V) way to reach into the heap, find the existing entry for a node, and lower its key. So Dijkstra uses **lazy deletion**: when a neighbor's distance improves, you push a new entry and leave the old, worse one in the heap. So a node can appear in the heap several times, once per improvement.
 
 ![A node sits in the heap twice; it settles on the first cheap pop, later pops are stale](assets/graph/dijkstra-stale-entry.svg)
 
-**How move 2 gets hit.** Trace `s→a (1), s→b (5), a→b (1)`:
+**When move 2 runs.** Trace `s→a (1), s→b (5), a→b (1)`:
 
 ```text
 pop s(0)  settle s; relax → push (a,1), (b,5)
@@ -274,9 +274,9 @@ pop b(2)  2 == dist[b] → settle b
 pop b(5)  5 > dist[b]=2 → STALE → continue, do nothing
 ```
 
-The check fires whenever a node was improved *after* an entry for it was already pushed — i.e. whenever a node has more than one relaxing in-edge. On a sparse line graph it may never fire; on a dense graph it fires constantly. Either way each node settles exactly once (its first, smallest pop), and every later pop of that node is discarded in O(1). Correctness is never at risk because a stale pop carries an *older, larger* distance — acting on it could only make things worse, and the guard refuses to.
+The check fires whenever a node was improved after an entry for it was already pushed, which happens when a node has more than one relaxing in-edge. On a sparse line graph it may never fire; on a dense graph it fires often. Either way each node settles exactly once (its first, smallest pop), and every later pop of that node is discarded in O(1). Correctness is never at risk: a stale pop has an older, larger distance, so acting on it could only make things worse, and the guard skips it.
 
-**Can you avoid stale entries?** Three options, in increasing order of machinery:
+**Can you avoid stale entries?** Three options, from least to most code:
 
 ```text
 lazy deletion (shown)   push duplicates, skip stale pops.   heap holds up to O(E)
@@ -291,19 +291,19 @@ indexed / Fibonacci heap real decrease-key: at most one entry per node, heap siz
                         name it as the theoretical optimum and move on.
 ```
 
-The one thing you must **not** do is settle a node when you *push* it. In Part 1's BFS you marked `seen` on push, because with unit weights the first push already had the final distance. In Dijkstra that is false — the first time `v` is pushed it may carry a beatable distance. **Settle on pop, never on push.** Marking on push is the classic Dijkstra bug.
+The one thing you must **not** do is settle a node when you *push* it. In Part 1's BFS you marked `seen` on push, because with unit weights the first push already had the final distance. In Dijkstra that is false: the first time `v` is pushed, a shorter distance may still be found. **Settle on pop, never on push.** Marking on push is the most common Dijkstra bug.
 
-A few more coding habits worth burning in, since interviewers poke at exactly these:
+A few more details to get right:
 
-- **The comparator must be a *min*-heap** (`Less` returns `dist[i] < dist[j]`). A copy-pasted max-heap silently computes nonsense.
-- **For a single target, return the moment you *pop* the target**, not when you push it — it is only proven final on pop. That early exit is the most common legitimate optimization.
+- **The comparator must be a *min*-heap** (`Less` returns `dist[i] < dist[j]`). A max-heap by mistake gives wrong distances without any error.
+- **For a single target, return the moment you *pop* the target**, not when you push it, because it is only final on pop. This early exit is the most common optimization.
 - **Pick an `INF` sentinel that survives `+ weight` without overflowing.** `1<<60` is safe for Go's 64-bit `int`; `math.MaxInt` then `+w` wraps to negative and corrupts the relaxation.
 - **Mind node labels.** Several problems (e.g. LC 743) number nodes `1..n`; size arrays `n+1` and ignore index 0, or you get an off-by-one.
-- **Guard relaxation from unreached nodes only where it can happen.** In this pop-driven form `dist[u]` is always real (you only relax a settled `u`), so no guard is needed — but in the edge-list form (Bellman-Ford, and the `k`-stops variant below) you must check `dist[u] != INF` before relaxing.
+- **Guard relaxation from unreached nodes only where it can happen.** In this pop-driven form `dist[u]` is always real (you only relax a settled `u`), so no guard is needed. In the edge-list form (Bellman-Ford, and the `k`-stops variant below) you must check `dist[u] != INF` before relaxing.
 
 ### Complexity, derived
 
-Charge every line of the code its own cost — `(cost of one execution) × (number of executions)` — and sum. That is the whole derivation; the picture does it line by line:
+Give every line of the code its cost, `(cost of one execution) × (number of executions)`, and add them up. The picture does this line by line:
 
 ![Annotating each line of Dijkstra with its cost and run count sums to O((V+E) log V)](assets/graph/dijkstra-complexity.svg)
 
@@ -314,7 +314,7 @@ T(V, E)  =  O(V)                +  (#pops)·O(log H)  +  (Σ_u deg(u))·O(1)  + 
             └ initialize dist ┘    └ extract-min ┘       └ scan each edge ┘    └ heap insert ┘
 ```
 
-and three facts collapse it:
+and three facts simplify it:
 
 - **`Σ_u deg(u) = E`** (directed) or `2E` (undirected) — settling every node scans every out-edge exactly once, so the edge work is linear, not `V × V`.
 - **`#pushes ≤ E`**, because each push comes from one successful relaxation and there are at most `E` of those; and **`#pops ≤ #pushes`**, since you cannot pop more than you push. Both counts are `O(E)`.
@@ -327,9 +327,9 @@ T = O(V) + O(E)·O(log V) + O(E)·O(1) + O(E)·O(log V)
   = O(V + E log V)
 ```
 
-so **`T = O((V + E) log V)`**. For a connected graph `E ≥ V − 1`, the `E log V` term dominates and it is usually written **`O(E log V)`**. Reading it intuitively: you do a constant amount of work per *edge*, a `log V` amount of work per *heap event*, and there are `O(E)` heap events — the `log V` is the entire price of using a heap, and it is exactly what buys you arbitrary non-negative weights over 0-1 BFS's plain deque.
+so **`T = O((V + E) log V)`**. For a connected graph `E ≥ V − 1`, the `E log V` term dominates and it is usually written **`O(E log V)`**. In words: you do constant work per *edge* and `log V` work per *heap operation*, and there are `O(E)` heap operations. The `log V` is the cost of using a heap, and it is what lets you handle any non-negative weights instead of only the 0 and 1 that 0-1 BFS's deque handles.
 
-(One more invariant to keep straight, used by the next variations: **non-negative weights are mandatory.** A negative edge could improve an already-settled node, breaking "final when popped." When weights can go negative, you must leave Dijkstra for Bellman-Ford.)
+(One more rule, which the next variations depend on: **non-negative weights are mandatory.** A negative edge could improve an already-settled node, breaking "final when popped." When weights can be negative, use Bellman-Ford instead.)
 
 - [Network Delay Time (LC 743)](https://leetcode.com/problems/network-delay-time/)
 - [Path With Minimum Effort (LC 1631)](https://leetcode.com/problems/path-with-minimum-effort/)
@@ -339,7 +339,7 @@ so **`T = O((V + E) log V)`**. For a connected graph `E ≥ V − 1`, the `E log
 
 **What we tweak:** keep Dijkstra's machinery, but change what "distance" accumulates and what `Less` compares.
 
-Dijkstra does not require the cost to be a sum of weights. It requires that extending a path never *decreases* the comparison key (monotonicity). Swap the relaxation arithmetic and you cover a family of problems:
+Dijkstra does not require the cost to be a sum of weights. It requires that extending a path never *decreases* the comparison key (monotonicity). Change the relaxation arithmetic and you can solve these problems:
 
 ```text
 sum of weights        dist[v] = dist[u] + w           classic shortest path
@@ -366,7 +366,7 @@ Path With Minimum Effort minimizes the largest single step, so the relaxation is
 
 **What we tweak:** the graph's "node" gains an extra coordinate, so two visits to the same physical place with different budgets are different states.
 
-**Why a plain `dist[place]` breaks.** Dijkstra's whole correctness rests on "the first time I pop a place, its distance is final." Add a budget — "at most `k` stops," "you may erase one wall" — and that invariant collapses, because the *cheapest* way to reach a place might burn the budget that a slightly costlier route would have saved. The cheapest arrival is no longer the best arrival; "best" now depends on a hidden second number. Formally, the state stopped being **Markovian**: knowing only *where* you are no longer determines your future — you also need to know *how much budget remains*.
+**Why a plain `dist[place]` breaks.** Dijkstra is correct because the first time you pop a place, its distance is final. Add a budget, such as "at most `k` stops" or "you may remove one wall," and that no longer holds. The *cheapest* way to reach a place might use up budget that a slightly more expensive route would have saved, so the cheapest arrival is not always the best one. Formally, the state is no longer **Markovian**: knowing *where* you are doesn't determine what you can do next; you also need to know *how much budget is left*.
 
 Take Cheapest Flights (`0→1` costs 100, `1→2` costs 100, `0→2` costs 500), source 0, destination 2, with at most `k = 1` stop (≤ 2 flights):
 
@@ -375,7 +375,7 @@ arrive at city 2 directly  0→2      cost 500, used 1 flight, 0 stops
 arrive at city 2 via 1     0→1→2    cost 200, used 2 flights, 1 stop
 ```
 
-If you collapse city 2 to `dist[2] = min(500, 200) = 200`, you have silently forgotten that the 200 route spent an extra flight. With `k = 0` that route is illegal and the real answer is 500 — but `dist[2]` already threw away the information needed to know that. The fix is to stop collapsing: make the budget part of the node's identity, so "city 2 reached with 1 flight" and "city 2 reached with 2 flights" are **different nodes**. On that larger graph the settle-once invariant holds again, and ordinary Dijkstra/BFS runs unchanged.
+If you store city 2 as `dist[2] = min(500, 200) = 200`, you lose the fact that the 200 route used an extra flight. With `k = 0` that route isn't allowed and the real answer is 500, but `dist[2]` no longer has the information to know that. The fix is to keep them separate: make the budget part of the node, so "city 2 reached with 1 flight" and "city 2 reached with 2 flights" are **different nodes**. On that larger graph the settle-once invariant holds again, and ordinary Dijkstra/BFS runs unchanged.
 
 ![Folding the stop count into the node turns one city into several distinct states](assets/graph/state-augmentation.svg)
 
@@ -386,7 +386,7 @@ augmented state:  dist[place][stopsUsed]   for Cheapest Flights Within K Stops
                   dist[node][parity]        when only even/odd-length paths count
 ```
 
-The mechanical recipe is always the same three steps:
+The steps are always the same:
 
 ```text
 1. find the hidden number that makes the cheapest arrival not always the best
@@ -394,9 +394,9 @@ The mechanical recipe is always the same three steps:
 3. run the same traversal; an edge now moves you in BOTH place and budget
 ```
 
-The cost is exactly the size of the new dimension: `k` stops multiplies the state space (and the runtime) by `k+1`. That is usually fine, and it is why "≤ k something" almost always means "augment the state by k."
+The cost is the size of the new dimension: `k` stops multiplies the state space (and the runtime) by `k+1`. That is usually fine, which is why a "≤ k something" constraint almost always means adding `k` to the state.
 
-Written with the tuple made explicit, the state is `(city, flightsUsed)` and the table `best[t][city]` is the SVG's columns turned into code — exactly "the cheapest cost to reach `city` using at most `t` flights" (`k` stops = `k+1` flights):
+Written out, the state is `(city, flightsUsed)`, and the table `best[t][city]` is the SVG's columns in code: the cheapest cost to reach `city` using at most `t` flights (`k` stops = `k+1` flights):
 
 ```go
 func findCheapestPrice(n int, flights [][]int, src, dst, k int) int {
@@ -430,16 +430,16 @@ func findCheapestPrice(n int, flights [][]int, src, dst, k int) int {
 }
 ```
 
-Watch the table fill, one row per flight budget:
+Here is the table filling in, one row per flight budget:
 
 ![Filling best[t][city] round by round: copy the row above, then relax each edge from it](assets/graph/cheapest-flights-dp.svg)
 
 Each round does two things, and the picture shows why both are needed:
 
-- **copy `best[t-1]` into `best[t]`** (green) — anything reachable in at most `t-1` flights is reachable in at most `t` too, so the cheap direct `0→2 = 500` from round 1 stays alive in round 2.
-- **relax every edge reading only `best[t-1]`** (blue) — in round 2, `best[1][1]=100` plus edge `1→2 (100)` gives `200`, which beats the copied `500`. Reading the previous row (never the current one) is what limits each round to **one** extra flight; reading `best[t]` mid-round would let a single round chain several flights and blow the budget.
+- **copy `best[t-1]` into `best[t]`** (green): anything reachable in at most `t-1` flights is reachable in at most `t` too, so the direct `0→2 = 500` from round 1 is kept in round 2.
+- **relax every edge reading only `best[t-1]`** (blue): in round 2, `best[1][1]=100` plus edge `1→2 (100)` gives `200`, which beats the copied `500`. Reading the previous row (never the current one) is what limits each round to **one** extra flight; reading `best[t]` mid-round would let one round chain several flights and go over the budget.
 
-**What one round buys, and why `k+1` of them.** A single round of relaxation means exactly one thing: *extend every path found so far by one more flight.* That gives each row a precise, cumulative meaning:
+**What one round does, and why there are `k+1` of them.** One round of relaxation extends every path found so far by one more flight. So each row has a clear, cumulative meaning:
 
 ```text
 row 0 (before any round):  only the source is reachable   → paths using 0 flights
@@ -449,13 +449,13 @@ after round 2:             best[2] = cheapest cost using AT MOST 2 flights
 after round t:             best[t] = cheapest cost using AT MOST t flights
 ```
 
-"`k` stops" means you may pass through `k` intermediate cities, which is `k+1` flights (`k+1` edges). So you relax `k+1` times and read the answer from row `k+1`. Relax more and you would allow longer paths you are not permitted; relax fewer and you would miss legal ones. **Bounding the rounds = bounding the edges = bounding the stops** — that single equivalence is the whole technique, and it is exactly why the same loop reappears as Bellman-Ford next.
+"`k` stops" means you may pass through `k` intermediate cities, which is `k+1` flights (`k+1` edges). So you relax `k+1` times and read the answer from row `k+1`. Relax more and you would allow paths that are too long; relax fewer and you would miss allowed ones. **Limiting the rounds limits the edges, which limits the stops.** That is the whole technique, and it is why the same loop appears again as Bellman-Ford next.
 
-**Why the array is `k+2` rows.** You need one row per flight count from `0` through `k+1` *inclusive*: row `0` is the source before any flight, then rows `1 … k+1`. That is `(k+1) − 0 + 1 = k+2` rows. The classic off-by-one is sizing it `k+1` and silently dropping either the zero-flight base row or the final `k+1` row.
+**Why the array is `k+2` rows.** You need one row per flight count from `0` through `k+1` *inclusive*: row `0` is the source before any flight, then rows `1 … k+1`. That is `(k+1) − 0 + 1 = k+2` rows. The usual off-by-one is sizing it `k+1`, which drops either the zero-flight base row or the final `k+1` row.
 
 The answer is the last row at the target: `best[k+1][dst] = best[2][2] = 200`.
 
-Now the compression. The loop only ever reads row `t-1` to write row `t`, so you can throw away every older row and keep a single rolling array plus a per-round snapshot. That collapse is *literally* bounded Bellman-Ford:
+The loop only reads row `t-1` to write row `t`, so you can drop older rows and keep one rolling array plus a copy made at the start of each round. That version is bounded Bellman-Ford:
 
 ```go
 // rolling 1-D form: same algorithm, O(n) space instead of O(n·k)
@@ -471,9 +471,9 @@ for t := 0; t <= k; t++ {
 }
 ```
 
-This is the bridge to Bellman-Ford: bounding the number of stops is the same as bounding the number of relaxation rounds. The snapshot is not optional — it is what enforces "one edge per round," exactly the role row `t-1` played above.
+This is the link to Bellman-Ford: bounding the number of stops is the same as bounding the number of relaxation rounds. You need the copy: it enforces one edge per round, the same job row `t-1` did above.
 
-**How to reach for this in an interview.** You do not pattern-match the problem name; you catch your own first solution breaking. The thought process is a short loop:
+**How to spot this in an interview.** You usually find it when your first solution breaks, not from the problem name. The steps:
 
 ```text
 1. Model it as plain shortest path first. Node = the obvious thing (a city, a cell).
@@ -485,14 +485,14 @@ This is the bridge to Bellman-Ford: bounding the number of stops is the same as 
    same Dijkstra/BFS. The greedy invariant holds again on the bigger graph.
 ```
 
-The fastest tell is in the wording. A constraint phrased as a **budget or counter** —
-"at most `k` stops," "you may remove one obstacle," "exactly an even number of edges," "with at most `c` fuel" — is almost always asking you to add that counter as a state dimension. The verbal cue to say in the room is: *"`dist[place]` isn't a sufficient state here, because the best continuation also depends on `<the budget>`, so I'll make the node `(place, budget)`."* That single sentence is what an interviewer is listening for; the code afterward is mechanical. Budget the cost too — the state space, and the runtime, multiply by the size of the new dimension (`k+1` here), so confirm that bound is acceptable before you start typing.
+The wording is the quickest clue. A constraint phrased as a **budget or counter**,
+"at most `k` stops," "you may remove one obstacle," "exactly an even number of edges," "with at most `c` fuel", almost always means you should add that counter to the state. In the interview, say it out loud: *"`dist[place]` isn't enough state here, because the best next step also depends on `<the budget>`, so I'll make the node `(place, budget)`."* Check the cost too: the state space and the runtime grow by the size of the new dimension (`k+1` here), so make sure that fits before you start writing code.
 
 - [Cheapest Flights Within K Stops (LC 787)](https://leetcode.com/problems/cheapest-flights-within-k-stops/)
 
 ## Variation: Bellman-Ford = drop the ordering, relax everything V−1 times
 
-**What we tweak:** remove the frontier entirely. With negative edges, no greedy "closest first" order is safe, so relax *every* edge, and repeat enough times that any shortest path can fully form.
+**What we tweak:** the heap is gone. With negative edges no "closest first" order is safe, so the loop relaxes *every* edge, `V-1` times, which is enough for any shortest path to form.
 
 A shortest path has at most `V-1` edges (no repeated node). One full pass over all edges extends every correct prefix by one more edge, so after `V-1` passes every shortest path is complete.
 
@@ -546,7 +546,7 @@ dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])  for k = 0..n-1
 read aloud: best i->j using {0..k} = better of (without k) and (i->k->j)
 ```
 
-The loop order is the lesson — `k` must be the **outermost** loop, because stage `k` builds on the fully-completed stage `k-1`.
+The loop order matters: `k` must be the **outermost** loop, because stage `k` builds on the completed stage `k-1`.
 
 ```go
 func floydWarshall(dist [][]int) {
@@ -579,9 +579,9 @@ Cost is `O(V³)` and space `O(V²)`. Use it when `V` is a few hundred and you ne
 | any, bounded edges | single source, ≤ k hops | k-round Bellman-Ford | O(k·E) |
 | any | all pairs, dense | Floyd-Warshall | O(V³) |
 
-Reach for the cheapest row that fits the weight model. Dijkstra is the default for "weighted shortest path"; the only reasons to leave it are negative edges (Bellman-Ford), all-pairs on a small graph (Floyd-Warshall), or unit/binary weights where a queue or deque beats a heap.
+Use the cheapest row that fits the weights. Dijkstra is the default for "weighted shortest path"; the only reasons to leave it are negative edges (Bellman-Ford), all-pairs on a small graph (Floyd-Warshall), or unit/binary weights where a queue or deque beats a heap.
 
-**2-second recall — Bellman-Ford vs Floyd-Warshall.** Ask "do I want a *row* or a *table*?"
+**Bellman-Ford vs Floyd-Warshall.** Ask whether you want one *row* of distances or a whole *table*.
 
 | | Bellman-Ford | Floyd-Warshall |
 | --- | --- | --- |
@@ -590,7 +590,7 @@ Reach for the cheapest row that fits the weight model. Dijkstra is the default f
 | Loop | relax every edge, `V−1` rounds | triple `for k / for i / for j` |
 | Cost | O(V·E) | O(V³) |
 
-If you can picture `dist[i][k] + dist[k][j]` with `k` outermost, it is Floyd. If you picture "relax all edges, `V−1` times," it is Bellman-Ford — the same loop you already met as bounded rounds in Cheapest Flights ("`k` stops = `k` rounds").
+If you can picture `dist[i][k] + dist[k][j]` with `k` outermost, it is Floyd. If you picture "relax all edges, `V−1` times," it is Bellman-Ford, the same loop as the bounded rounds in Cheapest Flights ("`k` stops = `k+1` rounds").
 
 ## Problem Set: Code
 
@@ -748,4 +748,4 @@ func max(a, b int) int { if a > b { return a }; return b }
 | negative edges, or detect a negative cycle | Bellman-Ford |
 | all pairs on a small dense graph | Floyd-Warshall |
 
-One relaxation rule, several frontiers. The frontier you pick is dictated entirely by the weight model. Part 4 changes the question from "how far" to "are these connected," and a new invariant — disjoint sets — answers it faster than any traversal.
+Every algorithm in this part uses the same relaxation rule with a different frontier, and the weights decide which frontier you need. Part 4 changes the question from "how far" to "are these connected," which disjoint sets answer faster than any traversal.

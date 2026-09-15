@@ -1,6 +1,6 @@
 # Dynamic Programming — Stocks
 
-Continues the series ([hub](dynamic-programming.md) · [1-D](dynamic-programming-1d.md) · [grids](dynamic-programming-grids.md) · [subsequences](dynamic-programming-subsequences.md) · [strings](dynamic-programming-strings.md) · [string state shapes](dynamic-programming-string-state-shape.md)). The stock problems are the cleanest example of **DP on a state machine**: the state is not just an index, it is *where you are standing* — and each day you choose a transition.
+Continues the series ([hub](dynamic-programming.md) · [1-D](dynamic-programming-1d.md) · [grids](dynamic-programming-grids.md) · [subsequences](dynamic-programming-subsequences.md) · [strings](dynamic-programming-strings.md) · [string state shapes](dynamic-programming-string-state-shape.md)). The stock problems are a clear example of **DP on a state machine**: the state is an index plus *which state you are in*, and each day you choose a transition.
 
 ![The buy/sell state machine](assets/dynamic-programming-stocks/stock-state-machine.svg)
 
@@ -31,7 +31,7 @@ f(i, IN)  = max(  prices[i] + f(i+1, OUT),  f(i+1, IN)  )   // sell or hold
 base: f(n, ·) = 0
 ```
 
-Notice the recurrence reads **`f(i+1, ·)`** — it looks *forward* in time. That one fact decides the whole table fill order, as we'll see in Step 3.
+Notice the recurrence reads **`f(i+1, ·)`** — it looks *forward* in time. That decides the table fill order, as Step 3 shows.
 
 ### Step 1 — Recursion
 
@@ -83,7 +83,7 @@ func maxProfit(prices []int) int {
 
 ### Step 3 — Tabulation (translate the memo — but fill *backward*)
 
-This is the interesting twist on the translation theme. In the prefix DPs, `f(i)` depended on *smaller* indices, so the table filled `0 → n`. Here `f(i)` depends on **`f(i+1)`** — a *larger* index — so the base case is the **last** day and the table must fill **`n → 0`**.
+The translation works a little differently here. In the prefix DPs, `f(i)` depended on *smaller* indices, so the table filled `0 → n`. Here `f(i)` depends on **`f(i+1)`** — a *larger* index — so the base case is the **last** day and the table must fill **`n → 0`**.
 
 ![The recurrence looks forward, so the table fills n → 0](assets/dynamic-programming-stocks/stock-translation.svg)
 
@@ -117,7 +117,7 @@ func maxProfit(prices []int) int {
 }
 ```
 
-`O(n)` time, `O(1)` space. The whole family below is this loop with a tweak.
+`O(n)` time, `O(1)` space. Each problem below changes this loop slightly.
 
 ---
 
@@ -162,7 +162,7 @@ func maxProfitK(k int, prices []int) int {
 > **Problem.** After you **sell**, you cannot **buy** the next day. ([LeetCode 309](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-cooldown/).)
 > **Example.** `prices = [1, 2, 3, 0, 2]` → `3` — buy `1` sell `2`, cooldown, buy `0` sell `2`.
 
-**The change:** one transition. A sell can no longer hand control to day `i+1` (you'd be allowed to buy there) — it must skip to **`i+2`**.
+**The change:** one transition. A sell can no longer hand control to day `i+1` (you'd be allowed to buy there), so it skips to **`i+2`**.
 
 ```text
 f(i, OUT) = max( -prices[i] + f(i+1, IN),  f(i+1, OUT) )   // buy or rest (unchanged)
@@ -181,7 +181,7 @@ func maxProfitCooldown(prices []int) int {
 }
 ```
 
-The only edit versus Problem 1 is `dp[i+1][0]` becoming `dp[i+2][0]` in the sell branch — and padding the array so `i+2` is in bounds.
+The only edit versus Problem 1 is `dp[i+1][0]` becoming `dp[i+2][0]` in the sell branch, plus padding the array so `i+2` is in bounds.
 
 ---
 

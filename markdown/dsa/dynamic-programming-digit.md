@@ -1,6 +1,6 @@
 # Dynamic Programming — Digit DP
 
-Continues the series ([hub](dynamic-programming.md) · [bitmask](dynamic-programming-bitmask.md) · [tree](dynamic-programming-tree.md)). Digit DP answers *"how many integers in `[L, R]` have some **digit** property?"* when `R` is astronomically large (up to `10¹⁸`) so you cannot loop over the numbers. The trick: **build the number one digit at a time, most-significant first**, and memoize on the position plus whatever the property needs to remember.
+Continues the series ([hub](dynamic-programming.md) · [bitmask](dynamic-programming-bitmask.md) · [tree](dynamic-programming-tree.md)). Digit DP answers *"how many integers in `[L, R]` have some **digit** property?"* when `R` is very large (up to `10¹⁸`), so you cannot loop over the numbers. The approach: **build the number one digit at a time, most-significant first**, and memoize on the position plus whatever the property needs to remember.
 
 ![The digit DP family](assets/dynamic-programming-digit/digit-map.svg)
 
@@ -188,7 +188,7 @@ func atMostNGivenDigitSet(digits []string, n int) int {
 }
 ```
 
-The `if !started` branch is what generates all the shorter-length numbers in one stroke: staying "not started" through the first `k` positions and then beginning yields every number with `m − k` digits. The `break` exploits the sorted digit set — once a candidate exceeds the cap, so does every later one.
+The `if !started` branch is what generates all the shorter-length numbers at once: staying "not started" through the first `k` positions and then beginning yields every number with `m − k` digits. The `break` exploits the sorted digit set — once a candidate exceeds the cap, so does every later one.
 
 ---
 
@@ -197,7 +197,7 @@ The `if !started` branch is what generates all the shorter-length numbers in one
 > **Problem.** Count integers in `[0, N]` whose **binary** representation has no two adjacent `1`s. ([Non-negative Integers without Consecutive Ones — LeetCode 600](https://leetcode.com/problems/non-negative-integers-without-consecutive-ones/).)
 > **Example.** `N = 5` → `5` — `0, 1, 2, 4, 5` qualify; `3 = 11₂` is excluded.
 
-Same skeleton, different alphabet (base 2) and a different memory: the state carries the **previous digit** so the transition can forbid `1` after `1`. This is the general digit-DP shape — `(pos, prev, tight)` — and shows that "what to remember" is the only per-problem creativity:
+Same skeleton, different alphabet (base 2) and a different memory: the state carries the **previous digit** so the transition can forbid `1` after `1`. This is the general digit-DP shape — `(pos, prev, tight)` — and the only thing that changes per problem is what the state remembers:
 
 ```go
 func findIntegers(n int) int {
@@ -257,7 +257,7 @@ Array DP                          Digit DP
   answer dp[n]            ->       solve(R) - solve(L-1)   for a range [L,R]
 ```
 
-The range reduction deserves repeating because it is half of most digit-DP problems: `count(L, R) = solve(R) − solve(L−1)`. Write `solve(N) = count in [0, N]` once; subtract to get any window.
+The range reduction is worth repeating, because most digit-DP problems use it: `count(L, R) = solve(R) − solve(L−1)`. Write `solve(N) = count in [0, N]` once; subtract to get any window.
 
 ---
 
@@ -290,4 +290,4 @@ EXAMPLES   distinct digits (2376) -> extra = 10-bit used mask
 
 ## What's next
 
-That rounds out the advanced trio (bitmask · tree · digit) layered on top of the core series. Back to the [hub](dynamic-programming.md) for the full map — every note re-skinned the same `recursion → memo → tabulation` pipeline; only the **shape of the state** changed: an index, two indices, a subset, a tree node, or a half-built number.
+That rounds out the advanced trio (bitmask · tree · digit) layered on top of the core series. Back to the [hub](dynamic-programming.md) for the full map — every note used the same `recursion → memo → tabulation` pipeline; only the **shape of the state** changed: an index, two indices, a subset, a tree node, or a half-built number.

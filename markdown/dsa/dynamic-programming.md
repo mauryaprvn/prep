@@ -1,12 +1,12 @@
 # Dynamic Programming — The Take U Forward Way
 
-Dynamic programming is just **recursion that refuses to solve the same subproblem twice**. If you can write the brute-force recursion, you already have most of the answer. The rest is a mechanical pipeline that this note drills until it is muscle memory:
+Dynamic programming is **recursion that never solves the same subproblem twice**. If you can write the brute-force recursion, you already have most of the answer. The rest follows the same four steps every time:
 
 ```text
 brute force (recursion)  ->  memoization (top-down)  ->  tabulation (bottom-up)  ->  space optimization
 ```
 
-You never *invent* a DP. You **derive** it: write the honest recursion, notice it recomputes the same states, cache them, then turn the cache into a loop, then throw away the parts of the loop you no longer read. Every problem in this note walks the exact same four steps, so the method becomes automatic and the only per-problem thinking is *"what is the state, and what are the choices?"*
+You get a DP by working from the recursion: write the plain recursion, notice it recomputes the same states, cache them, turn the cache into a loop, then drop the parts of the loop you no longer read. Every problem in this note follows those four steps, so the only thinking left per problem is *"what is the state, and what are the choices?"*
 
 ![The four-step DP recipe](assets/dynamic-programming/dp-recipe.svg)
 
@@ -29,7 +29,7 @@ When both hold, the recursion tree is fat with repeats, and caching those repeat
 
 ## How to write the recurrence (the only creative step)
 
-Take U Forward's framing reduces "writing a DP" to three questions. Answer them and the recursion writes itself.
+Take U Forward's approach turns writing a DP into three questions. Once you answer them, the recursion follows.
 
 1. **Express the problem with an index (the state).** Define `f(i)` = the answer for the subproblem described by `i`. The state is whatever you need to know to keep solving — often just an index, sometimes an index plus a flag or a remaining budget.
 2. **Explore every choice at that index.** "Do all possible stuff": take a 1-step or a 2-step, pick or skip the item, buy or sell. Each choice recurses on a smaller state.
@@ -37,11 +37,11 @@ Take U Forward's framing reduces "writing a DP" to three questions. Answer them 
 
 Then nail the **base cases** — the smallest states whose answer is known without recursing.
 
-That is the whole creative act. Everything after it is mechanical.
+That is the only part that needs creativity. The steps after it follow a fixed checklist.
 
 ### The translation step: memoize first, then flip the index
 
-**This is the single most important habit in the whole tutorial, and it recurs in every note.** Writing the top-down **memoised** version is the intuitive part — you just cache the recursion you already wrote. The bottom-up **tabulation is then a mechanical *translation* of that memo**, never a new idea you invent. Internalize the move once and it carries every problem:
+**Write the top-down memoized version first, then translate it into a table.** The memoized version is the intuitive part: you cache the recursion you already wrote. The bottom-up table is a translation of that memo, not a new idea. Every note in this series does it the same way:
 
 Recursion *expands* from `n` down to the base cases; tabulation *fills* from the base cases up to `n`. The loop variable runs the opposite way — that index flip **is** the translation.
 
@@ -57,7 +57,7 @@ Recursion (top-down)            Tabulation (bottom-up)
 
 Keep this picture in your head for the worked problem below — the "calculation" people mean when they say *"the indices get inverted"* is exactly this flip from `n..2` (recursion) to `2..n` (loop).
 
-> **Watch this diagram re-skin itself in every note.** The *state* changes shape: one index here, two in [grids](dynamic-programming-grids.md), `(item, capacity)` in [knapsack](dynamic-programming-subsequences.md), two string pointers in [LCS](dynamic-programming-strings.md), several [string state shapes](dynamic-programming-string-state-shape.md), a *subset* in [bitmask DP](dynamic-programming-bitmask.md), a *tree node* in [tree DP](dynamic-programming-tree.md), and a *half-built number* in [digit DP](dynamic-programming-digit.md). The translation move never changes: copy the base cases, flip the changing index from descending to ascending, copy the recurrence with `dp[...]` in place of `f(...)`. If you can memoize, you can always reach the table.
+> **The same translation appears in every note.** Only the *state* changes shape: one index here, two in [grids](dynamic-programming-grids.md), `(item, capacity)` in [knapsack](dynamic-programming-subsequences.md), two string pointers in [LCS](dynamic-programming-strings.md), several [string state shapes](dynamic-programming-string-state-shape.md), a *subset* in [bitmask DP](dynamic-programming-bitmask.md), a *tree node* in [tree DP](dynamic-programming-tree.md), and a *half-built number* in [digit DP](dynamic-programming-digit.md). The translation never changes: copy the base cases, flip the changing index from descending to ascending, copy the recurrence with `dp[...]` in place of `f(...)`. If you can memoize, you can always reach the table.
 
 ---
 
@@ -66,7 +66,7 @@ Keep this picture in your head for the worked problem below — the "calculation
 > **Problem.** You are climbing a staircase with `n` steps. Each move you may climb **1 or 2** steps. How many **distinct ways** can you reach the top? ([LeetCode 70](https://leetcode.com/problems/climbing-stairs/).)
 > **Example.** `n = 3` → `3` — the ways are `1+1+1`, `1+2`, `2+1`.
 
-This is the "hello world" of DP, and it is asked for real at Amazon, Google, and Adobe — usually as a warm-up before a harder grid or string DP. Master the pipeline here once and the rest of the note is variations.
+This is the simplest DP problem, and it often comes up as a warm-up before a harder grid or string DP. Once the four steps are clear here, the rest of the note is variations.
 
 ### Find the recurrence
 
@@ -85,7 +85,7 @@ f(i) = f(i-1) + f(i-2)
 - `f(0) = 1` — there is exactly one way to "be" at the ground: do nothing.
 - `f(1) = 1` — exactly one way to reach stair 1: a single 1-step.
 
-If that recurrence looks familiar, it should: **Climbing Stairs is the Fibonacci sequence shifted by one.** That single observation is worth a lot of recall — half a dozen interview problems collapse to "this is Fibonacci with a different base case or a third term."
+If that recurrence looks familiar, it should: **Climbing Stairs is the Fibonacci sequence shifted by one.** Several interview problems turn out to be Fibonacci with a different base case or a third term.
 
 ### Step 1 — Brute force (recursion)
 
@@ -112,7 +112,7 @@ Time   O(2^n)   (≈ Fibonacci-many leaf calls)
 Space  O(n)     (recursion stack depth)
 ```
 
-The fix writes itself: **those repeats are identical, so compute each one once.**
+The fix: **those repeats are identical, so compute each one once.**
 
 ### Step 2 — Memoization (top-down)
 
@@ -227,7 +227,7 @@ Space  O(1)
 | 3 | Tabulation (bottom-up) | `O(n)` | `O(n)` | invert the index, drop the stack |
 | 4 | Space optimized | `O(n)` | `O(1)` | keep only the last two states |
 
-In an interview, **say all four out loud** even if you only code the last two. Narrating "brute force is exponential because of these overlapping subproblems, memoization makes it linear, tabulation removes the stack, and since I only look back two cells I can do it in O(1) space" demonstrates the exact senior signal interviewers grade for.
+In an interview, **say all four out loud** even if you only code the last two: "brute force is exponential because of these overlapping subproblems, memoization makes it linear, tabulation removes the stack, and since I only look back two cells I can do it in O(1) space."
 
 ---
 
@@ -243,7 +243,7 @@ Each of these is Climbing Stairs with **one** thing changed. The pipeline is ide
 | Allow up to **k** steps | **Frog Jump with K distances** | sum/min over `f(i-1..i-k)` → next note; window is no longer fixed at 2 |
 | Cost between stairs | **Frog Jump** (min energy) | `dp[i] = min(dp[i-1]+|h[i]-h[i-1]|, dp[i-2]+|h[i]-h[i-2]|)` |
 
-Notice the pattern the table is teaching: **counting** problems sum, **optimization** problems take min/max, and the size of the look-back window decides how far you can space-optimize.
+In the table, **counting** problems sum, **optimization** problems take min/max, and the size of the look-back window decides how far you can space-optimize.
 
 ---
 

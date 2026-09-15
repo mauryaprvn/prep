@@ -1,13 +1,13 @@
 # Dynamic Programming — Strings
 
-Continues the series ([hub](dynamic-programming.md) · [1-D](dynamic-programming-1d.md) · [grids](dynamic-programming-grids.md) · [subsequences](dynamic-programming-subsequences.md) · [string state shapes](dynamic-programming-string-state-shape.md)). This note is about the highest-yield **two-prefix string DP** family: the state is a pair `(i, j)`, meaning "first `i` characters of one string, first `j` characters of the other." The decision is usually driven by comparing the two current last characters, `A[i-1]` and `B[j-1]`.
+Continues the series ([hub](dynamic-programming.md) · [1-D](dynamic-programming-1d.md) · [grids](dynamic-programming-grids.md) · [subsequences](dynamic-programming-subsequences.md) · [string state shapes](dynamic-programming-string-state-shape.md)). This note covers the **two-prefix string DP** family: the state is a pair `(i, j)`, meaning "first `i` characters of one string, first `j` characters of the other." The decision is usually driven by comparing the two current last characters, `A[i-1]` and `B[j-1]`.
 
 ![Match takes the diagonal; mismatch takes the best skip](assets/dynamic-programming-strings/lcs-match-mismatch.svg)
 
 - **Match** (`A[i-1] == B[j-1]`): consume both characters and move diagonally to `(i-1, j-1)`.
 - **Mismatch**: decide which prefix can shrink, then combine the available subproblems.
 
-The reusable shape is not "memorize LCS and hope." It is this checklist:
+Instead of memorizing LCS, use this checklist:
 
 | Question | What changes across problems |
 | --- | --- |
@@ -98,11 +98,11 @@ func lcs(a, b string) int {
 
 ### Step 3: Tabulation (translate the memo)
 
-You never re-derive the bottom-up version. It is a **mechanical translation** of the memoised recursion. Same comparison, same base case; only the indices **climb** instead of diving.
+You don't re-derive the bottom-up version. It is a **direct translation** of the memoised recursion. Same comparison, same base case; only the indices **climb** instead of diving.
 
 ![Translate the memoised string recursion into the table](assets/dynamic-programming-strings/strings-index-inversion.svg)
 
-The shift makes it fall out cleanly: `dp` is `(n+1) × (m+1)`, row 0 and column 0 are already zero (Go's zero value), and both loops run upward.
+With the shift, `dp` is `(n+1) × (m+1)`, row 0 and column 0 are already zero (Go's zero value), and both loops run upward.
 
 ```go
 func lcs(a, b string) int {
@@ -176,7 +176,7 @@ func reverse(s string) string {
 }
 ```
 
-Once you see LCS, a cluster of insert/delete problems become one-liners:
+Several insert/delete problems are one-line formulas on top of LCS:
 
 | Problem | Formula | Why |
 | --- | --- | --- |
@@ -185,7 +185,7 @@ Once you see LCS, a cluster of insert/delete problems become one-liners:
 | Min insertions **+** deletions to turn `A` into `B` | `n + m - 2·LCS(A,B)` | delete what's not common, insert what's missing |
 | **Shortest Common Supersequence** length | `n + m - LCS(A,B)` | shared part counted once |
 
-The reusable lesson: before writing a new recurrence, ask whether the problem is really asking "what can I keep in both strings?" If yes, LCS is probably the hidden core. If the problem adds replacements, pattern operators, contiguity, or split points, the LCS reduction may no longer be the right tool.
+Before writing a new recurrence, ask whether the problem is really asking "what can I keep in both strings?" If yes, LCS is probably the hidden core. If the problem adds replacements, pattern operators, contiguity, or split points, the LCS reduction may no longer be the right tool.
 
 ---
 
@@ -203,7 +203,7 @@ The reusable lesson: before writing a new recurrence, ask whether the problem is
 | Mismatch | skip one side, take `max` | insert/delete/replace, take `1 + min` |
 | Empty prefix | length is 0 | cost is remaining chars to insert/delete |
 
-The part that trips everyone up is **which index each operation consumes**. The rule that removes the confusion: *every operation is named for what it does to `A`* (the string being edited), and that decides which pointer moves.
+The confusing part is **which index each operation consumes**. The rule that resolves it: *every operation is named for what it does to `A`* (the string being edited), and that decides which pointer moves.
 
 ![Why each edit operation maps to that subproblem](assets/dynamic-programming-strings/edit-distance-why.svg)
 
@@ -226,9 +226,9 @@ Seen on the table, the three options are the cell to the **left** (insert), the 
 
 ![Edit Distance moves in the dp table](assets/dynamic-programming-strings/edit-distance-ops.svg)
 
-Row 0 and column 0 are the new wrinkle: converting a prefix to/from the **empty string** costs one op per character, so they count *up* instead of staying 0.
+Row 0 and column 0 are what's new: converting a prefix to/from the **empty string** costs one op per character, so they count *up* instead of staying 0.
 
-The memo-to-table translation is still mechanical. When filling `dp[i][j]`, the needed cells are already available because the loops move top-left to bottom-right:
+The memo-to-table translation works the same way. When filling `dp[i][j]`, the needed cells are already available because the loops move top-left to bottom-right:
 
 | Recursive call | Table cell | Why it is ready |
 | --- | --- | --- |
@@ -273,7 +273,7 @@ func editDistance(a, b string) int {
 > **Problem.** Count how many distinct subsequences of `s` equal `t`. ([LeetCode 115](https://leetcode.com/problems/distinct-subsequences/).)
 > **Example.** `s = "rabbbit"`, `t = "rabbit"` → `3` — three ways to pick `"rabbit"` from the three `b`s.
 
-**The change from LCS:** combine by **sum** (count), not optimize. The asymmetry is the lesson: `s` is the source string and `t` is the target pattern. Characters in `s` are optional because a subsequence can skip them. Characters in `t` are not optional because the final subsequence must equal all of `t`.
+**The change from LCS:** combine by **sum** (count), not optimize. The two strings play different roles: `s` is the source string and `t` is the target pattern. Characters in `s` are optional because a subsequence can skip them. Characters in `t` are not optional because the final subsequence must equal all of `t`.
 
 | Piece | LCS | Distinct Subsequences |
 | --- | --- | --- |
@@ -314,7 +314,7 @@ func numDistinct(s, t string) int {
 
 Note the base case `dp[i][0] = 1` carries the *count* meaning (one empty match), where LCS used `0` and Edit Distance used `i`. **The base case encodes what the answer measures**: length, cost, or number of ways.
 
-The one-row version is a useful interview sharpening. `dp[j]` means ways to form `t[0..j-1]` after scanning some prefix of `s`. Iterate `j` right-to-left so `dp[j-1]` is still the previous row's value when you add it:
+The one-row version is a useful follow-up. `dp[j]` means ways to form `t[0..j-1]` after scanning some prefix of `s`. Iterate `j` right-to-left so `dp[j-1]` is still the previous row's value when you add it:
 
 ```go
 func numDistinct1D(s, t string) int {
@@ -338,7 +338,7 @@ If the problem uses very large counts, switch to `int64` or apply the requested 
 
 ## Boundary: string DP that is not this skeleton
 
-The two-prefix table is a powerful family, not the whole string-DP universe. The fastest way to get confused in interviews is to force every string problem into LCS. Use this gate before committing to a recurrence:
+The two-prefix table covers many problems, but not all string DP. Forcing every string problem into LCS is an easy way to get stuck. Check this table before committing to a recurrence:
 
 | Problem shape | State clue | What changes |
 | --- | --- | --- |
@@ -350,7 +350,7 @@ The two-prefix table is a powerful family, not the whole string-DP universe. The
 
 ### The common umbrella: state shape plus last move
 
-These patterns are not random buckets. The common move is always the same:
+These patterns share the same steps:
 
 1. Define a string-shaped state.
 2. Ask what the **last move** was before reaching that state.
@@ -367,7 +367,7 @@ What changes is the **shape** of the state. LCS is one shape: two independent pr
 | **Merge-prefix DP** | Grid path DP with character guards | Interleaving String | `dp[i][j]` means prefixes of two sources form target prefix `i+j`; moves come from top/left if chars match target |
 | **Interval / palindrome DP** | Interval DP / partition DP | Palindrome Partitioning II, Scramble String | State is a substring range or two ranges; transition shrinks inward or tries split point `k` |
 
-So the honest answer is: **there is a shared DP discipline, but not one shared recurrence**. The beat is: identify the state shape first, then borrow the closest base pattern. The full bridge tutorial is [Dynamic Programming: String State Shapes](dynamic-programming-string-state-shape.md).
+So **the method is shared, but the recurrence is not**. Identify the state shape first, then start from the closest base pattern. The full bridge tutorial is [Dynamic Programming: String State Shapes](dynamic-programming-string-state-shape.md).
 
 ### Longest Common Substring: the important contrast
 
@@ -401,7 +401,7 @@ func longestCommonSubstring(a, b string) int {
 }
 ```
 
-The interview habit is simple: first ask whether characters may be skipped. If yes, stay in the subsequence/two-prefix family. If no, name the new constraint precisely: contiguous run means reset DP, pattern syntax means pattern matching DP, dictionary splits mean segmentation DP, merged sources mean merge-prefix DP, and palindrome ranges often mean interval DP.
+First ask whether characters may be skipped. If yes, stay in the subsequence/two-prefix family. If no, name the new constraint precisely: contiguous run means reset DP, pattern syntax means pattern matching DP, dictionary splits mean segmentation DP, merged sources mean merge-prefix DP, and palindrome ranges often mean interval DP.
 
 ---
 
@@ -439,7 +439,7 @@ RECONSTRUCT needs the full 2-D table (walk back), not the 1-row version
 
 ## What's next
 
-This note intentionally stops at the two-prefix family. The next bridge note is [Dynamic Programming: String State Shapes](dynamic-programming-string-state-shape.md), which shows how the remaining string patterns relate:
+This note stops at the two-prefix family. The next bridge note is [Dynamic Programming: String State Shapes](dynamic-programming-string-state-shape.md), which shows how the remaining string patterns relate:
 
 - **String pattern matching DP**: Wildcard Matching and Regular Expression Matching.
 - **String segmentation DP**: Word Break, Decode Ways, and extra-character minimization.

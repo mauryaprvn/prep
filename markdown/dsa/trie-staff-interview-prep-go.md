@@ -2,15 +2,15 @@
 
 Audience: Senior and staff interviews
 Language: Go 1.22
-Goal: learn the **prefix-path invariant** first, then watch named LeetCode problems fall out as small tweaks to one mechanism.
+Goal: learn the **prefix-path invariant** first, then solve each named LeetCode problem as a small change to it.
 
-This note is not a list of problems. The flow is:
+The note follows this order:
 
 ```text
 invariant -> variation -> why this variation creates the problem -> implementation
 ```
 
-If the invariant is fuzzy, the code will accidentally work on small inputs and break on the third edge case the interviewer adds. Trie is one of those data structures where the implementation feels trivial *after* the invariant is internalised, and impossible before.
+If you're unsure of the invariant, your code may pass small inputs and then fail on the edge cases the interviewer adds. Once the invariant is clear, the implementation is short.
 
 ---
 
@@ -23,15 +23,15 @@ prefix(N) := concatenation of edge labels from root to N
 N.end     := the prefix is a stored word
 ```
 
-That is the whole data structure. Every operation you will ever write on a trie can be re-derived from those two lines.
+Every trie operation in this note follows from those two lines.
 
 ![Trie invariant: path = prefix, terminal mark = stored word](assets/trie-staff-interview-prep-go/01-trie-invariant.svg)
 
-Why this is interesting:
+What this gives you:
 
-- **Two queries collapse into one walk.** "Is `w` stored?" and "is `p` a prefix of any stored word?" follow the same path from root. They only differ in whether the final node must carry the terminal bit.
+- **Two queries use the same walk.** "Is `w` stored?" and "is `p` a prefix of any stored word?" follow the same path from root. They only differ in whether the final node must carry the terminal bit.
 - **Shared prefixes share memory.** Adding `card` after `car` costs one extra node, not one extra path.
-- **Every operation is `O(|w|)` time.** No hashing, no comparisons against unrelated keys, no probability of collision. Compare this to a hash set, where a `startsWith` query is not even expressible.
+- **Every operation is `O(|w|)` time.** There is no hashing, no comparison against unrelated keys, and no chance of collision. A hash set can't answer a `startsWith` query at all.
 
 The cost: memory proportional to the **sum of unique prefixes**, plus a per-node overhead that depends on how you store children (Section 11).
 
@@ -87,7 +87,7 @@ The contract of `walk` is exact: nil means the prefix does not exist. A non-nil 
 
 ## 3. Variation 1 - Insert: Reuse Shared Prefixes
 
-Insert is `walk` plus "create the child if it is missing." That subtle change is what gives the trie its memory advantage over a hash set.
+Insert is `walk` plus "create the child if it is missing." That change is what lets words share prefix nodes.
 
 ![Insert walks the existing path and creates only missing children](assets/trie-staff-interview-prep-go/02-insert-walk.svg)
 
@@ -106,18 +106,18 @@ func (t *Trie) Insert(w string) {
 }
 ```
 
-The diagram is the proof of correctness: inserting `card` after `{cat, car}` reuses the c-a-r path and only allocates the `d` leaf. The new `end` bit is set on the new leaf, leaving the existing `car*` terminal intact.
+The diagram shows why it's correct: inserting `card` after `{cat, car}` reuses the c-a-r path and only allocates the `d` leaf. The new `end` bit is set on the new leaf, leaving the existing `car*` terminal intact.
 
-Why this matters at staff level:
+Why this matters:
 
 - A dictionary of N words of length L over alphabet R uses at most `N * L` nodes, but typically far fewer because of shared prefixes.
-- The right interview question is "what does the *average* number of nodes look like for your input?" The answer is "sum of distinct prefixes," which is the right framing for memory-bounded systems like type-ahead.
+- The useful question is how many nodes your input actually creates. The answer is the number of distinct prefixes, which is what matters for memory-limited systems like type-ahead.
 
 ---
 
 ## 4. Variation 2 - Search vs StartsWith: Read One Bit Differently
 
-The cleanest demonstration of why the invariant matters. Both operations walk the same trie with the same code; the only difference is whether the terminal bit is consulted at the end.
+Both operations walk the same trie with the same code; the only difference is whether the terminal bit is checked at the end.
 
 ![Search vs startsWith differs by one bit at the end](assets/trie-staff-interview-prep-go/03-search-vs-startswith.svg)
 
@@ -132,15 +132,15 @@ func (t *Trie) StartsWith(p string) bool {
 }
 ```
 
-The interview move: when an interviewer asks "now also support `startsWith`," the candidate who internalised the invariant says "that is the same walk without the terminal check," writes one line, and moves on. The candidate who memorised "insert/search" tries to add a second walk and gets tangled.
+If the interviewer asks you to add `startsWith`, it's the same walk without the terminal check: one line of code, not a second walk.
 
-Subtle point worth saying out loud: `end` is **not** "this node has no children." A node can simultaneously be a terminal *and* an internal node, for example `car*` when `card` is also in the dictionary. The terminal bit and the children are orthogonal.
+Note that `end` does **not** mean "this node has no children." A node can be a terminal and an internal node at the same time, for example `car*` when `card` is also in the dictionary. The terminal bit and the children are independent.
 
 ---
 
 ## 5. Variation 3 - Keep Walking After the Prefix: Autocomplete
 
-If `search` stops at the prefix node and reads one bit, **autocomplete keeps going**: it visits the entire subtree under the prefix node and emits every terminal it finds. This is the same `walk` followed by a DFS using the prefix as state.
+`search` stops at the prefix node and reads one bit. **Autocomplete keeps going**: it visits the entire subtree under the prefix node and emits every terminal it finds. This is the same `walk` followed by a DFS using the prefix as state.
 
 ![Autocomplete: descend to the prefix, then DFS its subtree](assets/trie-staff-interview-prep-go/04-autocomplete-subtree.svg)
 
@@ -169,12 +169,12 @@ func (t *Trie) AutoComplete(p string) []string {
 }
 ```
 
-Two staff-flavored variants fall out immediately:
+Two variants follow from this:
 
 - **LeetCode 1268 - Suggest Products.** Walk character by character as the user types. At each step, do a bounded DFS to collect up to 3 lexicographically smallest completions. Same shape, just a cap on `out` and an early return.
 - **Top-K most popular completions.** Store a max-heap (or pre-sorted top-K list) at every node. When the user types, walk to the node and read its top-K directly. Update on insert.
 
-The reusable move is *prefix node = entry point*. Anything that asks "for words starting with X, do Y" begins with `walk(X)` and then varies `Y`.
+The prefix node is where the work starts. Any question of the form "for words starting with X, do Y" begins with `walk(X)` and then changes `Y`.
 
 ---
 
@@ -184,7 +184,7 @@ Up to now, every step of the walk has been deterministic: at depth `i` you look 
 
 ![Wildcard '.' branches into all children](assets/trie-staff-interview-prep-go/05-wildcard-dfs.svg)
 
-The query language adds one symbol, `.`, which matches any single character. The mechanical change is: when the current query character is a wildcard, recurse into **every existing child** and OR the results.
+The query language adds one symbol, `.`, which matches any single character. The change is: when the current query character is a wildcard, recurse into **every existing child** and OR the results.
 
 ```go
 // LeetCode 211: Design Add and Search Words Data Structure
@@ -216,7 +216,7 @@ func (w *WordDictionary) Search(s string) bool {
 
 Worst case cost is `O(R^k * |w|)` where `R` is the alphabet size and `k` is the number of wildcards. In practice it is much smaller because most children are nil, so each `.` typically branches a handful of times.
 
-Subtle interview points:
+Two details:
 
 - **The terminal check still runs at depth `len(s)`.** A query like `..` should only match stored 2-letter words, not 3-letter ones. The base case must check `n.end`, not "reached a leaf."
 - **A `.` at the end** still consults `n.end` of the chosen child. Do not short-circuit early.
@@ -225,7 +225,7 @@ Subtle interview points:
 
 ## 7. Variation 5 - Stop At The First Terminal: Shortest Matching Prefix
 
-Walk-and-act lets us *change when to stop*. So far we walked the full query and checked at the end. The next problem inverts this: walk the query while watching for the first terminal you cross.
+So far we walked the full query and checked at the end. The next problem changes when to stop: walk the query and stop at the first terminal you pass.
 
 ![Replace Words: stop at the first terminal along the walk](assets/trie-staff-interview-prep-go/06-replace-words-stop-first.svg)
 
@@ -276,13 +276,13 @@ func (t *Trie) LongestPrefix(w string) string {
 }
 ```
 
-The interview move is to name the variant explicitly: "this is shortest-prefix" or "this is longest-prefix" before writing code. The base structure is identical; the named variant is a one-line tweak.
+Say which one you're doing, shortest prefix or longest prefix, before writing code. The structure is the same and the difference is one line.
 
 ---
 
 ## 8. Variation 6 - Drive Another Search With Trie State: Word Search II
 
-Up to now the trie has been the only data structure in motion. The next class of problems uses the trie as a **rule book**: another search (grid DFS, recursion over an array) carries a trie pointer in its state, and the trie says "this neighbour is worth exploring."
+Up to now the trie was the only structure being searched. In the next problems, another search (grid DFS, recursion over an array) carries a trie pointer in its state, and the trie tells it which neighbours are worth exploring.
 
 ![Word Search II: grid DFS pruned by trie](assets/trie-staff-interview-prep-go/07-word-search-ii.svg)
 
@@ -290,7 +290,7 @@ Up to now the trie has been the only data structure in motion. The next class of
 
 Naive: for each word, run grid DFS. Cost `O(words * cells * 4^L)`.
 
-Trie-driven: insert every word into a trie. Run one DFS over the grid that carries a trie node. From cell `(r, c)` you only consider neighbours whose letter is a child of the current trie node. The grid DFS dies as soon as the trie path dies, which is the source of the speedup.
+Trie-driven: insert every word into a trie. Run one DFS over the grid that carries a trie node. From cell `(r, c)` you only consider neighbours whose letter is a child of the current trie node. The grid DFS stops as soon as the trie has no matching child, and that is where the speedup comes from.
 
 ```go
 type tnode struct {
@@ -352,13 +352,13 @@ func FindWords(board [][]byte, words []string) []string {
 }
 ```
 
-Three details worth defending out loud:
+Three details to explain:
 
 - **Why store the word at the terminal instead of an `end` bit?** It removes the need to reconstruct the path string from the DFS stack. The terminal node knows its own string. This is also why we mark `nx.word = ""` after collection: it both deduplicates and lets us *prune* if the subtree becomes empty.
-- **Why `'#'` rewriting instead of a `visited` set?** O(1) per cell, no hashing, and the rewrite is automatically undone when DFS returns. The bookkeeping piggybacks on recursion.
+- **Why `'#'` rewriting instead of a `visited` set?** It's O(1) per cell with no hashing, and the cell is restored as the DFS returns.
 - **Optional: pruning empty subtrees.** After collecting a terminal, if the trie node now has no children, the parent edge is dead. Removing it shortens future searches. This is a real interview ask for very large word lists.
 
-The reusable move: **carry the trie pointer as part of the outer search's state**, and let the trie's child existence prune the outer search. Same shape applies to suffix tries over a string for problems like "longest substring that is a dictionary word."
+The general idea: **carry the trie pointer in the outer search's state**, and stop exploring wherever the trie has no child. The same idea applies to suffix tries over a string, for problems like "longest substring that is a dictionary word."
 
 ---
 
@@ -370,7 +370,7 @@ Until now the alphabet has been a-z. The trie machinery does not care. Change th
 
 **Problem ([LC 421](https://leetcode.com/problems/maximum-xor-of-two-numbers-in-an-array/), Maximum XOR of Two Numbers).** Given an array of integers, find the maximum value of `a XOR b` for any pair.
 
-The trick: insert each number bit-by-bit into a binary trie, MSB first. For a query `x`, greedily pick the **opposite-bit** child at each level when it exists. Each opposite step contributes `1 << i` to the XOR; falling back contributes `0`.
+Insert each number bit by bit into a binary trie, most significant bit first. For a query `x`, pick the **opposite-bit** child at each level when it exists. Each opposite step adds `1 << i` to the XOR; taking the same bit adds `0`.
 
 ```go
 type bnode struct{ kids [2]*bnode }
@@ -421,10 +421,10 @@ func FindMaximumXOR(nums []int) int {
 
 Cost: `O(N * B)` per pass, where `B = 31` for 32-bit integers. Much better than the obvious `O(N^2)`.
 
-Staff-level extensions, all from the same shape:
+Extensions that use the same structure:
 
 - **Add subtree counts at each node** to answer "how many `y` in the array satisfy `x XOR y >= k`?" by walking the threshold bit-by-bit.
-- **Persistent / versioned binary trie** for range XOR queries: each insert creates a copy of the path. The k-th array prefix has its own root. Queries against a range `[l, r]` use root `r` minus root `l - 1` for subtree counts. Common in competitive programming and adversarial interviews.
+- **Persistent / versioned binary trie** for range XOR queries: each insert creates a copy of the path. The k-th array prefix has its own root. Queries against a range `[l, r]` use root `r` minus root `l - 1` for subtree counts. This comes up in competitive programming and harder interviews.
 
 ---
 
@@ -436,7 +436,7 @@ So far we have inserted forward and walked forward. **What if the *query* arrive
 
 **Problem ([LC 1032](https://leetcode.com/problems/stream-of-characters/), Stream of Characters).** Build a structure that supports `query(c)`: returns true if any dictionary word equals some suffix of the characters seen so far.
 
-The mental flip: rather than maintain a moving set of partial matches forward (Aho-Corasick territory), **insert every dictionary word reversed** into a trie. Now on each `query(c)`, append `c` to a buffer and walk the trie starting from root, consuming the buffer backwards (newest character first). The first terminal you hit confirms a match.
+Instead of tracking a moving set of partial matches forward (which is what Aho-Corasick does), **insert every dictionary word reversed** into a trie. On each `query(c)`, append `c` to a buffer and walk the trie from the root, reading the buffer backwards (newest character first). The first terminal you reach means a match.
 
 ```go
 type StreamChecker struct {
@@ -486,18 +486,18 @@ func (sc *StreamChecker) Query(c byte) bool {
 }
 ```
 
-The two staff-level tweaks worth naming:
+Two refinements:
 
-- **Bounded walk.** The longest dictionary word is the only relevant horizon. The trie itself enforces this because the walk dies once we run past the deepest reversed-word path.
+- **Bounded walk.** The longest dictionary word is the only relevant horizon. The trie enforces this, because the walk stops once it goes past the deepest reversed word.
 - **Ring buffer.** The buffer can be a circular slice of size `max` to cap memory at `O(max)`. The walk uses modular indexing.
 
-The reusable move: **when the query order is reversed relative to the data, reverse the data on insert** so the walk direction matches the query direction. Same idea behind "Longest Word in Dictionary Through Deleting" and several string DP problems where reversing the string changes the natural direction of the DP.
+The general idea: **when the query order is reversed relative to the data, reverse the data on insert** so the walk direction matches the query direction. Same idea behind "Longest Word in Dictionary Through Deleting" and several string DP problems where reversing the string changes the natural direction of the DP.
 
 ---
 
 ## 11. Representation Tradeoffs: Array vs Map vs Compressed
 
-For staff-level discussion, you should be able to defend the children container as a deliberate choice, not a default.
+Be ready to explain why you chose a particular container for the children.
 
 ![Trie representations and tradeoffs](assets/trie-staff-interview-prep-go/10-representation-tradeoff.svg)
 
@@ -507,13 +507,13 @@ For staff-level discussion, you should be able to defend the children container 
 | `map[T]*Node`  | O(d) (d = degree)   | Avg O(1)  | None      | Unicode, sparse children                  |
 | Compressed     | O(d) + label string | O(L)      | Free      | Long shared substrings, IP routing, DBs   |
 
-A few defensible interview answers:
+Answers to common questions:
 
 - **"Why `[26]*Node` instead of a map?"** Smaller alphabet means the array is denser; the constant factor on `kids[c]` is 1 pointer load; iteration is naturally sorted. The map's `O(d)` benefit only kicks in for very wide alphabets.
 - **"What changes for unicode?"** Switch to `map[rune]*Node`, accept hashing overhead, and lose free lexicographic order.
 - **"When would you compress?"** Long shared substrings where most internal nodes have a single child. A radix tree with edge labels `"prefix"` collapses chains. Standard in IP prefix matching, certain in-memory databases, file system path indexes.
 
-The deeper point: the **node shape is independent of the algorithm**. The walks in earlier sections all work over any container that supports "give me child for symbol `c`." Designing your Trie around an interface (or a method set in Go) makes the swap painless.
+The **node shape is independent of the algorithm**. The walks in earlier sections all work over any container that supports "give me child for symbol `c`." Designing your Trie around an interface (or a method set in Go) makes the swap painless.
 
 ---
 
@@ -567,14 +567,14 @@ func isEmpty(n *Node) bool {
 
 Two questions an interviewer often asks:
 
-- **"What if the word does not exist?"** `rec` returns `false` early, no mutation. The `removed` channel is what guards the cleanup.
-- **"What if `w` is a prefix of another word, like `delete("car")` when `card` exists?"** The base case clears `end` but `isEmpty(n)` is false (the `d` child still hangs), so we do not free the node. Walking up, the `freeChild` stays false at every level. Correct behavior.
+- **"What if the word does not exist?"** `rec` returns `false` early, with no mutation. The `removed` result is what prevents the cleanup.
+- **"What if `w` is a prefix of another word, like `delete("car")` when `card` exists?"** The base case clears `end` but `isEmpty(n)` is false (the `d` child still hangs), so we do not free the node. Walking up, `freeChild` stays false at every level, which is correct.
 
 ---
 
 ## 13. Cross-Cutting Problem Family Map
 
-The named problems below are grouped by which dimension of the invariant they vary.
+The problems below are grouped by which part of the trie they change.
 
 | Variation dimension                                | Named problems                                                                                                       |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -589,17 +589,17 @@ The named problems below are grouped by which dimension of the invariant they va
 | Compression / radix                                | IP prefix routing, file-system path indexes, certain CDN routing                                                       |
 | Delete + ref counting                              | LRU-style auto-completion eviction, [LC 472](https://leetcode.com/problems/concatenated-words/) Concatenated Words (trie + DP)                                              |
 
-Practice strategy: instead of grinding the list, pick **one problem per variation dimension**. The trie part of each is small; the interesting part is recognising which dimension you are being asked about.
+To practice, pick **one problem per row**. The trie code in each is short; the harder part is recognising which row a problem belongs to.
 
 ---
 
 ## 14. Map Sum: Payload On The Path
 
-A short capstone variation that combines two ideas: walk-the-prefix from Section 5, and store payload at every node visited.
+This combines two earlier ideas: walk-the-prefix from Section 5, and store payload at every node visited.
 
 **Problem ([LC 677](https://leetcode.com/problems/map-sum-pairs/), Map Sum Pairs).** Support `insert(key, val)` and `sum(prefix)` returning the sum of all values for keys starting with `prefix`. Re-inserting a key overrides the previous value.
 
-The trick: store the **delta** of each insert along the path. Then `sum(prefix)` is `walk(prefix).total`. Each insert is `O(|key|)`, each sum is `O(|prefix|)`.
+Store the **delta** of each insert at every node on its path. Then `sum(prefix)` is `walk(prefix).total`. Each insert is `O(|key|)`, and each sum is `O(|prefix|)`.
 
 ```go
 type msNode struct {
@@ -641,24 +641,24 @@ func (m *MapSum) Sum(prefix string) int {
 }
 ```
 
-Two interview-flavored observations:
+Two questions you may get:
 
 - **Why store `total` at every node?** Because `sum(prefix)` should not need a subtree DFS. We push the work into insert, which is bounded by `O(|key|)`.
 - **Why delta and a side map?** Re-insertion must not double-count. Storing the previous value lets each insert reduce to "what changed?", which is local information.
 
-The same pattern lights up "frequency-aware autocomplete" (store a heap or top-K list at every node), "longest matching prefix with weights," and "trie-backed analytics."
+The same pattern works for frequency-aware autocomplete (store a heap or top-K list at every node), longest matching prefix with weights, and trie-backed analytics.
 
 ---
 
 ## 15. Staff-Level Talking Points
 
-When the trie is on the table, prefer these framings:
+Points worth making in a discussion:
 
-- **"Trie trades alphabet width for hash quality."** A hash table over strings depends on the hash function and collision behaviour. A trie hard-codes the structure into the data. For prefix-aware operations there is no contest.
+- **"Trie trades alphabet width for hash quality."** A hash table over strings depends on the hash function and collision behaviour. A trie builds the structure into the data. For prefix operations, a trie is the better fit.
 - **"The interesting bit is what you store on the node."** `end` is one bit. Replace it with a count for multiset semantics, a top-K heap for autocomplete, a max-XOR subtree pointer for range queries, the original string for output. The invariant is the same; the payload tells you what problem you are solving.
-- **"Trie + outer search" is the staff-level move.** Word Search II, Word Squares, Maximum XOR over a range, all share the pattern of "outer search consults trie for next-move feasibility."
+- **"Trie + outer search" solves the harder problems.** Word Search II, Word Squares, and Maximum XOR over a range all have an outer search that asks the trie whether the next move can still lead to a match.
 - **Memory matters.** A naive trie over a million English words with `[26]*Node` is roughly `1M * 26 * 8 bytes = ~200MB` upper bound. Switching to a map or compressed trie can shrink that by 5-10x. Mention it before being asked.
 - **Concurrency.** Per-node locks defeat the cache wins. For read-heavy workloads, use copy-on-write: rebuild on insert in a separate goroutine, swap the root atomically. For write-heavy, partition the trie by first character into shards.
 - **Persistence and snapshots.** Each insert creates `O(|w|)` new nodes if you make the path copy-on-write. The old root remains a valid trie snapshot of the previous state. This is how immutable structures in functional languages, and certain in-memory databases, expose `as-of` queries.
 
-The single insight to leave the interviewer with: a trie is a **prefix index**. Every operation is some way of saying "given a prefix, do X." Everything else is decoration on the same walk.
+A trie is a **prefix index**. Every operation in this note is some form of "given a prefix, do X," built on the same walk.

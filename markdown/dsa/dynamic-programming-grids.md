@@ -6,7 +6,7 @@ The one move that defines this whole family:
 
 ![A cell collects from above and from the left](assets/dynamic-programming-grids/grid-2d-recurrence.svg)
 
-A cell `(i, j)` is reached only from the cell **above** `(i-1, j)` and the cell to the **left** `(i, j-1)`. Counting problems **sum** those two; optimization problems take **min/max** and add the cell's own cost. Everything else is bookkeeping.
+A cell `(i, j)` is reached only from the cell **above** `(i-1, j)` and the cell to the **left** `(i, j-1)`. Counting problems **sum** those two; optimization problems take **min/max** and add the cell's own cost.
 
 | Problem | One dimension changed | New idea |
 | --- | --- | --- |
@@ -145,7 +145,7 @@ func uniquePaths(m, n int) int {
 }
 ```
 
-`O(m·n)` time, `O(n)` space. The line `dp[j] += dp[j-1]` is the whole algorithm: because we overwrite in place left-to-right, `dp[j]` still holds the value from the row above at the moment we read it, and `dp[j-1]` already holds the freshly computed cell to the left. **This single-row collapse is the 2-D analogue of the two-variable trick from the hub note**, and it is the move interviewers look for.
+`O(m·n)` time, `O(n)` space. The line `dp[j] += dp[j-1]` is the whole algorithm: because we overwrite in place left-to-right, `dp[j]` still holds the value from the row above at the moment we read it, and `dp[j-1]` already holds the freshly computed cell to the left. **This single-row collapse is the 2-D version of the two-variable trick from the hub note.**
 
 ---
 
@@ -265,7 +265,7 @@ func minimumTotal(triangle [][]int) int {
 }
 ```
 
-This is already space-optimized to one row. `dp[j]` (old) is `(i+1, j)` directly below; `dp[j+1]` is `(i+1, j+1)` below-right. Because the start is fixed at the apex, the answer is `dp[0]` — not a scan of the last row. **Recognising "fixed endpoint → build from the other end" is the reusable lesson.**
+This is already space-optimized to one row. `dp[j]` (old) is `(i+1, j)` directly below; `dp[j+1]` is `(i+1, j+1)` below-right. Because the start is fixed at the apex, the answer is `dp[0]`, not a scan of the last row. **When one endpoint is fixed, build the table from the other end.**
 
 ---
 
@@ -312,7 +312,7 @@ func minFallingPathSum(matrix [][]int) int {
 }
 ```
 
-The number of directions only changes how many terms enter the `min`. The genuinely new idea is **free endpoints**: a free *start* means the whole first row is seeded as a base case; a free *end* means you **scan the final row** for the best answer instead of reading one fixed cell.
+The number of directions only changes how many terms enter the `min`. The new idea is **free endpoints**: a free *start* means the whole first row is seeded as a base case; a free *end* means you **scan the final row** for the best answer instead of reading one fixed cell.
 
 ---
 

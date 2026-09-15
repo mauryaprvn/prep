@@ -2,9 +2,9 @@
 
 Audience: staff interview prep
 Companion to: `binary-search.md` sections 3, 4, 7, 9, 12, 16; `pitfall-patterns.md`
-Goal: take one already-solved binary search problem and make every rejected decision explicit, the same way `interval-scheduling-decision-audit.md` does for greedy interval scheduling — so the reasons a wrong fork fails are as memorized as the working solution.
+Goal: take one already-solved binary search problem and make every rejected decision explicit, the same way `interval-scheduling-decision-audit.md` does for greedy interval scheduling , so you remember why each wrong choice fails as well as you remember the working solution.
 
-`binary-search.md` already gives you the templates. This note picks one of them and asks, at every line, "what if a developer had written the other thing here instead?" — then verifies the answer by actually running the buggy version, not by asserting it. The problem is **Find First and Last Position of Element in Sorted Array** ([LeetCode 34](https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/)), because its accepted solution is two calls to the same primitive (`lowerBound`), which makes every fork below isolate cleanly to one line of that primitive.
+`binary-search.md` already gives you the templates. This note picks one of them and asks, at every line, "what if a developer had written the other thing here instead?" , then checks the answer by running the buggy version. The problem is **Find First and Last Position of Element in Sorted Array** ([LeetCode 34](https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/)), because its accepted solution is two calls to the same primitive (`lowerBound`), which makes every fork below isolate cleanly to one line of that primitive.
 
 ---
 
@@ -40,7 +40,7 @@ func searchRange(nums []int, target int) []int {
 }
 ```
 
-The trick worth naming up front: **`upperBound(target)` is not a second algorithm, it is `lowerBound(target+1)`.** "First index greater than `target`" and "first index greater than or equal to `target+1`" are the same predicate on integers. One primitive, two calls, no mirrored comparator to keep in sync. Every fork below is a place a developer plausibly reaches for something else instead.
+One thing to note first: **`upperBound(target)` is not a second algorithm, it is `lowerBound(target+1)`.** "First index greater than `target`" and "first index greater than or equal to `target+1`" are the same predicate on integers. One primitive, two calls, no mirrored comparator to keep in sync. Every fork below is a place a developer plausibly reaches for something else instead.
 
 ---
 
@@ -93,7 +93,7 @@ lo=1, hi=1, mid=1: nums[1]=2, not < 2 -> hi=mid=1   (lo and hi both still 1)
 lo=1, hi=1, mid=1: identical state -> repeats forever
 ```
 
-Running this for real in Go confirms it: the loop is still spinning after 20 iterations with `lo=hi=mid=1` unchanged every time. The two halves of a binary search — the loop condition and the shrink rule — are one invariant, stated in two places. Changing the invariant's boundary convention (closed vs half-open) without changing *both* places leaves a state the loop can never escape. `binary-search.md` section 16 lists this pairing as a checklist row; this section is the worked proof of why the row is there.
+Running this for real in Go confirms it: the loop is still spinning after 20 iterations with `lo=hi=mid=1` unchanged every time. The loop condition and the shrink rule are one invariant, stated in two places. Changing the invariant's boundary convention (closed vs half-open) without changing *both* places leaves a state the loop can never escape. `binary-search.md` section 16 lists this pairing as a checklist row; this section shows why that row is there.
 
 ---
 
@@ -101,7 +101,7 @@ Running this for real in Go confirms it: the loop is still spinning after 20 ite
 
 Two related questions worth asking explicitly rather than assuming:
 
-**Does the `-1` not-found sentinel ever collide with a real answer?** No — the return value is an *index*, and valid indices into a slice are never negative. This is different from the interval-scheduling audit's `math.MinInt` sentinel, which had to be chosen carefully because the thing being compared (`end`, a *coordinate*) could plausibly be small or negative. Here the sentinel is safe by construction of the domain (indices), not by luck — but that's exactly the question to ask on a new problem: is the sentinel safe because the domain rules it out, or merely because the test cases you tried didn't hit it?
+**Does the `-1` not-found sentinel ever collide with a real answer?** No — the return value is an *index*, and valid indices into a slice are never negative. This is different from the interval-scheduling audit's `math.MinInt` sentinel, which had to be chosen carefully because the thing being compared (`end`, a *coordinate*) could plausibly be small or negative. Here the sentinel is safe by construction of the domain (indices), not by luck. On a new problem, ask: is the sentinel safe because the domain rules it out, or merely because the test cases you tried didn't hit it?
 
 **Does the algorithm assume `nums` is non-negative?** No — `lowerBound` only ever compares `nums[mid] < target`, a relative-order check with no dependence on sign. Verified on `nums=[-9,-7,-7,-3,0,4], target=-7`: `searchRange` returns `[1, 2]`, correctly bracketing both `-7`s. The comparisons that make binary search work are the same three-way order (`<`, `==`, `>`) whether the values are negative, positive, or zero; nothing in the loop body reads magnitude or sign directly.
 
@@ -118,7 +118,7 @@ Four inputs worth checking against the actual code, not just the stated constrai
 | `nums=[3,4,5]`, target=9 (above range) | `[-1,-1]` | `lowerBound` returns `3 == len(nums)`, caught before `nums[left]` is even read |
 | `nums=[7,7,7,7,7]`, target=7 (every element matches) | `[0,4]` | `lowerBound(nums,7)=0`, `lowerBound(nums,8)=5`, `right=5-1=4` |
 
-None of these need a branch of their own. They're listed here because a developer who only hand-traces the "normal" case (`target` present, strictly in the middle) can ship code where the bounds check reads `nums[left]` before confirming `left < len(nums)` — safe on every case above except the "above range" row, where it panics on an out-of-bounds read. The order of the two conditions in `left == len(nums) || nums[left] != target` is load-bearing: Go short-circuits `||`, so the length check has to come first.
+None of these need a branch of their own. They're listed here because a developer who only hand-traces the "normal" case (`target` present, strictly in the middle) can ship code where the bounds check reads `nums[left]` before confirming `left < len(nums)` — safe on every case above except the "above range" row, where it panics on an out-of-bounds read. The order of the two conditions in `left == len(nums) || nums[left] != target` is required: Go short-circuits `||`, so the length check has to come first.
 
 ---
 
@@ -155,7 +155,7 @@ func searchRangeExpand(nums []int, target int) []int {
 }
 ```
 
-This passes every small test case, including the ones in section 4. It is not wrong — it is `O(n)` in the worst case, which defeats the reason to reach for binary search at all. Verified on a slice of 100,000 identical elements: the linear expansion takes 99,999 steps to find both boundaries, while the two-bisection version takes `O(log n)` regardless of how many duplicates exist. The tempting part of this framing is that it feels like "binary search plus a small cleanup step"; the cleanup step is the entire cost on adversarial input, and nothing about a quick manual test with 5-10 elements would ever reveal that.
+This passes every small test case, including the ones in section 4. It isn't wrong, but it is `O(n)` in the worst case, which defeats the point of binary search. Verified on a slice of 100,000 identical elements: the linear expansion takes 99,999 steps to find both boundaries, while the two-bisection version takes `O(log n)` regardless of how many duplicates exist. The tempting part of this framing is that it feels like "binary search plus a small cleanup step"; the cleanup step is the entire cost on adversarial input, and nothing about a quick manual test with 5-10 elements would ever reveal that.
 
 ---
 
@@ -185,7 +185,7 @@ func minEatingSpeed(piles []int, h int) int {
 
 This is worth stress-testing with the *exact* bug from section 2, because it is not a coincidence that it reappears: swap this function's loop shell for the closed-interval convention (`lo, hi := 1, maxPile(piles)`, `for lo <= hi`) while keeping `hi = mid` unchanged, and it hangs for the identical reason — verified on `piles=[3,6,7,11], h=8` (correct answer `4`): the buggy closed-interval version converges to `lo=hi=mid=4` and then repeats that exact state forever. The bug in section 2 was never really about array indices; it was about the loop condition and the shrink rule being one invariant. Moving from index space to value space carries the bug over unchanged, because nothing about the fix (or the failure) was specific to searching an array.
 
-That's also the signal for when a wrong turn earns a slot in `pitfall-patterns.md` rather than staying a one-off note in this file: it has now shown up in two problems with a genuinely different surface (searching a sorted array vs. searching a feasibility threshold) but the identical mechanism. See P34 there.
+That is also when a mistake goes into `pitfall-patterns.md` instead of staying a note in this file: it has now shown up in two problems with a different surface (searching a sorted array vs. searching a feasibility threshold) but the identical mechanism. See P34 there.
 
 ---
 

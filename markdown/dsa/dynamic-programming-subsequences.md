@@ -1,6 +1,6 @@
 # Dynamic Programming — Subsequences / Knapsack
 
-Continues the series ([hub](dynamic-programming.md) · [1-D](dynamic-programming-1d.md) · [grids](dynamic-programming-grids.md)). This is the highest-yield FAANG family, and it is built entirely on the **take / skip** move from House Robber — now with a **second state**: a remaining capacity (a target, a weight budget, an amount).
+Continues the series ([hub](dynamic-programming.md) · [1-D](dynamic-programming-1d.md) · [grids](dynamic-programming-grids.md)). This family builds on the **take / skip** move from House Robber, now with a **second state**: a remaining capacity (a target, a weight budget, an amount).
 
 The state is a pair `(index, capacity)`, and at every item you make the same decision:
 
@@ -210,7 +210,7 @@ func canPartition(nums []int) bool {
 }
 ```
 
-The reusable lesson: **before inventing a recurrence, check whether the problem is a known one in disguise.** Subset-difference, "count subsets with sum K", and "target sum (assign ±)" all reduce to this same subset-sum core.
+**Before inventing a recurrence, check whether the problem reduces to one you already know.** Subset-difference, "count subsets with sum K", and "target sum (assign ±)" all reduce to this same subset-sum core.
 
 ---
 
@@ -328,7 +328,7 @@ func knapsack(weight, value []int, W int) int {
 }
 ```
 
-The only new wrinkle versus 1-D tabulation is that the recursion's **second argument becomes a second loop** — the capacity parameter is swept `0 → W` inside the item loop. Everything else is the identical "copy base cases, invert the index, copy the recurrence" move.
+The only new wrinkle versus 1-D tabulation is that the recursion's **second argument becomes a second loop** — the capacity parameter is swept `0 → W` inside the item loop. Everything else is the same: copy base cases, invert the index, copy the recurrence.
 
 ### Step 4 — Space optimization (and why the direction matters)
 
@@ -351,7 +351,7 @@ func knapsack(weight, value []int, W int) int {
 }
 ```
 
-`O(n·W)` time, `O(W)` space. **This high-to-low detail is one of the most common interview "gotchas" in DP** — be ready to explain it.
+`O(n·W)` time, `O(W)` space. **Interviewers often ask about this high-to-low detail**, so be ready to explain it.
 
 ---
 
@@ -434,7 +434,7 @@ func coinChange(coins []int, amount int) int {
 }
 ```
 
-`take` reads `dp[i][a-coins[i]]` — the **same row** `i`. Because `a-coins[i] < a` and the row fills left to right, that cell already accounts for using coin `i`, so the coin can be reused. This is precisely why the single-array version must sweep amount **low → high**.
+`take` reads `dp[i][a-coins[i]]` — the **same row** `i`. Because `a-coins[i] < a` and the row fills left to right, that cell already accounts for using coin `i`, so the coin can be reused. This is why the single-array version must sweep amount **low → high**.
 
 ### Step 3 — Space optimization
 

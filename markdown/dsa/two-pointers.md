@@ -2,7 +2,7 @@
 
 ## 1. Converging Pointers: The Sorted-Array Trick
 
-Start with the canonical case: the array is sorted, and we want a **pair** that satisfies some property.
+Start with the basic case: the array is sorted, and we want a **pair** that satisfies some property.
 
 Place pointers at the two ends:
 
@@ -11,7 +11,7 @@ left = 0
 right = n - 1
 ```
 
-This represents the implicit decision: `nums[left]` is the smallest candidate still in play, and `nums[right]` is the largest. One comparison eliminates either the smallest-row or the largest-column of the `n x n` pair grid.
+`nums[left]` is the smallest candidate still in play, and `nums[right]` is the largest. One comparison rules out either a whole row or a whole column of the `n x n` grid of pairs.
 
 ### [Two Sum II - Input Array Is Sorted](https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/)
 
@@ -49,13 +49,13 @@ The optimal pair, if it exists, has both endpoints inside [left, right].
 
 Why this is `O(n)` and not `O(n^2)`:
 
-- If `sum < target`, every pair `(left, k)` with `k <= right` is also `< target`. The whole row is dead. So `left` advances.
-- If `sum > target`, every pair `(k, right)` with `k >= left` is also `> target`. The whole column is dead. So `right` retreats.
+- If `sum < target`, every pair `(left, k)` with `k <= right` is also `< target`. The whole row is ruled out, so `left` advances.
+- If `sum > target`, every pair `(k, right)` with `k >= left` is also `> target`. The whole column is ruled out, so `right` retreats.
 - Each step eliminates `O(n)` candidate pairs while advancing only one index.
 
 Interview details:
 
-- This trick depends entirely on **sortedness**. Without it, you would need a hash set.
+- This only works because the array is **sorted**. Without that, you would need a hash set.
 - For "all pairs that sum to target", you need to skip duplicates after a match (see 3Sum).
 - For `closest pair` problems, track `bestDiff` instead of returning on the first match.
 
@@ -100,13 +100,13 @@ Code diff from `twoSumSorted`:
 + both pointers advance on match
 ```
 
-What changed conceptually: the decision is no longer asymmetric. A palindrome check requires **both ends to participate** in every successful comparison, so symmetric movement is what proves the invariant.
+What changed: both pointers now move together. A palindrome check needs **both ends** in every successful comparison, so both move inward on a match.
 
 ---
 
 ## 2. Advance The Shorter Wall (Height-Bounded Problems)
 
-Same converging skeleton as §1, but there is no target to compare against. The comparison itself has to justify which pointer moves — pick wrong and the answer is silently wrong.
+Same converging skeleton as §1, but there is no target to compare against. The comparison has to decide which pointer moves, and if you pick wrong, the answer is wrong with no error.
 
 ### [Container With Most Water](https://leetcode.com/problems/container-with-most-water/)
 
@@ -120,9 +120,9 @@ the distance between them. Return the largest such rectangle.
 
 The area is `min(heights[l], heights[r]) * (r - l)`. Start with `l = 0`, `r = n - 1`: the width is now as big as it will ever be. Every step from here shrinks the width, so the only way to beat the current best is to raise the `min`.
 
-If `heights[l] < heights[r]`, the left wall is the binding constraint. Move `l++`. Moving `r--` would shrink the width and *still* leave the area capped by the same short left wall — strictly worse for every pair it would have explored. Same argument mirrored when the right wall is shorter.
+If `heights[l] < heights[r]`, the left wall limits the area. Move `l++`. Moving `r--` would shrink the width and *still* leave the area capped by the same short left wall, so every pair it would reach is worse. The same argument applies in reverse when the right wall is shorter.
 
-Read the whole thing as: same converging move as `twoSumSorted`, but "which side loses" is decided by the shorter wall instead of by a target.
+It's the same converging move as `twoSumSorted`, except the shorter wall decides which pointer moves, instead of a target.
 
 ```go
 func maxArea(heights []int) int {
@@ -163,17 +163,17 @@ Problem:
 Given non-negative heights, compute total water trapped after rain.
 ```
 
-Stand on any single slab of the floor. Look left, note the tallest bar you can see — that is `leftMax`. Look right, note the tallest bar you can see — that is `rightMax`. The water column above your slab rises to `min(leftMax, rightMax)`, minus your own height. Do this for every slab and sum.
+Stand on any single slab of the floor. Look left and note the tallest bar you can see; that is `leftMax`. Look right and note the tallest bar; that is `rightMax`. The water column above your slab rises to `min(leftMax, rightMax)`, minus your own height. Do this for every slab and sum.
 
 The straight-line way is two sweeps: build `leftMax[]` left-to-right, then `rightMax[]` right-to-left. `O(n)` time, `O(n)` space.
 
-The two-pointer version does it in one pass by exploiting a small asymmetry: whichever side is currently the shorter wall is the side whose water level is already fixed.
+The two-pointer version does it in one pass. Whichever side currently has the shorter wall, that side's water level is already known.
 
-- Say `heights[left] < heights[right]`. Then `rightMax >= heights[right] > heights[left]`, so `min(leftMax, rightMax)` is pinned to `leftMax` — no matter what heights we haven't seen yet on the right.
+- Say `heights[left] < heights[right]`. Then `rightMax >= heights[right] > heights[left]`, so `min(leftMax, rightMax)` is `leftMax`, whatever heights we haven't seen yet on the right.
 - That means the column at `left` can be finalized now: water above it is `leftMax - heights[left]`. Advance `left`.
 - Symmetric on the right.
 
-You get the missing bound for free from the comparison, which is how the space collapses from `O(n)` to `O(1)`.
+The comparison gives you the missing bound, which is how space drops from `O(n)` to `O(1)`.
 
 ```go
 func trap(heights []int) int {
@@ -203,7 +203,7 @@ func trap(heights []int) int {
 
 ![Trapping rain water](assets/two-pointers/trapping-rain-water.svg)
 
-One column is finalized per iteration, each column exactly once — total work `O(n)`.
+Each iteration finalizes one column, and each column is finalized once, so the total work is `O(n)`.
 
 #### Contrast: how the monotonic stack solves the same problem
 
@@ -211,7 +211,7 @@ The [monotonic-stack](monotonic-stack-queue-recreated.md) fills water as **horiz
 
 ![Two pointers vs. monotonic stack](assets/two-pointers/trap-vs-stack.svg)
 
-Same three units above column 1 — one vertical rectangle in a single visit vs. two horizontal slabs closed as new nearest-taller walls arrive on the right.
+Both find the same three units above column 1. Two pointers adds them as one vertical column in a single visit; the stack adds two horizontal slabs as nearer taller walls arrive on the right.
 
 | | two pointers | monotonic stack |
 | --- | --- | --- |
@@ -223,7 +223,7 @@ Same three units above column 1 — one vertical rectangle in a single visit vs.
 
 ## 3. Fix One, Converge The Other Two
 
-Once you internalize converging pointers, **kSum** problems collapse to: outer loop fixes elements, inner converging pointers do the rest.
+**kSum** problems reuse converging pointers: an outer loop fixes some elements, and converging pointers find the rest.
 
 ### [3Sum](https://leetcode.com/problems/3sum/)
 
@@ -272,7 +272,7 @@ func threeSum(nums []int) [][]int {
 What is reused from §1:
 
 - Sorting unlocks the converging-pointer comparison.
-- `twoSumSorted` becomes the inner kernel; the outer loop just picks a base.
+- `twoSumSorted` becomes the inner kernel; the outer loop picks the first element.
 
 What is new:
 
@@ -290,10 +290,10 @@ Code diff from `twoSumSorted` for the inner kernel:
 + sum > 0    -> right--
 ```
 
-Variants that fall out:
+Variants:
 
 - **[3Sum Closest](https://leetcode.com/problems/3sum-closest/)**: track `bestDiff = |sum - target|` instead of equality, never return early.
-- **[3Sum Smaller](https://leetcode.com/problems/3sum-smaller/) (count)**: for each fixed `i` and `left`, all `right' in (left, right]` with `nums[i]+nums[left]+nums[right'] < target` are valid. Count is `right - left` per advance of `left`. This is a contribution trick layered on top.
+- **[3Sum Smaller](https://leetcode.com/problems/3sum-smaller/) (count)**: for each fixed `i` and `left`, all `right' in (left, right]` with `nums[i]+nums[left]+nums[right'] < target` are valid. Count is `right - left` per advance of `left`. This adds a counting step on top of the same loop.
 - **[4Sum](https://leetcode.com/problems/4sum/)**: two outer loops, then converge. `O(n^3)` overall.
 
 ---
@@ -307,7 +307,7 @@ read  = where we are scanning
 write = where the next kept element will be placed
 ```
 
-This is how two pointers becomes an **in-place rewrite** tool.
+This lets you rewrite an array **in place**.
 
 ### [Remove Duplicates from Sorted Array](https://leetcode.com/problems/remove-duplicates-from-sorted-array/)
 
@@ -387,7 +387,7 @@ Note the **swap**, not the assignment. The original `removeDuplicates` does not 
 
 Interview details:
 
-- "Stable in-place filter" is the reusable mental model. Whenever the question says "in place, preserve order, remove/move some elements", reach for read/write pointers.
+- Think of it as a stable in-place filter. When the question says "in place, preserve order, remove/move some elements", use read/write pointers.
 - For removing **all** occurrences of a value (LeetCode ["Remove Element"](https://leetcode.com/problems/remove-element/)), the swap is unnecessary; plain assignment suffices because the question does not constrain the suffix.
 
 ---
@@ -439,7 +439,7 @@ Why `mid` advances on case 0 but not on case 2:
 - Case 0: the swap brings a value from `nums[low]`, which was in the 1-region, so we already know it is a 1. Safe to step `mid`.
 - Case 2: the swap brings a value from `nums[high]`, which was in the **unknown** region. We have not classified it yet. Stay at `mid` and re-examine.
 
-This asymmetry is the most common interview slip in this problem.
+Getting this difference wrong is the most common mistake in this problem.
 
 Variants:
 
@@ -460,7 +460,7 @@ Problem:
 nums1 has size m+n with the first m elements valid. Merge nums2 (size n) into nums1 in sorted order.
 ```
 
-The trick: fill from the **back** so writes never clobber unread input.
+Fill from the **back** so writes never overwrite input you haven't read yet.
 
 ```go
 func merge(nums1 []int, m int, nums2 []int, n int) {
@@ -535,7 +535,7 @@ Variants:
 
 Same direction, but the rule changes: one pointer moves twice as fast as the other.
 
-This is two pointers applied to a sequence where **random access is expensive** (linked lists), so the comparison-elimination idea is replaced by a **distance-based** trick.
+This is two pointers applied to a sequence where **random access is expensive** (linked lists), so instead of ruling out pairs by comparison, it uses the **distance** between the pointers.
 
 ### [Linked List Cycle](https://leetcode.com/problems/linked-list-cycle/) Detection (Floyd's Tortoise And Hare)
 
@@ -566,7 +566,7 @@ Why it works:
 - If there is no cycle, `fast` reaches `nil` first. Done.
 - If there is a cycle of length `C`, both pointers are eventually inside the cycle. Then `fast` gains `1` step on `slow` per iteration. They must collide within `C` iterations.
 
-Finding the **cycle start** (the staff follow-up):
+Finding the **cycle start** (a common follow-up):
 
 ```go
 func detectCycle(head *Node) *Node {
@@ -591,7 +591,7 @@ func detectCycle(head *Node) *Node {
 }
 ```
 
-Why the reset works (this is the question that catches candidates):
+Why the reset works (interviewers often ask this):
 
 ```text
 Let L = distance from head to cycle entry.
@@ -693,4 +693,4 @@ Total pointer movement is O(n) because every step either commits an answer cell
 or eliminates a region that cannot contain the answer.
 ```
 
-That guarantee is the entire reason two pointers beats brute force. Everything in this note is a different way of arranging that proof.
+That guarantee is why two pointers beats brute force. Each section in this note uses it in a different way.

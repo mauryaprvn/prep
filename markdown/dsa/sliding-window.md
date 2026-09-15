@@ -186,7 +186,7 @@ Code diff from fixed window:
 + }
 ```
 
-This one change creates the main sliding-window interview family.
+Most sliding-window interview problems use this version.
 
 ---
 
@@ -314,7 +314,7 @@ then every start from left through prev creates a duplicate.
 The earliest valid start is prev+1.
 ```
 
-This is still sliding window. The repair step is just compressed into one jump.
+This is still sliding window. The repair step happens in one jump instead of many small steps.
 
 ---
 
@@ -366,7 +366,7 @@ After the shrink loop, the current window can be converted into one repeated
 character using at most k replacements.
 ```
 
-Interview-clean version:
+Clean version:
 
 ```go
 func characterReplacement(s string, k int) int {
@@ -428,11 +428,11 @@ Optimization note: a common O(n) version keeps a non-decreasing `maxFreq` instea
 
 ## 6. Shortest Valid Window: Shrink While Still Valid
 
-This is where many candidates get confused: shortest-window problems also shrink, but not for the same reason.
+Shortest-window problems also shrink, but for a different reason, and the two are easy to mix up.
 
-For longest problems, shrinking is damage control: `right` made the window invalid.
+For longest problems, shrinking repairs the window: `right` made the window invalid.
 
-For shortest problems, shrinking is optimization: the window is already valid, so try to make it smaller.
+For shortest problems, shrinking looks for a smaller answer: the window is already valid, so try to make it smaller.
 
 | Goal | Shrink condition | Answer timing | Meaning |
 | --- | --- | --- | --- |
@@ -660,7 +660,7 @@ Frequency debt meaning:
 | `== 0` | exactly paid |
 | `< 0` | surplus copies in the current window |
 
-The staff-level detail is that `missing` counts total missing character copies, not distinct character types. That is what makes `t = "AABC"` work.
+Note that `missing` counts total missing character copies, not distinct character types. That is what makes `t = "AABC"` work.
 
 ---
 
@@ -1182,7 +1182,7 @@ Code diff from minimum window substring:
 + valid when outside has no over-budget character
 ```
 
-The bottom-up tweak:
+What changed:
 
 ```text
 Window validity can be about the complement of the window.

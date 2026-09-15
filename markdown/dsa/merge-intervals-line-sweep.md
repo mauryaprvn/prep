@@ -4,7 +4,7 @@ Audience: senior and staff interviews
 Language: Go 1.22
 Goal: learn interval problems as a sequence of state changes over ordered boundaries.
 
-This note is intentionally bottom-up:
+This note builds up from one idea:
 
 ```text
 boundary events -> one small state change -> problem family created -> code delta -> full Go solution
@@ -96,7 +96,7 @@ Problem this creates: given intervals on a timeline, determine the merged union,
 
 ## 1. First Decide What Touching Means
 
-Sometimes the whole problem is decided by what happens at one shared endpoint. The first change is not a data structure change. It is a meaning change.
+Sometimes the whole problem is decided by what happens at one shared endpoint. The first change is to what the intervals mean, not to the data structure.
 
 At the same coordinate, should an end happen before a start, or should a start happen before an end?
 
@@ -326,9 +326,9 @@ conflicts with one starting at 4. Model the end event at right+1.
 
 ## 6. Dense Timelines: Use A Difference Array
 
-Sometimes the coordinates are small integers, like stops `0..1000` or flights `1..n`. If coordinates are small and bounded, they could be represented as arrays indexes. the array index already gives sorted order. 
+Sometimes the coordinates are small integers, like stops `0..1000` or flights `1..n`. If coordinates are small and bounded, they can be array indexes, and array indexes are already in sorted order.
 
-So Instead of creating event objects `{x, delta int}` and sorting event objects, write the event changes directly into an array. This is the same sweep, but the coordinate system in the form of arrays indexes itself provides the order.
+So instead of creating event objects `{x, delta int}` and sorting them, write the event changes directly into an array. This is the same sweep; the array indexes provide the order.
 
 ```text
 diff[start] += weight
@@ -369,7 +369,7 @@ If coordinates can be 1e9 and only n boundaries exist, use an event map or sorte
 
 Sometimes the prompt asks for where intervals are **not** active. Gaps are the complement of merged busy time.
 
-Do not invent a new algorithm. First merge all busy intervals into busy blocks. Then change only the output: emit the space between one busy block's end and the next busy block's start.
+First merge all busy intervals into busy blocks. Then change only the output: emit the space between one busy block's end and the next busy block's start.
 
 ![Gaps as complement of busy time](assets/merge-intervals-line-sweep/06-gap-complement.svg)
 
@@ -509,7 +509,7 @@ The heap is the active set, not just an active count.
 
 ## 10. Point Queries: Count Starts And Ends
 
-Sometimes each query only asks for a count, not the best interval itself. This absolutely can be done by line sweep: sort the queries with the interval events, walk left to right, and record the active count at each query.
+Sometimes each query only asks for a count, not the best interval itself. Line sweep works here: sort the queries with the interval events, walk left to right, and record the active count at each query.
 
 There is also a shorter offline version. Sort starts and ends separately, then answer each query by binary search. This is still the same event idea: an interval is active at `q` if it has started but has not already ended.
 
@@ -640,7 +640,7 @@ treap, skip list, or segment tree when constraints require O(log n) mutation.
 
 Sometimes each interval has a value or profit. Weights break earliest-finish greedy.
 
-The change is not "sort harder." The state has to remember the best profit so far, because a short early interval may be much worse than a longer profitable interval.
+Sorting differently doesn't help. The state has to remember the best profit so far, because a short early interval may be much worse than a longer profitable interval.
 
 ![Weighted interval scheduling DP](assets/merge-intervals-line-sweep/12-weighted-dp.svg)
 
@@ -694,7 +694,7 @@ So the slab is a fixed shape, and it contributes (covered y) x (delta x) to the 
 
 ![Sweep x and measure covered y per slab](assets/merge-intervals-line-sweep/14-sweep-measure-y.svg)
 
-The key move: the y-measure is just a **1D problem run inside the slab**. Covered y-length is the §2 union merge; the tallest active edge is the §5 peak. The second dimension adds no new idea, it nests the 1D sweep you already have.
+The y-measure is a **1D problem run inside the slab**. Covered y-length is the §2 union merge; the tallest active edge is the §5 peak. The second dimension adds no new idea; it runs the 1D sweep you already have inside each slab.
 
 Code delta from the §5 peak counter:
 
@@ -714,7 +714,7 @@ Code delta from the §5 peak counter:
 +}
 ```
 
-Just like §0, changing what you read off the active y-set spins up a different problem:
+Just like §0, changing what you read off the active y-set gives a different problem:
 
 ![Three problems from one x-sweep](assets/merge-intervals-line-sweep/14-three-y-readings.svg)
 

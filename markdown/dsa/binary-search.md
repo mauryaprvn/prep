@@ -2,9 +2,9 @@
 
 Audience: Senior and staff interviews
 Language: Go 1.22
-Goal: learn the one invariant first, then watch every named LeetCode / InterviewBit problem fall out as a variation of the same mechanism.
+Goal: learn one rule, then solve each LeetCode / InterviewBit problem as a small change to it.
 
-This note is intentionally not a list of problem statements. Binary search is not "the sorted-array trick." It is a single idea wearing many costumes:
+Binary search works on more than sorted arrays. Every problem in this note uses the same four steps:
 
 ```text
 Maintain a search space guaranteed to contain the answer.
@@ -19,12 +19,12 @@ The flow of the note is:
 search space -> monotone predicate -> one template -> variation -> problem family -> code
 ```
 
-Read it in this order. Each row is a single dimension we tweak; the problem names are consequences, not prompts to memorize.
+Read it in this order. Each row changes one thing about the basic search, and the problems come from those changes. You don't need to memorize the names.
 
 | Step | Boundary question | Variation created |
 | --- | --- | --- |
-| 1 | What is the search space — array indices, a value range, or a function's domain? | choosing the space |
-| 2 | Is there a monotone predicate `F F F T T T` over that space? | the main theorem |
+| 1 | What is the search space: array indices, a value range, or a function's domain? | choosing the space |
+| 2 | Is there a monotone predicate `F F F T T T` over that space? | the core rule |
 | 3 | `lo < hi` converge, `lo <= hi` with an `ans`, or `lo + 1 < hi` exclusive bounds? | the three templates |
 | 4 | Do I want the **first** true or the **last** true? | lower_bound vs upper_bound |
 | 5 | Is the array fully sorted, or only piecewise (rotated)? | rotated search |
@@ -36,17 +36,17 @@ Read it in this order. Each row is a single dimension we tweak; the problem name
 
 ![Binary search finds the boundary of a monotone predicate](assets/binary-search/predicate-boundary.svg)
 
-The single most useful reframe for interviews: **stop thinking "find the value" and start thinking "find the boundary where a yes/no question flips."** Once a problem is phrased as `F F F T T T`, the code is almost mechanical.
+In an interview, don't look for a value. Look for the point where a yes/no question changes from no to yes. Once you can write the problem as `F F F T T T`, the code follows directly.
 
 ---
 
 ## 1. The Search Space: Indices, Value Ranges, Function Domains
 
-**What we tweak:** what the candidates *are*.
+**What we tweak:** nothing in the code yet. This section decides what `lo`, `hi` and `mid` stand for: an index, a value, or a guessed answer.
 
-An array is really just a function that maps an integer index to a value. There is no reason to restrict binary search to tangible arrays. The same algorithm works on any **monotone function `f` whose domain is the integers** — we just replace an array lookup `A[mid]` with a function evaluation `f(mid)`.
+An array maps an integer index to a value, so you can treat it as a function. That means binary search works on any function over the integers that only goes up (or only goes down). Replace the lookup `A[mid]` with a call `f(mid)` and nothing else changes.
 
-That gives three concrete shapes of search space, and almost every problem is one of them.
+So there are three kinds of search space, and almost every problem uses one of them.
 
 ![Three shapes of binary search space](assets/binary-search/search-space-types.svg)
 
@@ -56,42 +56,42 @@ That gives three concrete shapes of search space, and almost every problem is on
 | **Value range** `[lo..hi]` | input is unsorted, but the answer is a number in a known range | `countLessEqual(mid)` vs `k` | Find the Duplicate, Kth Smallest in Matrix, Kth Smallest Pair Distance |
 | **Function domain** | the answer is "smallest/largest `x` that works" | `feasible(mid)?` | Ship Packages, Koko, Split Array Largest Sum, Aggressive Cows |
 
-The first key decision in any binary search problem is naming the search space out loud. If the array is sorted, the space is usually **indices**. If the array is unsorted and you are asked for a specific number (a kth value, a minimum-largest, a feasible capacity), the space is usually a **value range** and the array is only used to *evaluate* the predicate, never to be searched directly.
+Start every binary search problem by saying what you are searching over. If the array is sorted, it is usually indices. If the array is unsorted and the question asks for a number (a kth value, a minimum largest sum, a capacity), you search a range of values. The array is then only used inside the check, and you never index into it with `mid`.
 
 ---
 
 ## 2. The Main Theorem: A Monotone Predicate
 
-**What we tweak:** nothing yet — this is the law every variation obeys.
+**What we tweak:** nothing in the code. This section is the condition every later section has to satisfy.
 
 Consider a predicate `P` defined over an ordered search space `S`. `P` returns a boolean for each candidate.
 
-> **Theorem.** Binary search applies **if and only if** for all `x` in `S`, `P(x)` implies `P(y)` for all `y > x`. Equivalently, `not P(x)` implies `not P(y)` for all `y < x`.
+> **Rule.** Binary search works when, for every `x` in `S`, `P(x)` being true means `P(y)` is true for every `y > x`. Put the other way: if `P(x)` is false, `P(y)` is false for every `y < x`.
 
-In plain words: if a "yes" at `x` forces a "yes" everywhere to the right, then asking the question across the space in order yields a run of no's followed by a run of yes's:
+So if you ask the question at every candidate in order, you get a run of no's followed by a run of yes's:
 
 ```text
 F F F F F T T T T T T      (find the FIRST true  -> lower_bound)
 T T T T T F F F F F F      (find the LAST  true  -> upper-style)
 ```
 
-Binary search is just **finding the boundary** between the two runs in `O(log |S|)` probes. For a plain sorted-array search, the predicate is simply:
+Binary search finds the point where the no's end and the yes's start, in `O(log |S|)` checks. For a plain sorted-array search, the predicate is:
 
 ```text
 P(x) = "is A[x] >= target?"
 ```
 
-The hard, beautiful part of almost every problem is designing `P` so that it is monotone. If you can express the question as "once it becomes true it stays true," binary search is on the table — even when the array itself is not sorted.
+The hard part of most problems is choosing `P` so that once it becomes true, it stays true. If you can do that, binary search works even when the array is not sorted.
 
-A second, equivalent lens the interviewer may prod you toward: instead of a boolean `P(x)`, define a **value function `F(x)`** that is monotone (non-increasing or non-decreasing) and binary search for where `F` crosses a threshold. `P` and `F` are interchangeable; `P(x) = (F(x) <= limit)`. We will use both on *Capacity to Ship Packages* in section 12.
+You can also use a number instead of a yes/no. Define `F(x)` so it only goes up or only goes down, and binary search for where it crosses a limit. The two forms say the same thing: `P(x) = (F(x) <= limit)`. Section 12 uses both on *Capacity to Ship Packages*.
 
 ---
 
 ## 3. Template 1 — Minimize k Subject to condition(k): The `lo < hi` Form
 
-**What we tweak:** the loop shape. This is the template to reach for first.
+**What we tweak:** we now write the loop. It runs while `lo < hi`, keeps `mid` when the condition is true (`hi = mid`), and skips past it when false (`lo = mid + 1`). Use this template first.
 
-The canonical binary search finds the **smallest `k` for which `condition(k)` is true** — the first `T` in `F F F T T T`. This is exactly C++'s `lower_bound` and Go's `sort.Search`.
+The standard binary search finds the smallest `k` for which `condition(k)` is true, which is the first `T` in `F F F T T T`. C++'s `lower_bound` and Go's `sort.Search` do exactly this.
 
 ![Why the lower_bound template keeps mid and discards a half](assets/binary-search/template-half-elimination.svg)
 
@@ -111,26 +111,26 @@ func lowerBound(lo, hi int, cond func(int) bool) int {
 }
 ```
 
-Why this is bug-proof, line by line:
+Why each line is correct:
 
 - `mid = lo + (hi-lo)/2` never overflows (no `lo+hi`) and **rounds down**, so `mid < hi` while `lo < hi`. The window always shrinks, so the loop always terminates.
 - `cond(mid) == true` → the answer is `mid` *or* something to its left, so `hi = mid`. We keep `mid` because it is still a candidate.
 - `cond(mid) == false` → the answer is strictly to the right, so `lo = mid + 1`. We discard `mid`.
 - The loop exits when `lo == hi`, and the invariant "the first true is always in `[lo, hi]`" means that surviving index is the answer.
 
-After copy-pasting this template you only ever change **three things**, and never touch the loop again:
+When you reuse this template, you usually change three things and leave the loop alone:
 
-1. **Initialize `lo, hi` to cover every candidate.** One rule: the range must include all possible answers. For an insertion point, `hi = n` (not `n-1`), so "insert at the end" is reachable.
+1. **Set `lo` and `hi` to cover every candidate.** The range must include every possible answer. For an insertion point, `hi = n` (not `n-1`), so "insert at the end" is reachable.
 2. **Decide the return.** After the loop `lo` is the minimal `k` satisfying `cond`. Sometimes you want `lo`, sometimes `lo - 1`.
-3. **Design `cond`.** This is the whole game. Make it monotone.
+3. **Write `cond`.** Most of the work is here: it has to be false for a while and then true for the rest.
 
 ---
 
 ## 4. Template 2 — The `lo <= hi` + ans Form
 
-**What we tweak:** how we remember the best candidate. Same theorem, different bookkeeping.
+**What we tweak:** the loop becomes `lo <= hi`, and a true `cond(mid)` now saves `mid` in `ans` and moves `hi = mid - 1`. We return `ans` instead of `lo`.
 
-Some people find it easier to use a closed interval `[lo, hi]` with `lo <= hi`, and explicitly stash each satisfying candidate in an `ans` variable. This removes the "do I return `lo` or `lo-1`?" question entirely — you just return `ans`.
+Some people find it easier to use a closed interval `[lo, hi]` with `lo <= hi` and save each candidate that passes in an `ans` variable. Then you don't have to decide whether to return `lo` or `lo-1`. You return `ans`.
 
 ```go
 // Smallest x with cond(x) true, using the ans-variable style.
@@ -149,7 +149,7 @@ func search(lo, hi int, cond func(int) bool) int {
 }
 ```
 
-The difference from Template 1 is mechanical:
+Here is what changes from Template 1:
 
 ```diff
 - for lo < hi {
@@ -167,15 +167,15 @@ The difference from Template 1 is mechanical:
 + return ans
 ```
 
-The payoff: **no need to reason about what to return.** `ans` holds the minimal `k` satisfying `cond`, or `-1` if none does. The cost: one extra variable and a `mid - 1` you must remember to write (not `mid`, or you loop forever in the closed form). Use whichever template you can write correctly under pressure; this note prefers Template 1 for boundaries and Template 2 when "store the previous good state" reads more naturally.
+With `ans` you don't have to work out what to return: it holds the smallest `k` that satisfies `cond`, or `-1` if none does. In exchange you need one more variable, and you must write `mid - 1`, not `mid`, or the closed form loops forever. Use whichever template you can write correctly under pressure. This note uses Template 1 for boundaries and Template 2 when saving the last good answer is easier to follow.
 
 ---
 
 ## 5. Template 3 — Exclusive Bounds: The `lo + 1 < hi` Form
 
-**What we tweak:** the loop *invariant*, to delete a whole bug class. Templates 1 and 2 let `mid` sit on a real candidate and pay for it with `mid + 1` / `mid - 1` bookkeeping. This third form keeps `lo` and `hi` *outside* the live window — one always invalid, one always valid — so the only move is `lo = mid` or `hi = mid`. There is no `± 1` anywhere, and the infinite-loop / off-by-one rows of the section 16 checklist become impossible to write.
+**What we tweak:** `lo` and `hi` now start outside the range (`-1` and `n`), the loop runs while `lo + 1 < hi`, and both branches assign `mid` directly: `lo = mid` or `hi = mid`. Templates 1 and 2 need a `mid + 1` or `mid - 1`. Here `lo` always points at a value where the condition is false and `hi` at one where it is true, so there is no `± 1` to get wrong. That rules out the infinite-loop and off-by-one rows of the section 16 checklist.
 
-Start both pointers on **sentinels just past the real range** and stop when they are adjacent:
+Start both pointers just outside the real range and stop when they are next to each other:
 
 ```go
 // minTrue: smallest x with cond(x) true (F F F T T T). lo starts INVALID, hi VALID.
@@ -206,24 +206,24 @@ func maxTrue(lo, hi int, cond func(int) bool) int {
 }
 ```
 
-Why it is bug-proof by construction:
+Why it avoids the usual bugs:
 
-- **No `mid ± 1` to get backwards.** Every branch is `lo = mid` or `hi = mid`, so the "infinite loop from `lo = mid`" and "closed-interval never ends" rows of section 16 cannot occur.
-- **The guard forces `lo < mid < hi`.** The loop runs only while `lo + 1 < hi` (a gap of ≥ 2), so `mid` lands strictly inside and the window shrinks by ≥ 1 every step — *including* the `lo = mid` last-true case. **You never need the upper-mid form of section 16.** That is the one trap Template 1 cannot dodge for free; this template removes it.
-- **One pointer is always the answer:** minimize → `hi`, maximize → `lo`. They end adjacent (`lo + 1 == hi`), so "return `lo` or `hi`?" is fixed per template — no two-element trace (section 8) needed.
+- **No `mid ± 1` to get wrong.** Every branch is `lo = mid` or `hi = mid`, so the "infinite loop from `lo = mid`" and "closed-interval never ends" rows of section 16 can't happen.
+- **The loop condition forces `lo < mid < hi`.** The loop only runs while `lo + 1 < hi` (a gap of at least 2), so `mid` is strictly between them and the window shrinks every step, including in the `lo = mid` last-true case. So you never need the upper mid from section 16, which Template 1 needs for last-true searches.
+- **You always know which pointer to return:** `hi` when minimizing, `lo` when maximizing. They end next to each other (`lo + 1 == hi`), so you don't need the two-element trace from section 8.
 
-The price is the mirror of the benefit, which is why this note still leads with Template 1:
+It has two downsides, which is why this note starts with Template 1:
 
-- **Sentinels, not real bounds.** `lo` and `hi` start *outside* the candidate range (`lo = -1`, `hi = n`), and "no true exists" surfaces as `hi == n` (or `lo == -1`) rather than as a failed equality check.
-- **Non-idiomatic.** It maps onto no standard library: `sort.Search` and C++ `lower_bound` *are* Template 1, so reading real code puts you back in the `lo < hi` world. Template 3 is a personal driver, not a lingua franca.
+- **The bounds are sentinels.** `lo` and `hi` start outside the candidate range (`lo = -1`, `hi = n`), so "no answer" shows up as `hi == n` (or `lo == -1`) instead of a failed equality check.
+- **It's uncommon.** No standard library uses it: `sort.Search` and C++ `lower_bound` are Template 1, so most code you read will use `lo < hi`.
 
-Reach for this when you keep flipping `mid + 1` vs `mid - 1` under pressure — you trade one sentinel rule for the entire off-by-one class. *First Bad Version* is `minTrue(0, n, isBad)`; *Find Peak Element* (section 10) is `minTrue(-1, n-1, func(i int) bool { return a[i] > a[i+1] })`; *Arranging Coins* is `maxTrue(0, n+1, func(k int) bool { return k*(k+1)/2 <= n })` — a last-true with no upper-mid worry.
+Use it if you keep mixing up `mid + 1` and `mid - 1` under pressure. You only have to get the starting values right. *First Bad Version* is `minTrue(0, n, isBad)`. *Find Peak Element* (section 10) is `minTrue(-1, n-1, func(i int) bool { return a[i] > a[i+1] })`. *Arranging Coins* is `maxTrue(0, n+1, func(k int) bool { return k*(k+1)/2 <= n })`, a last-true search that doesn't need the upper mid.
 
 ---
 
 ## 6. Exact Match: The Classic, As A Predicate
 
-**What we tweak:** we collapse the predicate to equality. This is the textbook case (LeetCode 704), shown so the rest of the note can build on it.
+**What we tweak:** instead of `lowerBound`, the loop compares `nums[mid]` with `target` three ways and returns as soon as they are equal. This is the textbook case (LeetCode 704), and the next sections change it.
 
 > **Problem ([LC 704](https://leetcode.com/problems/binary-search/) — Binary Search).** Given a sorted array of distinct integers and a `target`, return its index, or `-1`.
 
@@ -245,15 +245,15 @@ func search(nums []int, target int) int {
 }
 ```
 
-The three-way `switch` is fine when you only need *existence*. But notice it cannot answer "where would it go if missing?" or "which of several equal values?" The moment a problem adds duplicates, insertion, or "first/last," the exact-match form breaks — and the boundary form from section 3 takes over. That is the next variation.
+The three-way `switch` is fine when you only need to know whether the target exists. It can't tell you where a missing value would go, or which of several equal values it found. Once a problem adds duplicates, insertion, or first/last, you need the boundary form from section 3 instead. The next section does that.
 
 ---
 
 ## 7. First and Last Occurrence: lower_bound vs upper_bound
 
-**What we tweak:** the comparison inside the predicate (`>=` vs `>`), which slides the boundary by one.
+**What we tweak:** the exact-match `switch` goes back to `lowerBound`, called twice. The only difference between the two calls is `>=` versus `>` in the condition, which moves the boundary by one position.
 
-With duplicates, "find the target" splits into two boundaries. Define them once and a surprising number of problems become one-liners.
+With duplicates, "find the target" becomes two boundaries: where the copies start and where they end. Once you have both, several of the problems below take one line.
 
 ![Lower bound and upper bound as two boundaries on the same array](assets/binary-search/lower-upper-bound.svg)
 
@@ -275,29 +275,27 @@ func searchRange(nums []int, target int) []int {
 }
 ```
 
-Only the predicate changed between the two calls — from `>= target` to `> target`. That single character is the difference between "first occurrence" and "one past the last occurrence":
+Only the condition changed between the two calls, from `>= target` to `> target`. The first call stops at the first copy of `target`. The second skips every copy and stops at the first larger value, which is one past the last copy. That is why the second call subtracts 1:
 
 ```diff
 - nums[i] >= target   // lower_bound: first index whose value reaches target
 + nums[i] >  target    // upper_bound: first index whose value exceeds target
 ```
 
-The same boundary engine, with different predicates, also solves:
+The same `lowerBound`, with a different condition, also solves:
 
-- **[LC 35](https://leetcode.com/problems/search-insert-position/) Search Insert Position** — `lowerBound(A[i] >= target)`; the answer *is* the insertion point.
-- **[LC 278](https://leetcode.com/problems/first-bad-version/) First Bad Version** — `lowerBound(isBad(i))`; the array is the version line, the predicate is the API call.
-- **[LC 744](https://leetcode.com/problems/find-smallest-letter-greater-than-target/) Smallest Letter Greater Than Target** — `upper_bound`, then wrap around the alphabet.
-- **[LC 1283](https://leetcode.com/problems/find-the-smallest-divisor-given-a-threshold/) Smallest Divisor / [LC 1539](https://leetcode.com/problems/kth-missing-positive-number/) Kth Missing Positive** — same lower_bound spine, different predicate.
-
-This is the heart of the user's own note: *"We have often seen problems where we need to find the first / last occurrence of a target."* Both are lower_bound with a one-character difference in the question.
+- **[LC 35](https://leetcode.com/problems/search-insert-position/) Search Insert Position**: `lowerBound(A[i] >= target)`. The answer is the insertion point.
+- **[LC 278](https://leetcode.com/problems/first-bad-version/) First Bad Version**: `lowerBound(isBad(i))`. The versions are the array, and the API call is the condition.
+- **[LC 744](https://leetcode.com/problems/find-smallest-letter-greater-than-target/) Smallest Letter Greater Than Target**: `upper_bound`, then wrap around to the start if you run off the end.
+- **[LC 1283](https://leetcode.com/problems/find-the-smallest-divisor-given-a-threshold/) Smallest Divisor / [LC 1539](https://leetcode.com/problems/kth-missing-positive-number/) Kth Missing Positive**: the same `lowerBound` with a different condition.
 
 ---
 
 ## 8. Deciding What To Return: Reason With A Two-Element Array
 
-**What we tweak:** nothing in the code — this is the discipline that prevents off-by-one bugs.
+**What we tweak:** we go back to the exact-match `lo <= hi` loop from section 6, but return `lo` instead of `-1` when the target is missing. This section is about deciding what to return.
 
-When the loop ends, where exactly are `lo` and `hi`? The reliable trick from the user's note: **always trace a two-element array.** Off-by-one bugs that hide on length 8 are obvious on length 2.
+When the loop ends, where are `lo` and `hi`? To find out, run the code by hand on a two-element array. Off-by-one mistakes that are hard to see with 8 elements are easy to see with 2.
 
 After a `lo <= hi` exact-search loop that found nothing, the pointers cross so that:
 
@@ -305,7 +303,7 @@ After a `lo <= hi` exact-search loop that found nothing, the pointers cross so t
 hi + 1 == lo == the insertion point == count of elements < target
 ```
 
-That single fact lets you avoid the `ans` variable entirely if you prefer:
+So you can skip the `ans` variable if you prefer:
 
 > **Problem ([LC 35](https://leetcode.com/problems/search-insert-position/) — Search Insert Position).** Return the target's index, or the index where it would be inserted.
 
@@ -326,17 +324,17 @@ func searchInsert(nums []int, target int) int {
 }
 ```
 
-The user's note nails the takeaway: *"If you do not use `ans`, then you have to return either `low` or `high`."* Decide which by hand-running length 2 — for the insert problem the answer is `low` (equivalently `high + 1`). When in doubt, prefer the `ans`-variable Template 2 and sidestep the question altogether.
+Without `ans`, you have to return either `lo` or `hi`. Pick one by running a length-2 array by hand. For the insert problem it's `lo` (the same as `hi + 1`). If you're unsure, use Template 2 with `ans` and you won't have to choose.
 
 ---
 
 ## 9. Rotated Sorted Array: Predicate On Piecewise-Sorted Input
 
-**What we tweak:** the input is no longer fully sorted. The array is two sorted runs joined by one cliff, so the predicate must first decide *which run* `mid` lives in.
+**What we tweak:** the input is now two sorted runs with one drop between them. The loop is Template 1 again, but the condition compares `nums[mid]` with `nums[hi]` to tell which run `mid` is in.
 
 ![A rotated sorted array is two sorted runs and one cliff](assets/binary-search/rotated-array.svg)
 
-A rotated array like `[4,5,6,7,0,1,2]` has exactly one place where it drops. The minimum sits at the bottom of that cliff, and it is the only element smaller than its predecessor.
+A rotated array like `[4,5,6,7,0,1,2]` drops in exactly one place. The minimum is right after the drop, and it is the only element smaller than the one before it.
 
 > **Problem ([LC 153](https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/) — Find Minimum in Rotated Sorted Array).** Distinct values, return the minimum.
 
@@ -387,13 +385,16 @@ func searchRotated(nums []int, target int) int {
 }
 ```
 
-**Duplicates break the predicate.** When `nums[lo] == nums[mid] == nums[hi]` you cannot tell which side is sorted, so [LC 81](https://leetcode.com/problems/search-in-rotated-sorted-array-ii/) / [LC 154](https://leetcode.com/problems/find-minimum-in-rotated-sorted-array-ii/) add one line — `hi--` (or `lo++`) to shrink the ambiguity — degrading the worst case to `O(n)`:
+**Duplicates break the condition.** When `nums[lo] == nums[mid] == nums[hi]`, you can't tell which side is sorted. [LC 81](https://leetcode.com/problems/search-in-rotated-sorted-array-ii/) and [LC 154](https://leetcode.com/problems/find-minimum-in-rotated-sorted-array-ii/) handle it by dropping the duplicate ends and trying again, which makes the worst case `O(n)`. The check has to come before the "which half is sorted" test, because `nums[lo] <= nums[mid]` is also true when the two are equal:
 
 ```diff
++ if nums[lo] == nums[mid] && nums[mid] == nums[hi] {
++     lo++ // can't tell which half is sorted; drop both duplicate ends
++     hi--
++     continue
++ }
   if nums[lo] <= nums[mid] {
       ...
-+ } else if nums[lo] == nums[mid] {
-+     lo++ // can't decide which half is sorted; peel one duplicate
   } else {
       ...
   }
@@ -403,13 +404,13 @@ func searchRotated(nums []int, target int) int {
 
 ## 10. Peak And Mountain: No Target, Only Local Shape
 
-**What we tweak:** there is no `target` at all. The predicate compares `mid` to its **neighbour**, turning a local slope into a monotone yes/no.
+**What we tweak:** there is no `target` any more. The condition compares `a[mid]` with its right neighbour `a[mid+1]`. If the array is still rising at `mid`, the peak is to the right.
 
 ![Peak finding by comparing a midpoint to its neighbour](assets/binary-search/mountain-peak.svg)
 
 > **Problem ([LC 852](https://leetcode.com/problems/peak-index-in-a-mountain-array/) — Peak Index in a Mountain Array).** The array strictly rises then strictly falls; return the peak's index.
 
-The slope is the predicate: `P(x) = A[x] > A[x+1]`. It is false on the climbing prefix and true from the summit onward — a clean `F F F T T T`. The first true index is the peak.
+The condition is `P(x) = A[x] > A[x+1]`. It is false while the array is rising and true from the peak onward, so it is `F F F T T T`. The first true index is the peak.
 
 ```go
 func peakIndexInMountainArray(a []int) int {
@@ -426,23 +427,23 @@ func peakIndexInMountainArray(a []int) int {
 }
 ```
 
-The remarkable part: **this works on arrays that are not sorted at all** ([LC 162](https://leetcode.com/problems/find-peak-element/) Find Peak Element, where `nums[i] != nums[i+1]` is the only guarantee and `nums[-1] = nums[n] = -inf`). Monotonicity of the *predicate* is all binary search needs; the *array* can be arbitrary. That is the whole point of the main theorem in section 2.
+This also works on arrays that aren't sorted at all ([LC 162](https://leetcode.com/problems/find-peak-element/) Find Peak Element, where the only guarantees are `nums[i] != nums[i+1]` and `nums[-1] = nums[n] = -inf`). Binary search only needs the condition to flip once, as section 2 says; the array itself can be in any order.
 
-This generalizes upward:
+Related problems:
 
-- **[LC 1095](https://leetcode.com/problems/find-in-mountain-array/) Find in Mountain Array** — first binary search for the peak, then binary search the ascending half and the descending half separately.
-- **[LC 1901](https://leetcode.com/problems/find-a-peak-element-ii/) Find a Peak Element II** — binary search on *columns*; in each midpoint column take the row-max, then move toward the larger neighbour column. `O(m log n)`.
-- **[LC 540](https://leetcode.com/problems/single-element-in-a-sorted-array/) Single Element in a Sorted Array** — pair up indexes; the predicate "is the first half intact?" uses `mid XOR 1` to find the broken pair in `O(log n)`.
+- **[LC 1095](https://leetcode.com/problems/find-in-mountain-array/) Find in Mountain Array**: binary search for the peak, then binary search the rising half and the falling half separately.
+- **[LC 1901](https://leetcode.com/problems/find-a-peak-element-ii/) Find a Peak Element II**: binary search on columns. In the middle column, find the largest value, then move toward whichever neighbouring column is larger. `O(m log n)`.
+- **[LC 540](https://leetcode.com/problems/single-element-in-a-sorted-array/) Single Element in a Sorted Array**: elements come in pairs, and the condition checks whether the pair at `mid` is still intact, using `mid XOR 1` to find its partner. `O(log n)`.
 
 ---
 
 ## 11. Construct The Monotonicity: Transform The Array
 
-**What we tweak:** the array isn't directly monotone for our question, so we binary search a **derived quantity** that is.
+**What we tweak:** the code is `lowerBound` again, but the condition is on `a[i] - i` instead of `a[i]`, because `a[i]` on its own doesn't give a false-then-true answer.
 
 > **Problem (Magic Index / CTCI 8.3).** Given a sorted array `A` of **distinct** integers, return the smallest index `i` with `A[i] == i`, or `-1`.
 
-`A` itself isn't the predicate. But because the values are distinct and ascending, the derived array `A[i] - i` is **non-decreasing**. So "is `A[i] - i >= 0`?" is a monotone `F F F T T T`, and we binary search for its first true.
+Checking `A[i]` alone doesn't work. But because the values are distinct integers in ascending order, `A[i] - i` never decreases. So "is `A[i] - i >= 0`?" is `F F F T T T`, and we binary search for the first true.
 
 ```go
 func magicIndex(a []int) int {
@@ -455,19 +456,19 @@ func magicIndex(a []int) int {
 }
 ```
 
-The staff-level habit this teaches: **when the raw input is not monotone for your question, look for a transform that is** — a difference, a prefix sum, a count, a parity, a ratio. The user's note phrases it exactly: *"Sometimes it's important to manipulate the array to get a clear picture."* That instinct is what unlocks the next two sections.
+When the input doesn't give a false-then-true answer directly, look for a value computed from it that does: a difference, a prefix sum, a count, a parity, or a ratio. Sections 12 and 13 use feasibility checks and counts in the same way.
 
 ---
 
 ## 12. Binary Search On The Answer: The Feasibility Predicate
 
-**What we tweak:** the search space stops being array indices and becomes the **range of possible answers**. The array is only used to *evaluate* a feasibility predicate. This is the single most common staff-interview binary search.
+**What we tweak:** `lo` and `hi` are no longer indices. They are the smallest and largest possible answers, and `cond(mid)` runs an `O(n)` check over the array to see whether `mid` works. Interviews use this form often.
 
 ![Binary search on the answer using a feasibility predicate](assets/binary-search/answer-space-feasibility.svg)
 
 > **Problem ([LC 1011](https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/) — Capacity To Ship Packages Within D Days).** Ship packages in order; choose the **smallest** ship capacity so everything ships within `days`.
 
-The data (`weights`) is not sorted and never gets searched. Instead we search the *capacity*: `feasible(cap)` = "can we finish within `days` at this capacity?" A bigger ship is never harder, so `feasible` is monotone `F F F T T T`. The bounds are forced by the problem, not the data order:
+The `weights` array isn't sorted, and we never search it. We search the capacity instead: `feasible(cap)` asks "can everything ship within `days` at this capacity?" A bigger ship never makes it harder, so `feasible` is `F F F T T T`. The problem itself gives the bounds:
 
 ```go
 func shipWithinDays(weights []int, days int) int {
@@ -501,14 +502,14 @@ func shipWithinDays(weights []int, days int) int {
 }
 ```
 
-**The `P(x)` vs `F(x)` duality the user's note asks you to try.** Instead of the boolean `feasible(cap)`, define `daysNeeded(cap)` — a *non-increasing* value function. Then the answer is the smallest `cap` with `daysNeeded(cap) <= days`. Same search, the predicate is just `F(cap) <= days`:
+**Using a number instead of a yes/no.** Instead of the boolean `feasible(cap)`, define `daysNeeded(cap)`, which never increases as `cap` grows. The answer is the smallest `cap` with `daysNeeded(cap) <= days`. The search is the same; the condition becomes `F(cap) <= days`:
 
 ```diff
 - return need <= days   // boolean predicate P(cap)
 + return need           // value function F(cap), then test F(mid) <= days outside
 ```
 
-Once you see the recipe — *guess the answer, write an `O(n)` feasibility check, confirm it is monotone, lower_bound it* — an entire family collapses into the same code with a different `feasible`:
+The steps are: guess an answer, write an `O(n)` check for it, confirm the check is false-then-true, and run `lowerBound`. Every problem in this table uses that code with a different `feasible`:
 
 | Problem | What you guess (`x`) | `feasible(x)` |
 | --- | --- | --- |
@@ -521,16 +522,16 @@ Once you see the recipe — *guess the answer, write an `O(n)` feasibility check
 | LC 2226 Max Candies to K Children | candies per child | total children served `>= k` |
 | LC 774 Minimize Max Gas Station Dist | the max distance (real-valued) | added stations needed `<= k` |
 
-Two craft notes interviewers probe:
+Two details to get right:
 
-- **Direction of the answer.** "Smallest capacity / speed / sum" is a lower_bound on a `F...T` predicate. "Largest min-gap / sweetness / candies" is the mirror — the *last* true — covered in section 16 (use the upper-mid form so `lo = mid` cannot loop forever).
+- **Direction of the answer.** "Smallest capacity / speed / sum" is a lower_bound on an `F...T` condition. "Largest min-gap / sweetness / candies" is the opposite, the *last* true, covered in section 16. Use the upper mid there so `lo = mid` can't loop forever.
 - **Real-valued answers** (LC 774) replace the integer step with a fixed number of iterations or an epsilon: `for hi - lo > 1e-6`.
 
 ---
 
 ## 13. Binary Search On A Value Range: Unsorted Input, Counting Predicate
 
-**What we tweak:** the predicate becomes a **count**. We binary search the *value*, and ask "how many elements are `<= mid`?" — which is monotone in `mid` even when the array is a shuffled mess.
+**What we tweak:** `lo` and `hi` are values again, and the condition counts how many elements are `<= mid`. That count only grows as `mid` grows, even when the array is unsorted.
 
 > **Problem (LC 287 — Find the Duplicate Number).** `n+1` integers in `[1..n]`, exactly one value repeats. Find it without modifying the array, in `O(1)` space.
 
@@ -593,22 +594,22 @@ func kthSmallest(matrix [][]int, k int) int {
 }
 ```
 
-Note the answer is guaranteed to be an actual matrix element even though `mid` may not be: the boundary value `lo` is the smallest `x` with `countLE(x) >= k`, which is exactly the kth smallest. The same template, swapping `countLE`, solves:
+The answer is always a real matrix element, even though `mid` may not be: the boundary value `lo` is the smallest `x` with `countLE(x) >= k`, which is exactly the kth smallest. The same template, with a different `countLE`, solves:
 
-- **LC 668 Kth Smallest in a Multiplication Table** — `countLE(x) = sum_i min(x/i, n)`.
-- **LC 719 Find K-th Smallest Pair Distance** — search the distance; `countLE(d)` uses a sliding window.
-- **LC 1201 Ugly Number III** — `countLE(x)` via inclusion–exclusion over the LCMs.
-- **LC 4 Median of Two Sorted Arrays** — also doable by counting, though the partition method in section 15.2 is cleaner.
+- **LC 668 Kth Smallest in a Multiplication Table**: `countLE(x) = sum_i min(x/i, n)`.
+- **LC 719 Find K-th Smallest Pair Distance**: search the distance; `countLE(d)` uses a sliding window.
+- **LC 1201 Ugly Number III**: `countLE(x)` uses inclusion–exclusion over the LCMs.
+- **LC 4 Median of Two Sorted Arrays**: can also be solved by counting, but the partition method in section 15.2 is cleaner.
 
 ---
 
 ## 14. Two Dimensions: Matrix Search And The Staircase
 
-**What we tweak:** the structure is 2D. Two sub-cases, depending on how sorted it is.
+**What we tweak:** the input is a 2D matrix. In the first case the loop is unchanged and `mid` is converted to a row and column. The second case isn't binary search at all.
 
-> **Problem (LC 74 — Search a 2D Matrix).** Each row sorted, and each row's first value exceeds the previous row's last. Effectively one sorted sequence wrapped into a grid.
+> **Problem (LC 74 — Search a 2D Matrix).** Each row sorted, and each row's first value exceeds the previous row's last. So it is one sorted list laid out row by row.
 
-Because it is globally sorted, **flatten the index** and run one ordinary binary search over `[0, rows*cols)`:
+Because the whole matrix is sorted, treat it as one array and run an ordinary binary search over `[0, rows*cols)`:
 
 ```go
 func searchMatrix(m [][]int, target int) bool {
@@ -632,7 +633,7 @@ func searchMatrix(m [][]int, target int) bool {
 
 > **Problem (LC 240 — Search a 2D Matrix II).** Each row and each column is sorted, but rows are **not** chained. There is no single global order to binary search.
 
-Here the right tool is the **staircase**: start at the top-right corner, where the current value is the max of its row and the min of its column. One comparison kills a whole row or a whole column.
+Here you use the staircase search instead. Start at the top-right corner, where the value is the largest in its row and the smallest in its column. One comparison rules out a whole row or a whole column.
 
 ![Staircase search on a row-and-column sorted matrix](assets/binary-search/matrix-staircase.svg)
 
@@ -653,27 +654,27 @@ func searchMatrixII(m [][]int, target int) bool {
 }
 ```
 
-The trade-off the user's note flags precisely:
+The three options:
 
 | Method | Idea | Time | Use when |
 | --- | --- | --- | --- |
 | Binary search each row | `m` independent row searches | `O(m log n)` | rows sorted; columns need not be |
 | Flatten + one search | grid is one sorted line | `O(log mn)` | globally sorted (LC 74) |
-| Staircase (two pointers) | corner kills a row or column | `O(m + n)` | both rows **and** columns sorted (LC 240) |
+| Staircase (two pointers) | corner rules out a row or column | `O(m + n)` | both rows **and** columns sorted (LC 240) |
 
-The note's caveat is worth keeping: the staircase needs **both** axes monotone. A problem like *K Weakest Rows* sorts only within rows and cannot use it. (The staircase is two pointers, not binary search — included because it is the natural answer to "the matrix is 2D-sorted" and interviewers expect you to reach for it instead of forcing binary search. LC 1428 Leftmost Column with a One is the same staircase.)
+The staircase needs both rows and columns sorted. *K Weakest Rows* is sorted only within rows, so it can't use it. The staircase is a two-pointer method, not binary search. It's here because it's the usual answer when rows and columns are both sorted, and interviewers expect it. LC 1428 Leftmost Column with a One uses the same staircase.
 
 ---
 
 ## 15. Binary Search Inside Another Algorithm
 
-**What we tweak:** binary search stops being the whole solution and becomes a *subroutine* that drops a factor of `n` off another algorithm.
+**What we tweak:** binary search is now one step inside a bigger algorithm. It replaces a linear scan in that algorithm, which turns an `O(n)` step into `O(log n)`.
 
 ### 15.1 BS + DP: Longest Increasing Subsequence in `O(n log n)`
 
 > **Problem (LC 300 — Longest Increasing Subsequence).** Return the length of the longest strictly increasing subsequence.
 
-The `O(n^2)` DP becomes `O(n log n)` by maintaining a `tails` array, where `tails[i]` is the **smallest possible tail of an increasing subsequence of length `i+1`**. `tails` stays sorted, so each new value's slot is found by binary search (`lower_bound`).
+The `O(n^2)` DP becomes `O(n log n)` with a `tails` array, where `tails[i]` is the smallest value that can end an increasing subsequence of length `i+1`. `tails` stays sorted, so binary search (`lower_bound`) finds where each new value goes.
 
 ```go
 func lengthOfLIS(nums []int) int {
@@ -691,7 +692,7 @@ func lengthOfLIS(nums []int) int {
 }
 ```
 
-`tails` is **not** the actual subsequence — only its length is meaningful — but it is exactly the user's worked trace:
+`tails` is not the actual subsequence; only its length means anything. Here is a trace:
 
 ```text
 nums = [1,2,7,8,3,4,5,9,0]
@@ -706,13 +707,13 @@ nums = [1,2,7,8,3,4,5,9,0]
 0 -> [0,2,3,4,5,9]  // 0 replaces 1: a fresh length-1 run with the smallest tail
 ```
 
-Final `tails` = `[0,2,3,4,5,9]`: not a real subsequence, but its length `6` is the answer. **LC 354 Russian Doll Envelopes** is the same algorithm after sorting by width ascending and height descending; **LC 646 Maximum Length of Pair Chain** is a sorted-greedy cousin.
+The final `tails` is `[0,2,3,4,5,9]`. That isn't a real subsequence, but its length, `6`, is the answer. **LC 354 Russian Doll Envelopes** is the same algorithm after sorting by width ascending and height descending. **LC 646 Maximum Length of Pair Chain** is a related problem solved by sorting and a greedy scan.
 
 ### 15.2 Partition Split: Median Of Two Sorted Arrays
 
 > **Problem (LC 4 — Median of Two Sorted Arrays).** Two sorted arrays, find the combined median in `O(log min(m, n))`.
 
-Don't binary search a value — binary search the **partition**. Cut both arrays so the combined left half has `(m+n+1)/2` elements; the cut is correct when each array's left-max does not exceed the other's right-min.
+Here binary search picks where to cut the arrays. Cut both so the two left parts together hold `(m+n+1)/2` elements. The cut is correct when each array's largest left value is no bigger than the other array's smallest right value.
 
 ![Median of two sorted arrays by binary searching the partition](assets/binary-search/median-partition.svg)
 
@@ -758,7 +759,7 @@ func leftRight(s []int, i, n int) (int, int) {
 }
 ```
 
-The `+/- infinity` sentinels are the trick that kills every empty-side edge case. This is a favorite staff question precisely because it forces "binary search the structure, not the value."
+The `+/- infinity` values mean a cut at either end of an array needs no special case.
 
 ### 15.3 Binary Search On A Tree
 
@@ -777,13 +778,13 @@ for node != nil {
 }
 ```
 
-The same idea powers **LC 270 Closest BST Value** (track the closest as you descend) and **LC 222 Count Complete Tree Nodes**, which binary searches on the *bit pattern of the last node's index* to count nodes in `O(log^2 n)` instead of `O(n)`.
+The same idea solves **LC 270 Closest BST Value** (track the closest value on the way down) and **LC 222 Count Complete Tree Nodes**, which binary searches the bits of the last node's index to count nodes in `O(log^2 n)` instead of `O(n)`.
 
 ---
 
 ## 16. The Bug Checklist: Why Binary Search Breaks
 
-**What we tweak:** nothing — this is the list to run before you say "done." Binary search is famous for being hard to get right in a few minutes; nearly every bug is on this list.
+**What we tweak:** the only new code is the upper mid, `lo + (hi-lo+1)/2`, shown on LC 69 below. The rest of the section is a list of mistakes to check before you say you're done. Binary search is easy to get wrong under time pressure, and most bugs are one of these.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
@@ -793,7 +794,7 @@ The same idea powers **LC 270 Closest BST Value** (track the closest as you desc
 | Misses the insertion-at-end case | `hi = n-1` when `n` is reachable | initialize `hi = n` for insertion-style answers |
 | Closed-interval loop never ends | `hi = mid` in a `lo <= hi` loop | in the closed form move past mid: `hi = mid - 1` / `lo = mid + 1` |
 
-The **upper-mid** rule deserves its own example, because "find the **last** true" (`T T T F F F`) is the mirror of everything above and is where `lo = mid` shows up:
+Here is an example of the upper-mid rule. Finding the last true (`T T T F F F`) is the reverse of everything above, and it is where `lo = mid` shows up:
 
 > **Problem (LC 69 — Sqrt(x)).** Return `floor(sqrt(x))` — the largest `r` with `r*r <= x`.
 
@@ -833,15 +834,15 @@ If you used the ordinary lower mid here, `lo = mid` could leave `lo` unchanged w
 | longest increasing subsequence in `n log n` | maintain sorted `tails`, lower_bound each value | 15.1 |
 | median / kth across two sorted arrays | binary search the **partition** | 15.2 |
 | "find the **last** x that works" | upper-mid form, `lo = mid` | 16 |
-| off-by-ones haunt you; `mid + 1` vs `mid - 1` keeps flipping | exclusive-bounds Template 3 (`lo + 1 < hi`) | 5 |
+| you keep mixing up `mid + 1` and `mid - 1` | exclusive-bounds Template 3 (`lo + 1 < hi`) | 5 |
 
-Recognize the variation first. The LeetCode number should feel like a consequence of the shape, not a pattern you memorized.
+Work out which case you have first, and the solution follows from it. You shouldn't need to remember problem numbers.
 
 ---
 
 ## 18. Problem Index
 
-Each row maps a commonly-asked problem (LeetCode unless noted) to its **search space**, **predicate**, and the **template** that fits. This is the fastest way to self-quiz: cover the right three columns and reconstruct them from the problem name.
+Each row lists a common problem (LeetCode unless noted) with its search space, condition, and template. To quiz yourself, cover the right three columns and fill them in from the problem name.
 
 | # | Problem | Search space | Predicate `P(mid)` | Template / return |
 | --- | --- | --- | --- | --- |
@@ -888,4 +889,4 @@ Each row maps a commonly-asked problem (LeetCode unless noted) to its **search s
 | 270 | Closest BST Value | tree | `target < node.Val` | tree descent |
 | 222 | Count Complete Tree Nodes | last-node bits | path bit set | BS on bits, `O(log^2 n)` |
 
-Use this note as a ladder: master the predicate and the three templates (sections 2–5), then each later section is just one knob turned. In an interview, say the search space and the predicate **out loud** before you write a line — that sentence is usually 80% of the solution.
+Learn the rule and the three templates (sections 2–5) first. Each later section changes one thing. In an interview, say what you are searching over and what the yes/no question is before you write any code. Once those two are right, the code is short.

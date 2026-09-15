@@ -57,7 +57,7 @@ func rob(root *TreeNode) int {
 }
 ```
 
-`O(n)` time, `O(h)` stack. **This is the whole template for "DP on trees":** return a tuple of per-node states from a post-order DFS; the parent combines the children's tuples. Returning a *pair* (instead of a single number) is the tree analogue of carrying an extra dimension in the array DPs — here the dimension is "did I use the node above me?"
+`O(n)` time, `O(h)` stack. **This is the general template for DP on trees:** return a tuple of per-node states from a post-order DFS; the parent combines the children's tuples. Returning a *pair* (instead of a single number) is the tree analogue of carrying an extra dimension in the array DPs — here the dimension is "did I use the node above me?"
 
 ---
 
@@ -66,7 +66,7 @@ func rob(root *TreeNode) int {
 > **Problem.** Find the maximum sum of any path; a path is any node-to-node route and need **not** pass through the root. ([LeetCode 124](https://leetcode.com/problems/binary-tree-maximum-path-sum/).)
 > **Example.** `root = [-10, 9, 20, null, null, 15, 7]` → `42` — the path `15 → 20 → 7`.
 
-This introduces a pattern you will reuse constantly in tree DP: **what a node returns to its parent is *not* the same as the answer it contributes.** A path that bends — going *up from the left child, through the node, down to the right child* — cannot be extended any further upward; it is a complete candidate answer. But a path that will continue up to the parent may only use **one** side.
+This introduces a pattern that comes up often in tree DP: **what a node returns to its parent is *not* the same as the answer it contributes.** A path that bends — going *up from the left child, through the node, down to the right child* — cannot be extended any further upward; it is a complete candidate answer. But a path that will continue up to the parent may only use **one** side.
 
 ![A path can bend at a node (an answer) or continue up one side (a return value)](assets/dynamic-programming-tree/tree-bend.svg)
 
@@ -116,7 +116,7 @@ func diameterOfBinaryTree(root *TreeNode) int {
 
 ## Problem 3: Rerooting — an answer for *every* node
 
-Everything so far fixed the root and computed one answer. The next level is **rerooting** (a.k.a. the *up-and-down* / two-pass technique): compute, for **every** node, the answer as if *it* were the root — in `O(n)` total rather than `O(n²)` re-runs.
+Everything so far fixed the root and computed one answer. The next step is **rerooting** (also called the *up-and-down* / two-pass technique): compute, for **every** node, the answer as if *it* were the root — in `O(n)` total rather than `O(n²)` re-runs.
 
 > **Problem.** [Sum of Distances in Tree — LeetCode 834](https://leetcode.com/problems/sum-of-distances-in-tree/): for each node, return the sum of distances to all other nodes.
 > **Example.** `n = 6`, `edges = [[0,1],[0,2],[2,3],[2,4],[2,5]]` → `[8, 12, 6, 10, 10, 10]`.
@@ -171,7 +171,7 @@ dist(0,2)+dist(0,3)+dist(0,4)+dist(0,5)
 = S + K
 ```
 
-So `S + K` is just a smart tabulation of all parent-to-subtree distances. Instead of walking from `0` to every node under `2` and adding each path separately, the child returns the inside total `S`, and the parent adds one edge for each of the `K` nodes.
+So `S + K` adds up all parent-to-subtree distances without walking each path. Instead of walking from `0` to every node under `2` and adding each path separately, the child returns the inside total `S`, and the parent adds one edge for each of the `K` nodes.
 
 With that package idea, the first DFS just computes the package for every subtree after temporarily rooting the tree at `0`. The code names the package values `count` and `ans`:
 
@@ -212,7 +212,7 @@ dist(0,1)=1, dist(0,2)=1, dist(0,3)=2, dist(0,4)=2, dist(0,5)=2
 total = 1 + 1 + 2 + 2 + 2 = 8
 ```
 
-This gives a correct whole-tree answer for the arbitrary root `0`, plus subtree sizes for every node. To fill the remaining answers, reroot one edge at a time. The important mental shift is: **do not build two new totals**. Start with the parent's existing full total and edit its line items.
+This gives a correct whole-tree answer for the arbitrary root `0`, plus subtree sizes for every node. To fill the remaining answers, reroot one edge at a time. The key point: **don't build two new totals**. Start with the parent's existing full total and edit its line items.
 
 For the example, move the root from `0` to child `2`:
 
@@ -266,7 +266,7 @@ dist(2,0)=1, dist(2,1)=2, dist(2,3)=1, dist(2,4)=1, dist(2,5)=1
 total = 1 + 2 + 1 + 1 + 1 = 6
 ```
 
-That is the whole rerooting idea: **solve one root fully, then slide the root across each edge by editing the existing full total.** The child subtree contributes a `-1` delta per subtree node; the rest of the tree contributes a `+1` delta per outside node.
+That is rerooting: **solve one root fully, then slide the root across each edge by editing the existing full total.** The child subtree contributes a `-1` delta per subtree node; the rest of the tree contributes a `+1` delta per outside node.
 
 ```go
 func sumOfDistancesInTree(n int, edges [][]int) []int {
@@ -308,13 +308,13 @@ func sumOfDistancesInTree(n int, edges [][]int) []int {
 }
 ```
 
-`O(n)` time. The reusable idea: **first gather each subtree's package, then convert a parent's whole-tree answer into each child's whole-tree answer by editing the existing total.** That `O(1)` "what changes when the root moves by one edge?" formula is the creative step — the rest is two DFS templates you already know.
+`O(n)` time. The reusable idea: **first gather each subtree's package, then convert a parent's whole-tree answer into each child's whole-tree answer by editing the existing total.** Working out the `O(1)` "what changes when the root moves by one edge?" formula is the hard part; the rest is two DFS templates you already know.
 
 ---
 
 ## The translation checklist for trees
 
-Tree DP feels different because you never write an explicit `for` loop over a `dp[]` array — yet the same four ideas map across exactly. The "index inversion" becomes "process children before parents," which a post-order DFS gives you for free:
+Tree DP feels different because you never write an explicit `for` loop over a `dp[]` array — yet the same four ideas map across exactly. The "index inversion" becomes "process children before parents," which a post-order DFS already does:
 
 ![Tree DP translation: recursion already fills child-before-parent, the post-order is the table](assets/dynamic-programming-tree/tree-index-inversion.svg)
 
@@ -327,7 +327,7 @@ Linear / grid DP                 Tree DP
   answer dp[n]            ->       answer at root, or a global `best` updated en route
 ```
 
-The only genuinely new tree-specific move is **rerooting**, which has no linear analogue because an array has two ends but a tree has `n` possible "roots."
+The only new tree-specific move is **rerooting**, which has no linear analogue because an array has two ends but a tree has `n` possible "roots."
 
 ---
 

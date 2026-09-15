@@ -10,7 +10,7 @@ Part 1 is the DSA version: small node capacity, Go pointers, unique integer keys
 
 Part 2 is the database version: page ids, buffer pools, row locators, clustered vs secondary indexes, write-ahead logging, latching, MVCC, and production range scans.
 
-The important discipline is to not mix these too early. If the DSA model is unclear, database page details become noise. If the database model is ignored, the usual `O(log n)` answer misses why B+Trees matter in storage engines.
+Keep the two apart at first. If the DSA model is unclear, database page details only add confusion. If you ignore the database model, the usual `O(log n)` answer misses why B+Trees matter in storage engines.
 
 ---
 
@@ -210,7 +210,7 @@ func (t *BPlusTree) Search(key int) (string, bool) {
 }
 ```
 
-The invariant doing the work is the half-open child range. Once the root chooses the middle child for `35`, no other leaf can contain `35`.
+This works because of the half-open child ranges. Once the root chooses the middle child for `35`, no other leaf can contain `35`.
 
 ---
 
@@ -701,7 +701,7 @@ The appended primary key or row id is also a tie breaker. It makes duplicate sec
 
 ### Database beat 3 - fanout and page reads
 
-The reason B+Trees dominate storage indexes is page fanout.
+B+Trees are the usual storage index because of page fanout.
 
 Suppose an internal page is 16 KB. After header and slot overhead, assume one routing entry costs about 32 bytes.
 
@@ -709,7 +709,7 @@ Suppose an internal page is 16 KB. After header and slot overhead, assume one ro
 16 KB / 32 bytes ~= 512 child references
 ```
 
-The exact number varies, but the point is that fanout is hundreds, not two.
+The exact number varies, but fanout is in the hundreds, not two.
 
 ```text
 height 1: root only
@@ -859,7 +859,7 @@ For a database-index follow-up:
 The same logical tree is stored as fixed-size pages. Internal pages store separator keys and child page ids. Leaf pages store index entries; the payload depends on the index type, such as row id, primary key, included columns, or row payload for clustered storage. The buffer pool resolves page ids to memory frames. Writes require latching and WAL. MVCC, visibility checks, fill factor, compression, and cleanup policy are production concerns layered on top of the same B+Tree invariants.
 ```
 
-The separation is the main signal:
+Keep the two separate:
 
 ```text
 DSA:        prove the invariant and implement the operations.
