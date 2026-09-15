@@ -32,6 +32,7 @@
       <button class="tool" id="t-width" title="Reading width (w)">Width</button>
       <div class="tool-sep"></div>
       <button class="tool" id="t-theme" title="Theme (t)">Auto</button>
+      <button class="tool" id="t-recall" title="Recall mode (r) — hide code and table answers until clicked · m marks a note read" aria-pressed="false">Recall</button>
       <button class="tool" id="t-focus" title="Focus mode (f) — hide both rails" aria-pressed="false">Focus</button>
     </div>
     <div class="progress"><i id="progress-bar"></i></div>
@@ -61,14 +62,46 @@
 
 <div class="palette-veil" id="palette-veil" hidden>
   <div class="palette" role="dialog" aria-label="Search">
-    <input id="palette-input" type="text" placeholder="Search titles, sections, and note text…"
+    <input id="palette-input" type="text" placeholder="Search notes and sections, or type a command like “recall”…"
            autocomplete="off" spellcheck="false">
     <div class="results" id="palette-results"></div>
     <div class="foot">
-      <span>↑↓ move</span><span>↵ open</span><span>esc close</span>
+      <span>↑↓ move</span><span>↵ open</span><span>esc close</span><span><kbd>?</kbd> shortcuts</span>
       <span id="palette-scope">titles &amp; sections</span>
     </div>
   </div>
+</div>
+
+<div class="palette-veil" id="keys-veil" hidden>
+  <div class="palette keys" role="dialog" aria-label="Keyboard shortcuts">
+    <div class="keys-body">
+      <p class="sec">Move around</p>
+      <div class="key"><span>Search notes, or run a command</span><span><kbd>⌘</kbd><kbd>K</kbd> or <kbd>/</kbd></span></div>
+      <div class="key"><span>Previous / next note</span><span><kbd>[</kbd><kbd>]</kbd></span></div>
+      <div class="key"><span>Library drawer on small screens</span><span><kbd>\</kbd></span></div>
+      <p class="sec">Reading</p>
+      <div class="key"><span>Focus mode</span><span><kbd>f</kbd></span></div>
+      <div class="key"><span>Reading width</span><span><kbd>w</kbd></span></div>
+      <div class="key"><span>Theme</span><span><kbd>t</kbd></span></div>
+      <p class="sec">Studying</p>
+      <div class="key"><span>Recall mode: hide code, table answers and model answers</span><span><kbd>r</kbd></span></div>
+      <div class="key"><span>Mark this note read or unread</span><span><kbd>m</kbd></span></div>
+      <div class="key"><span>Copy a section link</span><span>hover a heading, click #</span></div>
+      <p class="sec">Pictures</p>
+      <div class="key"><span>Zoom in / out / fit</span><span><kbd>+</kbd><kbd>−</kbd><kbd>0</kbd></span></div>
+    </div>
+    <div class="foot"><span><kbd>?</kbd> or esc to close</span></div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Picture viewer" hidden>
+  <div class="lightbox-tools">
+    <button class="tool" data-zoom="-1" title="Zoom out (−)">−</button>
+    <button class="tool" data-zoom="0" id="lb-scale" title="Fit to screen (0)">100%</button>
+    <button class="tool" data-zoom="1" title="Zoom in (+)">+</button>
+    <button class="tool" data-close title="Close (esc)">✕</button>
+  </div>
+  <div class="lightbox-stage" id="lightbox-stage"></div>
 </div>
 
 <div class="toast" id="toast"></div>
