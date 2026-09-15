@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="268" viewBox="0 0 720 268" role="img" aria-labelledby="t d">
-  <title id="t">Bare float64 admits one type; ~float64 admits the family</title>
-  <desc id="d">Left: a fence labeled float64 (exact) contains only the type float64; the defined types Celsius and Fahrenheit sit outside with crosses — they knock and stay out. Right: a fence labeled ~float64 (the family) contains float64, Celsius, and Fahrenheit — any type whose underlying type is float64.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="262" viewBox="0 0 720 262" role="img" aria-labelledby="t d">
+  <title id="t">float64 in a union means one type; ~float64 means every type with underlying type float64</title>
+  <desc id="d">Left: the type set of float64 contains only float64. The defined types Celsius and Fahrenheit are outside it. Right: the type set of ~float64 contains float64, Celsius, Fahrenheit, and any other type whose underlying type is float64.</desc>
   <defs>
     <style>
       .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
@@ -9,47 +9,41 @@
       .lab{font-size:12px;fill:#526077}
       .code{font-family:ui-monospace,Menlo,monospace;font-size:13px;fill:#172033}
       .name{font-family:ui-monospace,Menlo,monospace;font-size:14px;font-weight:700;fill:#172033}
-      .fence{fill:#ffffff;stroke:#64748b;stroke-width:2}
+      .set{fill:#ffffff;stroke:#64748b;stroke-width:2}
       .box{fill:#eff6ff;stroke:#4f78b8;stroke-width:1.5}
-      .out{fill:#f8fafc;stroke:#a7b0bf;stroke-width:1.4}
-      .dim{fill:#526077}
-      .bad{fill:#b91c1c;font-size:14px;font-weight:700}
+      .out{fill:#f8fafc;stroke:#a7b0bf;stroke-width:1.4;stroke-dasharray:4 3}
+      .dim{fill:#64748b}
       .mid{text-anchor:middle;dominant-baseline:middle}
     </style>
   </defs>
-  <rect width="720" height="268" fill="#ffffff"/>
-  <text class="t title" x="28" y="26">Bare float64 admits one type; ~float64 admits the family</text>
-  <text class="t sub" x="28" y="45">type Celsius float64 — a defined type; its underlying type is float64</text>
+  <rect width="720" height="262" fill="#ffffff"/>
+  <text class="t title" x="28" y="28">Exact type versus underlying type</text>
+  <text class="t sub" x="28" y="48">type Celsius float64;  type Fahrenheit float64</text>
 
   <!-- left: exact -->
-  <text class="name" x="28" y="84">float64</text>
-  <text class="t lab" x="92" y="84">— exact</text>
-  <rect class="fence" x="28" y="94" width="160" height="112" rx="10"/>
-  <rect class="box" x="44" y="110" width="128" height="30" rx="7"/>
-  <text class="code mid" x="108" y="126">float64</text>
+  <text class="name" x="28" y="86">float64</text>
+  <text class="t lab" x="96" y="86">type set: exactly float64</text>
+  <rect class="set" x="28" y="98" width="160" height="104" rx="10"/>
+  <rect class="box" x="44" y="136" width="128" height="30" rx="7"/>
+  <text class="code mid" x="108" y="152">float64</text>
 
-  <text class="t bad" x="204" y="129" text-anchor="end">&#10005;</text>
-  <rect class="out" x="212" y="110" width="128" height="30" rx="7"/>
-  <text class="code mid dim" x="276" y="126">Celsius</text>
-  <text class="t bad" x="204" y="171" text-anchor="end">&#10005;</text>
-  <rect class="out" x="212" y="152" width="128" height="30" rx="7"/>
-  <text class="code mid dim" x="276" y="168">Fahrenheit</text>
+  <rect class="out" x="208" y="114" width="128" height="30" rx="7"/>
+  <text class="code mid dim" x="272" y="130">Celsius</text>
+  <rect class="out" x="208" y="158" width="128" height="30" rx="7"/>
+  <text class="code mid dim" x="272" y="174">Fahrenheit</text>
+  <text class="t lab" x="208" y="222">outside the set</text>
 
-  <text class="t lab" x="28" y="228">defined types knock and stay out</text>
+  <!-- right: underlying -->
+  <text class="name" x="376" y="86">~float64</text>
+  <text class="t lab" x="452" y="86">type set: underlying type is float64</text>
+  <rect class="set" x="376" y="98" width="316" height="104" rx="10"/>
+  <rect class="box" x="392" y="114" width="128" height="30" rx="7"/>
+  <text class="code mid" x="456" y="130">float64</text>
+  <rect class="box" x="540" y="114" width="128" height="30" rx="7"/>
+  <text class="code mid" x="604" y="130">Celsius</text>
+  <rect class="box" x="392" y="158" width="128" height="30" rx="7"/>
+  <text class="code mid" x="456" y="174">Fahrenheit</text>
+  <text class="t lab" x="540" y="178">and any type defined later</text>
 
-  <!-- right: family -->
-  <text class="name" x="372" y="84">~float64</text>
-  <text class="t lab" x="448" y="84">— the family</text>
-  <rect class="fence" x="372" y="94" width="320" height="112" rx="10"/>
-  <rect class="box" x="388" y="110" width="128" height="30" rx="7"/>
-  <text class="code mid" x="452" y="126">float64</text>
-  <rect class="box" x="532" y="110" width="128" height="30" rx="7"/>
-  <text class="code mid" x="596" y="126">Celsius</text>
-  <rect class="box" x="388" y="152" width="128" height="30" rx="7"/>
-  <text class="code mid" x="452" y="168">Fahrenheit</text>
-  <text class="t lab" x="536" y="171">…and every future one</text>
-
-  <text class="t lab" x="372" y="228">any type whose underlying type is float64</text>
-
-  <text class="t lab" x="28" y="254">rule of thumb: constraints you publish use ~ — cmp.Ordered does, which is why time.Duration sorts</text>
+  <text class="t lab" x="28" y="248">cmp.Ordered uses ~int64, so time.Duration (underlying type int64) satisfies it</text>
 </svg>
