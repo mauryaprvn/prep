@@ -663,6 +663,53 @@ body.focus .rail, body.focus .outline { opacity: 0; pointer-events: none; }
 }
 .doc .slab-more:hover { border-color: var(--topic); color: var(--ink); }
 
+/* ```tab widgets: same source, same syntax as the Typora "Tabs" plugin */
+.doc .tab-widget {
+  margin: 0 0 1.5em;
+  border: 1px solid var(--slab-line);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.doc .tab-widget-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--slab-line);
+  padding: 4px 4px 0;
+}
+.doc .tab-widget-btn {
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  padding: 6px 14px;
+  font-family: var(--sans, inherit);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  border-radius: 5px 5px 0 0;
+  opacity: .7;
+}
+.doc .tab-widget-btn:hover { opacity: 1; }
+.doc .tab-widget-btn.active {
+  opacity: 1;
+  background: var(--slab);
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.doc .tab-widget-panels { position: relative; }
+/* A panel only shows or hides its contents. What sits inside is an ordinary
+   .slab that this page already rendered — same font, colors, copy button and
+   language chip as every other code block — so it tracks the reader's theme
+   without anything here restating it. */
+.doc .tab-widget-panel { display: none; }
+.doc .tab-widget-panel.active { display: block; }
+.doc .tab-widget-panel > .slab {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
 /* tables */
 .doc .table-scroll { overflow-x: auto; margin: 0 0 1.6em; }
 .doc table {
