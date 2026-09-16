@@ -74,6 +74,85 @@
     });
   }
 
+  /* Tabs over real code fences.
+
+     A `:: tab Title` paragraph names the fence that follows it; a run of such
+     pairs becomes one tab widget. Same syntax and same approach as the Typora
+     "Tabs" plugin, so one note source renders as real tabs in both places.
+
+     The point of naming ordinary fences rather than inventing a ```tab
+     container: each panel is a code block this page already rendered and
+     styled, so it inherits the reader's own code theme for free. Nothing here
+     draws or highlights code. This must therefore run *after* the pre > code
+     pass that wraps each block in a .slab. */
+  var TAB_MARKER = /^::\s*tab\s+(.+?)\s*$/;
+
+  function tabMarkerTitle(node) {
+    if (!node || node.tagName !== 'P') return null;
+    var m = (node.textContent || '').trim().match(TAB_MARKER);
+    return m ? m[1] : null;
+  }
+
+  function isTabPanelBlock(node) {
+    return !!node && (node.classList.contains('slab') || node.tagName === 'PRE');
+  }
+
+  function buildTabWidgets(host) {
+    var blocks = Array.prototype.slice.call(host.children);
+
+    for (var i = 0; i < blocks.length; i++) {
+      var group = [];
+      var j = i;
+
+      while (j + 1 < blocks.length) {
+        var title = tabMarkerTitle(blocks[j]);
+        if (title === null || !isTabPanelBlock(blocks[j + 1])) break;
+        group.push({ title: title, marker: blocks[j], block: blocks[j + 1] });
+        j += 2;
+      }
+
+      if (!group.length) continue;
+      buildTabWidget(group);
+      i = j - 1;
+    }
+  }
+
+  function buildTabWidget(group) {
+    var wrap = document.createElement('div');
+    wrap.className = 'tab-widget';
+    var nav = document.createElement('div');
+    nav.className = 'tab-widget-nav';
+    var panels = document.createElement('div');
+    panels.className = 'tab-widget-panels';
+
+    group[0].marker.parentNode.insertBefore(wrap, group[0].marker);
+
+    group.forEach(function (pair, i) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tab-widget-btn' + (i === 0 ? ' active' : '');
+      btn.textContent = pair.title;
+
+      var panel = document.createElement('div');
+      panel.className = 'tab-widget-panel' + (i === 0 ? ' active' : '');
+      panel.appendChild(pair.block);
+
+      btn.addEventListener('click', function () {
+        nav.querySelectorAll('.tab-widget-btn').forEach(function (b) { b.classList.remove('active'); });
+        panels.querySelectorAll('.tab-widget-panel').forEach(function (p) { p.classList.remove('active'); });
+        btn.classList.add('active');
+        panel.classList.add('active');
+      });
+
+      pair.marker.remove();
+      nav.appendChild(btn);
+      panels.appendChild(panel);
+    });
+
+    wrap.appendChild(nav);
+    wrap.appendChild(panels);
+  }
+
   function toast(message) {
     el.toast.textContent = message;
     el.toast.classList.add('show');
@@ -318,6 +397,9 @@
         slab.appendChild(more);
       }
     });
+
+    // After the pass above, so each tab panel holds a fully rendered .slab.
+    buildTabWidgets(host);
 
     host.querySelectorAll('table').forEach(function (table) {
       var wrap = document.createElement('div');

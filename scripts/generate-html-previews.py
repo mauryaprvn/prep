@@ -21,6 +21,8 @@ import tempfile
 
 MARKER = "<!-- generated-by: scripts/generate-html-previews.py -->"
 
+ALERT_TYPES = {"NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"}
+
 
 CSS = r"""
 :root {
@@ -69,6 +71,19 @@ blockquote {
   background: #f3f7ff;
   color: #1f2937;
 }
+blockquote.alert { border-left-color: var(--tone); background: var(--tone-bg); }
+blockquote.alert-note      { --tone: #1f6feb; --tone-bg: #eef4ff; }
+blockquote.alert-tip       { --tone: #1a7f37; --tone-bg: #eafbea; }
+blockquote.alert-important { --tone: #8250df; --tone-bg: #f6f0ff; }
+blockquote.alert-warning   { --tone: #9a6700; --tone-bg: #fff8e6; }
+blockquote.alert-caution   { --tone: #cf222e; --tone-bg: #fff0f0; }
+.alert-label {
+  margin: 0 0 4px;
+  color: var(--tone);
+  font: 700 11px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
 table {
   width: 100%;
   border-collapse: collapse;
@@ -89,6 +104,17 @@ code {
   color: #1f2937;
   padding: 0.12em 0.32em;
   border-radius: 4px;
+}
+.tab-label {
+  margin: 18px 0 0;
+  font-size: 0.82em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted, #6b7280);
+}
+.tab-label + pre {
+  margin-top: 6px;
 }
 pre {
   margin: 16px 0 20px;
@@ -533,11 +559,22 @@ def markdown_to_html(note: Path, text: str, mermaid_assets: list[str]) -> str:
     def flush_blockquote() -> None:
         nonlocal blockquote
         if blockquote:
-            output.append(
-                "<blockquote>"
-                + "".join(f"<p>{inline(line)}</p>" for line in blockquote)
-                + "</blockquote>"
-            )
+            lines_ = blockquote
+            alert = re.fullmatch(r"\[!(\w+)\]", lines_[0].strip()) if lines_ else None
+            kind = alert.group(1).upper() if alert else None
+            if kind in ALERT_TYPES:
+                body = "".join(f"<p>{inline(line)}</p>" for line in lines_[1:])
+                output.append(
+                    f'<blockquote class="alert alert-{kind.lower()}">'
+                    f'<p class="alert-label">{esc(kind.title())}</p>'
+                    f"{body}</blockquote>"
+                )
+            else:
+                output.append(
+                    "<blockquote>"
+                    + "".join(f"<p>{inline(line)}</p>" for line in lines_)
+                    + "</blockquote>"
+                )
             blockquote = []
 
     def close_blocks() -> None:
@@ -578,6 +615,15 @@ def markdown_to_html(note: Path, text: str, mermaid_assets: list[str]) -> str:
             index += 1
             continue
 
+        if re.match(r"^</?[a-zA-Z]", line.strip()):
+            close_blocks()
+            html_lines: list[str] = []
+            while index < len(lines) and lines[index].strip():
+                html_lines.append(lines[index])
+                index += 1
+            output.append("\n".join(html_lines))
+            continue
+
         if not line.strip():
             close_blocks()
             index += 1
@@ -586,6 +632,17 @@ def markdown_to_html(note: Path, text: str, mermaid_assets: list[str]) -> str:
         if line.strip() == "---":
             close_blocks()
             output.append("<hr>")
+            index += 1
+            continue
+
+        # `:: tab Title` names the fence that follows it. In Typora and in the
+        # reader those runs become clickable tabs; a printed page has no tabs,
+        # so each one becomes a label above its code block and all of them stay
+        # visible.
+        tab_marker = re.match(r"^::\s*tab\s+(.+?)\s*$", line.strip())
+        if tab_marker:
+            close_blocks()
+            output.append(f'<p class="tab-label">{inline(tab_marker.group(1))}</p>')
             index += 1
             continue
 

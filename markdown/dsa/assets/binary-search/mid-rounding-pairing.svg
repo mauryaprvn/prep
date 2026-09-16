@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="430" viewBox="0 0 960 430" role="img" aria-labelledby="title desc">
+  <title id="title">The rounding of mid and the pointer that keeps mid are a single choice</title>
+  <desc id="desc">At a two-candidate window lo equals 3 and hi equals 4. Rounding down puts mid on 3, so keeping mid with hi equals mid moves hi and the window shrinks. Rounding up puts mid on 4, so keeping mid with lo equals mid moves lo and the window shrinks. The two mismatched pairings leave the assigned pointer where it already was, so the window never shrinks and the loop hangs.</desc>
+  <defs>
+    <style>
+      .title { font: 600 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .h     { font: 700 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #1e3a5f; }
+      .bad   { font: 700 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #b91c1c; }
+      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .mono  { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #334155; }
+      .lab   { font: 700 13px ui-monospace, monospace; fill: #0f172a; }
+      .keep  { fill: #dcfce7; stroke: #16a34a; stroke-width: 1.6; }
+      .drop  { fill: #fee2e2; stroke: #ef4444; stroke-width: 1.6; }
+      .cur   { fill: #fff7ed; stroke: #f97316; stroke-width: 2.4; }
+      .ok    { fill: #16a34a; }
+      .no    { fill: #b91c1c; }
+    </style>
+  </defs>
+  <rect fill="#ffffff" width="960" height="430"/>
+
+  <text x="40" y="38" class="title">Which way mid rounds is decided by which pointer keeps mid</text>
+  <text x="40" y="62" class="small">Checked at the window where it matters: two candidates, lo = 3 and hi = 4. The pointer you assign a plain mid to must actually move.</text>
+
+  <!-- PANEL 1: round down + hi = mid -->
+  <rect x="40" y="86" width="420" height="140" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="62" y="112" class="h">round DOWN pairs with hi = mid</text>
+  <text x="62" y="134" class="mono">mid = lo + (hi-lo)/2 = 3</text>
+  <rect x="62" y="148" width="72" height="40" rx="5" class="cur"/>
+  <text x="98" y="174" text-anchor="middle" class="lab">3</text>
+  <rect x="140" y="148" width="72" height="40" rx="5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="176" y="174" text-anchor="middle" class="lab">4</text>
+  <text x="98" y="206" text-anchor="middle" class="small">mid</text>
+  <text x="240" y="162" class="mono">mid &lt; hi, so</text>
+  <text x="240" y="180" class="mono">hi = mid moves hi</text>
+  <text x="240" y="206" class="mono ok">window shrinks</text>
+
+  <!-- PANEL 2: round up + lo = mid -->
+  <rect x="500" y="86" width="420" height="140" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="522" y="112" class="h">round UP pairs with lo = mid</text>
+  <text x="522" y="134" class="mono">mid = lo + (hi-lo+1)/2 = 4</text>
+  <rect x="522" y="148" width="72" height="40" rx="5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="558" y="174" text-anchor="middle" class="lab">3</text>
+  <rect x="600" y="148" width="72" height="40" rx="5" class="cur"/>
+  <text x="636" y="174" text-anchor="middle" class="lab">4</text>
+  <text x="636" y="206" text-anchor="middle" class="small">mid</text>
+  <text x="700" y="162" class="mono">mid &gt; lo, so</text>
+  <text x="700" y="180" class="mono">lo = mid moves lo</text>
+  <text x="700" y="206" class="mono ok">window shrinks</text>
+
+  <!-- MISMATCH strip -->
+  <text x="40" y="270" class="bad">Cross the pairing and the assigned pointer lands where it already was</text>
+
+  <rect x="40" y="286" width="420" height="112" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+  <text x="62" y="312" class="h">round UP but write hi = mid</text>
+  <text x="62" y="336" class="mono">mid = 4, and hi is already 4</text>
+  <text x="62" y="358" class="mono">hi = mid  ->  hi stays 4</text>
+  <text x="62" y="382" class="mono no">[3, 4] forever</text>
+
+  <rect x="500" y="286" width="420" height="112" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+  <text x="522" y="312" class="h">round DOWN but write lo = mid</text>
+  <text x="522" y="336" class="mono">mid = 3, and lo is already 3</text>
+  <text x="522" y="358" class="mono">lo = mid  ->  lo stays 3</text>
+  <text x="522" y="382" class="mono no">[3, 4] forever</text>
+</svg>
