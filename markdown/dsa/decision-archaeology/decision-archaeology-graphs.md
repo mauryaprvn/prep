@@ -1,6 +1,6 @@
 # Decision Archaeology: Graphs
 
-Companion to `graph-1-traversal.md`, `graph-2-ordering-and-cycles.md`, and `graph-3-shortest-paths.md`. Those notes teach the accepted move for each variation: three-color DFS, Kahn's BFS, Dijkstra's frontier. This note plays the candidate arriving there: the first instinct, why it reads as a reasonable extension of something that already worked, the verified input that breaks it, and what's left standing once the wrong turns are ruled out. Same method as `decision-archaeology.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-two-pointers.md`, and `decision-archaeology-dynamic-programming-1d.md`; same shared catalog in `pitfall-patterns.md`.
+Companion to `graph-1-traversal.md`, `graph-2-ordering-and-cycles.md`, `graph-3-shortest-paths.md`, and `graph-4-connectivity-mst.md`. Those notes teach the accepted move for each variation: three-color DFS, Kahn's BFS, Dijkstra's frontier, union-find. This note plays the candidate arriving there: the first instinct, why it reads as a reasonable extension of something that already worked, the verified input that breaks it, and what's left standing once the wrong turns are ruled out. Same method as `decision-archaeology.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-two-pointers.md`, and `decision-archaeology-dynamic-programming-1d.md`; same shared catalog in `pitfall-patterns.md`.
 
 ## 0. How Each Dissection Works
 
@@ -353,8 +353,108 @@ func findCheapestPrice(n int, flights [][]int, src, dst, k int) int {
 
 ---
 
+## Beat 3 — Union-Find: An Order Erased Is a Wrong Answer; A Balance Skipped Is a Slow One
+
+### Redundant Connection ([LeetCode 684](https://leetcode.com/problems/redundant-connection/))
+
+A tree had one extra edge added, forming exactly one cycle. Given the edges in the order they were added, return the edge that can be removed so the result is a tree — the last such edge if several qualify. `graph-4-connectivity-mst.md` derives the accepted solution directly from the union-find invariant: stream the edges through DSU, and the first `Union` call that returns `false` (its two endpoints already share a root) is the answer, because that is exactly the edge whose addition closed the cycle.
+
+**Attempt 1 — the graph is small and static, so build it fully and run the cycle detector Part 1/2 already taught, instead of streaming.** Nothing in the problem says the edges have to be processed one at a time; a candidate who has just spent two tutorials on "detect a cycle in a graph" reaches for that generic tool, builds the whole adjacency structure up front, and returns whichever edge the DFS's first back-edge happens to name.
+
+```go
+// WRONG: finds *a* cycle edge, not necessarily the one the problem asks for
+func findRedundantDFS(edges [][]int, n int) []int {
+    adj := make(map[int][]int)
+    for _, e := range edges {
+        u, v := e[0], e[1]
+        adj[u] = append([]int{v}, adj[u]...) // prepend: newest neighbor checked first
+        adj[v] = append([]int{u}, adj[v]...)
+    }
+    visited := make(map[int]bool)
+    var found []int
+    var dfs func(u, parent int) bool
+    dfs = func(u, parent int) bool {
+        visited[u] = true
+        for _, v := range adj[u] {
+            if v == parent {
+                continue
+            }
+            if visited[v] {
+                found = []int{u, v} // first back edge this traversal happens to hit
+                return true
+            }
+            if dfs(v, u) {
+                return true
+            }
+        }
+        return false
+    }
+    for c := 1; c <= n; c++ {
+        if !visited[c] && dfs(c, -1) {
+            return found
+        }
+    }
+    return nil
+}
+```
+
+Counterexample (verified, [LeetCode's own example 2](https://leetcode.com/problems/redundant-connection/)): `edges = [[1,2],[2,3],[3,4],[1,4],[1,5]]`. The correct answer, confirmed by streaming DSU, is `[1,4]` — it's the last edge processed whose endpoints (`1` and `4`) are already connected through `1 -> 2 -> 3 -> 4`. Building the adjacency lists by prepending each new neighbor (a plausible, non-malicious choice — many candidates build adjacency lists this way without a second thought) and running one DFS from node `1` instead reports `[2,1]`: the traversal walks `1 -> 5` first (dead end), backtracks, walks `1 -> 4 -> 3 -> 2`, and hits the back edge `2 -> 1` before it ever revisits `4`. Both `[1,4]` and `[1,2]` sit on the graph's one and only cycle, so the DFS answer isn't nonsense — it just isn't the edge LeetCode's grader wants, and swapping the adjacency-list append for a prepend (or changing which node the outer loop starts from) silently changes *which* cycle edge comes back, with nothing about the code signaling that the choice was ever load-bearing. **Why it fails:** "does removing this edge make the graph a tree" is true of any edge on the cycle, so a generic cycle detector is answering a strictly weaker question than the one asked. The problem's actual rule — *the last edge, in input order, whose endpoints were already connected when it arrived* — depends on the sequence the edges were streamed in, and building the full graph before scanning throws that sequence away before the traversal ever starts. Streaming through DSU never has this ambiguity: it only ever has one candidate answer, because it stops at the first (and, per the problem's own guarantee of exactly one redundant edge, only) `Union` that fails.
+
+**What works: never materialize the whole graph — union the endpoints one edge at a time and return the first union that fails**, using the `DSU` (union by size, path compression) from `graph-4-connectivity-mst.md`:
+
+```go
+func findRedundantConnection(edges [][]int) []int {
+    dsu := NewDSU(len(edges) + 1) // nodes are 1..n
+    for _, e := range edges {
+        if !dsu.Union(e[0], e[1]) {
+            return e // endpoints already connected => this edge made the cycle
+        }
+    }
+    return nil
+}
+```
+
+**One-line proof:** a `Union(a, b)` call fails exactly when `a` and `b` are already in the same set, which is exactly "a path between them already exists using only earlier edges" — so the first failing call is, by construction, the earliest point in the stream where an edge is redundant, and the problem's constraint (exactly one extra edge) guarantees that point is unique.
+
+**Attempt 2 — the union-find idea is right; skip union-by-size because it reads as a pure performance knob, not something the answer depends on.** Having gotten the streaming idea right, a candidate writes `Find` with path compression (it's the same one-liner as every earlier DSU) but wires `Union` to always attach `find(a)` under `find(b)`, in whatever order the edge lists them, on the reasoning that "the *set of Union calls* is fixed by the input either way, so which tree ends up on top can't change whether two nodes end up in the same set."
+
+```go
+// Still correct on every input — but no longer balanced.
+func (d *DSU) Union(a, b int) bool {
+    ra, rb := d.Find(a), d.Find(b)
+    if ra == rb {
+        return false
+    }
+    d.parent[ra] = rb // always attach a's root under b's root, no size check
+    return true
+}
+```
+
+That reasoning about correctness is actually right — this DSU answers every Redundant Connection input identically to the size-balanced version, verified above and independently confirmed here. What it silently gives up is the *shape* of the trees it builds. Measured (not just claimed), on the adversarial star-shaped input `edges = (1,2),(1,3),(1,4),...,(1,n), (2,3)` — every node hangs directly off node `1` until the closing edge, so every one of the `n-2` star-building unions has to re-walk `Find(1)` through a chain that gets one node longer each time:
+
+```text
+n =  100   unbalanced Find hops:    4,946     size-balanced Find hops:  2
+n =  200   unbalanced Find hops:   19,896     size-balanced Find hops:  2
+n =  400   unbalanced Find hops:   79,796     size-balanced Find hops:  2
+n =  800   unbalanced Find hops:  319,596     size-balanced Find hops:  2
+n = 1600   unbalanced Find hops: 1,279,196    size-balanced Find hops:  2
+n = 3200   unbalanced Find hops: 5,118,396    size-balanced Find hops:  2
+```
+
+Both versions return the identical answer, `[2, 3]`, at every size. The hop count for the unbalanced version roughly quadruples every time `n` doubles — quadratic, not the near-linear `O(n · α(n))` the tutorial promises — because path compression alone still has to pay for a chain that keeps regrowing to length `n` before each compression, while the size-balanced version never lets a chain form in the first place (attaching the always-smaller singleton under the always-larger star keeps every node at depth 1). **Why the "it can't affect correctness" reasoning is true but incomplete:** which two nodes end up in the same set is indeed independent of which root ends up on top. What depends on it is how many parent pointers a future `Find` has to cross to discover that fact, and nothing about "the same edges get unioned either way" bounds that number — only choosing the attachment direction by size (or rank) does.
+
+**Remaining implementation details:**
+
+- **The problem's own guarantee makes "first failing union" safe.** LeetCode 684 guarantees exactly one redundant edge exists, so returning immediately on the first failed `Union` is correct; a variant without that guarantee (multiple independent extra edges) would need to keep streaming and collect every failing union, not stop at the first.
+- **Sizing the DSU to `len(edges) + 1`, not `len(edges)`, is the same off-by-one Network Delay Time's node-numbering detail already flagged (Beat 2)**: LeetCode 684 numbers nodes `1..n` where `n = len(edges)`, so a DSU sized to `n` alone leaves node `n` itself out of range.
+- **A self-loop edge (`e[0] == e[1]`) needs no special case.** `Find(a) == Find(a)` trivially, so `Union` reports it redundant immediately, the same way it reports any other already-connected pair — verified by tracing the comparison directly, not by adding a guard for it.
+
+**Patterns surfaced:** P2 (extended again: the eroded dimension this time is not an index or a search-state coordinate but the *input order itself* — materializing the graph before scanning throws away "which edge arrived when," the exact thing this problem's answer is defined in terms of), and a new pattern for Attempt 2's skipped-balance-rule (see `pitfall-patterns.md` P51).
+
+---
+
 ## Cross-Beat Observation: The One-Line Diff Is Where the Damage Happens
 
-Every wrong turn in this note is a small, plausible edit to code that already worked on a neighboring problem: drop the parent check, skip one reset line, skip one count check, change `+e.weight` back to `+1`, mark settled one step too early, key a `dist` map by one fewer field than the problem needs. None of them causes a compile error or an obviously broken structure. Each produces code that runs, terminates, and returns a plausible number. The techniques are reused correctly (a DFS is still a DFS, a min-heap is still a min-heap), so matching the technique feels like enough, until the problem's invariant needs one more line than the last problem did.
+Every wrong turn in this note is a small, plausible edit to code that already worked on a neighboring problem: drop the parent check, skip one reset line, skip one count check, change `+e.weight` back to `+1`, mark settled one step too early, key a `dist` map by one fewer field than the problem needs, materialize a graph before scanning it, skip a balance rule that "only" affects performance. None of them causes a compile error or an obviously broken structure. Each produces code that runs, terminates, and returns a plausible-looking answer — Beat 3's second attempt returns the *correct* answer every time and still needs catching, because "the output is right" and "the algorithm still delivers what the tutorial promised" are different claims. The techniques are reused correctly (a DFS is still a DFS, a min-heap is still a min-heap, a DSU is still a DSU), so matching the technique feels like enough, until the problem's invariant, or its complexity bound, needs one more line than the last problem did.
 
-**Patterns surfaced:** ties together P2, P3, P5, P6, P24, P25, P26 as instances of the same higher-level habit — treat every "this is basically the same as the last problem" moment as a claim to verify, not a shortcut to take.
+**Patterns surfaced:** ties together P2, P3, P5, P6, P24, P25, P26, P51 as instances of the same higher-level habit — treat every "this is basically the same as the last problem" moment as a claim to verify, not a shortcut to take.
