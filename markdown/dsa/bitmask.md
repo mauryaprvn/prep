@@ -65,6 +65,11 @@ func toggle(x, k int) int { return x ^ (1 << k) }
 
 **Problem ([LC 191 Number of 1 Bits](https://leetcode.com/problems/number-of-1-bits/)):** count the 1-bits of `n`.
 
+```text
+Input:  n = 11         (1011)
+Output: 3
+```
+
 Check the last bit with `n & 1`, then drop it with `n >>= 1`. Repeat until `n` is 0.
 
 ```go
@@ -131,6 +136,14 @@ func hammingWeight(n int) int {
 
 **Problem ([LC 231 Power of Two](https://leetcode.com/problems/power-of-two/)):** is `n` a power of two?
 
+```text
+Input:  n = 16
+Output: true
+
+Input:  n = 6
+Output: false
+```
+
 A power of two has one 1-bit. Removing it leaves 0.
 
 ```go
@@ -144,6 +157,14 @@ func isPowerOfTwo(n int) bool {
 
 **Problem ([LC 342 Power of Four](https://leetcode.com/problems/power-of-four/)):** the 1-bit must also be at an even position. `0x55555555` has 1s at all even positions.
 
+```text
+Input:  n = 16
+Output: true
+
+Input:  n = 8          (power of two, bit at odd position 3)
+Output: false
+```
+
 ```go
 func isPowerOfFour(n int) bool {
 	return n > 0 && n&(n-1) == 0 && n&0x55555555 != 0
@@ -155,6 +176,11 @@ func isPowerOfFour(n int) bool {
 ## 5. Bitwise AND of a range
 
 **Problem ([LC 201 Bitwise AND of Numbers Range](https://leetcode.com/problems/bitwise-and-of-numbers-range/)):** return `left & (left+1) & ... & right`.
+
+```text
+Input:  left = 5, right = 7
+Output: 4          (101 & 110 & 111 = 100)
+```
 
 **What we tweak:** section 4's loop removes the lowest 1 of `n` until nothing is left. Here the same step runs on `right`, but stops once `right` is no longer above `left`. The bits left in `right` are the answer.
 
@@ -220,6 +246,11 @@ low := n & -n // 12 -> 4, 10 -> 2, 8 -> 8
 
 **Problem ([LC 338 Counting Bits](https://leetcode.com/problems/counting-bits/)):** return the 1-bit count of every `i` in `0..n`, in `O(n)`.
 
+```text
+Input:  n = 5
+Output: [0,1,1,2,1,2]
+```
+
 `i >> 1` is `i` without its last bit. It is smaller than `i`, so its count is already known. Add the dropped bit, `i & 1`.
 
 ```text
@@ -248,6 +279,11 @@ func countBits(n int) []int {
 ## 8. Reversing bits
 
 **Problem ([LC 190 Reverse Bits](https://leetcode.com/problems/reverse-bits/)):** reverse the 32 bits of `n`.
+
+```text
+Input:  n = 43261596     (00000010100101000001111010011100)
+Output: 964176192    (00111001011110000010100101000000)
+```
 
 **What we tweak:** section 3's loop reads `n` one bit at a time from the right and only counts the bits. Here each bit read is appended to the right end of `result`. The loop runs exactly 32 times, so leading 0s are moved too.
 
@@ -290,6 +326,11 @@ func reverseBits(n uint32) uint32 {
 
 **Problem ([LC 371 Sum of Two Integers](https://leetcode.com/problems/sum-of-two-integers/)):** add `a` and `b` without `+` or `-`.
 
+```text
+Input:  a = 2, b = 3
+Output: 5
+```
+
 In one column, `1 + 1 = 0` carry 1. The sum digit is XOR, the carry is AND, and the carry goes one column left. Adding the carry is the same problem again, so loop.
 
 ```go
@@ -322,6 +363,11 @@ a     b     a^b   (a&b)<<1
 
 **Problem ([LC 461 Hamming Distance](https://leetcode.com/problems/hamming-distance/)):** count positions where `x` and `y` differ.
 
+```text
+Input:  x = 1, y = 4    (0001 vs 0100)
+Output: 2
+```
+
 **What we tweak:** section 4's `hammingWeight(n)` counts the 1-bits of one number. `x ^ y` has a 1 exactly where `x` and `y` differ, so passing it in counts the differences.
 
 ```go
@@ -335,6 +381,11 @@ func hammingDistance(x, y int) int {
 ## 11. Single Number and Missing Number
 
 **Problem ([LC 136 Single Number](https://leetcode.com/problems/single-number/)):** every element appears twice except one. Find it in `O(n)` time, `O(1)` space.
+
+```text
+Input:  nums = [4,1,2,1,2]
+Output: 4
+```
 
 Each result bit is its column's count of 1s mod 2. A pair adds 2 to a column, which doesn't change the count mod 2. So the result equals the single number.
 
@@ -353,6 +404,11 @@ func singleNumber(nums []int) int {
 ```
 
 **Problem ([LC 268 Missing Number](https://leetcode.com/problems/missing-number/)):** `nums` has `n` distinct numbers from `0..n`. Find the missing one.
+
+```text
+Input:  nums = [3,0,1]
+Output: 2
+```
 
 Also XOR in every index `0..n`. Each present number cancels with its equal index. The missing number is left.
 
@@ -373,6 +429,11 @@ func missingNumber(nums []int) int {
 ## 12. Single Number III
 
 **Problem ([LC 260 Single Number III](https://leetcode.com/problems/single-number-iii/)):** every element appears twice except two. Return both.
+
+```text
+Input:  nums = [1,2,1,3,2,5]
+Output: [3,5]
+```
 
 **What we tweak:** section 11's loop XORs everything and leaves the one unpaired number. With two unpaired numbers `a` and `b`, the same loop leaves `a ^ b`, which is neither. A second pass fixes this: it XORs only the numbers that have one chosen bit set, and that leaves `a` alone.
 
@@ -416,6 +477,11 @@ func singleNumber(nums []int) []int {
 
 **Problem ([LC 137 Single Number II](https://leetcode.com/problems/single-number-ii/)):** every element appears three times except one.
 
+```text
+Input:  nums = [0,1,0,1,0,1,99]
+Output: 99
+```
+
 **What we tweak:** section 11 works because XOR keeps each column's count of 1s mod 2, and a pair adds 2. A triple adds 3, which is odd, so XOR no longer cancels it. Count each column explicitly and keep the count mod 3.
 
 ```diff
@@ -457,6 +523,11 @@ func singleNumber(nums []int) int {
 ## 14. Maximum XOR of two numbers
 
 **Problem ([LC 421 Maximum XOR of Two Numbers in an Array](https://leetcode.com/problems/maximum-xor-of-two-numbers-in-an-array/)):** return the largest `nums[i] ^ nums[j]`.
+
+```text
+Input:  nums = [3,10,5,25,2,8]
+Output: 28         (5 ^ 25)
+```
 
 A bit is worth more than all lower bits together (`10000 > 01111`). So set each bit of the answer, from the top, if some pair allows it.
 
@@ -502,6 +573,11 @@ bit 0  want 11101  no   best 11100   -> 28
 
 **Problem ([LC 78 Subsets](https://leetcode.com/problems/subsets/)):** return all subsets of `nums`.
 
+```text
+Input:  nums = [1,2,3]
+Output: [[],[1],[2],[1,2],[3],[1,3],[2,3],[1,2,3]]
+```
+
 `n` items have `2^n` subsets, one for each integer `0..2^n-1`. Bit `j` set means `nums[j]` is in the subset.
 
 ![Subsets of 1, 2, 3](assets/bitmask/subsets-as-masks.svg)
@@ -534,6 +610,11 @@ func subsets(nums []int) [][]int {
 
 **Problem ([LC 318 Maximum Product of Word Lengths](https://leetcode.com/problems/maximum-product-of-word-lengths/)):** return the largest `len(a) * len(b)` over pairs of words with no common letter.
 
+```text
+Input:  words = ["abcw","baz","foo","bar","xtfn","abcdef"]
+Output: 16         ("abcw" × "xtfn")
+```
+
 Turn each word into a mask with bit `c - 'a'` set for each letter `c`. Two words share no letter when their masks AND to 0. `"abcw"` sets bits 0, 1, 2, 22. `"xtfn"` sets bits 5, 13, 19, 23. The AND is 0, so the pair counts.
 
 ```go
@@ -561,6 +642,11 @@ func maxProduct(words []string) int {
 ## 17. Longest substring with even vowel counts
 
 **Problem ([LC 1371 Find the Longest Substring Containing Vowels in Even Counts](https://leetcode.com/problems/find-the-longest-substring-containing-vowels-in-even-counts/)):** return the longest substring where each vowel appears an even number of times.
+
+```text
+Input:  s = "eleetminicoworoep"
+Output: 13         ("leetminicowor")
+```
 
 Scan the string and keep a mask. Each vowel toggles its bit, `mask ^= 1 << b`, so bit `b` is 1 when vowel `b` has appeared an odd number of times so far.
 
@@ -602,6 +688,11 @@ func findTheLongestSubstring(s string) int {
 ## 18. Number of wonderful substrings
 
 **Problem ([LC 1915 Number of Wonderful Substrings](https://leetcode.com/problems/number-of-wonderful-substrings/)):** letters are `a` to `j`. Count substrings where at most one letter has an odd count.
+
+```text
+Input:  word = "aba"
+Output: 4          ("a", "b", "a", "aba")
+```
 
 **What we tweak:** section 17 wants every count even, so it looks up only the same mask. Here one letter may be odd, so we also look up the 10 masks that differ in one bit: a difference only at bit `k` means only letter `k` is odd. And since we count substrings instead of finding the longest, the array stores how often each mask appeared, not where it first appeared.
 
