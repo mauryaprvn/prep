@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="518" height="422" viewBox="0 0 518 422" role="img" aria-labelledby="title desc">
+  <title id="title">Bit operations on x = 10, k = 2</title>
+  <desc id="desc">Only bit 2 can change.</desc>
+  <defs>
+    <style>
+      .title { font: 600 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #1a1a19; }
+      .small { font: 400 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #52514e; }
+      .note  { font: 600 13px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #1a1a19; }
+      .lab   { font: 500 13px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #1a1a19; }
+      .rt    { font: 400 13px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #52514e; }
+      .idx   { font: 400 11px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #8a8984; }
+      .bit   { font: 500 16px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #1a1a19; }
+      .b1    { fill: #1a1a19; }
+      .bh    { fill: #1a1a19; }
+      .txt   { font: 500 14px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #52514e; }
+      .zero  { fill: #f4f3f0; stroke: #d9d8d3; stroke-width: 1; }
+      .one   { fill: #e3eefc; stroke: #2a78d6; stroke-width: 1.25; }
+      .hot   { fill: #fdeee7; stroke: #eb6834; stroke-width: 2; }
+      .dim   { fill: #fcfcfb; stroke: #d9d8d3; stroke-width: 1; }
+      .band  { fill: #fdf5f1; stroke: #f3b89f; stroke-width: 1; stroke-dasharray: 4 3; }
+      .rule  { stroke: #b9b8b2; stroke-width: 1; fill: none; }
+      .box   { fill: #f7f7f5; stroke: #e6e5e0; stroke-width: 1; }
+      .arc   { fill: none; stroke: #eb6834; stroke-width: 1.75; }
+    </style>
+  </defs>
+  <rect fill="#fcfcfb" width="518" height="422"/>
+  <text x="40" y="38" class="title">Bit operations on x = 10, k = 2</text>
+  <text x="40" y="60" class="small">Only bit 2 can change.</text>
+  <text class="idx" x="208.0" y="100" text-anchor="middle">bit 3</text>
+  <text class="idx" x="250.0" y="100" text-anchor="middle">bit 2</text>
+  <text class="idx" x="292.0" y="100" text-anchor="middle">bit 1</text>
+  <text class="idx" x="334.0" y="100" text-anchor="middle">bit 0</text>
+  <rect class="band" x="228" y="106" width="44" height="288" rx="9"/>
+  <rect class="one" x="190" y="112" width="36" height="36" rx="5"/>
+  <text class="bit b1" x="208.0" y="136" text-anchor="middle">1</text>
+  <rect class="zero" x="232" y="112" width="36" height="36" rx="5"/>
+  <text class="bit" x="250.0" y="136" text-anchor="middle">0</text>
+  <rect class="one" x="274" y="112" width="36" height="36" rx="5"/>
+  <text class="bit b1" x="292.0" y="136" text-anchor="middle">1</text>
+  <rect class="zero" x="316" y="112" width="36" height="36" rx="5"/>
+  <text class="bit" x="334.0" y="136" text-anchor="middle">0</text>
+  <text class="lab" x="174" y="135" text-anchor="end">x</text>
+  <text class="rt" x="366" y="135">10</text>
+  <rect class="zero" x="190" y="158" width="36" height="36" rx="5"/>
+  <text class="bit" x="208.0" y="182" text-anchor="middle">0</text>
+  <rect class="one" x="232" y="158" width="36" height="36" rx="5"/>
+  <text class="bit b1" x="250.0" y="182" text-anchor="middle">1</text>
+  <rect class="zero" x="274" y="158" width="36" height="36" rx="5"/>
+  <text class="bit" x="292.0" y="182" text-anchor="middle">0</text>
+  <rect class="zero" x="316" y="158" width="36" height="36" rx="5"/>
+  <text class="bit" x="334.0" y="182" text-anchor="middle">0</text>
+  <text class="lab" x="174" y="181" text-anchor="end">1&lt;&lt;k</text>
+  <text class="rt" x="366" y="181">4</text>
+  <line class="rule" x1="184" y1="206" x2="358" y2="206"/>
+  <rect class="zero" x="190" y="214" width="36" height="36" rx="5"/>
+  <text class="bit" x="208.0" y="238" text-anchor="middle">0</text>
+  <rect class="hot" x="232" y="214" width="36" height="36" rx="5"/>
+  <text class="bit bh" x="250.0" y="238" text-anchor="middle">0</text>
+  <rect class="zero" x="274" y="214" width="36" height="36" rx="5"/>
+  <text class="bit" x="292.0" y="238" text-anchor="middle">0</text>
+  <rect class="zero" x="316" y="214" width="36" height="36" rx="5"/>
+  <text class="bit" x="334.0" y="238" text-anchor="middle">0</text>
+  <text class="lab" x="174" y="237" text-anchor="end">x &amp; (1&lt;&lt;k)</text>
+  <text class="rt" x="366" y="237">0: bit 2 is off</text>
+  <rect class="one" x="190" y="260" width="36" height="36" rx="5"/>
+  <text class="bit b1" x="208.0" y="284" text-anchor="middle">1</text>
+  <rect class="hot" x="232" y="260" width="36" height="36" rx="5"/>
+  <text class="bit bh" x="250.0" y="284" text-anchor="middle">1</text>
+  <rect class="one" x="274" y="260" width="36" height="36" rx="5"/>
+  <text class="bit b1" x="292.0" y="284" text-anchor="middle">1</text>
+  <rect class="zero" x="316" y="260" width="36" height="36" rx="5"/>
+  <text class="bit" x="334.0" y="284" text-anchor="middle">0</text>
+  <text class="lab" x="174" y="283" text-anchor="end">x | (1&lt;&lt;k)</text>
+  <text class="rt" x="366" y="283">set</text>
+  <rect class="one" x="190" y="306" width="36" height="36" rx="5"/>
+  <text class="bit b1" x="208.0" y="330" text-anchor="middle">1</text>
+  <rect class="hot" x="232" y="306" width="36" height="36" rx="5"/>
+  <text class="bit bh" x="250.0" y="330" text-anchor="middle">0</text>
+  <rect class="one" x="274" y="306" width="36" height="36" rx="5"/>
+  <text class="bit b1" x="292.0" y="330" text-anchor="middle">1</text>
+  <rect class="zero" x="316" y="306" width="36" height="36" rx="5"/>
+  <text class="bit" x="334.0" y="330" text-anchor="middle">0</text>
+  <text class="lab" x="174" y="329" text-anchor="end">x &amp;^ (1&lt;&lt;k)</text>
+  <text class="rt" x="366" y="329">clear</text>
+  <rect class="one" x="190" y="352" width="36" height="36" rx="5"/>
+  <text class="bit b1" x="208.0" y="376" text-anchor="middle">1</text>
+  <rect class="hot" x="232" y="352" width="36" height="36" rx="5"/>
+  <text class="bit bh" x="250.0" y="376" text-anchor="middle">1</text>
+  <rect class="one" x="274" y="352" width="36" height="36" rx="5"/>
+  <text class="bit b1" x="292.0" y="376" text-anchor="middle">1</text>
+  <rect class="zero" x="316" y="352" width="36" height="36" rx="5"/>
+  <text class="bit" x="334.0" y="376" text-anchor="middle">0</text>
+  <text class="lab" x="174" y="375" text-anchor="end">x ^ (1&lt;&lt;k)</text>
+  <text class="rt" x="366" y="375">toggle</text>
+</svg>
