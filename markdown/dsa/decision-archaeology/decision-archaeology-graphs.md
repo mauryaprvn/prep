@@ -453,8 +453,110 @@ Both versions return the identical answer, `[2, 3]`, at every size. The hop coun
 
 ---
 
+## Beat 4 — The Cheapest Edges Aren't a Spanning Tree Until Something Rules Out Cycles
+
+### Min Cost to Connect All Points ([LeetCode 1584](https://leetcode.com/problems/min-cost-to-connect-all-points/))
+
+Points on a plane; the cost to connect two points is their Manhattan distance. Return the minimum total cost to connect all of them — the MST of the complete graph on every pair. `graph-4-connectivity-mst.md` builds all `O(n²)` candidate edges and runs Kruskal.
+
+**Attempt 1 — sort every candidate edge by cost, take the `n-1` cheapest, done.** Kruskal is "sort edges, take the cheap ones, stop once you have `n-1`," and a spanning tree needs exactly `n-1` edges, so it's tempting to read "cheapest total for `n-1` connections" as "the `n-1` globally cheapest edges" and skip the cycle check that's the rest of Kruskal's actual work.
+
+```go
+// WRONG: never checks whether an edge still joins two separate components
+func minCostConnectPointsNaive(points [][]int) int {
+    n := len(points)
+    var edges [][3]int
+    for i := 0; i < n; i++ {
+        for j := i + 1; j < n; j++ {
+            w := abs(points[i][0]-points[j][0]) + abs(points[i][1]-points[j][1])
+            edges = append(edges, [3]int{i, j, w})
+        }
+    }
+    sort.Slice(edges, func(a, b int) bool { return edges[a][2] < edges[b][2] })
+    total := 0
+    for _, e := range edges[:n-1] { // just the n-1 cheapest, no cycle check at all
+        total += e[2]
+    }
+    return total
+}
+```
+
+Counterexample (verified): `A=(0,0), B=(1,0), C=(0,1), D=(100,100)`. Manhattan distances: `AB=1, AC=1, BC=2, BD=199, CD=199, AD=200`. Sorted ascending, the `n-1=3` globally cheapest edges are `AB=1, AC=1, BC=2`, total `4`. But those three edges are the whole triangle on `{A,B,C}` — a cycle, not a tree — and `D` is touched by none of them, so the result doesn't correspond to any way of actually connecting all four points; `D` is left completely disconnected while the naive version reports `4` as if it were a real answer. **Why it fails:** "cheapest `n-1` edges" only equals "a spanning tree" if none of those cheap edges lands inside a component that's already fully connected to itself, and nothing about ranking edges by cost alone checks that. Real Kruskal processes the identical sorted list but skips `BC=2` (by the time it's reached, `B` and `C` are already joined through `A`), reaching `BD=199` next and producing the true minimum, `1+1+199=201`.
+
+**What works:** the cycle-aware Kruskal from `graph-4-connectivity-mst.md`, unchanged — sort the same `O(n²)` edges, but let `dsu.Union` gate which ones actually count:
+
+```go
+func minCostConnectPoints(points [][]int) int {
+    n := len(points)
+    var edges [][3]int
+    for i := 0; i < n; i++ {
+        for j := i + 1; j < n; j++ {
+            w := abs(points[i][0]-points[j][0]) + abs(points[i][1]-points[j][1])
+            edges = append(edges, [3]int{i, j, w})
+        }
+    }
+    sort.Slice(edges, func(a, b int) bool { return edges[a][2] < edges[b][2] })
+
+    dsu := NewDSU(n)
+    total, used := 0, 0
+    for _, e := range edges {
+        if dsu.Union(e[0], e[1]) { // false => both endpoints already in one component
+            total += e[2]
+            if used++; used == n-1 {
+                break
+            }
+        }
+    }
+    return total
+}
+```
+
+The cut property is what licenses this: at the moment `BC` is considered, `B` and `C` are both already reachable from `A`, so `BC` crosses no cut at all between two still-separate pieces — it would be spent entirely on a component that doesn't need it, while `D` stays outside. Skipping it and continuing down the sorted list is exactly what lets the cheapest edge that actually crosses a real cut (`BD`) get its turn.
+
+**Remaining implementation details:**
+
+- **A spanning tree is guaranteed here, and the code leans on that.** `minCostConnectPoints` returns only `total`, with no feasibility flag — unlike the general-purpose `kruskal(n, edges)` a section earlier in `graph-4-connectivity-mst.md`, which returns `(total, used == n-1)`. That's safe specifically because every pair of points gets an edge by construction, so the graph is complete and a spanning tree always exists. Reusing the same bare `total`-only return on a graph built from an arbitrary, possibly-sparse edge list would silently report a cost that never actually spans every node, with nothing signaling that it fell short.
+- **The `used == n-1` early break is a performance nicety, not a correctness requirement.** Without it, the loop just keeps scanning; every remaining sorted edge finds its endpoints already unified and gets skipped by `Union` returning `false`, so `total` ends up identical either way, just after `O(n²)` extra wasted `Find` calls once the tree is already complete.
+
+**Patterns surfaced:** P1 (in the same family as sorting intervals by an intrinsic field: "globally cheap" is a property of the edge alone, not of whether it still crosses an unconnected split, which is exactly what the cut property needs), P17 (an aggregate check — "sum the `n-1` smallest costs" — is a necessary-looking shortcut that skips verifying the actual structural constraint, the same shape as summarizing capacity/day feasibility with one number instead of simulating it).
+
+---
+
+## Beat 5 — Bridges and Articulation Points Share a Formula, Not a Boundary
+
+### Critical Connections in a Network ([LeetCode 1192](https://leetcode.com/problems/critical-connections-in-a-network/))
+
+`n` servers, connected by `connections`, guaranteed to form one connected network with no repeated connections. Return every connection whose removal disconnects some server from some other server — exactly the graph's bridges. `graph-4-connectivity-mst.md` derives this from a single DFS carrying two clocks, `disc` and `low`: edge `u–v` (`v` a child of `u`) is a bridge iff `low[v] > disc[u]`.
+
+**Attempt 1 — reuse the low-link scan, but with `low[v] >= disc[u]` instead of `low[v] > disc[u]`.** Both bridges and articulation points come from the same `disc`/`low` DFS, one section apart in the same tutorial, and the only stated difference between them is which comparison operator to use. A candidate who read the articulation-point section moments earlier, or who half-remembers "the cutoff test," reaches for `>=` — it's the same shape of comparison against the same two variables, and "at least as far up" even reads as the stricter, safer-sounding condition.
+
+Counterexample (verified by hand-trace): `connections = [[0,1],[1,2],[2,0]]`, a 3-node cycle. There are no critical connections here — remove any one edge and the other two still connect all three servers through the remaining path. Tracing the DFS from node `0` (adjacency built as `g[0]=[1,2], g[1]=[0,2], g[2]=[1,0]`, in the order the edges were given): `disc[0]=0, disc[1]=1, disc[2]=2`. At node `2`, neighbor `0` is already visited and isn't `2`'s parent (`1`), so it's a back edge: `low[2] = min(2, disc[0]=0) = 0`. Back at node `1`, `low[1] = min(1, low[2]=0) = 0`; the test for edge `(1,2)` is `low[2] > disc[1]`, i.e. `0 > 1`, false either way, correctly not flagged. Back at node `0`, `low[0] = min(0, low[1]=0) = 0`; the test for edge `(0,1)` is `low[1] >= disc[0]`, i.e. `0 >= 0`, **true** — the buggy `>=` version reports `(0,1)` as a critical connection. It isn't one: removing it leaves `0` reachable from `1` via `2`. The correct `low[1] > disc[0]` test (`0 > 0`, false) agrees with reality. **Why it fails:** `low[v] > disc[u]` asks "can `v`'s subtree reach anywhere at or above `u`," which for a *bridge* has to mean strictly above `u` — reaching `u` itself through a different edge is exactly the alternate path that makes the tree edge non-critical. The *articulation-point* test uses `>=` for a different reason: a cut vertex only needs `v`'s subtree to be unable to bypass `u` through some other neighbor of `u`, and reaching `u` itself doesn't help `v`'s subtree escape without going through `u`. Edge-removal and vertex-removal are different enough questions that the boundary between their tests isn't interchangeable, even though both are one comparison against the same two variables.
+
+**What works:** the tutorial's `bridges()` function, `low[v] > disc[u]`, unchanged:
+
+```go
+if disc[v] == -1 {
+    dfs(v, u)
+    low[u] = min(low[u], low[v])
+    if low[v] > disc[u] {
+        res = append(res, []int{u, v})
+    }
+} else {
+    low[u] = min(low[u], disc[v])
+}
+```
+
+**Remaining implementation details:**
+
+- **The specific solution assumes the network is connected, and skips the loop that would handle it if it weren't.** `graph-4-connectivity-mst.md`'s general-purpose `bridges(n, g)` function loops `for s := 0; s < n; s++ { if disc[s] == -1 { dfs(s, -1) } }` to cover every component. `criticalConnections` instead calls `dfs(0, -1)` once. That's fine only because the problem guarantees one connected network; reusing this exact function on an input that might be split into several components would silently miss every bridge in whatever component doesn't happen to contain node `0`, with no error to flag it — the DFS would simply never visit those nodes.
+- **The "no repeated connections" guarantee is load-bearing, not incidental.** The `v == parent` skip assumes there's at most one edge between a node and its parent; if the same pair could appear twice, the second copy would also compare `v == parent` and get skipped as if it were the tree edge, instead of being recognized as a second, alternate path that makes the tree edge non-critical. The code has no way to tell "the edge back to my parent" from "a different edge that happens to also lead to my parent" without tracking edge identity, not just node identity — and the problem's stated constraint is exactly what makes that distinction unnecessary here.
+
+**Patterns surfaced:** P5 (a boundary copied from a neighboring section of the same tutorial, not re-derived from what this specific question — edge removal vs. vertex removal — actually needs), P6 (two separate domain guarantees, connectivity and no-repeated-edges, that the code leans on without checking, one of them demonstrated by contrast with a sibling function in the same source file that does handle the general case).
+
+---
+
 ## Cross-Beat Observation: The One-Line Diff Is Where the Damage Happens
 
-Every wrong turn in this note is a small, plausible edit to code that already worked on a neighboring problem: drop the parent check, skip one reset line, skip one count check, change `+e.weight` back to `+1`, mark settled one step too early, key a `dist` map by one fewer field than the problem needs, materialize a graph before scanning it, skip a balance rule that "only" affects performance. None of them causes a compile error or an obviously broken structure. Each produces code that runs, terminates, and returns a plausible-looking answer — Beat 3's second attempt returns the *correct* answer every time and still needs catching, because "the output is right" and "the algorithm still delivers what the tutorial promised" are different claims. The techniques are reused correctly (a DFS is still a DFS, a min-heap is still a min-heap, a DSU is still a DSU), so matching the technique feels like enough, until the problem's invariant, or its complexity bound, needs one more line than the last problem did.
+Every wrong turn in this note is a small, plausible edit to code that already worked on a neighboring problem: drop the parent check, skip one reset line, skip one count check, change `+e.weight` back to `+1`, mark settled one step too early, key a `dist` map by one fewer field than the problem needs, materialize a graph before scanning it, skip a balance rule that "only" affects performance, sum the cheapest edges instead of gating them by a cycle check, swap `>` for `>=` between two sections of the same low-link technique. None of them causes a compile error or an obviously broken structure. Each produces code that runs, terminates, and returns a plausible-looking answer — Beat 3's second attempt returns the *correct* answer every time and still needs catching, because "the output is right" and "the algorithm still delivers what the tutorial promised" are different claims. The techniques are reused correctly (a DFS is still a DFS, a min-heap is still a min-heap, a DSU is still a DSU), so matching the technique feels like enough, until the problem's invariant, or its complexity bound, needs one more line than the last problem did.
 
-**Patterns surfaced:** ties together P2, P3, P5, P6, P24, P25, P26, P51 as instances of the same higher-level habit — treat every "this is basically the same as the last problem" moment as a claim to verify, not a shortcut to take.
+**Patterns surfaced:** ties together P1, P2, P3, P5, P6, P17, P24, P25, P26, P51 as instances of the same higher-level habit — treat every "this is basically the same as the last problem" moment as a claim to verify, not a shortcut to take.
