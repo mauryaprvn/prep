@@ -1,12 +1,12 @@
-# Dynamic Programming — Tree DP
+# Tree DP
 
-Continues the series ([hub](dynamic-programming.md) · [1-D](dynamic-programming-1d.md) · [bitmask](dynamic-programming-bitmask.md)). Tree DP is the same pipeline with the **state living on the nodes of a tree** instead of cells of an array. The one structural change: there is no linear index to run a loop over, so the "fill order" is a **post-order DFS** — a node is solved only after all of its children. In a tree, the recursion *is* the tabulation: a DFS that returns a value to its parent already visits children before parents, which is exactly the dependency order a bottom-up table needs.
+Continues the series ([hub](00-start.md) · [1-D](01-1d.md) · [bitmask](10-bitmask.md)). Tree DP is the same pipeline with the **state living on the nodes of a tree** instead of cells of an array. The one structural change: there is no linear index to run a loop over, so the "fill order" is a **post-order DFS** — a node is solved only after all of its children. In a tree, the recursion *is* the tabulation: a DFS that returns a value to its parent already visits children before parents, which is exactly the dependency order a bottom-up table needs.
 
-![The tree DP family](assets/dynamic-programming-tree/tree-map.svg)
+![The tree DP family](assets/tree/tree-map.svg)
 
 The mental model: every node hands its parent a small **summary** computed from its children's summaries. Leaves are the base cases; values flow **up** to the root. Often the summary is a *pair* — "best if I take this node" vs "best if I don't" — and the parent picks.
 
-![Values flow up: leaves are the base, each node combines its children](assets/dynamic-programming-tree/tree-post-order.svg)
+![Values flow up: leaves are the base, each node combines its children](assets/tree/tree-post-order.svg)
 
 > Go 1.21+ has builtin `min`/`max`; `math.MinInt` (from `math`) seeds a running maximum. Binary-tree problems use the usual `TreeNode`; general-tree problems take an adjacency list and pass a `parent` to avoid walking back up an edge.
 
@@ -24,7 +24,7 @@ type TreeNode struct {
 > **Problem.** A binary tree of house values; you cannot rob two **directly connected** houses. Maximize the loot. ([LeetCode 337](https://leetcode.com/problems/house-robber-iii/).)
 > **Example.** `root = [3, 2, 3, null, 3, null, 1]` → `7` — rob the root `3` plus the two leaf `3` and `1` (`3 + 3 + 1`).
 
-This is [House Robber](dynamic-programming-1d.md) with the line bent into a tree. On a line, `dp[i]` looked back one or two cells; on a tree, the "previous" houses are the **children**, and the take/skip constraint is the same: if you rob a node you must skip its children.
+This is [House Robber](01-1d.md) with the line bent into a tree. On a line, `dp[i]` looked back one or two cells; on a tree, the "previous" houses are the **children**, and the take/skip constraint is the same: if you rob a node you must skip its children.
 
 The clean state is a **pair returned per node**, so the parent can decide without re-walking the subtree:
 
@@ -68,7 +68,7 @@ func rob(root *TreeNode) int {
 
 This introduces a pattern that comes up often in tree DP: **what a node returns to its parent is *not* the same as the answer it contributes.** A path that bends — going *up from the left child, through the node, down to the right child* — cannot be extended any further upward; it is a complete candidate answer. But a path that will continue up to the parent may only use **one** side.
 
-![A path can bend at a node (an answer) or continue up one side (a return value)](assets/dynamic-programming-tree/tree-bend.svg)
+![A path can bend at a node (an answer) or continue up one side (a return value)](assets/tree/tree-bend.svg)
 
 - **Return to parent:** `node.Val + max(leftGain, rightGain)` — only one branch may extend upward.
 - **Update the global best:** `node.Val + leftGain + rightGain` — the bend, counted once at its peak.
@@ -152,7 +152,7 @@ That is why the DFS takes `(node, parent)`. Node `2` has neighbors `[0,3,4,5]`; 
 
 Before writing the recurrence, ask what a child subtree must hand to its parent. The parent does not need every individual path from the child to each leaf; it needs a compressed package that lets it calculate the subtree's contribution after crossing one extra edge. That package has two numbers: `S`, the total distance from the child root to all nodes inside that child subtree, and `K`, how many nodes are inside that subtree, including the child itself. `S` is needed because the final answer is a sum of distances, so the parent must inherit the total distance already accumulated inside the subtree. `K` is needed because when the parent looks into that subtree, every one of those `K` nodes is exactly one edge farther away, so the parent must add `+1` exactly `K` times. In short: `S` preserves the total distance already known; `K` tells how much that total changes when we move one edge upward.
 
-![Subtree package intuition: S is the inside distance total, K is how many nodes shift by one edge](assets/dynamic-programming-tree/subtree-package-sk.svg)
+![Subtree package intuition: S is the inside distance total, K is how many nodes shift by one edge](assets/tree/subtree-package-sk.svg)
 
 Why does `S + K` work? Because every path from parent `0` into child `2`'s subtree must first cross the edge `0 -> 2`, then continue from `2`:
 
@@ -316,7 +316,7 @@ func sumOfDistancesInTree(n int, edges [][]int) []int {
 
 Tree DP feels different because you never write an explicit `for` loop over a `dp[]` array — yet the same four ideas map across exactly. The "index inversion" becomes "process children before parents," which a post-order DFS already does:
 
-![Tree DP translation: recursion already fills child-before-parent, the post-order is the table](assets/dynamic-programming-tree/tree-index-inversion.svg)
+![Tree DP translation: recursion already fills child-before-parent, the post-order is the table](assets/tree/tree-index-inversion.svg)
 
 ```text
 Linear / grid DP                 Tree DP
@@ -359,5 +359,5 @@ REROOT     an answer for EVERY node in O(n) via two passes
 
 ## What's next
 
-- **[Digit DP](dynamic-programming-digit.md)** — count numbers in a range with a digit property by building the number digit by digit.
-- Back to the [hub](dynamic-programming.md) for the full series map.
+- **[Digit DP](12-digit.md)** — count numbers in a range with a digit property by building the number digit by digit.
+- Back to the [hub](00-start.md) for the full series map.

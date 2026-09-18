@@ -1,8 +1,8 @@
-# Dynamic Programming — Longest Increasing Subsequence
+# Longest Increasing Subsequence
 
-Continues the series ([hub](dynamic-programming.md) · [subsequences](dynamic-programming-subsequences.md) · [stocks](dynamic-programming-stocks.md)). LIS is the **take/skip subsequence** move from House Robber, but whether you can take an element now depends on **what you took last**. Several named problems are the same idea: the longest chain under some rule about the previous element.
+Continues the series ([hub](00-start.md) · [subsequences](03-subsequences.md) · [stocks](06-stocks.md)). LIS is the **take/skip subsequence** move from House Robber, but whether you can take an element now depends on **what you took last**. Several named problems are the same idea: the longest chain under some rule about the previous element.
 
-![The LIS family](assets/dynamic-programming-lis/lis-map.svg)
+![The LIS family](assets/lis/lis-map.svg)
 
 > Go 1.21+ has builtin `min`/`max`. The variants use `import "sort"`.
 
@@ -85,7 +85,7 @@ func lengthOfLIS(nums []int) int {
 
 Fill the table row by row, and one picture carries the whole idea. When you fill row `i`, both candidates come from the row below:
 
-![Skip moves with the column; take is a fixed cell at column i+1](assets/dynamic-programming-lis/lis-tabulation.svg)
+![Skip moves with the column; take is a fixed cell at column i+1](assets/lis/lis-tabulation.svg)
 
 **Skip** is the cell straight below — it moves with you as you sweep the row. **Take** is a single fixed cell, column `i+1`, the *same* target for every column in the row (picking `i` makes `i` the new prev, so the column is always `i+1`, never "one past the skip"). Each cell keeps the larger of the two.
 
@@ -144,7 +144,7 @@ That inner scan over `j` is the old `prev` dimension reborn as a lookup among fi
 >
 > Longest Bitonic below applies it *twice* — `inc[i]` and `dec[i]`, each an LIS ending at `i` from one side.
 
-![O(n²) LIS: longest chain ending at i](assets/dynamic-programming-lis/lis-dp-fill.svg)
+![O(n²) LIS: longest chain ending at i](assets/lis/lis-dp-fill.svg)
 
 ```go
 func lengthOfLIS(nums []int) int {
@@ -171,7 +171,7 @@ func lengthOfLIS(nums []int) int {
 
 The recursion→tabulation translation is the usual checklist, with that gotcha baked into the last line — `f(i)` depends only on earlier indices, so one left-to-right pass fills the table, but the answer is the **max over the whole array**:
 
-![LIS index inversion: fill left to right, but the answer is the max cell, not the last](assets/dynamic-programming-lis/lis-index-inversion.svg)
+![LIS index inversion: fill left to right, but the answer is the max cell, not the last](assets/lis/lis-index-inversion.svg)
 
 `O(n²)` time, `O(n)` space. To **reconstruct** the actual subsequence, store a `parent[i]` pointer (shown in the variants below — the same trick prints any LIS).
 
@@ -196,7 +196,7 @@ An overwrite only touches slot `p`, giving length-`(p+1)` chains a lower ending 
 
 Trace `nums = [10, 9, 2, 5, 1, 7, 101, 18]` (green = append, orange = overwrite):
 
-![Patience sorting tails array on [10, 9, 2, 5, 1, 7, 101, 18]](assets/dynamic-programming-lis/lis-patience.svg)
+![Patience sorting tails array on [10, 9, 2, 5, 1, 7, 101, 18]](assets/lis/lis-patience.svg)
 
 Watch `x = 1`: with `tails = [2, 5]`, the `1` overwrites the `2` at the **bottom** while the `5` on top is untouched. That's the tell that this is **not a monotonic stack** — a stack only ever changes its top, but here the edited slot is chosen by value and can sit anywhere inside. An interior, by-value edit needs random access, so `tails` is a binary-searched array, never a stack.
 
@@ -285,7 +285,7 @@ The "restart vs accumulate" branch is the key step, and the same shape counts op
 
 Several famous problems are LIS after a **sort**, with the `nums[j] < nums[i]` test swapped for a different **predecessor rule**:
 
-![LIS variants are sort plus a predecessor rule](assets/dynamic-programming-lis/lis-variants.svg)
+![LIS variants are sort plus a predecessor rule](assets/lis/lis-variants.svg)
 
 **Largest Divisible Subset** ([LeetCode 368](https://leetcode.com/problems/largest-divisible-subset/)) — sort, then chain by divisibility. This version also shows the **parent-pointer reconstruction** that prints any LIS-style answer:
 
@@ -408,4 +408,4 @@ PRINT      keep parent[i]; walk it back from the best index
 ## What's next
 
 - **Partition DP / MCM** — pick a split point `k` over an interval: Matrix Chain Multiplication, Burst Balloons, Min Cost to Cut a Stick, Palindrome Partitioning II.
-- **[DP on squares](dynamic-programming-squares.md)** — Maximal Square, Count Square Submatrices.
+- **[DP on squares](09-squares.md)** — Maximal Square, Count Square Submatrices.

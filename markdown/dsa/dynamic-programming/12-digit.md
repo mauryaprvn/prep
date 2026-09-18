@@ -1,8 +1,8 @@
-# Dynamic Programming — Digit DP
+# Digit DP
 
-Continues the series ([hub](dynamic-programming.md) · [bitmask](dynamic-programming-bitmask.md) · [tree](dynamic-programming-tree.md)). Digit DP answers *"how many integers in `[L, R]` have some **digit** property?"* when `R` is very large (up to `10¹⁸`), so you cannot loop over the numbers. The approach: **build the number one digit at a time, most-significant first**, and memoize on the position plus whatever the property needs to remember.
+Continues the series ([hub](00-start.md) · [bitmask](10-bitmask.md) · [tree](11-tree.md)). Digit DP answers *"how many integers in `[L, R]` have some **digit** property?"* when `R` is very large (up to `10¹⁸`), so you cannot loop over the numbers. The approach: **build the number one digit at a time, most-significant first**, and memoize on the position plus whatever the property needs to remember.
 
-![The digit DP family](assets/dynamic-programming-digit/digit-map.svg)
+![The digit DP family](assets/digit/digit-map.svg)
 
 Two reductions set everything up:
 
@@ -11,7 +11,7 @@ Two reductions set everything up:
 
 That cap is what the **`tight`** flag tracks:
 
-![Each node: the prefix so far, which digits are still legal, and the three flags](assets/dynamic-programming-digit/digit-build.svg)
+![Each node: the prefix so far, which digits are still legal, and the three flags](assets/digit/digit-build.svg)
 
 ```text
 tight = true  : the prefix so far EQUALS N's prefix, so this digit is capped at N[pos]
@@ -246,7 +246,7 @@ func findIntegers(n int) int {
 
 Digit DP *is* memoized recursion — the "tabulation" is rarely written as an explicit loop because the `tight`/`started` flags make iterative order fiddly, so top-down with a cache is the idiomatic form. The index inversion still applies in spirit: positions are processed **left to right (MSB → LSB)**, the base case is the **end of the string**, and only the **bound-free** sub-states get cached:
 
-![Digit DP translation: positions go MSB→LSB, cache only the !tight states](assets/dynamic-programming-digit/digit-index-inversion.svg)
+![Digit DP translation: positions go MSB→LSB, cache only the !tight states](assets/digit/digit-index-inversion.svg)
 
 ```text
 Array DP                          Digit DP
@@ -290,4 +290,4 @@ EXAMPLES   distinct digits (2376) -> extra = 10-bit used mask
 
 ## What's next
 
-That rounds out the advanced trio (bitmask · tree · digit) layered on top of the core series. Back to the [hub](dynamic-programming.md) for the full map — every note used the same `recursion → memo → tabulation` pipeline; only the **shape of the state** changed: an index, two indices, a subset, a tree node, or a half-built number.
+That rounds out the advanced trio (bitmask · tree · digit) layered on top of the core series. Back to the [hub](00-start.md) for the full map — every note used the same `recursion → memo → tabulation` pipeline; only the **shape of the state** changed: an index, two indices, a subset, a tree node, or a half-built number.

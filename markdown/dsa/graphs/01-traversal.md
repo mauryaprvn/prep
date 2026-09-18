@@ -1,8 +1,8 @@
-# Graphs, Part 1: Traversal
+# Part 1: Traversal
 
 Audience: Senior and staff interviews
 Language: Go 1.22
-Prerequisite: none. Parts [2](graph-2-ordering-and-cycles.md), [3](graph-3-shortest-paths.md), and [4](graph-4-connectivity-mst.md) build on the loop in this file.
+Prerequisite: none. Parts [2](02-ordering-and-cycles.md), [3](03-shortest-paths.md), and [4](04-connectivity-mst.md) build on the loop in this file.
 
 ```text
 definition -> invariant -> variation -> problem family -> code

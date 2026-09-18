@@ -1,8 +1,8 @@
-# Graphs, Part 2: Ordering and Cycles
+# Part 2: Ordering and Cycles
 
 Audience: Senior and staff interviews
 Language: Go 1.22
-Prerequisite: [Part 1 — Traversal](graph-1-traversal.md). This part keeps DFS exactly as written there and only changes *when* you read the node's state.
+Prerequisite: [Part 1 — Traversal](01-traversal.md). This part keeps DFS exactly as written there and only changes *when* you read the node's state.
 
 ```text
 definition -> invariant -> variation -> problem family -> code

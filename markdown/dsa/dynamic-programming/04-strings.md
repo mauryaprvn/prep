@@ -1,8 +1,8 @@
-# Dynamic Programming — Strings
+# Strings
 
-Continues the series ([hub](dynamic-programming.md) · [1-D](dynamic-programming-1d.md) · [grids](dynamic-programming-grids.md) · [subsequences](dynamic-programming-subsequences.md) · [string state shapes](dynamic-programming-string-state-shape.md)). This note covers the **two-prefix string DP** family: the state is a pair `(i, j)`, meaning "first `i` characters of one string, first `j` characters of the other." The decision is usually driven by comparing the two current last characters, `A[i-1]` and `B[j-1]`.
+Continues the series ([hub](00-start.md) · [1-D](01-1d.md) · [grids](02-grids.md) · [subsequences](03-subsequences.md) · [string state shapes](05-string-state-shape.md)). This note covers the **two-prefix string DP** family: the state is a pair `(i, j)`, meaning "first `i` characters of one string, first `j` characters of the other." The decision is usually driven by comparing the two current last characters, `A[i-1]` and `B[j-1]`.
 
-![Match takes the diagonal; mismatch takes the best skip](assets/dynamic-programming-strings/lcs-match-mismatch.svg)
+![Match takes the diagonal; mismatch takes the best skip](assets/strings/lcs-match-mismatch.svg)
 
 - **Match** (`A[i-1] == B[j-1]`): consume both characters and move diagonally to `(i-1, j-1)`.
 - **Mismatch**: decide which prefix can shrink, then combine the available subproblems.
@@ -18,7 +18,7 @@ Instead of memorizing LCS, use this checklist:
 
 The problems below are siblings in this two-prefix family. LCS is the cleanest root pattern, but not every string DP is LCS in disguise:
 
-![Two-prefix string DP variants](assets/dynamic-programming-strings/string-map.svg)
+![Two-prefix string DP variants](assets/strings/string-map.svg)
 
 > Go 1.21+ has builtin `min`/`max` (variadic for ordered types).
 
@@ -65,7 +65,7 @@ The recursion's indices go **negative** at the base case, which a `dp` array can
 
 One small detail: the memo table below uses `-1` only for non-base states. The base states are returned directly. In tabulation, those same base states become the visible row 0 and column 0.
 
-![Shift to 1-based: pad row 0 and column 0 with zeros](assets/dynamic-programming-strings/lcs-index-shift.svg)
+![Shift to 1-based: pad row 0 and column 0 with zeros](assets/strings/lcs-index-shift.svg)
 
 ```go
 func lcs(a, b string) int {
@@ -100,7 +100,7 @@ func lcs(a, b string) int {
 
 You don't re-derive the bottom-up version. It is a **direct translation** of the memoised recursion. Same comparison, same base case; only the indices **climb** instead of diving.
 
-![Translate the memoised string recursion into the table](assets/dynamic-programming-strings/strings-index-inversion.svg)
+![Translate the memoised string recursion into the table](assets/strings/strings-index-inversion.svg)
 
 With the shift, `dp` is `(n+1) × (m+1)`, row 0 and column 0 are already zero (Go's zero value), and both loops run upward.
 
@@ -126,7 +126,7 @@ func lcs(a, b string) int {
 
 Filled out, the matches sit on diagonals and the value climbs to the bottom-right corner:
 
-![LCS table filled for abc and acb](assets/dynamic-programming-strings/lcs-grid-fill.svg)
+![LCS table filled for abc and acb](assets/strings/lcs-grid-fill.svg)
 
 ### Step 4: Space optimization
 
@@ -205,7 +205,7 @@ Before writing a new recurrence, ask whether the problem is really asking "what 
 
 The confusing part is **which index each operation consumes**. The rule that resolves it: *every operation is named for what it does to `A`* (the string being edited), and that decides which pointer moves.
 
-![Why each edit operation maps to that subproblem](assets/dynamic-programming-strings/edit-distance-why.svg)
+![Why each edit operation maps to that subproblem](assets/strings/edit-distance-why.svg)
 
 - **Insert** `B[j-1]` onto the end of `A`. The inserted character produces B's last position, but `A` still has all `i` of its own characters left to convert. So `j` shrinks, `i` stays → **`f(i, j-1)`**.
 - **Delete** `A[i-1]`. A's last character is gone; B is untouched. So `i` shrinks, `j` stays → **`f(i-1, j)`**.
@@ -224,7 +224,7 @@ A 30-second sanity check with `A = "ab"`, `B = "abc"`: the last chars `b` vs `c`
 
 Seen on the table, the three options are the cell to the **left** (insert), the cell **above** (delete), and the **diagonal** (replace):
 
-![Edit Distance moves in the dp table](assets/dynamic-programming-strings/edit-distance-ops.svg)
+![Edit Distance moves in the dp table](assets/strings/edit-distance-ops.svg)
 
 Row 0 and column 0 are what's new: converting a prefix to/from the **empty string** costs one op per character, so they count *up* instead of staying 0.
 
@@ -367,7 +367,7 @@ What changes is the **shape** of the state. LCS is one shape: two independent pr
 | **Merge-prefix DP** | Grid path DP with character guards | Interleaving String | `dp[i][j]` means prefixes of two sources form target prefix `i+j`; moves come from top/left if chars match target |
 | **Interval / palindrome DP** | Interval DP / partition DP | Palindrome Partitioning II, Scramble String | State is a substring range or two ranges; transition shrinks inward or tries split point `k` |
 
-So **the method is shared, but the recurrence is not**. Identify the state shape first, then start from the closest base pattern. The full bridge tutorial is [Dynamic Programming: String State Shapes](dynamic-programming-string-state-shape.md).
+So **the method is shared, but the recurrence is not**. Identify the state shape first, then start from the closest base pattern. The full bridge tutorial is [Dynamic Programming: String State Shapes](05-string-state-shape.md).
 
 ### Longest Common Substring: the important contrast
 
@@ -439,7 +439,7 @@ RECONSTRUCT needs the full 2-D table (walk back), not the 1-row version
 
 ## What's next
 
-This note stops at the two-prefix family. The next bridge note is [Dynamic Programming: String State Shapes](dynamic-programming-string-state-shape.md), which shows how the remaining string patterns relate:
+This note stops at the two-prefix family. The next bridge note is [Dynamic Programming: String State Shapes](05-string-state-shape.md), which shows how the remaining string patterns relate:
 
 - **String pattern matching DP**: Wildcard Matching and Regular Expression Matching.
 - **String segmentation DP**: Word Break, Decode Ways, and extra-character minimization.
@@ -451,4 +451,4 @@ After the string patterns, the broader DP roadmap drops the second string and va
 - **Stocks**: buy/sell with a `holding` flag, cooldown, transaction caps, fees (DP on a small state machine).
 - **Longest Increasing Subsequence**: `O(n²)` DP and the `O(n log n)` patience-sorting sharpening.
 - **Partition DP / MCM**: choose a split point `k` in an interval (Matrix Chain Multiplication, Burst Balloons, palindrome partitioning).
-- **[DP on squares](dynamic-programming-squares.md)**: Maximal Square / counting square submatrices.
+- **[DP on squares](09-squares.md)**: Maximal Square / counting square submatrices.

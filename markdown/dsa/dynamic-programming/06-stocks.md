@@ -1,14 +1,14 @@
-# Dynamic Programming — Stocks
+# Stocks
 
-Continues the series ([hub](dynamic-programming.md) · [1-D](dynamic-programming-1d.md) · [grids](dynamic-programming-grids.md) · [subsequences](dynamic-programming-subsequences.md) · [strings](dynamic-programming-strings.md) · [string state shapes](dynamic-programming-string-state-shape.md)). The stock problems are a clear example of **DP on a state machine**: the state is an index plus *which state you are in*, and each day you choose a transition.
+Continues the series ([hub](00-start.md) · [1-D](01-1d.md) · [grids](02-grids.md) · [subsequences](03-subsequences.md) · [strings](04-strings.md) · [string state shapes](05-string-state-shape.md)). The stock problems are a clear example of **DP on a state machine**: the state is an index plus *which state you are in*, and each day you choose a transition.
 
-![The buy/sell state machine](assets/dynamic-programming-stocks/stock-state-machine.svg)
+![The buy/sell state machine](assets/stocks/stock-state-machine.svg)
 
 Two states, **OUT** (holding cash) and **IN** (holding stock). Each day you pick a transition: *buy* (`OUT → IN`, pay the price), *sell* (`IN → OUT`, collect the price), or do nothing (*rest* / *hold*). Profit is only realized back in OUT, so the answer is `f(0, OUT)`.
 
 Every variant in this note is **this same machine with one edited transition**:
 
-![The stock DP family](assets/dynamic-programming-stocks/stock-map.svg)
+![The stock DP family](assets/stocks/stock-map.svg)
 
 > Go 1.21+ has builtin `min`/`max`. Throughout, `holding` is `0` (OUT) or `1` (IN) so it can index a 2-wide array.
 
@@ -85,7 +85,7 @@ func maxProfit(prices []int) int {
 
 The translation works a little differently here. In the prefix DPs, `f(i)` depended on *smaller* indices, so the table filled `0 → n`. Here `f(i)` depends on **`f(i+1)`** — a *larger* index — so the base case is the **last** day and the table must fill **`n → 0`**.
 
-![The recurrence looks forward, so the table fills n → 0](assets/dynamic-programming-stocks/stock-translation.svg)
+![The recurrence looks forward, so the table fills n → 0](assets/stocks/stock-translation.svg)
 
 The translation rule is unchanged ("fill in the order that makes every dependency ready"); only the direction flips because the recurrence points forward.
 
@@ -210,7 +210,7 @@ func maxProfitFee(prices []int, fee int) int {
 
 The three variants side by side — each is a one-line edit to the same machine:
 
-![Three stock variants, each a one-line edit](assets/dynamic-programming-stocks/stock-variants.svg)
+![Three stock variants, each a one-line edit](assets/stocks/stock-variants.svg)
 
 ---
 
@@ -239,4 +239,4 @@ VARIANTS    at most k  -> add cap dimension; sell does cap-1   O(n·k)
 
 - **LIS family** — Longest Increasing Subsequence (`O(n²)` DP and the `O(n log n)` patience-sorting sharpening), count of LIS, longest divisible subset, longest string chain.
 - **Partition DP / MCM** — choosing a split point `k` over an interval: Matrix Chain Multiplication, Burst Balloons, Min Cost to Cut a Stick.
-- **[DP on squares](dynamic-programming-squares.md)** — Maximal Square, Count Square Submatrices.
+- **[DP on squares](09-squares.md)** — Maximal Square, Count Square Submatrices.

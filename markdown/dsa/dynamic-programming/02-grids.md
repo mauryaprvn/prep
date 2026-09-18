@@ -1,10 +1,10 @@
-# Dynamic Programming — Grids / 2-D DP
+# Grids / 2-D DP
 
-Continues the series from [`dynamic-programming.md`](dynamic-programming.md) (the pipeline) and [`dynamic-programming-1d.md`](dynamic-programming-1d.md) (1-D problems). The pipeline is unchanged — `recursion → memoization → tabulation → space optimization` — but the **state now has two indices** `(i, j)`, so the recursion tree becomes a grid of cells and the index inversion flips **both** loops.
+Continues the series from [`dynamic-programming.md`](00-start.md) (the pipeline) and [`dynamic-programming-1d.md`](01-1d.md) (1-D problems). The pipeline is unchanged — `recursion → memoization → tabulation → space optimization` — but the **state now has two indices** `(i, j)`, so the recursion tree becomes a grid of cells and the index inversion flips **both** loops.
 
 The one move that defines this whole family:
 
-![A cell collects from above and from the left](assets/dynamic-programming-grids/grid-2d-recurrence.svg)
+![A cell collects from above and from the left](assets/grids/grid-2d-recurrence.svg)
 
 A cell `(i, j)` is reached only from the cell **above** `(i-1, j)` and the cell to the **left** `(i, j-1)`. Counting problems **sum** those two; optimization problems take **min/max** and add the cell's own cost.
 
@@ -92,7 +92,7 @@ func uniquePaths(m, n int) int {
 
 Same theme: **translate the memoised recursion into a table** by flipping the index — except a 2-D state has two indices to flip. Recursion dived from `(m-1, n-1)` toward `(0,0)`; tabulation fills from `(0,0)` outward, so **both** `i` and `j` run upward.
 
-![Both i and j flip direction](assets/dynamic-programming-grids/grid-index-inversion.svg)
+![Both i and j flip direction](assets/grids/grid-index-inversion.svg)
 
 ```go
 func uniquePaths(m, n int) int {
@@ -122,13 +122,13 @@ func uniquePaths(m, n int) int {
 
 Filled out, the grid is Pascal's triangle on its side — every interior cell is `above + left`:
 
-![Unique Paths grid filled with counts](assets/dynamic-programming-grids/unique-paths-fill.svg)
+![Unique Paths grid filled with counts](assets/grids/unique-paths-fill.svg)
 
 ### Step 4 — Space optimization (collapse to one row)
 
 `dp[i][j]` reads only **row `i-1`** (the cell above) and the current row's left neighbour. So the entire `m × n` table collapses to a **single array of length `n`**, overwritten left to right.
 
-![Collapse the table to one rolling row](assets/dynamic-programming-grids/grid-space-1row.svg)
+![Collapse the table to one rolling row](assets/grids/grid-space-1row.svg)
 
 ```go
 func uniquePaths(m, n int) int {
@@ -241,7 +241,7 @@ Same skeleton as Unique Paths, two edits: `+` → `min`, and add `grid[i][j]`. T
 
 Two things change. The grid has **variable width** (row `i` has `i+1` cells), and the **start is fixed** at the apex while the end is anywhere on the last row. That flips the natural build direction: the base case is the **last row**, and we build **upward** to `(0,0)`.
 
-![Triangle has two downward choices](assets/dynamic-programming-grids/grid-directions.svg)
+![Triangle has two downward choices](assets/grids/grid-directions.svg)
 
 ```text
 f(i, j) = triangle[i][j] + min( f(i+1, j),  f(i+1, j+1) )

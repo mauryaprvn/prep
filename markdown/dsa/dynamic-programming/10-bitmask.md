@@ -1,6 +1,6 @@
-# Dynamic Programming — Bitmask DP
+# Bitmask DP
 
-Continues the series ([hub](dynamic-programming.md) · [subsequences](dynamic-programming-subsequences.md) · [partition](dynamic-programming-partition.md)).
+Continues the series ([hub](00-start.md) · [subsequences](03-subsequences.md) · [partition](08-partition.md)).
 
 Bitmask DP is DP where **"which items are already used" matters**. Three definitions are used throughout:
 
@@ -21,7 +21,7 @@ bit:    1 0 1 0     →  the integer 10 IS the subset {1, 3}
 
 Every subset of `n` items is one of the integers `0 … 2ⁿ-1`, and every integer in that range is a subset — `0` the empty set, `full = (1<<n)-1` everything:
 
-![A subset is an integer; popcount tells you how far along you are](assets/dynamic-programming-bitmask/subset-as-bits.svg)
+![A subset is an integer; popcount tells you how far along you are](assets/bitmask/subset-as-bits.svg)
 
 The complete toolkit, in Go (`math/bits` for popcount):
 
@@ -74,7 +74,7 @@ requirements to cover                ->  OR option-masks toward dp[full]
 one move consumes a whole group      ->  iterate submasks, O(3^n)
 ```
 
-![Choosing the state: what must I remember so future choices are valid?](assets/dynamic-programming-bitmask/which-question.svg)
+![Choosing the state: what must I remember so future choices are valid?](assets/bitmask/which-question.svg)
 
 Every pattern below answers the same five questions before showing code:
 
@@ -97,7 +97,7 @@ Every pattern below answers the same five questions before showing code:
 
 This is not DP yet. It makes one point: **the loop variable IS a subset.** With `n = 3` there are only `2³ = 8` subsets — loop over every mask, add up its set bits, keep the best that fits:
 
-![All 8 subsets checked directly](assets/dynamic-programming-bitmask/knapsack-subset-scan.svg)
+![All 8 subsets checked directly](assets/bitmask/knapsack-subset-scan.svg)
 
 ```go
 func bestSubset(values, weights []int, capacity int) int {
@@ -177,7 +177,7 @@ Think naively first. **Generate every permutation of `nums2`, compute each XOR s
 
 The basics section already gave the key fact: a permutation is a **path** through the masks, one element added per step, and the edge "at `mask`, place element `j`" costs `nums1[popcount(mask)] ^ nums2[j]` — a cost that depends on the mask and the choice, never on the route so far. So "min over all permutations" = "min over all paths `000 → full`". Draw every path for `n = 3`, with the used-set and the cost paid so far at every node:
 
-![The brute-force tree: six runs, three distinct situations](assets/dynamic-programming-bitmask/brute-force-overlap.svg)
+![The brute-force tree: six runs, three distinct situations](assets/bitmask/brute-force-overlap.svg)
 
 Look at the two green nodes. Different routes, different cost paid so far — 8 vs 10 — but the **same state**: elements `{5,4}` used, only `3` left. And every leaf total is written as `paid so far + cost to finish`, with the finish part identical within each color. That is not a coincidence. Define the finish cost and check what it depends on:
 
@@ -220,7 +220,7 @@ Note the position indices: `dp` pays for position `popcount-1` (just filled), `g
 
 You compute only **one** of them; `g` was needed only to prove that merging is valid. The code below fills `dp`, asking at each mask *which element was placed last*:
 
-![The recursion peels the last move](assets/dynamic-programming-bitmask/recursion-peel.svg)
+![The recursion peels the last move](assets/bitmask/recursion-peel.svg)
 
 Same eight states as the forward tree, arrows reversed: `dp[111]` tries each of its three elements as position 2's element and repeats the question one position earlier, until `dp[0] = 0`. A node with two parents (`dp[100]`, needed by both `dp[110]` and `dp[101]`) is two orders reaching the same state — computed once, reused.
 
@@ -288,7 +288,7 @@ func minimumXORSum(nums1, nums2 []int) int {
 
 The bitmask version of the **index inversion**: `dp[mask]` only ever reads `dp[mask ^ (1<<j)]` — one bit fewer, hence a **strictly smaller integer**. Fill the table in plain increasing integer order and every dependency is already done. The fill order is the integer value of the mask itself:
 
-![Bitmask index inversion: recursion peels a bit off, tabulation fills masks 0 → 2ⁿ−1](assets/dynamic-programming-bitmask/bitmask-index-inversion.svg)
+![Bitmask index inversion: recursion peels a bit off, tabulation fills masks 0 → 2ⁿ−1](assets/bitmask/bitmask-index-inversion.svg)
 
 ```go
 func minimumXORSum(nums1, nums2 []int) int {
@@ -312,7 +312,7 @@ func minimumXORSum(nums1, nums2 []int) int {
 
 > **Same recurrence, different cost function.**
 > **Assignment problem** — swap `nums1[i] ^ nums2[j]` for an arbitrary `cost[i][j]`: `n` workers, `n` tasks, minimize total cost. One expression changed. For a plain dense cost matrix with larger `n`, use the Hungarian algorithm; this bitmask form is the small-`n` version and remains useful when subset constraints are added.
-> **Counting variant** — [Beautiful Arrangement — LeetCode 526](https://leetcode.com/problems/beautiful-arrangement/): count permutations of `1…n` where every position `i` satisfies `perm[i] % i == 0` or `i % perm[i] == 0`. Two edits: `min` → **sum**, cost → validity test. Optimization becomes counting, exactly as in the [grids note](dynamic-programming-grids.md).
+> **Counting variant** — [Beautiful Arrangement — LeetCode 526](https://leetcode.com/problems/beautiful-arrangement/): count permutations of `1…n` where every position `i` satisfies `perm[i] % i == 0` or `i % perm[i] == 0`. Two edits: `min` → **sum**, cost → validity test. Optimization becomes counting, exactly as in the [grids note](02-grids.md).
 > Learn this recurrence well; every "permutation + small n" problem reuses it.
 
 ---
@@ -334,7 +334,7 @@ recurrence   = dp[covered | pmask[p]]  improved from  dp[covered] + person p   (
 base         = dp[0] = empty team       answer = dp[full], decoded back to indices
 ```
 
-![Cover the target mask](assets/dynamic-programming-bitmask/skills-cover-target.svg)
+![Cover the target mask](assets/bitmask/skills-cover-target.svg)
 
 ```go
 func smallestSufficientTeam(reqSkills []string, people [][]string) []int {
@@ -391,7 +391,7 @@ Four things to keep straight in that loop:
 
 The full run on the example, states laid out by how many skills they cover — `000 → 001` (person 0), then `001 → 111` (person 2 covers two skills at once), team `{0,2}`; later candidates for `111` are not smaller and are rejected:
 
-![The dp run on the example](assets/dynamic-programming-bitmask/skills-dp-run.svg)
+![The dp run on the example](assets/bitmask/skills-dp-run.svg)
 
 `O(2ⁿ · m)` total, masks × people.
 
@@ -416,7 +416,7 @@ base             = dp[{0}][0] = 0       answer = min over last of  dp[full][last
 
 Why the extra dimension: Pattern 1 could use `dp[mask]` alone because order didn't matter — only the set did. Here a mask records membership, never order: mask `0111` says `{0,1,2}` visited but not whether you walked `0→1→2` or `0→2→1`, and the next hop's cost depends on exactly that:
 
-![Same visited set, different futures: TSP needs the endpoint](assets/dynamic-programming-bitmask/tsp-mask-endpoint.svg)
+![Same visited set, different futures: TSP needs the endpoint](assets/bitmask/tsp-mask-endpoint.svg)
 
 Routes sharing a set must only be merged when they also **end at the same place** — so the endpoint joins the state.
 
@@ -484,7 +484,7 @@ for sub := mask; sub > 0; sub = (sub - 1) & mask {
 
 `(sub - 1)` borrows through the lowest set bit; `& mask` restricts the result back to `mask`'s bits:
 
-![The submask walk visits every subset once, shrinking](assets/dynamic-programming-bitmask/submask-walk.svg)
+![The submask walk visits every subset once, shrinking](assets/bitmask/submask-walk.svg)
 
 ```text
 mask        = the items still to be grouped (equivalently: this sub-problem's whole set)
@@ -538,7 +538,7 @@ Swapping the legality test changes the problem solved: [Minimum Number of Work S
 
 ## The recall sheet
 
-![Bitmask DP: five state shapes](assets/dynamic-programming-bitmask/bitmask-map.svg)
+![Bitmask DP: five state shapes](assets/bitmask/bitmask-map.svg)
 
 ```text
 GATE       n <= ~20   AND   the state depends on WHICH items are used
@@ -570,5 +570,5 @@ Common mistakes:
 
 ## What's next
 
-- **[Tree DP](dynamic-programming-tree.md)** — the state lives on the nodes of a tree; a post-order DFS *is* the tabulation, and "rerooting" computes an answer for every node.
-- **[Digit DP](dynamic-programming-digit.md)** — count numbers in a range with a digit property by building the number most-significant digit first.
+- **[Tree DP](11-tree.md)** — the state lives on the nodes of a tree; a post-order DFS *is* the tabulation, and "rerooting" computes an answer for every node.
+- **[Digit DP](12-digit.md)** — count numbers in a range with a digit property by building the number most-significant digit first.

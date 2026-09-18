@@ -1,10 +1,10 @@
-# Graphs
+# Start Here
 
 Audience: Senior and staff interviews
 Language: Go 1.22
 Goal: learn one traversal loop, then get each named graph algorithm by changing one part of it.
 
-The series follows the same order as the [monotonic stack and queue](monotonic-stack-queue-recreated.md) note:
+The series follows the same order as the [monotonic stack and queue](../monotonic-stack-queue-recreated.md) note:
 
 ```text
 definition -> invariant -> variation -> problem family -> code
@@ -37,16 +37,16 @@ If you know the loop, you don't need to memorize seven algorithms. You need the 
 
 Each part assumes the part before it. Read top to bottom the first time; jump by problem shape after that.
 
-1. **[Part 1 — Traversal](graph-1-traversal.md)**
+1. **[Part 1 — Traversal](01-traversal.md)**
    The relation, the four representations, the universal traversal skeleton, BFS, DFS, connected components, and grids as implicit graphs. The other parts all change something in this file.
 
-2. **[Part 2 — Ordering and Cycles](graph-2-ordering-and-cycles.md)**
+2. **[Part 2 — Ordering and Cycles](02-ordering-and-cycles.md)**
    The same DFS, read differently: undirected and directed cycle detection, topological sort by post-order, Kahn's algorithm as the BFS dual, and bipartite 2-coloring.
 
-3. **[Part 3 — Shortest Paths](graph-3-shortest-paths.md)**
+3. **[Part 3 — Shortest Paths](03-shortest-paths.md)**
    Generalize "first time seen" into a **relaxation** rule. BFS distance, multi-source BFS, 0-1 BFS, Dijkstra and its augmentations, Bellman-Ford, and Floyd-Warshall, ending in a decision table.
 
-4. **[Part 4 — Connectivity and MST](graph-4-connectivity-mst.md)**
+4. **[Part 4 — Connectivity and MST](04-connectivity-mst.md)**
    A different invariant for "are these connected": union-find, then Kruskal and Prim as two ways to apply the cut property, then Tarjan's low-link for bridges, articulation points, and strongly connected components.
 
 ## Conventions used everywhere

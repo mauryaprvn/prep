@@ -1,8 +1,8 @@
-# Graphs, Part 3: Shortest Paths
+# Part 3: Shortest Paths
 
 Audience: Senior and staff interviews
 Language: Go 1.22
-Prerequisite: [Part 1 — Traversal](graph-1-traversal.md). Every algorithm here is the Part 1 loop with the relaxation rule made explicit.
+Prerequisite: [Part 1 — Traversal](01-traversal.md). Every algorithm here is the Part 1 loop with the relaxation rule made explicit.
 
 ```text
 definition -> invariant -> variation -> problem family -> code

@@ -1,17 +1,17 @@
-# Dynamic Programming — Subsequences / Knapsack
+# Subsequences / Knapsack
 
-Continues the series ([hub](dynamic-programming.md) · [1-D](dynamic-programming-1d.md) · [grids](dynamic-programming-grids.md)). This family builds on the **take / skip** move from House Robber, now with a **second state**: a remaining capacity (a target, a weight budget, an amount).
+Continues the series ([hub](00-start.md) · [1-D](01-1d.md) · [grids](02-grids.md)). This family builds on the **take / skip** move from House Robber, now with a **second state**: a remaining capacity (a target, a weight budget, an amount).
 
 The state is a pair `(index, capacity)`, and at every item you make the same decision:
 
-![Take or skip at item i, carrying a remaining target](assets/dynamic-programming-subsequences/take-skip-2state.svg)
+![Take or skip at item i, carrying a remaining target](assets/subsequences/take-skip-2state.svg)
 
 - **Skip** item `i`: move to `(i-1, capacity)` — capacity unchanged.
 - **Take** item `i` (only if it fits): move to `(i-1, capacity - weight[i])` — capacity shrinks.
 
 How you *combine* the two branches is the only thing that varies across the whole family:
 
-![The subsequence / knapsack family](assets/dynamic-programming-subsequences/subseq-map.svg)
+![The subsequence / knapsack family](assets/subsequences/subseq-map.svg)
 
 | Problem | Combine | Item reuse |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ func subsetSum(nums []int, target int) bool {
 
 The table is **items × capacity**. Each cell reads the row above twice — the same column (skip) and the column shifted left by the item's value (take):
 
-![The knapsack table: skip is directly above, take is above shifted left](assets/dynamic-programming-subsequences/knapsack-grid.svg)
+![The knapsack table: skip is directly above, take is above shifted left](assets/subsequences/knapsack-grid.svg)
 
 ```go
 func subsetSum(nums []int, target int) bool {
@@ -295,7 +295,7 @@ func knapsack(weight, value []int, W int) int {
 
 Same theme as every note: **translate the memoised recursion into a table.** The only twist for a `(item, capacity)` state is that the **item index flips** while the **capacity becomes an extra inner loop** that is *not* flipped:
 
-![Recursion to tabulation for the knapsack state](assets/dynamic-programming-subsequences/knapsack-index-inversion.svg)
+![Recursion to tabulation for the knapsack state](assets/subsequences/knapsack-index-inversion.svg)
 
 1. **Declare** `dp[n][W+1]`, where `dp[i][w]` plays the role of `f(i, w)`.
 2. **Copy the base case** — the `i == 0` row: `dp[0][w] = value[0]` for every `w ≥ weight[0]`, else `0`.
@@ -334,7 +334,7 @@ The only new wrinkle versus 1-D tabulation is that the recursion's **second argu
 
 Collapse to a single array. For **0/1** you must iterate capacity **high → low**, so that `dp[w-weight[i]]` still holds the **previous item's** value when you read it. Going low → high would let the same item be picked twice.
 
-![One array: high-to-low keeps it 0/1, low-to-high makes it unbounded](assets/dynamic-programming-subsequences/knapsack-1row-direction.svg)
+![One array: high-to-low keeps it 0/1, low-to-high makes it unbounded](assets/subsequences/knapsack-1row-direction.svg)
 
 ```go
 func knapsack(weight, value []int, W int) int {
@@ -362,7 +362,7 @@ func knapsack(weight, value []int, W int) int {
 
 **The change:** items are **reusable**. The only edit to the recurrence is that *take* stays on the **same item** `i` instead of moving to `i-1`:
 
-![0/1 take moves to i-1; unbounded take stays on i](assets/dynamic-programming-subsequences/01-vs-unbounded.svg)
+![0/1 take moves to i-1; unbounded take stays on i](assets/subsequences/01-vs-unbounded.svg)
 
 ```text
 f(i, a) = min( f(i-1, a),               // skip this coin entirely

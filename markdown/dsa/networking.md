@@ -362,7 +362,7 @@ A connection is a finite-state machine, and "simulate the protocol" means "walk 
 
 ![The TCP three-way handshake is a small state machine on each side](assets/networking/tcp-handshake.svg)
 
-Each side holds a state and a transition table. The client goes CLOSED, SYN_SENT, ESTABLISHED; the server goes LISTEN, SYN_RCVD, ESTABLISHED. A message that does not match a legal edge out of the current state is a protocol error, which is precisely how you validate a trace of packets. Two related simulations reuse graph tools you already have: detecting a routing loop is [cycle detection](graph-2-ordering-and-cycles.md) on the directed forwarding graph, and a traceroute or a hop-count-limited reach is BFS counting layers.
+Each side holds a state and a transition table. The client goes CLOSED, SYN_SENT, ESTABLISHED; the server goes LISTEN, SYN_RCVD, ESTABLISHED. A message that does not match a legal edge out of the current state is a protocol error, which is precisely how you validate a trace of packets. Two related simulations reuse graph tools you already have: detecting a routing loop is [cycle detection](graphs/02-ordering-and-cycles.md) on the directed forwarding graph, and a traceroute or a hop-count-limited reach is BFS counting layers.
 
 ## The network is a graph
 
@@ -370,13 +370,13 @@ The topology itself (routers and links, or hosts and connections) is a weighted 
 
 | You are asked | The shape | Where it is taught |
 | --- | --- | --- |
-| Time for a signal to reach every node (LC 743, Network Delay Time) | Single-source shortest path, Dijkstra | [graph-3, Dijkstra](graph-3-shortest-paths.md) |
-| Cheapest route within K hops (LC 787, Cheapest Flights) | Shortest path with a hop budget, a TTL | [graph-3, state augmentation](graph-3-shortest-paths.md) |
-| Links whose failure splits the network (LC 1192, Critical Connections) | Bridges, Tarjan's low-link | [graph-4, Tarjan](graph-4-connectivity-mst.md) |
-| Which hosts are mutually reachable (LC 547, Provinces) | Connected components, union-find | [graph-4, union-find](graph-4-connectivity-mst.md) |
-| Fewest cables to connect everyone (LC 1319, Make Network Connected) | Components minus one, union-find | [graph-4, union-find](graph-4-connectivity-mst.md) |
-| Cheapest backbone linking all nodes (LC 1584) | Minimum spanning tree, Prim or Kruskal | [graph-4, MST](graph-4-connectivity-mst.md) |
-| A routing loop exists | Cycle detection | [graph-2, cycles](graph-2-ordering-and-cycles.md) |
+| Time for a signal to reach every node (LC 743, Network Delay Time) | Single-source shortest path, Dijkstra | [graph-3, Dijkstra](graphs/03-shortest-paths.md) |
+| Cheapest route within K hops (LC 787, Cheapest Flights) | Shortest path with a hop budget, a TTL | [graph-3, state augmentation](graphs/03-shortest-paths.md) |
+| Links whose failure splits the network (LC 1192, Critical Connections) | Bridges, Tarjan's low-link | [graph-4, Tarjan](graphs/04-connectivity-mst.md) |
+| Which hosts are mutually reachable (LC 547, Provinces) | Connected components, union-find | [graph-4, union-find](graphs/04-connectivity-mst.md) |
+| Fewest cables to connect everyone (LC 1319, Make Network Connected) | Components minus one, union-find | [graph-4, union-find](graphs/04-connectivity-mst.md) |
+| Cheapest backbone linking all nodes (LC 1584) | Minimum spanning tree, Prim or Kruskal | [graph-4, MST](graphs/04-connectivity-mst.md) |
+| A routing loop exists | Cycle detection | [graph-2, cycles](graphs/02-ordering-and-cycles.md) |
 
 The one graph question with no home in those notes is **maximum flow**, because it answers a throughput question the shortest-path and MST algorithms cannot: how much traffic can the network carry from source to sink at once, given per-link capacities? The min-cut, the cheapest set of links to cut to sever source from sink, equals the max flow, which is why the same algorithm answers both "how much can we push?" and "where is the bottleneck?"
 

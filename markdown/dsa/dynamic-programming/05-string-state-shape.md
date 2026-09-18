@@ -1,12 +1,12 @@
-# Dynamic Programming — String State Shapes
+# String State Shapes
 
-Continues the DP series ([hub](dynamic-programming.md) · [strings](dynamic-programming-strings.md)). The strings note goes deep on the **two-prefix alignment** family: LCS, LPS, Edit Distance, and Distinct Subsequences. This note answers the question that comes next:
+Continues the DP series ([hub](00-start.md) · [strings](04-strings.md)). The strings note goes deep on the **two-prefix alignment** family: LCS, LPS, Edit Distance, and Distinct Subsequences. This note answers the question that comes next:
 
 > When a string problem is not LCS, what pattern is it?
 
 Identify the **state shape**, then ask what last move created that state.
 
-![String DP state shapes](assets/dynamic-programming-string-state-shape/state-shape-map.svg)
+![String DP state shapes](assets/string-state-shape/state-shape-map.svg)
 
 The same DP recipe still applies:
 
@@ -48,7 +48,7 @@ LeetCode does not have a primary, canonical two-string "Longest Common Substring
 
 Recursion asks for the final answer and dives toward base cases. Bottom-up tabulation starts from base cases and fills in an order where every dependency is already computed.
 
-![Recursion to table depends on state shape](assets/dynamic-programming-string-state-shape/recursion-to-table-shapes.svg)
+![Recursion to table depends on state shape](assets/string-state-shape/recursion-to-table-shapes.svg)
 
 Don't memorize loop nests. Derive them from the recursive calls. In an interview, say this out loud:
 
@@ -137,7 +137,7 @@ func lcs(a, b string) int {
 }
 ```
 
-The full deep version lives in [Dynamic Programming: Strings](dynamic-programming-strings.md). This note uses it as the baseline shape.
+The full deep version lives in [Dynamic Programming: Strings](04-strings.md). This note uses it as the baseline shape.
 
 ---
 
@@ -151,7 +151,7 @@ Subsequence problems can skip characters. Substring problems cannot. That means 
 dp[i][j] = length of the common suffix ending exactly at A[i-1] and B[j-1]
 ```
 
-![Alignment DP versus substring reset DP](assets/dynamic-programming-string-state-shape/alignment-vs-substring.svg)
+![Alignment DP versus substring reset DP](assets/string-state-shape/alignment-vs-substring.svg)
 
 ### Step 1: recursion
 
@@ -234,7 +234,7 @@ Wildcard Matching and Regular Expression Matching still use a two-prefix table, 
 dp[i][j] = whether text[0..i-1] matches pattern[0..j-1]
 ```
 
-![Pattern alignment DP](assets/dynamic-programming-string-state-shape/pattern-alignment.svg)
+![Pattern alignment DP](assets/string-state-shape/pattern-alignment.svg)
 
 ### Wildcard Matching
 
@@ -429,7 +429,7 @@ Word Break, Decode Ways, and extra-character minimization do not compare two str
 dp[i] = answer for prefix s[0..i-1]
 ```
 
-![Prefix segmentation DP](assets/dynamic-programming-string-state-shape/segmentation-splits.svg)
+![Prefix segmentation DP](assets/string-state-shape/segmentation-splits.svg)
 
 ### Step 1: recursion
 
@@ -545,7 +545,7 @@ dp[i][j] = whether s1[0..i-1] and s2[0..j-1]
            can form target[0..i+j-1]
 ```
 
-![Merge-prefix DP for interleaving strings](assets/dynamic-programming-string-state-shape/merge-prefix-grid.svg)
+![Merge-prefix DP for interleaving strings](assets/string-state-shape/merge-prefix-grid.svg)
 
 ### Step 1: recursion
 
@@ -648,7 +648,7 @@ Some string problems are not prefix problems at all. They ask about a substring 
 dp[l][r] = answer for substring s[l..r]
 ```
 
-![Interval string DP fill order](assets/dynamic-programming-string-state-shape/interval-fill.svg)
+![Interval string DP fill order](assets/string-state-shape/interval-fill.svg)
 
 ### Step 1: recursion
 
@@ -843,7 +843,7 @@ DIFFS
 
 ## How this fits the series
 
-Read this after [Dynamic Programming: Strings](dynamic-programming-strings.md). The strings note teaches one state shape deeply. This note teaches how to recognize when the state shape has changed.
+Read this after [Dynamic Programming: Strings](04-strings.md). The strings note teaches one state shape deeply. This note teaches how to recognize when the state shape has changed.
 
 Planned follow-up notes:
 

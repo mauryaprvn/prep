@@ -45,6 +45,8 @@ GROUP_LABELS = {
     "foundations": "Foundations",
 }
 
+ORDER_PREFIX = re.compile(r"^(\d+)-")
+
 FENCE = re.compile(r"^\s{0,3}(```|~~~)")
 HEADING = re.compile(r"^(#{1,4})\s+(.+?)\s*#*\s*$")
 IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)")
@@ -158,7 +160,14 @@ def build() -> int:
         notes.append(note)
         bodies[note["id"]] = raw
 
-    notes.sort(key=lambda n: (n["topic"], n["group"], n["title"].lower()))
+    def sort_key(n):
+        # A numeric file-name prefix ("03-strings.md") sets the reading order
+        # inside a folder; other notes keep sorting by title.
+        hit = ORDER_PREFIX.match(n["path"].rsplit("/", 1)[-1])
+        order = int(hit.group(1)) if hit else float("inf")
+        return (n["topic"], n["group"], order, n["title"].lower())
+
+    notes.sort(key=sort_key)
 
     topics = {}
     for note in notes:

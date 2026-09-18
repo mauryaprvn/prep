@@ -1,8 +1,8 @@
-# Graphs, Part 4: Connectivity and MST
+# Part 4: Connectivity and MST
 
 Audience: Senior and staff interviews
 Language: Go 1.22
-Prerequisite: [Part 1 — Traversal](graph-1-traversal.md) and [Part 3 — Shortest Paths](graph-3-shortest-paths.md) (Prim reuses the Dijkstra frontier).
+Prerequisite: [Part 1 — Traversal](01-traversal.md) and [Part 3 — Shortest Paths](03-shortest-paths.md) (Prim reuses the Dijkstra frontier).
 
 ```text
 definition -> invariant -> variation -> problem family -> code
@@ -537,4 +537,4 @@ func criticalConnections(n int, connections [][]int) [][]int {
 | vertex whose removal disconnects | articulation points via low-link |
 | mutual reachability in a directed graph | Tarjan SCC, then condense to a DAG |
 
-That is the end of the series. Every algorithm here is built from a frontier with an ordering you choose, a relaxation rule that matches the weights, and, when the question is connectivity rather than distance, a disjoint-set structure that answers merges and queries faster than a traversal. See the [index](graph.md) for the full table.
+That is the end of the series. Every algorithm here is built from a frontier with an ordering you choose, a relaxation rule that matches the weights, and, when the question is connectivity rather than distance, a disjoint-set structure that answers merges and queries faster than a traversal. See the [index](00-start.md) for the full table.

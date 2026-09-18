@@ -1,4 +1,4 @@
-# Dynamic Programming — The Take U Forward Way
+# Start Here
 
 Dynamic programming is **recursion that never solves the same subproblem twice**. If you can write the brute-force recursion, you already have most of the answer. The rest follows the same four steps every time:
 
@@ -8,7 +8,7 @@ brute force (recursion)  ->  memoization (top-down)  ->  tabulation (bottom-up) 
 
 You get a DP by working from the recursion: write the plain recursion, notice it recomputes the same states, cache them, turn the cache into a loop, then drop the parts of the loop you no longer read. Every problem in this note follows those four steps, so the only thinking left per problem is *"what is the state, and what are the choices?"*
 
-![The four-step DP recipe](assets/dynamic-programming/dp-recipe.svg)
+![The four-step DP recipe](assets/start/dp-recipe.svg)
 
 > Code here is Go to match the rest of this repo, but the **method** is language-agnostic. The recurrence, the index inversion, and the space trick read the same in C++ or Java.
 
@@ -45,7 +45,7 @@ That is the only part that needs creativity. The steps after it follow a fixed c
 
 Recursion *expands* from `n` down to the base cases; tabulation *fills* from the base cases up to `n`. The loop variable runs the opposite way — that index flip **is** the translation.
 
-![Inverting the index: recursion goes top-down, tabulation goes bottom-up](assets/dynamic-programming/index-inversion.svg)
+![Inverting the index: recursion goes top-down, tabulation goes bottom-up](assets/start/index-inversion.svg)
 
 ```text
 Recursion (top-down)            Tabulation (bottom-up)
@@ -57,7 +57,7 @@ Recursion (top-down)            Tabulation (bottom-up)
 
 Keep this picture in your head for the worked problem below — the "calculation" people mean when they say *"the indices get inverted"* is exactly this flip from `n..2` (recursion) to `2..n` (loop).
 
-> **The same translation appears in every note.** Only the *state* changes shape: one index here, two in [grids](dynamic-programming-grids.md), `(item, capacity)` in [knapsack](dynamic-programming-subsequences.md), two string pointers in [LCS](dynamic-programming-strings.md), several [string state shapes](dynamic-programming-string-state-shape.md), a *subset* in [bitmask DP](dynamic-programming-bitmask.md), a *tree node* in [tree DP](dynamic-programming-tree.md), and a *half-built number* in [digit DP](dynamic-programming-digit.md). The translation never changes: copy the base cases, flip the changing index from descending to ascending, copy the recurrence with `dp[...]` in place of `f(...)`. If you can memoize, you can always reach the table.
+> **The same translation appears in every note.** Only the *state* changes shape: one index here, two in [grids](02-grids.md), `(item, capacity)` in [knapsack](03-subsequences.md), two string pointers in [LCS](04-strings.md), several [string state shapes](05-string-state-shape.md), a *subset* in [bitmask DP](10-bitmask.md), a *tree node* in [tree DP](11-tree.md), and a *half-built number* in [digit DP](12-digit.md). The translation never changes: copy the base cases, flip the changing index from descending to ascending, copy the recurrence with `dp[...]` in place of `f(...)`. If you can memoize, you can always reach the table.
 
 ---
 
@@ -103,7 +103,7 @@ func climbStairs(n int) int {
 
 This is correct but **exponential**. Draw the call tree for `climbStairs(5)` and the waste is obvious:
 
-![Recursion tree for climb(5) with overlapping subproblems](assets/dynamic-programming/recursion-tree.svg)
+![Recursion tree for climb(5) with overlapping subproblems](assets/start/recursion-tree.svg)
 
 `f(3)` is computed twice, `f(2)` three times, `f(1)` five times. Each repeated node drags its whole subtree along with it, so the work doubles roughly every level.
 
@@ -177,7 +177,7 @@ func climbStairs(n int) int {
 
 Watch the array fill left to right — each cell is the sum of the two on its left:
 
-![Filling the tabulation array for climb(5)](assets/dynamic-programming/tabulation-fill.svg)
+![Filling the tabulation array for climb(5)](assets/start/tabulation-fill.svg)
 
 ```text
 Time   O(n)
@@ -207,7 +207,7 @@ func climbStairs(n int) int {
 
 The two variables are a window sliding across the array we no longer store:
 
-![Two-cell window sliding across the array](assets/dynamic-programming/space-optimize.svg)
+![Two-cell window sliding across the array](assets/start/space-optimize.svg)
 
 ```text
 Time   O(n)
@@ -279,22 +279,22 @@ This note is the hub. Each family note below reuses the same four-step pipeline 
 | # | Note | Problems | Status |
 | --- | --- | --- | --- |
 | 0 | **this note** | Climbing Stairs (the method, end to end) | ✅ |
-| 1 | [1-D patterns](dynamic-programming-1d.md) | Frog Jump · Frog Jump with K · House Robber · House Robber II | ✅ |
-| 2 | [Grids / 2-D DP](dynamic-programming-grids.md) | Unique Paths · Unique Paths II · Minimum Path Sum · Triangle · Falling Path — *two* indices invert at once | ✅ |
-| 3 | [DP on subsequences](dynamic-programming-subsequences.md) | Subset Sum · Partition Equal Subset · 0/1 Knapsack · Coin Change · Coin Change 2 | ✅ |
-| 4 | [Strings](dynamic-programming-strings.md) | LCS · Longest Palindromic Subsequence · Edit Distance · Distinct Subsequences | ✅ |
-| 5 | [String state shapes](dynamic-programming-string-state-shape.md) | substring reset · pattern matching · segmentation · merge-prefix · interval strings | ✅ |
-| 6 | [Stocks](dynamic-programming-stocks.md) | Buy/Sell I–IV · Cooldown · Transaction Fee — DP on a state machine | ✅ |
-| 7 | [LIS family](dynamic-programming-lis.md) | Longest Increasing Subsequence (O(n²) + O(n log n)) · count of LIS · largest divisible subset · string chain · bitonic | ✅ |
-| 8 | [Partition DP / MCM](dynamic-programming-partition.md) | Matrix Chain Multiplication · Min Cost to Cut a Stick · Burst Balloons · Palindrome Partitioning II · Max-Sum Partition | ✅ |
-| 9 | [DP on squares](dynamic-programming-squares.md) | Maximal Square · Count Square Submatrices — corner-anchored 2-D recurrence | ✅ |
+| 1 | [1-D patterns](01-1d.md) | Frog Jump · Frog Jump with K · House Robber · House Robber II | ✅ |
+| 2 | [Grids / 2-D DP](02-grids.md) | Unique Paths · Unique Paths II · Minimum Path Sum · Triangle · Falling Path — *two* indices invert at once | ✅ |
+| 3 | [DP on subsequences](03-subsequences.md) | Subset Sum · Partition Equal Subset · 0/1 Knapsack · Coin Change · Coin Change 2 | ✅ |
+| 4 | [Strings](04-strings.md) | LCS · Longest Palindromic Subsequence · Edit Distance · Distinct Subsequences | ✅ |
+| 5 | [String state shapes](05-string-state-shape.md) | substring reset · pattern matching · segmentation · merge-prefix · interval strings | ✅ |
+| 6 | [Stocks](06-stocks.md) | Buy/Sell I–IV · Cooldown · Transaction Fee — DP on a state machine | ✅ |
+| 7 | [LIS family](07-lis.md) | Longest Increasing Subsequence (O(n²) + O(n log n)) · count of LIS · largest divisible subset · string chain · bitonic | ✅ |
+| 8 | [Partition DP / MCM](08-partition.md) | Matrix Chain Multiplication · Min Cost to Cut a Stick · Burst Balloons · Palindrome Partitioning II · Max-Sum Partition | ✅ |
+| 9 | [DP on squares](09-squares.md) | Maximal Square · Count Square Submatrices — corner-anchored 2-D recurrence | ✅ |
 
 The notes below are **advanced state shapes** layered on the same pipeline — reach for them once the nine core families are reflexive.
 
 | # | Note | Problems | Status |
 | --- | --- | --- | --- |
-| 10 | [Bitmask DP](dynamic-programming-bitmask.md) | Assignment · Travelling Salesman · partition into groups — the state is a *subset*, encoded as the bits of an integer | ✅ |
-| 11 | [Tree DP](dynamic-programming-tree.md) | House Robber III · Max Path Sum · Diameter · rerooting (Sum of Distances) — the state lives on tree *nodes* | ✅ |
-| 12 | [Digit DP](dynamic-programming-digit.md) | Count Special Integers · numbers from a digit set · no consecutive ones · digit-one count — the state is a *half-built number* | ✅ |
+| 10 | [Bitmask DP](10-bitmask.md) | Assignment · Travelling Salesman · partition into groups — the state is a *subset*, encoded as the bits of an integer | ✅ |
+| 11 | [Tree DP](11-tree.md) | House Robber III · Max Path Sum · Diameter · rerooting (Sum of Distances) — the state lives on tree *nodes* | ✅ |
+| 12 | [Digit DP](12-digit.md) | Count Special Integers · numbers from a digit set · no consecutive ones · digit-one count — the state is a *half-built number* | ✅ |
 
-Start with [1-D patterns](dynamic-programming-1d.md) next — it builds directly on Climbing Stairs.
+Start with [1-D patterns](01-1d.md) next — it builds directly on Climbing Stairs.

@@ -1,4 +1,4 @@
-# Graphs
+# All in One Page
 
 Audience: Senior and staff interviews
 Language: Go 1.22
@@ -24,7 +24,7 @@ A graph is a pair `(V, E)` where `V` is a set of entities and `E ⊆ V × V` is 
 - "How many equivalence classes does this relation have?" -> connected components / SCC
 - "Which edges are critical to the relation?" -> bridges / articulation points
 
-![Graph as a relation](assets/graph-staff-interview-prep-go/graph-as-relation.svg)
+![Graph as a relation](assets/all-in-one/graph-as-relation.svg)
 
 First, recognize when a problem is really a graph problem. The trigger words are: *dependency*, *prerequisite*, *reach*, *connected*, *cycle*, *path*, *transform one state to another*, *minimum cost / fewest steps*, *islands*, *flood*, *order*.
 
@@ -46,7 +46,7 @@ hidden-graph clues:
 
 The same relation has three storage shapes. They are not interchangeable; they trade memory for query speed for iteration speed.
 
-![Three representations of the same graph](assets/graph-staff-interview-prep-go/representations.svg)
+![Three representations of the same graph](assets/all-in-one/representations.svg)
 
 | Representation | Space | "Is there an edge u-v?" | "Iterate neighbors of u" |
 | --- | --- | --- | --- |
@@ -100,7 +100,7 @@ while to-visit is not empty:
             add v to to-visit
 ```
 
-![The traversal skeleton: seen set + to-visit list](assets/graph-staff-interview-prep-go/traversal-skeleton.svg)
+![The traversal skeleton: seen set + to-visit list](assets/all-in-one/traversal-skeleton.svg)
 
 What changes between algorithms is exactly two things: **which end of the to-visit list we pop from**, and **what counts as "a better path"**.
 
@@ -142,7 +142,7 @@ func traverse(g [][]Edge, src int) {
 
 This invariant survives because BFS processes vertices in non-decreasing distance order. The queue cannot hand you a vertex of distance `k+1` before all `k` vertices are drained.
 
-![BFS level wave from a single source](assets/graph-staff-interview-prep-go/bfs-levels.svg)
+![BFS level wave from a single source](assets/all-in-one/bfs-levels.svg)
 
 ```go
 // Shortest distance from src in an unweighted graph.
@@ -177,7 +177,7 @@ Each of the next four subsections changes one thing in this loop.
 
 **What we tweak:** the *initial* contents of the to-visit list. Instead of one source pushed at distance 0, push *every* source at distance 0 before the loop begins.
 
-![Multi-source BFS: all sources start at distance zero](assets/graph-staff-interview-prep-go/multi-source-bfs.svg)
+![Multi-source BFS: all sources start at distance zero](assets/all-in-one/multi-source-bfs.svg)
 
 **Why this is one BFS and not many.** Look back at the BFS correctness condition: "when we pop `u`, `dist[u]` is final." The only thing the proof actually needs is that *every vertex currently in the to-visit list has the smallest known distance*. With one source that holds trivially. With many sources all seeded at 0, it holds from the start: the to-visit list begins with all the distance-0 vertices, then expands outward as one combined wave. Every cell is reached by *the closest source's* wave because the closest source's wave gets there first.
 
@@ -212,7 +212,7 @@ for r := 0; r < rows; r++ {
 
 **How `next(u)` actually works for Word Ladder.** For each position `i` in the word `u`, replace `u[i]` with every other letter `c ≠ u[i]` and check the dictionary. Each surviving string is a neighbor. The cost is `O(L · 26)` per word — independent of dictionary size.
 
-![next(u) for Word Ladder: try every letter at every position](assets/graph-staff-interview-prep-go/implicit-next.svg)
+![next(u) for Word Ladder: try every letter at every position](assets/all-in-one/implicit-next.svg)
 
 ```text
 u = "hit"
@@ -314,7 +314,7 @@ The underlying problem: a normal BFS marks a vertex "seen" on first push. With 0
 - weight `0` → push `v` to the **front** of the deque
 - weight `1` → push `v` to the **back** of the deque
 
-![0-1 BFS: deque preserves the distance-monotone pop order](assets/graph-staff-interview-prep-go/01-bfs-deque.svg)
+![0-1 BFS: deque preserves the distance-monotone pop order](assets/all-in-one/01-bfs-deque.svg)
 
 **Why it works.** The invariant we maintain is: the deque always contains entries whose distances differ by at most 1, with the smaller distance at the front. A 0-edge from `u` produces a neighbor at the same distance as `u` — it belongs in the same "layer" as `u`, so we put it at the front so it's processed next. A 1-edge produces a neighbor at distance `dist[u] + 1` — it belongs in the next layer, so we put it at the back. At every step, the front of the deque has the minimum currently-known distance. That is exactly what Dijkstra's priority queue does — but the deque does it in `O(1)` per operation instead of `O(log V)`.
 
@@ -422,7 +422,7 @@ func dfs(adj [][]int, u int, visited []bool) {
 
 DFS does not give you shortest path. What it gives you is a **DFS tree** over the graph, and the edges of the original graph partition into four classes by where they land in that tree:
 
-![DFS tree edges: tree / back / forward / cross](assets/graph-staff-interview-prep-go/dfs-tree-edges.svg)
+![DFS tree edges: tree / back / forward / cross](assets/all-in-one/dfs-tree-edges.svg)
 
 | Edge class | Meaning | Used to detect |
 | --- | --- | --- |
@@ -443,7 +443,7 @@ Every named "DFS problem" is *what you do with the tree*. The next three subsect
 
 A back edge is exactly an edge to a `GRAY` vertex.
 
-![3-color DFS for cycle detection](assets/graph-staff-interview-prep-go/cycle-coloring.svg)
+![3-color DFS for cycle detection](assets/all-in-one/cycle-coloring.svg)
 
 ```go
 const (
@@ -516,7 +516,7 @@ func hasCycleUndirected(adj [][]int, n int) bool {
 
 **Invariant:** in a DAG, finishing DFS at `u` means every descendant of `u` has already finished. Push `u` onto a stack on the *way back* — reverse the stack and you have a topological order.
 
-![DFS post-order produces a topological order](assets/graph-staff-interview-prep-go/topo-postorder.svg)
+![DFS post-order produces a topological order](assets/all-in-one/topo-postorder.svg)
 
 ```go
 func topoDFS(adj [][]int, n int) []int {
@@ -554,7 +554,7 @@ func topoDFS(adj [][]int, n int) []int {
 
 **What we tweak:** trade the recursion stack for an *indegree counter*. A vertex is ready to emit when its indegree drops to zero.
 
-![Kahn's wave: peel sources, decrement indegree](assets/graph-staff-interview-prep-go/topo-kahns-wave.svg)
+![Kahn's wave: peel sources, decrement indegree](assets/all-in-one/topo-kahns-wave.svg)
 
 ```go
 func topoKahn(adj [][]int, n int) []int {
@@ -682,7 +682,7 @@ A shortest-path algorithm is a strategy for installing this invariant on every e
 
 Negative weights break this invariant, so Dijkstra doesn't work with them. Use Bellman-Ford.
 
-![Dijkstra: greedy pop, then relax outgoing edges](assets/graph-staff-interview-prep-go/dijkstra-relaxation.svg)
+![Dijkstra: greedy pop, then relax outgoing edges](assets/all-in-one/dijkstra-relaxation.svg)
 
 ```go
 import "container/heap"
@@ -786,7 +786,7 @@ LC 1293 vertex = (row, col, obstaclesRemoved) ; through-wall edge adds 1
 
 After `V-1` rounds, every shortest simple path is captured (a simple path has at most `V-1` edges). If a `V`-th round still relaxes some edge, that edge sits on a negative cycle reachable from the source.
 
-![Bellman-Ford: edge-by-edge relaxation in rounds](assets/graph-staff-interview-prep-go/bellman-ford-rounds.svg)
+![Bellman-Ford: edge-by-edge relaxation in rounds](assets/all-in-one/bellman-ford-rounds.svg)
 
 ```go
 func bellmanFord(edges []EdgeRec, n, src int) ([]int, bool) {
@@ -920,7 +920,7 @@ Memorize this table.
 
 BFS / DFS / Dijkstra are *traversal* invariants. Union-Find is a *partition* invariant: every vertex has a representative, and two vertices are in the same component iff they have the same representative.
 
-![DSU: representative per component, path compression flattens trees](assets/graph-staff-interview-prep-go/dsu.svg)
+![DSU: representative per component, path compression flattens trees](assets/all-in-one/dsu.svg)
 
 ```go
 type DSU struct {
@@ -1008,7 +1008,7 @@ Union(a, b, w_ab): connect with adjusted offset so that a = w_ab * b.
 
 There are two natural ways to grow an MST. They are duals.
 
-![MST: Kruskal grows the forest globally; Prim grows the tree locally](assets/graph-staff-interview-prep-go/mst-kruskal-prim.svg)
+![MST: Kruskal grows the forest globally; Prim grows the tree locally](assets/all-in-one/mst-kruskal-prim.svg)
 
 ### 8.1 Kruskal's: Sorted Edges + DSU
 
@@ -1107,7 +1107,7 @@ low[u]  = min over: disc[u], disc[v] for back edges (u,v), low[c] for tree child
 
 These two stamps are enough to detect bridges, articulation points, and strongly connected components without any extra graph rewriting.
 
-![DFS time-stamps: disc and low](assets/graph-staff-interview-prep-go/low-link-bridge.svg)
+![DFS time-stamps: disc and low](assets/all-in-one/low-link-bridge.svg)
 
 ### 9.1 Bridges (Undirected)
 
@@ -1219,7 +1219,7 @@ Two ways to find them:
   2. Transpose the graph; DFS in stack-pop order. Each DFS tree is one SCC.
 - **Tarjan's** — one pass using `disc` / `low` and a stack of currently-on-stack vertices. SCC root is `u` with `low[u] == disc[u]`.
 
-![Kosaraju's two passes](assets/graph-staff-interview-prep-go/scc-kosaraju.svg)
+![Kosaraju's two passes](assets/all-in-one/scc-kosaraju.svg)
 
 ```go
 // Kosaraju's SCC.
@@ -1304,7 +1304,7 @@ Suppose a coloring exists. Walk any cycle and alternate colors at each step. Aft
 
 **The algorithm — a BFS/DFS with one extra array.** Pick any uncolored vertex, color it `0`, BFS outward and flip colors at every edge. The conflict test is simple: when you reach an already-colored neighbor, its color must be the *opposite* of yours. If it equals yours, you have just walked a closed odd-length cycle and the graph is not bipartite.
 
-![BFS coloring: alternating layers, and a same-color edge means odd cycle](assets/graph-staff-interview-prep-go/bipartite-coloring.svg)
+![BFS coloring: alternating layers, and a same-color edge means odd cycle](assets/all-in-one/bipartite-coloring.svg)
 
 **Why one BFS per component.** A disconnected graph could be bipartite in one component and not in another. Wrap the BFS in an outer loop over uncolored vertices to handle every component.
 
@@ -1362,7 +1362,7 @@ Many "graph" problems do not hand you a `[][]int`. The graph is implied by the p
 
 The most common implicit graph: an `m × n` grid where each cell is a vertex and each pair of orthogonally adjacent cells is an edge (sometimes 8-connected, sometimes weighted).
 
-![Grid as an implicit graph](assets/graph-staff-interview-prep-go/grid-as-graph.svg)
+![Grid as an implicit graph](assets/all-in-one/grid-as-graph.svg)
 
 ```go
 var dirs = [4][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
@@ -1411,7 +1411,7 @@ func bfsGrid(grid [][]byte, sr, sc int) {
 
 The vertex is a *state* of a system (board configuration, lock combination, bitmask of collected keys). Edges are *legal transitions*.
 
-![Word ladder as a state-space graph](assets/graph-staff-interview-prep-go/state-space-ladder.svg)
+![Word ladder as a state-space graph](assets/all-in-one/state-space-ladder.svg)
 
 The trap with state-space search is the state explosion. You want to:
 

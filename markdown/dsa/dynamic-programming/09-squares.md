@@ -1,8 +1,8 @@
-# Dynamic Programming — DP on Squares
+# DP on Squares
 
-The final note in the series ([hub](dynamic-programming.md) · [grids](dynamic-programming-grids.md) · [partition](dynamic-programming-partition.md)). This is a **grid DP** with two indices `(i, j)` and the same pipeline, plus one invariant that reduces the "largest / count of all-ones squares" problems to a single recurrence.
+The final note in the series ([hub](00-start.md) · [grids](02-grids.md) · [partition](08-partition.md)). This is a **grid DP** with two indices `(i, j)` and the same pipeline, plus one invariant that reduces the "largest / count of all-ones squares" problems to a single recurrence.
 
-![One invariant, two readouts](assets/dynamic-programming-squares/squares-map.svg)
+![One invariant, two readouts](assets/squares/squares-map.svg)
 
 The whole family rests on one definition:
 
@@ -20,7 +20,7 @@ A cell that is `0` can be the corner of no square, so `dp[i][j] = 0`. The intere
 
 A square of side `s+1` anchored at `(i, j)` is exactly three overlapping squares of side `s` — one ending at the cell **above**, one ending at the cell to the **left**, one ending at the **diagonal** cell — plus this corner cell itself. All three must be large enough simultaneously, so the **smallest of them is the bottleneck**:
 
-![Why the side is 1 + min of three neighbours](assets/dynamic-programming-squares/min-of-three.svg)
+![Why the side is 1 + min of three neighbours](assets/squares/min-of-three.svg)
 
 ```text
 dp[i][j] = 0                                      if matrix[i][j] == 0
@@ -30,7 +30,7 @@ dp[i][j] = 1 + min(dp[i-1][j],                    up
 base: first row and first column = the cell value itself (no room to grow)
 ```
 
-Why `min` and not `max`? Because the new square has to fit inside *all three* directions at once. If the left neighbour can only support a `1×1` square, then growing past `2×2` would poke through the left edge no matter how tall the up/diagonal squares are. The most constrained direction wins. Every square recurrence uses this `min`, and that is what separates it from the additive [grid DPs](dynamic-programming-grids.md).
+Why `min` and not `max`? Because the new square has to fit inside *all three* directions at once. If the left neighbour can only support a `1×1` square, then growing past `2×2` would poke through the left edge no matter how tall the up/diagonal squares are. The most constrained direction wins. Every square recurrence uses this `min`, and that is what separates it from the additive [grid DPs](02-grids.md).
 
 > Contrast with grids: there a cell **combines** two neighbours (sum, or min-plus-cost). Here it is gated by **three** neighbours through a `min`, because we are bounding a 2-D extent, not accumulating a 1-D path.
 
@@ -114,9 +114,9 @@ func maximalSquareMemo(matrix [][]byte) int {
 
 `dp[i][j]` reads `dp[i-1][j]`, `dp[i][j-1]`, `dp[i-1][j-1]` — all **above or to the left**, so a plain row-major scan has every dependency ready. The index inversion is the usual one: recursion expands corners *down* to the edges, tabulation fills *up* from the top row and left column. The first row and column are their own base case (a square there can only be `1×1`).
 
-![Square-DP index inversion: both i and j flip, base is the top row and left column](assets/dynamic-programming-squares/squares-index-inversion.svg)
+![Square-DP index inversion: both i and j flip, base is the top row and left column](assets/squares/squares-index-inversion.svg)
 
-![Same dp table, two readouts](assets/dynamic-programming-squares/count-vs-max.svg)
+![Same dp table, two readouts](assets/squares/count-vs-max.svg)
 
 ```go
 func maximalSquare(matrix [][]byte) int {
@@ -175,7 +175,7 @@ func maximalSquare1Row(matrix [][]byte) int {
 }
 ```
 
-`O(m·n)` time, `O(n)` space. Saving `prevDiag` is the only new idea over the [grid space trick](dynamic-programming-grids.md): the diagonal dependency means you have to save the up-value before it is overwritten.
+`O(m·n)` time, `O(n)` space. Saving `prevDiag` is the only new idea over the [grid space trick](02-grids.md): the diagonal dependency means you have to save the up-value before it is overwritten.
 
 ---
 
@@ -190,7 +190,7 @@ This is the **contribution-counting** twin of Maximal Square: same `dp` table, d
 
 Why? A square of side `k` ending here contains, nested in its bottom-right corner, a square of every smaller side also ending here. They are distinct (different sizes), and no square larger than `k` ends here by definition. So the count of squares with corner `(i, j)` *is* `dp[i][j]`. Total answer = **sum of the whole table**, not the max.
 
-![One table, two readouts — sum versus max](assets/dynamic-programming-squares/count-vs-max.svg)
+![One table, two readouts — sum versus max](assets/squares/count-vs-max.svg)
 
 ```go
 func countSquares(matrix [][]int) int {
@@ -262,11 +262,11 @@ LESSON     anchor 2-D shapes at a corner -> a local 3-neighbour recurrence;
 
 That closes the **core** dynamic-programming series. The arc, in one line each:
 
-- **[Hub](dynamic-programming.md)** — the `recursion → memo → tabulation → space` pipeline and the index-inversion translation.
-- **[1-D](dynamic-programming-1d.md) · [Grids](dynamic-programming-grids.md)** — grow the state from one index to two.
-- **[Subsequences](dynamic-programming-subsequences.md) · [Strings](dynamic-programming-strings.md) · [String state shapes](dynamic-programming-string-state-shape.md)** — pick/skip and two-pointer states.
-- **[Stocks](dynamic-programming-stocks.md) · [LIS](dynamic-programming-lis.md)** — state machines and order constraints.
-- **[Partition / MCM](dynamic-programming-partition.md)** — split a range at `k`.
+- **[Hub](00-start.md)** — the `recursion → memo → tabulation → space` pipeline and the index-inversion translation.
+- **[1-D](01-1d.md) · [Grids](02-grids.md)** — grow the state from one index to two.
+- **[Subsequences](03-subsequences.md) · [Strings](04-strings.md) · [String state shapes](05-string-state-shape.md)** — pick/skip and two-pointer states.
+- **[Stocks](06-stocks.md) · [LIS](07-lis.md)** — state machines and order constraints.
+- **[Partition / MCM](08-partition.md)** — split a range at `k`.
 - **DP on squares** (this note) — anchor a 2-D shape at its corner.
 
 Every note used the same four steps; only *the state* changed shape. Once you can answer "what is the state, and what are the choices?" quickly, the rest follows.
@@ -275,6 +275,6 @@ Every note used the same four steps; only *the state* changed shape. Once you ca
 
 Three more notes push the *shape of the state* past a plain index, while keeping the identical pipeline:
 
-- **[Bitmask DP](dynamic-programming-bitmask.md)** — the state is a **subset**, encoded as the bits of an integer (Assignment, Travelling Salesman).
-- **[Tree DP](dynamic-programming-tree.md)** — the state lives on the **nodes of a tree**; a post-order DFS *is* the tabulation (House Robber III, rerooting).
-- **[Digit DP](dynamic-programming-digit.md)** — the state is a **half-built number**, filled digit by digit (counting numbers in a range with a digit property).
+- **[Bitmask DP](10-bitmask.md)** — the state is a **subset**, encoded as the bits of an integer (Assignment, Travelling Salesman).
+- **[Tree DP](11-tree.md)** — the state lives on the **nodes of a tree**; a post-order DFS *is* the tabulation (House Robber III, rerooting).
+- **[Digit DP](12-digit.md)** — the state is a **half-built number**, filled digit by digit (counting numbers in a range with a digit property).
