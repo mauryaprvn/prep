@@ -613,6 +613,61 @@ This is the array prefix-sum trick applied to a root-to-node path. Pseudo-Palind
 
 ---
 
+## Combine Both Directions: Two-Pass Rerooting
+
+Postorder tells a node what is inside each child subtree. Preorder tells a child what was already known above it. Some problems need both pieces for every node: the answer at `node` may use its own subtree, its ancestors, and the subtree on the other side of its parent. If we start a fresh DFS from every node, we rediscover the same paths and drift toward `O(n^2)`. Rerooting avoids that repetition with two passes. The first pass computes an `inside` summary for every subtree. The second pass walks from the root down and gives each child an `outside` summary made from everything the child could not see in the first pass: the parent itself, the parent's outside world, and the sibling subtree. Each edge carries information once in each direction, so every node gets a whole-tree answer in `O(n)`.
+
+For example, suppose we want the farthest distance from every node. The postorder pass stores `down[node]`, the farthest distance from `node` to a node in its own subtree. In the second pass, `outside` is the farthest distance to a node outside that subtree. The answer is the larger of the two. When we descend to the left child, its best upward route must cross the parent, then it may stop at the parent, continue through the parent's `outside`, or enter the right sibling subtree. The right child uses the mirror calculation.
+
+```go
+func farthestDistanceFromEveryNode(root *TreeNode) map[*TreeNode]int {
+	down := map[*TreeNode]int{}
+
+	var collect func(*TreeNode) int
+	collect = func(node *TreeNode) int {
+		if node == nil {
+			return -1 // leaf height becomes 0; distances count edges
+		}
+		down[node] = 1 + max(collect(node.Left), collect(node.Right))
+		return down[node]
+	}
+	collect(root)
+
+	subtreeHeight := func(node *TreeNode) int {
+		if node == nil {
+			return -1
+		}
+		return down[node]
+	}
+
+	ans := map[*TreeNode]int{}
+	var distribute func(node *TreeNode, outside int)
+	distribute = func(node *TreeNode, outside int) {
+		if node == nil {
+			return
+		}
+		ans[node] = max(down[node], outside)
+
+		if node.Left != nil {
+			// From node.Left: cross to node, then stop, go farther up,
+			// or enter node.Right.
+			bestFromParent := max(0, max(outside, 1+subtreeHeight(node.Right)))
+			distribute(node.Left, 1+bestFromParent)
+		}
+		if node.Right != nil {
+			bestFromParent := max(0, max(outside, 1+subtreeHeight(node.Left)))
+			distribute(node.Right, 1+bestFromParent)
+		}
+	}
+	distribute(root, -1) // the root has nothing outside its subtree
+	return ans
+}
+```
+
+Do not memorize that formula. Remember the handoff: **collect what is below, then distribute what was excluded**. The child's second-pass state must exclude the child's own subtree; feeding that information back to the child would count the same region twice. This pattern appears in per-node distance sums, tree eccentricity, rerooted subtree scores, and queries asking what remains after one subtree is removed.
+
+---
+
 ## Break The Downward-Only Rule: Tree As A Graph
 
 Every variation so far moved information along existing edges, parent→child or child→parent. The next family needs to move **up** the tree from an arbitrary node — the original pointers don't allow that, so we either add parent links or let recursion bubble *evidence*.
@@ -740,6 +795,141 @@ Diff from a plain BFS-down: each node now has *three* neighbours, and you need `
 ```
 
 **Problem set created:** All Nodes Distance K; [Amount of Time for Binary Tree to Be Infected](https://leetcode.com/problems/amount-of-time-for-binary-tree-to-be-infected/) (count BFS layers until everything reachable is burned); Step-By-Step Directions (path diff, no BFS needed); Distance Between Two Nodes (`depth(a) + depth(b) - 2*depth(lca)`).
+
+---
+
+## When Queries Repeat: Preprocess The Tree
+
+The LCA and parent-map solutions above are right for one question about one tree. If the tree stays fixed and the interviewer asks thousands of subtree, ancestor, or LCA queries, walking through many of the same nodes for every query is the waste to remove. Spend one preprocessing phase assigning stable metadata, then answer from that metadata. Two forms cover most interview problems: flatten each subtree into a contiguous range, or cache increasingly large jumps toward the root.
+
+### Flatten a subtree into an interval
+
+A preorder DFS enters a node before any of its descendants and does not leave its subtree until all of them have been visited. That makes every subtree one uninterrupted slice of the traversal order. Record the position on entry as `tin[node]` and the first position after the subtree as `tout[node]`; then the subtree is exactly `order[tin[node]:tout[node]]`.
+
+```go
+func subtreeIntervals(root *TreeNode) (
+	order []*TreeNode,
+	tin map[*TreeNode]int,
+	tout map[*TreeNode]int,
+) {
+	tin = map[*TreeNode]int{}
+	tout = map[*TreeNode]int{}
+
+	var dfs func(*TreeNode)
+	dfs = func(node *TreeNode) {
+		if node == nil {
+			return
+		}
+		tin[node] = len(order)
+		order = append(order, node)
+		dfs(node.Left)
+		dfs(node.Right)
+		tout[node] = len(order) // exclusive boundary
+	}
+	dfs(root)
+	return
+}
+```
+
+Once values are laid out in `order`, a prefix-sum array answers a static subtree-sum query in `O(1)`: `prefix[tout[node]] - prefix[tin[node]]`. If values change, put the same flattened array behind a Fenwick tree or segment tree and both updates and range queries become `O(log n)`. Think of the Euler-tour technique as turning a nested tree region into an ordinary array interval.
+
+### Cache upward jumps in powers of two
+
+A parent map lets us move up one edge. Binary lifting stores shortcuts for `1, 2, 4, 8, ...` edges, so a long climb can be assembled from the set bits of its length. If `up[node][j]` is the ancestor `2^j` edges above `node`, then two half-jumps build the next jump:
+
+```text
+up[node][j] = up[ up[node][j-1] ][j-1]
+```
+
+The table costs `O(n log n)` to build. After that, a kth-ancestor query and an LCA query both take `O(log n)`.
+
+```go
+type ancestorIndex struct {
+	depth  map[*TreeNode]int
+	up     map[*TreeNode][]*TreeNode
+	levels int
+}
+
+func buildAncestorIndex(root *TreeNode) ancestorIndex {
+	idx := ancestorIndex{
+		depth: map[*TreeNode]int{},
+		up:    map[*TreeNode][]*TreeNode{},
+		levels: 1,
+	}
+	if root == nil {
+		return idx
+	}
+
+	parent := map[*TreeNode]*TreeNode{root: nil}
+	idx.depth[root] = 0
+	order := []*TreeNode{root}
+	for head := 0; head < len(order); head++ {
+		node := order[head]
+		for _, child := range []*TreeNode{node.Left, node.Right} {
+			if child != nil {
+				parent[child] = node
+				idx.depth[child] = idx.depth[node] + 1
+				order = append(order, child)
+			}
+		}
+	}
+
+	for (1 << idx.levels) <= len(order) {
+		idx.levels++
+	}
+	for _, node := range order {
+		idx.up[node] = make([]*TreeNode, idx.levels)
+		idx.up[node][0] = parent[node]
+	}
+	for j := 1; j < idx.levels; j++ {
+		for _, node := range order {
+			half := idx.up[node][j-1]
+			if half != nil {
+				idx.up[node][j] = idx.up[half][j-1]
+			}
+		}
+	}
+	return idx
+}
+
+func (idx ancestorIndex) lift(node *TreeNode, steps int) *TreeNode {
+	depth, present := idx.depth[node]
+	if !present || steps < 0 || steps > depth {
+		return nil
+	}
+	for j := 0; j < idx.levels && node != nil; j++ {
+		if steps&(1<<j) != 0 {
+			node = idx.up[node][j]
+		}
+	}
+	return node
+}
+
+func (idx ancestorIndex) lca(a, b *TreeNode) *TreeNode {
+	depthA, hasA := idx.depth[a]
+	depthB, hasB := idx.depth[b]
+	if !hasA || !hasB {
+		return nil
+	}
+	if depthA < depthB {
+		a, b = b, a
+		depthA, depthB = depthB, depthA
+	}
+	a = idx.lift(a, depthA-depthB)
+	if a == b {
+		return a
+	}
+	for j := idx.levels - 1; j >= 0; j-- {
+		if idx.up[a][j] != idx.up[b][j] {
+			a = idx.up[a][j]
+			b = idx.up[b][j]
+		}
+	}
+	return idx.up[a][0]
+}
+```
+
+These techniques optimize different shapes of questions. Entry and exit positions turn **subtrees** into ranges; binary lifting turns repeated movement along **ancestor paths** into jumps. They assume the tree is not changing. If edges are inserted or removed between queries, the cached positions and ancestors must be rebuilt or replaced with a dynamic-tree data structure.
 
 ---
 
@@ -910,6 +1100,64 @@ Diff from Variation 1 (pass-down): the carried `down` is `(row, col)` and the an
 ```
 
 Interview detail: *Vertical Order Traversal* (LC 987) breaks ties by value; the older *Vertical Order* (LC 314) breaks ties by BFS visitation order. Same coordinates, different tie policy. **Top View** = first node seen per `col` in BFS; **Bottom View** = last; **Right Side View** = last per `row`.
+
+---
+
+## Make The Call Stack Explicit
+
+Recursive DFS keeps more than a list of nodes. Each call also remembers where execution should resume after the left child or the right child returns. That hidden “resume point” is why replacing recursion with a stack of nodes sometimes fails: a node alone does not say whether we are entering it, returning from its left subtree, or leaving after its right subtree. Store that phase in the stack frame and the iterative traversal becomes a direct simulation of the recursive one.
+
+```go
+func allTraversals(root *TreeNode) (preorder, inorder, postorder []int) {
+	if root == nil {
+		return
+	}
+	type frame struct {
+		node  *TreeNode
+		phase uint8
+	}
+
+	stack := []frame{{node: root}}
+	for len(stack) > 0 {
+		top := &stack[len(stack)-1]
+		node := top.node
+
+		switch top.phase {
+		case 0: // just entered node
+			preorder = append(preorder, node.Val)
+			top.phase = 1
+			if node.Left != nil {
+				stack = append(stack, frame{node: node.Left})
+			}
+
+		case 1: // left subtree is finished
+			inorder = append(inorder, node.Val)
+			top.phase = 2
+			if node.Right != nil {
+				stack = append(stack, frame{node: node.Right})
+			}
+
+		default: // both subtrees are finished
+			postorder = append(postorder, node.Val)
+			stack = stack[:len(stack)-1]
+		}
+	}
+	return
+}
+```
+
+The three phases are the three useful moments in a recursive call: before the children, between them, and after both. A two-state `visited` flag is enough when you only need entry and exit; a phase is clearer when inorder timing matters. The frame can also carry the same state a recursive call would carry, such as a running sum, depth, or coordinates.
+
+Postorder calculations work the same way. Compute the node's return value in the final phase, after both child results exist:
+
+```go
+height := map[*TreeNode]int{}
+// Inside the final phase:
+height[node] = 1 + max(height[node.Left], height[node.Right])
+stack = stack[:len(stack)-1]
+```
+
+Go returns `0` for a missing key in this map, so nil children naturally have height `0`. For richer return values, store a struct instead. The algorithm has not changed; only the storage for suspended calls has moved from the runtime stack into your own slice. Use this form when the tree can be deeply skewed, recursion is disallowed, or you need exact control over when a call resumes. A BFS queue is different: it stores the next frontier, while this stack stores unfinished DFS calls.
 
 ---
 
@@ -1155,13 +1403,16 @@ Each row changes one thing from the row above. To practice, say the change out l
 | 7 | add a scalar `down` | ancestor context | [Count Good Nodes](https://leetcode.com/problems/count-good-nodes-in-binary-tree/), [Max Ancestor Diff](https://leetcode.com/problems/maximum-difference-between-node-and-ancestor/), [Path Sum](https://leetcode.com/problems/path-sum/), [Sum Root to Leaf](https://leetcode.com/problems/sum-root-to-leaf-numbers/) |
 | 8 | `down` becomes a backtracked slice | materialized path | [Binary Tree Paths](https://leetcode.com/problems/binary-tree-paths/), [Path Sum II](https://leetcode.com/problems/path-sum-ii/) |
 | 9 | `down` becomes prefix + backtracked map | any-ancestor segment | [Path Sum III](https://leetcode.com/problems/path-sum-iii/), [Pseudo-Palindromic Paths](https://leetcode.com/problems/pseudo-palindromic-paths-in-a-binary-tree/) |
-| 10 | bubble target evidence | split detection | [LCA](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/) (and missing-node / parent-pointer variants) |
-| 11 | add parent links, BFS undirected | distance is layers | [All Nodes Distance K](https://leetcode.com/problems/all-nodes-distance-k-in-binary-tree/), [Infect Tree](https://leetcode.com/problems/amount-of-time-for-binary-tree-to-be-infected/) |
-| 12 | unit of work = level | level wave | [Level Order](https://leetcode.com/problems/binary-tree-level-order-traversal/), Views, [Zigzag](https://leetcode.com/problems/binary-tree-zigzag-level-order-traversal/), Min Depth (BFS) |
-| 13 | carry a heap index | gaps count | [Maximum Width](https://leetcode.com/problems/maximum-width-of-binary-tree/) |
-| 14 | carry (row, col) | grid views | [Vertical Order](https://leetcode.com/problems/vertical-order-traversal-of-a-binary-tree/), Top/Bottom View |
-| 15 | input is array/string, output is tree | root token + boundary | [Build from traversals](https://leetcode.com/problems/construct-binary-tree-from-preorder-and-inorder-traversal/), [Serialize/Deserialize](https://leetcode.com/problems/serialize-and-deserialize-binary-tree/) |
-| 16 | rewire pointers | order protects pointers | Invert, [Flatten](https://leetcode.com/problems/flatten-binary-tree-to-linked-list/), Prune, [Delete-and-Return-Forest](https://leetcode.com/problems/delete-nodes-and-return-forest/) |
+| 10 | combine an inside pass with an outside pass | per-node whole-tree answer | Rerooting, per-node distance sums, subtree-removal queries |
+| 11 | bubble target evidence | split detection | [LCA](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/) (and missing-node / parent-pointer variants) |
+| 12 | add parent links, BFS undirected | distance is layers | [All Nodes Distance K](https://leetcode.com/problems/all-nodes-distance-k-in-binary-tree/), [Infect Tree](https://leetcode.com/problems/amount-of-time-for-binary-tree-to-be-infected/) |
+| 13 | preprocess entry intervals or ancestor jumps | repeated queries become range lookups or jumps | Subtree queries, kth ancestor, repeated LCA |
+| 14 | unit of work = level | level wave | [Level Order](https://leetcode.com/problems/binary-tree-level-order-traversal/), Views, [Zigzag](https://leetcode.com/problems/binary-tree-zigzag-level-order-traversal/), Min Depth (BFS) |
+| 15 | carry a heap index | gaps count | [Maximum Width](https://leetcode.com/problems/maximum-width-of-binary-tree/) |
+| 16 | carry (row, col) | grid views | [Vertical Order](https://leetcode.com/problems/vertical-order-traversal-of-a-binary-tree/), Top/Bottom View |
+| 17 | store each call's resume phase | iterative DFS with recursive timing | Preorder, inorder, postorder, iterative tree DP |
+| 18 | input is array/string, output is tree | root token + boundary | [Build from traversals](https://leetcode.com/problems/construct-binary-tree-from-preorder-and-inorder-traversal/), [Serialize/Deserialize](https://leetcode.com/problems/serialize-and-deserialize-binary-tree/) |
+| 19 | rewire pointers | order protects pointers | Invert, [Flatten](https://leetcode.com/problems/flatten-binary-tree-to-linked-list/), Prune, [Delete-and-Return-Forest](https://leetcode.com/problems/delete-nodes-and-return-forest/) |
 
 ---
 
@@ -1177,11 +1428,15 @@ Each row changes one thing from the row above. To practice, say the change out l
 | "no ancestor is greater", "from the root", "root to leaf" | pass a scalar `down`, score at the right moment |
 | return the actual path | pass a slice `down`, backtrack |
 | path may start at *any* ancestor | prefix sum + backtracked map |
+| every node needs an answer using the whole tree | postorder `inside`, then preorder `outside` (rerooting) |
 | two nodes, LCA, directions | bubble evidence (or build a parent map) |
 | distance K, infection, "shortest path to" | parent map + BFS on the undirected tree |
+| many queries about subtrees | flatten each subtree to `[tin, tout)` |
+| many kth-ancestor or LCA queries | preprocess binary-lifting jumps |
 | level-by-level, views, zigzag, min depth | BFS, `size := len(q)` |
 | width / completeness | BFS carrying a heap index, normalized per level |
 | vertical / top / bottom / diagonal | DFS or BFS carrying `(row, col)` |
+| recursion may overflow or is disallowed | store the node and resume phase in an explicit stack frame |
 | input is a traversal/string | pick the root token and the boundary source |
 | output is a modified tree | pick the order that reads pointers before overwriting them |
 
@@ -1189,7 +1444,9 @@ Each row changes one thing from the row above. To practice, say the change out l
 
 ## Complexity Notes
 
-For all of the above, time is `O(n)` — every node is visited a constant number of times — unless an explicit sort is involved (Vertical Order: `O(n log n)`). Space is `O(h)` for the recursion stack (`O(log n)` balanced, `O(n)` skewed), plus `O(n)` when you build a parent map, a prefix map, an id table, or a BFS queue. The amortized argument is the same as the monotonic note's: each node is pushed once and popped once from any structure it enters.
+Most traversals above take `O(n)` time because each node is handled a constant number of times. The two rerooting passes are still `O(n)`. An explicit DFS stack keeps the same `O(n)` time and `O(h)` active-call space as recursion; it only moves that space under your control. Vertical Order sorts its collected nodes and takes `O(n log n)`. Subtree intervals take `O(n)` to build, after which a prefix array answers static subtree sums in `O(1)`. Binary lifting takes `O(n log n)` time and space to build, then `O(log n)` per kth-ancestor or LCA query.
+
+Without preprocessing, recursive DFS uses `O(h)` stack space (`O(log n)` for a balanced tree, `O(n)` for a skewed tree). Parent maps, prefix maps, canonical-id tables, BFS queues, rerooting tables, and flattened orders may each use `O(n)` additional space.
 
 ---
 
@@ -1201,8 +1458,12 @@ For all of the above, time is `O(n)` — every node is visited a constant number
 - Deleting the `root == p || root == q` base case in LCA, or using classic LCA when a target may be absent.
 - Forgetting to backtrack the prefix map in Path Sum III, so sibling subtrees see each other's prefixes.
 - Forgetting to backtrack a shared path slice, or appending it into the answer without copying.
+- Passing a child's own `inside` summary back as its rerooted `outside` summary, which double-counts that subtree.
+- Treating `tout` as inclusive after defining subtree ranges as `[tin, tout)`.
+- Reusing Euler intervals or binary-lifting tables after the tree's edges have changed.
 - Letting heap indices overflow in Maximum Width by not normalizing per level.
 - Using BFS visitation order for Vertical Order Traversal (LC 987) when ties must be broken by value.
+- Replacing recursion with a stack of bare nodes when the algorithm also needs to remember whether a child has returned.
 - Overwriting `node.Left`/`node.Right` during a mutation before both children have been processed.
 - Picking the nil base case before deciding what `up` means.
 
@@ -1222,7 +1483,7 @@ Use `math.MinInt`, `math.MaxInt`, `sort.Slice`, `strconv`, and `strings` as need
 
 ## The Recollection Script
 
-Before writing anything, answer these five questions. The code follows from the answers:
+Before writing anything, answer these questions. The code follows from the answers:
 
 ```text
 1. What does dfs RETURN, and what does dfs(nil) mean?
@@ -1230,4 +1491,6 @@ Before writing anything, answer these five questions. The code follows from the 
 3. Where is the answer recorded — before children, at leaves, after children, or per level?
 4. Can the answer use BOTH children, or must the returned value extend through ONE child?
 5. Do I need order, coordinates, a heap index, parent links, or mutation-safe ordering?
+6. Does every node need information from BOTH inside and outside its subtree?
+7. Is this one query or many, and can recursion depth be trusted?
 ```
