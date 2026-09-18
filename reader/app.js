@@ -345,7 +345,7 @@
     if (firstH1 && !firstH1.previousElementSibling) firstH1.remove();
 
     var seen = {};
-    host.querySelectorAll('h2, h3, h4').forEach(function (h) {
+    host.querySelectorAll('h1, h2, h3, h4').forEach(function (h) {
       var base = slugify(h.textContent);
       seen[base] = (seen[base] || 0) + 1;
       h.id = seen[base] > 1 ? base + '-' + seen[base] : base;
@@ -478,7 +478,7 @@
     if (!numbered) h2s.forEach(function (h, i) { h.dataset.n = (i < 9 ? '0' : '') + (i + 1); });
 
     // Section links go in after the rewrite above, which would mangle their hrefs.
-    host.querySelectorAll('h2[id], h3[id]').forEach(function (h) {
+    host.querySelectorAll('h1[id], h2[id], h3[id]').forEach(function (h) {
       var mark = document.createElement('a');
       mark.className = 'h-anchor';
       mark.href = '#/' + note.id + '::' + h.id;
@@ -677,7 +677,8 @@
   /* ───────────────────────── outline + scroll spy ───────────────────────── */
 
   function buildOutline(note) {
-    var heads = Array.prototype.slice.call(el.doc.querySelectorAll('h2, h3'));
+    // h1[id]: the note's own part headings. The title h1 in .doc-head has no id.
+    var heads = Array.prototype.slice.call(el.doc.querySelectorAll('h1[id], h2, h3'));
     state.headings = heads;
 
     var html = '<p class="rail-label">Contents</p>';
@@ -720,6 +721,7 @@
     var out = {}, current = null, words = 0;
     function close() { if (current) out[current] = Math.round(words / 230); }
     Array.prototype.forEach.call(el.doc.children, function (node) {
+      if (node.tagName === 'H1') { close(); current = null; return; }
       if (node.tagName === 'H2') { close(); current = node.id; words = 0; return; }
       if (current) words += (node.textContent.match(/\S+/g) || []).length;
     });
