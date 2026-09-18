@@ -1,639 +1,622 @@
 # Part 2: Ordering and Cycles
 
-Audience: Senior and staff interviews
-Language: Go 1.22
-Prerequisite: [Part 1 — Traversal](01-traversal.md). This part keeps DFS exactly as written there and only changes *when* you read the node's state.
+[Part 1, section 5](01-traversal.md) ended on what DFS knows that BFS does not: the current path, and the moment a node is finished. A cycle is a question about the current path, and an order where every task follows its prerequisites is a question about finishing, so most of this part is DFS. Sections 4 and 7 show where a queue works too.
+
+## 1. A cycle in an undirected graph
+
+**Problem ([LC 261 Graph Valid Tree](https://leetcode.com/problems/graph-valid-tree/)):** given `n` nodes and a list of undirected edges, is the graph a tree? A tree is connected and has no cycle.
 
 ```text
-definition -> invariant -> variation -> problem family -> code
+Input:  n = 5, edges = [[0,1],[0,2],[0,3],[1,4]]
+Output: true
+
+Input:  n = 5, edges = [[0,1],[1,2],[2,3],[1,3],[1,4]]
+Output: false        (1 → 2 → 3 → 1 is a cycle)
 ```
 
-## The idea: DFS has two clocks
+Walk the graph with DFS. If you ever reach a node that is already seen, some other path already led there, so there are two routes to it and the edges form a loop. There is one exception. An undirected edge `u – v` is stored at both ends, so standing at `v` you always see `u` in `g[v]`. That is the edge you just came down, not a cycle. So the rule is: a seen neighbor that is not your parent means a cycle.
 
-Part 1 ended on this: a DFS visits each node at two distinct moments.
-
-```text
-pre-order  (push):  "I am entering u for the first time"
-post-order (pop):   "u and its whole subtree are finished"
-```
-
-Each algorithm in this part records something at one of those two moments. Cycle detection checks what is *currently on the stack*. Topological sort records the *order nodes finish*. Bipartite checking assigns a *color on entry*. The traversal doesn't change; only what you record does.
-
-To tell these moments apart, replace `seen []bool` (two states) with three states.
-
-```text
-WHITE (0): unseen
-GRAY  (1): on the current DFS path  (entered, not yet finished)
-BLACK (2): finished                 (left, subtree fully explored)
-```
-
-![Three-color DFS: white unseen, gray on the active path, black finished](assets/graph/directed-cycle-colors.svg)
-
-A node is GRAY for exactly the span between its pre-order and post-order moments. That window is the active recursion path, and it is what makes directed cycle detection a one-line check.
-
-## Variation: undirected cycle detection (DFS with a parent)
-
-**What we tweak:** while expanding `u`, an edge back to an already-seen neighbor means a cycle — *unless* that neighbor is the parent you just came from.
-
-In an undirected graph every edge `u–v` is stored both ways, so when you stand at `v` you will always see `u` again. Seeing the parent again is not a cycle; it is the same edge from the other end. Seeing any *other* visited neighbor is a real cycle.
-
-```go
-func hasCycleUndirected(g [][]int) bool {
-    n := len(g)
-    seen := make([]bool, n)
-
-    var dfs func(u, parent int) bool
-    dfs = func(u, parent int) bool {
-        seen[u] = true
-        for _, v := range g[u] {
-            if !seen[v] {
-                if dfs(v, u) {
-                    return true
-                }
-            } else if v != parent {
-                return true // seen, and not the edge we arrived on => cycle
-            }
-        }
-        return false
-    }
-
-    for s := 0; s < n; s++ { // cover every component (Part 1 pattern)
-        if !seen[s] && dfs(s, -1) {
-            return true
-        }
-    }
-    return false
-}
-```
-
-The diff from a plain component-covering DFS is two things: thread the parent through, and add the `else if v != parent` branch.
+**What we tweak:** Part 1's recursive `dfs` skipped seen neighbors. Now it passes the parent down and returns `true` when a seen neighbor is not the parent.
 
 ```diff
-- dfs = func(u int) {
-+ dfs = func(u, parent int) bool {
+- func dfs(g [][]int, u int, seen []bool) {
++ hasCycle = func(u, parent int) bool {
       seen[u] = true
       for _, v := range g[u] {
           if !seen[v] {
--             dfs(v)
-+             if dfs(v, u) { return true }
+-             dfs(g, v, seen)
++             if hasCycle(v, u) { return true }
 +         } else if v != parent {
 +             return true
           }
       }
 +     return false
+```
+
+```go
+func validTree(n int, edges [][]int) bool {
+	g := make([][]int, n)
+	for _, e := range edges {
+		g[e[0]] = append(g[e[0]], e[1])
+		g[e[1]] = append(g[e[1]], e[0])
+	}
+	seen := make([]bool, n)
+	var hasCycle func(u, parent int) bool
+	hasCycle = func(u, parent int) bool {
+		seen[u] = true
+		for _, v := range g[u] {
+			if !seen[v] {
+				if hasCycle(v, u) {
+					return true
+				}
+			} else if v != parent {
+				return true // seen by another route: a cycle
+			}
+		}
+		return false
+	}
+	if hasCycle(0, -1) {
+		return false
+	}
+	for _, s := range seen {
+		if !s {
+			return false // not connected
+		}
+	}
+	return true
+}
+```
+
+A shortcut: a tree on `n` nodes has exactly `n - 1` edges. If `len(edges) != n-1`, return `false` before any walk. With exactly `n - 1` edges, connected and acyclic imply each other, so either check is enough.
+
+> [!WARNING]
+> The `v != parent` test compares nodes. If the input can contain the same edge twice, `u – v` and `u – v` again, the second copy is a real cycle of length 2, and this test misses it. Skip the parent edge by its index instead of by the parent node, or use union-find ([Part 4](04-connectivity-mst.md)).
+
+## 2. A cycle in a directed graph
+
+**Problem ([LC 207 Course Schedule](https://leetcode.com/problems/course-schedule/)):** `prerequisites[i] = [a, b]` means course `b` must come before course `a`. Can you finish all `numCourses` courses?
+
+```text
+Input:  numCourses = 2, prerequisites = [[1,0],[0,1]]
+Output: false        (0 needs 1 and 1 needs 0)
+```
+
+Draw an edge `b → a` for each pair. You can finish every course exactly when this directed graph has no cycle.
+
+The section 1 rule, "seen and not my parent means a cycle", breaks on directed graphs. Take `0 → 1`, `1 → 2`, `0 → 2`. DFS from 0 goes to 1, then 2, finishes 2 and 1, returns to 0, and scans `0 → 2`. Node 2 is seen and is not 0's parent, but there is no cycle: 2 was simply finished on another branch. A cycle needs an edge back to a node that is still on the current path, one whose call has not returned yet.
+
+So each node gets three states instead of two:
+
+```text
+white  not visited yet
+gray   on the current path: entered, not finished
+black  finished: every node reachable from it is done
+```
+
+An edge into a gray node closes a cycle. An edge into a black node does not.
+
+![The same seen node is harmless when black and a cycle when gray](assets/ordering/directed-cycle.svg)
+
+**What we tweak:** section 1's `seen []bool` becomes `color []int`. The node turns gray on entry and black after its loop. The cycle test changes from "seen and not the parent" to "gray", and the parent parameter goes away.
+
+```diff
+- seen[u] = true
++ color[u] = gray
+  for _, v := range g[u] {
+-     if !seen[v] {
+-         if hasCycle(v, u) { return true }
+-     } else if v != parent {
+-         return true
+-     }
++     if color[v] == gray { return true }
++     if color[v] == white && hasCycle(v) { return true }
   }
++ color[u] = black
+  return false
 ```
-
-- [Graph Valid Tree (LC 261)](https://leetcode.com/problems/graph-valid-tree/) — a tree is connected and acyclic with exactly `n-1` edges.
-
-## Variation: directed cycle detection (the GRAY window)
-
-**What we tweak:** the parent trick does not work on directed graphs, because a re-sighting could be a valid cross edge, not a cycle. Instead, a cycle exists iff DFS finds an edge into a node that is **currently GRAY** — still on the active recursion path.
-
-Here is where the undirected rule fails. The undirected test says: "I saw a visited node that is not my parent, so it's a cycle." Run that on this directed graph:
-
-```text
-edges:  a -> b,  b -> c,  a -> c     (a diamond / DAG, no cycle)
-
-DFS from a:
-  enter a            a is on the path
-  enter b            b is on the path
-  enter c, leave c   c finishes (BLACK)
-  leave b            b finishes (BLACK)
-  back at a, scan a -> c   <-- c was already visited
-```
-
-The edge `a -> c` reaches `c`, which is already visited and is not `a`'s parent. The undirected rule reports a cycle, but there isn't one. `a -> c` is a **forward edge** into a node that is already *finished*, and the graph is a valid DAG.
-
-![Forward edge into a BLACK node is not a cycle; only a back edge into a GRAY node is](assets/graph/directed-cycle-vs-forward.svg)
-
-The fix is to look at *which* state the re-sighted node is in, not merely whether it was seen:
-
-```text
-edge u -> v, and v is GRAY  => v is an ancestor of u on the current path => cycle
-edge u -> v, and v is BLACK => v finished long ago, no cycle through it
-```
-
-Apply it to the diamond: `a -> c` finds `c` BLACK, so it is ignored, which is correct. Now change the graph to `a -> b -> c -> a`. When DFS reaches `c` and scans `c -> a`, node `a` is still GRAY, because you are still inside `a`'s call on the path `a → b → c`. The target is GRAY, so this is a back edge into an ancestor and a real cycle. Both cases see an already-visited node; the color decides which one is a cycle.
-
-Why doesn't this problem exist in undirected graphs? An undirected edge has no direction, so the only way to see a visited non-parent neighbor is along an edge that closes a loop. Direction is what creates nodes that are finished but reachable again, and that is the case BLACK separates from GRAY.
-
-This is why three colors exist. A two-state `seen` cannot tell "on my path right now" from "done in some earlier branch."
 
 ```go
-func hasCycleDirected(g [][]int) bool {
-    const (
-        white = 0
-        gray  = 1
-        black = 2
-    )
-    n := len(g)
-    color := make([]int, n)
+const (
+	white = 0
+	gray  = 1
+	black = 2
+)
 
-    var dfs func(u int) bool
-    dfs = func(u int) bool {
-        color[u] = gray // enter the path
-        for _, v := range g[u] {
-            if color[v] == gray {
-                return true // back edge into the active path
-            }
-            if color[v] == white && dfs(v) {
-                return true
-            }
-        }
-        color[u] = black // leave the path, fully explored
-        return false
-    }
-
-    for s := 0; s < n; s++ {
-        if color[s] == white && dfs(s) {
-            return true
-        }
-    }
-    return false
+func canFinish(numCourses int, prerequisites [][]int) bool {
+	g := make([][]int, numCourses)
+	for _, p := range prerequisites {
+		g[p[1]] = append(g[p[1]], p[0]) // b before a: edge b → a
+	}
+	color := make([]int, numCourses)
+	var hasCycle func(u int) bool
+	hasCycle = func(u int) bool {
+		color[u] = gray
+		for _, v := range g[u] {
+			if color[v] == gray {
+				return true // back to the current path
+			}
+			if color[v] == white && hasCycle(v) {
+				return true
+			}
+		}
+		color[u] = black
+		return false
+	}
+	for c := 0; c < numCourses; c++ {
+		if color[c] == white && hasCycle(c) {
+			return false
+		}
+	}
+	return true
 }
 ```
 
-- [Course Schedule (LC 207)](https://leetcode.com/problems/course-schedule/) — "can you finish all courses" is exactly "is the prerequisite graph acyclic."
+> [!CAUTION]
+> Get the edge direction from the problem statement. `[a, b]` here means `b → a`. Reversing every edge keeps cycle detection correct, but it reverses the order that sections 3 and 4 return.
 
-## The full edge taxonomy: every edge is one of four kinds
+## 3. Topological order from finish times
 
-The diamond example showed two kinds of non-tree edge (back and forward). There are four in total, and most Part 2 and Part 4 algorithms react to one specific kind. A single DFS over a directed graph labels every edge the first time it examines `u -> v`, using only `v`'s color plus one timestamp:
-
-```text
-edge u -> v at the moment DFS scans it:
-  v is WHITE                     -> tree edge      (v becomes a fresh child of u)
-  v is GRAY                      -> back edge      (v is an ancestor on the path -> cycle)
-  v is BLACK and disc[u] < disc[v] -> forward edge (v is a finished descendant of u)
-  v is BLACK and disc[u] > disc[v] -> cross edge   (v finished in an earlier subtree)
-```
-
-To separate forward from cross you need each node's **discovery time** `disc[u]` (and finish time `fin[u]`), the timestamps at the start and end of its GRAY window. The four cases cover every edge because of the **parenthesis theorem**: for any two nodes, their `[disc, fin]` intervals are either fully nested or fully disjoint, never partly overlapping. Nested means ancestor and descendant; disjoint means different subtrees.
-
-![A DFS labels each edge tree, back, forward, or cross; intervals are nested or disjoint](assets/graph/edge-taxonomy.svg)
-
-The classifier is the cycle-detection DFS with a discovery timer and a four-way branch:
-
-```go
-func classifyEdges(g [][]int) (tree, back, forward, cross int) {
-    const (white, gray, black = 0, 1, 2)
-    n := len(g)
-    color := make([]int, n)
-    disc := make([]int, n)
-    timer := 0
-
-    var dfs func(u int)
-    dfs = func(u int) {
-        color[u] = gray
-        disc[u] = timer
-        timer++
-        for _, v := range g[u] {
-            switch {
-            case color[v] == white:
-                tree++
-                dfs(v)
-            case color[v] == gray:
-                back++ // ancestor still on the path -> cycle
-            case disc[u] < disc[v]:
-                forward++ // v is a finished descendant
-            default:
-                cross++ // v finished in an earlier, disjoint subtree
-            }
-        }
-        color[u] = black
-    }
-
-    for s := 0; s < n; s++ {
-        if color[s] == white {
-            dfs(s)
-        }
-    }
-    return
-}
-```
-
-### What each edge type means, and the problems it creates
-
-| Edge type | What it proves | Problem family | How it is used |
-| --- | --- | --- | --- |
-| **Tree** | the DFS forest itself: parent, depth, subtree | components, DFS order, tree DP | every other edge is classified relative to these |
-| **Back** | a cycle (the target is an ancestor still on the path) | cycle detection, "can you finish", DAG check | a directed graph is a DAG **iff it has zero back edges**; topo sort exists iff none |
-| **Forward** | a shortcut to an already-finished descendant | path counting in a DAG, transitive reduction | harmless for acyclicity; it is why a DAG need not be a tree |
-| **Cross** | a link between two disjoint subtrees | SCC detection, reachability | Tarjan/Kosaraju relax low-link along a cross edge **only if the target is still on the SCC stack** |
-
-The most useful result: **an undirected DFS produces only tree and back edges, never forward or cross edges.** When you stand at `u` and see an already-visited neighbor `v`, `v` can't be a finished node in another subtree, because the undirected edge `u–v` would have been walked from `v`'s side first and pulled `u` in as a descendant. So every non-tree undirected edge goes *up* to an ancestor. That is why:
+**Problem ([LC 210 Course Schedule II](https://leetcode.com/problems/course-schedule-ii/)):** same input as LC 207. Return an order in which you can take all courses, or an empty slice if none exists.
 
 ```text
-undirected cycle detection   = "any back edge to a non-parent"      (this part)
-bridges & articulation points = how high a back edge lets a subtree climb (Part 4 low-link)
-bipartite / 2-coloring        = a back edge of odd length is the only failure  (later this part)
+Input:  numCourses = 4, prerequisites = [[1,0],[2,0],[3,1],[3,2]]
+Output: [0,2,1,3]        ([0,1,2,3] is also accepted)
 ```
 
-and why the directed case needs GRAY and BLACK: direction is what introduces forward and cross edges, and "already seen" can't tell those apart without color and timestamps.
+An order where every edge points forward is a topological order. It exists exactly when there is no cycle.
 
-The rest of Part 2 and Part 4 each react to one row of that table. Topological sort, next, relies on this: a valid order exists exactly when there are no back edges.
+Look at when a node turns black. By then, everything reachable from it has already turned black. So in the order nodes finish, every course comes after all the courses that depend on it. Reverse that list and every course comes before the courses that depend on it, which is the answer.
 
-## Variation: topological sort by post-order
+![DFS finish order, reversed, is a topological order](assets/ordering/topo-finish.svg)
 
-**What we tweak:** the traversal is unchanged. Append each node to a list when it turns BLACK, then reverse the list.
-
-A topological order lists nodes so that every edge points forward. Claim: in a DAG, if you append each node at its **post-order** moment, the reversed list is a valid topological order.
-
-Why it works, stated as the invariant:
-
-```text
-when u finishes (turns BLACK), every node reachable from u has already finished.
-so in finish order, everything u points to comes BEFORE u.
-reverse it, and everything u points to comes AFTER u  => edges point forward.
-```
-
-![Post-order finish times reversed give a topological order](assets/graph/topo-postorder.svg)
-
-```go
-func topoSort(g [][]int) ([]int, bool) {
-    const (white, gray, black = 0, 1, 2)
-    n := len(g)
-    color := make([]int, n)
-    order := make([]int, 0, n)
-
-    var dfs func(u int) bool
-    dfs = func(u int) bool {
-        color[u] = gray
-        for _, v := range g[u] {
-            if color[v] == gray {
-                return false // cycle: no topological order exists
-            }
-            if color[v] == white && !dfs(v) {
-                return false
-            }
-        }
-        color[u] = black
-        order = append(order, u) // record at finish
-        return true
-    }
-
-    for s := 0; s < n; s++ {
-        if color[s] == white && !dfs(s) {
-            return nil, false
-        }
-    }
-
-    // reverse: finish order is reverse-topological
-    for i, j := 0, len(order)-1; i < j; i, j = i+1, j-1 {
-        order[i], order[j] = order[j], order[i]
-    }
-    return order, true
-}
-```
-
-The diff from directed cycle detection is one append and a final reverse. Cycle detection and topological sort are the *same DFS*; one returns a boolean, the other also keeps the finish order.
+**What we tweak:** section 2's `hasCycle`, plus one line: append `u` to `order` when it turns black. After the loop, reverse `order`.
 
 ```diff
       color[u] = black
-+     order = append(order, u) // record at finish
-      return true
++     order = append(order, u)
+      return false
 ```
-
-- [Course Schedule II (LC 210)](https://leetcode.com/problems/course-schedule-ii/) — return the order, or empty if a cycle exists.
-
-## Variation: Kahn's algorithm (the BFS dual)
-
-**What we tweak:** swap the frontier from a stack back to a queue, and order by **in-degree** instead of finish time.
-
-DFS topo sorts by when nodes *finish*. There is a BFS version that sorts by when nodes become *free of dependencies*: a node can be output as soon as its in-degree drops to zero. This is the same "frontier + relaxation" loop from Part 1, where the relaxation is "decrement a neighbor's remaining-prerequisite count."
-
-```text
-in-degree[v] = number of edges pointing INTO v = unmet prerequisites of v
-start: enqueue every node with in-degree 0 (no prerequisites)
-expand u: for each u -> v, in-degree[v]--, and enqueue v if it hits 0
-```
-
-```go
-func topoKahn(g [][]int) ([]int, bool) {
-    n := len(g)
-    indeg := make([]int, n)
-    for u := 0; u < n; u++ {
-        for _, v := range g[u] {
-            indeg[v]++
-        }
-    }
-
-    queue := make([]int, 0, n)
-    for u := 0; u < n; u++ {
-        if indeg[u] == 0 {
-            queue = append(queue, u) // no prerequisites: ready immediately
-        }
-    }
-
-    order := make([]int, 0, n)
-    for len(queue) > 0 {
-        u := queue[0]
-        queue = queue[1:]
-        order = append(order, u)
-        for _, v := range g[u] {
-            indeg[v]-- // one prerequisite of v satisfied
-            if indeg[v] == 0 {
-                queue = append(queue, v)
-            }
-        }
-    }
-
-    if len(order) != n {
-        return nil, false // some nodes never reached in-degree 0 => a cycle held them
-    }
-    return order, true
-}
-```
-
-Kahn's also gives you **cycle detection by counting**. If fewer than `n` nodes ever leave the queue, the nodes left over contain a cycle, because their in-degrees never reach zero. Use Kahn's when you also want the lexicographically smallest order (swap the queue for a min-heap) or a layer count; use DFS topo when you are already writing recursion.
-
-| | DFS topo | Kahn's (BFS) |
-| --- | --- | --- |
-| Frontier | recursion stack | queue |
-| Orders by | post-order finish time | in-degree reaching 0 |
-| Cycle signal | back edge to GRAY | output count `< n` |
-| Easy to add | nothing | lexicographic / layer order |
-
-## Variation: bipartite check by 2-coloring
-
-**What we tweak:** assign a color on entry (pre-order) and demand neighbors take the opposite color.
-
-A graph is bipartite iff its nodes split into two sets with no edge inside a set. That is the same as being 2-colorable, and the same as having no odd-length cycle. The traversal colors the source one color and every neighbor the other. A conflict (a neighbor that already has your color) means an odd cycle, so the graph is not bipartite.
-
-```text
-color[src] = 0
-expand u with color c: every neighbor must be color 1-c
-  unseen neighbor -> paint 1-c, continue
-  seen neighbor with color c -> conflict -> not bipartite
-```
-
-```go
-func isBipartite(g [][]int) bool {
-    n := len(g)
-    color := make([]int, n)
-    for i := range color {
-        color[i] = -1 // uncolored
-    }
-
-    for s := 0; s < n; s++ { // graph may be disconnected
-        if color[s] != -1 {
-            continue
-        }
-        color[s] = 0
-        queue := []int{s}
-        for len(queue) > 0 {
-            u := queue[0]
-            queue = queue[1:]
-            for _, v := range g[u] {
-                if color[v] == -1 {
-                    color[v] = 1 - color[u] // opposite color
-                    queue = append(queue, v)
-                } else if color[v] == color[u] {
-                    return false // same color across an edge => odd cycle
-                }
-            }
-        }
-    }
-    return true
-}
-```
-
-This is BFS from Part 1 with a `color` array replacing `seen`: a node is "seen" once it has any color, and the relaxation assigns the opposite color instead of just a flag.
-
-**Same check with DFS.** Coloring doesn't depend on traversal order, so swapping the queue for recursion is still correct. Only the frontier changes:
-
-```go
-func isBipartiteDFS(g [][]int) bool {
-    n := len(g)
-    color := make([]int, n)
-    for i := range color {
-        color[i] = -1
-    }
-
-    var dfs func(u, c int) bool
-    dfs = func(u, c int) bool {
-        color[u] = c
-        for _, v := range g[u] {
-            if color[v] == -1 {
-                if !dfs(v, 1-c) { // paint neighbor the opposite color
-                    return false
-                }
-            } else if color[v] == c {
-                return false // same color across an edge => odd cycle
-            }
-        }
-        return true
-    }
-
-    for s := 0; s < n; s++ { // graph may be disconnected
-        if color[s] == -1 && !dfs(s, 0) {
-            return false
-        }
-    }
-    return true
-}
-```
-
-The only difference from the BFS version is the frontier, a recursion stack instead of a queue:
-
-```diff
-- color[s] = 0
-- queue := []int{s}
-- for len(queue) > 0 {
--     u := queue[0]; queue = queue[1:]
--     for _, v := range g[u] {
--         if color[v] == -1 {
--             color[v] = 1 - color[u]
--             queue = append(queue, v)
--         } else if color[v] == color[u] { return false }
--     }
-- }
-+ if !dfs(s, 0) { return false }
-```
-
-Both are correct because of the edge types above: an undirected DFS produces only **tree** and **back** edges. Tree edges always connect a node to a newly colored child, so they never conflict. The only edge that can fail is a back edge to an already-colored ancestor, and a same-color conflict there means the cycle it closes has **odd length**, which is the definition of not bipartite. So the conflict check finds an odd cycle, whichever traversal you use.
-
-The two versions differ in two ways:
-
-| | BFS version | DFS version |
-| --- | --- | --- |
-| Frontier | explicit queue | recursion stack |
-| Risk | none notable | deep recursion can overflow on a ~10⁵-node chain (prefer BFS or an explicit stack) |
-| Bonus | distance parity hands you the two sides directly | natural when you are already doing other DFS work |
-
-Both are O(V+E); the choice is the same recursion-vs-explicit-stack tradeoff from Part 1.
-
-- [Is Graph Bipartite? (LC 785)](https://leetcode.com/problems/is-graph-bipartite/)
-- [Possible Bipartition (LC 886)](https://leetcode.com/problems/possible-bipartition/) — build the "dislike" graph, then 2-color it.
-
-## Problem Set: Code
-
-### Course Schedule II
-
-> **Problem statement**
->
-> `numCourses` courses labeled `0..numCourses-1`, with prerequisite pairs `[a, b]` meaning `b` must come before `a`. Return any valid order, or an empty slice if impossible.
-
-Kahn's algorithm reads cleanly here: a course is takeable when all its prerequisites are done.
 
 ```go
 func findOrder(numCourses int, prerequisites [][]int) []int {
-    g := make([][]int, numCourses)
-    indeg := make([]int, numCourses)
-    for _, p := range prerequisites {
-        a, b := p[0], p[1] // b -> a
-        g[b] = append(g[b], a)
-        indeg[a]++
-    }
-
-    queue := make([]int, 0, numCourses)
-    for c := 0; c < numCourses; c++ {
-        if indeg[c] == 0 {
-            queue = append(queue, c)
-        }
-    }
-
-    order := make([]int, 0, numCourses)
-    for len(queue) > 0 {
-        u := queue[0]
-        queue = queue[1:]
-        order = append(order, u)
-        for _, v := range g[u] {
-            indeg[v]--
-            if indeg[v] == 0 {
-                queue = append(queue, v)
-            }
-        }
-    }
-
-    if len(order) != numCourses {
-        return []int{} // cycle: impossible
-    }
-    return order
+	g := make([][]int, numCourses)
+	for _, p := range prerequisites {
+		g[p[1]] = append(g[p[1]], p[0])
+	}
+	color := make([]int, numCourses)
+	order := make([]int, 0, numCourses)
+	var hasCycle func(u int) bool
+	hasCycle = func(u int) bool {
+		color[u] = gray
+		for _, v := range g[u] {
+			if color[v] == gray {
+				return true
+			}
+			if color[v] == white && hasCycle(v) {
+				return true
+			}
+		}
+		color[u] = black
+		order = append(order, u) // everything after u is already in order
+		return false
+	}
+	for c := 0; c < numCourses; c++ {
+		if color[c] == white && hasCycle(c) {
+			return []int{}
+		}
+	}
+	for i, j := 0, len(order)-1; i < j; i, j = i+1, j-1 {
+		order[i], order[j] = order[j], order[i]
+	}
+	return order
 }
 ```
 
-### Course Schedule (detect feasibility only)
+## 4. Topological order from in-degrees
 
-> **Problem statement**
->
-> Same input as above, but return only whether all courses can be finished.
+**Problem:** LC 210 again, solved the way you would by hand.
 
-This is directed cycle detection. The answer is "feasible iff the prerequisite graph is a DAG."
+Section 3 needs recursion, and its order appears only after the whole walk, reversed. It also can't answer "how many semesters" or "the smallest valid order", because finish times say nothing about which courses could be taken together. Plain BFS doesn't help either. With edges `0 → 1`, `1 → 2`, `2 → 3` and `0 → 3`, BFS from 0 outputs 0, 1, 3, 2: course 3 is reached directly from 0 before its prerequisite 2.
+
+By hand, you would first take every course with no prerequisites. Taking a course removes it as a prerequisite from the courses that need it. Any course whose prerequisites are now all taken becomes available. Repeat until nothing is available.
+
+The number of unmet prerequisites of a course is its in-degree: the count of edges pointing into it. A queue holds the available courses. This is Kahn's algorithm, and it is BFS from [Part 1, section 4](01-traversal.md) with a different reason to enqueue: a node goes in when its in-degree drops to 0, not when it is first seen.
+
+![In-degrees and the queue after each course is taken](assets/ordering/kahn.svg)
 
 ```go
-func canFinish(numCourses int, prerequisites [][]int) bool {
-    g := make([][]int, numCourses)
-    for _, p := range prerequisites {
-        g[p[1]] = append(g[p[1]], p[0])
-    }
-
-    const (white, gray, black = 0, 1, 2)
-    color := make([]int, numCourses)
-
-    var dfs func(u int) bool
-    dfs = func(u int) bool {
-        color[u] = gray
-        for _, v := range g[u] {
-            if color[v] == gray {
-                return false
-            }
-            if color[v] == white && !dfs(v) {
-                return false
-            }
-        }
-        color[u] = black
-        return true
-    }
-
-    for c := 0; c < numCourses; c++ {
-        if color[c] == white && !dfs(c) {
-            return false
-        }
-    }
-    return true
+func findOrder(numCourses int, prerequisites [][]int) []int {
+	g := make([][]int, numCourses)
+	indeg := make([]int, numCourses)
+	for _, p := range prerequisites {
+		g[p[1]] = append(g[p[1]], p[0])
+		indeg[p[0]]++
+	}
+	queue := []int{}
+	for c := 0; c < numCourses; c++ {
+		if indeg[c] == 0 {
+			queue = append(queue, c) // no prerequisites
+		}
+	}
+	order := make([]int, 0, numCourses)
+	for len(queue) > 0 {
+		u := queue[0]
+		queue = queue[1:]
+		order = append(order, u)
+		for _, v := range g[u] {
+			indeg[v]-- // u is taken
+			if indeg[v] == 0 {
+				queue = append(queue, v)
+			}
+		}
+	}
+	if len(order) < numCourses {
+		return []int{} // the rest wait on each other: a cycle
+	}
+	return order
 }
 ```
 
-### Alien Dictionary
+Cycle detection comes free. Courses on a cycle each wait for another course on the same cycle, so their in-degree never reaches 0 and they never enter the queue. If `order` ends up shorter than `numCourses`, there was a cycle.
 
-> **Problem statement**
->
-> Given a list of words sorted by an unknown alphabet, return any letter order consistent with the sorting, or `""` if none exists.
+The two methods side by side:
 
-Two observations turn this into a topological sort: (1) the *first differing character* between adjacent words is one ordering edge, and (2) if a longer word precedes its own prefix, the input is invalid.
+| | Finish times (section 3) | In-degrees (section 4) |
+| --- | --- | --- |
+| Walk | DFS, recursive | BFS, a queue |
+| A course is placed when | everything after it is finished | everything before it is taken |
+| Cycle shows up as | an edge into a gray node | fewer than `n` courses output |
+| Smallest order | not directly | replace the queue with a min-heap |
+| Number of semesters | not directly | one layer per round, as in Part 1 section 4 |
+
+Both are `O(V + E)`. Use finish times when you are already writing a DFS, and in-degrees when the order itself, or the rounds, matter.
+
+## 5. Nodes that cannot reach a cycle
+
+**Problem ([LC 802 Find Eventual Safe States](https://leetcode.com/problems/find-eventual-safe-states/)):** a node is safe if every path from it ends at a node with no outgoing edges. Return all safe nodes in increasing order.
+
+```text
+Input:  graph = [[1,2],[2,3],[5],[0],[5],[],[]]
+Output: [2,4,5,6]        (0, 1 and 3 can loop 0 → 1 → 3 → 0)
+```
+
+A node is unsafe exactly when some path from it reaches a cycle. That is section 2's question asked of every node separately, and the colors already hold the answer. A node that turns black finished without reaching a gray node, so it is safe. A node that is still gray when the walk returns sits on or leads into a cycle.
+
+**What we tweak:** section 2's `hasCycle` becomes `safe`, which returns the opposite answer. The main change is that it may be called on a node already visited: a black node is safe and a gray one is not. The early `return false` leaves `u` gray on purpose, which marks it unsafe for later calls.
+
+```diff
+- hasCycle = func(u int) bool {
++ safe = func(u int) bool {
++     if color[u] != white {
++         return color[u] == black
++     }
+      color[u] = gray
+      for _, v := range g[u] {
+-         if color[v] == gray { return true }
+-         if color[v] == white && hasCycle(v) { return true }
++         if !safe(v) { return false } // u stays gray: unsafe
+      }
+      color[u] = black
+-     return false
++     return true
+```
+
+```go
+func eventualSafeNodes(graph [][]int) []int {
+	n := len(graph)
+	color := make([]int, n)
+	var safe func(u int) bool
+	safe = func(u int) bool {
+		if color[u] != white {
+			return color[u] == black
+		}
+		color[u] = gray
+		for _, v := range graph[u] {
+			if !safe(v) {
+				return false
+			}
+		}
+		color[u] = black
+		return true
+	}
+	res := []int{}
+	for u := 0; u < n; u++ {
+		if safe(u) {
+			res = append(res, u)
+		}
+	}
+	return res
+}
+```
+
+Each node is entered once, so this is `O(V + E)`, and scanning `u` from 0 up returns the nodes already sorted.
+
+## 6. Ordering letters from a sorted word list
+
+**Problem ([LC 269 Alien Dictionary](https://leetcode.com/problems/alien-dictionary/)):** words are sorted by an unknown alphabet. Return any letter order consistent with them, or `""` if none exists.
+
+```text
+Input:  words = ["wrt","wrf","er","ett","rftt"]
+Output: "wertf"
+```
+
+Compare two neighboring words, like `"wrt"` and `"wrf"`. They agree until the first position where they differ, `t` against `f`. So `t` comes before `f`. Nothing after that position tells you anything. Each neighboring pair gives at most one edge, and the answer is a topological order of the letters, which section 4 produces.
+
+There is one input with no answer that has no cycle: a word followed by its own prefix, like `"abc"` then `"ab"`. No alphabet sorts a longer word before its prefix, so return `""`.
+
+**What we tweak:** section 4's Kahn loop is unchanged. What changes is how the graph is built. Nodes are letters, so `g` and `indeg` become maps keyed by `byte`. Every letter in any word gets an in-degree entry, even with no edges, so it appears in the output. A `seenEdge` set stops the same pair from being counted twice in `indeg`.
 
 ```go
 func alienOrder(words []string) string {
-    g := map[byte]map[byte]bool{}
-    indeg := map[byte]int{}
-    for _, w := range words {
-        for i := 0; i < len(w); i++ {
-            if _, ok := g[w[i]]; !ok {
-                g[w[i]] = map[byte]bool{}
-                indeg[w[i]] = 0
-            }
-        }
-    }
-
-    for i := 0; i+1 < len(words); i++ {
-        a, b := words[i], words[i+1]
-        minLen := len(a)
-        if len(b) < minLen {
-            minLen = len(b)
-        }
-        j := 0
-        for j < minLen && a[j] == b[j] {
-            j++
-        }
-        if j == minLen {
-            if len(a) > len(b) {
-                return "" // "abc" before "ab" is impossible
-            }
-            continue
-        }
-        if !g[a[j]][b[j]] {
-            g[a[j]][b[j]] = true // a[j] must precede b[j]
-            indeg[b[j]]++
-        }
-    }
-
-    queue := []byte{}
-    for c := range indeg {
-        if indeg[c] == 0 {
-            queue = append(queue, c)
-        }
-    }
-
-    out := make([]byte, 0, len(indeg))
-    for len(queue) > 0 {
-        u := queue[0]
-        queue = queue[1:]
-        out = append(out, u)
-        for v := range g[u] {
-            indeg[v]--
-            if indeg[v] == 0 {
-                queue = append(queue, v)
-            }
-        }
-    }
-
-    if len(out) != len(indeg) {
-        return "" // cycle
-    }
-    return string(out)
+	g := map[byte][]byte{}
+	indeg := map[byte]int{}
+	for _, w := range words {
+		for i := 0; i < len(w); i++ {
+			indeg[w[i]] += 0 // every letter is a node
+		}
+	}
+	seenEdge := map[[2]byte]bool{}
+	for i := 0; i+1 < len(words); i++ {
+		a, b := words[i], words[i+1]
+		j := 0
+		for j < len(a) && j < len(b) && a[j] == b[j] {
+			j++
+		}
+		if j == len(a) || j == len(b) { // one word is a prefix of the other
+			if len(a) > len(b) {
+				return ""
+			}
+			continue
+		}
+		e := [2]byte{a[j], b[j]}
+		if !seenEdge[e] {
+			seenEdge[e] = true
+			g[a[j]] = append(g[a[j]], b[j])
+			indeg[b[j]]++
+		}
+	}
+	queue := []byte{}
+	for c, d := range indeg {
+		if d == 0 {
+			queue = append(queue, c)
+		}
+	}
+	out := []byte{}
+	for len(queue) > 0 {
+		u := queue[0]
+		queue = queue[1:]
+		out = append(out, u)
+		for _, v := range g[u] {
+			indeg[v]--
+			if indeg[v] == 0 {
+				queue = append(queue, v)
+			}
+		}
+	}
+	if len(out) < len(indeg) {
+		return "" // cycle
+	}
+	return string(out)
 }
 ```
 
-## Decision Summary
+> [!NOTE]
+> Ranging over `indeg` visits letters in a random order, so the output can differ between runs. Any valid order is accepted. If you need the same output every time, sort the starting letters or use a min-heap.
 
-| If the problem says... | Think... |
-| --- | --- |
-| undirected cycle / valid tree | DFS, re-seeing a non-parent neighbor |
-| directed cycle / "can you finish" | three-color DFS, edge into a GRAY node |
-| ordering with dependencies | topological sort (DFS post-order, or Kahn's) |
-| smallest / leveled valid order | Kahn's with a heap or layer batching |
-| 2 groups, no edge inside a group | bipartite 2-coloring |
-| derive an order from comparisons | build edges, then topological sort |
+## 7. Two-coloring
 
-In this part, one DFS plus a little recorded state (a color, a finish list, an in-degree count) answers each ordering question. Part 3 takes the simplest recorded value, distance, turns it into a relaxation rule, and uses it for weighted shortest paths.
+**Problem ([LC 785 Is Graph Bipartite?](https://leetcode.com/problems/is-graph-bipartite/)):** can the nodes be split into two groups so that every edge joins the two groups?
+
+```text
+Input:  graph = [[1,3],[0,2],[1,3],[0,2]]
+Output: true         ({0, 2} and {1, 3})
+
+Input:  graph = [[1,2,3],[0,2],[0,1,3],[0,2]]
+Output: false        (0, 1, 2 is a triangle)
+```
+
+By hand, put the start node in group 0. Its neighbors are forced into group 1, their neighbors into group 0, and so on. Nothing is ever a choice, so the only way to fail is a neighbor that was already forced into your own group. That happens exactly when the graph has a cycle of odd length, like the triangle.
+
+![Coloring alternates along every edge; an odd cycle forces two neighbors into the same group](assets/ordering/bipartite.svg)
+
+**What we tweak:** [Part 1's `bfsDist`](01-traversal.md), where `dist[v] = dist[u] + 1`. The group is just `dist` mod 2, so `color` replaces `dist`, with `-1` still meaning unseen, and the assignment becomes `1 - color[u]`. A new `else if` catches a seen neighbor in the same group. An outer loop starts again from every uncolored node, as in Part 1 section 8, because the graph may be disconnected.
+
+```diff
+- if dist[v] == -1 {
+-     dist[v] = dist[u] + 1
++ if color[v] == -1 {
++     color[v] = 1 - color[u]
+      queue = append(queue, v)
++ } else if color[v] == color[u] {
++     return false
+  }
+```
+
+:: tab BFS
+```go
+func isBipartite(graph [][]int) bool {
+	n := len(graph)
+	color := make([]int, n)
+	for i := range color {
+		color[i] = -1
+	}
+	for s := 0; s < n; s++ {
+		if color[s] != -1 {
+			continue
+		}
+		color[s] = 0
+		queue := []int{s}
+		for len(queue) > 0 {
+			u := queue[0]
+			queue = queue[1:]
+			for _, v := range graph[u] {
+				if color[v] == -1 {
+					color[v] = 1 - color[u]
+					queue = append(queue, v)
+				} else if color[v] == color[u] {
+					return false // odd cycle
+				}
+			}
+		}
+	}
+	return true
+}
+```
+
+:: tab DFS
+```go
+func isBipartite(graph [][]int) bool {
+	n := len(graph)
+	color := make([]int, n)
+	for i := range color {
+		color[i] = -1
+	}
+	var paint func(u, c int) bool
+	paint = func(u, c int) bool {
+		color[u] = c
+		for _, v := range graph[u] {
+			if color[v] == -1 {
+				if !paint(v, 1-c) {
+					return false
+				}
+			} else if color[v] == c {
+				return false // odd cycle
+			}
+		}
+		return true
+	}
+	for s := 0; s < n; s++ {
+		if color[s] == -1 && !paint(s, 0) {
+			return false
+		}
+	}
+	return true
+}
+```
+
+Both are correct because the colors are forced: the order you visit nodes in never changes which group a node must be in.
+
+[LC 886 Possible Bipartition](https://leetcode.com/problems/possible-bipartition/) splits `n` people, numbered from 1, into two groups so that no two people who dislike each other share a group. Build an undirected graph from the dislike pairs, subtracting 1 from each label, and call `isBipartite`.
+
+```text
+Input:  n = 4, dislikes = [[1,2],[1,3],[2,4]]
+Output: true         ({1, 4} and {2, 3})
+```
+
+## 8. The four kinds of edges
+
+Section 2 separated an edge into a gray node from an edge into a black node. A directed DFS actually sorts every edge `u → v` into four kinds, by `v`'s color when `u` scans it. [Part 4](04-connectivity-mst.md) uses these names, so here they are in one place.
+
+| `v` when `u → v` is scanned | Kind | Meaning |
+| --- | --- | --- |
+| white | tree | DFS walks it and `v` becomes `u`'s child |
+| gray | back | `v` is on the current path above `u`: a cycle |
+| black, entered after `u` | forward | a shortcut to a finished node below `u` |
+| black, entered before `u` | cross | `v` finished in a different, earlier branch |
+
+![One directed DFS showing a tree, back, forward and cross edge](assets/ordering/edge-types.svg)
+
+To tell forward from cross you need the time each node was entered, which Part 4 stores as `disc[u]`.
+
+An undirected DFS produces only tree and back edges. Suppose `u – v` with `v` already finished. When `v` was being explored, it scanned `u` and would have walked into it, making `u` a descendant of `v`, not a node in some other branch. That is why section 1's parent check was enough, and why Part 4's bridge finding only has to reason about back edges.
+
+## 9. Using every edge once
+
+**Problem ([LC 332 Reconstruct Itinerary](https://leetcode.com/problems/reconstruct-itinerary/)):** `tickets[i] = [from, to]`. Use every ticket exactly once, starting at `"JFK"`. If several routes work, return the smallest in dictionary order.
+
+```text
+Input:  tickets = [["JFK","KUL"],["JFK","NRT"],["NRT","JFK"]]
+Output: ["JFK","NRT","JFK","KUL"]
+```
+
+The obvious greedy approach, always taking the smallest next airport, fails on this example. From JFK it takes KUL, and KUL has no tickets out, so the route is stuck with two tickets unused.
+
+Look at what that dead end tells you. Any route that uses every ticket must end at KUL, because once you arrive there you can't leave. So write KUL down as the last stop, back up to JFK, and try its next ticket: NRT, then back to JFK. JFK now has no tickets left, so it is finished and goes in front of KUL. Then NRT finishes, then the starting JFK.
+
+This is DFS that records a node when it finishes, exactly like section 3. The difference is what gets used up. Section 3 marks nodes so each is visited once. Here each ticket is used once, and an airport can be visited many times.
+
+![Greedy reaches KUL first; recording airports as they finish puts KUL last](assets/ordering/itinerary.svg)
+
+**What we tweak:** section 3's DFS without `color`. The loop over `g[u]` becomes "while `u` has unused tickets, remove the smallest and follow it". Removing it from the slice is what marks it used. `u` is appended when its tickets run out, and the list is reversed at the end, as in section 3.
+
+```diff
+- color[u] = gray
+- for _, v := range g[u] {
+-     if color[v] == white { visit(v) }
+- }
+- color[u] = black
++ for len(g[u]) > 0 {
++     v := g[u][0]
++     g[u] = g[u][1:] // use the ticket
++     visit(v)
++ }
+  order = append(order, u)
+```
+
+```go
+func findItinerary(tickets [][]string) []string {
+	g := map[string][]string{}
+	for _, t := range tickets {
+		g[t[0]] = append(g[t[0]], t[1])
+	}
+	for from := range g {
+		sort.Strings(g[from]) // smallest destination first
+	}
+	route := []string{}
+	var visit func(u string)
+	visit = func(u string) {
+		for len(g[u]) > 0 {
+			v := g[u][0]
+			g[u] = g[u][1:] // use the ticket
+			visit(v)
+		}
+		route = append(route, u) // no tickets left from u
+	}
+	visit("JFK")
+	for i, j := 0, len(route)-1; i < j; i, j = i+1, j-1 {
+		route[i], route[j] = route[j], route[i]
+	}
+	return route
+}
+```
+
+A route that uses every edge once is an Eulerian path, and this procedure is Hierholzer's algorithm. It is `O(E log E)` because of the sort. One exists when the edges are connected and every node has as many edges in as out, except that the start may have one extra out and the end one extra in. LC 332 guarantees a valid itinerary, so the code does not check this.
+
+> [!NOTE]
+> The similar-sounding question, a path that visits every node once (a Hamiltonian path), has no known polynomial algorithm. For `n` up to about 16, it is solved with [bitmask DP](../dynamic-programming/10-bitmask.md).
+
+## 10. Go pitfalls
+
+- Define `white`, `gray`, `black` as constants. Bare `0`, `1`, `2` scattered through the code are easy to mix up.
+- `for c, d := range indeg` over a map gives a new order each run. Tests that compare against one exact order will fail randomly.
+- `g[u] = g[u][1:]` on a map value works because it assigns the new slice back into the map. Taking `list := g[u]` and slicing `list` does not change `g[u]`.
+- `color[s] == white && hasCycle(s)` relies on `&&` short-circuiting: `hasCycle` runs only on white nodes.
+- Recursion depth is not a problem in Go (see the tip in [Part 1, section 3](01-traversal.md)).
+
+## 11. Cheat sheet
+
+| Problem says | Use | Section |
+| --- | --- | --- |
+| is it a tree, cycle in an undirected graph | DFS with a parent | 1 |
+| can all tasks finish, cycle in a directed graph | three colors, edge into gray | 2 |
+| order tasks with dependencies | DFS finish order reversed, or Kahn | 3, 4 |
+| smallest order, number of rounds | Kahn with a heap, or layers | 4 |
+| nodes that never reach a cycle | three colors, black means safe | 5 |
+| order derived from sorted words | one edge per neighboring pair, then Kahn | 6 |
+| two groups, no edge inside a group | two-coloring | 7 |
+| use every edge once | record on finish, remove used edges | 9 |
+
+## 12. Problem index
+
+| Problem | Section | Idea |
+| --- | --- | --- |
+| [LC 261 Graph Valid Tree](https://leetcode.com/problems/graph-valid-tree/) | 1 | seen neighbor that is not the parent |
+| [LC 207 Course Schedule](https://leetcode.com/problems/course-schedule/) | 2 | edge into a gray node |
+| [LC 210 Course Schedule II](https://leetcode.com/problems/course-schedule-ii/) | 3, 4 | reversed finish order, or Kahn |
+| [LC 802 Find Eventual Safe States](https://leetcode.com/problems/find-eventual-safe-states/) | 5 | black means safe |
+| [LC 269 Alien Dictionary](https://leetcode.com/problems/alien-dictionary/) | 6 | first differing letter gives an edge |
+| [LC 785 Is Graph Bipartite?](https://leetcode.com/problems/is-graph-bipartite/) | 7 | `color[v] = 1 - color[u]` |
+| [LC 886 Possible Bipartition](https://leetcode.com/problems/possible-bipartition/) | 7 | build the dislike graph, then color |
+| [LC 332 Reconstruct Itinerary](https://leetcode.com/problems/reconstruct-itinerary/) | 9 | Hierholzer: record airports on finish |
+
+Next: [Part 3, shortest paths](03-shortest-paths.md).

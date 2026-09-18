@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="320" viewBox="0 0 720 320" role="img" aria-labelledby="title desc">
+  <title id="title">The running example and its adjacency list</title>
+  <desc id="desc">Undirected edges 0-1, 0-2, 1-3, 2-3, 3-4, 5-6 on nodes 0 to 6</desc>
+  <defs>
+    <marker id="m-e" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0.8 L8,4.5 L0,8.2 z" fill="#9d9c96"/></marker>
+    <marker id="m-ea" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0.8 L8,4.5 L0,8.2 z" fill="#2a78d6"/></marker>
+    <marker id="m-eh" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0.8 L8,4.5 L0,8.2 z" fill="#eb6834"/></marker>
+    <marker id="m-ed" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0.8 L8,4.5 L0,8.2 z" fill="#b9b8b2"/></marker>
+    <style>
+      .title { font: 600 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #1a1a19; }
+      .small { font: 400 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #52514e; }
+      .cap   { font: 400 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #8a8984; }
+      .val   { font: 500 15px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #1a1a19; }
+      .lab   { font: 500 13px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #1a1a19; }
+      .rt    { font: 400 13px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #52514e; }
+      .mut   { font: 400 13px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #8a8984; }
+      .bl    { font: 600 12px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #2a78d6; }
+      .or    { font: 600 12px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #eb6834; }
+      .n     { fill: #f4f3f0; stroke: #cfcec8; stroke-width: 1; }
+      .a     { fill: #e3eefc; stroke: #2a78d6; stroke-width: 1.25; }
+      .h     { fill: #fdeee7; stroke: #eb6834; stroke-width: 2; }
+      .g     { fill: #fcfcfb; stroke: #e2e1dc; stroke-width: 1; }
+      .e     { stroke: #9d9c96; stroke-width: 1.4; fill: none; }
+      .ea    { stroke: #2a78d6; stroke-width: 1.8; fill: none; }
+      .eh    { stroke: #eb6834; stroke-width: 2; fill: none; }
+      .ed    { stroke: #b9b8b2; stroke-width: 1.3; fill: none; stroke-dasharray: 5 4; }
+      .eg    { stroke: #e2e1dc; stroke-width: 1.2; fill: none; }
+      .rule  { stroke: #e2e1dc; stroke-width: 1; }
+      .box   { fill: #f7f7f5; stroke: #e6e5e0; stroke-width: 1; }
+      .band  { fill: #f7f7f5; }
+    </style>
+  </defs>
+  <rect fill="#fcfcfb" width="720" height="320"/>
+  <text x="32" y="36" class="title">The running example and its adjacency list</text>
+  <text x="32" y="58" class="small">Undirected edges 0-1, 0-2, 1-3, 2-3, 3-4, 5-6 on nodes 0 to 6</text>
+  <path class="e" d="M85.9 161.5 L144.1 130.5"/>
+  <path class="e" d="M85.9 178.5 L144.1 209.5"/>
+  <path class="e" d="M175.9 130.5 L234.1 161.5"/>
+  <path class="e" d="M175.9 209.5 L234.1 178.5"/>
+  <path class="e" d="M268.0 170.0 L322.0 170.0"/>
+  <path class="e" d="M440.0 160.0 L440.0 200.0"/>
+  <circle class="n" cx="70" cy="170" r="18"/>
+  <text class="val" x="70" y="175" text-anchor="middle">0</text>
+  <circle class="n" cx="160" cy="122" r="18"/>
+  <text class="val" x="160" y="127" text-anchor="middle">1</text>
+  <circle class="n" cx="160" cy="218" r="18"/>
+  <text class="val" x="160" y="223" text-anchor="middle">2</text>
+  <circle class="n" cx="250" cy="170" r="18"/>
+  <text class="val" x="250" y="175" text-anchor="middle">3</text>
+  <circle class="n" cx="340" cy="170" r="18"/>
+  <text class="val" x="340" y="175" text-anchor="middle">4</text>
+  <circle class="n" cx="440" cy="142" r="18"/>
+  <text class="val" x="440" y="147" text-anchor="middle">5</text>
+  <circle class="n" cx="440" cy="218" r="18"/>
+  <text class="val" x="440" y="223" text-anchor="middle">6</text>
+  <text class="rt" x="520.0" y="109.0" text-anchor="start">g[0]</text>
+  <rect class="n" x="566" y="92" width="30" height="24" rx="5"/>
+  <text class="lab" x="581.0" y="109.0" text-anchor="middle">1</text>
+  <rect class="n" x="600" y="92" width="30" height="24" rx="5"/>
+  <text class="lab" x="615.0" y="109.0" text-anchor="middle">2</text>
+  <text class="rt" x="520.0" y="139.0" text-anchor="start">g[1]</text>
+  <rect class="n" x="566" y="122" width="30" height="24" rx="5"/>
+  <text class="lab" x="581.0" y="139.0" text-anchor="middle">0</text>
+  <rect class="n" x="600" y="122" width="30" height="24" rx="5"/>
+  <text class="lab" x="615.0" y="139.0" text-anchor="middle">3</text>
+  <text class="rt" x="520.0" y="169.0" text-anchor="start">g[2]</text>
+  <rect class="n" x="566" y="152" width="30" height="24" rx="5"/>
+  <text class="lab" x="581.0" y="169.0" text-anchor="middle">0</text>
+  <rect class="n" x="600" y="152" width="30" height="24" rx="5"/>
+  <text class="lab" x="615.0" y="169.0" text-anchor="middle">3</text>
+  <text class="rt" x="520.0" y="199.0" text-anchor="start">g[3]</text>
+  <rect class="n" x="566" y="182" width="30" height="24" rx="5"/>
+  <text class="lab" x="581.0" y="199.0" text-anchor="middle">1</text>
+  <rect class="n" x="600" y="182" width="30" height="24" rx="5"/>
+  <text class="lab" x="615.0" y="199.0" text-anchor="middle">2</text>
+  <rect class="n" x="634" y="182" width="30" height="24" rx="5"/>
+  <text class="lab" x="649.0" y="199.0" text-anchor="middle">4</text>
+  <text class="rt" x="520.0" y="229.0" text-anchor="start">g[4]</text>
+  <rect class="n" x="566" y="212" width="30" height="24" rx="5"/>
+  <text class="lab" x="581.0" y="229.0" text-anchor="middle">3</text>
+  <text class="rt" x="520.0" y="259.0" text-anchor="start">g[5]</text>
+  <rect class="n" x="566" y="242" width="30" height="24" rx="5"/>
+  <text class="lab" x="581.0" y="259.0" text-anchor="middle">6</text>
+  <text class="rt" x="520.0" y="289.0" text-anchor="start">g[6]</text>
+  <rect class="n" x="566" y="272" width="30" height="24" rx="5"/>
+  <text class="lab" x="581.0" y="289.0" text-anchor="middle">5</text>
+</svg>

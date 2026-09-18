@@ -1,573 +1,610 @@
 # Part 1: Traversal
 
-Audience: Senior and staff interviews
-Language: Go 1.22
-Prerequisite: none. Parts [2](02-ordering-and-cycles.md), [3](03-shortest-paths.md), and [4](04-connectivity-mst.md) build on the loop in this file.
+## 1. Storing a graph
 
-```text
-definition -> invariant -> variation -> problem family -> code
-```
+A graph is a set of nodes joined by edges. An undirected edge `u – v` can be walked both ways. A directed edge `u → v` goes from `u` to `v` only. Part 3 adds a cost to each edge.
 
-## A graph is a relation
-
-A graph is a set of nodes and a set of edges, where an edge is an ordered or unordered pair of nodes. Everything else is a question about those nodes and edges:
-
-- Can I get from `a` to `b`? (reachability)
-- What is the fewest edges from `a` to `b`? (unweighted shortest path)
-- What is the cheapest route? (weighted shortest path)
-- Is there a cycle? Is it connected? Can it be 2-colored?
-
-Graphs seem to need many different algorithms because each question changes the **order** you visit nodes and **what you record** when you arrive. Underneath, the traversal is the same loop.
-
-```text
-directed:    a -> b      edge goes one way
-undirected:  a -- b      store it both ways: b appears in a's list and a in b's
-weighted:    a -3-> b    the edge carries a number
-```
-
-## The invariant: frontier plus visited
-
-Pick any node, then repeatedly expand the boundary of what you have discovered. You need two pieces of state:
-
-- a **frontier**: nodes that are discovered but whose neighbors are not fully explored yet,
-- a **visited** marker: so a node is never put into the frontier twice.
-
-The invariant that must hold after every step:
-
-```text
-every node is in exactly one of three states:
-  unseen    -> never discovered
-  frontier  -> discovered, neighbors not yet expanded
-  done      -> discovered and expanded
-once a node leaves "unseen" it never returns to it
-```
-
-That last line is why a traversal ends on a finite graph and runs in linear time: each node is discovered once, and each edge is examined a bounded number of times.
-
-![A traversal moves nodes unseen to frontier to done, exactly once each](assets/graph/traversal-spine.svg)
-
-The only choice left is which node to take out of the frontier next. That choice is the difference between BFS and DFS, and later between Dijkstra and Prim.
-
-## Representations: choose by what you will ask
-
-Before the loop, you need the graph in memory. There are four shapes, and the right one depends on the question.
-
-```text
-Adjacency list   g[u] = [v1, v2, ...]      sparse graphs, default choice
-Adjacency matrix m[u][v] = 1 or weight     dense graphs, O(1) edge lookup
-Edge list        edges = [(u,v,w), ...]    Kruskal, Bellman-Ford
-Implicit         neighbors(state) computes on demand   grids, puzzles
-```
-
-| Representation | Space | "Is u–v an edge?" | "All neighbors of u?" | Use when |
-| --- | --- | --- | --- | --- |
-| Adjacency list | O(V+E) | O(deg u) | O(deg u) | most problems |
-| Adjacency matrix | O(V²) | O(1) | O(V) | dense, or Floyd-Warshall |
-| Edge list | O(E) | O(E) | O(E) | you process edges, not nodes |
-| Implicit | O(1) stored | computed | computed | grid / state-space |
-
-Building an adjacency list from an edge list is the most common first step in an interview:
+Problems usually give you `n` and a list of edges, with nodes numbered `0` to `n-1`. Before you can walk anything you need the answer to "who are the neighbors of `u`?" in `O(1)`, so the first step is to turn the edge list into an adjacency list: `g[u]` is the slice of `u`'s neighbors.
 
 ```go
-// n nodes labeled 0..n-1, edges given as pairs.
-func buildUndirected(n int, edges [][]int) [][]int {
-    g := make([][]int, n)
-    for _, e := range edges {
-        u, v := e[0], e[1]
-        g[u] = append(g[u], v)
-        g[v] = append(g[v], u) // undirected: store both directions
-    }
-    return g
+func buildGraph(n int, edges [][]int) [][]int {
+	g := make([][]int, n)
+	for _, e := range edges {
+		u, v := e[0], e[1]
+		g[u] = append(g[u], v)
+		g[v] = append(g[v], u) // undirected: v can reach u too
+	}
+	return g
 }
 ```
 
-For a directed graph, drop the second append. That one line is the only difference:
+![Seven nodes, six edges, and the adjacency list built from them](assets/traversal/graph-and-list.svg)
+
+This graph is the running example for the whole part. Nodes 5 and 6 are not connected to the rest, which matters in section 8.
+
+For a directed graph, drop the second append:
 
 ```diff
   g[u] = append(g[u], v)
-- g[v] = append(g[v], u) // undirected: store both directions
-+ // directed: edge goes u -> v only
+- g[v] = append(g[v], u) // undirected: v can reach u too
 ```
 
-## The universal traversal skeleton
+Other inputs you will meet:
 
-Here is the loop every later algorithm edits. It uses a generic `frontier` so the only thing you change per algorithm is how `pop` chooses the next node.
+| Form | Looks like | Neighbors of `u` cost | Seen in |
+| --- | --- | --- | --- |
+| Adjacency list | `g[u] = [1, 2]` | `O(deg u)` | most problems |
+| Adjacency matrix | `m[u][v] == 1` | `O(n)`, a whole row | LC 547 (section 8), Floyd-Warshall |
+| Edge list | `[[u, v, w], ...]` | `O(E)` | Kruskal, Bellman-Ford |
+| Implicit | a grid, a lock, a word | computed on the fly | sections 9 to 11 |
+
+## 2. Walking a graph
+
+**Problem ([LC 1971 Find if Path Exists in Graph](https://leetcode.com/problems/find-if-path-exists-in-graph/)):** given an undirected graph, is there a path from `source` to `destination`?
+
+```text
+Input:  n = 6, edges = [[0,1],[0,2],[3,5],[5,4],[4,3]], source = 0, destination = 5
+Output: false        (0, 1, 2 and 3, 4, 5 are separate groups)
+```
+
+By hand, you would start at `source` and keep a to-do list of nodes you have found but not yet looked around. Take one node off the list, look at its neighbors, and add each neighbor you have not seen before. When the list runs out, you have found everything reachable. Mark a node as seen the moment you add it, so no node goes on the list twice.
+
+That to-do list is called the frontier. Here it is a slice used as a stack: `append` pushes, and cutting the last element pops.
 
 ```go
-func traverse(g [][]int, src int) {
-    n := len(g)
-    seen := make([]bool, n)
-
-    seen[src] = true
-    frontier := []int{src} // <-- the data structure here picks the algorithm
-
-    for len(frontier) > 0 {
-        u := pop(&frontier) // <-- ordering rule lives here
-        // process(u)
-        for _, v := range g[u] {
-            if !seen[v] {
-                seen[v] = true       // mark on discovery, not on expansion
-                push(&frontier, v)   // relaxation rule lives here
-            }
-        }
-    }
+func validPath(n int, edges [][]int, source, destination int) bool {
+	g := buildGraph(n, edges)
+	seen := make([]bool, n)
+	seen[source] = true
+	stack := []int{source}
+	for len(stack) > 0 {
+		u := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if u == destination {
+			return true
+		}
+		for _, v := range g[u] {
+			if !seen[v] {
+				seen[v] = true // mark on push
+				stack = append(stack, v)
+			}
+		}
+	}
+	return false
 }
 ```
 
-Two lines matter for the rest of the series:
+![The stack and the seen set after each pop, starting from node 0](assets/traversal/reach-trace.svg)
 
-```text
-pop  -> "which discovered node do I expand next?"   = ordering rule
-push  + the marking next to it -> "what do I record about v?" = relaxation rule
+Each node is pushed once and popped once. Popping `u` scans `g[u]`, which has `deg(u)` entries, and the degrees of all nodes add up to `2E` (every undirected edge is listed at both ends). So the whole walk is `O(V + E)`, and `seen` adds `O(V)` space.
+
+> [!WARNING]
+> Mark `seen[v]` when you push `v`, not when you pop it. If you mark on pop, a node with many already-found neighbors gets pushed once per neighbor before it is ever popped. The answer is still right here, but the stack can grow to `O(E)`.
+
+The only choice this loop leaves open is which node to take from the frontier next. Taking the newest and taking the oldest visit the same nodes, in very different orders, and each order answers different questions. The next two sections take them in turn.
+
+## 3. Depth-first search
+
+Section 2's loop always takes the newest node off the stack, so it keeps moving away from the start and only comes back when it runs out of new nodes. Written with recursion, that walk is depth-first search (DFS), and recursion shows you something the slice stack hides.
+
+**What we tweak:** section 2's slice stack becomes Go's call stack. Pushing `v` becomes calling `dfs(v)`, and the call returns only after everything it leads to has been explored. That return gives each node a second moment: `u` is finished.
+
+```diff
+- seen[v] = true
+- stack = append(stack, v)
++ dfs(g, v, seen) // returns when everything reachable through v is done
 ```
-
-One detail matters a lot: **mark `seen[v] = true` when you push, not when you pop.** If you mark on pop, the same node can be pushed many times before it is expanded, and the frontier can grow very large. Mark on discovery and each node enters the frontier exactly once.
-
-### Why a traversal is O(V + E)
-
-The runtime follows directly from the invariant. Count the work in two separate parts:
-
-```text
-per-node work: each node is pushed once, popped once, expanded once.
-               (the "mark on discovery" rule guarantees "once".)   -> O(V) total
-
-per-edge work: expanding u scans its adjacency list g[u], which has deg(u) entries.
-               you expand each u exactly once, so you scan each edge a fixed
-               number of times: once per direction.                -> O(E) total
-```
-
-The inner `for _, v := range g[u]` loop does not cost V per node. A node with 1000 neighbors costs 1000 and a node with 2 neighbors costs 2. The cost is the node's *degree*, and degrees add up to the edge count, not to V × V:
-
-```text
-sum over all nodes of deg(u) = 2E   (undirected: every edge has two endpoints)
-                             = E    (directed: every edge has one tail)
-```
-
-So the total is `O(V) + O(E) = O(V + E)`. The `V` term is real and cannot be dropped: you still allocate `seen` and may start a traversal from each node (the component loop later), even nodes with no edges at all.
-
-![Per-node work sums to O(V); per-edge scans sum to O(E) because degrees add up to 2E](assets/graph/traversal-complexity.svg)
-
-The bound depends on two things:
-
-```text
-1. Adjacency list, not matrix. With a matrix, "neighbors of u" costs O(V) to
-   scan even if u has 2 edges, making the whole traversal O(V^2). The list is
-   what turns per-node work into per-edge work.
-2. O(1) membership in `seen`. A boolean array (or visited grid) gives O(1)
-   marking and checking. If `seen` were a tree-based set, every check would
-   add a log factor: O((V + E) log V).
-```
-
-Every algorithm in the series is compared against this bound. BFS and DFS match it; Dijkstra adds a `log V` heap factor on top of the same edge scans (Part 3); union-find beats it for pure connectivity queries (Part 4).
-
-## Variation: BFS = make the frontier a FIFO queue
-
-**What we tweak:** `pop` takes the *oldest* node in the frontier.
-
-A FIFO queue expands nodes in the order they were discovered, which means it finishes everything at distance 1 before anything at distance 2. The frontier is always a set of "rings" at increasing distance from the source.
-
-![BFS expands the graph in concentric layers from the source](assets/graph/bfs-layers.svg)
-
-```go
-func bfs(g [][]int, src int) {
-    n := len(g)
-    seen := make([]bool, n)
-
-    seen[src] = true
-    queue := []int{src}
-
-    for len(queue) > 0 {
-        u := queue[0]    // oldest first: FIFO
-        queue = queue[1:]
-        for _, v := range g[u] {
-            if !seen[v] {
-                seen[v] = true
-                queue = append(queue, v)
-            }
-        }
-    }
-}
-```
-
-The invariant BFS adds on top of the traversal invariant:
-
-```text
-nodes leave the queue in non-decreasing order of distance from src
-=> the first time you see v, you have found a shortest (fewest-edge) path to v
-```
-
-That is why BFS gives unweighted shortest distances without extra work. Part 3 starts from here.
-
-## Variation: process the frontier one layer at a time
-
-**What we tweak:** drain the queue in fixed-size batches so you know the current distance.
-
-Many problems need the layer number (how many edges deep), not just reachability. Snapshot the queue length at the top of each round; everything in that snapshot is at the same distance.
-
-```go
-dist := 0
-for len(queue) > 0 {
-    size := len(queue) // everything currently in the queue is at `dist`
-    for i := 0; i < size; i++ {
-        u := queue[0]
-        queue = queue[1:]
-        for _, v := range g[u] {
-            if !seen[v] {
-                seen[v] = true
-                queue = append(queue, v)
-            }
-        }
-    }
-    dist++ // finished one whole layer
-}
-```
-
-Level-order problems use this layer batching, and Part 3 reuses it for multi-source BFS. It fits any problem that asks for the minimum number of steps.
-
-- [Rotting Oranges (LC 994)](https://leetcode.com/problems/rotting-oranges/)
-- [Word Ladder (LC 127)](https://leetcode.com/problems/word-ladder/)
-
-## Variation: DFS = make the frontier a stack
-
-**What we tweak:** `pop` takes the *newest* node in the frontier.
-
-Take the most recently discovered node first and you dive as deep as possible before backing up. The frontier becomes a single path from the source down to where you currently are. That path is the call stack.
-
-![DFS dives deep along one path; the frontier is the call stack](assets/graph/dfs-stack.svg)
-
-DFS is almost always written with recursion, because the language's call stack *is* the frontier:
 
 ```go
 func dfs(g [][]int, u int, seen []bool) {
-    seen[u] = true
-    // pre-order work: you are entering u
-    for _, v := range g[u] {
-        if !seen[v] {
-            dfs(g, v, seen)
-        }
-    }
-    // post-order work: you are leaving u, subtree fully explored
+	seen[u] = true
+	// arrive: first time at u
+	for _, v := range g[u] {
+		if !seen[v] {
+			dfs(g, v, seen)
+		}
+	}
+	// finish: every node reachable through u is done
 }
 ```
 
-The explicit-stack version shows that only the container changes. It is the BFS code with one word changed:
+![Arrive and finish times for a DFS from node 0](assets/traversal/dfs-enter-leave.svg)
+
+On the running example, the walk goes 0, 1, 3, 2. Node 2's neighbors 0 and 3 are both seen, so 2 finishes first. Back at 3 it goes on to 4, which finishes, then 3 finishes, then 1, then 0. The edge `0 – 2` is never walked, because 2 was reached through 3 first.
+
+This shape gives DFS three properties, and every DFS algorithm in the later parts uses one of them.
+
+The calls that have not returned yet are exactly the path from the start to the current node. When 2 is being explored, the open calls are 0, 1, 3, 2. So an edge from the current node to a node whose call is still open leads back up this path and closes a cycle. [Part 2](02-ordering-and-cycles.md) detects cycles this way.
+
+When `dfs(u)` returns, every node reachable from `u` is finished. Code placed after the loop can use results from all of them. Recording nodes as they finish gives a dependency order in Part 2, and comparing how far each part of the tree can climb back up gives bridges in [Part 4](04-connectivity-mst.md).
+
+DFS finishes one branch completely before starting the next. If you clear `seen[u]` in the finish slot, a node can be visited again through a different path, and the walk tries every path from the start. That is backtracking, and it costs exponential time.
+
+> [!NOTE]
+> Section 2's slice stack pops `u` before visiting any of `u`'s neighbors, so nothing tells you when they are all done. It has no finish moment, and nodes marked on push are not the current path either. The workaround pushes each node twice, once for "arrive" and once underneath for "finish". Recursion does this for you, so use recursion whenever you need the finish moment or the current path.
+
+> [!TIP]
+> Deep recursion is safe in Go. Goroutine stacks grow on demand up to 1 GB, and a DFS down a 1,000,000-node chain used about 128 MB of stack when tested for this note. Switch to a slice stack only if memory is tight.
+
+## 4. Breadth-first search
+
+**Problem:** in the running example, how many edges is each node from node 0?
+
+```text
+Input:  the graph from section 1, src = 0
+Output: dist = [0, 1, 1, 2, 3, -1, -1]      (-1 means unreachable)
+```
+
+**What we tweak:** section 2's loop takes the newest node. Take the oldest instead, from the front of a queue, and the walk spreads out evenly from the start instead of running down one path. Then a `dist` slice replaces `seen`: `-1` means unseen, and a neighbor found from `u` is one edge further than `u`.
 
 ```diff
-- u := queue[0]           // oldest first: FIFO -> BFS
-- queue = queue[1:]
-+ u := stack[len(stack)-1] // newest first: LIFO -> DFS
-+ stack = stack[:len(stack)-1]
+- u := stack[len(stack)-1]
+- stack = stack[:len(stack)-1]
++ u := queue[0]
++ queue = queue[1:]
+  for _, v := range g[u] {
+-     if !seen[v] {
+-         seen[v] = true
+-         stack = append(stack, v)
++     if dist[v] == -1 {
++         dist[v] = dist[u] + 1
++         queue = append(queue, v)
 ```
 
-Written out in full, the iterative DFS is the traversal skeleton with a slice used as a stack: `append` to push, and slice off the last element to pop:
-
 ```go
-func dfsIterative(g [][]int, src int) {
-    n := len(g)
-    seen := make([]bool, n)
-
-    seen[src] = true
-    stack := []int{src}
-
-    for len(stack) > 0 {
-        u := stack[len(stack)-1]   // peek the newest: LIFO
-        stack = stack[:len(stack)-1] // pop
-        // pre-order work for u goes here
-        for _, v := range g[u] {
-            if !seen[v] {
-                seen[v] = true        // mark on push, same as BFS
-                stack = append(stack, v)
-            }
-        }
-    }
+func bfsDist(g [][]int, src int) []int {
+	dist := make([]int, len(g))
+	for i := range dist {
+		dist[i] = -1
+	}
+	dist[src] = 0
+	queue := []int{src}
+	for len(queue) > 0 {
+		u := queue[0]
+		queue = queue[1:]
+		for _, v := range g[u] {
+			if dist[v] == -1 {
+				dist[v] = dist[u] + 1
+				queue = append(queue, v)
+			}
+		}
+	}
+	return dist
 }
 ```
 
-Two things to watch if you want it to behave like the recursive version:
+This is breadth-first search (BFS). Why is the first `dist[v]` it writes the smallest possible? The queue always holds some nodes at distance `d` followed by some at distance `d + 1`, and nothing else. Popping a `d` node pushes only `d + 1` nodes, at the back. So every distance-1 node leaves the queue before any distance-2 node, and the first time `v` is reached, it is reached by a shortest path.
 
-```text
-1. Neighbor order is reversed. A slice-stack visits the LAST neighbor first,
-   because it was pushed last and sits on top. If you need the recursive order,
-   push g[u] in reverse: for k := len(g[u]) - 1; k >= 0; k-- { ... }.
+![BFS from node 0 reaches the nodes in layers of equal distance](assets/traversal/bfs-layers.svg)
 
-2. There is no clean post-order moment. Popping u tells you that you are
-   STARTING u, not that u's subtree is finished. The call stack pops a frame
-   only after its children return; a slice-stack does not. Getting post-order
-   from an explicit stack needs a second marker (push (u, entering) then
-   (u, leaving), or a separate "processed" flag) -- which is exactly the
-   machinery recursion gives you for free.
-```
+BFS gives you nodes in order of their distance from the start, which the later parts use in three ways:
 
-The picture below shows the second one. It puts the two stacks side by side right after node `a` has expanded its children, shows why only the recursive stack can run post-order code, and shows how pushing two markers per node fixes the explicit stack.
+- Fewest edges, fewest moves, fewest steps: the first time you reach the target is the answer.
+- Nearest of many starting points: put all of them in the queue first ([Part 3, section 1](03-shortest-paths.md)).
+- Rounds: when something spreads one step per minute, the round number is the layer number.
 
-![Recursive call stack keeps a's frame open until children return; a slice-stack pops a at the start, so post-order needs an enter/leave marker per node](assets/graph/dfs-postorder-stack.svg)
+For rounds, process the queue one layer at a time. Take `len(queue)` at the top of the round, and everything in that snapshot is at the same distance.
 
-In the recursive stack, `a`'s frame sits *below* its children and pops last, so the code after `a`'s loop runs exactly when its subtree is finished. In the slice-stack, `a` is removed as soon as it starts, so nothing on the stack still represents `a` when its descendants finish. Pushing each node as two entries, `(a, leave)` underneath `(a, enter)`, restores the order. The `leave` marker only reaches the top after every descendant's `enter` and `leave` have been popped, and that is the post-order moment.
-
-This is the main reason DFS is usually written with recursion. DFS has two moments, **entering** a node (pre-order) and **leaving** it (post-order), and the call stack gives you both without extra code:
-
-```text
-pre-order  (on the way down): "I have just discovered u"     -> code before the loop
-post-order (on the way up):   "u's whole subtree is finished" -> code after the loop
-```
-
-Part 2 depends on that post-order moment (topological sort, cycle colors, low-link), so it uses recursion throughout.
-
-**When to prefer recursion vs an explicit stack:**
-
-| Prefer recursion when... | Prefer an explicit stack when... |
-| --- | --- |
-| you need post-order / enter-and-leave work | you only need to *reach* nodes (reachability, flood fill, components) |
-| the algorithm is naturally recursive (topo sort, cycle colors, tree DP, Tarjan) | recursion depth could overflow the call stack: a path of ~10⁵+ nodes (a long chain or a huge grid) is enough |
-| readability matters and depth is bounded | you must control memory or pause/resume the traversal explicitly |
-
-Use recursion first, because it gives you pre-order and post-order directly. Switch to an explicit stack only when recursion depth is a real risk, or when you only need to know which nodes you reached. For the common interview grid (say up to a few thousand cells per path), recursion is fine; for an adversarial single chain of 10⁵ nodes, convert to a stack.
-
-## Variation: visit every component, not just one
-
-**What we tweak:** the source. Instead of one start node, start a fresh traversal from every node not yet seen.
-
-A single BFS or DFS only reaches the component containing the source. To cover a possibly-disconnected graph, wrap the traversal in a loop over all nodes and start whenever you find an unseen one. Each new start is, by definition, a new connected component.
-
+:: tab dist slice
 ```go
-func countComponents(g [][]int) int {
-    n := len(g)
-    seen := make([]bool, n)
-    components := 0
-    for s := 0; s < n; s++ {
-        if !seen[s] {
-            components++ // s is the first node of a brand-new component
-            dfs(g, s, seen)
-        }
-    }
-    return components
+dist[src] = 0
+queue := []int{src}
+for len(queue) > 0 {
+	u := queue[0]
+	queue = queue[1:]
+	for _, v := range g[u] {
+		if dist[v] == -1 {
+			dist[v] = dist[u] + 1
+			queue = append(queue, v)
+		}
+	}
 }
 ```
 
-The invariant that makes this correct:
-
-```text
-when the outer loop reaches an unseen node s,
-s cannot be reachable from any earlier start (or it would already be seen)
-=> each outer-loop trigger is exactly one new component
-```
-
-Problem family:
-
-- [Number of Provinces (LC 547)](https://leetcode.com/problems/number-of-provinces/)
-- [Number of Connected Components in an Undirected Graph (LC 323)](https://leetcode.com/problems/number-of-connected-components-in-an-undirected-graph/)
-- [Number of Islands (LC 200)](https://leetcode.com/problems/number-of-islands/) — same idea on a grid
-
-## Variation: the graph is implicit (grids and states)
-
-**What we tweak:** the representation. The node is not an integer index into `g`; it is a coordinate or a configuration, and neighbors are *computed* instead of stored.
-
-A grid is a graph where each cell `(r,c)` is a node and its neighbors are the in-bounds, walkable adjacent cells. You never build an adjacency list; you generate neighbors when you need them. The traversal loop is the same, except `for _, v := range g[u]` is replaced by a neighbor generator.
-
+:: tab One layer per round
 ```go
-var dirs = [4][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
-
-func bfsGrid(grid [][]byte, sr, sc int) {
-    rows, cols := len(grid), len(grid[0])
-    seen := make([][]bool, rows)
-    for i := range seen {
-        seen[i] = make([]bool, cols)
-    }
-
-    seen[sr][sc] = true
-    type cell struct{ r, c int }
-    queue := []cell{{sr, sc}}
-
-    for len(queue) > 0 {
-        cur := queue[0]
-        queue = queue[1:]
-        for _, d := range dirs { // neighbors computed, not stored
-            nr, nc := cur.r+d[0], cur.c+d[1]
-            if nr < 0 || nr >= rows || nc < 0 || nc >= cols {
-                continue
-            }
-            if seen[nr][nc] || grid[nr][nc] == '#' {
-                continue
-            }
-            seen[nr][nc] = true
-            queue = append(queue, cell{nr, nc})
-        }
-    }
+seen[src] = true
+queue := []int{src}
+for round := 0; len(queue) > 0; round++ {
+	size := len(queue) // every node in the queue now is `round` edges away
+	for i := 0; i < size; i++ {
+		u := queue[0]
+		queue = queue[1:]
+		for _, v := range g[u] {
+			if !seen[v] {
+				seen[v] = true
+				queue = append(queue, v)
+			}
+		}
+	}
 }
 ```
 
-The diff from the integer-node BFS is only the neighbor step:
+## 5. Why DFS does not find shortest paths
+
+**Problem:** in a square with edges `0 – 1`, `1 – 2`, `2 – 3` and `3 – 0`, how many edges is node 3 from node 0?
+
+```text
+Input:  g[0] = [1, 3], start = 0
+Output: 1
+```
+
+BFS gets this right: 1 and 3 both enter the queue from 0 with distance 1. DFS goes from 0 to 1, from 1 to 2, from 2 to 3, and marks 3 at depth 3. When it comes back to 0 and looks at the edge `0 – 3`, node 3 is already seen, so the one-edge path is never used.
+
+![On the square, DFS reaches node 3 at depth 3 while BFS reaches it at distance 1](assets/traversal/dfs-vs-bfs.svg)
+
+The depth at which DFS first reaches a node depends only on the order of the adjacency lists. To guarantee the shortest path, DFS would have to unmark nodes and try every path, which is exponential. BFS finds it in `O(V + E)` because its queue hands out nodes in order of distance.
+
+There is one case where DFS depth is correct: a tree, where every node has exactly one path from the root.
+
+It fails the other way too. BFS has no finish moment: when `u` leaves the queue, the nodes past it have only just been queued. And the queue is not a path, so a seen neighbor in BFS may be on another branch entirely. Questions about the current path or about completion, like a cycle in a directed graph or an order where every task follows its prerequisites, need DFS. Part 2 shows one exception: a dependency order can also be built with a queue, by counting prerequisites instead of watching finish times.
+
+The two also use memory differently. DFS holds the current path, which on a long chain is every node. BFS holds a whole layer, which on a star (one center joined to everything) is every node but one.
+
+## 6. Choosing between DFS and BFS
+
+| The question | Use | Why |
+| --- | --- | --- |
+| can `a` reach `b`, is it connected, how many groups | either | only the set of reached nodes matters |
+| fewest edges, fewest moves, nearest | BFS | the queue hands out nodes in distance order |
+| after how many rounds or minutes | BFS, one layer per round | a round is a layer |
+| a cycle in a directed graph | DFS | needs the current path |
+| order tasks after their prerequisites | DFS or BFS | DFS records finishes; BFS counts prerequisites (Part 2) |
+| bridges, strongly connected groups | DFS | needs the finish moment |
+| every path, every arrangement | DFS with backtracking | tries one branch completely at a time |
+| split into two groups with no edge inside a group | either | the groups are forced whatever the order |
+
+Both are `O(V + E)` time and `O(V)` space.
+
+## 7. What the later parts change
+
+Every algorithm in Parts 2 to 4 keeps one of these two loops and changes one thing. Each change exists because the plain loop gives a wrong answer, or takes too long, on some input. Union-find and Floyd-Warshall are not traversals, and the map shows them apart.
+
+![Every later algorithm, placed under the loop it changes](assets/traversal/algorithm-map.svg)
+
+| Algorithm | Changes | What goes wrong without the change |
+| --- | --- | --- |
+| cycle check with a parent ([P2 §1](02-ordering-and-cycles.md)) | DFS passes the parent down | an undirected edge is seen from both ends and looks like a cycle |
+| three colors ([P2 §2](02-ordering-and-cycles.md)) | seen becomes white, gray, black | in a directed graph, a node finished on another branch looks like a cycle |
+| order by finish time ([P2 §3](02-ordering-and-cycles.md)) | record each node when it finishes | arrive order puts a task before its prerequisites |
+| Kahn's algorithm ([P2 §4](02-ordering-and-cycles.md)) | BFS enqueues at zero unmet prerequisites | BFS on its own reaches a task before its prerequisites are done |
+| two-coloring ([P2 §7](02-ordering-and-cycles.md)) | BFS stores `dist mod 2` | a plain walk does not check the groups |
+| Euler path ([P2 §9](02-ordering-and-cycles.md)) | DFS uses each edge once, records on finish | taking the smallest next stop can reach a dead end early |
+| many sources ([P3 §1](03-shortest-paths.md)) | queue starts with every source | one BFS per source repeats the work |
+| both ends ([P3 §3](03-shortest-paths.md)) | two frontiers that meet | one search on a long path visits about `b^d` nodes |
+| 0-1 BFS ([P3 §4](03-shortest-paths.md)) | deque: cost 0 to the front, 1 to the back | BFS counts every edge as 1 |
+| Dijkstra ([P3 §5](03-shortest-paths.md)) | min-heap by distance | with other costs, a deque no longer keeps distance order |
+| Bellman-Ford ([P3 §7](03-shortest-paths.md)) | relax every edge `V - 1` times | a negative edge can lower a node Dijkstra already treated as final |
+| at most `k` edges ([P3 §8](03-shortest-paths.md)) | `k + 1` rounds, each reading a copy | Dijkstra keeps only the cheapest arrival, not the one with fewer stops |
+| budget in the state ([P3 §9](03-shortest-paths.md)) | node becomes `(place, budget left)` | seen blocks a second arrival that has more budget left |
+| Floyd-Warshall ([P3 §10](03-shortest-paths.md)) | not a traversal: a table over all pairs | one Dijkstra per node is longer to write for small `n` |
+| union-find ([P4 §1](04-connectivity-mst.md)) | not a traversal: groups with a root each | a DFS per new edge costs `O(V)` each time |
+| Kruskal ([P4 §5](04-connectivity-mst.md)) | union-find over edges sorted by cost | a traversal ignores costs |
+| Prim ([P4 §6](04-connectivity-mst.md)) | Dijkstra keyed by one edge, not a path | Dijkstra minimizes paths from one node, not total edge cost |
+| bridges, cut nodes ([P4 §7](04-connectivity-mst.md)) | DFS records `disc` and `low` | removing each edge and re-walking costs `O(E × (V + E))` |
+| strongly connected groups ([P4 §9](04-connectivity-mst.md)) | low-link DFS plus a stack | a walk from every node costs `O(V × (V + E))` |
+
+The rest of this part uses the two loops as they are.
+
+## 8. Counting components
+
+**Problem ([LC 547 Number of Provinces](https://leetcode.com/problems/number-of-provinces/)):** `isConnected[i][j] == 1` means cities `i` and `j` are directly connected. A province is a group of cities connected directly or through others. Count the provinces.
+
+```text
+Input:  isConnected = [[1,1,0],[1,1,0],[0,0,1]]
+Output: 2          (cities 0 and 1, then city 2 alone)
+```
+
+Only the set of reached cities matters, so either walk works (section 6). DFS is shorter to write. One DFS finds everything connected to its start and nothing else. To cover the whole graph, loop over every node and start a new DFS from each one that is still unseen. Each start is a new province: if the node were connected to an earlier start, that earlier DFS would have marked it.
+
+**What we tweak:** section 3's `dfs` read neighbors from `g[u]`. The input here is an adjacency matrix, so the neighbors of `u` are the columns `v` where `isConnected[u][v] == 1`. The outer loop counts how many times a new DFS starts.
 
 ```diff
 - for _, v := range g[u] {
 -     if !seen[v] {
-+ for _, d := range dirs {
-+     nr, nc := cur.r+d[0], cur.c+d[1]
-+     if inBounds(nr, nc) && !seen[nr][nc] && grid[nr][nc] != '#' {
++ for v := 0; v < n; v++ {
++     if isConnected[u][v] == 1 && !seen[v] {
 ```
 
-The same approach covers state-space search, where a "node" is a board configuration, a lock combination, or a tuple of positions, and an "edge" is a legal move. Once you can write `neighbors(state)`, BFS and DFS apply unchanged.
+```go
+func findCircleNum(isConnected [][]int) int {
+	n := len(isConnected)
+	seen := make([]bool, n)
+	var dfs func(u int)
+	dfs = func(u int) {
+		seen[u] = true
+		for v := 0; v < n; v++ {
+			if isConnected[u][v] == 1 && !seen[v] {
+				dfs(v)
+			}
+		}
+	}
+	provinces := 0
+	for s := 0; s < n; s++ {
+		if !seen[s] {
+			provinces++ // s was not reached by any earlier DFS
+			dfs(s)
+		}
+	}
+	return provinces
+}
+```
 
-- [Number of Islands (LC 200)](https://leetcode.com/problems/number-of-islands/)
-- [Flood Fill (LC 733)](https://leetcode.com/problems/flood-fill/)
-- [Open the Lock (LC 752)](https://leetcode.com/problems/open-the-lock/) — node = 4-digit string
-- [Word Ladder (LC 127)](https://leetcode.com/problems/word-ladder/) — node = word, edge = one-letter change
+Scanning a matrix row costs `O(n)` per node, so this is `O(n²)`, which is also the size of the input.
 
-## Problem Set: Code
+On the running example, the loop starts at 0 and reaches 0 to 4, skips them, and starts again at 5. Two components.
 
-### Number of Islands
+## 9. Grids as graphs
 
-> **Problem statement**
->
-> Given an `m x n` grid of `'1'` (land) and `'0'` (water), count the islands. An island is land connected 4-directionally.
+**Problem ([LC 200 Number of Islands](https://leetcode.com/problems/number-of-islands/)):** in a grid of `'1'` (land) and `'0'` (water), count the islands. Land cells connect up, down, left and right.
 
-Each island is one connected component of the implicit grid graph. Sink every cell of an island the first time you touch it so it is never recounted.
+```text
+Input:  grid = [["1","1","0","0","0"],
+                ["1","1","0","0","0"],
+                ["0","0","1","0","0"],
+                ["0","0","0","1","1"]]
+Output: 3
+```
+
+Each land cell is a node, and its neighbors are the land cells next to it. You never build `g`. You compute the four neighbors when you need them.
+
+**What we tweak:** this is section 8 again, counting how many times a new DFS starts, on a different graph. Two things change. The neighbor loop over `g[u]` becomes four calls, one per direction, and each call checks the bounds itself. And instead of a separate `seen`, the DFS overwrites visited land with `'0'`, so a visited cell no longer looks like land.
+
+```diff
+- seen[u] = true
+- for _, v := range g[u] {
+-     if !seen[v] { dfs(v) }
+- }
++ if r < 0 || r >= rows || c < 0 || c >= cols || grid[r][c] != '1' {
++     return
++ }
++ grid[r][c] = '0' // visited
++ sink(r+1, c); sink(r-1, c); sink(r, c+1); sink(r, c-1)
+```
 
 ```go
 func numIslands(grid [][]byte) int {
-    rows, cols := len(grid), len(grid[0])
-    var sink func(r, c int)
-    sink = func(r, c int) {
-        if r < 0 || r >= rows || c < 0 || c >= cols || grid[r][c] != '1' {
-            return
-        }
-        grid[r][c] = '0' // mark visited in place
-        sink(r+1, c)
-        sink(r-1, c)
-        sink(r, c+1)
-        sink(r, c-1)
-    }
-
-    count := 0
-    for r := 0; r < rows; r++ {
-        for c := 0; c < cols; c++ {
-            if grid[r][c] == '1' {
-                count++
-                sink(r, c)
-            }
-        }
-    }
-    return count
+	rows, cols := len(grid), len(grid[0])
+	var sink func(r, c int)
+	sink = func(r, c int) {
+		if r < 0 || r >= rows || c < 0 || c >= cols || grid[r][c] != '1' {
+			return
+		}
+		grid[r][c] = '0' // visited
+		sink(r+1, c)
+		sink(r-1, c)
+		sink(r, c+1)
+		sink(r, c-1)
+	}
+	islands := 0
+	for r := 0; r < rows; r++ {
+		for c := 0; c < cols; c++ {
+			if grid[r][c] == '1' {
+				islands++
+				sink(r, c)
+			}
+		}
+	}
+	return islands
 }
 ```
 
-### Rotting Oranges
+![The scan meets each island at its first cell and sinks the whole island](assets/traversal/islands.svg)
 
-> **Problem statement**
->
-> In a grid, `2` is a rotten orange, `1` is fresh, `0` is empty. Each minute, a fresh orange adjacent to a rotten one rots. Return the minutes until none are fresh, or `-1` if impossible.
+> [!TIP]
+> Overwriting the input is fine when the problem allows it and a value already means "not visited". If the grid must stay unchanged, keep a `seen [][]bool` of the same shape instead. Each row needs its own `make`.
 
-This is layer-batched BFS with **many sources** (every rotten orange starts at distance 0). The layer count is the answer. Part 3 covers multi-source BFS in full; here it only means putting more than one node in the queue at the start.
+[LC 733 Flood Fill](https://leetcode.com/problems/flood-fill/) is the same `sink`, starting from one cell and writing the new color instead of `'0'`:
+
+```text
+Input:  image = [[1,1,1],[1,1,0],[1,0,1]], sr = 1, sc = 1, color = 2
+Output: [[2,2,2],[2,2,0],[2,0,1]]
+```
+
+## 10. Shortest path in a grid
+
+**Problem ([LC 1091 Shortest Path in Binary Matrix](https://leetcode.com/problems/shortest-path-in-binary-matrix/)):** in an `n x n` grid of `0` (open) and `1` (blocked), return the number of cells on the shortest path from the top-left to the bottom-right. Moves go in all 8 directions. Return `-1` if there is no path.
+
+```text
+Input:  grid = [[0,0,0],
+                [1,1,0],
+                [1,1,0]]
+Output: 4          ((0,0) → (0,1) → (1,2) → (2,2))
+```
+
+"Shortest" with every move costing the same means BFS, for the reason in section 5.
+
+**What we tweak:** section 4's `bfsDist` on the grid. The neighbor loop becomes the 8 directions with a bounds check, as in section 9. The distance counts cells, not edges, so the start gets `1`, and `0` can mean "unseen" because no reached cell has distance 0. The loop also returns as soon as it pops the target, since BFS has already found its shortest distance.
+
+```diff
+- dist[src] = 0
++ dist[0][0] = 1 // the path length counts cells
+  ...
+- for _, v := range g[u] {
+-     if dist[v] == -1 {
++ for dr := -1; dr <= 1; dr++ {
++     for dc := -1; dc <= 1; dc++ {
++         nr, nc := cur.r+dr, cur.c+dc
++         if inBounds && grid[nr][nc] == 0 && dist[nr][nc] == 0 {
+```
 
 ```go
-func orangesRotting(grid [][]int) int {
-    rows, cols := len(grid), len(grid[0])
-    type cell struct{ r, c int }
-    var queue []cell
-    fresh := 0
-
-    for r := 0; r < rows; r++ {
-        for c := 0; c < cols; c++ {
-            switch grid[r][c] {
-            case 2:
-                queue = append(queue, cell{r, c}) // every rotten orange is a source
-            case 1:
-                fresh++
-            }
-        }
-    }
-
-    dirs := [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
-    minutes := 0
-    for len(queue) > 0 && fresh > 0 {
-        size := len(queue)
-        for i := 0; i < size; i++ {
-            cur := queue[0]
-            queue = queue[1:]
-            for _, d := range dirs {
-                nr, nc := cur.r+d[0], cur.c+d[1]
-                if nr < 0 || nr >= rows || nc < 0 || nc >= cols || grid[nr][nc] != 1 {
-                    continue
-                }
-                grid[nr][nc] = 2
-                fresh--
-                queue = append(queue, cell{nr, nc})
-            }
-        }
-        minutes++ // one layer = one minute
-    }
-
-    if fresh > 0 {
-        return -1
-    }
-    return minutes
+func shortestPathBinaryMatrix(grid [][]int) int {
+	n := len(grid)
+	if grid[0][0] == 1 || grid[n-1][n-1] == 1 {
+		return -1
+	}
+	dist := make([][]int, n)
+	for r := range dist {
+		dist[r] = make([]int, n)
+	}
+	dist[0][0] = 1
+	type cell struct{ r, c int }
+	queue := []cell{{0, 0}}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		if cur.r == n-1 && cur.c == n-1 {
+			return dist[cur.r][cur.c]
+		}
+		for dr := -1; dr <= 1; dr++ {
+			for dc := -1; dc <= 1; dc++ {
+				nr, nc := cur.r+dr, cur.c+dc
+				if nr < 0 || nr >= n || nc < 0 || nc >= n {
+					continue
+				}
+				if grid[nr][nc] == 1 || dist[nr][nc] != 0 {
+					continue // blocked, or already reached
+				}
+				dist[nr][nc] = dist[cur.r][cur.c] + 1
+				queue = append(queue, cell{nr, nc})
+			}
+		}
+	}
+	return -1
 }
 ```
 
-**Where did `seen` go?** This solution never allocates a `seen` array, but the traversal invariant still holds, because the grid does the same job. The skeleton needs `seen` only to guarantee "once a node leaves `unseen`, it never returns," so each cell is enqueued exactly once. Here the cell's own value carries that state:
+`dr = 0, dc = 0` gives the cell itself, which is already reached, so the `dist != 0` check skips it.
+
+> [!CAUTION]
+> Check that the start and the target are open before the loop. If the start is blocked, the loop would still start from it and could return a path.
+
+## 11. States as nodes
+
+**Problem ([LC 752 Open the Lock](https://leetcode.com/problems/open-the-lock/)):** a lock has 4 wheels of digits `0` to `9`, starting at `"0000"`. One move turns one wheel one step up or down, and `9` wraps to `0`. Some combinations are dead ends that jam the lock. Return the fewest moves to reach `target`, or `-1`.
 
 ```text
-grid[r][c] == 1  -> unseen      (a fresh orange, still enqueueable)
-grid[r][c] == 2  -> seen/done   (rotten: source or just-rotted)
-grid[r][c] == 0  -> not a node  (empty cell, never a candidate)
+Input:  deadends = ["0201","0101","0102","1212","2002"], target = "0202"
+Output: 6          ("0000" → "1000" → "1100" → "1200" → "1201" → "1202" → "0202")
 ```
 
-The line `grid[nr][nc] = 2` does what `seen[v] = true` does in the integer-node BFS, and the guard `grid[nr][nc] != 1` is the `if !seen[v]` check. A fresh cell becomes `2` as soon as it is enqueued, so the `!= 1` test rejects it from then on and no cell is enqueued twice. A separate `seen` would only repeat what the grid already records.
+There is no graph in the input, but there is one: each combination is a node, and each move is an edge. Every combination has 8 neighbors, two per wheel. Fewest moves means BFS.
 
-In general:
+**What we tweak:** section 4's `bfsDist` with a string as the node. `dist` becomes a `map[string]int`, where a missing key means unseen. The neighbor loop builds the 8 next combinations. A dead end is treated like a blocked cell in section 10: never enqueued.
+
+```go
+func openLock(deadends []string, target string) int {
+	dead := map[string]bool{}
+	for _, d := range deadends {
+		dead[d] = true
+	}
+	if dead["0000"] {
+		return -1
+	}
+	dist := map[string]int{"0000": 0}
+	queue := []string{"0000"}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		if cur == target {
+			return dist[cur]
+		}
+		for i := 0; i < 4; i++ {
+			for _, step := range []int{1, 9} { // +1, and -1 written as +9 mod 10
+				b := []byte(cur)
+				b[i] = byte((int(b[i]-'0')+step)%10) + '0'
+				next := string(b)
+				if _, ok := dist[next]; ok || dead[next] {
+					continue
+				}
+				dist[next] = dist[cur] + 1
+				queue = append(queue, next)
+			}
+		}
+	}
+	return -1
+}
+```
+
+At most 10⁴ combinations exist, each with 8 edges, so the search is small no matter the input.
+
+Whenever a problem asks for the fewest moves between configurations (a board, a word, a set of positions), write `neighbors(state)` and run this loop. [Word Ladder](03-shortest-paths.md) in Part 3 is the same shape with words as nodes.
+
+## 12. Copying a graph
+
+**Problem ([LC 133 Clone Graph](https://leetcode.com/problems/clone-graph/)):** given a node of a connected undirected graph, return a deep copy of the whole graph.
 
 ```text
-explicit:  seen []bool        + enqueue when !seen[v]
-in-place:  reuse a cell value + enqueue when value == "unvisited sentinel"
+Input:  adjList = [[2,4],[1,3],[2,4],[1,3]]     (node 1 links to 2 and 4, and so on)
+Output: [[2,4],[1,3],[2,4],[1,3]]               (same shape, all new nodes)
 ```
 
-Fold `seen` into the input when you may mutate it *and* a value already means "not yet processed" (`numIslands` above sinks land with `grid[r][c] = '0'`; `bfsDist` in Part 3 uses `dist[v] == -1` as both the distance and the visited check). Keep a separate `seen` when the input must survive unchanged, or when you still need the original value after visiting.
-
-### Clone Graph
-
-> **Problem statement**
->
-> Given a reference to a node in a connected undirected graph, return a deep copy.
-
-The copy is built during a normal traversal. The `seen` set becomes a map from original node to its clone, which doubles as the cycle guard.
+**What we tweak:** section 3's `dfs` with `seen` replaced by a map from each original node to its copy. The map answers both questions at once: has this node been visited, and what is its copy? The copy goes into the map before the recursive calls, so when a cycle leads back to it, the lookup returns the copy instead of recursing forever.
 
 ```go
 type Node struct {
-    Val       int
-    Neighbors []*Node
+	Val       int
+	Neighbors []*Node
 }
 
 func cloneGraph(node *Node) *Node {
-    if node == nil {
-        return nil
-    }
-    clones := map[*Node]*Node{}
-
-    var dfs func(*Node) *Node
-    dfs = func(cur *Node) *Node {
-        if c, ok := clones[cur]; ok {
-            return c // already cloned: this is the visited check
-        }
-        copy := &Node{Val: cur.Val}
-        clones[cur] = copy // record before recursing, so cycles terminate
-        for _, nb := range cur.Neighbors {
-            copy.Neighbors = append(copy.Neighbors, dfs(nb))
-        }
-        return copy
-    }
-    return dfs(node)
+	if node == nil {
+		return nil
+	}
+	clones := map[*Node]*Node{}
+	var dfs func(cur *Node) *Node
+	dfs = func(cur *Node) *Node {
+		if c, ok := clones[cur]; ok {
+			return c // visited: reuse its copy
+		}
+		c := &Node{Val: cur.Val}
+		clones[cur] = c // before recursing, so cycles stop here
+		for _, nb := range cur.Neighbors {
+			c.Neighbors = append(c.Neighbors, dfs(nb))
+		}
+		return c
+	}
+	return dfs(node)
 }
 ```
 
-## Decision Summary
+## 13. Go pitfalls
 
-| If the problem says... | Think... |
-| --- | --- |
-| can I reach / is it connected | any traversal, BFS or DFS |
-| fewest steps / minimum moves | BFS, read the layer number |
-| explore deeply, enter/leave work | DFS, pre-order and post-order |
-| count groups / islands / provinces | traversal from every unseen node |
-| grid / lock / word / board | implicit graph, write `neighbors(state)` |
-| multiple starting points | seed the BFS queue with all of them |
+- A recursive closure must be declared before it is assigned: `var dfs func(int)` on one line, then `dfs = func(u int) { ... }`. Writing `dfs := func...` fails to compile because `dfs` is not in scope inside its own body.
+- `make([][]bool, rows)` gives `rows` nil slices. Each row needs its own `make([]bool, cols)`, or indexing panics.
+- `queue = queue[1:]` does not free the popped elements right away. The old array is released when `append` grows the slice into a new one. That is fine in interviews. For very long-running queues, use a head index or a ring buffer.
+- Store directions as `[4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}`. An array literal is allocated once, and a typo in one pair is easier to spot.
+- Iterating a `map` gives a random order. If a graph is stored as `map[int][]int` and the output order matters, sort the keys first.
 
-The frontier's data structure decides the algorithm: a queue gives you layers, a stack gives you depth. Part 2 keeps the stack and uses its enter and leave moments.
+## 14. Cheat sheet
+
+| Problem says | Use | Section |
+| --- | --- | --- |
+| can `a` reach `b`, is it connected | any traversal with `seen` | 2 |
+| need the current path or a "finished" moment | recursive DFS | 3 |
+| fewest edges, fewest moves, minimum steps | BFS with `dist` | 4, 10, 11 |
+| after how many rounds or minutes | BFS one layer per round | 4 |
+| count groups, provinces, islands | a new DFS from every unseen node | 8, 9 |
+| grid | 4 or 8 directions, bounds check | 9, 10 |
+| configurations and moves | `neighbors(state)` plus BFS | 11 |
+| copy a graph | DFS with an original-to-copy map | 12 |
+
+```go
+// the loop behind every section
+seen[src] = true
+frontier := []int{src}
+for len(frontier) > 0 {
+	u := pop(&frontier)       // stack: newest (DFS), queue: oldest (BFS)
+	for _, v := range g[u] {
+		if !seen[v] {
+			seen[v] = true    // mark on push
+			frontier = append(frontier, v)
+		}
+	}
+}
+```
+
+## 15. Problem index
+
+| Problem | Section | Idea |
+| --- | --- | --- |
+| [LC 1971 Find if Path Exists in Graph](https://leetcode.com/problems/find-if-path-exists-in-graph/) | 2 | stack walk from `source` |
+| [LC 547 Number of Provinces](https://leetcode.com/problems/number-of-provinces/) | 8 | count DFS starts, matrix input |
+| [LC 200 Number of Islands](https://leetcode.com/problems/number-of-islands/) | 9 | count DFS starts on a grid |
+| [LC 733 Flood Fill](https://leetcode.com/problems/flood-fill/) | 9 | one grid DFS |
+| [LC 1091 Shortest Path in Binary Matrix](https://leetcode.com/problems/shortest-path-in-binary-matrix/) | 10 | grid BFS, 8 directions |
+| [LC 752 Open the Lock](https://leetcode.com/problems/open-the-lock/) | 11 | BFS over combinations |
+| [LC 133 Clone Graph](https://leetcode.com/problems/clone-graph/) | 12 | DFS with an original-to-copy map |
+
+Next: [Part 2, ordering and cycles](02-ordering-and-cycles.md).

@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="636" height="330" viewBox="0 0 636 330" role="img" aria-labelledby="title desc">
+  <title id="title">Kahn&#x27;s algorithm on the same four courses</title>
+  <desc id="desc">Taking a course lowers the in-degree of the courses that need it; 0 means available</desc>
+  <defs>
+    <marker id="m-e" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0.8 L8,4.5 L0,8.2 z" fill="#9d9c96"/></marker>
+    <marker id="m-ea" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0.8 L8,4.5 L0,8.2 z" fill="#2a78d6"/></marker>
+    <marker id="m-eh" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0.8 L8,4.5 L0,8.2 z" fill="#eb6834"/></marker>
+    <marker id="m-ed" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0.8 L8,4.5 L0,8.2 z" fill="#b9b8b2"/></marker>
+    <style>
+      .title { font: 600 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #1a1a19; }
+      .small { font: 400 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #52514e; }
+      .cap   { font: 400 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #8a8984; }
+      .val   { font: 500 15px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #1a1a19; }
+      .lab   { font: 500 13px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #1a1a19; }
+      .rt    { font: 400 13px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #52514e; }
+      .mut   { font: 400 13px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #8a8984; }
+      .bl    { font: 600 12px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #2a78d6; }
+      .or    { font: 600 12px 'JetBrains Mono', 'JetBrainsMono Nerd Font', 'SF Mono', Menlo, Consolas, monospace; fill: #eb6834; }
+      .n     { fill: #f4f3f0; stroke: #cfcec8; stroke-width: 1; }
+      .a     { fill: #e3eefc; stroke: #2a78d6; stroke-width: 1.25; }
+      .h     { fill: #fdeee7; stroke: #eb6834; stroke-width: 2; }
+      .g     { fill: #fcfcfb; stroke: #e2e1dc; stroke-width: 1; }
+      .e     { stroke: #9d9c96; stroke-width: 1.4; fill: none; }
+      .ea    { stroke: #2a78d6; stroke-width: 1.8; fill: none; }
+      .eh    { stroke: #eb6834; stroke-width: 2; fill: none; }
+      .ed    { stroke: #b9b8b2; stroke-width: 1.3; fill: none; stroke-dasharray: 5 4; }
+      .eg    { stroke: #e2e1dc; stroke-width: 1.2; fill: none; }
+      .rule  { stroke: #e2e1dc; stroke-width: 1; }
+      .box   { fill: #f7f7f5; stroke: #e6e5e0; stroke-width: 1; }
+      .band  { fill: #f7f7f5; }
+    </style>
+  </defs>
+  <rect fill="#fcfcfb" width="636" height="330"/>
+  <text x="32" y="36" class="title">Kahn&#x27;s algorithm on the same four courses</text>
+  <text x="32" y="58" class="small">Taking a course lowers the in-degree of the courses that need it; 0 means available</text>
+  <text class="cap" x="40.0" y="96.0" text-anchor="start">step</text>
+  <text class="cap" x="130.0" y="96.0" text-anchor="start">in-degree of 0 1 2 3</text>
+  <text class="cap" x="330.0" y="96.0" text-anchor="start">queue</text>
+  <text class="cap" x="450.0" y="96.0" text-anchor="start">order</text>
+  <text class="rt" x="40.0" y="126.0" text-anchor="start">start</text>
+  <rect class="n" x="130" y="108" width="30" height="26" rx="5"/>
+  <text class="lab" x="145.0" y="126.0" text-anchor="middle">0</text>
+  <rect class="n" x="164" y="108" width="30" height="26" rx="5"/>
+  <text class="lab" x="179.0" y="126.0" text-anchor="middle">1</text>
+  <rect class="n" x="198" y="108" width="30" height="26" rx="5"/>
+  <text class="lab" x="213.0" y="126.0" text-anchor="middle">1</text>
+  <rect class="n" x="232" y="108" width="30" height="26" rx="5"/>
+  <text class="lab" x="247.0" y="126.0" text-anchor="middle">2</text>
+  <rect class="n" x="330" y="108" width="30" height="26" rx="5"/>
+  <text class="lab" x="345.0" y="126.0" text-anchor="middle">0</text>
+  <text class="or" x="40.0" y="164.0" text-anchor="start">take 0</text>
+  <rect class="g" x="130" y="146" width="30" height="26" rx="5"/>
+  <rect class="a" x="164" y="146" width="30" height="26" rx="5"/>
+  <text class="lab" x="179.0" y="164.0" text-anchor="middle">0</text>
+  <rect class="a" x="198" y="146" width="30" height="26" rx="5"/>
+  <text class="lab" x="213.0" y="164.0" text-anchor="middle">0</text>
+  <rect class="n" x="232" y="146" width="30" height="26" rx="5"/>
+  <text class="lab" x="247.0" y="164.0" text-anchor="middle">2</text>
+  <rect class="n" x="330" y="146" width="30" height="26" rx="5"/>
+  <text class="lab" x="345.0" y="164.0" text-anchor="middle">1</text>
+  <rect class="n" x="364" y="146" width="30" height="26" rx="5"/>
+  <text class="lab" x="379.0" y="164.0" text-anchor="middle">2</text>
+  <rect class="n" x="450" y="146" width="30" height="26" rx="5"/>
+  <text class="lab" x="465.0" y="164.0" text-anchor="middle">0</text>
+  <text class="or" x="40.0" y="202.0" text-anchor="start">take 1</text>
+  <rect class="g" x="130" y="184" width="30" height="26" rx="5"/>
+  <rect class="g" x="164" y="184" width="30" height="26" rx="5"/>
+  <rect class="n" x="198" y="184" width="30" height="26" rx="5"/>
+  <text class="lab" x="213.0" y="202.0" text-anchor="middle">0</text>
+  <rect class="a" x="232" y="184" width="30" height="26" rx="5"/>
+  <text class="lab" x="247.0" y="202.0" text-anchor="middle">1</text>
+  <rect class="n" x="330" y="184" width="30" height="26" rx="5"/>
+  <text class="lab" x="345.0" y="202.0" text-anchor="middle">2</text>
+  <rect class="n" x="450" y="184" width="30" height="26" rx="5"/>
+  <text class="lab" x="465.0" y="202.0" text-anchor="middle">0</text>
+  <rect class="n" x="484" y="184" width="30" height="26" rx="5"/>
+  <text class="lab" x="499.0" y="202.0" text-anchor="middle">1</text>
+  <text class="or" x="40.0" y="240.0" text-anchor="start">take 2</text>
+  <rect class="g" x="130" y="222" width="30" height="26" rx="5"/>
+  <rect class="g" x="164" y="222" width="30" height="26" rx="5"/>
+  <rect class="g" x="198" y="222" width="30" height="26" rx="5"/>
+  <rect class="a" x="232" y="222" width="30" height="26" rx="5"/>
+  <text class="lab" x="247.0" y="240.0" text-anchor="middle">0</text>
+  <rect class="n" x="330" y="222" width="30" height="26" rx="5"/>
+  <text class="lab" x="345.0" y="240.0" text-anchor="middle">3</text>
+  <rect class="n" x="450" y="222" width="30" height="26" rx="5"/>
+  <text class="lab" x="465.0" y="240.0" text-anchor="middle">0</text>
+  <rect class="n" x="484" y="222" width="30" height="26" rx="5"/>
+  <text class="lab" x="499.0" y="240.0" text-anchor="middle">1</text>
+  <rect class="n" x="518" y="222" width="30" height="26" rx="5"/>
+  <text class="lab" x="533.0" y="240.0" text-anchor="middle">2</text>
+  <text class="or" x="40.0" y="278.0" text-anchor="start">take 3</text>
+  <rect class="g" x="130" y="260" width="30" height="26" rx="5"/>
+  <rect class="g" x="164" y="260" width="30" height="26" rx="5"/>
+  <rect class="g" x="198" y="260" width="30" height="26" rx="5"/>
+  <rect class="g" x="232" y="260" width="30" height="26" rx="5"/>
+  <text class="mut" x="330.0" y="278.0" text-anchor="start">empty</text>
+  <rect class="n" x="450" y="260" width="30" height="26" rx="5"/>
+  <text class="lab" x="465.0" y="278.0" text-anchor="middle">0</text>
+  <rect class="n" x="484" y="260" width="30" height="26" rx="5"/>
+  <text class="lab" x="499.0" y="278.0" text-anchor="middle">1</text>
+  <rect class="n" x="518" y="260" width="30" height="26" rx="5"/>
+  <text class="lab" x="533.0" y="278.0" text-anchor="middle">2</text>
+  <rect class="n" x="552" y="260" width="30" height="26" rx="5"/>
+  <text class="lab" x="567.0" y="278.0" text-anchor="middle">3</text>
+  <text class="cap" x="130.0" y="312.0" text-anchor="start">blue = in-degree just lowered; blank = taken</text>
+</svg>

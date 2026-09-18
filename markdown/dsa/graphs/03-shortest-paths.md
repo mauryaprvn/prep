@@ -1,751 +1,755 @@
 # Part 3: Shortest Paths
 
-Audience: Senior and staff interviews
-Language: Go 1.22
-Prerequisite: [Part 1 — Traversal](01-traversal.md). Every algorithm here is the Part 1 loop with the relaxation rule made explicit.
+[Part 1, section 4](01-traversal.md) showed why BFS distances are right: the queue holds nodes of distance `d` and then `d + 1`, because every edge adds exactly 1. Sections 1 to 3 keep that and change where the search starts and ends. From section 4 on, edges have costs, and each section fixes the loop for the costs the one before it gets wrong.
+
+## 1. Many starting points
+
+**Problem ([LC 994 Rotting Oranges](https://leetcode.com/problems/rotting-oranges/)):** in a grid, `2` is a rotten orange, `1` a fresh one and `0` an empty cell. Every minute, each fresh orange next to a rotten one rots. Return the minutes until no fresh orange is left, or `-1` if some never rot.
 
 ```text
-definition -> invariant -> variation -> problem family -> code
+Input:  grid = [[2,1,1],
+                [1,1,0],
+                [0,1,1]]
+Output: 4
 ```
 
-## The idea: "first time seen" was a relaxation all along
+Each fresh orange rots at a time equal to its distance from the nearest rotten orange. Running one BFS per rotten orange and taking the minimum works, but costs one full BFS per source. Instead, put every rotten orange in the queue before the loop starts, all at distance 0. The queue still holds distance `d` nodes followed by `d+1` nodes, so each cell is still reached first by its nearest source.
 
-In Part 1, BFS set a distance the first time it discovered a node, and that was correct because the FIFO queue handed out nodes in distance order. Give that step a name:
+![Two rotten oranges spread at once; each cell shows the minute it rots](assets/shortest-paths/rotting.svg)
 
-```text
-relax(u, v, w):
-    if dist[u] + w < dist[v]:
-        dist[v] = dist[u] + w
-        parent[v] = u
-```
-
-A shortest-path algorithm is now fully described by two choices:
-
-```text
-1. which node do I pull from the frontier next?   (ordering rule)
-2. when do I trust dist[u] as final?              (the settle condition)
-```
-
-![Relaxation: an edge offers v a cheaper route through u](assets/graph/relaxation.svg)
-
-BFS is the special case where every weight is 1, so distance order equals discovery order and `dist[u]` is final the moment `u` is dequeued. The rest of this part drops that assumption, one weight model at a time.
-
-```text
-all weights = 1        -> BFS (queue)
-weights in {0,1}       -> 0-1 BFS (deque)
-weights >= 0           -> Dijkstra (min-heap)
-weights any, no neg cycle -> Bellman-Ford (relax all edges V-1 times)
-all pairs              -> Floyd-Warshall (DP over intermediates)
-```
-
-## Variation: BFS distance, made explicit
-
-**What we tweak:** store the distance the relaxation produces instead of a bare `seen` flag.
-
-```go
-func bfsDist(g [][]int, src int) []int {
-    n := len(g)
-    dist := make([]int, n)
-    for i := range dist {
-        dist[i] = -1 // -1 = unreached
-    }
-
-    dist[src] = 0
-    queue := []int{src}
-    for len(queue) > 0 {
-        u := queue[0]
-        queue = queue[1:]
-        for _, v := range g[u] {
-            if dist[v] == -1 { // first time seen = relaxed once, and it is final
-                dist[v] = dist[u] + 1
-                queue = append(queue, v)
-            }
-        }
-    }
-    return dist
-}
-```
-
-`dist[v] == -1` works as both the visited check and the relaxation guard. With unit weights, the first relaxation is always the best, so no node is ever relaxed twice. That stops being true once weights differ.
-
-- [Shortest Path in Binary Matrix (LC 1091)](https://leetcode.com/problems/shortest-path-in-binary-matrix/)
-
-## Variation: multi-source BFS
-
-**What we tweak:** seed the queue with *every* source at distance 0.
-
-If you want the distance from each node to its *nearest* source among many, you do not run BFS once per source. You push all sources first. The queue still hands out nodes in distance order, so the first time a node is reached, it is reached from the closest source.
-
-```go
-func multiSourceBFS(g [][]int, sources []int) []int {
-    n := len(g)
-    dist := make([]int, n)
-    for i := range dist {
-        dist[i] = -1
-    }
-
-    queue := make([]int, 0, len(sources))
-    for _, s := range sources {
-        dist[s] = 0
-        queue = append(queue, s) // all sources enter the first layer together
-    }
-
-    for len(queue) > 0 {
-        u := queue[0]
-        queue = queue[1:]
-        for _, v := range g[u] {
-            if dist[v] == -1 {
-                dist[v] = dist[u] + 1
-                queue = append(queue, v)
-            }
-        }
-    }
-    return dist
-}
-```
-
-The diff from single-source BFS is only the seeding loop. It is the same as adding a virtual source connected to every real source with a zero-cost edge.
+**What we tweak:** Part 1's grid BFS, with two changes. The queue starts with every rotten orange instead of one cell. The loop runs one layer per round, as in Part 1 section 4, because the answer is the number of rounds. A `fresh` counter tells you at the end whether any orange was never reached. Setting a cell to `2` marks it as seen.
 
 ```diff
 - dist[src] = 0
 - queue := []int{src}
-+ for _, s := range sources {
-+     dist[s] = 0
-+     queue = append(queue, s)
++ for every cell with grid[r][c] == 2 {
++     queue = append(queue, cell{r, c}) // all sources at distance 0
 + }
 ```
 
-- [Rotting Oranges (LC 994)](https://leetcode.com/problems/rotting-oranges/)
-- [01 Matrix (LC 542)](https://leetcode.com/problems/01-matrix/) — sources are all the zeros
-- [Walls and Gates (LC 286)](https://leetcode.com/problems/walls-and-gates/)
-
-## Variation: 0-1 BFS with a deque
-
-**What we tweak:** edges cost 0 or 1, so push a 0-edge neighbor to the **front** of the frontier and a 1-edge neighbor to the **back**.
-
-A plain queue assumes every edge advances the distance by the same amount. With weights in `{0,1}`, a 0-edge keeps you in the *current* distance layer and a 1-edge moves you to the next. A deque models exactly that: front = "still this layer," back = "next layer." This keeps the deque in non-decreasing distance order without a heap.
-
-![0-1 BFS: 0-edges go to the front, 1-edges to the back of a deque](assets/graph/01-bfs-deque.svg)
-
-This is the first **weighted** section, and an unweighted adjacency list can't hold costs. In Part 1 the graph was `g [][]int`, where `g[u]` listed the neighbor ids reachable from `u`. A weighted graph needs one more number per neighbor, the edge's cost, so each adjacency entry becomes a small struct instead of an `int`:
-
 ```go
-// One outgoing edge from some node: where it leads, and what it costs.
-type Edge struct {
-    to     int // id of the neighbor this edge points to
-    weight int // cost of crossing this edge (0 or 1 in this variation)
+func orangesRotting(grid [][]int) int {
+	rows, cols := len(grid), len(grid[0])
+	type cell struct{ r, c int }
+	queue := []cell{}
+	fresh := 0
+	for r := 0; r < rows; r++ {
+		for c := 0; c < cols; c++ {
+			switch grid[r][c] {
+			case 2:
+				queue = append(queue, cell{r, c})
+			case 1:
+				fresh++
+			}
+		}
+	}
+	dirs := [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+	minutes := 0
+	for len(queue) > 0 && fresh > 0 {
+		size := len(queue)
+		for i := 0; i < size; i++ {
+			cur := queue[0]
+			queue = queue[1:]
+			for _, d := range dirs {
+				nr, nc := cur.r+d[0], cur.c+d[1]
+				if nr < 0 || nr >= rows || nc < 0 || nc >= cols || grid[nr][nc] != 1 {
+					continue
+				}
+				grid[nr][nc] = 2 // rotten now, so never enqueued again
+				fresh--
+				queue = append(queue, cell{nr, nc})
+			}
+		}
+		minutes++
+	}
+	if fresh > 0 {
+		return -1
+	}
+	return minutes
 }
 ```
 
-Then `g [][]Edge` is the weighted version of Part 1's `g [][]int`: `g[u]` is the slice of edges leaving `u`, and inside the loop `e.to` is the neighbor and `e.weight` is its cost. Every weighted algorithm from here on (Dijkstra, then Prim in Part 4) uses this same `Edge` type.
+The loop condition checks `fresh > 0` so that the last round, which rots nothing, is not counted. With no fresh oranges at the start, the answer is 0.
 
-```go
-func zeroOneBFS(g [][]Edge, src, n int) []int {
-    const inf = 1 << 30
-    dist := make([]int, n)
-    for i := range dist {
-        dist[i] = inf // unreached
-    }
-    dist[src] = 0
-
-    deque := []int{src}
-    for len(deque) > 0 {
-        u := deque[0] // pop the front
-        deque = deque[1:]
-
-        for _, e := range g[u] {
-            neighbor, cost := e.to, e.weight
-            // relax: is reaching `neighbor` through u cheaper than its best so far?
-            if dist[u]+cost < dist[neighbor] {
-                dist[neighbor] = dist[u] + cost
-                if cost == 0 {
-                    deque = append([]int{neighbor}, deque...) // 0-cost: same layer -> front
-                } else {
-                    deque = append(deque, neighbor) // 1-cost: next layer -> back
-                }
-            }
-        }
-    }
-    return dist
-}
-```
-
-The diff from BFS is the explicit relaxation (`dist[u]+cost < dist[neighbor]`) plus the front/back choice. A node can now be relaxed more than once, so the guard is the distance comparison, not a `seen` flag.
-
-One implementation caveat: `append([]int{e.to}, deque...)` reads cleanly but copies the whole deque, so each front-push is O(n). To actually hit O(V+E), back the deque with a ring buffer or a head/tail index pair (or `container/list`) so both ends are O(1). The slice form above is for readability only.
-
-**Is this only a step toward Dijkstra?** No, you use it on its own. 0-1 BFS is Dijkstra for the case where every edge costs 0 or 1: it gives the same shortest distances without the `log V` heap factor, running in **O(V+E)** instead of **O((V+E) log V)**. When every move is either free or costs one unit, use it instead of a heap. Look for a grid or graph where some moves are free and others cost exactly one:
+[LC 542 01 Matrix](https://leetcode.com/problems/01-matrix/) is the same idea: every `0` is a source, and the answer is each cell's distance to its nearest `0`. Use a `dist` grid with `-1` for unseen, as in Part 1 section 4.
 
 ```text
-free move (cost 0)            charged move (cost 1)
-- walk into an empty cell      - break/remove one obstacle
-- ride an existing edge        - add one new edge / one transfer
-- stay in the same component    - cross into a different one
+Input:  mat = [[0,0,0],[0,1,0],[1,1,1]]
+Output: [[0,0,0],[0,1,0],[1,2,1]]
 ```
 
-This is common on grids: the rules give you the `0`/`1` weights, and saving `log V` matters on grids with 10⁶ cells. It stops working as soon as a weight other than 0 or 1 appears. Then you need the full heap, which is the next variation.
+## 2. Word Ladder
 
-- [Minimum Obstacle Removal to Reach Corner (LC 2290)](https://leetcode.com/problems/minimum-obstacle-removal-to-reach-corner/) — stepping onto an obstacle costs 1, a free cell costs 0.
-- [Minimum Cost to Make at Least One Valid Path in a Grid (LC 1368)](https://leetcode.com/problems/minimum-cost-to-make-at-least-one-valid-path-in-a-grid/) — following the existing arrow is free, turning costs 1.
-
-(Contrast: [Shortest Path in a Grid with Obstacles Elimination (LC 1293)](https://leetcode.com/problems/shortest-path-in-a-grid-with-obstacles-elimination/) looks similar, but every step costs 1, so it is plain BFS with the state augmentation described below, not 0-1 BFS.)
-
-## Variation: Dijkstra = order the frontier by `dist[u]`
-
-**What we tweak:** weights are now arbitrary non-negatives, so the frontier becomes a **min-heap keyed by current distance**. Always expand the closest unsettled node.
-
-With general non-negative weights you cannot expand in insertion order; a later-discovered node might be closer. A min-heap always hands you the smallest tentative distance, and that gives the invariant that makes it correct:
+**Problem ([LC 127 Word Ladder](https://leetcode.com/problems/word-ladder/)):** change `beginWord` into `endWord` one letter at a time. Every word along the way must be in `wordList`. Return the number of words in the shortest sequence, or 0 if none exists.
 
 ```text
-when a node u is popped with the minimum tentative distance,
-no future relaxation can make it smaller (all edge weights >= 0),
-so dist[u] is final the moment it is popped.
+Input:  beginWord = "hit", endWord = "cog",
+        wordList = ["hot","dot","dog","lot","log","cog"]
+Output: 5          ("hit" → "hot" → "dot" → "dog" → "cog")
 ```
 
-![Dijkstra settles the nearest frontier node; settled distances never change](assets/graph/dijkstra-frontier.svg)
-
-Because Go's `container/heap` is verbose, here is the full setup once. It reuses the `Edge` type from the 0-1 BFS section above; later algorithms (Prim in Part 4) reuse the same `Edge` and heap.
-
-```go
-import "container/heap"
-
-// Edge{to, weight} is defined in the 0-1 BFS section above.
-
-type Item struct{ node, dist int } // a heap entry: a node and its tentative distance
-type PQ []Item
-
-func (p PQ) Len() int            { return len(p) }
-func (p PQ) Less(i, j int) bool  { return p[i].dist < p[j].dist } // min by distance
-func (p PQ) Swap(i, j int)       { p[i], p[j] = p[j], p[i] }
-func (p *PQ) Push(x any)         { *p = append(*p, x.(Item)) }
-func (p *PQ) Pop() any {
-    old := *p
-    it := old[len(old)-1]
-    *p = old[:len(old)-1]
-    return it
-}
-
-func dijkstra(g [][]Edge, src, n int) []int {
-    dist := make([]int, n)
-    for i := range dist {
-        dist[i] = 1 << 60
-    }
-    dist[src] = 0
-
-    pq := &PQ{{src, 0}}
-    for pq.Len() > 0 {
-        it := heap.Pop(pq).(Item)
-        u := it.node
-        if it.dist > dist[u] {
-            continue // stale heap entry: a better dist was already settled
-        }
-        for _, e := range g[u] {
-            if dist[u]+e.weight < dist[e.to] {
-                dist[e.to] = dist[u] + e.weight
-                heap.Push(pq, Item{e.to, dist[e.to]})
-            }
-        }
-    }
-    return dist
-}
-```
-
-### Dissecting the loop, one pop at a time
-
-The algorithm repeats three moves until the heap is empty:
-
-```text
-1. pop the smallest (node u, tentative distance d) from the heap
-2. if d is stale (d > dist[u]), skip u — it was already settled cheaper
-3. otherwise settle u as final, and relax each outgoing edge,
-   pushing a fresh heap entry for every neighbor that improves
-```
-
-Move 2, `if it.dist > dist[u] { continue }`, is the confusing line. To see why it exists and when it runs, you need one fact about Go's heap: `container/heap` gives you push and pop but **no decrease-key**. There is no O(log V) way to reach into the heap, find the existing entry for a node, and lower its key. So Dijkstra uses **lazy deletion**: when a neighbor's distance improves, you push a new entry and leave the old, worse one in the heap. So a node can appear in the heap several times, once per improvement.
-
-![A node sits in the heap twice; it settles on the first cheap pop, later pops are stale](assets/graph/dijkstra-stale-entry.svg)
-
-**When move 2 runs.** Trace `s→a (1), s→b (5), a→b (1)`:
-
-```text
-pop s(0)  settle s; relax → push (a,1), (b,5)
-pop a(1)  settle a; relax a→b → dist[b] 5→2 → push (b,2)   heap now has (b,2) AND (b,5)
-pop b(2)  2 == dist[b] → settle b
-pop b(5)  5 > dist[b]=2 → STALE → continue, do nothing
-```
-
-The check fires whenever a node was improved after an entry for it was already pushed, which happens when a node has more than one relaxing in-edge. On a sparse line graph it may never fire; on a dense graph it fires often. Either way each node settles exactly once (its first, smallest pop), and every later pop of that node is discarded in O(1). Correctness is never at risk: a stale pop has an older, larger distance, so acting on it could only make things worse, and the guard skips it.
-
-**Can you avoid stale entries?** Three options, from least to most code:
-
-```text
-lazy deletion (shown)   push duplicates, skip stale pops.   heap holds up to O(E)
-                        Simplest; what almost every interview solution uses.
-
-settled []bool flag     set settled[u]=true on first pop, `if settled[u] {continue}`.
-                        Equivalent to the dist check; some find it clearer. Still
-                        pushes duplicates — it just skips on a bool instead.
-
-indexed / Fibonacci heap real decrease-key: at most one entry per node, heap size
-                        O(V), Θ(E + V log V). Rarely worth the code in an interview;
-                        name it as the theoretical optimum and move on.
-```
-
-The one thing you must **not** do is settle a node when you *push* it. In Part 1's BFS you marked `seen` on push, because with unit weights the first push already had the final distance. In Dijkstra that is false: the first time `v` is pushed, a shorter distance may still be found. **Settle on pop, never on push.** Marking on push is the most common Dijkstra bug.
-
-A few more details to get right:
-
-- **The comparator must be a *min*-heap** (`Less` returns `dist[i] < dist[j]`). A max-heap by mistake gives wrong distances without any error.
-- **For a single target, return the moment you *pop* the target**, not when you push it, because it is only final on pop. This early exit is the most common optimization.
-- **Pick an `INF` sentinel that survives `+ weight` without overflowing.** `1<<60` is safe for Go's 64-bit `int`; `math.MaxInt` then `+w` wraps to negative and corrupts the relaxation.
-- **Mind node labels.** Several problems (e.g. LC 743) number nodes `1..n`; size arrays `n+1` and ignore index 0, or you get an off-by-one.
-- **Guard relaxation from unreached nodes only where it can happen.** In this pop-driven form `dist[u]` is always real (you only relax a settled `u`), so no guard is needed. In the edge-list form (Bellman-Ford, and the `k`-stops variant below) you must check `dist[u] != INF` before relaxing.
-
-### Complexity, derived
-
-Give every line of the code its cost, `(cost of one execution) × (number of executions)`, and add them up. The picture does this line by line:
-
-![Annotating each line of Dijkstra with its cost and run count sums to O((V+E) log V)](assets/graph/dijkstra-complexity.svg)
-
-As one expression, the total work is
-
-```text
-T(V, E)  =  O(V)                +  (#pops)·O(log H)  +  (Σ_u deg(u))·O(1)  +  (#pushes)·O(log H)
-            └ initialize dist ┘    └ extract-min ┘       └ scan each edge ┘    └ heap insert ┘
-```
-
-and three facts simplify it:
-
-- **`Σ_u deg(u) = E`** (directed) or `2E` (undirected) — settling every node scans every out-edge exactly once, so the edge work is linear, not `V × V`.
-- **`#pushes ≤ E`**, because each push comes from one successful relaxation and there are at most `E` of those; and **`#pops ≤ #pushes`**, since you cannot pop more than you push. Both counts are `O(E)`.
-- **`H ≤ E`** (the heap never holds more than the entries pushed), so each heap op costs `O(log H) = O(log E) ≤ O(2 log V)`, using `E ≤ V²`.
-
-Substituting:
-
-```text
-T = O(V) + O(E)·O(log V) + O(E)·O(1) + O(E)·O(log V)
-  = O(V + E log V)
-```
-
-so **`T = O((V + E) log V)`**. For a connected graph `E ≥ V − 1`, the `E log V` term dominates and it is usually written **`O(E log V)`**. In words: you do constant work per *edge* and `log V` work per *heap operation*, and there are `O(E)` heap operations. The `log V` is the cost of using a heap, and it is what lets you handle any non-negative weights instead of only the 0 and 1 that 0-1 BFS's deque handles.
-
-(One more rule, which the next variations depend on: **non-negative weights are mandatory.** A negative edge could improve an already-settled node, breaking "final when popped." When weights can be negative, use Bellman-Ford instead.)
-
-- [Network Delay Time (LC 743)](https://leetcode.com/problems/network-delay-time/)
-- [Path With Minimum Effort (LC 1631)](https://leetcode.com/problems/path-with-minimum-effort/)
-- [Cheapest Flights Within K Stops (LC 787)](https://leetcode.com/problems/cheapest-flights-within-k-stops/) — needs the state augmentation below.
-
-## Variation: modified cost functions
-
-**What we tweak:** keep Dijkstra's machinery, but change what "distance" accumulates and what `Less` compares.
-
-Dijkstra does not require the cost to be a sum of weights. It requires that extending a path never *decreases* the comparison key (monotonicity). Change the relaxation arithmetic and you can solve these problems:
-
-```text
-sum of weights        dist[v] = dist[u] + w           classic shortest path
-max edge on the path   dist[v] = max(dist[u], w)       minimize the worst step
-min edge on the path   dist[v] = min(dist[u], w), max-heap   maximize the bottleneck
-product (0..1 probs)   dist[v] = dist[u] * p,  max-heap   maximize success probability
-```
-
-Path With Minimum Effort minimizes the largest single step, so the relaxation is a `max`, not a `+`:
+**What we tweak:** [Part 1's Open the Lock](01-traversal.md) with words as nodes. There, a combination had 8 neighbors and a dead end was never enqueued. Here a word of length `L` has up to `26 × L` neighbors, made by changing one letter, and a neighbor is enqueued only if it is in the word list. The count starts at 1 because the answer counts words, not moves.
 
 ```diff
-- if dist[u]+e.weight < dist[e.to] {
--     dist[e.to] = dist[u] + e.weight
-+ effort := max(dist[u], e.weight)
-+ if effort < dist[e.to] {
-+     dist[e.to] = effort
+- for i := 0; i < 4; i++ {
+-     for _, step := range []int{1, 9} {
++ for i := range b {
++     for ch := byte('a'); ch <= 'z'; ch++ {
+      ...
+-         if _, ok := dist[next]; ok || dead[next] {
++         if _, ok := dist[next]; ok || !words[next] {
 ```
 
-- [Path With Minimum Effort (LC 1631)](https://leetcode.com/problems/path-with-minimum-effort/) — minimize the max step.
-- [Swim in Rising Water (LC 778)](https://leetcode.com/problems/swim-in-rising-water/) — same min-max shape.
-- [Path With Maximum Probability (LC 1514)](https://leetcode.com/problems/path-with-maximum-probability/) — product, max-heap.
+```go
+func ladderLength(beginWord, endWord string, wordList []string) int {
+	words := map[string]bool{}
+	for _, w := range wordList {
+		words[w] = true
+	}
+	if !words[endWord] {
+		return 0
+	}
+	dist := map[string]int{beginWord: 1}
+	queue := []string{beginWord}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		if cur == endWord {
+			return dist[cur]
+		}
+		b := []byte(cur)
+		for i := range b {
+			orig := b[i]
+			for ch := byte('a'); ch <= 'z'; ch++ {
+				b[i] = ch
+				next := string(b)
+				if _, ok := dist[next]; ok || !words[next] {
+					continue
+				}
+				dist[next] = dist[cur] + 1
+				queue = append(queue, next)
+			}
+			b[i] = orig // restore before changing the next position
+		}
+	}
+	return 0
+}
+```
 
-## Variation: state augmentation (the node is a tuple)
+Generating `26 × L` candidates and looking each up in the set costs `O(26 × L²)` per word, since building each string costs `L`. Comparing every pair of words instead costs `O(N² × L)`, which is slower when the list is long.
 
-**What we tweak:** the graph's "node" gains an extra coordinate, so two visits to the same physical place with different budgets are different states.
+## 3. Searching from both ends
 
-**Why a plain `dist[place]` breaks.** Dijkstra is correct because the first time you pop a place, its distance is final. Add a budget, such as "at most `k` stops" or "you may remove one wall," and that no longer holds. The *cheapest* way to reach a place might use up budget that a slightly more expensive route would have saved, so the cheapest arrival is not always the best one. Formally, the state is no longer **Markovian**: knowing *where* you are doesn't determine what you can do next; you also need to know *how much budget is left*.
+**Problem:** LC 127 again, when the list is large and the answer is long.
 
-Take Cheapest Flights (`0→1` costs 100, `1→2` costs 100, `0→2` costs 500), source 0, destination 2, with at most `k = 1` stop (≤ 2 flights):
+A BFS that finds a path of length `d`, where each node has `b` neighbors, can look at about `b^d` nodes. Start a second BFS from `endWord` and grow both until they meet. Each only has to cover half the distance, so together they look at about `2 × b^(d/2)` nodes. With `b = 10` and `d = 6`, that is 2,000 nodes instead of 1,000,000.
+
+![One search covers the whole distance; two searches each cover half](assets/shortest-paths/bidirectional.svg)
+
+**What we tweak:** section 2 kept one queue. Now there are two frontiers, `front` and `back`, stored as sets so that "does this word touch the other side?" is one lookup. Each round expands the smaller frontier by one layer. If a neighbor is already in the other frontier, the two searches have met and the path length is known.
+
+```go
+func ladderLength(beginWord, endWord string, wordList []string) int {
+	words := map[string]bool{}
+	for _, w := range wordList {
+		words[w] = true
+	}
+	if !words[endWord] {
+		return 0
+	}
+	front := map[string]bool{beginWord: true}
+	back := map[string]bool{endWord: true}
+	seen := map[string]bool{beginWord: true, endWord: true}
+	for length := 1; len(front) > 0 && len(back) > 0; length++ {
+		if len(front) > len(back) {
+			front, back = back, front // always grow the smaller side
+		}
+		next := map[string]bool{}
+		for w := range front {
+			b := []byte(w)
+			for i := range b {
+				orig := b[i]
+				for ch := byte('a'); ch <= 'z'; ch++ {
+					b[i] = ch
+					s := string(b)
+					if back[s] {
+						return length + 1 // the two searches meet
+					}
+					if words[s] && !seen[s] {
+						seen[s] = true
+						next[s] = true
+					}
+				}
+				b[i] = orig
+			}
+		}
+		front = next
+	}
+	return 0
+}
+```
+
+`length` counts the words on the path covered so far by both searches together. Swapping `front` and `back` is safe because changing one letter works the same in both directions.
+
+> [!NOTE]
+> This needs a known single target and edges that can be walked backwards. It does not help with multi-source problems like section 1 or with "reach any cell that satisfies a condition".
+
+## 4. Edges that cost 0 or 1
+
+**Problem ([LC 2290 Minimum Obstacle Removal to Reach Corner](https://leetcode.com/problems/minimum-obstacle-removal-to-reach-corner/)):** in a grid, `0` is an empty cell and `1` an obstacle you may remove. Moving between cells is free, and you move up, down, left or right. Return the fewest obstacles to remove to get from the top-left to the bottom-right.
 
 ```text
-arrive at city 2 directly  0→2      cost 500, used 1 flight, 0 stops
-arrive at city 2 via 1     0→1→2    cost 200, used 2 flights, 1 stop
+Input:  grid = [[0,1,1],
+                [1,1,0],
+                [1,1,0]]
+Output: 2
 ```
 
-If you store city 2 as `dist[2] = min(500, 200) = 200`, you lose the fact that the 200 route used an extra flight. With `k = 0` that route isn't allowed and the real answer is 500, but `dist[2]` no longer has the information to know that. The fix is to keep them separate: make the budget part of the node, so "city 2 reached with 1 flight" and "city 2 reached with 2 flights" are **different nodes**. On that larger graph the settle-once invariant holds again, and ordinary Dijkstra/BFS runs unchanged.
+Think of stepping onto a cell as an edge whose cost is that cell's value: 0 for an empty cell, 1 for an obstacle. Plain BFS counts every edge as 1, so it would minimize steps, not removals.
 
-![Folding the stop count into the node turns one city into several distinct states](assets/graph/state-augmentation.svg)
+Edges now have costs, so the loop needs a new step, called relaxing an edge. You keep the best cost found so far for every node in `dist`, starting at infinity. When you stand at `u` with an edge `u → v` of cost `w`, and `dist[u] + w < dist[v]`, you have found a cheaper way to `v`, so you update `dist[v]`. BFS did the same, where `w` was always 1 and the first update was always the last.
+
+Now the order. BFS worked because the queue held nodes in order of distance. A 0-cost edge leads to a node at the same distance as `u`, so it belongs at the front of the queue, next to `u`'s own layer. A 1-cost edge leads to the next layer, which belongs at the back. A queue you can push onto at both ends is a deque, and this is called 0-1 BFS.
+
+![Obstacles removed to reach each cell; free moves keep the count, obstacles add one](assets/shortest-paths/zero-one.svg)
+
+**What we tweak:** Part 1's grid BFS. `dist` starts at `math.MaxInt` instead of `-1`, and "first time seen" becomes the relax test, since a node can now improve after it was first reached. The single queue becomes a deque. Go has no deque type, so the code uses two slices: `front` is a stack for 0-cost pushes, and `back` is a queue for 1-cost pushes. Pop from `front` while it has anything.
+
+```diff
+- if dist[nr][nc] == -1 {
+-     dist[nr][nc] = dist[cur.r][cur.c] + 1
+-     queue = append(queue, cell{nr, nc})
++ w := grid[nr][nc]
++ if dist[cur.r][cur.c]+w < dist[nr][nc] { // relax
++     dist[nr][nc] = dist[cur.r][cur.c] + w
++     if w == 0 {
++         front = append(front, cell{nr, nc})
++     } else {
++         back = append(back, cell{nr, nc})
++     }
+```
+
+```go
+func minimumObstacles(grid [][]int) int {
+	rows, cols := len(grid), len(grid[0])
+	dist := make([][]int, rows)
+	for r := range dist {
+		dist[r] = make([]int, cols)
+		for c := range dist[r] {
+			dist[r][c] = math.MaxInt
+		}
+	}
+	type cell struct{ r, c int }
+	dist[0][0] = 0
+	var front, back []cell // front: stack for cost 0, back: queue for cost 1
+	back = append(back, cell{0, 0})
+	dirs := [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+	for len(front) > 0 || len(back) > 0 {
+		var cur cell
+		if len(front) > 0 {
+			cur = front[len(front)-1]
+			front = front[:len(front)-1]
+		} else {
+			cur = back[0]
+			back = back[1:]
+		}
+		for _, d := range dirs {
+			nr, nc := cur.r+d[0], cur.c+d[1]
+			if nr < 0 || nr >= rows || nc < 0 || nc >= cols {
+				continue
+			}
+			w := grid[nr][nc]
+			if dist[cur.r][cur.c]+w < dist[nr][nc] {
+				dist[nr][nc] = dist[cur.r][cur.c] + w
+				if w == 0 {
+					front = append(front, cell{nr, nc})
+				} else {
+					back = append(back, cell{nr, nc})
+				}
+			}
+		}
+	}
+	return dist[rows-1][cols-1]
+}
+```
+
+This is `O(V + E)`, like BFS. A cell can be pushed more than once if its distance improves, but a 0/1 cost limits that to a small constant.
+
+[LC 1368 Minimum Cost to Make at Least One Valid Path in a Grid](https://leetcode.com/problems/minimum-cost-to-make-at-least-one-valid-path-in-a-grid/) has the same shape: following a cell's arrow costs 0, and changing it costs 1.
 
 ```text
-plain state:      dist[place]
-augmented state:  dist[place][stopsUsed]   for Cheapest Flights Within K Stops
-                  dist[r][c][hasEraser]     for grid-with-one-removal problems
-                  dist[node][parity]        when only even/odd-length paths count
+Input:  grid = [[1,1,3],[3,2,2],[1,1,4]]     (1 right, 2 left, 3 down, 4 up)
+Output: 0
 ```
 
-The steps are always the same:
+## 5. Any non-negative costs: Dijkstra
+
+**Problem ([LC 743 Network Delay Time](https://leetcode.com/problems/network-delay-time/)):** `times[i] = [u, v, w]` means a signal takes `w` time to travel from node `u` to node `v`. Nodes are numbered 1 to `n`. A signal starts at node `k`. How long until every node has it? Return `-1` if some node never gets it.
 
 ```text
-1. find the hidden number that makes the cheapest arrival not always the best
-2. add it as a dimension of the state (and of the dist / visited arrays)
-3. run the same traversal; an edge now moves you in BOTH place and budget
+Input:  times = [[2,1,1],[2,3,1],[3,4,1]], n = 4, k = 2
+Output: 2
 ```
 
-The cost is the size of the new dimension: `k` stops multiplies the state space (and the runtime) by `k+1`. That is usually fine, which is why a "≤ k something" constraint almost always means adding `k` to the state.
+The answer is the largest shortest-path distance from `k`. With costs other than 0 and 1, a deque no longer keeps nodes in distance order, so use a structure that always hands you the smallest distance: a min-heap.
 
-Written out, the state is `(city, flightsUsed)`, and the table `best[t][city]` is the SVG's columns in code: the cheapest cost to reach `city` using at most `t` flights (`k` stops = `k+1` flights):
+Why is that enough? When you pop the node `u` with the smallest `dist` of anything in the heap, any other route to `u` must leave through some node still in the heap, which already costs at least as much, and costs can't be negative. So `dist[u]` is final the moment it is popped. This is Dijkstra's algorithm.
+
+**What we tweak:** section 4's deque becomes a min-heap of `(node, dist)` pairs. The relax step is the same, and every improvement pushes a new pair. Go's `container/heap` has no way to lower the value of an entry already in the heap, so the old, larger pair for the same node stays behind. When it is popped later its `dist` is bigger than `dist[u]`, and the loop skips it.
+
+```diff
+- if len(front) > 0 { cur = pop front } else { cur = pop back }
++ it := heap.Pop(h).(Item)
++ if it.dist > dist[it.node] {
++     continue // a stale copy: this node already has a smaller dist
++ }
+  ...
+- if w == 0 { front = append(...) } else { back = append(...) }
++ heap.Push(h, Item{e.to, dist[e.to]})
+```
+
+```go
+type Edge struct{ to, w int }
+type Item struct{ node, dist int }
+type MinHeap []Item
+
+func (h MinHeap) Len() int           { return len(h) }
+func (h MinHeap) Less(i, j int) bool { return h[i].dist < h[j].dist }
+func (h MinHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *MinHeap) Push(x any)        { *h = append(*h, x.(Item)) }
+func (h *MinHeap) Pop() any {
+	old := *h
+	it := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return it
+}
+
+const INF = math.MaxInt / 2 // room to add a weight without overflow
+
+func dijkstra(g [][]Edge, src int) []int {
+	dist := make([]int, len(g))
+	for i := range dist {
+		dist[i] = INF
+	}
+	dist[src] = 0
+	h := &MinHeap{{src, 0}}
+	for h.Len() > 0 {
+		it := heap.Pop(h).(Item)
+		u := it.node
+		if it.dist > dist[u] {
+			continue // stale copy
+		}
+		for _, e := range g[u] {
+			if dist[u]+e.w < dist[e.to] {
+				dist[e.to] = dist[u] + e.w
+				heap.Push(h, Item{e.to, dist[e.to]})
+			}
+		}
+	}
+	return dist
+}
+
+func networkDelayTime(times [][]int, n, k int) int {
+	g := make([][]Edge, n+1) // nodes are 1..n; index 0 is unused
+	for _, t := range times {
+		g[t[0]] = append(g[t[0]], Edge{t[1], t[2]})
+	}
+	dist := dijkstra(g, k)
+	ans := 0
+	for v := 1; v <= n; v++ {
+		if dist[v] == INF {
+			return -1
+		}
+		ans = max(ans, dist[v])
+	}
+	return ans
+}
+```
+
+![Node b is pushed twice; the cheaper copy settles it and the other is skipped](assets/shortest-paths/dijkstra-stale.svg)
+
+Each edge can push at most one pair, so the heap holds at most `E` pairs and each push or pop costs `O(log E)`, which is `O(log V)` since `E ≤ V²`. The total is `O((V + E) log V)`.
+
+> [!WARNING]
+> A node's distance is final when it is popped, not when it is pushed. Marking nodes as done when they are pushed, as BFS does, is the most common Dijkstra bug: a later, cheaper route to the node gets ignored.
+
+> [!CAUTION]
+> Dijkstra is wrong with negative edge costs. A negative edge found later could lower the distance of a node already popped and treated as final. Use Bellman-Ford (section 7) instead.
+
+> [!TIP]
+> If you only need the distance to one target, return when the target is popped. That is the first moment its distance is final.
+
+## 6. Changing what a path costs
+
+**Problem ([LC 1631 Path With Minimum Effort](https://leetcode.com/problems/path-with-minimum-effort/)):** a path's effort is the largest height difference between two consecutive cells on it. Return the smallest effort to get from the top-left to the bottom-right.
+
+```text
+Input:  heights = [[1,2,2],[3,8,2],[5,3,5]]
+Output: 2          (1 → 3 → 5 → 3 → 5, largest step 2)
+```
+
+The cost of a path is now its largest step, not the sum of its steps. Dijkstra still works, because its argument only needs one thing: extending a path never makes its cost smaller. `max(effort, step)` is never smaller than `effort`, so the smallest effort in the heap is still final when popped.
+
+**What we tweak:** section 5's relax step. `dist[u] + e.w` becomes `max(effort, step)`. The node is a grid cell, so the heap item holds `r, c` instead of a node number.
+
+```diff
+- if dist[u]+e.w < dist[e.to] {
+-     dist[e.to] = dist[u] + e.w
++ step := abs(heights[nr][nc] - heights[cur.r][cur.c])
++ e := max(cur.effort, step)
++ if e < effort[nr][nc] {
++     effort[nr][nc] = e
+```
+
+```go
+type cellItem struct{ r, c, effort int }
+type CellHeap []cellItem
+
+func (h CellHeap) Len() int           { return len(h) }
+func (h CellHeap) Less(i, j int) bool { return h[i].effort < h[j].effort }
+func (h CellHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *CellHeap) Push(x any)        { *h = append(*h, x.(cellItem)) }
+func (h *CellHeap) Pop() any {
+	old := *h
+	it := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return it
+}
+
+func minimumEffortPath(heights [][]int) int {
+	rows, cols := len(heights), len(heights[0])
+	effort := make([][]int, rows)
+	for r := range effort {
+		effort[r] = make([]int, cols)
+		for c := range effort[r] {
+			effort[r][c] = INF
+		}
+	}
+	effort[0][0] = 0
+	h := &CellHeap{{0, 0, 0}}
+	dirs := [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+	for h.Len() > 0 {
+		cur := heap.Pop(h).(cellItem)
+		if cur.effort > effort[cur.r][cur.c] {
+			continue
+		}
+		if cur.r == rows-1 && cur.c == cols-1 {
+			return cur.effort
+		}
+		for _, d := range dirs {
+			nr, nc := cur.r+d[0], cur.c+d[1]
+			if nr < 0 || nr >= rows || nc < 0 || nc >= cols {
+				continue
+			}
+			step := abs(heights[nr][nc] - heights[cur.r][cur.c])
+			e := max(cur.effort, step)
+			if e < effort[nr][nc] {
+				effort[nr][nc] = e
+				heap.Push(h, cellItem{nr, nc, e})
+			}
+		}
+	}
+	return 0
+}
+
+func abs(x int) int {
+	if x < 0 {
+		return -x
+	}
+	return x
+}
+```
+
+The same change covers other path costs, as long as extending a path never improves it:
+
+| Path cost | Relax with | Heap |
+| --- | --- | --- |
+| sum of weights | `dist[u] + w` | min |
+| largest step ([LC 1631](https://leetcode.com/problems/path-with-minimum-effort/), [LC 778](https://leetcode.com/problems/swim-in-rising-water/)) | `max(dist[u], w)` | min |
+| product of probabilities ([LC 1514](https://leetcode.com/problems/path-with-maximum-probability/)) | `dist[u] * p` | max |
+
+For LC 1514 the best path has the largest probability. Multiplying by `p ≤ 1` never makes a path more likely, so a max-heap gives the same guarantee.
+
+```text
+Input:  n = 3, edges = [[0,1],[1,2],[0,2]], succProb = [0.5,0.5,0.2], start = 0, end = 2
+Output: 0.25000        (0 → 1 → 2 is 0.5 × 0.5, better than 0.2)
+```
+
+LC 778 is LC 1631 with a different step cost: entering a cell costs its own height, and the path cost is still the largest one.
+
+```text
+Input:  grid = [[0,2],[1,3]]
+Output: 3          (you can't reach the corner until the water is at height 3)
+```
+
+## 7. Negative costs: Bellman-Ford
+
+**Problem:** shortest distances from one source when some edges cost less than 0. If a cycle has negative total cost, report it, since going around it forever makes the cost unbounded.
+
+```text
+Input:  n = 3, edges = [[0,1,4],[0,2,5],[2,1,-3]], src = 0
+Output: dist = [0, 2, 5]        (0 → 2 → 1 costs 5 - 3 = 2)
+```
+
+Dijkstra would pop node 1 at cost 4 and call it final before it sees the `-3` edge. Without an order you can trust, drop the order: relax every edge, and repeat.
+
+After one round over all edges, every node whose shortest path has 1 edge has its final distance. After the second round, every node whose shortest path has at most 2 edges does, because its path is a 1-edge path plus one more edge, and that edge was relaxed in round 2. A shortest path never repeats a node, so it has at most `V - 1` edges, and `V - 1` rounds are enough.
+
+If a round after that still improves something, some path keeps getting cheaper as it gets longer, which only happens with a negative cycle.
+
+**What we tweak:** section 5's loop, with the heap removed. Instead of choosing which node to relax next, relax every edge, `V - 1` times. The edges come as a flat list, because the loop never asks for one node's neighbors.
+
+```go
+func bellmanFord(n int, edges [][]int, src int) ([]int, bool) {
+	dist := make([]int, n)
+	for i := range dist {
+		dist[i] = INF
+	}
+	dist[src] = 0
+	for round := 1; round < n; round++ {
+		for _, e := range edges {
+			u, v, w := e[0], e[1], e[2]
+			if dist[u] != INF && dist[u]+w < dist[v] {
+				dist[v] = dist[u] + w
+			}
+		}
+	}
+	for _, e := range edges { // one more round: any change means a negative cycle
+		u, v, w := e[0], e[1], e[2]
+		if dist[u] != INF && dist[u]+w < dist[v] {
+			return dist, false
+		}
+	}
+	return dist, true
+}
+```
+
+It costs `O(V × E)`, far more than Dijkstra, so use it only when costs can be negative or when the number of edges on the path is limited (next section).
+
+> [!WARNING]
+> Keep the `dist[u] != INF` check. Without it, `INF + (-3)` looks smaller than `INF`, and an unreachable node starts "reaching" others.
+
+## 8. At most k edges
+
+**Problem ([LC 787 Cheapest Flights Within K Stops](https://leetcode.com/problems/cheapest-flights-within-k-stops/)):** `flights[i] = [from, to, price]`. Return the cheapest price from `src` to `dst` with at most `k` stops, or `-1`.
+
+```text
+Input:  n = 3, flights = [[0,1,100],[1,2,100],[0,2,500]], src = 0, dst = 2, k = 0
+Output: 500        (0 → 1 → 2 costs 200 but has 1 stop)
+```
+
+`k` stops means at most `k + 1` flights. Section 7 already counts edges: after round `t`, `dist` holds the cheapest cost using at most `t` edges. So run `k + 1` rounds and stop.
+
+There is one catch. Within a round, section 7 reads `dist` values that were already updated earlier in the same round. In the example, round 1 relaxes `0 → 1` and sets `dist[1] = 100`, then relaxes `1 → 2` using that new value and sets `dist[2] = 200`. That is two flights in one round. Section 7 didn't care, because more edges only helped it. Here it breaks the limit.
+
+![With a copy each round adds one flight; without it, one round can chain two](assets/shortest-paths/flights-rounds.svg)
+
+**What we tweak:** section 7's loop runs `k + 1` rounds instead of `n - 1`. At the start of each round, copy `dist` into `prev`, and relax edges reading only from `prev`. Now each round adds exactly one flight. The negative cycle check goes away.
+
+```diff
+- for round := 1; round < n; round++ {
++ for round := 1; round <= k+1; round++ {
++     prev := append([]int(nil), dist...)
+      for _, e := range edges {
+-         if dist[u] != INF && dist[u]+w < dist[v] {
+-             dist[v] = dist[u] + w
++         if prev[u] != INF && prev[u]+w < dist[v] {
++             dist[v] = prev[u] + w
+```
 
 ```go
 func findCheapestPrice(n int, flights [][]int, src, dst, k int) int {
-    const INF = 1 << 30
-
-    // best[t][city] = cheapest cost to reach `city` using at most t flights.
-    best := make([][]int, k+2) // rows t = 0 .. k+1
-    for t := range best {
-        best[t] = make([]int, n)
-        for c := range best[t] {
-            best[t][c] = INF
-        }
-        best[t][src] = 0 // reaching src costs 0 no matter how many flights
-    }
-
-    for t := 1; t <= k+1; t++ {
-        copy(best[t], best[t-1]) // "at most t" includes everything from "at most t-1"
-        for _, f := range flights {
-            u, v, w := f[0], f[1], f[2]
-            // take ONE more flight, reading only the PREVIOUS row
-            if best[t-1][u] != INF && best[t-1][u]+w < best[t][v] {
-                best[t][v] = best[t-1][u] + w
-            }
-        }
-    }
-
-    if best[k+1][dst] == INF {
-        return -1
-    }
-    return best[k+1][dst]
+	dist := make([]int, n)
+	for i := range dist {
+		dist[i] = INF
+	}
+	dist[src] = 0
+	for round := 1; round <= k+1; round++ {
+		prev := append([]int(nil), dist...) // costs using at most round-1 flights
+		for _, f := range flights {
+			u, v, w := f[0], f[1], f[2]
+			if prev[u] != INF && prev[u]+w < dist[v] {
+				dist[v] = prev[u] + w
+			}
+		}
+	}
+	if dist[dst] == INF {
+		return -1
+	}
+	return dist[dst]
 }
 ```
 
-Here is the table filling in, one row per flight budget:
+This is `O(k × E)` time and `O(n)` extra space.
 
-![Filling best[t][city] round by round: copy the row above, then relax each edge from it](assets/graph/cheapest-flights-dp.svg)
+> [!NOTE]
+> Why not Dijkstra? Dijkstra keeps only the cheapest way to reach each city. A cheap route that used many stops can block a pricier route with fewer stops, which you may need later. Dijkstra works only if the node becomes `(city, stops used)`, which is the idea of the next section.
 
-Each round does two things, and the picture shows why both are needed:
+## 9. A budget in the state
 
-- **copy `best[t-1]` into `best[t]`** (green): anything reachable in at most `t-1` flights is reachable in at most `t` too, so the direct `0→2 = 500` from round 1 is kept in round 2.
-- **relax every edge reading only `best[t-1]`** (blue): in round 2, `best[1][1]=100` plus edge `1→2 (100)` gives `200`, which beats the copied `500`. Reading the previous row (never the current one) is what limits each round to **one** extra flight; reading `best[t]` mid-round would let one round chain several flights and go over the budget.
-
-**What one round does, and why there are `k+1` of them.** One round of relaxation extends every path found so far by one more flight. So each row has a clear, cumulative meaning:
+**Problem ([LC 1293 Shortest Path in a Grid with Obstacles Elimination](https://leetcode.com/problems/shortest-path-in-a-grid-with-obstacles-elimination/)):** in a grid of `0` (empty) and `1` (obstacle), you may walk through at most `k` obstacles. Return the fewest steps from the top-left to the bottom-right, or `-1`.
 
 ```text
-row 0 (before any round):  only the source is reachable   → paths using 0 flights
-after round 1:             best[1] = cheapest cost using AT MOST 1 flight
-after round 2:             best[2] = cheapest cost using AT MOST 2 flights
-...
-after round t:             best[t] = cheapest cost using AT MOST t flights
+Input:  grid = [[0,0,0],[1,1,0],[0,0,0],[0,1,1],[0,0,0]], k = 1
+Output: 6
 ```
 
-"`k` stops" means you may pass through `k` intermediate cities, which is `k+1` flights (`k+1` edges). So you relax `k+1` times and read the answer from row `k+1`. Relax more and you would allow paths that are too long; relax fewer and you would miss allowed ones. **Limiting the rounds limits the edges, which limits the stops.** That is the whole technique, and it is why the same loop appears again as Bellman-Ford next.
+Every step costs 1, so this is BFS, not section 4. But marking a cell as seen is wrong now. You might first reach a cell after using up your removals, and later reach it with a removal left, which could be the only way to finish. Those are different situations, so make them different nodes: the node is `(row, col, removals left)`.
 
-**Why the array is `k+2` rows.** You need one row per flight count from `0` through `k+1` *inclusive*: row `0` is the source before any flight, then rows `1 … k+1`. That is `(k+1) − 0 + 1 = k+2` rows. The usual off-by-one is sizing it `k+1`, which drops either the zero-flight base row or the final `k+1` row.
+**What we tweak:** [Part 1's grid BFS](01-traversal.md) with a third coordinate. `seen[r][c]` becomes `seen[r][c][left]`. Stepping onto an obstacle lowers `left` by 1, and a step that would make it negative is not allowed.
 
-The answer is the last row at the target: `best[k+1][dst] = best[2][2] = 200`.
-
-The loop only reads row `t-1` to write row `t`, so you can drop older rows and keep one rolling array plus a copy made at the start of each round. That version is bounded Bellman-Ford:
-
-```go
-// rolling 1-D form: same algorithm, O(n) space instead of O(n·k)
-dist := /* INF everywhere except dist[src] = 0 */
-for t := 0; t <= k; t++ {
-    snapshot := append([]int(nil), dist...) // read the previous round only
-    for _, f := range flights {
-        u, v, w := f[0], f[1], f[2]
-        if snapshot[u] != INF && snapshot[u]+w < dist[v] {
-            dist[v] = snapshot[u] + w
-        }
-    }
-}
-```
-
-This is the link to Bellman-Ford: bounding the number of stops is the same as bounding the number of relaxation rounds. You need the copy: it enforces one edge per round, the same job row `t-1` did above.
-
-**How to spot this in an interview.** You usually find it when your first solution breaks, not from the problem name. The steps:
-
-```text
-1. Model it as plain shortest path first. Node = the obvious thing (a city, a cell).
-2. Sanity-check the greedy invariant out loud: "is the cheapest way to reach X
-   always the best way?" Try to break it with a tiny example.
-3. If a cheap arrival can be WORSE later, find the hidden variable that explains
-   why — the thing the cheap path spent (stops, fuel, a wall-break, a parity flip).
-4. Promote that variable into the node: node = (place, thatVariable). Re-run the
-   same Dijkstra/BFS. The greedy invariant holds again on the bigger graph.
-```
-
-The wording is the quickest clue. A constraint phrased as a **budget or counter**,
-"at most `k` stops," "you may remove one obstacle," "exactly an even number of edges," "with at most `c` fuel", almost always means you should add that counter to the state. In the interview, say it out loud: *"`dist[place]` isn't enough state here, because the best next step also depends on `<the budget>`, so I'll make the node `(place, budget)`."* Check the cost too: the state space and the runtime grow by the size of the new dimension (`k+1` here), so make sure that fits before you start writing code.
-
-- [Cheapest Flights Within K Stops (LC 787)](https://leetcode.com/problems/cheapest-flights-within-k-stops/)
-
-## Variation: Bellman-Ford = drop the ordering, relax everything V−1 times
-
-**What we tweak:** the heap is gone. With negative edges no "closest first" order is safe, so the loop relaxes *every* edge, `V-1` times, which is enough for any shortest path to form.
-
-A shortest path has at most `V-1` edges (no repeated node). One full pass over all edges extends every correct prefix by one more edge, so after `V-1` passes every shortest path is complete.
-
-```text
-invariant after pass i:
-  dist[v] is correct for every shortest path that uses at most i edges
-=> after V-1 passes, all simple shortest paths are settled
+```diff
+- type cell struct{ r, c int }
++ type state struct{ r, c, left int }
+  ...
+- if grid[nr][nc] == 1 || seen[nr][nc] {
++ left := cur.left - grid[nr][nc]
++ if left < 0 || seen[nr][nc][left] {
 ```
 
 ```go
-func bellmanFord(n int, edges [][3]int, src int) ([]int, bool) {
-    const INF = 1 << 60
-    dist := make([]int, n)
-    for i := range dist {
-        dist[i] = INF
-    }
-    dist[src] = 0
-
-    for pass := 0; pass < n-1; pass++ {
-        for _, e := range edges {
-            u, v, w := e[0], e[1], e[2]
-            if dist[u] != INF && dist[u]+w < dist[v] {
-                dist[v] = dist[u] + w
-            }
-        }
-    }
-
-    // one extra pass: any further improvement means a reachable negative cycle
-    for _, e := range edges {
-        u, v, w := e[0], e[1], e[2]
-        if dist[u] != INF && dist[u]+w < dist[v] {
-            return dist, false // negative cycle detected
-        }
-    }
-    return dist, true
+func shortestPath(grid [][]int, k int) int {
+	rows, cols := len(grid), len(grid[0])
+	if k >= rows+cols-2 {
+		return rows + cols - 2 // enough removals to walk straight
+	}
+	seen := make([][][]bool, rows)
+	for r := range seen {
+		seen[r] = make([][]bool, cols)
+		for c := range seen[r] {
+			seen[r][c] = make([]bool, k+1)
+		}
+	}
+	type state struct{ r, c, left int }
+	seen[0][0][k] = true
+	queue := []state{{0, 0, k}}
+	dirs := [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+	for steps := 0; len(queue) > 0; steps++ {
+		size := len(queue)
+		for i := 0; i < size; i++ {
+			cur := queue[0]
+			queue = queue[1:]
+			if cur.r == rows-1 && cur.c == cols-1 {
+				return steps
+			}
+			for _, d := range dirs {
+				nr, nc := cur.r+d[0], cur.c+d[1]
+				if nr < 0 || nr >= rows || nc < 0 || nc >= cols {
+					continue
+				}
+				left := cur.left - grid[nr][nc]
+				if left < 0 || seen[nr][nc][left] {
+					continue
+				}
+				seen[nr][nc][left] = true
+				queue = append(queue, state{nr, nc, left})
+			}
+		}
+	}
+	return -1
 }
 ```
 
-Bellman-Ford gives two things Dijkstra cannot: it tolerates negative edges, and the `V`-th pass *detects negative cycles* (a path that can be made arbitrarily cheap). Cost is `O(V·E)` — pay this only when weights can be negative.
+The state space is `rows × cols × (k + 1)`, which is the cost of the search.
 
-- [Cheapest Flights Within K Stops (LC 787)](https://leetcode.com/problems/cheapest-flights-within-k-stops/) — `k+1` passes is bounded Bellman-Ford.
+When a problem limits something along the path (stops, removals, fuel, keys collected), and reaching a place cheaply can leave you worse off later, add that something to the node. The same Dijkstra or BFS then works on the larger graph.
 
-## Variation: Floyd-Warshall = DP over allowed intermediates
+## 10. Every pair of nodes: Floyd-Warshall
 
-**What we tweak:** ask for *all* pairs at once, and order the work by which nodes are allowed in the middle of a path.
-
-For all-pairs shortest paths on a small dense graph, run a DP whose stages are "paths allowed to route through nodes `0..k`." Adding node `k` as a legal waypoint can only help via the single check "is going through `k` cheaper?"
+**Problem ([LC 1334 Find the City With the Smallest Number of Neighbors at a Threshold Distance](https://leetcode.com/problems/find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance/)):** given weighted undirected edges between `n` cities, return the city with the fewest other cities within `distanceThreshold`. On a tie, return the larger city number.
 
 ```text
-dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])  for k = 0..n-1
-read aloud: best i->j using {0..k} = better of (without k) and (i->k->j)
+Input:  n = 4, edges = [[0,1,3],[1,2,1],[1,3,4],[2,3,1]], distanceThreshold = 4
+Output: 3          (cities 0 and 3 each reach 2 others; 3 is larger)
 ```
 
-The loop order matters: `k` must be the **outermost** loop, because stage `k` builds on the completed stage `k-1`.
+You need the distance between every pair. Running Dijkstra from every city works. Floyd-Warshall is shorter to write when `n` is a few hundred at most.
+
+Number the cities `0` to `n-1`. Suppose `dist[i][j]` holds the shortest path from `i` to `j` that passes only through cities `0` to `k-1` on the way. Now also allow city `k`. A path through `k` goes `i → k → j`, and both halves only need cities below `k`, so `dist[i][k] + dist[k][j]` is its cost. Keep the smaller of that and the old `dist[i][j]`. After allowing every `k`, `dist` holds all shortest paths.
 
 ```go
-func floydWarshall(dist [][]int) {
-    n := len(dist)
-    for k := 0; k < n; k++ { // intermediate node, OUTERMOST
-        for i := 0; i < n; i++ {
-            for j := 0; j < n; j++ {
-                if dist[i][k]+dist[k][j] < dist[i][j] {
-                    dist[i][j] = dist[i][k] + dist[k][j]
-                }
-            }
-        }
-    }
+func findTheCity(n int, edges [][]int, distanceThreshold int) int {
+	dist := make([][]int, n)
+	for i := range dist {
+		dist[i] = make([]int, n)
+		for j := range dist[i] {
+			if i != j {
+				dist[i][j] = INF
+			}
+		}
+	}
+	for _, e := range edges {
+		dist[e[0]][e[1]] = e[2]
+		dist[e[1]][e[0]] = e[2]
+	}
+	for k := 0; k < n; k++ { // k must be the outer loop
+		for i := 0; i < n; i++ {
+			for j := 0; j < n; j++ {
+				if dist[i][k]+dist[k][j] < dist[i][j] {
+					dist[i][j] = dist[i][k] + dist[k][j]
+				}
+			}
+		}
+	}
+	best, bestCount := -1, n+1
+	for i := 0; i < n; i++ {
+		count := 0
+		for j := 0; j < n; j++ {
+			if i != j && dist[i][j] <= distanceThreshold {
+				count++
+			}
+		}
+		if count <= bestCount { // <= so a later city wins ties
+			best, bestCount = i, count
+		}
+	}
+	return best
 }
 ```
 
-Cost is `O(V³)` and space `O(V²)`. Use it when `V` is a few hundred and you need every pair, or when the problem is naturally "reachability/closure" (run the same triple loop with OR for transitive closure).
+It costs `O(n³)` time and `O(n²)` space. `INF` is `math.MaxInt / 2`, so `INF + INF` does not overflow.
 
-- [Find the City With the Smallest Number of Neighbors at a Threshold Distance (LC 1334)](https://leetcode.com/problems/find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance/)
+> [!WARNING]
+> The `k` loop must be outermost. With `i` or `j` outside, `dist[i][k]` is read before it has been improved through the smaller cities, and some paths are missed.
 
-## Decision table: which shortest-path algorithm?
+## 11. Choosing an algorithm
 
-| Weights | Sources × targets | Use | Cost |
+| Edge costs | Question | Use | Time |
 | --- | --- | --- | --- |
-| all 1 | single source | BFS | O(V+E) |
-| all 1, many sources | nearest of many | multi-source BFS | O(V+E) |
-| 0 or 1 | single source | 0-1 BFS (deque) | O(V+E) |
-| ≥ 0 | single source | Dijkstra (min-heap) | O((V+E) log V) |
-| any, no neg cycle | single source | Bellman-Ford | O(V·E) |
-| any, bounded edges | single source, ≤ k hops | k-round Bellman-Ford | O(k·E) |
-| any | all pairs, dense | Floyd-Warshall | O(V³) |
+| all 1 | from one source | BFS | `O(V + E)` |
+| all 1 | from the nearest of many sources | BFS with all sources queued | `O(V + E)` |
+| all 1 | one source, one target, large graph | BFS from both ends | about `O(b^(d/2))` |
+| 0 or 1 | from one source | 0-1 BFS | `O(V + E)` |
+| 0 or more | from one source | Dijkstra | `O((V + E) log V)` |
+| any, with negatives | from one source | Bellman-Ford | `O(V × E)` |
+| any | at most `k` edges | `k + 1` rounds with a copy | `O(k × E)` |
+| any | every pair, `n` up to a few hundred | Floyd-Warshall | `O(n³)` |
 
-Use the cheapest row that fits the weights. Dijkstra is the default for "weighted shortest path"; the only reasons to leave it are negative edges (Bellman-Ford), all-pairs on a small graph (Floyd-Warshall), or unit/binary weights where a queue or deque beats a heap.
+If the path is limited by a budget, add the budget to the node first, then pick from the table.
 
-**Bellman-Ford vs Floyd-Warshall.** Ask whether you want one *row* of distances or a whole *table*.
+## 12. Go pitfalls
 
-| | Bellman-Ford | Floyd-Warshall |
+- `math.MaxInt + w` overflows to a negative number. Use `math.MaxInt / 2` as infinity when the code adds to it, or check `dist[u] != INF` before adding.
+- `container/heap` needs the five methods, and `Push` and `Pop` must have pointer receivers. Call `heap.Push(h, x)` and `heap.Pop(h)`, never `h.Push(x)`, which skips the reordering.
+- `heap.Pop` returns `any`. Assert the type you pushed: `heap.Pop(h).(Item)`. Pushing one type and asserting another panics.
+- Several problems number nodes from 1. Size arrays `n + 1` and skip index 0.
+- `prev := dist` copies the slice header, not the values. Use `append([]int(nil), dist...)` or `copy`.
+
+## 13. Problem index
+
+| Problem | Section | Idea |
 | --- | --- | --- |
-| Mnemonic | one **Bell** rings from one source | **Floyd** lays the **Floor** (whole grid) |
-| Answer shape | 1-D `dist[]` — single source | 2-D `dist[i][j]` — all pairs |
-| Loop | relax every edge, `V−1` rounds | triple `for k / for i / for j` |
-| Cost | O(V·E) | O(V³) |
+| [LC 994 Rotting Oranges](https://leetcode.com/problems/rotting-oranges/) | 1 | BFS from all rotten oranges, count rounds |
+| [LC 542 01 Matrix](https://leetcode.com/problems/01-matrix/) | 1 | BFS from all zeros |
+| [LC 127 Word Ladder](https://leetcode.com/problems/word-ladder/) | 2, 3 | BFS over words, then from both ends |
+| [LC 2290 Minimum Obstacle Removal to Reach Corner](https://leetcode.com/problems/minimum-obstacle-removal-to-reach-corner/) | 4 | 0-1 BFS |
+| [LC 1368 Minimum Cost to Make at Least One Valid Path in a Grid](https://leetcode.com/problems/minimum-cost-to-make-at-least-one-valid-path-in-a-grid/) | 4 | 0-1 BFS |
+| [LC 743 Network Delay Time](https://leetcode.com/problems/network-delay-time/) | 5 | Dijkstra |
+| [LC 1631 Path With Minimum Effort](https://leetcode.com/problems/path-with-minimum-effort/) | 6 | Dijkstra with `max` |
+| [LC 778 Swim in Rising Water](https://leetcode.com/problems/swim-in-rising-water/) | 6 | Dijkstra with `max` |
+| [LC 1514 Path with Maximum Probability](https://leetcode.com/problems/path-with-maximum-probability/) | 6 | Dijkstra with a product and a max-heap |
+| [LC 787 Cheapest Flights Within K Stops](https://leetcode.com/problems/cheapest-flights-within-k-stops/) | 8 | `k + 1` Bellman-Ford rounds with a copy |
+| [LC 1293 Shortest Path in a Grid with Obstacles Elimination](https://leetcode.com/problems/shortest-path-in-a-grid-with-obstacles-elimination/) | 9 | BFS on `(row, col, removals left)` |
+| [LC 1334 Find the City With the Smallest Number of Neighbors at a Threshold Distance](https://leetcode.com/problems/find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance/) | 10 | Floyd-Warshall |
 
-If you can picture `dist[i][k] + dist[k][j]` with `k` outermost, it is Floyd. If you picture "relax all edges, `V−1` times," it is Bellman-Ford, the same loop as the bounded rounds in Cheapest Flights ("`k` stops = `k+1` rounds").
-
-## Problem Set: Code
-
-### Network Delay Time
-
-> **Problem statement**
->
-> A network of `n` nodes; `times[i] = [u, v, w]` is a directed edge with travel time `w`. From source `k`, return the time for all nodes to receive a signal, or `-1` if some node is unreachable.
-
-Single-source Dijkstra; the answer is the maximum settled distance.
-
-```go
-func networkDelayTime(times [][]int, n, k int) int {
-    g := make([][]Edge, n+1)
-    for _, t := range times {
-        g[t[0]] = append(g[t[0]], Edge{t[1], t[2]})
-    }
-
-    dist := dijkstra(g, k, n+1) // reuse the Dijkstra above (nodes are 1..n)
-
-    ans := 0
-    for node := 1; node <= n; node++ {
-        if dist[node] >= 1<<60 {
-            return -1 // unreachable
-        }
-        if dist[node] > ans {
-            ans = dist[node]
-        }
-    }
-    return ans
-}
-```
-
-### 01 Matrix
-
-> **Problem statement**
->
-> Given a binary matrix, return a matrix of the distance from each cell to the nearest `0`.
-
-Multi-source BFS from all the zeros at once. The first time a `1` is reached, it is reached from its nearest zero.
-
-```go
-func updateMatrix(mat [][]int) [][]int {
-    rows, cols := len(mat), len(mat[0])
-    dist := make([][]int, rows)
-    type cell struct{ r, c int }
-    var queue []cell
-
-    for r := 0; r < rows; r++ {
-        dist[r] = make([]int, cols)
-        for c := 0; c < cols; c++ {
-            if mat[r][c] == 0 {
-                queue = append(queue, cell{r, c}) // every 0 is a source
-            } else {
-                dist[r][c] = -1 // unvisited
-            }
-        }
-    }
-
-    dirs := [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
-    for len(queue) > 0 {
-        cur := queue[0]
-        queue = queue[1:]
-        for _, d := range dirs {
-            nr, nc := cur.r+d[0], cur.c+d[1]
-            if nr < 0 || nr >= rows || nc < 0 || nc >= cols || dist[nr][nc] != -1 {
-                continue
-            }
-            dist[nr][nc] = dist[cur.r][cur.c] + 1
-            queue = append(queue, cell{nr, nc})
-        }
-    }
-    return dist
-}
-```
-
-### Path With Minimum Effort
-
-> **Problem statement**
->
-> On a grid of heights, a path's effort is the maximum absolute height difference between consecutive cells. Return the minimum effort to go from top-left to bottom-right.
-
-Dijkstra with a min-max relaxation: the path cost is the worst single step, so relax with `max`, not `+`.
-
-```go
-func minimumEffortPath(heights [][]int) int {
-    rows, cols := len(heights), len(heights[0])
-    effort := make([][]int, rows)
-    for r := range effort {
-        effort[r] = make([]int, cols)
-        for c := range effort[r] {
-            effort[r][c] = 1 << 30
-        }
-    }
-    effort[0][0] = 0
-
-    pq := &EffortPQ{{0, 0, 0}}
-    dirs := [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
-
-    for pq.Len() > 0 {
-        cur := heap.Pop(pq).(cellEffort)
-        if cur.e > effort[cur.r][cur.c] {
-            continue // stale
-        }
-        if cur.r == rows-1 && cur.c == cols-1 {
-            return cur.e
-        }
-        for _, d := range dirs {
-            nr, nc := cur.r+d[0], cur.c+d[1]
-            if nr < 0 || nr >= rows || nc < 0 || nc >= cols {
-                continue
-            }
-            diff := abs(heights[nr][nc] - heights[cur.r][cur.c])
-            ne := max(cur.e, diff) // worst step so far on this path
-            if ne < effort[nr][nc] {
-                effort[nr][nc] = ne
-                heap.Push(pq, cellEffort{ne, nr, nc})
-            }
-        }
-    }
-    return 0
-}
-
-// One named item type, used by both the heap methods and the push/pop sites.
-// (Mixing a named type with an anonymous struct here is a classic Go heap bug.)
-type cellEffort struct{ e, r, c int }
-
-type EffortPQ []cellEffort
-
-func (p EffortPQ) Len() int           { return len(p) }
-func (p EffortPQ) Less(i, j int) bool { return p[i].e < p[j].e }
-func (p EffortPQ) Swap(i, j int)      { p[i], p[j] = p[j], p[i] }
-func (p *EffortPQ) Push(x any)        { *p = append(*p, x.(cellEffort)) }
-func (p *EffortPQ) Pop() any {
-    old := *p
-    it := old[len(old)-1]
-    *p = old[:len(old)-1]
-    return it
-}
-
-func abs(x int) int { if x < 0 { return -x }; return x }
-func max(a, b int) int { if a > b { return a }; return b }
-```
-
-## Decision Summary
-
-| If the problem says... | Think... |
-| --- | --- |
-| fewest steps, unit cost | BFS distance |
-| nearest of many starts | multi-source BFS |
-| edge costs are 0 or 1 | 0-1 BFS with a deque |
-| non-negative weights, one source | Dijkstra |
-| minimize the worst step / maximize bottleneck | Dijkstra with max/min relaxation |
-| budget like "≤ k stops / one removal" | augment the state, then Dijkstra/BFS |
-| negative edges, or detect a negative cycle | Bellman-Ford |
-| all pairs on a small dense graph | Floyd-Warshall |
-
-Every algorithm in this part uses the same relaxation rule with a different frontier, and the weights decide which frontier you need. Part 4 changes the question from "how far" to "are these connected," which disjoint sets answer faster than any traversal.
+Next: [Part 4, connectivity and minimum spanning trees](04-connectivity-mst.md).
