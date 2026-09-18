@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="760" viewBox="0 0 1600 760" role="img" aria-labelledby="t d">
+  <title id="t">What OIDC adds: the ID token, and where each token goes</title>
+  <desc id="d">The authorization server, now also an OpenID Provider, returns two tokens to the client. The ID token is addressed to the client, verified once at login and then discarded; it never leaves. The access token is addressed to the resource server and is sent out on every API call. Swapping their roles is the common bug.</desc>
+  <defs>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#334155"/></marker>
+    <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7c3aed"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2563eb"/></marker>
+    <style>
+      .bg{fill:#f8fafc}
+      .box{fill:#ffffff;stroke:#334155;stroke-width:2.2;rx:14}
+      .pv{fill:#f5f3ff;stroke:#7c3aed;stroke-width:2;rx:14}
+      .bl{fill:#eff6ff;stroke:#2563eb;stroke-width:2;rx:14}
+      .title{font:700 30px ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#0f172a}
+      .role{font:700 19px ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#0f172a}
+      .who{font:500 14px ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#475569}
+      .hp{font:700 17px ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#6d28d9}
+      .hb{font:700 17px ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#1d4ed8}
+      .c{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#334155}
+      .cp{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#6d28d9}
+      .cb{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#1d4ed8}
+      .s{font:500 14px ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#475569}
+      .a{stroke:#334155;stroke-width:2.4;fill:none;marker-end:url(#g)}
+      .ap{stroke:#7c3aed;stroke-width:2.6;fill:none;marker-end:url(#p)}
+      .ab{stroke:#2563eb;stroke-width:2.6;fill:none;marker-end:url(#b)}
+      .stop{fill:#fee2e2;stroke:#dc2626;stroke-width:2;rx:8}
+      .st{font:700 13px ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#991b1b}
+    </style>
+  </defs>
+  <rect class="bg" width="1600" height="760"/>
+  <text class="title" x="56" y="50">OIDC adds one artifact, and it goes the other way</text>
+
+  <rect class="box" x="580" y="86" width="440" height="88"/>
+  <text class="role" x="604" y="120">Authorization server</text>
+  <text class="who" x="604" y="146">also an OpenID Provider, once you ask for scope=openid</text>
+
+  <path class="a" d="M800 174 L800 294"/>
+  <text class="c" x="828" y="208">{ "access_token": "ya29.a0Af...",</text>
+  <text class="c" x="828" y="230">  "id_token":     "eyJhbGciOi..." }</text>
+  <text class="s" x="828" y="252">one response, two tokens, addressed to two different parties</text>
+
+  <rect class="box" x="580" y="294" width="440" height="88"/>
+  <text class="role" x="604" y="328">Client</text>
+  <text class="who" x="604" y="354">printly.com</text>
+
+  <path class="ap" d="M660 382 L360 452"/>
+  <path class="ab" d="M940 382 L1240 452"/>
+
+  <rect class="pv" x="80" y="460" width="620" height="252"/>
+  <text class="hp" x="104" y="492">id_token — never leaves this box</text>
+  <text class="cp" x="104" y="522">"aud": "printly"</text>
+  <text class="s" x="320" y="522">addressed to the client itself</text>
+  <text class="cp" x="104" y="546">"sub": "108422..."</text>
+  <text class="s" x="320" y="546">stable user id at this issuer</text>
+  <text class="cp" x="104" y="570">"nonce": "n-8fH2kQ"</text>
+  <text class="s" x="320" y="570">the value printly generated</text>
+  <text class="cp" x="104" y="594">"auth_time": 1747900000</text>
+  <text class="s" x="320" y="594">when the user proved it</text>
+  <text class="s" x="104" y="626">Printly verifies the signature against the configured issuer's</text>
+  <text class="s" x="104" y="648">JWKS, checks these claims, creates a local session, drops it.</text>
+  <rect class="stop" x="104" y="664" width="356" height="30"/>
+  <text class="st" x="120" y="685">IT IS NEVER SENT TO AN API</text>
+
+  <rect class="bl" x="900" y="460" width="620" height="252"/>
+  <text class="hb" x="924" y="492">access_token — goes straight out</text>
+  <text class="cb" x="924" y="522">"aud": photoslibrary API</text>
+  <text class="s" x="1150" y="522">addressed to the resource server</text>
+  <text class="cb" x="924" y="546">"scope": photos.readonly</text>
+  <text class="s" x="1150" y="546">what it unlocks, and no more</text>
+  <text class="s" x="924" y="578">Printly attaches it to every API call and never opens it.</text>
+  <text class="s" x="924" y="600">It may be opaque. Printly must not care what is inside.</text>
+  <rect class="box" x="924" y="620" width="400" height="60"/>
+  <text class="role" x="946" y="646">Resource server</text>
+  <text class="who" x="946" y="668">photoslibrary.googleapis.com</text>
+
+  <text class="s" x="80" y="742">Swap these two and you get the classic bugs: the ID token used as an API credential, or the access token used as proof that someone logged in.</text>
+</svg>

@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" role="img" aria-labelledby="title desc">
+  <title id="title">A TLS 1.3 handshake, message by message</title>
+  <desc id="desc">A sequence diagram of a TLS 1.3 connection. The client and server exchange ephemeral key shares in ClientHello and ServerHello, derive a shared secret, and encrypt everything after that. The server then sends its certificate chain and a signature over the handshake transcript, which the client validates against its trust store before application data flows under symmetric keys.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrowi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4f46e5"/>
+    </marker>
+    <marker id="arrowg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#059669"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .lane { fill: #ffffff; stroke: #334155; stroke-width: 2; rx: 12; }
+      .band { fill: #eef2ff; stroke: none; }
+      .bandline { stroke: #4f46e5; stroke-width: 2; stroke-dasharray: 8 6; fill: none; }
+      .life { stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 4 6; }
+      .note { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 12; }
+      .check { fill: #ecfdf5; stroke: #059669; stroke-width: 1.8; rx: 12; }
+      .warn { fill: #fef2f2; stroke: #dc2626; stroke-width: 1.8; rx: 12; }
+      .title { font: 700 30px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #0f172a; }
+      .lanet { font: 700 19px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #0f172a; }
+      .h { font: 700 17px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #0f172a; }
+      .msg { font: 700 17px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #0f172a; }
+      .sub { font: 500 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #475569; }
+      .small { font: 500 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #475569; }
+      .code { font: 600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #334155; }
+      .bandt { font: 700 15px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4338ca; }
+      .step { font: 700 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #ffffff; }
+      .badge { fill: #334155; }
+      .arrow { stroke: #334155; stroke-width: 2.4; fill: none; marker-end: url(#arrow); }
+      .arrowi { stroke: #4f46e5; stroke-width: 2.4; fill: none; marker-end: url(#arrowi); }
+      .arrowg { stroke: #059669; stroke-width: 2.6; fill: none; marker-end: url(#arrowg); marker-start: url(#arrowg); }
+      .thin { stroke: #94a3b8; stroke-width: 1.8; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1600" height="1000"/>
+  <text class="title" x="56" y="54">A TLS 1.3 handshake: agree on a secret first, then prove who you are</text>
+
+  <!-- encrypted band -->
+  <rect class="band" x="56" y="450" width="1488" height="455"/>
+  <path class="bandline" d="M 56 450 L 1544 450"/>
+  <text class="bandt" x="66" y="474">Both sides now hold the same shared secret. Everything below this line is encrypted.</text>
+
+  <!-- lanes -->
+  <rect class="lane" x="300" y="100" width="240" height="52"/>
+  <text class="lanet" x="420" y="133" text-anchor="middle">Client (browser)</text>
+  <rect class="lane" x="1060" y="100" width="240" height="52"/>
+  <text class="lanet" x="1180" y="133" text-anchor="middle">Server (api.example.com)</text>
+
+  <line class="life" x1="420" y1="152" x2="420" y2="930"/>
+  <line class="life" x1="1180" y1="152" x2="1180" y2="930"/>
+
+  <!-- 1. TCP -->
+  <circle class="badge" cx="420" cy="205" r="15"/><text class="step" x="420" y="210" text-anchor="middle">1</text>
+  <path class="thin" d="M 442 205 L 1180 205"/>
+  <text class="sub" x="800" y="196" text-anchor="middle">TCP connection</text>
+
+  <!-- 2. ClientHello -->
+  <circle class="badge" cx="420" cy="300" r="15"/><text class="step" x="420" y="305" text-anchor="middle">2</text>
+  <path class="arrow" d="M 442 300 L 1180 300"/>
+  <text class="msg" x="811" y="291" text-anchor="middle">ClientHello</text>
+  <text class="code" x="811" y="325" text-anchor="middle">key_share = client ephemeral public value</text>
+  <text class="small" x="811" y="345" text-anchor="middle">plus the curve groups and ciphers it supports</text>
+
+  <rect class="note" x="56" y="238" width="330" height="120"/>
+  <text class="h" x="76" y="266">The client's key pair</text>
+  <text class="small" x="76" y="291">Generated right here, one per</text>
+  <text class="small" x="76" y="311">connection, thrown away at close.</text>
+  <text class="small" x="76" y="331">It has no certificate, and needs</text>
+  <text class="small" x="76" y="351">none: it claims to be nobody.</text>
+
+  <!-- 3. ServerHello -->
+  <circle class="badge" cx="1180" cy="400" r="15"/><text class="step" x="1180" y="405" text-anchor="middle">3</text>
+  <path class="arrow" d="M 1158 400 L 420 400"/>
+  <text class="msg" x="789" y="391" text-anchor="middle">ServerHello</text>
+  <text class="code" x="789" y="425" text-anchor="middle">key_share = server ephemeral public value</text>
+
+  <rect class="note" x="1214" y="338" width="330" height="86"/>
+  <text class="h" x="1234" y="366">The server's key pair too</text>
+  <text class="small" x="1234" y="391">Also throwaway. Its certificate</text>
+  <text class="small" x="1234" y="411">key has not been used yet.</text>
+
+  <!-- 4. Certificate -->
+  <circle class="badge" cx="1180" cy="545" r="15"/><text class="step" x="1180" y="550" text-anchor="middle">4</text>
+  <path class="arrowi" d="M 1158 545 L 420 545"/>
+  <text class="msg" x="789" y="536" text-anchor="middle">Certificate</text>
+  <text class="code" x="789" y="570" text-anchor="middle">leaf.crt + intermediate.crt</text>
+  <text class="small" x="789" y="590" text-anchor="middle">the root is deliberately not sent</text>
+
+  <!-- 5. CertificateVerify -->
+  <circle class="badge" cx="1180" cy="655" r="15"/><text class="step" x="1180" y="660" text-anchor="middle">5</text>
+  <path class="arrowi" d="M 1158 655 L 420 655"/>
+  <text class="msg" x="789" y="646" text-anchor="middle">CertificateVerify</text>
+  <text class="code" x="789" y="680" text-anchor="middle">sign(leaf.key, hash of everything above)</text>
+  <text class="small" x="789" y="700" text-anchor="middle">that hash covers both key shares, so it also says</text>
+  <text class="small" x="789" y="720" text-anchor="middle">"I am the party you derived this secret with"</text>
+
+  <!-- 6. Finished server -->
+  <path class="arrowi" d="M 1158 758 L 420 758"/>
+  <text class="msg" x="789" y="749" text-anchor="middle">Finished</text>
+
+  <!-- client checks -->
+  <rect class="check" x="56" y="500" width="330" height="230"/>
+  <text class="h" x="76" y="528">6 · What the client checks</text>
+  <text class="small" x="76" y="556">chain ends at a root it already</text>
+  <text class="small" x="76" y="576">trusts (never one the server sent)</text>
+  <text class="small" x="76" y="600">every cert inside its validity window</text>
+  <text class="small" x="76" y="624">leaf SAN matches the name typed</text>
+  <text class="small" x="76" y="648">key usage allows server auth</text>
+  <text class="small" x="76" y="672">verify(leaf public key, transcript,</text>
+  <text class="small" x="76" y="692">CertificateVerify) is valid</text>
+  <text class="small" x="76" y="716">any one of these fails, connection dies</text>
+
+  <!-- 7. Finished client -->
+  <circle class="badge" cx="420" cy="812" r="15"/><text class="step" x="420" y="817" text-anchor="middle">7</text>
+  <path class="arrowi" d="M 442 812 L 1180 812"/>
+  <text class="msg" x="811" y="803" text-anchor="middle">Finished</text>
+
+  <!-- 8. app data -->
+  <circle class="badge" cx="420" cy="880" r="15"/><text class="step" x="420" y="885" text-anchor="middle">8</text>
+  <path class="arrowg" d="M 442 880 L 1158 880"/>
+  <text class="msg" x="800" y="871" text-anchor="middle">Application data</text>
+  <text class="small" x="800" y="902" text-anchor="middle">AES-GCM or ChaCha20-Poly1305, under traffic keys derived from the shared secret</text>
+
+  <!-- MITM footnote -->
+  <rect class="warn" x="56" y="924" width="1488" height="60"/>
+  <text class="h" x="76" y="950">Why a man in the middle cannot sit here</text>
+  <text class="small" x="76" y="972">It can run steps 2 and 3 with the client all day. Step 5 is where it dies: it has no leaf private key, and the signature covers the key share the client actually saw, so the real server's signature cannot be replayed.</text>
+</svg>
