@@ -303,13 +303,34 @@ body.focus .rail, body.focus .outline { opacity: 0; pointer-events: none; }
 .topic.open .topic-body { display: block; }
 
 .group-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: calc(100% - 9px);
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+  text-align: left;
   font-family: var(--mono);
   font-size: 9px;
   letter-spacing: .12em;
   text-transform: uppercase;
   color: var(--muted);
-  margin: 10px 0 5px 9px;
+  margin: 6px 0 1px 0;
+  padding: 4px 0 4px 0;
 }
+.group-label:hover { color: var(--ink-2); }
+.group-label .caret {
+  flex: none;
+  width: 9px;
+  font-size: 7px;
+  letter-spacing: 0;
+  transition: transform .16s ease;
+}
+.group.open .group-label .caret { transform: rotate(90deg); }
+.group .note-list { display: none; margin: 4px 0 4px 4px; }
+.group.open .note-list { display: block; }
 .note-list { border-left: 1px solid var(--line-2); }
 .note-item {
   display: block;

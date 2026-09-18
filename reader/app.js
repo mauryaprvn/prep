@@ -14,6 +14,7 @@
     progress: 'prep.progress.',
     last: 'prep.lastdoc',
     open: 'prep.opentopics',
+    closed: 'prep.closedgroups',
     scroll: 'prep.scroll.'
   };
 
@@ -213,6 +214,8 @@
   function buildRail() {
     var openSet = {};
     recall(LS.open, '').split(',').forEach(function (t) { if (t) openSet[t] = true; });
+    var closedSet = {};
+    recall(LS.closed, '').split(',').forEach(function (g) { if (g) closedSet[g] = true; });
 
     el.topics.textContent = '';
 
@@ -244,15 +247,23 @@
       notes.forEach(function (note) {
         if (note.groupLabel !== currentGroup) {
           currentGroup = note.groupLabel;
-          if (currentGroup) {
-            var label = document.createElement('p');
-            label.className = 'group-label';
-            label.textContent = currentGroup;
-            body.appendChild(label);
-          }
           list = document.createElement('div');
           list.className = 'note-list';
-          body.appendChild(list);
+          if (currentGroup) {
+            var group = document.createElement('div');
+            group.className = 'group';
+            group.dataset.group = topic.id + '/' + currentGroup;
+            if (!closedSet[group.dataset.group]) group.classList.add('open');
+            var label = document.createElement('button');
+            label.className = 'group-label';
+            label.innerHTML = '<span class="caret">▶</span>' + escapeHtml(currentGroup);
+            label.addEventListener('click', toggleGroup);
+            group.appendChild(label);
+            group.appendChild(list);
+            body.appendChild(group);
+          } else {
+            body.appendChild(list);
+          }
         }
         var item = document.createElement('button');
         item.className = 'note-item';
@@ -268,6 +279,17 @@
     });
 
     paintReadMarks();
+  }
+
+  function toggleGroup(e) {
+    e.currentTarget.parentNode.classList.toggle('open');
+    saveClosedGroups();
+  }
+
+  function saveClosedGroups() {
+    var closed = [];
+    el.topics.querySelectorAll('.group:not(.open)').forEach(function (n) { closed.push(n.dataset.group); });
+    store(LS.closed, closed.join(','));
   }
 
   /* ───────────────────────── read marks ───────────────────────── */
@@ -327,6 +349,11 @@
     item.classList.add('on');
     var topic = item.closest('.topic');
     if (topic && !topic.classList.contains('open')) topic.classList.add('open');
+    var group = item.closest('.group');
+    if (group && !group.classList.contains('open')) {
+      group.classList.add('open');
+      saveClosedGroups();
+    }
     var top = item.offsetTop;
     if (top < el.rail.scrollTop || top > el.rail.scrollTop + el.rail.clientHeight - 60) {
       el.rail.scrollTop = top - el.rail.clientHeight / 2;
