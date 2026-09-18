@@ -36,17 +36,45 @@ Read it in this order. Each row changes one thing about the basic search, and th
 
 ![Binary search finds the boundary of a monotone predicate](assets/binary-search/predicate-boundary.svg)
 
-In an interview, don't look for a value. Look for the point where a yes/no question changes from no to yes. Once you can write the problem as `F F F T T T`, the code follows directly.
+> [!NOTE]
+> In an interview, Look for the point where a yes/no question changes from no to yes. Once you can write the problem as `F F F T T T`, the code follows directly.
 
 ---
 
-## 1. The Search Space: Indices, Value Ranges, Function Domains
+## 1. The Main Theorem: A Monotone Predicate
 
-**What we tweak:** nothing in the code yet. This section decides what `lo`, `hi` and `mid` stand for: an index, a value, or a guessed answer.
+Consider a predicate `P` defined over an ordered search space `S`. `P` returns a boolean for each candidate.
 
-An array maps an integer index to a value, so you can treat it as a function. That means binary search works on any function over the integers that only goes up (or only goes down). Replace the lookup `A[mid]` with a call `f(mid)` and nothing else changes.
+> Binary search works when, for every `x` in `S`, `P(x)` being true means `P(y)` is true for every `y > x`. 
+> Put the other way: if `P(x)` is false, `P(y)` is false for every `y < x`.
 
-So there are three kinds of search space, and almost every problem uses one of them.
+So if you ask the question at every candidate in order, you get a run of no's followed by a run of yes's:
+
+```text
+F F F F F T T T T T T      (find the FIRST true  -> lower_bound)
+T T T T T F F F F F F      (find the LAST  true  -> upper-style)
+```
+
+Binary search finds the point where the **no's end and the yes's start** **or vice versa** , in `O(log |S|)` checks. For a plain sorted-array search, the predicate is:
+
+```text
+P(x) = "is A[x] >= target?"
+```
+
+The hard part of most problems is choosing `P` so that once it becomes true, it stays true. If you can do that, binary search works even when the array is not sorted.
+
+You can also use a number instead of a yes/no. Define `F(x)` so it only goes up or only goes down, and binary search for where it crosses a limit. The two forms say the same thing: `P(x) = (F(x) <= limit)`. Section 12 uses both on *Capacity to Ship Packages*.
+
+------
+
+## 2. The Search Space: Indices, Value Ranges, Function Domains
+
+An array maps an integer index to a value, so you can treat it as a function. That means binary search works on any function over the integers that only goes up (or only goes down). 
+
+> [!TIP]
+> You cant think of  lookup `A[mid]` as a call `f(mid)` , and for a sorted array , lookup fn is a montonic function.
+
+ There are three kinds of search space, and almost every problem uses one of them.
 
 ![Three shapes of binary search space](assets/binary-search/search-space-types.svg)
 
@@ -60,286 +88,260 @@ Start every binary search problem by saying what you are searching over. If the 
 
 ---
 
-## 2. The Main Theorem: A Monotone Predicate
+## 3. Template 1 — Find the First True: the `lo < hi` Loop
 
-**What we tweak:** nothing in the code. This section is the condition every later section has to satisfy.
-
-Consider a predicate `P` defined over an ordered search space `S`. `P` returns a boolean for each candidate.
-
-> [!IMPORTANT]
-> Binary search works when, for every `x` in `S`, `P(x)` being true means `P(y)` is true for every `y > x`. Put the other way: if `P(x)` is false, `P(y)` is false for every `y < x`.
-
-So if you ask the question at every candidate in order, you get a run of no's followed by a run of yes's:
+Binary search does not fundamentally search for an element. It locates a boundary in a sequence whose answers change only once:
 
 ```text
-F F F F F T T T T T T      (find the FIRST true  -> lower_bound)
-T T T T T F F F F F F      (find the LAST  true  -> upper-style)
+index:  0  1  2  3  4  5
+cond:   F  F  F  T  T  T
+                  ^
+                  b
 ```
 
-Binary search finds the point where the no's end and the yes's start, in `O(log |S|)` checks. For a plain sorted-array search, the predicate is:
-
-```text
-P(x) = "is A[x] >= target?"
-```
-
-The hard part of most problems is choosing `P` so that once it becomes true, it stays true. If you can do that, binary search works even when the array is not sorted.
-
-You can also use a number instead of a yes/no. Define `F(x)` so it only goes up or only goes down, and binary search for where it crosses a limit. The two forms say the same thing: `P(x) = (F(x) <= limit)`. Section 12 uses both on *Capacity to Ship Packages*.
-
----
-
-## 3. Template 1 — Find The First True: The `lo < hi` Loop
-
-**What we tweak:** we write the actual loop now. It runs while `lo < hi`. When the condition is true, we keep `mid` (`hi = mid`). When it's false, we drop `mid` (`lo = mid + 1`). Learn this template first. Every other template in this note is a variation of it.
-
-Here's the goal in plain words. You have a row of answers to a yes/no question. They look like `F F F T T T`: some false, then some true. You want to find the very first true one. That's the whole problem.
-
-Here's the code:
+Let `b` be the first position where the condition is true. Everything before `b` is false, and everything from `b` onward is true. If every position is true, `b = 0`. If none is true, `b = n`, meaning the boundary lies just after the final position. An array of length `n` therefore has `n+1` possible boundary locations: `0` through `n`. We begin with `lo = 0` and `hi = n` because, before asking any questions, the boundary could be anywhere in that range.
 
 ```go
-// lowerBound returns the smallest x in [lo, hi] with cond(x) == true.
-// If no such x exists, it returns hi (the exclusive end you initialized).
+// lowerBound returns the first position where cond is true.
+// It returns the original hi if cond is false at every searchable position.
 func lowerBound(lo, hi int, cond func(int) bool) int {
 	for lo < hi {
-		mid := lo + (hi-lo)/2 // rounds down
+		mid := lo + (hi-lo)/2
+
 		if cond(mid) {
-			hi = mid // mid could be the answer, so keep it
+			hi = mid
 		} else {
-			lo = mid + 1 // mid is too early, so drop it
+			lo = mid + 1
 		}
 	}
+
 	return lo
 }
 ```
 
-![Why the lower_bound template keeps mid and discards a half](assets/binary-search/template-half-elimination.svg)
+Throughout the search, `[lo, hi]` means “the boundary is somewhere among these positions.” It does not mean that both endpoints are readable array indices. `hi` may be `n`, which is a possible boundary but not an index we may inspect. The midpoint rounds down, so while `lo < hi`, it always satisfies `lo <= mid < hi`.
 
-Let's go through it slowly.
-
-`mid := lo + (hi-lo)/2` finds the middle of the current window. Integer division always rounds down, so `mid` sits at the center or just left of it.
-
-Then we ask one question: is `cond(mid)` true or false?
-
-If it's **true**, `mid` might be the very first true value. We can't throw it away. But we already know nothing to the right of `mid` needs checking. We found a true there, and we only care about the *first* true, so anything further right doesn't matter. So we shrink the window down to `[lo, mid]` by setting `hi = mid`.
-
-If it's **false**, `mid` is too early. It can't be the answer, and neither can anything before it, because false stays false right up until the flip to true. So we shrink the window down to `[mid+1, hi]` by setting `lo = mid + 1`.
-
-Either way, the window gets smaller. Eventually `lo` and `hi` land on the same number, and that number is your answer.
-
-### Watching it work on the smallest case
-
-The best way to trust this loop is to run it by hand on the tiniest window possible: two numbers left.
-
-Say `lo = 3` and `hi = 4`. Two candidates: 3 and 4.
+Here is why. Since `lo < hi`, the distance `hi - lo` is at least `1`. Dividing that positive distance by `2` and rounding down produces a value from `0` through `hi - lo - 1`. Adding `lo` back gives:
 
 ```text
-mid = 3 + (4 - 3) / 2 = 3
+lo <= mid <= hi - 1
 ```
 
-`mid` lands on 3, not 4. Rounding down always favors the left side.
+which is the same as `lo <= mid < hi`. Even when `hi = n`, `mid` remains a valid index. The formula `lo + (hi-lo)/2` also avoids the overflow risk of `(lo+hi)/2` in languages with fixed-size integers.
 
-**If `cond(3)` is true:** we keep `mid`, so `hi = mid = 3`. The window is now just `[3]`. The 4 is gone.
+Testing `mid` tells us which side contains the boundary. If `cond(mid)` is false, the first true must occur strictly after `mid`, so every boundary position through `mid` is impossible and `lo` becomes `mid + 1`. If `cond(mid)` is true, the boundary is either at `mid` or somewhere before it, so `hi` becomes `mid`. We do not use `mid - 1` there because `mid` itself may be the first true.
 
-**If `cond(3)` is false:** we drop `mid`, so `lo = mid + 1 = 4`. The window is now just `[4]`. The 3 is gone.
+> [!IMPORTANT]
+> This is the invariant carried through the loop: **the first-true boundary is always somewhere in `[lo, hi]`.** A false result proves `b > mid`; a true result proves `b <= mid`.
 
-Either way, two candidates became one. And that's the whole trick: **every step removes at least one candidate.** The window can never stay the same size, so it always shrinks down to a single number. That's when `lo == hi`, and the loop stops.
-
-Could `lo` accidentally jump past `hi`? No. `hi = mid` never drops below `lo` (mid is always `>= lo`). And `lo = mid + 1` never climbs above `hi` (mid is always `< hi`, so `mid + 1 <= hi`). The two pointers walk toward each other and meet. They never cross.
-
-So the whole idea fits in one sentence: **the answer always sits somewhere between `lo` and `hi`. Every step proves one candidate can't be the answer and removes it. When only one candidate is left, that's the answer.**
-
-### Why we round down, specifically
-
-You might ask: why round down instead of up? Try it the other way and watch it fail.
-
-Same window, `lo = 3, hi = 4`, but round up this time:
+Consider the smallest unfinished search, `lo = 3` and `hi = 4`. There are two possible boundary locations, `3` and `4`, but only position `3` needs to be inspected:
 
 ```text
-mid = 3 + (4 - 3 + 1) / 2 = 4
+mid = 3 + (4-3)/2 = 3
 ```
 
-Now `mid` equals `hi`. If `cond(4)` is true, we'd do `hi = mid`, which sets `hi = 4`. But `hi` was already 4. Nothing moved. The window is still `[3, 4]`. Next loop, the exact same thing happens again. Forever.
+If `cond(3)` is true, the boundary is `3`, so `hi` becomes `3`. If it is false, the boundary is `4`, so `lo` becomes `4`. Either way, the two possible locations collapse into one. Rounding up would make `mid = 4`; that may not be a readable index, and `hi = mid` would make no progress.
 
-The rule: whichever pointer you plan to move onto `mid`, round `mid` away from that pointer's current position. We move `hi` onto `mid` (`hi = mid`), so we round `mid` down, toward `lo`. That guarantees `mid` never equals `hi`, so `hi = mid` always makes `hi` smaller.
+The loop continues while `lo < hi`, meaning more than one boundary location is still possible. When `lo == hi`, only one remains. There is nothing else to test: all earlier positions have been ruled out by false results, and all later positions have been ruled out by true results. That remaining position is the boundary, so the function returns `lo`. Returning `hi` would produce the same value because the two are equal at that point.
 
-### The mirror version: last true instead of first true
-
-Sometimes you don't want the first true. You want the *last* one. Picture the opposite pattern: `T T T F F F`. You want the rightmost T.
-
-Flip every piece:
-
-```go
-// lastTrue returns the largest x in [lo, hi] with cond(x) == true.
-// Precondition: cond(lo) is true.
-func lastTrue(lo, hi int, cond func(int) bool) int {
-	for lo < hi {
-		mid := lo + (hi-lo+1)/2 // rounds up this time
-		if cond(mid) {
-			lo = mid // keep mid on the lo side
-		} else {
-			hi = mid - 1 // drop mid
-		}
-	}
-	return lo
-}
-```
-
-Three things changed, and they all changed as one package:
-
-- `mid` now rounds **up** instead of down.
-- On true, we write `lo = mid` instead of `hi = mid`.
-- On false, we write `hi = mid - 1` instead of `lo = mid + 1`.
-
-Why must all three change together? Because now `lo` is the pointer that lands on `mid`. If we kept rounding down, `mid` could equal `lo`, and `lo = mid` would do nothing. Same infinite loop as before, just on the other side.
-
-![Why the rounding of mid and the pointer that keeps mid are one choice](assets/binary-search/mid-rounding-pairing.svg)
-
-How do you know which one you need, first true or last true? Look at your condition, not the wording of the problem:
-
-- If the condition turns true once a value is **big enough** (like `nums[mid] >= target`), the pattern is `F F F T T T`. Use `lowerBound`.
-- If the condition stays true while a value is **small enough** (like `nums[mid] <= target`, or `mid*mid <= x`), the pattern is `T T T F F F`. Use `lastTrue`. Section 16 does exactly this for `Sqrt(x)`.
-
-### Four ways this loop breaks
-
-Get one detail wrong here, and it fails in one of these four ways.
-
-1. **Round up, but still write `hi = mid` on true.** At `lo=3, hi=4`, `mid` becomes 4, same as `hi`. `hi = mid` does nothing. Infinite loop.
-2. **Round down, but write `lo = mid` on false.** At `lo=3, hi=4`, `mid` becomes 3, same as `lo`. `lo = mid` does nothing. Infinite loop.
-3. **Write `hi = mid - 1` on true.** This throws `mid` out of the window even though it might be the first true. If it really was, you just deleted the answer.
-4. **Write `lo = mid + 1` on true.** Now both branches do the same thing. `lo` marches all the way to `hi` no matter what the condition says, and the function returns `hi` while ignoring the condition entirely.
-
-Same arithmetic gives the other two boundaries:
-
-```text
-first true  =  lowerBound(cond)
-last false  =  lowerBound(cond) - 1     (no false exists if this equals the starting lo)
-
-last true   =  lastTrue(cond)
-first false =  lastTrue(cond) + 1       (no false exists if this equals the starting hi)
-```
+This also explains both edge cases without special handling. If the condition is true everywhere, `hi` moves down to the starting `lo`. If it is false everywhere, `lo` moves up to the original `hi`. In an array search that final value may be `n`; it means that no array position satisfied the condition.
 
 > [!WARNING]
-> Both need a real flip inside `[lo, hi]`. `cond` true everywhere: `lowerBound` returns the starting `lo` untouched, no false exists. `cond` false everywhere: `lastTrue` can't even run, its precondition `cond(lo)` is already false.
+> Do not mix this template with the `lo <= hi` form. Here, equality means the boundary has already been found. Continuing could repeat forever when `lo == hi == mid` and `hi = mid`. The `lo <= hi` template works only because it saves an answer separately and removes `mid` with `hi = mid - 1`.
 
-### Reusing this template on a new problem
+The template depends on a monotonic condition: `F F F T T T`, never a pattern that changes back and forth. The real interview work is defining that condition. For `nums[i] >= target`, the boundary is the first index holding a value at least as large as the target. For a feasibility problem such as minimum shipping capacity, it is the first capacity that works. Inserting an element is only one application of the boundary; it is not what the template itself searches for.
 
-Every time you reuse this template, two things change: the search bounds and the condition. The loop itself never changes, and what you return isn't a third thing to decide, it's just picking the right formula from above.
+> [!TIP]
+> Say the condition aloud before writing the loop: “Before the boundary this is false; from the boundary onward it is true.” The updates then follow from the meaning: **false means the boundary is after `mid`; true means it is at or before `mid`.**
 
-1. **The starting `lo` and `hi`.** They must cover every possible answer. For "find where to insert," use `hi = n`, not `n-1`, so inserting at the very end stays possible.
-2. **The condition, `cond`.** This is where the real work is. It has to be false for a while and then true for the rest.
+### The mirror version: find the last true
 
-Section 7 uses the last-false trick directly: `upper_bound` is just `lowerBound` with `>` instead of `>=`, and the last copy of a duplicate target is `upper_bound - 1`.
+Now suppose the condition changes in the opposite direction:
+
+```text
+index:  0  1  2  3  4  5
+cond:   T  T  T  T  F  F
+                 ^
+                 b
+```
+
+Here, `b` is the last position where the condition is true. This version assumes that at least one true position exists and that the initial `lo` is one of them. The possible answer is therefore somewhere in `[lo, hi]`.
+
+```go
+// lastTrue returns the largest x in [lo, hi] for which cond(x) is true.
+// The caller must ensure that cond(lo) is true.
+func lastTrue(lo, hi int, cond func(int) bool) int {
+	for lo < hi {
+		mid := lo + (hi-lo+1)/2 // round up
+
+		if cond(mid) {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+
+	return lo
+}
+```
+
+A true result at `mid` tells us that the last true cannot be before `mid`: it is either `mid` itself or somewhere to the right. We therefore keep `mid` and move `lo` to it. A false result tells us that `mid` lies beyond the last true. Because everything after `mid` is also false, we discard `mid` and that entire side by moving `hi` to `mid - 1`.
+
+The invariant is simple: **the last true is always somewhere in `[lo, hi]`, and `lo` is a position already known to be true.** Each test shortens that range without removing the answer.
+
+The midpoint rounds up because this time `lo` is the pointer that may move directly onto `mid`. Consider the smallest unfinished range:
+
+```text
+lo = 3
+hi = 4
+```
+
+There are two possible answers, `3` and `4`. We must inspect `4` to decide between them:
+
+```text
+mid = 3 + (4-3+1)/2 = 4
+```
+
+If `cond(4)` is true, the last true is `4`, so `lo` becomes `4`. If it is false, the last true must be `3`, so `hi` becomes `3`. Either way, the two candidates collapse into one.
+
+If we rounded down instead, `mid` would be `3`, the same as `lo`. A true result would execute `lo = mid`, leaving both pointers unchanged and repeating the same iteration forever. Rounding up guarantees that, while `lo < hi`:
+
+```text
+lo < mid <= hi
+```
+
+so `lo = mid` always moves the left boundary forward.
+
+When `lo == hi`, only one possible position remains. The invariant says the last true is still inside the range, so that position must be the answer. We return `lo`; returning `hi` would be equivalent because they are equal.
+
+> [!IMPORTANT]
+> The rounding direction follows the pointer that keeps `mid`. For **first true**, `hi = mid`, so `mid` rounds down and stays below `hi`. For **last true**, `lo = mid`, so `mid` rounds up and stays above `lo`.
+
+This template naturally handles an all-true range by returning the original `hi`. It does not handle an all-false range by itself, because its contract requires the initial `lo` to be true. If a problem allows no true value, check that case separately or use a template with an explicit “not found” result.
+
+> [!TIP]
+> Read the condition from left to right. Use **first true** for `F F F T T T`. Use **last true** for `T T T F F F`. Once the pattern is clear, the pointer updates follow from which side can still contain the boundary.
+
+The neighboring boundaries follow directly:
+
+```text
+first true  = lowerBound(cond)
+last false  = first true - 1
+
+last true   = lastTrue(cond)
+first false = last true + 1
+```
+
+Check the ends before applying `-1` or `+1`. If the first position is already true, there is no last false inside the range. If the last position is still true, there is no first false inside the range. Section 7 uses the first-true boundary with `>` to compute `upper_bound`, then subtracts one to find the last copy of a duplicate target.
 
 ---
 
 ## 4. Template 2 — The `lo <= hi` + ans Form
 
-**What we tweak:** the loop becomes `lo <= hi`, and a true `cond(mid)` now saves `mid` in `ans` and moves `hi = mid - 1`. We return `ans` instead of `lo`.
+The first template keeps the boundary inside `[lo, hi]` until the pointers meet. This version takes a different approach: whenever it finds a true position, it saves that position in `ans` and continues looking for an earlier one.
 
-Some people find it easier to use a closed interval `[lo, hi]` with `lo <= hi` and save each candidate that passes in an `ans` variable. Then you don't have to decide whether to return `lo` or `lo-1`. You return `ans`.
-
-This function is named `lowerBound` too, same as section 3's. They're not literally the same code — pick one implementation per file — but they answer the identical question, so the shared name is deliberate, not an accident.
+Here, `[lo, hi]` is a closed interval of real candidates that have not yet been examined. Both endpoints belong to the search, so an array search starts with `lo = 0` and `hi = n-1`.
 
 ```go
-// lowerBound, ans-variable style: same job as section 3's lowerBound —
-// smallest x in [lo, hi] with cond(x) == true — just tracked differently.
+// lowerBound returns the smallest x in [lo, hi] for which cond(x) is true.
+// It returns -1 if no position satisfies cond.
 func lowerBound(lo, hi int, cond func(int) bool) int {
-	ans := -1 // sentinel: no candidate found
+	ans := -1
+
 	for lo <= hi {
 		mid := lo + (hi-lo)/2
+
 		if cond(mid) {
-			ans = mid     // record this candidate...
-			hi = mid - 1  // ...then keep looking left for a smaller one
+			ans = mid
+			hi = mid - 1
 		} else {
 			lo = mid + 1
 		}
 	}
+
 	return ans
 }
 ```
 
-Here is what changes from Template 1:
+If `cond(mid)` is false, the first true must be to the right, so `lo = mid + 1`. If it is true, `mid` is a valid answer, but it may not be the first one. We save it in `ans`, remove it from the remaining search, and continue to its left with `hi = mid - 1`. Any later true position is irrelevant because `mid` is already earlier.
 
-```diff
-- for lo < hi {
-+ for lo <= hi {
-      mid := lo + (hi-lo)/2
-      if cond(mid) {
--         hi = mid
-+         ans = mid
-+         hi = mid - 1
-      } else {
-          lo = mid + 1
-      }
-  }
-- return lo
-+ return ans
-```
-
-With `ans` you don't have to work out what to return: it holds the smallest `k` that satisfies `cond`, or `-1` if none does. In exchange you need one more variable.
+This loop uses `lo <= hi` because `lo == hi` still represents one unexamined candidate. After that candidate is processed, either `lo` moves beyond `hi` or `hi` moves before `lo`; the interval is empty and the loop stops. By then, `ans` holds the earliest true position encountered. If no test ever returned true, it remains `-1`.
 
 > [!WARNING]
-> Write `mid - 1`, not `mid`, on the true branch. With `lo <= hi`, once the window shrinks to one element (`lo == hi`), `mid` equals `hi`. Plain `hi = mid` doesn't move it, so the loop repeats that state forever.
+> In this template, every tested `mid` must leave the remaining interval. The false branch removes it with `lo = mid + 1`; the true branch saves it first and removes it with `hi = mid - 1`. Writing `hi = mid` would leave the final one-element interval unchanged and could loop forever.
 
-Use whichever template you can write correctly under pressure. This note uses Template 1 for boundaries and Template 2 when saving the last good answer is easier to follow.
+Template 1 and Template 2 answer the same question, but they preserve different things. Template 1 preserves the boundary inside its pointers and returns the point where they meet. Template 2 preserves the best true position in `ans` and runs until no candidates remain.
+
+> [!TIP]
+> Use this form when an explicit `ans` makes the problem easier to reason about, especially when “not found” should have a clear sentinel such as `-1`. Keep the loop condition and both `mid ± 1` updates together; they form one template.
 
 ---
 
 ## 5. Template 3 — Exclusive Bounds: The `lo + 1 < hi` Form
 
-**What we tweak:** `lo` and `hi` now start outside the range (`-1` and `n`), the loop runs while `lo + 1 < hi`, and both branches assign `mid` directly: `lo = mid` or `hi = mid`. Templates 1 and 2 need a `mid + 1` or `mid - 1`. Here `lo` always points at a value where the condition is false and `hi` at one where it is true, so there is no `± 1` to get wrong. That rules out the infinite-loop and off-by-one rows of the section 17 checklist.
+The third form puts a guard on each side of the real search range. For a first-true search over indices `0..n-1`, `lo = -1` is treated as a permanently false position and `hi = n` as a permanently true position. They are imaginary guards, not array elements, so the condition is never evaluated at either one.
 
-Start both pointers just outside the real range and stop when they are next to each other:
+The unknown boundary lies between those guards. Every real index is initially between them, and the invariant is exact: `lo` is on the false side of the boundary and `hi` is on the true side. When they become adjacent, there is no real position left between them; `hi` must be the first true.
 
 ```go
-// minTrue: smallest x with cond(x) true (F F F T T T). lo starts INVALID, hi VALID.
-// First true over indices 0..n-1: minTrue(-1, n, cond) -> answer in [0, n].
-func minTrue(lo, hi int, cond func(int) bool) int {
-	for lo+1 < hi { // stop when lo and hi are adjacent
-		mid := lo + (hi-lo)/2 // lo+1 < hi forces lo < mid < hi
-		if cond(mid) {
-			hi = mid // mid valid -> pull the VALID bound in
-		} else {
-			lo = mid // mid invalid -> pull the INVALID bound in
-		}
-	}
-	return hi // hi holds the first true
-}
-
-// maxTrue: largest x with cond(x) true (T T T F F F). Mirror image; lo holds the answer.
-func maxTrue(lo, hi int, cond func(int) bool) int {
+// lowerBound finds the first true in an F F F T T T pattern.
+// For indices 0..n-1, call lowerBound(-1, n, cond).
+// lo is a virtual false guard; hi is a virtual true guard.
+func lowerBound(lo, hi int, cond func(int) bool) int {
 	for lo+1 < hi {
 		mid := lo + (hi-lo)/2
+
+		if cond(mid) {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+
+	return hi
+}
+
+// lastTrue finds the last true in a T T T F F F pattern.
+// For indices 0..n-1, call lastTrue(-1, n, cond).
+// lo is a virtual true guard; hi is a virtual false guard.
+func lastTrue(lo, hi int, cond func(int) bool) int {
+	for lo+1 < hi {
+		mid := lo + (hi-lo)/2
+
 		if cond(mid) {
 			lo = mid
 		} else {
 			hi = mid
 		}
 	}
-	return lo // last true
+
+	return lo
 }
 ```
 
-Why it avoids the usual bugs:
+The midpoint is `lo` plus half the distance to `hi`, rounded down. Whether it can land on `lo` therefore depends on the size of that distance. In the earlier `lo < hi` template, the distance may be only `1`; half of `1`, rounded down, is `0`, so `mid` can equal `lo`. Here the loop uses `lo + 1 < hi`, which means the distance is at least `2` and there is at least one real position between the guards. Half of that distance, rounded down, is now at least `1` but still less than the full distance. Adding the offset back to `lo` gives `lo < mid < hi`. The midpoint can equal neither guard, so both `lo = mid` and `hi = mid` always move a guard inward. That is why this template needs no `mid + 1`, no `mid - 1`, and no upper-mid calculation for last true.
 
-- **No `mid ± 1` to get wrong.** Every branch is `lo = mid` or `hi = mid`, so the "infinite loop from `lo = mid`" and "closed-interval never ends" rows of section 17 can't happen.
-- **The loop condition forces `lo < mid < hi`.** The loop only runs while `lo + 1 < hi` (a gap of at least 2), so `mid` is strictly between them and the window shrinks every step, including in the `lo = mid` last-true case. So you never need the upper mid from section 17, which Template 1 needs for last-true searches.
-- **You always know which pointer to return:** `hi` when minimizing, `lo` when maximizing. They end next to each other (`lo + 1 == hi`), so you don't need the two-element trace from section 8.
+For `lowerBound`, a true `mid` becomes the new true guard; a false `mid` becomes the new false guard. When the guards meet as neighbors, `hi` is the first true. For `lastTrue`, their meanings reverse: `lo` stays on the true side, `hi` stays on the false side, and `lo` is the last true when they become adjacent.
 
-This template has two downsides. That's why the note teaches Template 1 first.
+The virtual guards also encode the missing-answer cases. `lowerBound(-1, n, cond)` returns `n` if every real position is false. `lastTrue(-1, n, cond)` returns `-1` if every real position is false. The caller must recognize those sentinel values; the functions deliberately do not treat them as errors.
 
-- **You track "not found" yourself.** `lo` and `hi` don't start on real candidates. `lo` starts at `-1`, `hi` starts at `n`: one step before and after the real range, pure placeholders. If nothing satisfies `cond`, neither pointer ever moves off its placeholder, and the loop exits with `hi` still at `n`, exactly what you passed in. Nothing inside the function flags this as a failure. You have to remember your own placeholder values and check the result against them yourself.
-- **It's uncommon.** No standard library uses it: `sort.Search` and C++ `lower_bound` are Template 1, so most code you read will use `lo < hi`.
+> [!IMPORTANT]
+> Never call `cond(-1)` or `cond(n)`. Their truth values are promises used to frame the search, not facts read from the array. The loop condition keeps `mid` strictly between them.
 
-Use it if you keep mixing up `mid + 1` and `mid - 1` under pressure. You only have to get the starting values right. *First Bad Version* is `minTrue(0, n, isBad)`. *Find Peak Element* (section 11) is `minTrue(-1, n-1, func(i int) bool { return a[i] > a[i+1] })`. *Arranging Coins* is `maxTrue(0, n+1, func(k int) bool { return k*(k+1)/2 <= n })`, a last-true search that doesn't need the upper mid.
+This style is compact once the guard invariant feels natural, but it is less common in library-style code and its imaginary endpoints can look strange at first. Use it when you prefer maintaining one known-false side and one known-true side over remembering which branch needs `+1`, `-1`, or an upper midpoint.
+
+> [!TIP]
+> The return value follows the guard that represents the answer: return `hi` when `hi` is the true guard for **first true**; return `lo` when `lo` is the true guard for **last true**.
+
+For example, *First Bad Version* can use `lowerBound(0, n, isBad)`: version `0` is the virtual good guard and version `n` is known to be bad. *Arranging Coins* can use `lastTrue(-1, n+1, func(k int) bool { return k*(k+1)/2 <= n })`: `-1` is the virtual true guard, and `n+1` is safely false.
 
 ---
 
-## 6. Exact Match: The Classic, As A Predicate
+## 6. Exact Match: the Classic Search and the Three Boundary Templates
 
-**What we tweak:** instead of `lowerBound`, the loop compares `nums[mid]` with `target` three ways and returns as soon as they are equal. This is the textbook case (LeetCode 704), and the next sections change it.
+The textbook binary search asks whether a target exists in a sorted array. It compares `nums[mid]` with the target and returns immediately when they are equal. That makes it different from a boundary search: it needs any matching index, not the first position where a monotonic condition becomes true.
 
-The loop below uses `lo <= hi`, the same closed-interval shape as Template 2 — but it isn't Template 2. There's no `cond` predicate and no `ans`: this is a three-way compare that returns the moment it finds the target. Template 2 never returns early; it keeps narrowing even after a match, because it's hunting the *first* index in a `F F F T T T` boundary, not "does this value exist." `lo <= hi` is just the ordinary loop shape for any closed-interval search — sharing it doesn't mean sharing the algorithm.
+Its `lo <= hi` loop resembles Template 2 because both use a closed interval of unexamined indices. The resemblance ends there. Classic exact-match search uses a three-way comparison and has no saved boundary; Template 2 uses a yes/no condition, saves each true candidate, and continues left even after finding one.
 
 > **Problem ([LC 704](https://leetcode.com/problems/binary-search/) — Binary Search).** Given a sorted array of distinct integers and a `target`, return its index, or `-1`.
 >
@@ -364,7 +366,7 @@ func search(nums []int, target int) int {
 ```
 
 > [!NOTE]
-> The three-way `switch` is fine when you only need to know whether the target exists. It can't tell you where a missing value would go, or which of several equal values it found. Once a problem adds duplicates, insertion, or first/last, you need the boundary form from section 3 instead. The next section does that.
+> The three-way `switch` is enough when you only need to know whether the target exists. It does not tell you where a missing value belongs or which copy it found among duplicates. Those questions require a boundary search.
 
 Same problem, same condition (`nums[mid] >= target`), through each of the three templates from sections 3–5. Only the loop shape and the final check change:
 
@@ -427,7 +429,18 @@ func search(nums []int, target int) int {
 }
 ```
 
-Only two things move between them: what the true branch keeps (`hi = mid` vs `ans = mid; hi = mid - 1` vs `hi = mid`), and how "not found" gets checked afterward, because each template hands back a different kind of pointer.
+All three versions ask the same question—“is `nums[mid] >= target`?”—and therefore locate the same first-true boundary. What changes is where each template stores that boundary while the search is running:
+
+| Template | What remains true during the search | How it finishes | Boundary result |
+| --- | --- | --- | --- |
+| `lo < hi` | the boundary remains somewhere in `[lo, hi]` | `lo == hi` | `lo` |
+| `lo <= hi` + `ans` | `ans` is the earliest true position seen so far | `lo > hi` | `ans` |
+| `lo + 1 < hi` | `lo` is the false guard and `hi` is the true guard | `lo + 1 == hi` | `hi` |
+
+The equality check after each search is separate from finding the boundary. A result equal to `n` or `-1` means that template found no true array position. Otherwise, the boundary points to the first value greater than or equal to the target, which still might be greater than the target rather than equal to it.
+
+> [!TIP]
+> Learn the invariant of one template well enough to derive its updates. Read the other two as alternative ways to store the same boundary, not as three unrelated binary-search tricks.
 
 ---
 
@@ -658,9 +671,19 @@ func findMin(nums []int) int {
 >
 > **Example:** `nums = [4,5,6,7,0,1,2]`, `target = 0` → `4`.
 
-A rotated sorted array is a sorted array that got cut once and the two pieces swapped. Section 9 already finds that cut: the pivot is the minimum's index. Once you have it, you can read the array as if it had never been rotated at all. Define a virtual position `j` that starts at the pivot and wraps around with `%n` — real index `= (j + p) % n` — and walking `j` from `0` to `n-1` visits the values in true ascending order. Binary search that virtual order the ordinary way, translating each virtual `mid` back to a real index before comparing to `target`, and the target turns up using nothing but two boundary searches you already know.
+A rotated sorted array has not lost its sorted order; the order merely starts at the pivot instead of index `0`. Once `p` is known, pretend that `p` is the beginning of a normal sorted array. A virtual index `j` maps to the real index `(j+p)%n`:
 
-Each template below reuses its own pivot search from section 9 verbatim, with one small change: it returns the index `p`, not the value `nums[p]`, since the index is what feeds the virtual mapping. The second half of each function is an ordinary boundary search over `nums[(mid+p)%n] >= target`, exactly like section 6's Template 1/2/3, with `real` substituted for `mid` at the comparison.
+```text
+rotated array:   [4, 5, 6, 7, 0, 1, 2]    pivot p = 4
+virtual index:    0  1  2  3  4  5  6
+real index:       4  5  6  0  1  2  3
+value seen:       0  1  2  4  5  6  7
+```
+
+> [!IMPORTANT]
+> Keep the binary search itself in virtual coordinates. `lo`, `hi`, and `mid` move exactly as they would in an ordinary sorted array. Translate only when you touch `nums`: compute `real := (mid+p)%n`, then read `nums[real]`. If the answer must be an original array index, translate the final virtual position once more before returning it. The modulo changes how an index is looked up; it does not change the search logic.
+
+Each template below reuses its pivot search from section 9, but returns the pivot index `p` instead of the value `nums[p]`. The second half is an ordinary boundary search. It computes `real := (mid+p)%n` only when it needs to compare the value at a virtual midpoint with the target.
 
 :: tab Template 1 · `lo < hi`
 ```go
@@ -681,15 +704,18 @@ func searchRotated(nums []int, target int) int {
 	lo, hi = 0, n
 	for lo < hi { // ordinary boundary search over the virtual order
 		mid := lo + (hi-lo)/2
-		if nums[(mid+p)%n] >= target {
+		real := (mid + p) % n
+		if nums[real] >= target {
 			hi = mid
 		} else {
 			lo = mid + 1
 		}
 	}
-	real := (lo + p) % n
-	if lo < n && nums[real] == target {
-		return real
+	if lo < n {
+		real := (lo + p) % n
+		if nums[real] == target {
+			return real
+		}
 	}
 	return -1
 }
@@ -717,7 +743,8 @@ func searchRotated(nums []int, target int) int {
 	boundary := n // default: nothing in the virtual array reaches target
 	for lo <= hi {
 		mid := lo + (hi-lo)/2
-		if nums[(mid+p)%n] >= target {
+		real := (mid + p) % n
+		if nums[real] >= target {
 			boundary = mid
 			hi = mid - 1
 		} else {
@@ -753,26 +780,32 @@ func searchRotated(nums []int, target int) int {
 	lo, hi = -1, n
 	for lo+1 < hi {
 		mid := lo + (hi-lo)/2
-		if nums[(mid+p)%n] >= target {
+		real := (mid + p) % n
+		if nums[real] >= target {
 			hi = mid
 		} else {
 			lo = mid
 		}
 	}
-	if hi < n && nums[(hi+p)%n] == target {
-		return (hi + p) % n
+	if hi < n {
+		real := (hi + p) % n
+		if nums[real] == target {
+			return real
+		}
 	}
 	return -1
 }
 ```
 
-**Template 1.** `lo` and `hi` converge on the virtual boundary directly, same as every earlier Template 1 boundary search — only the comparison target changed, from `nums[mid]` to `nums[(mid+p)%n]`.
+Each version keeps its usual result convention. Template 1 checks the boundary in `lo`; Template 2 uses `boundary = n` to mean that no value reached the target; Template 3 checks that its true guard `hi` is a real virtual position before mapping it back. None of this changes how the pointers move.
 
-**Template 2.** `boundary` defaults to `n`, the same "nothing found" convention as section 8's `ans := len(nums)`, since a virtual index past the end means the target isn't in the array at all.
+### One-pass search: use the sorted half
 
-**Template 3.** `hi` starts at `n`, genuinely invalid this time (there's no virtual index `n`), unlike section 9's `findMin` where `hi` could start on a real, already-valid index.
+The pivot-first method restores one globally sorted view, which is why the three boundary templates work there. The pivot is not required, though. A rotated array contains only one break in order. When `mid` splits the current range, that break can be in at most one half, so the other half must be normally sorted. The one-pass method uses that local fact: check `mid` for equality, identify the sorted half, and keep it only if its value range contains the target. Otherwise, the other half is the only place where the target could still be.
 
-This two-phase approach is correct and fully template-based, but it does two full binary searches where one would do. There's a smarter, single-pass alternative: check "which half is sorted" and compare to `target` in the same loop, so the pivot is never computed separately.
+This is ordinary exact-match binary search over the closed interval `[lo, hi]`, not Template 2. The shared `lo <= hi` loop is only a loop shape. Template 2 saves a true position in `ans` because that position may become the first true boundary; here a position is useful only when `nums[mid] == target`, and then we can return it immediately. After that equality check fails, `mid` is known not to be the answer. Whichever side we choose starts at `mid + 1` or ends at `mid - 1`, so no `ans` is needed and `mid` never remains in the search.
+
+The range comparisons follow the same rule. If the left half is sorted, its remaining candidates run from `lo` through `mid-1`, so the target belongs there when `nums[lo] <= target && target < nums[mid]`. If the right half is sorted, its remaining candidates run from `mid+1` through `hi`, so the matching test is `nums[mid] < target && target <= nums[hi]`. Both tests exclude `mid`, whose equality was already checked, and include the outer endpoint, which is still a live candidate. The inequalities are mirror images, not two different conventions.
 
 ```go
 func searchRotated(nums []int, target int) int {
@@ -800,10 +833,13 @@ func searchRotated(nums []int, target int) int {
 }
 ```
 
-This one doesn't reduce to a single monotone predicate, so it isn't a Template 1/2/3 case at all, and the two-phase version above can't be simplified down to it either — each step here branches on "which half is sorted," a check specific to this problem, then falls back to an ordinary range comparison inside whichever half qualifies. Roughly half the comparisons of the two-phase version, for the same `O(log n)` bound.
+There is no fixed `F F F T T T` or `T T T F F F` predicate over the original indices here. Which half is trustworthy depends on the current `lo`, `mid`, and `hi`, and it may change after the range shrinks. That is why the first-true and last-true templates do not describe this loop. Its interval bookkeeping could be rewritten in another style, but doing so would not turn it into a boundary search; the missing piece is a fixed monotonic predicate. It is still binary search because every iteration proves that one half cannot contain the target and removes it. Both approaches are `O(log n)`; this version avoids the separate pivot search.
+
+> [!TIP]
+> This pattern is useful when the whole range is not monotonic but each iteration exposes one ordered or otherwise trustworthy half. First test the point you are about to discard, then identify the trustworthy side, and finally ask whether the target can lie inside it. The pointer updates should follow from that decision rather than from the surface shape of a memorized template.
 
 > [!CAUTION]
-> Duplicates break the condition. When `nums[lo] == nums[mid] == nums[hi]`, you can't tell which side is sorted. [LC 81](https://leetcode.com/problems/search-in-rotated-sorted-array-ii/) and [LC 154](https://leetcode.com/problems/find-minimum-in-rotated-sorted-array-ii/) handle it by dropping the duplicate ends and trying again, which makes the worst case `O(n)`.
+> Duplicates can make the sorted-half test inconclusive. When `nums[lo] == nums[mid] == nums[hi]`, you cannot tell which side contains the rotation. [LC 81](https://leetcode.com/problems/search-in-rotated-sorted-array-ii/) and [LC 154](https://leetcode.com/problems/find-minimum-in-rotated-sorted-array-ii/) handle it by dropping the duplicate ends and trying again, which makes the worst case `O(n)`.
 
 The check has to come before the "which half is sorted" test, because `nums[lo] <= nums[mid]` is also true when the two are equal:
 
@@ -836,24 +872,65 @@ The condition is `P(x) = A[x] > A[x+1]`. It is false while the array is rising a
 
 Trace it on `[1,3,5,4,2]`. The peak is index 2 (value 5). At `mid = 1` (value 3): is `A[1] > A[2]`, i.e. `3 > 5`? No — still climbing, so the answer is `false`, and the peak is strictly to the right. At `mid = 3` (value 4): is `A[3] > A[4]`, i.e. `4 > 2`? Yes — already past the top, so the peak is at `mid` or to its left. Same false-then-true shape as every earlier section, just checking a neighbor instead of a fixed target.
 
+The predicate reads `a[i+1]`, so it is defined only for real indices `0..n-2`. Each template keeps `mid` inside that safe range in its own way: Template 1 uses `n-1` as a possible final boundary, Template 2 searches the closed interval through `n-2`, and Template 3 uses `-1` and `n-1` as guards.
+
+:: tab Template 1 · `lo < hi`
 ```go
 func peakIndexInMountainArray(a []int) int {
 	lo, hi := 0, len(a)-1
 	for lo < hi {
-		mid := lo + (hi-lo)/2
-		if a[mid] < a[mid+1] {
-			lo = mid + 1 // still climbing; peak is strictly right
+		mid := lo + (hi-lo)/2 // mid < hi, so mid+1 is safe
+		if a[mid] > a[mid+1] {
+			hi = mid
 		} else {
-			hi = mid // at or past the peak; peak is here or left
+			lo = mid + 1
 		}
 	}
 	return lo
 }
 ```
 
-Template 1's `lo < hi` loop again, with a self-referencing predicate instead of one that checks against `target`. Templates 2 and 3 solve it too, same predicate, same peak — not reshown here since sections 6 and 9 already demonstrated that equivalence on two other problems.
+:: tab Template 2 · `lo <= hi` + ans
+```go
+func peakIndexInMountainArray(a []int) int {
+	lo, hi := 0, len(a)-2 // cond(i) reads a[i+1]
+	ans := -1
 
-This also works on arrays that aren't sorted at all ([LC 162](https://leetcode.com/problems/find-peak-element/) Find Peak Element, where the only guarantees are `nums[i] != nums[i+1]` and `nums[-1] = nums[n] = -inf`). Binary search only needs the condition to flip once, as section 2 says; the array itself can be in any order.
+	for lo <= hi {
+		mid := lo + (hi-lo)/2
+		if a[mid] > a[mid+1] {
+			ans = mid
+			hi = mid - 1
+		} else {
+			lo = mid + 1
+		}
+	}
+
+	return ans
+}
+```
+
+:: tab Template 3 · exclusive bounds, `lo+1 < hi`
+```go
+func peakIndexInMountainArray(a []int) int {
+	lo, hi := -1, len(a)-1 // virtual false and true guards
+
+	for lo+1 < hi {
+		mid := lo + (hi-lo)/2 // lo < mid < hi, so mid+1 is safe
+		if a[mid] > a[mid+1] {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+
+	return hi
+}
+```
+
+All three functions find the same boundary. Template 1 carries it between `lo` and `hi`; Template 2 stores every true candidate in `ans` while looking farther left; Template 3 keeps a false guard on the rising side and a true guard on the falling side. The mountain guarantee ensures that a true position exists, so Template 2 cannot finish with `ans == -1`.
+
+The same slope comparison also solves [LC 162](https://leetcode.com/problems/find-peak-element/), where the array need not be a single mountain. In that problem, `a[i] > a[i+1]` may change between true and false several times, so it is not a global first-true predicate. The usual `lo < hi` loop still works through a local existence argument: if the slope rises at `mid`, some peak lies to the right; if it falls, a peak exists at `mid` or to the left. That is binary search by a trustworthy direction, like the one-pass rotated-array search in section 10, rather than boundary search over a monotonic predicate.
 
 Related problems:
 
@@ -1048,74 +1125,174 @@ The answer is always a real matrix element, even though `mid` may not be: the bo
 
 ---
 
-## 15. Two Dimensions: Matrix Search And The Staircase
+## 15. Two dimensions: first identify the ordering
 
-**What we tweak:** the input is a 2D matrix. In the first case the loop is unchanged and `mid` is converted to a row and column. The second case isn't binary search at all.
+A matrix does not create a new kind of binary search. It hides one-dimensional order behind row and column coordinates. Before choosing an algorithm, ask two things: **what ordering does the matrix guarantee, and what is the problem asking us to find?**
 
-> **Problem ([LC 74](https://leetcode.com/problems/search-a-2d-matrix/) — Search a 2D Matrix).** Each row sorted, and each row's first value exceeds the previous row's last. So it is one sorted list laid out row by row.
+For exact target lookup, the ordering guarantee gives the available elimination rule:
+
+| Matrix guarantee | What the guarantee lets us do | Target-search cost |
+| --- | --- | --- |
+| No ordering | Nothing can be ruled out without inspection | `O(rows*cols)` scan |
+| Every row sorted | Binary-search each row independently | `O(rows log cols)` |
+| Every column sorted | Binary-search each column independently | `O(cols log rows)` |
+| Rows chained into one global order | Flatten the matrix into one virtual sorted array | `O(log(rows*cols))` |
+| Every row and every column sorted | Remove one row or column from a corner | `O(rows+cols)` staircase |
+
+Rows being sorted is not enough to flatten the matrix. For example:
+
+```text
+1  4  7
+2  5  8
+3  6  9
+```
+
+Each row and column is sorted, but row-major order is `1,4,7,2,5,8,3,6,9`, which is not sorted. Flattening works only when the last value of one row is no greater than the first value of the next.
+
+### One sorted line laid out as a matrix
+
+> **Problem ([LC 74](https://leetcode.com/problems/search-a-2d-matrix/) — Search a 2D Matrix).** Each row is sorted, and every row begins after the previous row ends. Return whether `target` exists.
 >
 > **Example:** `matrix = [[1,3,5,7],[10,11,16,20],[23,30,34,60]]`, `target = 3` → `true`.
 
-Because the whole matrix is sorted, treat it as one array and run an ordinary binary search over `[0, rows*cols)`:
+Under this stronger guarantee, the matrix is one sorted array displayed in rows:
+
+```text
+matrix:    [1, 3, 5, 7]
+           [10,11,16,20]
+           [23,30,34,60]
+
+virtual:    1, 3, 5, 7, 10, 11, 16, 20, 23, 30, 34, 60
+index:      0  1  2  3   4   5   6   7   8   9  10  11
+```
+
+For a matrix with `cols` columns, every block of `cols` virtual positions belongs to one row. Integer division finds the block, and the remainder finds the position inside it:
+
+```text
+row = index / cols
+col = index % cols
+```
+
+The binary search itself remains one-dimensional. `lo`, `hi`, and `mid` are virtual indices; only the lookup translates `mid` into `(row, col)`.
 
 ```go
 func searchMatrix(m [][]int, target int) bool {
+	if len(m) == 0 || len(m[0]) == 0 {
+		return false
+	}
+
 	rows, cols := len(m), len(m[0])
 	lo, hi := 0, rows*cols-1
+
 	for lo <= hi {
 		mid := lo + (hi-lo)/2
-		v := m[mid/cols][mid%cols] // unflatten
+		row, col := mid/cols, mid%cols
+		value := m[row][col]
+
 		switch {
-		case v == target:
+		case value == target:
 			return true
-		case v < target:
+		case value < target:
 			lo = mid + 1
 		default:
 			hi = mid - 1
 		}
 	}
+
 	return false
 }
 ```
 
-This is exact-match Template 1 (section 6) with `mid` unflattened into a row and column; the other templates apply identically to the flattened index.
+This is the classic exact-match search from section 6. The matrix changes only the lookup. The formula assumes a non-empty rectangular matrix; a ragged matrix does not have one fixed `cols` value and should be searched row by row instead.
 
-> **Problem ([LC 240](https://leetcode.com/problems/search-a-2d-matrix-ii/) — Search a 2D Matrix II).** Each row and each column is sorted, but rows are **not** chained. There is no single global order to binary search.
+### Rows sorted, but not globally chained
+
+If every row is sorted but the rows overlap in value, there is no single global order. A target smaller than the end of one row may still occur in several later rows, so one flattened midpoint cannot discard half the matrix.
+
+The safe approach is to binary-search every row whose endpoints can contain the target. Empty rows and rows with `target < row[0]` or `target > row[len(row)-1]` can be skipped. This costs `O(rows log cols)` for a rectangular matrix and also works for ragged rows. If only columns are sorted, apply the same idea vertically for `O(cols log rows)`.
+
+> [!IMPORTANT]
+> A two-dimensional container does not justify a two-dimensional binary search. You need an ordering that turns one comparison into a provably safe region elimination.
+
+### Rows and columns sorted: staircase search
+
+> **Problem ([LC 240](https://leetcode.com/problems/search-a-2d-matrix-ii/) — Search a 2D Matrix II).** Every row and every column is sorted, but the rows are not globally chained. Return whether `target` exists.
 >
 > **Example:** `matrix = [[1,4,7],[2,5,8],[3,6,9]]`, `target = 6` → `true`.
 
-Here you use the staircase search instead. Start at the top-right corner, where the value is the largest in its row and the smallest in its column — the one cell where a single comparison rules out a whole row or a whole column, instead of just one cell.
+There is no globally sorted line to binary-search, but the top-right corner of the remaining matrix has a useful double role: it is the largest value in its row and the smallest value in its column. That makes either a whole row or a whole column disposable after one comparison.
 
-Trace it on rows `[1,4,7]`, `[2,5,8]`, `[3,6,9]`, target `6`. Start at the top-right, `9`. `9 > 6`, and `9` is the biggest value in its row, so nothing in that row can be `6` either — drop the whole column, move left to `7`. `7 > 6` too, drop that column, move to `4`. `4 < 6`, and `4` is the smallest value in its column, so nothing above it can be `6` — drop the whole row, move down to `5`. `5 < 6`, drop that row, move down to `6`. Found it, in 4 comparisons instead of scanning cells one at a time.
+At position `(r,c)`:
+
+- If `m[r][c] > target`, every value below it in column `c` is at least as large, so that column cannot contain the target. Move left with `c--`.
+- If `m[r][c] < target`, every value to its left in row `r` is no greater than the current value and is therefore also too small. Discard that row and move down with `r++`.
+
+Trace target `6` through the example:
+
+```text
+1  4  7  ← start: 7 > 6, discard this column
+2  5  8
+3  6  9
+
+1  4     ← 4 < 6, discard this row
+2  5     ← 5 < 6, discard this row
+3  6     ← found
+```
 
 ![Staircase search on a row-and-column sorted matrix](assets/binary-search/matrix-staircase.svg)
 
 ```go
 func searchMatrixII(m [][]int, target int) bool {
-	r, c := 0, len(m[0])-1 // top-right
+	if len(m) == 0 || len(m[0]) == 0 {
+		return false
+	}
+
+	r, c := 0, len(m[0])-1
 	for r < len(m) && c >= 0 {
 		switch {
 		case m[r][c] == target:
 			return true
 		case m[r][c] > target:
-			c-- // current is too big; drop this column
+			c-- // everything below is too large; discard the column
 		default:
-			r++ // current is too small; drop this row
+			r++ // everything to the left is too small; discard the row
 		}
 	}
+
 	return false
 }
 ```
 
-The three options:
+Every move removes one row or one column from the remaining rectangle, so the path contains at most `rows+cols-1` inspected cells. Starting at the bottom-left is the mirror version: move right when the value is too small and up when it is too large.
 
-| Method | Idea | Time | Use when |
-| --- | --- | --- | --- |
-| Binary search each row | `m` independent row searches | `O(m log n)` | rows sorted; columns need not be |
-| Flatten + one search | grid is one sorted line | `O(log mn)` | globally sorted (LC 74) |
-| Staircase (two pointers) | corner rules out a row or column | `O(m + n)` | both rows **and** columns sorted (LC 240) |
+The staircase is not one of the three binary-search templates because it does not halve a one-dimensional interval. It belongs here because it uses the same habit of thought: find a comparison that safely eliminates a large region. LC 1428, *Leftmost Column with at Least a One*, uses the same walk but remembers the leftmost successful column.
 
-The staircase needs both rows and columns sorted. *K Weakest Rows* is sorted only within rows, so it can't use it. The staircase is a two-pointer method, not binary search. It's here because it's the usual answer when rows and columns are both sorted, and interviewers expect it. LC 1428 Leftmost Column with a One uses the same staircase.
+### Ranked values: search the value, not a cell
+
+A different family asks for the kth-smallest value or the median rather than the location of a target. Here the searchable order may come from the value range instead of the matrix layout. Define:
+
+```text
+countLE(x) = number of matrix values <= x
+```
+
+As `x` grows, `countLE(x)` never decreases, even if the matrix itself is unsorted. Therefore `countLE(x) >= k` is a false-to-true predicate, and the kth-smallest value is its first true boundary. The matrix's ordering determines only how quickly we can count:
+
+| Matrix guarantee | Cost of `countLE(x)` |
+| --- | --- |
+| No ordering | Scan every cell: `O(rows*cols)` |
+| Every row sorted | `upper_bound(x)` in each row: `O(rows log cols)` |
+| Every column sorted | `upper_bound(x)` in each column: `O(cols log rows)` |
+| Every row and column sorted | Staircase count: `O(rows+cols)` |
+| Globally row-major sorted | The kth value is the virtual element at index `k-1` |
+
+Section 14 develops this value-range search for LC 378. The useful distinction is that an unsorted matrix cannot support binary search for a target's location, but it can still support binary search over possible answer values when a monotonic counting or feasibility predicate exists.
+
+### What an unsorted matrix does and does not allow
+
+For exact membership in an arbitrary unsorted matrix, no comparison can safely discard an unseen region, so the worst-case search is `O(rows*cols)`. Binary search becomes possible only when the problem supplies another form of direction: a monotonic value predicate such as `countLE`, a local slope such as the two-dimensional peak search in section 11, or a feasibility condition over some separate answer range.
+
+> [!TIP]
+> Do not start with “How do I binary-search this matrix?” Start with “What does one comparison let me eliminate?” If the answer is half a virtual sorted line, flatten it. If it is one row or column, walk a staircase. If it is no location at all but a range of possible values, search that value range. If nothing can be eliminated safely, scan the matrix.
 
 ---
 
@@ -1170,57 +1347,162 @@ The final `tails` is `[0,2,3,4,5,9]`. That isn't a real subsequence, but its len
 
 > **Problem ([LC 4](https://leetcode.com/problems/median-of-two-sorted-arrays/) — Median of Two Sorted Arrays).** Two sorted arrays, find the combined median in `O(log min(m, n))`.
 >
-> **Example:** `nums1 = [1,3]`, `nums2 = [2]` → `2.0`.
+> **Example:** `a = [1,3,8]`, `b = [2,7,10,11]` → `7.0`.
 
-A median splits a sorted sequence into two equal (or near-equal) halves where every left value is `<=` every right value. With two separate arrays, binary search picks how many elements to take from each so their *combined* left and right halves have that property.
+Imagine solving the problem in the most direct way: merge the arrays into one sorted sequence.
 
-Fix `i`, the count taken from the shorter array `a`. That forces `j = half - i`, the count taken from `b`, since together they must total `half` elements. The cut is correct once `a`'s largest left value (`aL`) is `<=` `b`'s smallest right value (`bR`), and `b`'s largest left value (`bL`) is `<=` `a`'s smallest right value (`aR`) — cross-checking both arrays, because a value can only be "too big for the left half" relative to what's sitting in the *other* array's right half. If `aL > bR`, `a` took too much on the left; shrink `i`. Otherwise `a` took too little; grow `i`. That's a monotone search on `i`, even though what's being verified at each step is a global property of both arrays, not a single comparison.
+```text
+a = [1, 3, 8]
+b = [2, 7, 10, 11]
 
-![Median of two sorted arrays by binary searching the partition](assets/binary-search/median-partition.svg)
+merged = [1, 2, 3, 7 | 8, 10, 11]
+                       ^
+                     median
+```
+
+The median is determined by the boundary through the middle. When the total length is odd, the left side contains one extra element, and its largest value is the median. When the length is even, the median is the average of the largest value on the left and the smallest value on the right.
+
+```text
+odd:   median = maxLeft
+even:  median = (maxLeft + minRight) / 2
+```
+
+A full merge finds this boundary in `O(m+n)` time. But the answer does not need the rest of the merged array. If we can locate the same middle boundary directly in the two original arrays, we can read the median from the values touching it.
+
+Place one cut in each array:
+
+```text
+                 combined left       combined right
+
+a = [1,        3]       |       [8]
+                aL      |        aR
+
+b = [2,        7]       |       [10, 11]
+                bL      |        bR
+```
+
+The two prefixes together form the conceptual left half, `[1,3] + [2,7]`, and the two suffixes form the conceptual right half, `[8] + [10,11]`. We never merge these pieces. We only need to know whether every value on the conceptual left belongs before every value on the conceptual right.
+
+Because each array is already sorted, its own cut is automatically ordered:
+
+```text
+aL <= aR
+bL <= bR
+```
+
+The only possible disorder is across the arrays. An element from `a`'s left might belong after an element from `b`'s right, or the same problem might occur in the other direction. That leaves two comparisons:
+
+```text
+aL <= bR
+bL <= aR
+```
+
+When both hold, the partition is valid. Equivalently:
+
+```text
+max(aL, bL) <= min(aR, bR)
+```
+
+In the example, `aL = 3`, `aR = 8`, `bL = 7`, and `bR = 10`. Both cross-comparisons hold, so the cuts describe the same `7 | 8` boundary that appeared in the fully merged array.
+
+The cuts must also put the correct number of elements on the left. Let `i` be the number taken from `a`. The combined left side must contain:
+
+```go
+half := (m + n + 1) / 2
+```
+
+elements. The `+1` gives the left side the extra element when the total length is odd. Once `i` is chosen, the number taken from `b` is no longer a separate decision:
+
+```go
+j := half - i
+```
+
+Moving `i` right takes more elements from `a` and automatically takes fewer from `b`. Moving it left does the opposite. Either way, `i+j` remains equal to `half`. This turns two coupled cuts into one searchable choice.
+
+If `aL > bR`, the cut in `a` is too far right. We placed an `a` value on the left even though it belongs after a value on `b`'s right. Moving `i` left lowers `aL` and moves `b`'s cut right, which raises `bR`.
+
+If `bL > aR`, the cut in `a` is too far left. A value on `a`'s right belongs before a value currently on `b`'s left. Moving `i` right raises `aR` and moves `b`'s cut left, which lowers `bL`.
+
+So every invalid partition gives us a direction:
+
+```text
+aL > bR  → move i left
+bL > aR  → move i right
+otherwise → partition found
+```
+
+We search the shorter array. That gives the desired `O(log min(m,n))` running time and ensures that, for every `i` between `0` and `m`, the forced cut `j = half-i` stays within the longer array.
+
+A cut may appear before the first element or after the last element. At those edges, one boundary value is missing. Treat a missing left value as negative infinity and a missing right value as positive infinity:
+
+```text
+cut before the array → left  = -∞
+cut after the array  → right = +∞
+```
+
+These virtual values say exactly what an empty side means and allow the same cross-comparisons to handle every cut.
 
 ```go
 func findMedianSortedArrays(a, b []int) float64 {
+	// Search the shorter array.
 	if len(a) > len(b) {
-		a, b = b, a // always binary search the shorter array
+		a, b = b, a
 	}
+
 	m, n := len(a), len(b)
-	lo, hi := 0, m
 	half := (m + n + 1) / 2
+	lo, hi := 0, m
+
 	for lo <= hi {
-		i := lo + (hi-lo)/2 // take i elements from a
-		j := half - i       // forced: take j from b
-		aL, aR := leftRight(a, i, m)
-		bL, bR := leftRight(b, j, n)
+		i := lo + (hi-lo)/2 // number taken from a
+		j := half - i       // remaining left-side elements come from b
+
+		aL, aR := partitionEdges(a, i)
+		bL, bR := partitionEdges(b, j)
+
 		switch {
-		case aL <= bR && bL <= aR: // correct cut
-			if (m+n)%2 == 1 {
-				return float64(max(aL, bL))
-			}
-			return float64(max(aL, bL)+min(aR, bR)) / 2
 		case aL > bR:
-			hi = i - 1 // took too much from a
+			// The cut in a is too far right.
+			hi = i - 1
+
+		case bL > aR:
+			// The cut in a is too far left.
+			lo = i + 1
+
 		default:
-			lo = i + 1 // took too little from a
+			// The partition matches the middle of the merged order.
+			leftMax := max(aL, bL)
+
+			if (m+n)%2 == 1 {
+				return float64(leftMax)
+			}
+
+			rightMin := min(aR, bR)
+			return (float64(leftMax) + float64(rightMin)) / 2
 		}
 	}
-	return 0
+
+	panic("input arrays must be sorted")
 }
 
-// leftRight returns (max of left part, min of right part) for a cut after index i,
-// using +/- infinity sentinels at the ends so boundary cuts need no special case.
-func leftRight(s []int, i, n int) (int, int) {
-	l, r := math.MinInt, math.MaxInt
-	if i > 0 {
-		l = s[i-1]
+func partitionEdges(a []int, cut int) (left, right int) {
+	left, right = math.MinInt, math.MaxInt
+
+	if cut > 0 {
+		left = a[cut-1]
 	}
-	if i < n {
-		r = s[i]
+	if cut < len(a) {
+		right = a[cut]
 	}
-	return l, r
+
+	return left, right
 }
 ```
 
-The `+/- infinity` values mean a cut at either end of an array needs no special case. This is `lo <= hi` on the count `i`, closer in shape to Template 2 than 1 or 3, but the condition it checks doesn't reduce to a plain `F F F T T T` predicate the way every earlier section's did — it's still a monotone search, just not a Template 1/2/3 instance to copy directly.
+What makes this technique useful beyond the median is the way it avoids constructing an expensive conceptual result. The full merge was only a way to expose one boundary, so we searched for a compact representation of that boundary instead. The fixed-size rule `i+j=half` reduced two choices to one, the sorted interiors reduced whole partitions to four frontier values, and each failed frontier check told us which direction to move.
+
+> [!TIP]
+> This is a reusable **coupled-partition search**. If two ordered sources must contribute exactly `k` items, choose `i` from one and let the other contribute `k-i`. When a few boundary values can validate the split and every invalid split says “take more” or “take less,” binary-search `i`. The median uses `k = (m+n+1)/2`; kth-element selection and parallel merge boundaries use the same idea.
 
 ### 15.3 Binary Search On A Tree
 
@@ -1281,7 +1563,7 @@ Trace `x = 8` once the window has shrunk to `lo=2, hi=3`. With the ordinary **lo
 > [!WARNING]
 > Pick the mid to match the assignment: `hi = mid` pairs with the lower mid; `lo = mid` pairs with the upper mid.
 
-This is section 3's `lastTrue`, not `lowerBound` — the last-true mirror, not the first-true search this note otherwise defaults to. Template 2 solves it too, without needing an upper mid at all: track `ans = mid` on the true branch and move `hi = mid - 1`, the same closed-interval shape as its usual form, since `ans` already remembers the best candidate without ever needing `lo` or `hi` to land exactly on it. Template 3's `maxTrue` (section 5) also solves it directly, with the same `lo = mid` / `hi = mid` assignments and no `±1` at all. The upper-mid version here is shown because it's what you'd default to if you only know Template 1 — worth recognizing as the riskiest of the three ways to get a last-true answer.
+This is section 3's `lastTrue`, not `lowerBound` — the last-true mirror, not the first-true search this note otherwise defaults to. Template 2 solves it too, without needing an upper mid at all: track `ans = mid` on the true branch and move `hi = mid - 1`, the same closed-interval shape as its usual form, since `ans` already remembers the best candidate without ever needing `lo` or `hi` to land exactly on it. Template 3's `lastTrue` (section 5) also solves it directly, with the same `lo = mid` / `hi = mid` assignments and no `±1` at all. The upper-mid version here is shown because it's what you'd default to if you only know Template 1 — worth recognizing as the riskiest of the three ways to get a last-true answer.
 
 (LC 367 Valid Perfect Square and LC 441 Arranging Coins are the same last-true shape.)
 
@@ -1300,8 +1582,11 @@ This is section 3's `lastTrue`, not `lowerBound` — the last-true mirror, not t
 | array not monotone for the question | binary search a transform (`A[i]-i`, prefix, parity) | 12 |
 | "minimum largest / smallest speed / max min-gap" | binary search the **answer** + greedy `feasible(x)` | 13 |
 | unsorted, "kth smallest", "the duplicate" | binary search the **value**, predicate is `countLE` | 14 |
-| 2D, globally sorted | flatten to one index | 15 |
+| 2D, globally sorted | flatten to one virtual index | 15 |
+| 2D, only rows or only columns sorted | binary-search each ordered row or column independently | 15 |
 | 2D, rows **and** columns sorted | staircase from a corner, `O(m+n)` | 15 |
+| 2D, kth or median value | search the value range with `countLE(x)` | 14, 15 |
+| 2D, unsorted exact lookup | no safe elimination; scan every cell | 15 |
 | longest increasing subsequence in `n log n` | maintain sorted `tails`, lower_bound each value | 16.1 |
 | median / kth across two sorted arrays | binary search the **partition** | 16.2 |
 | "find the **last** x that works" | upper-mid form, `lo = mid` | 3, 17 |
