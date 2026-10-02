@@ -1,0 +1,11 @@
+image:
+  repository: orders
+  tag: dev
+  pullPolicy: IfNotPresent
+
+replicas: 2
+port: 8080
+
+db:
+  enabled: true
+  image: postgres:16-alpine

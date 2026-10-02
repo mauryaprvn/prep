@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">Bricks Falling When Hit, Example 1</title>
+  <desc id="desc">A grid with bricks at row zero column zero and row one columns zero to two. Hitting the brick at row one column zero makes the two bricks to its right fall in forward time. Played in reverse, the hit is a restore: the brick returns and is unioned with the roof through the brick above it and with the two loose bricks on its right. The roof component grows from size 2 to size 5, so 5 minus 2 minus 1 equals 2 bricks fall.</desc>
+  <defs>
+    <style>
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .coord { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; text-anchor: middle; dominant-baseline: central; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+      .roofbar { fill: #c96f4a; }
+      .brickA { fill: #c96f4a; stroke: #9a4d30; stroke-width: 1.5; }
+      .brickB { fill: #6f8c75; stroke: #506b56; stroke-width: 1.5; }
+      .empty { fill: none; stroke: #e7e5e4; stroke-width: 1.5; }
+      .hitcell { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 4 3; }
+      .fallcell { fill: none; stroke: #6f8c75; stroke-width: 2; stroke-dasharray: 4 3; }
+      .restored { fill: #c96f4a; stroke: #44403c; stroke-width: 2.5; }
+      .boxA { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .boxB { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .guide { fill: none; stroke: #a8a29e; stroke-width: 1.5; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 L8 4 L0 8" fill="none" stroke="#a8a29e" stroke-width="1.4"/>
+    </marker>
+  </defs>
+
+  <text class="heading" x="40" y="36">1. Forward: hit (1,0)</text>
+  <text class="small" x="40" y="58">Removing a brick can cut others off. DSU cannot split.</text>
+  <text class="small" x="40" y="96">before the hit</text>
+  <rect class="roofbar" x="40" y="108" width="172" height="4" rx="2"/>
+  <text class="small" x="220" y="113">roof</text>
+  <rect class="brickA" x="40" y="118" width="40" height="40" rx="6"/>
+  <text class="coord" x="60" y="138" fill="#ffffff">0,0</text>
+  <rect class="empty" x="84" y="118" width="40" height="40" rx="6"/>
+  <rect class="empty" x="128" y="118" width="40" height="40" rx="6"/>
+  <rect class="empty" x="172" y="118" width="40" height="40" rx="6"/>
+  <rect class="brickA" x="40" y="162" width="40" height="40" rx="6"/>
+  <text class="coord" x="60" y="182" fill="#ffffff">1,0</text>
+  <rect class="brickA" x="84" y="162" width="40" height="40" rx="6"/>
+  <text class="coord" x="104" y="182" fill="#ffffff">1,1</text>
+  <rect class="brickA" x="128" y="162" width="40" height="40" rx="6"/>
+  <text class="coord" x="148" y="182" fill="#ffffff">1,2</text>
+  <rect class="empty" x="172" y="162" width="40" height="40" rx="6"/>
+  <text class="small" x="40" y="236">after the hit</text>
+  <rect class="roofbar" x="40" y="248" width="172" height="4" rx="2"/>
+  <text class="small" x="220" y="253">roof</text>
+  <rect class="brickA" x="40" y="258" width="40" height="40" rx="6"/>
+  <text class="coord" x="60" y="278" fill="#ffffff">0,0</text>
+  <rect class="empty" x="84" y="258" width="40" height="40" rx="6"/>
+  <rect class="empty" x="128" y="258" width="40" height="40" rx="6"/>
+  <rect class="empty" x="172" y="258" width="40" height="40" rx="6"/>
+  <rect class="hitcell" x="40" y="302" width="40" height="40" rx="6"/>
+  <text class="coord" x="60" y="322" fill="#c96f4a">1,0</text>
+  <rect class="fallcell" x="84" y="302" width="40" height="40" rx="6"/>
+  <text class="coord" x="104" y="322" fill="#6f8c75">1,1</text>
+  <rect class="fallcell" x="128" y="302" width="40" height="40" rx="6"/>
+  <text class="coord" x="148" y="322" fill="#6f8c75">1,2</text>
+  <rect class="empty" x="172" y="302" width="40" height="40" rx="6"/>
+  <text class="small" x="40" y="376">Dashed orange: the hit brick.</text>
+  <text class="small" x="40" y="394">Dashed green: bricks that lose their path to the roof</text>
+  <text class="small" x="40" y="412">and fall. Answer for this hit: 2.</text>
+  <path class="separator" d="M395 18 V480"/>
+  <text class="heading" x="420" y="36">2. Reverse: restore (1,0)</text>
+  <text class="small" x="420" y="58">Apply all hits first, then undo them last to first.</text>
+  <text class="small" x="420" y="96">state after all hits</text>
+  <rect class="roofbar" x="420" y="108" width="172" height="4" rx="2"/>
+  <text class="small" x="600" y="113">roof</text>
+  <rect class="brickA" x="420" y="118" width="40" height="40" rx="6"/>
+  <text class="coord" x="440" y="138" fill="#ffffff">0,0</text>
+  <rect class="empty" x="464" y="118" width="40" height="40" rx="6"/>
+  <rect class="empty" x="508" y="118" width="40" height="40" rx="6"/>
+  <rect class="empty" x="552" y="118" width="40" height="40" rx="6"/>
+  <rect class="hitcell" x="420" y="162" width="40" height="40" rx="6"/>
+  <text class="coord" x="440" y="182" fill="#c96f4a">1,0</text>
+  <rect class="brickB" x="464" y="162" width="40" height="40" rx="6"/>
+  <text class="coord" x="484" y="182" fill="#ffffff">1,1</text>
+  <rect class="brickB" x="508" y="162" width="40" height="40" rx="6"/>
+  <text class="coord" x="528" y="182" fill="#ffffff">1,2</text>
+  <rect class="empty" x="552" y="162" width="40" height="40" rx="6"/>
+  <text class="small" x="420" y="236">restore (1,0), then union with its neighbors</text>
+  <rect class="roofbar" x="420" y="248" width="172" height="4" rx="2"/>
+  <text class="small" x="600" y="253">roof</text>
+  <rect class="brickA" x="420" y="258" width="40" height="40" rx="6"/>
+  <text class="coord" x="440" y="278" fill="#ffffff">0,0</text>
+  <rect class="empty" x="464" y="258" width="40" height="40" rx="6"/>
+  <rect class="empty" x="508" y="258" width="40" height="40" rx="6"/>
+  <rect class="empty" x="552" y="258" width="40" height="40" rx="6"/>
+  <rect class="restored" x="420" y="302" width="40" height="40" rx="6"/>
+  <text class="coord" x="440" y="322" fill="#ffffff">1,0</text>
+  <rect class="brickA" x="464" y="302" width="40" height="40" rx="6"/>
+  <text class="coord" x="484" y="322" fill="#ffffff">1,1</text>
+  <rect class="brickA" x="508" y="302" width="40" height="40" rx="6"/>
+  <text class="coord" x="528" y="322" fill="#ffffff">1,2</text>
+  <rect class="empty" x="552" y="302" width="40" height="40" rx="6"/>
+  <text class="small" x="420" y="376">(1,0) reaches the roof through (0,0),</text>
+  <text class="small" x="420" y="394">and pulls in (1,1) and (1,2) on its right.</text>
+  <text class="small" x="420" y="412">A restore only adds a brick and unions.</text>
+  <path class="separator" d="M795 18 V480"/>
+  <text class="heading" x="820" y="36">3. DSU counts the roof component</text>
+  <text class="small" x="820" y="58">A virtual roof node is unioned with every top-row brick.</text>
+  <text class="small" x="820" y="96">before restoring (1,0)</text>
+  <rect class="boxA" x="820" y="108" width="350" height="40" rx="8"/>
+  <text class="code" x="836" y="133">{roof, (0,0)}</text><text class="code" x="1060" y="133">size 2</text>
+  <rect class="boxB" x="820" y="158" width="350" height="40" rx="8"/>
+  <text class="code" x="836" y="183">{(1,1), (1,2)}</text><text class="code" x="1060" y="183">size 2</text>
+  <path class="guide" d="M995 210 V244"/>
+  <text class="small" x="1010" y="232">union (1,0) with (0,0) and (1,1)</text>
+  <text class="small" x="820" y="270">after restoring (1,0)</text>
+  <rect class="boxA" x="820" y="282" width="350" height="62" rx="8"/>
+  <text class="code" x="836" y="307">{roof, (0,0), (1,0), (1,1), (1,2)}</text>
+  <text class="code" x="836" y="330">size 5</text>
+  <path class="separator" d="M820 366 H1170"/>
+  <text class="label" x="820" y="392">brought to the roof = 5 − 2 − 1 = 2</text>
+  <text class="small" x="820" y="414">− 2: the roof component before the restore.</text>
+  <text class="small" x="820" y="432">− 1: the restored brick itself, which was hit, not dropped.</text>
+  <text class="small" x="820" y="454">answer[0] = 2</text>
+</svg>

@@ -1,40 +1,139 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="290" viewBox="0 0 680 290" role="img" aria-labelledby="t d">
-  <title id="t">State-graph BFS: nodes are configurations, edges are moves</title>
-  <desc id="d">On Open the Lock, "0000" is the start. Neighbors are 8 strings produced by ±1 on one digit. BFS treats each string as a node.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="title desc">
+  <title id="title">State-graph BFS: nodes are configurations, edges are moves</title>
+  <desc id="desc">In the lock problem each state is a four digit string. From 0000 there are eight neighbors, one per wheel and direction. BFS expands layer by layer, skips deadends and seen states, and reaches 0202 after six moves through 1000, 1100, 1200, 1201 and 1202.</desc>
   <defs>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}
-      .cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
-      .ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.6}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}
-      .code{font-family:ui-monospace,Menlo,monospace;font-size:14px;fill:#26323d}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .edge{stroke:#9fb1c3;stroke-width:1.4;fill:none}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect class="bg" width="680" height="290"/>
-  <rect class="card" x="8" y="8" width="664" height="274" rx="12"/>
-  <text class="t title" x="26" y="36">State-graph BFS: nodes are configurations, edges are moves</text>
-
-  <path class="edge" d="M170 130 L60 90 M170 130 L60 130 M170 130 L60 170 M170 130 L60 210 M170 130 L280 90 M170 130 L280 130 M170 130 L280 170 M170 130 L280 210"/>
-
-  <rect class="cur" x="130" y="112" width="80" height="34" rx="6"/><text class="code c" x="170" y="130">0000</text>
-
-  <rect class="ans" x="20" y="72" width="80" height="34" rx="6"/><text class="code c" x="60" y="90">1000</text>
-  <rect class="ans" x="20" y="112" width="80" height="34" rx="6"/><text class="code c" x="60" y="130">9000</text>
-  <rect class="ans" x="20" y="152" width="80" height="34" rx="6"/><text class="code c" x="60" y="170">0100</text>
-  <rect class="ans" x="20" y="192" width="80" height="34" rx="6"/><text class="code c" x="60" y="210">0900</text>
-  <rect class="ans" x="240" y="72" width="80" height="34" rx="6"/><text class="code c" x="280" y="90">0010</text>
-  <rect class="ans" x="240" y="112" width="80" height="34" rx="6"/><text class="code c" x="280" y="130">0090</text>
-  <rect class="ans" x="240" y="152" width="80" height="34" rx="6"/><text class="code c" x="280" y="170">0001</text>
-  <rect class="ans" x="240" y="192" width="80" height="34" rx="6"/><text class="code c" x="280" y="210">0009</text>
-
-  <text class="t lab" x="380" y="90">Graph isn't given. A neighbor function</text>
-  <text class="t lab" x="380" y="110">generates it on demand.</text>
-  <text class="t lab" x="380" y="140">seen: set of string states.</text>
-  <text class="t lab" x="380" y="160">queue: strings to expand.</text>
-  <text class="t lab" x="380" y="180">Answer = layer count when target appears.</text>
-
-  <text class="t lab" x="26" y="258">Strings are the easiest hashable identity in Go. When branching is high (Word Ladder), expand the smaller frontier from each end — bidirectional BFS.</text>
+  <text class="heading" x="40" y="36">1. State = a 4-digit string</text>
+  <text class="small" x="40" y="58">A move turns one wheel by ±1, with wrap.</text>
+  <text class="heading" x="420" y="36">2. BFS over strings</text>
+  <text class="small" x="420" y="58">Dead ends never enter the queue.</text>
+  <text class="heading" x="820" y="36">3. Shortest path to 0202</text>
+  <text class="small" x="820" y="58">Answer = the layer where the target appears.</text>
+  <path class="sep" d="M395 18 V422"/>
+  <path class="sep" d="M795 18 V422"/>
+  <rect class="bWait" x="40" y="110" width="72" height="30" rx="6"/>
+  <text class="code" x="76" y="125" text-anchor="middle" dominant-baseline="central">1000</text>
+  <rect class="bWait" x="308" y="110" width="72" height="30" rx="6"/>
+  <text class="code" x="344" y="125" text-anchor="middle" dominant-baseline="central">0010</text>
+  <path class="lnS" d="M112 125 L172 202"/>
+  <path class="lnS" d="M308 125 L248 202"/>
+  <rect class="bWait" x="40" y="162" width="72" height="30" rx="6"/>
+  <text class="code" x="76" y="177" text-anchor="middle" dominant-baseline="central">9000</text>
+  <rect class="bWait" x="308" y="162" width="72" height="30" rx="6"/>
+  <text class="code" x="344" y="177" text-anchor="middle" dominant-baseline="central">0090</text>
+  <path class="lnS" d="M112 177 L172 202"/>
+  <path class="lnS" d="M308 177 L248 202"/>
+  <rect class="bWait" x="40" y="214" width="72" height="30" rx="6"/>
+  <text class="code" x="76" y="229" text-anchor="middle" dominant-baseline="central">0100</text>
+  <rect class="bWait" x="308" y="214" width="72" height="30" rx="6"/>
+  <text class="code" x="344" y="229" text-anchor="middle" dominant-baseline="central">0001</text>
+  <path class="lnS" d="M112 229 L172 202"/>
+  <path class="lnS" d="M308 229 L248 202"/>
+  <rect class="bWait" x="40" y="266" width="72" height="30" rx="6"/>
+  <text class="code" x="76" y="281" text-anchor="middle" dominant-baseline="central">0900</text>
+  <rect class="bWait" x="308" y="266" width="72" height="30" rx="6"/>
+  <text class="code" x="344" y="281" text-anchor="middle" dominant-baseline="central">0009</text>
+  <path class="lnS" d="M112 281 L172 202"/>
+  <path class="lnS" d="M308 281 L248 202"/>
+  <rect class="bTop" x="172" y="185" width="76" height="34" rx="6"/>
+  <text class="codeW" x="210" y="202" text-anchor="middle" dominant-baseline="central">0000</text>
+  <text class="small" x="40" y="350">8 neighbors: each of the 4 wheels,</text>
+  <text class="small" x="40" y="368">+1 or −1 (mod 10).</text>
+  <text class="small" x="40" y="398">The graph is never built. neighbors(s)</text>
+  <text class="small" x="40" y="416">generates it on demand.</text>
+  <text class="code" x="420" y="106">dead</text>
+  <text class="small" x="470" y="106">0201 0101 0102 1212 2002</text>
+  <text class="code" x="420" y="132">seen</text>
+  <text class="small" x="470" y="132">every string already enqueued</text>
+  <path class="sep" d="M420 152 H780"/>
+  <text class="small" x="420" y="176">queue, layer 0</text>
+  <rect class="bTop" x="420" y="186" width="76" height="28" rx="6"/>
+  <text class="codeW" x="458" y="200" text-anchor="middle" dominant-baseline="central">0000</text>
+  <text class="small" x="420" y="240">queue, layer 1</text>
+  <rect class="bDone" x="420" y="250" width="76" height="28" rx="6"/>
+  <text class="codeW" x="458" y="264" text-anchor="middle" dominant-baseline="central">1000</text>
+  <rect class="bDone" x="504" y="250" width="76" height="28" rx="6"/>
+  <text class="codeW" x="542" y="264" text-anchor="middle" dominant-baseline="central">9000</text>
+  <rect class="bDone" x="588" y="250" width="76" height="28" rx="6"/>
+  <text class="codeW" x="626" y="264" text-anchor="middle" dominant-baseline="central">0100</text>
+  <rect class="bDone" x="672" y="250" width="76" height="28" rx="6"/>
+  <text class="codeW" x="710" y="264" text-anchor="middle" dominant-baseline="central">0900</text>
+  <rect class="bDone" x="420" y="284" width="76" height="28" rx="6"/>
+  <text class="codeW" x="458" y="298" text-anchor="middle" dominant-baseline="central">0010</text>
+  <rect class="bDone" x="504" y="284" width="76" height="28" rx="6"/>
+  <text class="codeW" x="542" y="298" text-anchor="middle" dominant-baseline="central">0090</text>
+  <rect class="bDone" x="588" y="284" width="76" height="28" rx="6"/>
+  <text class="codeW" x="626" y="298" text-anchor="middle" dominant-baseline="central">0001</text>
+  <rect class="bDone" x="672" y="284" width="76" height="28" rx="6"/>
+  <text class="codeW" x="710" y="298" text-anchor="middle" dominant-baseline="central">0009</text>
+  <text class="small" x="420" y="350">Each state adds up to 8 neighbors, minus</text>
+  <text class="small" x="420" y="368">dead ends and states already seen.</text>
+  <text class="tiny" x="828" y="111" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect class="bTop" x="840" y="96" width="76" height="28" rx="6"/>
+  <text class="codeW" x="878" y="110" text-anchor="middle" dominant-baseline="central">0000</text>
+  <text class="tiny" x="828" y="151" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bWait" x="840" y="136" width="76" height="28" rx="6"/>
+  <text class="code" x="878" y="150" text-anchor="middle" dominant-baseline="central">1000</text>
+  <text class="small" x="932" y="151" dominant-baseline="central">wheel 1 +1</text>
+  <text class="tiny" x="828" y="191" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bWait" x="840" y="176" width="76" height="28" rx="6"/>
+  <text class="code" x="878" y="190" text-anchor="middle" dominant-baseline="central">1100</text>
+  <text class="small" x="932" y="191" dominant-baseline="central">wheel 2 +1</text>
+  <text class="tiny" x="828" y="231" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bWait" x="840" y="216" width="76" height="28" rx="6"/>
+  <text class="code" x="878" y="230" text-anchor="middle" dominant-baseline="central">1200</text>
+  <text class="small" x="932" y="231" dominant-baseline="central">wheel 2 +1</text>
+  <text class="tiny" x="828" y="271" text-anchor="middle" dominant-baseline="central">4</text>
+  <rect class="bWait" x="840" y="256" width="76" height="28" rx="6"/>
+  <text class="code" x="878" y="270" text-anchor="middle" dominant-baseline="central">1201</text>
+  <text class="small" x="932" y="271" dominant-baseline="central">wheel 4 +1</text>
+  <text class="tiny" x="828" y="311" text-anchor="middle" dominant-baseline="central">5</text>
+  <rect class="bWait" x="840" y="296" width="76" height="28" rx="6"/>
+  <text class="code" x="878" y="310" text-anchor="middle" dominant-baseline="central">1202</text>
+  <text class="small" x="932" y="311" dominant-baseline="central">wheel 4 +1</text>
+  <text class="tiny" x="828" y="351" text-anchor="middle" dominant-baseline="central">6</text>
+  <rect class="bTop" x="840" y="336" width="76" height="28" rx="6"/>
+  <text class="codeW" x="878" y="350" text-anchor="middle" dominant-baseline="central">0202</text>
+  <text class="small" x="932" y="351" dominant-baseline="central">wheel 1 −1</text>
+  <path class="sep" d="M820 384 H1170"/>
+  <text class="code" x="820" y="408">6 moves, none through a dead end</text>
 </svg>

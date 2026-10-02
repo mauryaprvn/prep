@@ -1,62 +1,133 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
-  <title id="title">Median of two sorted arrays by binary searching the partition</title>
-  <desc id="desc">Cut both arrays so the combined left half has the required size. The cut is correct when the largest value on the left of each array does not exceed the smallest value on the right of the other array. Binary search adjusts the cut in the shorter array.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">Median of Two Sorted Arrays: search the first i where P is true</title>
+  <desc id="desc">P of i is bL at most aR, with j equal to half minus i. As i grows aR rises and bL falls, so P is false, false, true, true. The first true i is the balanced cut. At that i the other check aL at most bR also holds, because P was false at i minus 1. Binary search on i from 0 to m finds it, and the median is read from aL, aR, bL and bR.</desc>
   <defs>
     <style>
-      .title { font: 600 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
-      .mono  { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #334155; }
-      .left  { fill: #e0ecf8; stroke: #3b7dbd; stroke-width: 1.4; }
-      .right { fill: #fde7d2; stroke: #d97706; stroke-width: 1.4; }
-      .num   { font: 700 17px system-ui, sans-serif; fill: #0f172a; }
-      .cut   { stroke: #f97316; stroke-width: 3; }
-      .ok    { font: 700 13px ui-monospace, monospace; fill: #16a34a; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .labelW { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect fill="#ffffff" width="960" height="380"/>
-  <text x="40" y="38" class="title">Median of two sorted arrays — binary search the partition, not a value</text>
-  <text x="40" y="62" class="small">Choose how many of A go left; B's count is forced so the left half has (m+n+1)/2 elements. A=[1,3,8,9], B=[2,4,6].</text>
-
-  <!-- A -->
-  <text x="56" y="124" class="mono">A</text>
-  <g transform="translate(92 96)">
-    <rect class="left"  x="0"   y="0" width="58" height="52" rx="6"/>
-    <rect class="left"  x="60"  y="0" width="58" height="52" rx="6"/>
-    <rect class="right" x="124" y="0" width="58" height="52" rx="6"/>
-    <rect class="right" x="184" y="0" width="58" height="52" rx="6"/>
-    <g class="num" text-anchor="middle">
-      <text x="29"  y="34">1</text>
-      <text x="89"  y="34">3</text>
-      <text x="153" y="34">8</text>
-      <text x="213" y="34">9</text>
-    </g>
-    <line class="cut" x1="121" y1="-12" x2="121" y2="64"/>
-    <text x="92"  y="-18" class="small" text-anchor="middle" fill="#1e3a5f">maxLeftA = 3</text>
-    <text x="155" y="84" class="small" text-anchor="middle" fill="#9a3412">minRightA = 8</text>
-  </g>
-
-  <!-- B -->
-  <text x="56" y="244" class="mono">B</text>
-  <g transform="translate(92 216)">
-    <rect class="left"  x="0"   y="0" width="58" height="52" rx="6"/>
-    <rect class="right" x="64"  y="0" width="58" height="52" rx="6"/>
-    <rect class="right" x="128" y="0" width="58" height="52" rx="6"/>
-    <g class="num" text-anchor="middle">
-      <text x="29"  y="34">2</text>
-      <text x="93"  y="34">4</text>
-      <text x="157" y="34">6</text>
-    </g>
-    <line class="cut" x1="61" y1="-12" x2="61" y2="64"/>
-    <text x="30"  y="-18" class="small" text-anchor="middle" fill="#1e3a5f">maxLeftB = 2</text>
-    <text x="125" y="84" class="small" text-anchor="middle" fill="#9a3412">minRightB = 4</text>
-  </g>
-
-  <!-- check box -->
-  <rect x="470" y="96" width="450" height="190" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-  <text x="492" y="126" class="title" font-size="15">Cut is correct when both cross-checks hold</text>
-  <text x="492" y="156" class="ok">maxLeftA (3)  &lt;=  minRightB (4)   ok</text>
-  <text x="492" y="180" class="ok">maxLeftB (2)  &lt;=  minRightA (8)   ok</text>
-  <text x="492" y="210" class="small">Too big on A's left? move A's cut left. Too small? move it right.</text>
-  <text x="492" y="232" class="small">That adjustment is a binary search over A's cut position.</text>
-  <text x="492" y="262" class="mono" fill="#c2410c">median = avg of the boundary values, O(log min(m, n))</text>
+  <text class="heading" x="40" y="36">1. P(i) changes once</text>
+  <text class="small" x="40" y="58">P(i) = bL &lt;= aR, with j = half − i.</text>
+  <text class="heading" x="420" y="36">2. Why the first true is valid</text>
+  <text class="small" x="420" y="58">aL &lt;= bR follows from the false before it.</text>
+  <text class="heading" x="820" y="36">3. Search, then read the median</text>
+  <text class="small" x="820" y="58">lo = 0, hi = m = 3.</text>
+  <path class="sep" d="M395 18 V482"/>
+  <path class="sep" d="M795 18 V482"/>
+  <text class="smallD" x="40" y="100">i</text>
+  <text class="code" x="130" y="100" text-anchor="middle">0</text>
+  <text class="code" x="198" y="100" text-anchor="middle">1</text>
+  <text class="code" x="266" y="100" text-anchor="middle">2</text>
+  <text class="code" x="334" y="100" text-anchor="middle">3</text>
+  <text class="code" x="40" y="136">aR ↑</text>
+  <text class="code" x="40" y="184">bL ↓</text>
+  <text class="code" x="40" y="232">P(i)</text>
+  <rect class="bTopO" x="100" y="112" width="60" height="32" rx="6"/>
+  <text class="code" x="130" y="128" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bTopO" x="168" y="112" width="60" height="32" rx="6"/>
+  <text class="code" x="198" y="128" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bTopO" x="236" y="112" width="60" height="32" rx="6"/>
+  <text class="code" x="266" y="128" text-anchor="middle" dominant-baseline="central">8</text>
+  <rect class="bTopO" x="304" y="112" width="60" height="32" rx="6"/>
+  <text class="code" x="334" y="128" text-anchor="middle" dominant-baseline="central">+∞</text>
+  <rect class="bDoneO" x="100" y="160" width="60" height="32" rx="6"/>
+  <text class="code" x="130" y="176" text-anchor="middle" dominant-baseline="central">11</text>
+  <rect class="bDoneO" x="168" y="160" width="60" height="32" rx="6"/>
+  <text class="code" x="198" y="176" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect class="bDoneO" x="236" y="160" width="60" height="32" rx="6"/>
+  <text class="code" x="266" y="176" text-anchor="middle" dominant-baseline="central">7</text>
+  <rect class="bDoneO" x="304" y="160" width="60" height="32" rx="6"/>
+  <text class="code" x="334" y="176" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bWait" x="100" y="208" width="60" height="32" rx="6"/>
+  <text class="code" x="130" y="224" text-anchor="middle" dominant-baseline="central">F</text>
+  <rect class="bWait" x="168" y="208" width="60" height="32" rx="6"/>
+  <text class="code" x="198" y="224" text-anchor="middle" dominant-baseline="central">F</text>
+  <rect class="bTop" x="236" y="208" width="60" height="32" rx="6"/>
+  <text class="codeW" x="266" y="224" text-anchor="middle" dominant-baseline="central">T</text>
+  <rect class="bTop" x="304" y="208" width="60" height="32" rx="6"/>
+  <text class="codeW" x="334" y="224" text-anchor="middle" dominant-baseline="central">T</text>
+  <text class="small" x="40" y="286">aR rises: a's cut moves right.</text>
+  <text class="small" x="40" y="304">bL falls: b's cut moves left, since j shrinks.</text>
+  <text class="small" x="40" y="322">So bL &lt;= aR can only go from F to T.</text>
+  <path class="sep" d="M40 358 H380"/>
+  <text class="smallD" x="40" y="382">Too few from a</text>
+  <text class="small" x="40" y="402">P false</text>
+  <text class="smallD" x="160" y="382">First true</text>
+  <text class="small" x="160" y="402">balanced</text>
+  <text class="smallD" x="270" y="382">Later trues</text>
+  <text class="small" x="270" y="402">maybe too many</text>
+  <text class="small" x="40" y="440">Search P, not the full validity check.</text>
+  <text class="small" x="40" y="458">Valid = P and aL &lt;= bR is F, T, F: not a</text>
+  <text class="small" x="40" y="476">shape Template 1 can search.</text>
+  <text class="smallD" x="420" y="100">Take i = 2, the first true.</text>
+  <text class="code" x="420" y="126">P(1) is false:</text>
+  <text class="small" x="560" y="126">b[2] = 10 &gt; a[1] = 3</text>
+  <text class="small" x="420" y="152">At i = 2 the same values are:</text>
+  <text class="code" x="420" y="178">bR = b[2] = 10</text>
+  <text class="code" x="420" y="202">aL = a[1] = 3</text>
+  <text class="code" x="420" y="232">so aL &lt;= bR:</text>
+  <text class="code" x="540" y="232">3 &lt;= 10  ✓</text>
+  <path class="sep" d="M420 258 H780"/>
+  <text class="smallD" x="420" y="282">In general</text>
+  <text class="small" x="420" y="304">i = 0: aL = −∞, so it holds.</text>
+  <text class="small" x="420" y="322">Otherwise P(i−1) is false:</text>
+  <text class="small" x="420" y="340">b[j] &gt; a[i−1], and those are bR and aL</text>
+  <text class="small" x="420" y="358">at i. So aL &lt; bR.</text>
+  <path class="sep" d="M420 384 H780"/>
+  <text class="smallD" x="420" y="408">A later true, i = 3</text>
+  <text class="code" x="420" y="432">aL = 8, bR = 7</text>
+  <text class="code" x="560" y="432">8 &lt;= 7  ✗</text>
+  <text class="small" x="420" y="456">P(2) was true, so nothing forces aL &lt;= bR.</text>
+  <text class="code" x="820" y="100">lo=0 hi=3  i=1  j=3</text>
+  <text class="small" x="820" y="120">bL=10 aR=3  P false  →  lo = 2</text>
+  <text class="code" x="820" y="146">lo=2 hi=3  i=2  j=2</text>
+  <text class="small" x="820" y="166">bL=7  aR=8  P true   →  hi = 2</text>
+  <text class="code" x="820" y="192">lo=2 hi=2</text>
+  <text class="small" x="820" y="212">stop: i = 2, j = 2</text>
+  <path class="sep" d="M820 246 H1170"/>
+  <text class="code" x="820" y="270">aL = 3   aR = 8</text>
+  <text class="code" x="820" y="294">bL = 7   bR = 10</text>
+  <text class="small" x="820" y="326">3 + 4 = 7 values, odd</text>
+  <text class="code" x="820" y="350">median = max(aL, bL) = 7.0</text>
+  <text class="small" x="820" y="384">Even total: (maxLeft + minRight) / 2.</text>
+  <path class="sep" d="M820 408 H1170"/>
+  <text class="small" x="820" y="432">Search the shorter array: j = half − i stays</text>
+  <text class="small" x="820" y="450">inside b, and the cost is O(log min(m, n)).</text>
 </svg>

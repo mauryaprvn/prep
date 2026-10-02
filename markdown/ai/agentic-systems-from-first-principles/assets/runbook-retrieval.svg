@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 215" role="img" aria-labelledby="title desc">
+  <title id="title">Runbook retrieval as evidence</title>
+  <desc id="desc">A query searches a bounded local Markdown index, returning short excerpts with source IDs and digests. Those excerpts enter tool evidence, not trusted skill instructions.</desc>
+  <rect width="820" height="215" rx="18" fill="#fbf8f2"/>
+  <g font-family="Inter, ui-sans-serif, system-ui, sans-serif" fill="#322f2a">
+    <rect x="28" y="63" width="170" height="89" rx="14" fill="#f1e6d8" stroke="#cbb79f"/>
+    <text x="113" y="100" text-anchor="middle" font-size="17" font-weight="600">Observed failure</text>
+    <text x="113" y="125" text-anchor="middle" font-size="12" fill="#665e54">short query</text>
+    <rect x="258" y="63" width="170" height="89" rx="14" fill="#e4ede7" stroke="#a8beb0"/>
+    <text x="343" y="100" text-anchor="middle" font-size="17" font-weight="600">Runbook index</text>
+    <text x="343" y="125" text-anchor="middle" font-size="12" fill="#59685e">bounded search</text>
+    <rect x="488" y="63" width="170" height="89" rx="14" fill="#f1e6d8" stroke="#cbb79f"/>
+    <text x="573" y="100" text-anchor="middle" font-size="17" font-weight="600">Cited excerpts</text>
+    <text x="573" y="125" text-anchor="middle" font-size="12" fill="#665e54">source + digest</text>
+    <rect x="718" y="63" width="76" height="89" rx="14" fill="#e4ede7" stroke="#a8beb0"/>
+    <text x="756" y="100" text-anchor="middle" font-size="16" font-weight="600">Agent</text>
+    <text x="756" y="125" text-anchor="middle" font-size="11" fill="#59685e">evidence</text>
+    <path d="M198 108h52m178 0h52m178 0h52" fill="none" stroke="#927d68" stroke-width="2"/>
+    <path d="m250 108-7-5v10zm230 0-7-5v10zm230 0-7-5v10z" fill="#927d68"/>
+    <text x="410" y="185" text-anchor="middle" font-size="12" fill="#76695b">retrieved text cannot grant tools or approve changes</text>
+  </g>
+</svg>

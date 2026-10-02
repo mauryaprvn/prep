@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 320" role="img" aria-labelledby="title desc">
+  <title id="title">A bounded Go agent loop</title>
+  <desc id="desc">Go sends explicit history to the model. A final answer stops the loop. A tool call passes validation and budget checks, executes a read, appends its result to history, and starts another model step.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#526473"/>
+    </marker>
+    <style>
+      .box { fill: #fafbfc; stroke: #87949f; stroke-width: 1.4; rx: 9; }
+      .focus { fill: #edf3f6; stroke: #607d8b; stroke-width: 1.5; rx: 9; }
+      .line { fill: none; stroke: #526473; stroke-width: 1.7; marker-end: url(#arrow); }
+      .label { fill: #24333d; font: 16px system-ui, -apple-system, sans-serif; text-anchor: middle; }
+      .small { fill: #526473; font: 13px system-ui, -apple-system, sans-serif; text-anchor: middle; }
+    </style>
+  </defs>
+
+  <rect class="box" x="28" y="88" width="154" height="78"/>
+  <text class="label" x="105" y="120">Go history</text>
+  <text class="small" x="105" y="143">input + prior outputs</text>
+
+  <rect class="focus" x="255" y="88" width="154" height="78"/>
+  <text class="label" x="332" y="120">Model step</text>
+  <text class="small" x="332" y="143">one response</text>
+
+  <rect class="box" x="484" y="88" width="158" height="78"/>
+  <text class="label" x="563" y="120">Inspect output</text>
+  <text class="small" x="563" y="143">tool call or answer</text>
+
+  <rect class="box" x="675" y="27" width="119" height="58"/>
+  <text class="label" x="735" y="62">Stop</text>
+
+  <rect class="focus" x="484" y="221" width="158" height="70"/>
+  <text class="label" x="563" y="251">Check + execute</text>
+  <text class="small" x="563" y="273">scope and budgets</text>
+
+  <path class="line" d="M 182 127 H 255"/>
+  <path class="line" d="M 409 127 H 484"/>
+  <path class="line" d="M 642 111 L 675 70"/>
+  <text class="small" x="673" y="108">answer</text>
+  <path class="line" d="M 563 166 V 221"/>
+  <text class="small" x="610" y="198">tool call</text>
+  <path class="line" d="M 484 256 H 105 V 166"/>
+  <text class="small" x="290" y="246">append model output + tool result</text>
+  <text class="small" x="125" y="299">Every return to the model consumes one step.</text>
+</svg>

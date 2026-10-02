@@ -1,5 +1,25 @@
 # AI for Go Developers
 
+In `ai-engineering/`, `00` is the roadmap and `01` onward is the tutorial order. The reader shows the same numbers in each lesson title.
+
+Start with the [build-first AI engineering roadmap](ai-engineering/00-ai-engineering-roadmap.md) for the learning sequence across coding agents, plain-Go model calls, tools, harnesses, MCP, skills, retrieval, model gateways, frameworks, evals, and operations. The notes below are companion deep dives and labs.
+
+The first hands-on lesson is [fix a Go HTTP handler with a coding agent](ai-engineering/01-fix-a-go-bug-with-a-coding-agent.md). It includes a failing Go test, a bounded agent request, a review example, and a GitHub Actions workflow.
+
+The next lesson is [call a model from plain Go](ai-engineering/02-call-a-model-from-go.md). It uses `net/http`, Go structs, and an offline HTTP test to show the model API boundary.
+
+Continue with [typed incident triage](ai-engineering/03-return-typed-incident-triage.md) to request a strict JSON shape and validate the result in Go.
+
+Then build [one read-only model tool](ai-engineering/04-call-one-tool.md) and validate its arguments and caller scope before returning fixture data.
+
+Next, run a [bounded agent loop in Go](ai-engineering/05-build-a-bounded-agent-loop.md). The model can request saved pod events, read a saved runbook, or answer; Go holds the history and enforces step, tool, scope, and repetition limits.
+
+Then [build and call a Go MCP server](ai-engineering/06-build-an-mcp-server.md). A separate Go client discovers and calls one tool through a local HTTP endpoint, then the lesson shows how OpenAI can use a remote MCP server.
+
+Later, [package pod triage as a skill](ai-engineering/07-package-pod-triage-as-a-skill.md). The lab contains a complete `SKILL.md`, a Go evidence normalizer, a fixture, and checks for the decisions an agent should make.
+
+Then [ground an incident answer in saved evidence](ai-engineering/08-ground-answers-in-evidence.md). Its Go lab starts with keyword search, shows vector ranking, optionally calls an embedding API, and separates saved observations from runbook guidance.
+
 Developer-integration layer: runnable code, API walkthroughs, concrete patterns for building LLM-powered systems in Go. **Code-first, no theory.**
 
 Parallel architecture reference: `system-design/ai-foundations/` (system design, one primitive per doc).

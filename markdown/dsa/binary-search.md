@@ -1302,6 +1302,8 @@ For exact membership in an arbitrary unsorted matrix, no comparison can safely d
 
 ### 15.1 BS + DP: Longest Increasing Subsequence in `O(n log n)`
 
+![Longest Increasing Subsequence: tails holds the smallest end of each run length, and lowerBound finds where each new value goes](assets/binary-search/lis-tails-lower-bound.svg)
+
 > **Problem ([LC 300](https://leetcode.com/problems/longest-increasing-subsequence/) — Longest Increasing Subsequence).** Return the length of the longest strictly increasing subsequence.
 >
 > **Example:** `nums = [1,2,7,8,3,4,5,9,0]` → `6`.
@@ -1345,147 +1347,143 @@ The final `tails` is `[0,2,3,4,5,9]`. That isn't a real subsequence, but its len
 
 ### 15.2 Partition Split: Median Of Two Sorted Arrays
 
+![Median of Two Sorted Arrays: the median is a boundary in the merged order, and taking i elements from a forces j = half - i from b, so one number i fixes both cuts](assets/binary-search/median-cut-position.svg)
+
 > **Problem ([LC 4](https://leetcode.com/problems/median-of-two-sorted-arrays/) — Median of Two Sorted Arrays).** Two sorted arrays, find the combined median in `O(log min(m, n))`.
 >
 > **Example:** `a = [1,3,8]`, `b = [2,7,10,11]` → `7.0`.
 
-Imagine solving the problem in the most direct way: merge the arrays into one sorted sequence.
+The median is a boundary in the merged order. Merge the two arrays and cut the result in the middle:
 
 ```text
 a = [1, 3, 8]
 b = [2, 7, 10, 11]
 
 merged = [1, 2, 3, 7 | 8, 10, 11]
-                       ^
-                     median
 ```
 
-The median is determined by the boundary through the middle. When the total length is odd, the left side contains one extra element, and its largest value is the median. When the length is even, the median is the average of the largest value on the left and the smallest value on the right.
+The left side gets `half = (m + n + 1) / 2` elements, one extra when the total is odd. The median comes from the two values next to the boundary:
 
 ```text
-odd:   median = maxLeft
-even:  median = (maxLeft + minRight) / 2
+odd total:   median = maxLeft
+even total:  median = (maxLeft + minRight) / 2
 ```
 
-A full merge finds this boundary in `O(m+n)` time. But the answer does not need the rest of the merged array. If we can locate the same middle boundary directly in the two original arrays, we can read the median from the values touching it.
+Merging costs `O(m + n)` and builds far more than the answer needs. So the goal is to find this boundary without building the merged array.
 
-Place one cut in each array:
+**Search a cut position, not values.** We do not binary-search the values in `a`. We search how many elements of `a` go on the left half. Call that number `i`. The left half holds `half` elements in total, so taking `i` from `a` forces `j` from `b`:
+
+```go
+j := half - i
+```
+
+Choosing `i` fixes both cuts, so there is one unknown, with `m + 1` choices: `i` in `0..m`. For `i = 2`:
 
 ```text
-                 combined left       combined right
-
-a = [1,        3]       |       [8]
-                aL      |        aR
-
-b = [2,        7]       |       [10, 11]
-                bL      |        bR
+a = [1, 3 | 8]         aL = 3    aR = 8
+b = [2, 7 | 10, 11]    bL = 7    bR = 10
 ```
 
-The two prefixes together form the conceptual left half, `[1,3] + [2,7]`, and the two suffixes form the conceptual right half, `[8] + [10,11]`. We never merge these pieces. We only need to know whether every value on the conceptual left belongs before every value on the conceptual right.
+`aL` and `aR` are the values on either side of `a`'s cut, and `bL` and `bR` are the same for `b`. A cut at the very front has no left value, so use `-∞`. A cut at the very end has no right value, so use `+∞`.
 
-Because each array is already sorted, its own cut is automatically ordered:
-
-```text
-aL <= aR
-bL <= bR
-```
-
-The only possible disorder is across the arrays. An element from `a`'s left might belong after an element from `b`'s right, or the same problem might occur in the other direction. That leaves two comparisons:
+**When is a cut correct?** Every value on the left must be `<=` every value on the right. Each array is sorted, so `aL <= aR` and `bL <= bR` already hold. Only the two comparisons across arrays are left:
 
 ```text
 aL <= bR
 bL <= aR
 ```
 
-When both hold, the partition is valid. Equivalently:
+When both hold, the cut matches the merged boundary and the median can be read from `max(aL, bL)` and `min(aR, bR)`. In the example, `3 <= 10` and `7 <= 8`, so the cut is `7 | 8`, the same boundary the merge produced.
+
+**A wrong cut says which way to move.** Try `i = 1`, so `j = 3`:
 
 ```text
-max(aL, bL) <= min(aR, bR)
+a = [1 | 3, 8]
+b = [2, 7, 10 | 11]        bL = 10    aR = 3
 ```
 
-In the example, `aL = 3`, `aR = 8`, `bL = 7`, and `bR = 10`. Both cross-comparisons hold, so the cuts describe the same `7 | 8` boundary that appeared in the fully merged array.
+The left half holds `10` from `b` and leaves the smaller `3` on the right. It cannot be the four smallest values. We took too few from `a`, so `a`'s cut must move right.
 
-The cuts must also put the correct number of elements on the left. Let `i` be the number taken from `a`. The combined left side must contain:
-
-```go
-half := (m + n + 1) / 2
-```
-
-elements. The `+1` gives the left side the extra element when the total length is odd. Once `i` is chosen, the number taken from `b` is no longer a separate decision:
-
-```go
-j := half - i
-```
-
-Moving `i` right takes more elements from `a` and automatically takes fewer from `b`. Moving it left does the opposite. Either way, `i+j` remains equal to `half`. This turns two coupled cuts into one searchable choice.
-
-If `aL > bR`, the cut in `a` is too far right. We placed an `a` value on the left even though it belongs after a value on `b`'s right. Moving `i` left lowers `aL` and moves `b`'s cut right, which raises `bR`.
-
-If `bL > aR`, the cut in `a` is too far left. A value on `a`'s right belongs before a value currently on `b`'s left. Moving `i` right raises `aR` and moves `b`'s cut left, which lowers `bL`.
-
-So every invalid partition gives us a direction:
+Now try `i = 3`, so `j = 1`:
 
 ```text
-aL > bR  → move i left
-bL > aR  → move i right
-otherwise → partition found
+a = [1, 3, 8 | ]
+b = [2 | 7, 10, 11]        aL = 8    bR = 7
 ```
 
-We search the shorter array. That gives the desired `O(log min(m,n))` running time and ensures that, for every `i` between `0` and `m`, the forced cut `j = half-i` stays within the longer array.
+Now `8` is on the left and the smaller `7` is on the right. We took too many from `a`, so `a`'s cut must move left.
 
-A cut may appear before the first element or after the last element. At those edges, one boundary value is missing. Treat a missing left value as negative infinity and a missing right value as positive infinity:
+As `i` grows, the cut goes from too few, to balanced, to too many, always in that order:
+
+![Every cut i = 0 to 3 for the example: i = 0 and 1 take too few from a, i = 2 is balanced, i = 3 takes too many](assets/binary-search/median-too-few-too-many.svg)
+
+**Turn the choice of `i` into a yes/no question.** Define:
 
 ```text
-cut before the array → left  = -∞
-cut after the array  → right = +∞
+P(i) = bL <= aR        for i in 0..m,  with j = half - i
 ```
 
-These virtual values say exactly what an empty side means and allow the same cross-comparisons to handle every cut.
+- `P(i)` false: we took too few from `a`.
+- `P(i)` true: we took at least enough from `a`. It may be too many.
+
+`P` changes only once. As `i` grows, `a`'s cut moves right, so `aR` only rises. `b`'s cut moves left, so `bL` only falls. Once `bL <= aR` is true, it stays true. On the example (`half = 4`):
+
+```text
+i            0    1    2    3
+bL <= aR     F    F    T    T      P(i)
+aL <= bR     T    T    T    F      the other check
+valid                   ok
+```
+
+`P` is a run of no's followed by a run of yes's, the shape from section 1. So we search for the first `i` where `P(i)` is true. That is Template 1 over `i` in `[0, m]`. The first true always exists, because `P(m)` is true when `aR = +∞`.
+
+The full check, `bL <= aR` and `aL <= bR` together, is not the searchable predicate. Its shape is `F T F`, with a run of trues in the middle, and Template 1 only handles `F…F T…T`. So we search `P` alone.
+
+**Why the first true is enough.** The first true `i` is the exact point where we have taken enough from `a` and not yet too much. Any later true `i` may be too many: at `i = 3`, `P` is true but `aL <= bR` fails (`8 <= 7`). At the first true `i`, both checks hold:
+
+- `bL <= aR` is `P(i)` itself.
+- `aL <= bR` holds because either `i = 0`, where `aL = -∞`, or `P(i-1)` was false. A false `P(i-1)` means `b[j] > a[i-1]`, and those two values are exactly `bR` and `aL` at `i`. So `aL < bR`.
+
+That proof needs `P` to use `<=`. Its false side is then a strict `>`, which gives `aL < bR`. It also keeps duplicates safe: equal values may sit on either side of the cut.
+
+![P(i) is false, false, true, true; the first true i is a valid cut because P(i-1) was false, and binary search on i finds it in two steps](assets/binary-search/median-partition.svg)
+
+**Search the shorter array.** With `m <= n`, every `i` in `[0, m]` keeps `j = half - i` inside `[0, n]`. It also makes the search `O(log min(m, n))`.
 
 ```go
 func findMedianSortedArrays(a, b []int) float64 {
-	// Search the shorter array.
 	if len(a) > len(b) {
 		a, b = b, a
 	}
-
 	m, n := len(a), len(b)
 	half := (m + n + 1) / 2
+
+	// First i in [0, m] where P(i) = bL <= aR.
 	lo, hi := 0, m
-
-	for lo <= hi {
-		i := lo + (hi-lo)/2 // number taken from a
-		j := half - i       // remaining left-side elements come from b
-
-		aL, aR := partitionEdges(a, i)
-		bL, bR := partitionEdges(b, j)
-
-		switch {
-		case aL > bR:
-			// The cut in a is too far right.
-			hi = i - 1
-
-		case bL > aR:
-			// The cut in a is too far left.
+	for lo < hi {
+		i := lo + (hi-lo)/2
+		_, aR := edges(a, i)
+		bL, _ := edges(b, half-i)
+		if bL <= aR {
+			hi = i
+		} else {
 			lo = i + 1
-
-		default:
-			// The partition matches the middle of the merged order.
-			leftMax := max(aL, bL)
-
-			if (m+n)%2 == 1 {
-				return float64(leftMax)
-			}
-
-			rightMin := min(aR, bR)
-			return (float64(leftMax) + float64(rightMin)) / 2
 		}
 	}
 
-	panic("input arrays must be sorted")
+	i, j := lo, half-lo
+	aL, aR := edges(a, i)
+	bL, bR := edges(b, j)
+	leftMax := max(aL, bL)
+
+	if (m+n)%2 == 1 {
+		return float64(leftMax)
+	}
+	return float64(leftMax+min(aR, bR)) / 2
 }
 
-func partitionEdges(a []int, cut int) (left, right int) {
+// edges returns the values just left and right of a cut, using -inf and +inf at the ends.
+func edges(a []int, cut int) (left, right int) {
 	left, right = math.MinInt, math.MaxInt
 
 	if cut > 0 {
@@ -1499,10 +1497,22 @@ func partitionEdges(a []int, cut int) (left, right int) {
 }
 ```
 
-What makes this technique useful beyond the median is the way it avoids constructing an expensive conceptual result. The full merge was only a way to expose one boundary, so we searched for a compact representation of that boundary instead. The fixed-size rule `i+j=half` reduced two choices to one, the sorted interiors reduced whole partitions to four frontier values, and each failed frontier check told us which direction to move.
+The loop is Template 1 with `P` inside it. After it, `lo` is the first true `i`, and the remaining lines read the median from the four values around that cut. The code never tests `aL <= bR`, because the first true `i` guarantees it.
+
+Trace on the example (`m = 3`, `n = 4`, `half = 4`):
+
+```text
+lo=0 hi=3   i=1  j=3   bL=10  aR=3    P false   lo = 2
+lo=2 hi=3   i=2  j=2   bL=7   aR=8    P true    hi = 2
+lo=2 hi=2   stop, i = 2, j = 2
+
+aL=3 aR=8 bL=7 bR=10   total is odd   median = max(3, 7) = 7.0
+```
+
+The merged array was only a way to see one boundary. Two ideas replaced it. The count rule `i + j = half` removed one variable, and the yes/no question `P(i)` flips only once, so binary search can find where.
 
 > [!TIP]
-> This is a reusable **coupled-partition search**. If two ordered sources must contribute exactly `k` items, choose `i` from one and let the other contribute `k-i`. When a few boundary values can validate the split and every invalid split says “take more” or “take less,” binary-search `i`. The median uses `k = (m+n+1)/2`; kth-element selection and parallel merge boundaries use the same idea.
+> This is a reusable **coupled-partition search**. If two ordered sources must contribute exactly `k` items, choose `i` from one and let the other contribute `k-i`. When a few boundary values can validate the split, and the check on `i` flips only once, binary-search `i`. The median uses `k = (m+n+1)/2`; kth-element selection and parallel merge boundaries use the same idea.
 
 ### 15.3 Binary Search On A Tree
 

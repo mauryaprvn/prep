@@ -1,124 +1,115 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" font-family="'Courier New', Courier, monospace">
-  <rect width="720" height="300" fill="#fafafa" rx="8"/>
-
-  <text x="360" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#1a202c">K-Way Merge: One Cursor per Stream</text>
-  <text x="360" y="40" text-anchor="middle" font-size="10" fill="#718096">Each heap entry = (value, list_idx, elem_idx). Extract min → advance that list's cursor.</text>
-
-  <!-- Three sorted lists on left side -->
-  <!-- List labels -->
-  <text x="16" y="75" font-size="11" fill="#1a202c" font-weight="bold">Lists</text>
-
-  <!-- List 0: [1, 4, 7] -->
-  <text x="16" y="110" font-size="10" fill="#64748b">L0:</text>
-  <rect x="42"  y="95" width="36" height="28" fill="#bfdbfe" rx="3" stroke="#3b82f6" stroke-width="2"/>
-  <text x="60"  y="114" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e40af">1</text>
-  <rect x="80"  y="95" width="36" height="28" fill="#f1f5f9" rx="3" stroke="#94a3b8" stroke-width="1"/>
-  <text x="98"  y="114" text-anchor="middle" font-size="13" fill="#64748b">4</text>
-  <rect x="118" y="95" width="36" height="28" fill="#f1f5f9" rx="3" stroke="#94a3b8" stroke-width="1"/>
-  <text x="136" y="114" text-anchor="middle" font-size="13" fill="#64748b">7</text>
-
-  <!-- List 1: [2, 5, 8] -->
-  <text x="16" y="160" font-size="10" fill="#64748b">L1:</text>
-  <rect x="42"  y="145" width="36" height="28" fill="#d1fae5" rx="3" stroke="#059669" stroke-width="2"/>
-  <text x="60"  y="164" text-anchor="middle" font-size="14" font-weight="bold" fill="#064e3b">2</text>
-  <rect x="80"  y="145" width="36" height="28" fill="#f1f5f9" rx="3" stroke="#94a3b8" stroke-width="1"/>
-  <text x="98"  y="164" text-anchor="middle" font-size="13" fill="#64748b">5</text>
-  <rect x="118" y="145" width="36" height="28" fill="#f1f5f9" rx="3" stroke="#94a3b8" stroke-width="1"/>
-  <text x="136" y="164" text-anchor="middle" font-size="13" fill="#64748b">8</text>
-
-  <!-- List 2: [3, 6, 9] -->
-  <text x="16" y="210" font-size="10" fill="#64748b">L2:</text>
-  <rect x="42"  y="195" width="36" height="28" fill="#fce7f3" rx="3" stroke="#ec4899" stroke-width="2"/>
-  <text x="60"  y="214" text-anchor="middle" font-size="14" font-weight="bold" fill="#9d174d">3</text>
-  <rect x="80"  y="195" width="36" height="28" fill="#f1f5f9" rx="3" stroke="#94a3b8" stroke-width="1"/>
-  <text x="98"  y="214" text-anchor="middle" font-size="13" fill="#64748b">6</text>
-  <rect x="118" y="195" width="36" height="28" fill="#f1f5f9" rx="3" stroke="#94a3b8" stroke-width="1"/>
-  <text x="136" y="214" text-anchor="middle" font-size="13" fill="#64748b">9</text>
-
-  <!-- Cursor brackets -->
-  <text x="38" y="93" font-size="10" fill="#3b82f6">↓ ptr</text>
-  <text x="38" y="143" font-size="10" fill="#059669">↓ ptr</text>
-  <text x="38" y="193" font-size="10" fill="#ec4899">↓ ptr</text>
-
-  <!-- Arrow to heap -->
-  <line x1="162" y1="155" x2="205" y2="155" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrowGray)"/>
-  <text x="180" y="149" text-anchor="middle" font-size="9" fill="#94a3b8">init</text>
-
-  <!-- Min-heap (initial state) showing 3 cursor entries -->
-  <text x="280" y="68" text-anchor="middle" font-size="11" fill="#1a202c" font-weight="bold">Min-Heap (by value)</text>
-
-  <!-- Heap tree: root=(1,L0,0), L=(2,L1,0), R=(3,L2,0) -->
-  <line x1="280" y1="108" x2="235" y2="152" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="280" y1="108" x2="325" y2="152" stroke="#94a3b8" stroke-width="1.5"/>
-
-  <!-- root: (1, L0) -->
-  <rect x="248" y="78" width="64" height="32" fill="#bfdbfe" rx="6" stroke="#3b82f6" stroke-width="2"/>
-  <text x="280" y="92" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e40af">1,L0,0</text>
-  <text x="280" y="72" text-anchor="middle" font-size="9" fill="#3b82f6">root=min</text>
-
-  <!-- left child: (2, L1) -->
-  <rect x="204" y="155" width="62" height="30" fill="#d1fae5" rx="5" stroke="#059669" stroke-width="1.5"/>
-  <text x="235" y="171" text-anchor="middle" font-size="12" fill="#064e3b">2,L1,0</text>
-
-  <!-- right child: (3, L2) -->
-  <rect x="294" y="155" width="62" height="30" fill="#fce7f3" rx="5" stroke="#ec4899" stroke-width="1.5"/>
-  <text x="325" y="171" text-anchor="middle" font-size="12" fill="#9d174d">3,L2,0</text>
-
-  <!-- Pop min arrow -->
-  <path d="M 318 90 Q 380 90 380 140" fill="none" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrowAmber)"/>
-  <text x="370" y="82" font-size="9" fill="#92400e">pop (1,L0,0)</text>
-  <text x="370" y="93" font-size="9" fill="#92400e">→ output 1</text>
-  <text x="370" y="104" font-size="9" fill="#92400e">→ push (4,L0,1)</text>
-
-  <!-- After first pop: heap has (2,L1,0), (3,L2,0), (4,L0,1) -->
-  <text x="530" y="68" text-anchor="middle" font-size="11" fill="#1a202c" font-weight="bold">After pop(1)</text>
-
-  <line x1="530" y1="108" x2="485" y2="152" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="530" y1="108" x2="578" y2="152" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="485" y1="185" x2="465" y2="210" stroke="#94a3b8" stroke-width="1.5"/>
-
-  <rect x="498" y="78" width="64" height="32" fill="#d1fae5" rx="6" stroke="#059669" stroke-width="2"/>
-  <text x="530" y="96" text-anchor="middle" font-size="12" font-weight="bold" fill="#064e3b">2,L1,0</text>
-  <text x="530" y="72" text-anchor="middle" font-size="9" fill="#059669">new root</text>
-
-  <rect x="454" y="155" width="62" height="30" fill="#fce7f3" rx="5" stroke="#ec4899" stroke-width="1.5"/>
-  <text x="485" y="171" text-anchor="middle" font-size="12" fill="#9d174d">3,L2,0</text>
-
-  <rect x="547" y="155" width="62" height="30" fill="#bfdbfe" rx="5" stroke="#3b82f6" stroke-width="1.5"/>
-  <text x="578" y="171" text-anchor="middle" font-size="12" fill="#1e40af">4,L0,1</text>
-
-  <!-- Output stream -->
-  <text x="360" y="248" text-anchor="middle" font-size="11" fill="#1a202c" font-weight="bold">Output (merged sorted):</text>
-  <!-- boxes for output -->
-  <rect x="192" y="255" width="30" height="26" fill="#bfdbfe" rx="3"/>
-  <text x="207" y="273" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e40af">1</text>
-  <rect x="226" y="255" width="30" height="26" fill="#d1fae5" rx="3"/>
-  <text x="241" y="273" text-anchor="middle" font-size="14" font-weight="bold" fill="#064e3b">2</text>
-  <rect x="260" y="255" width="30" height="26" fill="#fce7f3" rx="3"/>
-  <text x="275" y="273" text-anchor="middle" font-size="14" font-weight="bold" fill="#9d174d">3</text>
-  <rect x="294" y="255" width="30" height="26" fill="#bfdbfe" rx="3"/>
-  <text x="309" y="273" text-anchor="middle" font-size="13" fill="#1e40af">4</text>
-  <rect x="328" y="255" width="30" height="26" fill="#d1fae5" rx="3"/>
-  <text x="343" y="273" text-anchor="middle" font-size="13" fill="#064e3b">5</text>
-  <rect x="362" y="255" width="30" height="26" fill="#fce7f3" rx="3"/>
-  <text x="377" y="273" text-anchor="middle" font-size="13" fill="#9d174d">6</text>
-  <rect x="396" y="255" width="30" height="26" fill="#bfdbfe" rx="3"/>
-  <text x="411" y="273" text-anchor="middle" font-size="13" fill="#1e40af">7</text>
-  <rect x="430" y="255" width="30" height="26" fill="#d1fae5" rx="3"/>
-  <text x="445" y="273" text-anchor="middle" font-size="13" fill="#064e3b">8</text>
-  <rect x="464" y="255" width="30" height="26" fill="#fce7f3" rx="3"/>
-  <text x="479" y="273" text-anchor="middle" font-size="13" fill="#9d174d">9</text>
-
-  <!-- Complexity -->
-  <rect x="12" y="286" width="696" height="10" fill="#f1f5f9" rx="2"/>
-  <text x="360" y="295" text-anchor="middle" font-size="9" fill="#64748b">Time: O(N log k) where N = total elements, k = number of lists   ·   Space: O(k) for the heap</text>
-
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="470" viewBox="0 0 1200 470" xml:space="preserve" role="img" aria-labelledby="title desc">
+  <title id="title">K-way merge keeps one cursor per list in a min-heap</title>
+  <desc id="desc">Three sorted lists 1 4 5, 1 3 4 and 2 6. After emitting 1 and 1, the heap holds the cursors 2 from list 2, 3 from list 1 and 4 from list 0. Popping 2 emits it and pushes 6 from list 2.</desc>
   <defs>
-    <marker id="arrowGray" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-      <path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/>
+    <style>
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .b { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .bt { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .bg { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .c { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .ct { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .cg { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .d { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .x { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .bw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      text { white-space: pre; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; fill: none; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .e { fill: none; stroke: #a8a29e; stroke-width: 2.5; stroke-linecap: round; }
+      .eT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .eG { fill: none; stroke: #73907a; stroke-width: 3; stroke-linecap: round; }
+      .eD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 5 7; }
+      .eTd { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 9 8; }
+      .aG { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#tipG); }
+      .aT { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#tipT); }
+      .aS { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#tipS); }
+      .kT { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2.5; }
+      .kG { fill: #6f8c75; stroke: #506b56; stroke-width: 2.5; }
+      .kK { fill: #78716c; stroke: #57534e; stroke-width: 2.5; }
+      .kW { fill: #ffffff; stroke: #78716c; stroke-width: 2.5; }
+      .kTo { fill: #ffffff; stroke: #c96f4a; stroke-width: 2.5; }
+      .kGo { fill: #ffffff; stroke: #6f8c75; stroke-width: 2.5; }
+      .kD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 5 5; }
+      .kBg { fill: #f5f2ee; stroke: none; }
+      .tW { fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+      .tD { fill: #57534e; text-anchor: middle; dominant-baseline: central; }
+      .tO { fill: #9a4d30; text-anchor: middle; dominant-baseline: central; }
+      .tX { fill: #a8a29e; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
     </marker>
-    <marker id="arrowAmber" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-      <path d="M0,0 L0,6 L8,3 z" fill="#f59e0b"/>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#73907a" stroke-width="2"/>
     </marker>
   </defs>
+
+  <text class="h" x="30" y="36">1. Three sorted lists</text>
+  <text class="s" x="30" y="58">State after two pops. Output so far: 1, 1.</text>
+  <text class="c" x="30" y="122">L0</text>
+  <rect class="kD" x="70" y="96" width="64" height="42" rx="8"/>
+  <text class="tX" x="102.0" y="117.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">1</text>
+  <rect class="kGo" x="146" y="96" width="64" height="42" rx="8"/>
+  <text class="tD" x="178.0" y="117.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">4</text>
+  <rect class="kW" x="222" y="96" width="64" height="42" rx="8"/>
+  <text class="tD" x="254.0" y="117.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">5</text>
+  <text class="c" x="30" y="188">L1</text>
+  <rect class="kD" x="70" y="162" width="64" height="42" rx="8"/>
+  <text class="tX" x="102.0" y="183.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">1</text>
+  <rect class="kGo" x="146" y="162" width="64" height="42" rx="8"/>
+  <text class="tD" x="178.0" y="183.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">3</text>
+  <rect class="kW" x="222" y="162" width="64" height="42" rx="8"/>
+  <text class="tD" x="254.0" y="183.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">4</text>
+  <text class="c" x="30" y="254">L2</text>
+  <rect class="kT" x="70" y="228" width="64" height="42" rx="8"/>
+  <text class="tW" x="102.0" y="249.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">2</text>
+  <rect class="kW" x="146" y="228" width="64" height="42" rx="8"/>
+  <text class="tD" x="178.0" y="249.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">6</text>
+  <rect class="kD" x="34" y="298" width="28" height="20" rx="5"/>
+  <text class="b" x="74" y="313">already emitted</text>
+  <rect class="kGo" x="34" y="328" width="28" height="20" rx="5"/>
+  <text class="b" x="74" y="343">cursor in the heap</text>
+  <rect class="kT" x="34" y="358" width="28" height="20" rx="5"/>
+  <text class="b" x="74" y="373">the root, emitted next</text>
+  <rect class="kW" x="34" y="388" width="28" height="20" rx="5"/>
+  <text class="b" x="74" y="403">not reached yet</text>
+  <path class="sep" d="M400 18 V452"/>
+  <text class="h" x="430" y="36">2. The heap holds one cursor per list</text>
+  <text class="s" x="430" y="58">Ordered by value. It never has more than 3 entries.</text>
+  <path class="e" d="M600 174 L530 230"/>
+  <path class="e" d="M600 174 L670 230"/>
+  <rect class="kT" x="552" y="128" width="96" height="46" rx="8"/>
+  <text class="tW" x="600.0" y="151.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">2  L2</text>
+  <rect class="kGo" x="482" y="230" width="96" height="46" rx="8"/>
+  <text class="tD" x="530.0" y="253.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">3  L1</text>
+  <rect class="kGo" x="622" y="230" width="96" height="46" rx="8"/>
+  <text class="tD" x="670.0" y="253.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">4  L0</text>
+  <text class="d" x="600" y="320" text-anchor="middle">entry = (value, list)</text>
+  <text class="b" x="600" y="342" text-anchor="middle">the root is the smallest value across all lists</text>
+  <path class="sep" d="M780 18 V452"/>
+  <text class="h" x="810" y="36">3. Pop the root, advance that list</text>
+  <text class="s" x="810" y="58">One pop, one push.</text>
+  <circle class="kT" cx="822" cy="126" r="7"/>
+  <text class="c" x="840" y="130">pop (2, L2)</text>
+  <text class="d" x="840" y="150">emit 2</text>
+  <circle class="kG" cx="822" cy="180" r="7"/>
+  <text class="c" x="840" y="184">L2 has a next value</text>
+  <text class="d" x="840" y="204">push (6, L2)</text>
+  <circle class="kW" cx="822" cy="234" r="7"/>
+  <text class="c" x="840" y="238">heap now (3, L1), (4, L0), (6, L2)</text>
+  <text class="d" x="840" y="258">next root is 3</text>
+  <text class="d" x="810" y="316">output</text>
+  <rect class="kG" x="810" y="328" width="44" height="38" rx="8"/>
+  <text class="tW" x="832.0" y="347.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">1</text>
+  <rect class="kG" x="860" y="328" width="44" height="38" rx="8"/>
+  <text class="tW" x="882.0" y="347.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">1</text>
+  <rect class="kT" x="910" y="328" width="44" height="38" rx="8"/>
+  <text class="tW" x="932.0" y="347.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">2</text>
+  <text class="b" x="810" y="400">each pop emits the global minimum, so</text>
+  <text class="b" x="810" y="420">the output comes out sorted</text>
 </svg>

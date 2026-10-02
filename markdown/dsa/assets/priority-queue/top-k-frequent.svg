@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="470" viewBox="0 0 1200 470" xml:space="preserve" role="img" aria-labelledby="title desc">
+  <title id="title">Top K Frequent Elements: count first, then a size-k heap by frequency</title>
+  <desc id="desc">For 1, 1, 1, 2, 2, 3 with k equal to 2, the counts are 1 three times, 2 twice and 3 once. A size-2 min-heap ordered by frequency drops the entry for 3, keeps 2 and 1, and pops them weakest first to fill the answer 1, 2.</desc>
+  <defs>
+    <style>
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .b { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .bt { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .bg { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .c { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .ct { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .cg { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .d { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .x { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .bw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      text { white-space: pre; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; fill: none; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .e { fill: none; stroke: #a8a29e; stroke-width: 2.5; stroke-linecap: round; }
+      .eT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .eG { fill: none; stroke: #73907a; stroke-width: 3; stroke-linecap: round; }
+      .eD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 5 7; }
+      .eTd { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 9 8; }
+      .aG { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#tipG); }
+      .aT { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#tipT); }
+      .aS { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#tipS); }
+      .kT { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2.5; }
+      .kG { fill: #6f8c75; stroke: #506b56; stroke-width: 2.5; }
+      .kK { fill: #78716c; stroke: #57534e; stroke-width: 2.5; }
+      .kW { fill: #ffffff; stroke: #78716c; stroke-width: 2.5; }
+      .kTo { fill: #ffffff; stroke: #c96f4a; stroke-width: 2.5; }
+      .kGo { fill: #ffffff; stroke: #6f8c75; stroke-width: 2.5; }
+      .kD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 5 5; }
+      .kBg { fill: #f5f2ee; stroke: none; }
+      .tW { fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+      .tD { fill: #57534e; text-anchor: middle; dominant-baseline: central; }
+      .tO { fill: #9a4d30; text-anchor: middle; dominant-baseline: central; }
+      .tX { fill: #a8a29e; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#73907a" stroke-width="2"/>
+    </marker>
+  </defs>
+
+  <text class="h" x="30" y="36">1. Count each value</text>
+  <text class="s" x="30" y="58">nums = 1, 1, 1, 2, 2, 3    k = 2</text>
+  <rect class="kW" x="30" y="90" width="40" height="34" rx="8"/>
+  <text class="tD" x="50.0" y="107.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">1</text>
+  <rect class="kW" x="76" y="90" width="40" height="34" rx="8"/>
+  <text class="tD" x="96.0" y="107.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">1</text>
+  <rect class="kW" x="122" y="90" width="40" height="34" rx="8"/>
+  <text class="tD" x="142.0" y="107.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">1</text>
+  <rect class="kW" x="168" y="90" width="40" height="34" rx="8"/>
+  <text class="tD" x="188.0" y="107.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">2</text>
+  <rect class="kW" x="214" y="90" width="40" height="34" rx="8"/>
+  <text class="tD" x="234.0" y="107.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">2</text>
+  <rect class="kW" x="260" y="90" width="40" height="34" rx="8"/>
+  <text class="tD" x="280.0" y="107.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">3</text>
+  <rect class="kW" x="30" y="168" width="40" height="36" rx="8"/>
+  <text class="tD" x="50.0" y="186.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">1</text>
+  <rect class="kGo" x="82" y="172" width="204" height="28" rx="6"/>
+  <text class="c" x="298" y="191">x3</text>
+  <rect class="kW" x="30" y="224" width="40" height="36" rx="8"/>
+  <text class="tD" x="50.0" y="242.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">2</text>
+  <rect class="kGo" x="82" y="228" width="136" height="28" rx="6"/>
+  <text class="c" x="230" y="247">x2</text>
+  <rect class="kW" x="30" y="280" width="40" height="36" rx="8"/>
+  <text class="tD" x="50.0" y="298.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">3</text>
+  <rect class="kGo" x="82" y="284" width="68" height="28" rx="6"/>
+  <text class="c" x="162" y="303">x1</text>
+  <text class="b" x="30" y="372">the heap key is the frequency, not the value</text>
+  <path class="sep" d="M410 18 V452"/>
+  <text class="h" x="430" y="36">2. Heap of size 2, ordered by frequency</text>
+  <text class="s" x="430" y="58">The root is the lowest frequency, the first to be evicted.</text>
+  <text class="c" x="430" y="112">push 1 (x3)</text>
+  <rect class="kT" x="430" y="120" width="78" height="34" rx="8"/>
+  <text class="tW" x="469.0" y="137.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">1 x3</text>
+  <text class="c" x="430" y="188">push 2 (x2)</text>
+  <rect class="kT" x="430" y="196" width="78" height="34" rx="8"/>
+  <text class="tW" x="469.0" y="213.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">2 x2</text>
+  <rect class="kG" x="514" y="196" width="78" height="34" rx="8"/>
+  <text class="tW" x="553.0" y="213.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">1 x3</text>
+  <text class="c" x="430" y="264">push 3 (x1): size 3 &gt; 2, pop the root</text>
+  <rect class="kT" x="430" y="272" width="78" height="34" rx="8"/>
+  <text class="tW" x="469.0" y="289.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">3 x1</text>
+  <rect class="kW" x="514" y="272" width="78" height="34" rx="8"/>
+  <text class="tD" x="553.0" y="289.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">1 x3</text>
+  <rect class="kW" x="598" y="272" width="78" height="34" rx="8"/>
+  <text class="tD" x="637.0" y="289.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">2 x2</text>
+  <path class="aG" d="M680 289 H712"/>
+  <rect class="kK" x="716" y="272" width="78" height="34" rx="8"/>
+  <text class="tW" x="755.0" y="289.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">3 x1</text>
+  <text class="d" x="430" y="340">kept</text>
+  <rect class="kT" x="430" y="350" width="78" height="34" rx="8"/>
+  <text class="tW" x="469.0" y="367.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">2 x2</text>
+  <rect class="kG" x="514" y="350" width="78" height="34" rx="8"/>
+  <text class="tW" x="553.0" y="367.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">1 x3</text>
+  <path class="sep" d="M810 18 V452"/>
+  <text class="h" x="840" y="36">3. Read out the answer</text>
+  <text class="s" x="840" y="58">Pop the weakest first and fill the answer from the back.</text>
+  <circle class="kT" cx="852" cy="122" r="7"/>
+  <text class="c" x="870" y="126">pop (2, x2)</text>
+  <text class="d" x="870" y="146">ans[1] = 2</text>
+  <circle class="kG" cx="852" cy="182" r="7"/>
+  <text class="c" x="870" y="186">pop (1, x3)</text>
+  <text class="d" x="870" y="206">ans[0] = 1</text>
+  <text class="d" x="840" y="262">ans</text>
+  <rect class="kG" x="840" y="272" width="44" height="38" rx="8"/>
+  <text class="tW" x="862.0" y="291.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">1</text>
+  <rect class="kT" x="890" y="272" width="44" height="38" rx="8"/>
+  <text class="tW" x="912.0" y="291.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">2</text>
+  <text class="ct" x="840" y="350">n log k time</text>
+  <text class="d" x="840" y="372">the map costs O(n) space, the heap O(k)</text>
+</svg>

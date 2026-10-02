@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">Longest Univalue Path: a child extends the chain only if its value equals the node</title>
+  <desc id="desc">On [5,4,5,1,1,null,5] the edges between equal values are the two 5 to 5 edges on the right. The right 5 has an equal child so it extends by 1 and returns 1. The root then extends through that 5 for 2 and best is 2. Edges to 4, 1 and 1 never extend because the values differ.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+      .mw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .mk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .md { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .wcode { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .wsmall { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .sagec { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .sages { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .terras { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .mid { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .tcode { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .scode { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .gcode { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+    </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrT" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrS" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#6f8c75" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrM" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#78716c" stroke-width="1.5"/>
+    </marker>
+  </defs>
+  <path d="M296 140 L152 230" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <path d="M296 140 L368 230" fill="none" stroke="#c96f4a" stroke-width="3" stroke-linecap="round"/>
+  <path d="M152 230 L80 320" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <path d="M152 230 L224 320" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <path d="M368 230 L440 320" fill="none" stroke="#c96f4a" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="296" cy="140" r="22" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="296" y="141">5</text>
+  <circle cx="152" cy="230" r="22" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="152" y="231">4</text>
+  <circle cx="368" cy="230" r="22" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="368" y="231">5</text>
+  <circle cx="80" cy="320" r="22" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="80" y="321">1</text>
+  <circle cx="224" cy="320" r="22" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="224" y="321">1</text>
+  <circle cx="440" cy="320" r="22" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="440" y="321">5</text>
+  <rect x="43.9" y="286" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="55.9" y="300" text-anchor="middle">0</text>
+  <rect x="236.1" y="286" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="248.1" y="300" text-anchor="middle">0</text>
+  <rect x="115.9" y="196" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="127.9" y="210" text-anchor="middle">0</text>
+  <rect x="452.1" y="286" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="464.1" y="300" text-anchor="middle">0</text>
+  <rect x="380.1" y="196" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="392.1" y="210" text-anchor="middle">1</text>
+  <rect x="308.1" y="106" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="320.1" y="120" text-anchor="middle">2</text>
+  <text class="heading" x="40" y="36">1. longestUnivaluePath on [5, 4, 5, 1, 1, null, 5]</text>
+  <text class="small" x="40" y="58">Solid terracotta edge = equal values. Dashed = different, cannot extend.</text>
+  <path d="M40 470 H66" stroke="#c96f4a" stroke-width="3" stroke-linecap="round"/>
+  <text class="small" x="74" y="474">equal</text>
+  <path d="M131.5 470 H157.5" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <text class="small" x="165.5" y="474">different</text>
+  <rect x="248.2" y="460" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="260.2" y="474" text-anchor="middle">0</text>
+  <text class="small" x="280.2" y="474">chain length up</text>
+  <path class="separator" d="M500 20 V540"/>
+  <text class="heading" x="530" y="36">2. Postorder trace</text>
+  <text class="small" x="530" y="58">lExt, rExt = 0 unless that child equals the node.</text>
+  <text class="small" x="530" y="100">node</text>
+  <text class="small" x="625" y="100">lExt</text>
+  <text class="small" x="685" y="100">rExt</text>
+  <text class="small" x="745" y="100">best</text>
+  <text class="small" x="805" y="100">returns</text>
+  <path class="separator" d="M530 112 H870"/>
+  <text class="code" x="530" y="138">1</text>
+  <text class="code" x="625" y="138">0</text>
+  <text class="code" x="685" y="138">0</text>
+  <text class="code" x="745" y="138">0</text>
+  <text class="code" x="805" y="138">0</text>
+  <text class="code" x="530" y="176">1</text>
+  <text class="code" x="625" y="176">0</text>
+  <text class="code" x="685" y="176">0</text>
+  <text class="code" x="745" y="176">0</text>
+  <text class="code" x="805" y="176">0</text>
+  <text class="code" x="530" y="214">4</text>
+  <text class="code" x="625" y="214">0</text>
+  <text class="code" x="685" y="214">0</text>
+  <text class="code" x="745" y="214">0</text>
+  <text class="code" x="805" y="214">0</text>
+  <text class="code" x="530" y="252">5 (leaf)</text>
+  <text class="code" x="625" y="252">0</text>
+  <text class="code" x="685" y="252">0</text>
+  <text class="code" x="745" y="252">0</text>
+  <text class="code" x="805" y="252">0</text>
+  <text class="code" x="530" y="290">5 (right)</text>
+  <text class="code" x="625" y="290">0</text>
+  <text class="code" x="685" y="290">1</text>
+  <text class="code" x="745" y="290">1</text>
+  <text class="code" x="805" y="290">1</text>
+  <text class="tcode" x="530" y="328">5 (root)</text>
+  <text class="tcode" x="625" y="328">0</text>
+  <text class="tcode" x="685" y="328">2</text>
+  <text class="tcode" x="745" y="328">2</text>
+  <text class="tcode" x="805" y="328">2</text>
+  <text class="mid" x="530" y="390">The right 5 sees an equal child (leaf 5): rExt = 0 + 1.</text>
+  <text class="mid" x="530" y="412">The root sees the right 5 returning 1: rExt = 1 + 1 = 2.</text>
+  <path class="separator" d="M900 20 V540"/>
+  <text class="heading" x="930" y="36">3. The gate</text>
+  <text class="small" x="930" y="58">Compared with Diameter.</text>
+  <text class="label" x="930" y="110">equal child</text>
+  <text class="scode" x="930" y="134">ext = childUp + 1</text>
+  <text class="label" x="930" y="180">different or nil child</text>
+  <text class="gcode" x="930" y="204">ext = 0</text>
+  <path class="separator" d="M930 236 H1160"/>
+  <text class="code" x="930" y="270">best = max(best, lExt + rExt)</text>
+  <text class="code" x="930" y="296">return max(lExt, rExt)</text>
+  <text class="mid" x="930" y="340">Same shape as Diameter: return one</text>
+  <text class="mid" x="930" y="360">branch, record both.</text>
+</svg>

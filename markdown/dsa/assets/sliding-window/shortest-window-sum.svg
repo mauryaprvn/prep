@@ -1,0 +1,268 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+  <title id="title">Shortest window: record while the window is valid, then shrink</title>
+  <desc id="desc">On nums 2,3,1,2,4,3 with target 7 the window sum reaches 8 at right 3 and records length 4. Each drop of left keeps the window valid while sum stays at least 7, and each valid state records a smaller candidate. The smallest recorded length is 2, the window [4,3].</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
+      .mw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .mk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .md { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .wcode { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .wsmall { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .sagec { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .sages { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .terras { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .mid { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+
+    </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrT" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrS" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#6f8c75" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrM" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#78716c" stroke-width="1.5"/>
+    </marker>
+  </defs>
+    <text class="heading" x="40" y="36">1. minSubArrayLen(7, [2, 3, 1, 2, 4, 3])</text>
+  <text class="small" x="40" y="58">One row per event. Terracotta rows record a candidate.</text>
+  <text class="small" x="40" y="96">#</text>
+  <text class="small" x="75" y="96">event</text>
+  <text class="small" x="250" y="96">window</text>
+  <text class="small" x="492" y="96">sum</text>
+  <text class="small" x="562" y="96">sum ≥ 7?</text>
+  <path class="separator" d="M40 108 H760"/>
+  <text class="idx" x="267.0" y="118" text-anchor="middle">0</text>
+  <text class="idx" x="304.0" y="118" text-anchor="middle">1</text>
+  <text class="idx" x="341.0" y="118" text-anchor="middle">2</text>
+  <text class="idx" x="378.0" y="118" text-anchor="middle">3</text>
+  <text class="idx" x="415.0" y="118" text-anchor="middle">4</text>
+  <text class="idx" x="452.0" y="118" text-anchor="middle">5</text>
+  <text class="dim" x="40" y="155">1</text>
+  <text class="code" x="75" y="155">add nums[0] = 2</text>
+  <rect x="250" y="136" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="267.0" y="151.0">2</text>
+  <rect x="287" y="136" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="304.0" y="151.0">3</text>
+  <rect x="324" y="136" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="341.0" y="151.0">1</text>
+  <rect x="361" y="136" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="378.0" y="151.0">2</text>
+  <rect x="398" y="136" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="415.0" y="151.0">4</text>
+  <rect x="435" y="136" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="452.0" y="151.0">3</text>
+  <text class="code" x="492" y="155">2</text>
+  <text class="dim" x="562" y="155">no</text>
+  <text class="dim" x="40" y="195">2</text>
+  <text class="code" x="75" y="195">add nums[1] = 3</text>
+  <rect x="250" y="176" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="267.0" y="191.0">2</text>
+  <rect x="287" y="176" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="304.0" y="191.0">3</text>
+  <rect x="324" y="176" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="341.0" y="191.0">1</text>
+  <rect x="361" y="176" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="378.0" y="191.0">2</text>
+  <rect x="398" y="176" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="415.0" y="191.0">4</text>
+  <rect x="435" y="176" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="452.0" y="191.0">3</text>
+  <text class="code" x="492" y="195">5</text>
+  <text class="dim" x="562" y="195">no</text>
+  <text class="dim" x="40" y="235">3</text>
+  <text class="code" x="75" y="235">add nums[2] = 1</text>
+  <rect x="250" y="216" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="267.0" y="231.0">2</text>
+  <rect x="287" y="216" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="304.0" y="231.0">3</text>
+  <rect x="324" y="216" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="341.0" y="231.0">1</text>
+  <rect x="361" y="216" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="378.0" y="231.0">2</text>
+  <rect x="398" y="216" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="415.0" y="231.0">4</text>
+  <rect x="435" y="216" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="452.0" y="231.0">3</text>
+  <text class="code" x="492" y="235">6</text>
+  <text class="dim" x="562" y="235">no</text>
+  <text class="dim" x="40" y="275">4</text>
+  <text class="code" x="75" y="275">add nums[3] = 2</text>
+  <rect x="250" y="256" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="267.0" y="271.0">2</text>
+  <rect x="287" y="256" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="304.0" y="271.0">3</text>
+  <rect x="324" y="256" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="341.0" y="271.0">1</text>
+  <rect x="361" y="256" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="378.0" y="271.0">2</text>
+  <rect x="398" y="256" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="415.0" y="271.0">4</text>
+  <rect x="435" y="256" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="452.0" y="271.0">3</text>
+  <text class="codeb" x="492" y="275">8</text>
+  <text class="code" x="562" y="275">yes → record len 4</text>
+  <text class="dim" x="40" y="315">5</text>
+  <text class="code" x="75" y="315">drop nums[0] = 2</text>
+  <rect x="250" y="296" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="267.0" y="311.0">2</text>
+  <rect x="287" y="296" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="304.0" y="311.0">3</text>
+  <rect x="324" y="296" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="341.0" y="311.0">1</text>
+  <rect x="361" y="296" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="378.0" y="311.0">2</text>
+  <rect x="398" y="296" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="415.0" y="311.0">4</text>
+  <rect x="435" y="296" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="452.0" y="311.0">3</text>
+  <text class="code" x="492" y="315">6</text>
+  <text class="dim" x="562" y="315">no</text>
+  <text class="dim" x="40" y="355">6</text>
+  <text class="code" x="75" y="355">add nums[4] = 4</text>
+  <rect x="250" y="336" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="267.0" y="351.0">2</text>
+  <rect x="287" y="336" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="304.0" y="351.0">3</text>
+  <rect x="324" y="336" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="341.0" y="351.0">1</text>
+  <rect x="361" y="336" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="378.0" y="351.0">2</text>
+  <rect x="398" y="336" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="415.0" y="351.0">4</text>
+  <rect x="435" y="336" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="452.0" y="351.0">3</text>
+  <text class="codeb" x="492" y="355">10</text>
+  <text class="code" x="562" y="355">yes → record len 4</text>
+  <text class="dim" x="40" y="395">7</text>
+  <text class="code" x="75" y="395">drop nums[1] = 3</text>
+  <rect x="250" y="376" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="267.0" y="391.0">2</text>
+  <rect x="287" y="376" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="304.0" y="391.0">3</text>
+  <rect x="324" y="376" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="341.0" y="391.0">1</text>
+  <rect x="361" y="376" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="378.0" y="391.0">2</text>
+  <rect x="398" y="376" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="415.0" y="391.0">4</text>
+  <rect x="435" y="376" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="452.0" y="391.0">3</text>
+  <text class="codeb" x="492" y="395">7</text>
+  <text class="code" x="562" y="395">yes → record len 3</text>
+  <text class="dim" x="40" y="435">8</text>
+  <text class="code" x="75" y="435">drop nums[2] = 1</text>
+  <rect x="250" y="416" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="267.0" y="431.0">2</text>
+  <rect x="287" y="416" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="304.0" y="431.0">3</text>
+  <rect x="324" y="416" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="341.0" y="431.0">1</text>
+  <rect x="361" y="416" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="378.0" y="431.0">2</text>
+  <rect x="398" y="416" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="415.0" y="431.0">4</text>
+  <rect x="435" y="416" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="452.0" y="431.0">3</text>
+  <text class="code" x="492" y="435">6</text>
+  <text class="dim" x="562" y="435">no</text>
+  <text class="dim" x="40" y="475">9</text>
+  <text class="code" x="75" y="475">add nums[5] = 3</text>
+  <rect x="250" y="456" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="267.0" y="471.0">2</text>
+  <rect x="287" y="456" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="304.0" y="471.0">3</text>
+  <rect x="324" y="456" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="341.0" y="471.0">1</text>
+  <rect x="361" y="456" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="378.0" y="471.0">2</text>
+  <rect x="398" y="456" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="415.0" y="471.0">4</text>
+  <rect x="435" y="456" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="452.0" y="471.0">3</text>
+  <text class="codeb" x="492" y="475">9</text>
+  <text class="code" x="562" y="475">yes → record len 3</text>
+  <text class="dim" x="40" y="515">10</text>
+  <text class="code" x="75" y="515">drop nums[3] = 2</text>
+  <rect x="250" y="496" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="267.0" y="511.0">2</text>
+  <rect x="287" y="496" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="304.0" y="511.0">3</text>
+  <rect x="324" y="496" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="341.0" y="511.0">1</text>
+  <rect x="361" y="496" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="378.0" y="511.0">2</text>
+  <rect x="398" y="496" width="34" height="28" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="415.0" y="511.0">4</text>
+  <rect x="435" y="496" width="34" height="28" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="452.0" y="511.0">3</text>
+  <text class="codeb" x="492" y="515">7</text>
+  <text class="codeb" x="562" y="515">yes → record len 2</text>
+  <text class="dim" x="40" y="555">11</text>
+  <text class="code" x="75" y="555">drop nums[4] = 4</text>
+  <rect x="250" y="536" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="267.0" y="551.0">2</text>
+  <rect x="287" y="536" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="304.0" y="551.0">3</text>
+  <rect x="324" y="536" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="341.0" y="551.0">1</text>
+  <rect x="361" y="536" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="378.0" y="551.0">2</text>
+  <rect x="398" y="536" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="415.0" y="551.0">4</text>
+  <rect x="435" y="536" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="452.0" y="551.0">3</text>
+  <text class="code" x="492" y="555">3</text>
+  <text class="dim" x="562" y="555">no</text>
+  <text class="strong" x="40" y="600">Records: 4, 4, 3, 3, 2. The minimum is 2.</text>
+  <path class="separator" d="M790 18 V590"/>
+  <text class="heading" x="820" y="36">2. Where the answer is recorded</text>
+  <text class="small" x="820" y="58">Both shrink, for opposite reasons.</text>
+  <text class="label" x="820" y="136">longest valid</text>
+  <rect x="820" y="150" width="44.2" height="34" rx="8" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="code" x="842.1" y="172" text-anchor="middle">add</text>
+  <path d="M866.2 167 L878.2 167" fill="none" stroke="#78716c" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrM)"/>
+  <rect x="880.2" y="150" width="118.2" height="34" rx="8" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="code" x="939.3000000000001" y="172" text-anchor="middle">while invalid</text>
+  <path d="M1000.4000000000001 167 L1012.4000000000001 167" fill="none" stroke="#78716c" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrM)"/>
+  <rect x="1014.4000000000001" y="150" width="66.4" height="34" rx="8" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="code" x="1047.6000000000001" y="172" text-anchor="middle">shrink</text>
+  <path d="M1082.8000000000002 167 L1094.8000000000002 167" fill="none" stroke="#78716c" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrM)"/>
+  <rect x="1096.8000000000002" y="150" width="66.4" height="34" rx="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="wcode" x="1130.0000000000002" y="172" text-anchor="middle">RECORD</text>
+  <text class="small" x="820" y="214">shrink repairs a broken window</text>
+  <text class="label" x="820" y="286">shortest valid</text>
+  <rect x="820" y="300" width="44.2" height="34" rx="8" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="code" x="842.1" y="322" text-anchor="middle">add</text>
+  <path d="M866.2 317 L878.2 317" fill="none" stroke="#78716c" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrM)"/>
+  <rect x="880.2" y="300" width="103.4" height="34" rx="8" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="code" x="931.9000000000001" y="322" text-anchor="middle">while valid</text>
+  <path d="M985.6 317 L997.6 317" fill="none" stroke="#78716c" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrM)"/>
+  <rect x="999.6" y="300" width="66.4" height="34" rx="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="wcode" x="1032.8" y="322" text-anchor="middle">RECORD</text>
+  <path d="M1068.0 317 L1080.0 317" fill="none" stroke="#78716c" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrM)"/>
+  <rect x="1082.0" y="300" width="66.4" height="34" rx="8" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="code" x="1115.2" y="322" text-anchor="middle">shrink</text>
+  <text class="small" x="820" y="364">shrink hunts for a smaller valid window</text>
+  <text class="small" x="820" y="430">positive numbers make sum monotone:</text>
+  <text class="small" x="820" y="450">add never lowers it, drop never raises it.</text>
+</svg>

@@ -1,34 +1,109 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="270" viewBox="0 0 680 270" role="img" aria-labelledby="t d">
-  <title id="t">Asteroid Collision: the current pops tops until it lands or dies</title>
-  <desc id="d">A -8 moving left meets +5 and +3 on the stack; both pop and -8 continues, then it meets +10 which kills it.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="title desc">
+  <title id="title">Asteroid Collision: the arriving asteroid pops tops until it lands or dies</title>
+  <desc id="desc">Asteroids [10, 2, 3, -5]. The stack holds 10, 2, 3. The arriving -5 meets 3 and pops it, meets 2 and pops it, then meets 10 and dies, leaving [10]. Each asteroid is pushed once and popped at most once, so the scan is O(n).</desc>
   <defs>
-    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c66666"/></marker>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}
-      .dead{fill:#f6d6d3;stroke:#c66666;stroke-width:1.6}
-      .cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
-      .ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.6}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:15px;font-weight:700}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .dash{stroke:#c66666;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect class="bg" width="680" height="270"/>
-  <rect class="card" x="8" y="8" width="664" height="254" rx="12"/>
-  <text class="t title" x="26" y="36">Asteroid Collision: the current pops tops until it lands or dies</text>
-
-  <text class="t lab" x="26" y="70">stack (top on right), then -8 arrives moving left</text>
-
-  <rect class="dead" x="80" y="90" width="70" height="42" rx="6"/><text class="t val c" x="115" y="112">+5</text>
-  <rect class="dead" x="160" y="90" width="70" height="42" rx="6"/><text class="t val c" x="195" y="112">+3</text>
-  <rect class="b"    x="240" y="90" width="70" height="42" rx="6"/><text class="t val c" x="275" y="112">+10</text>
-
-  <rect class="cur" x="400" y="90" width="70" height="42" rx="6"/><text class="t val c" x="435" y="112">-8</text>
-  <path class="dash" d="M400 111 L316 111"/>
-  <text class="t lab c" x="358" y="80">pops +3, +5 (both die)</text>
-  <text class="t lab c" x="358" y="152">then meets +10 → -8 dies</text>
-
-  <text class="t lab" x="26" y="196">Rule: current x is only "active" while x&lt;0 and top&gt;0. Compare magnitudes: |top|&gt;|x| kills x; equal kills both; smaller top pops and x keeps going.</text>
-  <text class="t lab" x="26" y="220">The inner while loop makes this look super-linear, but each frame is pushed and popped at most once, so the whole pass stays O(n).</text>
+  <text class="heading" x="40" y="36">1. Asteroids</text>
+  <text class="small" x="40" y="58">Positive flies right, negative flies left.</text>
+  <text class="heading" x="420" y="36">2. −5 arrives on [10, 2, 3]</text>
+  <text class="small" x="420" y="58">Compare with the top until it dies.</text>
+  <text class="heading" x="820" y="36">3. The collision loop</text>
+  <text class="small" x="820" y="58">Repeat while x &lt; 0 and top &gt; 0.</text>
+  <path class="sep" d="M395 18 V362"/>
+  <path class="sep" d="M795 18 V362"/>
+  <rect class="bWait" x="40" y="100" width="64" height="44" rx="8"/>
+  <text class="code" x="72" y="122" text-anchor="middle" dominant-baseline="central">10</text>
+  <path class="lnS" d="M60 168 L84 168" marker-end="url(#tipS)"/>
+  <rect class="bWait" x="116" y="100" width="64" height="44" rx="8"/>
+  <text class="code" x="148" y="122" text-anchor="middle" dominant-baseline="central">2</text>
+  <path class="lnS" d="M136 168 L160 168" marker-end="url(#tipS)"/>
+  <rect class="bWait" x="192" y="100" width="64" height="44" rx="8"/>
+  <text class="code" x="224" y="122" text-anchor="middle" dominant-baseline="central">3</text>
+  <path class="lnS" d="M212 168 L236 168" marker-end="url(#tipS)"/>
+  <rect class="bTop" x="268" y="100" width="64" height="44" rx="8"/>
+  <text class="codeW" x="300" y="122" text-anchor="middle" dominant-baseline="central">-5</text>
+  <path class="lnT" d="M312 168 L288 168" marker-end="url(#tipT)"/>
+  <text class="small" x="40" y="214">Asteroids meet only when a negative one</text>
+  <text class="small" x="40" y="232">arrives and the top of the stack is positive.</text>
+  <text class="small" x="40" y="262">Smaller one explodes.</text>
+  <text class="small" x="40" y="280">Equal sizes: both explode.</text>
+  <text class="code" x="40" y="320">Input [10, 2, 3, -5]  →  output [10]</text>
+  <rect class="bTop" x="440" y="100" width="60" height="30" rx="6"/>
+  <text class="codeW" x="470" y="115" text-anchor="middle" dominant-baseline="central">-5</text>
+  <rect class="bWait" x="440" y="238" width="60" height="32" rx="6"/>
+  <text class="code" x="470" y="254" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect class="bWait" x="440" y="200" width="60" height="32" rx="6"/>
+  <text class="code" x="470" y="216" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bDoneO" x="440" y="162" width="60" height="32" rx="6"/>
+  <text class="code" x="470" y="178" text-anchor="middle" dominant-baseline="central">3</text>
+  <path class="floor" d="M428 275 H512"/>
+  <text class="code" x="470" y="300" text-anchor="middle">3 &lt; 5</text>
+  <text class="small" x="470" y="320" text-anchor="middle">pop 3</text>
+  <rect class="bTop" x="560" y="100" width="60" height="30" rx="6"/>
+  <text class="codeW" x="590" y="115" text-anchor="middle" dominant-baseline="central">-5</text>
+  <rect class="bWait" x="560" y="238" width="60" height="32" rx="6"/>
+  <text class="code" x="590" y="254" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect class="bDoneO" x="560" y="200" width="60" height="32" rx="6"/>
+  <text class="code" x="590" y="216" text-anchor="middle" dominant-baseline="central">2</text>
+  <path class="floor" d="M548 275 H632"/>
+  <text class="code" x="590" y="300" text-anchor="middle">2 &lt; 5</text>
+  <text class="small" x="590" y="320" text-anchor="middle">pop 2</text>
+  <rect class="bDash" x="680" y="100" width="60" height="30" rx="6"/>
+  <text class="dim" x="710" y="115" text-anchor="middle" dominant-baseline="central">-5</text>
+  <rect class="bDoneO" x="680" y="238" width="60" height="32" rx="6"/>
+  <text class="code" x="710" y="254" text-anchor="middle" dominant-baseline="central">10</text>
+  <path class="floor" d="M668 275 H752"/>
+  <text class="code" x="710" y="300" text-anchor="middle">10 &gt; 5</text>
+  <text class="small" x="710" y="320" text-anchor="middle">-5 dies</text>
+  <text class="small" x="420" y="362">The stack that remains is the answer.</text>
+  <text class="code" x="820" y="106">top &lt; |x|</text>
+  <text class="small" x="920" y="106">pop the top, keep going</text>
+  <text class="code" x="820" y="136">top = |x|</text>
+  <text class="small" x="920" y="136">pop the top, both die</text>
+  <text class="code" x="820" y="166">top &gt; |x|</text>
+  <text class="small" x="920" y="166">x dies, stop</text>
+  <text class="small" x="820" y="212">otherwise x survives:</text>
+  <text class="code" x="960" y="212">push x</text>
+  <path class="sep" d="M820 244 H1170"/>
+  <text class="small" x="820" y="268">Each asteroid is pushed once and popped</text>
+  <text class="small" x="820" y="286">at most once, so the scan is O(n).</text>
 </svg>

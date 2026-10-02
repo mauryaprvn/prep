@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480" xml:space="preserve" role="img" aria-labelledby="title desc">
+  <title id="title">Best-first search skips stale heap entries</title>
+  <desc id="desc">Graph A to B with weight 4, A to C with weight 1, C to B with weight 2. B is pushed with distance 4, then improved to 3 through C. When (B, 4) is finally popped it no longer matches dist[B], so it is skipped.</desc>
+  <defs>
+    <style>
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .b { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .bt { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .bg { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .c { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .ct { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .cg { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .d { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .x { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .bw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      text { white-space: pre; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; fill: none; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .e { fill: none; stroke: #a8a29e; stroke-width: 2.5; stroke-linecap: round; }
+      .eT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .eG { fill: none; stroke: #73907a; stroke-width: 3; stroke-linecap: round; }
+      .eD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 5 7; }
+      .eTd { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 9 8; }
+      .aG { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#tipG); }
+      .aT { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#tipT); }
+      .aS { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#tipS); }
+      .kT { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2.5; }
+      .kG { fill: #6f8c75; stroke: #506b56; stroke-width: 2.5; }
+      .kK { fill: #78716c; stroke: #57534e; stroke-width: 2.5; }
+      .kW { fill: #ffffff; stroke: #78716c; stroke-width: 2.5; }
+      .kTo { fill: #ffffff; stroke: #c96f4a; stroke-width: 2.5; }
+      .kGo { fill: #ffffff; stroke: #6f8c75; stroke-width: 2.5; }
+      .kD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 5 5; }
+      .kBg { fill: #f5f2ee; stroke: none; }
+      .tW { fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+      .tD { fill: #57534e; text-anchor: middle; dominant-baseline: central; }
+      .tO { fill: #9a4d30; text-anchor: middle; dominant-baseline: central; }
+      .tX { fill: #a8a29e; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#73907a" stroke-width="2"/>
+    </marker>
+  </defs>
+
+  <text class="h" x="30" y="36">1. B gets a better distance after it was pushed</text>
+  <text class="s" x="30" y="58">Start at A. The heap keeps the old (B, 4) entry.</text>
+  <path class="eD" d="M116 190 L364 190"/>
+  <text class="d" x="240" y="176" text-anchor="middle">4</text>
+  <path class="aS" d="M108.4 208.4 L220.2 320.2"/>
+  <path class="aS" d="M258.4 321.6 L370.2 209.8"/>
+  <text class="ct" x="146" y="280">1</text>
+  <text class="ct" x="330" y="280">2</text>
+  <circle class="kG" cx="90" cy="190" r="24"/>
+  <text class="tW" x="90" y="190" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:16px;font-weight:500">A</text>
+  <circle class="kG" cx="240" cy="340" r="24"/>
+  <text class="tW" x="240" y="340" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:16px;font-weight:500">C</text>
+  <circle class="kT" cx="390" cy="190" r="24"/>
+  <text class="tW" x="390" y="190" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:16px;font-weight:500">B</text>
+  <text class="d" x="90" y="236" text-anchor="middle">dist 0</text>
+  <text class="d" x="240" y="386" text-anchor="middle">dist 1</text>
+  <text class="ct" x="390" y="146" text-anchor="middle">dist 3, not 4</text>
+  <text class="b" x="30" y="440">the direct edge costs 4, the path through C costs 3</text>
+  <path class="sep" d="M490 18 V462"/>
+  <text class="h" x="520" y="36">2. Pop order and the stale check</text>
+  <text class="s" x="520" y="58">A popped entry counts only if it matches dist[node].</text>
+  <text class="d" x="520" y="108">pop</text>
+  <text class="d" x="610" y="108">check, then action</text>
+  <text class="d" x="960" y="108">heap after</text>
+  <rect class="kW" x="520" y="130" width="70" height="34" rx="8"/>
+  <text class="tD" x="555.0" y="147.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">(A, 0)</text>
+  <text class="c" x="610" y="147">0 = dist[A]: use it</text>
+  <text class="d" x="610" y="166">push (B, 4) and (C, 1)</text>
+  <rect class="kT" x="960" y="130" width="66" height="34" rx="8"/>
+  <text class="tW" x="993.0" y="147.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">(C,1)</text>
+  <rect class="kW" x="1032" y="130" width="66" height="34" rx="8"/>
+  <text class="tD" x="1065.0" y="147.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">(B,4)</text>
+  <path class="sep" d="M520 184 H1170"/>
+  <rect class="kW" x="520" y="202" width="70" height="34" rx="8"/>
+  <text class="tD" x="555.0" y="219.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">(C, 1)</text>
+  <text class="c" x="610" y="219">1 = dist[C]: use it</text>
+  <text class="d" x="610" y="238">1 + 2 = 3 &lt; 4: dist[B] = 3, push (B, 3)</text>
+  <rect class="kT" x="960" y="202" width="66" height="34" rx="8"/>
+  <text class="tW" x="993.0" y="219.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">(B,3)</text>
+  <rect class="kW" x="1032" y="202" width="66" height="34" rx="8"/>
+  <text class="tD" x="1065.0" y="219.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">(B,4)</text>
+  <path class="sep" d="M520 256 H1170"/>
+  <rect class="kW" x="520" y="274" width="70" height="34" rx="8"/>
+  <text class="tD" x="555.0" y="291.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">(B, 3)</text>
+  <text class="c" x="610" y="291">3 = dist[B]: use it</text>
+  <text class="d" x="610" y="310">B has no outgoing edges</text>
+  <rect class="kT" x="960" y="274" width="66" height="34" rx="8"/>
+  <text class="tW" x="993.0" y="291.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">(B,4)</text>
+  <path class="sep" d="M520 328 H1170"/>
+  <rect class="kK" x="520" y="346" width="70" height="34" rx="8"/>
+  <text class="tW" x="555.0" y="363.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">(B, 4)</text>
+  <text class="ct" x="610" y="363">4 != dist[B] = 3: stale</text>
+  <text class="d" x="610" y="382">skip it, do not relax edges</text>
+  <text class="d" x="960" y="368">empty</text>
+  <text class="bt" x="520" y="448">Nothing deletes (B, 4). The check at pop time throws it away.</text>
+</svg>

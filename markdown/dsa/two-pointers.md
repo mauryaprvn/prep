@@ -21,6 +21,11 @@ Problem:
 Given a 1-indexed sorted array, return indexes (1-indexed) of two numbers that add up to target.
 ```
 
+```text
+Input:  numbers = [1,3,4,6,8,11], target = 10
+Output: [3,4]   (4 + 6 = 10, 1-indexed)
+```
+
 ```go
 func twoSumSorted(nums []int, target int) [2]int {
 	left, right := 0, len(nums)-1
@@ -39,7 +44,7 @@ func twoSumSorted(nums []int, target int) [2]int {
 }
 ```
 
-![Converging pair sum](assets/two-pointers/converging-twosum.svg)
+![Every pair of a sorted array as a grid: each comparison rules out a whole row or column, so five comparisons cover fifteen pairs](assets/two-pointers/converging-twosum.svg)
 
 Invariant:
 
@@ -69,6 +74,11 @@ Problem:
 Return true if s is a palindrome considering only alphanumeric characters and ignoring case.
 ```
 
+```text
+Input:  s = "race a car"
+Output: false   (e ≠ a once the space is skipped)
+```
+
 ```go
 func isPalindrome(s string) bool {
 	left, right := 0, len(s)-1
@@ -88,6 +98,8 @@ func isPalindrome(s string) bool {
 	return true
 }
 ```
+
+![Valid Palindrome on "race a car": compare the ends, skip spaces, stop at the first mismatch](assets/two-pointers/valid-palindrome.svg)
 
 Code diff from `twoSumSorted`:
 
@@ -118,6 +130,11 @@ Each pair of lines defines a rectangle whose height is the shorter line and whos
 the distance between them. Return the largest such rectangle.
 ```
 
+```text
+Input:  height = [1,8,6,2,5,4,8,3,7]
+Output: 49   (walls 8 and 7 at indexes 1 and 8: 7 × 7)
+```
+
 The area is `min(heights[l], heights[r]) * (r - l)`. Start with `l = 0`, `r = n - 1`: the width is now as big as it will ever be. Every step from here shrinks the width, so the only way to beat the current best is to raise the `min`.
 
 If `heights[l] < heights[r]`, the left wall limits the area. Move `l++`. Moving `r--` would shrink the width and *still* leave the area capped by the same short left wall, so every pair it would reach is worse. The same argument applies in reverse when the right wall is shorter.
@@ -146,7 +163,7 @@ func maxArea(heights []int) int {
 }
 ```
 
-![Container with most water](assets/two-pointers/container-water.svg)
+![Container With Most Water: the shorter wall caps every pair it is in, so it is the one that moves; the best area 49 appears at step 2](assets/two-pointers/container-water.svg)
 
 Written out as an exchange argument:
 
@@ -161,6 +178,11 @@ Problem:
 
 ```text
 Given non-negative heights, compute total water trapped after rain.
+```
+
+```text
+Input:  height = [0,1,0,2,1,0,1,3,2,1,2,1]
+Output: 6
 ```
 
 Stand on any single slab of the floor. Look left and note the tallest bar you can see; that is `leftMax`. Look right and note the tallest bar; that is `rightMax`. The water column above your slab rises to `min(leftMax, rightMax)`, minus your own height. Do this for every slab and sum.
@@ -201,7 +223,7 @@ func trap(heights []int) int {
 }
 ```
 
-![Trapping rain water](assets/two-pointers/trapping-rain-water.svg)
+![Trapping Rain Water: water above a column is set by the lower of leftMax and rightMax, so the pointer on the shorter side finalizes its column each step](assets/two-pointers/trapping-rain-water.svg)
 
 Each iteration finalizes one column, and each column is finalized once, so the total work is `O(n)`.
 
@@ -209,7 +231,7 @@ Each iteration finalizes one column, and each column is finalized once, so the t
 
 The [monotonic-stack](monotonic-stack-queue-recreated.md) fills water as **horizontal slabs** bounded by the *nearest* taller wall on each side, not the running max. Same input, `heights = [3, 0, 2, 0, 4]` (answer 7):
 
-![Two pointers vs. monotonic stack](assets/two-pointers/trap-vs-stack.svg)
+![Same heights, same total of 7: two pointers add three vertical columns, the monotonic stack adds three horizontal slabs](assets/two-pointers/trap-vs-stack.svg)
 
 Both find the same three units above column 1. Two pointers adds them as one vertical column in a single visit; the stack adds two horizontal slabs as nearer taller walls arrive on the right.
 
@@ -231,6 +253,11 @@ Problem:
 
 ```text
 Return all unique triplets (a, b, c) from nums such that a + b + c = 0.
+```
+
+```text
+Input:  nums = [-1,0,1,2,-1,-4]
+Output: [[-1,-1,2],[-1,0,1]]
 ```
 
 ```go
@@ -268,6 +295,8 @@ func threeSum(nums []int) [][]int {
 	return out
 }
 ```
+
+![3Sum on the sorted input: each fixed number runs Two Sum II on the window to its right, and a repeated fixed number is skipped](assets/two-pointers/three-sum.svg)
 
 What is reused from §1:
 
@@ -317,6 +346,11 @@ Problem:
 Given a sorted array, remove duplicates in-place. Return the new length.
 ```
 
+```text
+Input:  nums = [0,0,1,1,1,2,2,3,3,4]
+Output: 5, nums = [0,1,2,3,4,_,_,_,_,_]
+```
+
 ```go
 func removeDuplicates(nums []int) int {
 	if len(nums) == 0 {
@@ -333,7 +367,7 @@ func removeDuplicates(nums []int) int {
 }
 ```
 
-![Read and write pointer](assets/two-pointers/fast-slow-write.svg)
+![Remove Duplicates: read scans every element and write marks the end of the kept prefix, which grows to 0 1 2 3 4](assets/two-pointers/fast-slow-write.svg)
 
 Invariant:
 
@@ -358,6 +392,11 @@ Problem:
 Move all zeroes to the end while preserving order of non-zero elements, in place.
 ```
 
+```text
+Input:  nums = [0,1,0,3,12]
+Output: [1,3,12,0,0]
+```
+
 ```go
 func moveZeroes(nums []int) {
 	write := 0
@@ -369,6 +408,8 @@ func moveZeroes(nums []int) {
 	}
 }
 ```
+
+![Move Zeroes: each nonzero swaps into write and the zero lands at read, so zeros pile up between the pointers and end at the back](assets/two-pointers/move-zeroes.svg)
 
 Code diff from `removeDuplicates`:
 
@@ -404,6 +445,11 @@ Problem:
 Sort an array of 0s, 1s, and 2s in place in one pass.
 ```
 
+```text
+Input:  nums = [2,0,2,1,1,0]
+Output: [0,0,1,1,2,2]
+```
+
 ```go
 func sortColors(nums []int) {
 	low, mid, high := 0, 0, len(nums)-1
@@ -423,7 +469,7 @@ func sortColors(nums []int) {
 }
 ```
 
-![Dutch national flag partition](assets/two-pointers/dutch-flag.svg)
+![Sort Colors: four zones, and mid classifies the unknown zone; a 2 swaps with high and mid stays because the arriving value is unclassified](assets/two-pointers/dutch-flag.svg)
 
 Invariant (this is what makes the loop correct):
 
@@ -460,6 +506,11 @@ Problem:
 nums1 has size m+n with the first m elements valid. Merge nums2 (size n) into nums1 in sorted order.
 ```
 
+```text
+Input:  nums1 = [1,2,3,0,0,0], m = 3, nums2 = [2,5,6], n = 3
+Output: [1,2,2,3,5,6]
+```
+
 Fill from the **back** so writes never overwrite input you haven't read yet.
 
 ```go
@@ -484,7 +535,7 @@ func merge(nums1 []int, m int, nums2 []int, n int) {
 }
 ```
 
-![Merge two sorted arrays from the back](assets/two-pointers/merge-two-arrays.svg)
+![Merge Sorted Array: write the larger of nums1[i] and nums2[j] into the last free slot of nums1, so w stays ahead of unread input](assets/two-pointers/merge-two-arrays.svg)
 
 Invariant:
 
@@ -506,6 +557,11 @@ Problem:
 Return true if s is a subsequence of t.
 ```
 
+```text
+Input:  s = "abc", t = "ahbgdc"
+Output: true   (a, b, c appear in t in that order)
+```
+
 ```go
 func isSubsequence(s, t string) bool {
 	i := 0
@@ -517,6 +573,8 @@ func isSubsequence(s, t string) bool {
 	return i == len(s)
 }
 ```
+
+![Is Subsequence: t is scanned once and i advances only on a match; a missing letter leaves i short of len(s)](assets/two-pointers/is-subsequence.svg)
 
 Why this is two pointers and not "find":
 
@@ -545,6 +603,11 @@ Problem:
 Return true if the linked list has a cycle.
 ```
 
+```text
+Input:  head = [3,2,0,-4], pos = 1   (the tail points back to index 1)
+Output: true
+```
+
 ```go
 func hasCycle(head *Node) bool {
 	slow, fast := head, head
@@ -559,14 +622,19 @@ func hasCycle(head *Node) bool {
 }
 ```
 
-![Floyd's tortoise and hare](assets/two-pointers/floyds-cycle.svg)
+![Floyd's cycle detection: fast gains one node per round and meets slow inside the cycle; after a reset, both walk L steps and meet at the entry](assets/two-pointers/floyds-cycle.svg)
 
 Why it works:
 
 - If there is no cycle, `fast` reaches `nil` first. Done.
 - If there is a cycle of length `C`, both pointers are eventually inside the cycle. Then `fast` gains `1` step on `slow` per iteration. They must collide within `C` iterations.
 
-Finding the **cycle start** (a common follow-up):
+Finding the **cycle start** (a common follow-up), on the same list:
+
+```text
+Input:  head = [3,2,0,-4], pos = 1
+Output: the node with value 2   (index 1, where the tail links back)
+```
 
 ```go
 func detectCycle(head *Node) *Node {
@@ -611,6 +679,11 @@ After resetting slow to head and stepping both by 1:
 
 ### Find The [Middle of the Linked List](https://leetcode.com/problems/middle-of-the-linked-list/)
 
+```text
+Input:  head = [1,2,3,4,5]
+Output: [3,4,5]   (the node with value 3)
+```
+
 ```go
 func middle(head *Node) *Node {
 	slow, fast := head, head
@@ -626,7 +699,12 @@ Same skeleton. The relationship `fast = 2 * slow` makes `slow` land at `n/2` whe
 
 ### [Remove Nth Node From End of List](https://leetcode.com/problems/remove-nth-node-from-end-of-list/)
 
-Use a **fixed gap** of `n` between the two pointers instead of a speed difference. When the leading pointer reaches the end, the trailing pointer is at the node to remove.
+```text
+Input:  head = [1,2,3,4,5], n = 2
+Output: [1,2,3,5]   (node 4 is second from the end)
+```
+
+Use a **fixed gap** of `n + 1` links between the two pointers instead of a speed difference. When the leading pointer reaches `nil`, the trailing pointer is at the predecessor of the node to remove.
 
 ```go
 func removeNthFromEnd(head *Node, n int) *Node {
@@ -643,6 +721,8 @@ func removeNthFromEnd(head *Node, n int) *Node {
 	return dummy.next
 }
 ```
+
+![Remove Nth Node From End: a gap of n + 1 between lead and trail leaves trail on the predecessor of the target when lead reaches nil](assets/two-pointers/remove-nth-from-end.svg)
 
 Why a dummy node: it removes the special case of deleting the head. The trailing pointer always lands on the **predecessor** of the node to remove, even when that predecessor would otherwise be `nil`.
 

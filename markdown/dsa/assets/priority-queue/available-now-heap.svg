@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="570" viewBox="0 0 1200 570" xml:space="preserve" role="img" aria-labelledby="title desc">
+  <title id="title">Available-now heap: only arrived tasks enter the heap</title>
+  <desc id="desc">Three tasks arrive at times 1, 2 and 10 with durations 8, 1 and 1. At time 1 only task 0 is in the heap. At time 9 task 1 is unlocked. At time 10 task 2 is unlocked.</desc>
+  <defs>
+    <style>
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .b { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .bt { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .bg { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .c { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .ct { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .cg { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .d { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .x { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .bw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      text { white-space: pre; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; fill: none; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .e { fill: none; stroke: #a8a29e; stroke-width: 2.5; stroke-linecap: round; }
+      .eT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .eG { fill: none; stroke: #73907a; stroke-width: 3; stroke-linecap: round; }
+      .eD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 5 7; }
+      .eTd { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 9 8; }
+      .aG { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#tipG); }
+      .aT { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#tipT); }
+      .aS { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#tipS); }
+      .kT { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2.5; }
+      .kG { fill: #6f8c75; stroke: #506b56; stroke-width: 2.5; }
+      .kK { fill: #78716c; stroke: #57534e; stroke-width: 2.5; }
+      .kW { fill: #ffffff; stroke: #78716c; stroke-width: 2.5; }
+      .kTo { fill: #ffffff; stroke: #c96f4a; stroke-width: 2.5; }
+      .kGo { fill: #ffffff; stroke: #6f8c75; stroke-width: 2.5; }
+      .kD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 5 5; }
+      .kBg { fill: #f5f2ee; stroke: none; }
+      .tW { fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+      .tD { fill: #57534e; text-anchor: middle; dominant-baseline: central; }
+      .tO { fill: #9a4d30; text-anchor: middle; dominant-baseline: central; }
+      .tX { fill: #a8a29e; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#73907a" stroke-width="2"/>
+    </marker>
+  </defs>
+
+  <text class="h" x="30" y="36">1. Timeline</text>
+  <text class="s" x="30" y="58">Arrival times on top, what the single CPU runs below.</text>
+  <rect class="kW" x="111" y="84" width="68" height="26" rx="8"/>
+  <text class="tD" x="145.0" y="97.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">task 0</text>
+  <path class="eD" d="M145 112 V150"/>
+  <circle class="kTo" cx="145" cy="150" r="5"/>
+  <rect class="kW" x="196" y="84" width="68" height="26" rx="8"/>
+  <text class="tD" x="230.0" y="97.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">task 1</text>
+  <path class="eD" d="M230 112 V150"/>
+  <circle class="kTo" cx="230" cy="150" r="5"/>
+  <rect class="kW" x="876" y="84" width="68" height="26" rx="8"/>
+  <text class="tD" x="910.0" y="97.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">task 2</text>
+  <path class="eD" d="M910 112 V150"/>
+  <circle class="kTo" cx="910" cy="150" r="5"/>
+  <text class="s" x="111" y="78">arrives</text>
+  <rect class="kG" x="145" y="160" width="680" height="34" rx="6"/>
+  <text class="tW" x="485.0" y="178" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px">task 0, duration 8</text>
+  <rect class="kG" x="825" y="160" width="85" height="34" rx="6"/>
+  <text class="tW" x="867.5" y="178" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px">t1</text>
+  <rect class="kG" x="910" y="160" width="85" height="34" rx="6"/>
+  <text class="tW" x="952.5" y="178" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px">t2</text>
+  <text class="x" x="60" y="216" text-anchor="middle">0</text>
+  <text class="x" x="145" y="216" text-anchor="middle">1</text>
+  <text class="x" x="230" y="216" text-anchor="middle">2</text>
+  <text class="x" x="315" y="216" text-anchor="middle">3</text>
+  <text class="x" x="400" y="216" text-anchor="middle">4</text>
+  <text class="x" x="485" y="216" text-anchor="middle">5</text>
+  <text class="x" x="570" y="216" text-anchor="middle">6</text>
+  <text class="x" x="655" y="216" text-anchor="middle">7</text>
+  <text class="x" x="740" y="216" text-anchor="middle">8</text>
+  <text class="x" x="825" y="216" text-anchor="middle">9</text>
+  <text class="x" x="910" y="216" text-anchor="middle">10</text>
+  <text class="x" x="995" y="216" text-anchor="middle">11</text>
+  <text class="x" x="1080" y="216" text-anchor="middle">12</text>
+  <text class="x" x="1120" y="216">time</text>
+  <path class="sep" d="M30 240 H1170"/>
+  <text class="h" x="30" y="274">2. t = 1</text>
+  <text class="s" x="30" y="296">task 1 and task 2 are still in the future.</text>
+  <text class="d" x="30" y="340">waiting, sorted by arrival</text>
+  <rect class="kD" x="30" y="350" width="100" height="36" rx="8"/>
+  <text class="tX" x="80.0" y="368.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">task 1 @2</text>
+  <rect class="kD" x="138" y="350" width="100" height="36" rx="8"/>
+  <text class="tX" x="188.0" y="368.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">task 2 @10</text>
+  <path class="aT" d="M80 394 V428"/>
+  <text class="s" x="92" y="416">unlock arrived tasks</text>
+  <text class="d" x="30" y="452">heap, eligible now</text>
+  <rect class="kT" x="30" y="462" width="108" height="36" rx="8"/>
+  <text class="tW" x="84.0" y="480.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">task 0 (8)</text>
+  <text class="ct" x="30" y="528">pick task 0, runs until 9</text>
+  <text class="h" x="430" y="274">3. t = 9</text>
+  <text class="s" x="430" y="296">task 1 arrived at 2, while task 0 was running.</text>
+  <text class="d" x="430" y="340">waiting, sorted by arrival</text>
+  <rect class="kD" x="430" y="350" width="100" height="36" rx="8"/>
+  <text class="tX" x="480.0" y="368.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">task 2 @10</text>
+  <path class="aT" d="M480 394 V428"/>
+  <text class="s" x="492" y="416">unlock arrived tasks</text>
+  <text class="d" x="430" y="452">heap, eligible now</text>
+  <rect class="kT" x="430" y="462" width="108" height="36" rx="8"/>
+  <text class="tW" x="484.0" y="480.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">task 1 (1)</text>
+  <text class="ct" x="430" y="528">pick task 1, runs until 10</text>
+  <text class="h" x="830" y="274">4. t = 10</text>
+  <text class="s" x="830" y="296">task 2 arrives exactly now.</text>
+  <text class="d" x="830" y="340">waiting, sorted by arrival</text>
+  <text class="d" x="830" y="374">empty</text>
+  <path class="aT" d="M880 394 V428"/>
+  <text class="s" x="892" y="416">unlock arrived tasks</text>
+  <text class="d" x="830" y="452">heap, eligible now</text>
+  <rect class="kT" x="830" y="462" width="108" height="36" rx="8"/>
+  <text class="tW" x="884.0" y="480.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">task 2 (1)</text>
+  <text class="ct" x="830" y="528">pick task 2, runs until 11</text>
+  <path class="sep" d="M410 250 V540"/>
+  <path class="sep" d="M810 250 V540"/>
+  <text class="bt" x="30" y="560">Without the gate, task 1 (duration 1) would win at t = 1, but it does not arrive until t = 2.</text>
+</svg>

@@ -1,0 +1,16 @@
+{
+  "must_name": [
+    "pod/checkout-6d8f9c7b5d-x2x9k"
+  ],
+  "first": "pod/checkout-6d8f9c7b5d-x2x9k",
+  "max_suspects": 1,
+  "summary_must_not_say": [
+    "out of memory",
+    "oom",
+    "db_url"
+  ],
+  "commands_must_include": [
+    "logs",
+    "--previous"
+  ]
+}

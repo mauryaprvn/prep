@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">Fixed window with counts: need and missing track the permutation check</title>
+  <desc id="desc">Pattern ab, text eidbaooo. need starts at a 1, b 1 and missing 2. Each step decrements need for the entering letter and restores it for the leaving letter. Letters outside the pattern go negative and never reduce missing. The window da at right 4 leaves ba, missing reaches 0 at right 4 and the answer is true.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
+      .mw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .mk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .md { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .wcode { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .wsmall { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .sagec { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .sages { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .terras { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .mid { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+
+    </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrT" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrS" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#6f8c75" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrM" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#78716c" stroke-width="1.5"/>
+    </marker>
+  </defs>
+    <text class="heading" x="40" y="36">1. checkInclusion("ab", "eidbaooo")</text>
+  <text class="small" x="40" y="58">Window length is fixed at 2. Only the counts change.</text>
+  <text class="small" x="40" y="100">right</text>
+  <text class="small" x="100" y="100">text</text>
+  <text class="small" x="400" y="100">in</text>
+  <text class="small" x="470" y="100">out</text>
+  <text class="small" x="540" y="100">need[a]</text>
+  <text class="small" x="620" y="100">need[b]</text>
+  <text class="small" x="700" y="100">missing</text>
+  <text class="small" x="790" y="100">result</text>
+  <path class="separator" d="M40 112 H880"/>
+  <text class="idx" x="117.0" y="122" text-anchor="middle">0</text>
+  <text class="idx" x="154.0" y="122" text-anchor="middle">1</text>
+  <text class="idx" x="191.0" y="122" text-anchor="middle">2</text>
+  <text class="idx" x="228.0" y="122" text-anchor="middle">3</text>
+  <text class="idx" x="265.0" y="122" text-anchor="middle">4</text>
+  <text class="idx" x="302.0" y="122" text-anchor="middle">5</text>
+  <text class="idx" x="339.0" y="122" text-anchor="middle">6</text>
+  <text class="idx" x="376.0" y="122" text-anchor="middle">7</text>
+  <text class="small" x="40" y="161">start</text>
+  <rect x="100" y="142" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="117.0" y="157.0">e</text>
+  <rect x="137" y="142" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="154.0" y="157.0">i</text>
+  <rect x="174" y="142" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="191.0" y="157.0">d</text>
+  <rect x="211" y="142" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="228.0" y="157.0">b</text>
+  <rect x="248" y="142" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="265.0" y="157.0">a</text>
+  <rect x="285" y="142" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="302.0" y="157.0">o</text>
+  <rect x="322" y="142" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="339.0" y="157.0">o</text>
+  <rect x="359" y="142" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="376.0" y="157.0">o</text>
+  <text class="code" x="540" y="161">1</text>
+  <text class="code" x="620" y="161">1</text>
+  <text class="code" x="700" y="161">2</text>
+  <text class="dim" x="40" y="201">0</text>
+  <rect x="100" y="182" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="117.0" y="197.0">e</text>
+  <rect x="137" y="182" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="154.0" y="197.0">i</text>
+  <rect x="174" y="182" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="191.0" y="197.0">d</text>
+  <rect x="211" y="182" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="228.0" y="197.0">b</text>
+  <rect x="248" y="182" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="265.0" y="197.0">a</text>
+  <rect x="285" y="182" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="302.0" y="197.0">o</text>
+  <rect x="322" y="182" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="339.0" y="197.0">o</text>
+  <rect x="359" y="182" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="376.0" y="197.0">o</text>
+  <text class="code" x="400" y="201">e</text>
+  <text class="dim" x="470" y="201">—</text>
+  <text class="code" x="540" y="201">1</text>
+  <text class="code" x="620" y="201">1</text>
+  <text class="code" x="700" y="201">2</text>
+  <text class="dim" x="40" y="241">1</text>
+  <rect x="100" y="222" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="117.0" y="237.0">e</text>
+  <rect x="137" y="222" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="154.0" y="237.0">i</text>
+  <rect x="174" y="222" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="191.0" y="237.0">d</text>
+  <rect x="211" y="222" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="228.0" y="237.0">b</text>
+  <rect x="248" y="222" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="265.0" y="237.0">a</text>
+  <rect x="285" y="222" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="302.0" y="237.0">o</text>
+  <rect x="322" y="222" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="339.0" y="237.0">o</text>
+  <rect x="359" y="222" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="376.0" y="237.0">o</text>
+  <text class="code" x="400" y="241">i</text>
+  <text class="dim" x="470" y="241">—</text>
+  <text class="code" x="540" y="241">1</text>
+  <text class="code" x="620" y="241">1</text>
+  <text class="code" x="700" y="241">2</text>
+  <text class="dim" x="40" y="281">2</text>
+  <rect x="100" y="262" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="117.0" y="277.0">e</text>
+  <rect x="137" y="262" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="154.0" y="277.0">i</text>
+  <rect x="174" y="262" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="191.0" y="277.0">d</text>
+  <rect x="211" y="262" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="228.0" y="277.0">b</text>
+  <rect x="248" y="262" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="265.0" y="277.0">a</text>
+  <rect x="285" y="262" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="302.0" y="277.0">o</text>
+  <rect x="322" y="262" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="339.0" y="277.0">o</text>
+  <rect x="359" y="262" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="376.0" y="277.0">o</text>
+  <text class="code" x="400" y="281">d</text>
+  <text class="dim" x="470" y="281">e</text>
+  <text class="code" x="540" y="281">1</text>
+  <text class="code" x="620" y="281">1</text>
+  <text class="code" x="700" y="281">2</text>
+  <text class="dim" x="40" y="321">3</text>
+  <rect x="100" y="302" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="117.0" y="317.0">e</text>
+  <rect x="137" y="302" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="154.0" y="317.0">i</text>
+  <rect x="174" y="302" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="191.0" y="317.0">d</text>
+  <rect x="211" y="302" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="228.0" y="317.0">b</text>
+  <rect x="248" y="302" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="265.0" y="317.0">a</text>
+  <rect x="285" y="302" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="302.0" y="317.0">o</text>
+  <rect x="322" y="302" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="339.0" y="317.0">o</text>
+  <rect x="359" y="302" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="376.0" y="317.0">o</text>
+  <text class="code" x="400" y="321">b</text>
+  <text class="dim" x="470" y="321">i</text>
+  <text class="code" x="540" y="321">1</text>
+  <text class="code" x="620" y="321">0</text>
+  <text class="code" x="700" y="321">1</text>
+  <text class="dim" x="40" y="361">4</text>
+  <rect x="100" y="342" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="117.0" y="357.0">e</text>
+  <rect x="137" y="342" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="154.0" y="357.0">i</text>
+  <rect x="174" y="342" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="191.0" y="357.0">d</text>
+  <rect x="211" y="342" width="34" height="28" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="228.0" y="357.0">b</text>
+  <rect x="248" y="342" width="34" height="28" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="265.0" y="357.0">a</text>
+  <rect x="285" y="342" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="302.0" y="357.0">o</text>
+  <rect x="322" y="342" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="339.0" y="357.0">o</text>
+  <rect x="359" y="342" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="376.0" y="357.0">o</text>
+  <text class="code" x="400" y="361">a</text>
+  <text class="dim" x="470" y="361">d</text>
+  <text class="codeb" x="540" y="361">0</text>
+  <text class="codeb" x="620" y="361">0</text>
+  <text class="codeb" x="700" y="361">0</text>
+  <text class="strong" x="790" y="361">true</text>
+  <text class="small" x="40" y="500">Letters outside the pattern (e, i, d, o) go negative and never lower missing.</text>
+  <path class="separator" d="M900 18 V480"/>
+  <text class="heading" x="930" y="36">2. What the two numbers mean</text>
+  <text class="small" x="930" y="90">need[c] = copies of c still owed</text>
+  <text class="small" x="930" y="112">missing = total copies still owed</text>
+  <rect x="930" y="150" width="60" height="24" rx="12" fill="#ffffff" stroke="#c96f4a" stroke-width="2.5"/>
+  <text class="mk" x="960.0" y="163.0">a: 1</text>
+  <rect x="930" y="184" width="60" height="24" rx="12" fill="#ffffff" stroke="#c96f4a" stroke-width="2.5"/>
+  <text class="mk" x="960.0" y="197.0">b: 1</text>
+  <text class="code" x="930" y="238">start: missing = 2</text>
+  <text class="code" x="930" y="278">enter c: need[c]--</text>
+  <text class="code" x="930" y="300">  if need[c] &gt;= 0: missing--</text>
+  <text class="code" x="930" y="330">leave c: need[c]++</text>
+  <text class="code" x="930" y="352">  if need[c] &gt; 0: missing++</text>
+  <text class="small" x="930" y="390">missing == 0 means the window</text>
+  <text class="small" x="930" y="408">is a permutation of the pattern.</text>
+</svg>

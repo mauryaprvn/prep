@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+  <title id="title">Delete Nodes and Return Forest: isRoot goes down, the surviving subtree or nil comes up</title>
+  <desc id="desc">On [1,2,3,4,5,6,7] with to_delete 3 and 5, the root 1 starts with isRoot true and is kept as a root. Deleted nodes 3 and 5 are cut out: their children get isRoot true, so 6 and 7 become new roots. Node 5 has no children. The forest roots are 1, 6 and 7, and tree 1 keeps 1, 2, 4.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+      .mw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .mk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .md { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .wcode { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .wsmall { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .sagec { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .sages { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .terras { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .mid { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .tcode { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .scode { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .gcode { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+    </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrT" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrS" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#6f8c75" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrM" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#78716c" stroke-width="1.5"/>
+    </marker>
+  </defs>
+  <path d="M268 140 L136 228" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M268 140 L400 228" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <path d="M136 228 L70 316" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M136 228 L202 316" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <path d="M400 228 L334 316" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <path d="M400 228 L466 316" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <circle cx="268" cy="140" r="21" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="268" y="141">1</text>
+  <circle cx="136" cy="228" r="21" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="136" y="229">2</text>
+  <circle cx="400" cy="228" r="21" fill="#e7e5e4" stroke="#a8a29e" stroke-width="2"/>
+  <text class="md" x="400" y="229">3</text>
+  <circle cx="70" cy="316" r="21" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="70" y="317">4</text>
+  <circle cx="202" cy="316" r="21" fill="#e7e5e4" stroke="#a8a29e" stroke-width="2"/>
+  <text class="md" x="202" y="317">5</text>
+  <circle cx="334" cy="316" r="21" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="334" y="317">6</text>
+  <circle cx="466" cy="316" r="21" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="466" y="317">7</text>
+  <path d="M388 216 L412 240" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M412 216 L388 240" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M190 304 L214 328" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M214 304 L190 328" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="279.55" y="107" width="24" height="20" rx="10" fill="#c96f4a"/>
+  <text class="wsmall" x="291.55" y="121" text-anchor="middle">T</text>
+  <rect x="100.45" y="195" width="24" height="20" rx="10" fill="#78716c"/>
+  <text class="wsmall" x="112.45" y="209" text-anchor="middle">F</text>
+  <rect x="34.45" y="283" width="24" height="20" rx="10" fill="#78716c"/>
+  <text class="wsmall" x="46.45" y="297" text-anchor="middle">F</text>
+  <rect x="213.55" y="283" width="24" height="20" rx="10" fill="#78716c"/>
+  <text class="wsmall" x="225.55" y="297" text-anchor="middle">F</text>
+  <rect x="411.55" y="195" width="24" height="20" rx="10" fill="#78716c"/>
+  <text class="wsmall" x="423.55" y="209" text-anchor="middle">F</text>
+  <rect x="298.45" y="283" width="24" height="20" rx="10" fill="#c96f4a"/>
+  <text class="wsmall" x="310.45" y="297" text-anchor="middle">T</text>
+  <rect x="477.55" y="283" width="24" height="20" rx="10" fill="#c96f4a"/>
+  <text class="wsmall" x="489.55" y="297" text-anchor="middle">T</text>
+  <text class="heading" x="40" y="36">1. delNodes on [1, 2, 3, 4, 5, 6, 7], delete 3 and 5</text>
+  <text class="small" x="40" y="58">Badge = isRoot argument, T or F. Terracotta = a forest root. Crossed = deleted.</text>
+  <circle cx="48" cy="470" r="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.5"/>
+  <text class="small" x="62" y="474">new forest root</text>
+  <circle cx="190.5" cy="470" r="8" fill="#ffffff" stroke="#78716c" stroke-width="1.5"/>
+  <text class="small" x="204.5" y="474">kept</text>
+  <circle cx="263.7" cy="470" r="8" fill="#e7e5e4" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="small" x="277.7" y="474">deleted</text>
+  <path class="separator" d="M500 20 V600"/>
+  <text class="heading" x="525" y="36">2. Visit order</text>
+  <text class="small" x="525" y="58">isRoot arrives as an argument. Deleted nodes hand true to children.</text>
+  <text class="small" x="525" y="100">node</text>
+  <text class="small" x="575" y="100">isRoot</text>
+  <text class="small" x="645" y="100">deleted</text>
+  <text class="small" x="720" y="100">action</text>
+  <text class="small" x="865" y="100">returns</text>
+  <path class="separator" d="M525 112 H945"/>
+  <text class="tcode" x="525" y="138">1</text>
+  <text class="tcode" x="575" y="138">true</text>
+  <text class="tcode" x="645" y="138">no</text>
+  <text class="tcode" x="720" y="138">forest += 1</text>
+  <text class="tcode" x="865" y="138">1</text>
+  <text class="code" x="525" y="178">2</text>
+  <text class="code" x="575" y="178">false</text>
+  <text class="code" x="645" y="178">no</text>
+  <text class="code" x="720" y="178"></text>
+  <text class="code" x="865" y="178">2</text>
+  <text class="code" x="525" y="218">4</text>
+  <text class="code" x="575" y="218">false</text>
+  <text class="code" x="645" y="218">no</text>
+  <text class="code" x="720" y="218"></text>
+  <text class="code" x="865" y="218">4</text>
+  <text class="code" x="525" y="258">5</text>
+  <text class="code" x="575" y="258">false</text>
+  <text class="code" x="645" y="258">yes</text>
+  <text class="code" x="720" y="258"></text>
+  <text class="code" x="865" y="258">nil</text>
+  <text class="code" x="525" y="298">3</text>
+  <text class="code" x="575" y="298">false</text>
+  <text class="code" x="645" y="298">yes</text>
+  <text class="code" x="720" y="298">children get true</text>
+  <text class="code" x="865" y="298">nil</text>
+  <text class="tcode" x="525" y="338">6</text>
+  <text class="tcode" x="575" y="338">true</text>
+  <text class="tcode" x="645" y="338">no</text>
+  <text class="tcode" x="720" y="338">forest += 6</text>
+  <text class="tcode" x="865" y="338">6</text>
+  <text class="tcode" x="525" y="378">7</text>
+  <text class="tcode" x="575" y="378">true</text>
+  <text class="tcode" x="645" y="378">no</text>
+  <text class="tcode" x="720" y="378">forest += 7</text>
+  <text class="tcode" x="865" y="378">7</text>
+  <path class="separator" d="M980 20 V600"/>
+  <text class="heading" x="1005" y="36">3. Result</text>
+  <text class="strong" x="1005" y="100">[[1,2,null,4], [6], [7]]</text>
+  <text class="mid" x="1005" y="140">1 loses its right child 3,</text>
+  <text class="mid" x="1005" y="160">because 3 returned nil.</text>
+  <text class="mid" x="1005" y="200">5 was cut from 2, so 2 keeps</text>
+  <text class="mid" x="1005" y="220">only 4.</text>
+</svg>

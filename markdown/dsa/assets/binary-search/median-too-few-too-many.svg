@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">Median of Two Sorted Arrays: every cut is too few, balanced or too many</title>
+  <desc id="desc">For a equals 1, 3, 8 and b equals 2, 7, 10, 11 the left half holds four values. With i equal to 0 or 1, b's left value 11 or 10 sits left of a's smaller right value, so too few values were taken from a. With i equal to 2 the cut is balanced. With i equal to 3, a's left value 8 exceeds b's right value 7, so too many were taken from a. The check bL at most aR is false, false, true, true.</desc>
+  <defs>
+    <style>
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .labelW { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
+    </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
+  </defs>
+  <text class="heading" x="40" y="36">Every candidate cut, i = 0 to 3</text>
+  <text class="small" x="40" y="58">Top row a = [1, 3, 8], bottom row b = [2, 7, 10, 11]. The left half always holds 4 values.</text>
+  <text class="code" x="172" y="100" text-anchor="middle">i = 0, j = 4</text>
+  <rect class="bDash" x="140" y="122" width="28" height="30" rx="5"/>
+  <text class="tiny" x="154" y="137" text-anchor="middle" dominant-baseline="central">−∞</text>
+  <rect class="bTop" x="176" y="122" width="28" height="30" rx="5"/>
+  <text class="codeW" x="190" y="137" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bWait" x="207" y="122" width="28" height="30" rx="5"/>
+  <text class="code" x="221" y="137" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bWait" x="238" y="122" width="28" height="30" rx="5"/>
+  <text class="code" x="252" y="137" text-anchor="middle" dominant-baseline="central">8</text>
+  <rect class="bDone" x="140" y="170" width="28" height="30" rx="5"/>
+  <text class="codeW" x="154" y="185" text-anchor="middle" dominant-baseline="central">11</text>
+  <rect class="bWait" x="109" y="170" width="28" height="30" rx="5"/>
+  <text class="code" x="123" y="185" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect class="bWait" x="78" y="170" width="28" height="30" rx="5"/>
+  <text class="code" x="92" y="185" text-anchor="middle" dominant-baseline="central">7</text>
+  <rect class="bWait" x="47" y="170" width="28" height="30" rx="5"/>
+  <text class="code" x="61" y="185" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bDash" x="176" y="170" width="28" height="30" rx="5"/>
+  <text class="tiny" x="190" y="185" text-anchor="middle" dominant-baseline="central">+∞</text>
+  <path d="M172 112 V210" fill="none" stroke="#c96f4a" stroke-width="2" stroke-dasharray="5 4"/>
+  <text class="code" x="172" y="240" text-anchor="middle">bL = 11   aR = 1</text>
+  <text class="dim" x="152" y="268" text-anchor="middle">11 &lt;= 1</text>
+  <rect class="bWait" x="202" y="254" width="24" height="22" rx="5"/>
+  <text class="code" x="214" y="265" text-anchor="middle" dominant-baseline="central">F</text>
+  <text class="smallD" x="172" y="300" text-anchor="middle">too few from a</text>
+  <text class="code" x="452" y="100" text-anchor="middle">i = 1, j = 3</text>
+  <rect class="bTopO" x="420" y="122" width="28" height="30" rx="5"/>
+  <text class="code" x="434" y="137" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bTop" x="456" y="122" width="28" height="30" rx="5"/>
+  <text class="codeW" x="470" y="137" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bWait" x="487" y="122" width="28" height="30" rx="5"/>
+  <text class="code" x="501" y="137" text-anchor="middle" dominant-baseline="central">8</text>
+  <rect class="bDone" x="420" y="170" width="28" height="30" rx="5"/>
+  <text class="codeW" x="434" y="185" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect class="bWait" x="389" y="170" width="28" height="30" rx="5"/>
+  <text class="code" x="403" y="185" text-anchor="middle" dominant-baseline="central">7</text>
+  <rect class="bWait" x="358" y="170" width="28" height="30" rx="5"/>
+  <text class="code" x="372" y="185" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bDoneO" x="456" y="170" width="28" height="30" rx="5"/>
+  <text class="code" x="470" y="185" text-anchor="middle" dominant-baseline="central">11</text>
+  <path d="M452 112 V210" fill="none" stroke="#c96f4a" stroke-width="2" stroke-dasharray="5 4"/>
+  <text class="code" x="452" y="240" text-anchor="middle">bL = 10   aR = 3</text>
+  <text class="dim" x="432" y="268" text-anchor="middle">10 &lt;= 3</text>
+  <rect class="bWait" x="482" y="254" width="24" height="22" rx="5"/>
+  <text class="code" x="494" y="265" text-anchor="middle" dominant-baseline="central">F</text>
+  <text class="smallD" x="452" y="300" text-anchor="middle">too few from a</text>
+  <text class="code" x="732" y="100" text-anchor="middle">i = 2, j = 2</text>
+  <rect class="bTopO" x="700" y="122" width="28" height="30" rx="5"/>
+  <text class="code" x="714" y="137" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bWait" x="669" y="122" width="28" height="30" rx="5"/>
+  <text class="code" x="683" y="137" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bTop" x="736" y="122" width="28" height="30" rx="5"/>
+  <text class="codeW" x="750" y="137" text-anchor="middle" dominant-baseline="central">8</text>
+  <rect class="bDone" x="700" y="170" width="28" height="30" rx="5"/>
+  <text class="codeW" x="714" y="185" text-anchor="middle" dominant-baseline="central">7</text>
+  <rect class="bWait" x="669" y="170" width="28" height="30" rx="5"/>
+  <text class="code" x="683" y="185" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bDoneO" x="736" y="170" width="28" height="30" rx="5"/>
+  <text class="code" x="750" y="185" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect class="bWait" x="767" y="170" width="28" height="30" rx="5"/>
+  <text class="code" x="781" y="185" text-anchor="middle" dominant-baseline="central">11</text>
+  <path d="M732 112 V210" fill="none" stroke="#c96f4a" stroke-width="2" stroke-dasharray="5 4"/>
+  <text class="code" x="732" y="240" text-anchor="middle">bL = 7    aR = 8</text>
+  <text class="dim" x="712" y="268" text-anchor="middle">7 &lt;= 8</text>
+  <rect class="bTop" x="762" y="254" width="24" height="22" rx="5"/>
+  <text class="codeW" x="774" y="265" text-anchor="middle" dominant-baseline="central">T</text>
+  <text class="smallD" x="732" y="300" text-anchor="middle">balanced cut</text>
+  <text class="code" x="1012" y="100" text-anchor="middle">i = 3, j = 1</text>
+  <rect class="bTopO" x="980" y="122" width="28" height="30" rx="5"/>
+  <text class="code" x="994" y="137" text-anchor="middle" dominant-baseline="central">8</text>
+  <rect class="bWait" x="949" y="122" width="28" height="30" rx="5"/>
+  <text class="code" x="963" y="137" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bWait" x="918" y="122" width="28" height="30" rx="5"/>
+  <text class="code" x="932" y="137" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bDash" x="1016" y="122" width="28" height="30" rx="5"/>
+  <text class="tiny" x="1030" y="137" text-anchor="middle" dominant-baseline="central">+∞</text>
+  <rect class="bDone" x="980" y="170" width="28" height="30" rx="5"/>
+  <text class="codeW" x="994" y="185" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bDoneO" x="1016" y="170" width="28" height="30" rx="5"/>
+  <text class="code" x="1030" y="185" text-anchor="middle" dominant-baseline="central">7</text>
+  <rect class="bWait" x="1047" y="170" width="28" height="30" rx="5"/>
+  <text class="code" x="1061" y="185" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect class="bWait" x="1078" y="170" width="28" height="30" rx="5"/>
+  <text class="code" x="1092" y="185" text-anchor="middle" dominant-baseline="central">11</text>
+  <path d="M1012 112 V210" fill="none" stroke="#c96f4a" stroke-width="2" stroke-dasharray="5 4"/>
+  <text class="code" x="1012" y="240" text-anchor="middle">bL = 2    aR = +∞</text>
+  <text class="dim" x="992" y="268" text-anchor="middle">2 &lt;= +∞</text>
+  <rect class="bTop" x="1042" y="254" width="24" height="22" rx="5"/>
+  <text class="codeW" x="1054" y="265" text-anchor="middle" dominant-baseline="central">T</text>
+  <text class="smallD" x="1012" y="300" text-anchor="middle">too many: aL 8 &gt; bR 7</text>
+  <rect class="bWait" x="40" y="326" width="540" height="40" rx="8"/>
+  <text class="labelB" x="310" y="346" text-anchor="middle" dominant-baseline="central">P false: too few from a</text>
+  <rect class="bTop" x="600" y="326" width="260" height="40" rx="8"/>
+  <text class="labelW" x="730" y="346" text-anchor="middle" dominant-baseline="central">first true: balanced</text>
+  <rect class="bDash" x="880" y="326" width="260" height="40" rx="8"/>
+  <text class="labelB" x="1010" y="346" text-anchor="middle" dominant-baseline="central">P true, but too many</text>
+  <text class="small" x="40" y="402">Moving i right takes more from a and fewer from b. The cut goes from too few, to balanced, to too many.</text>
+  <text class="small" x="40" y="420">P(i) = bL &lt;= aR only separates the first region from the other two. The first true is the balanced cut.</text>
+  <circle class="bTop" cx="48" cy="452" r="6"/>
+  <text class="smallD" x="64" y="456">aR</text>
+  <circle class="bDone" cx="100" cy="452" r="6"/>
+  <text class="smallD" x="116" y="456">bL</text>
+  <text class="small" x="168" y="456">solid = the two values P compares</text>
+  <circle class="bTopO" cx="400" cy="452" r="6"/>
+  <text class="small" x="416" y="456">aL and bR (outline) = the other check</text>
+</svg>

@@ -1,36 +1,96 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="290" viewBox="0 0 680 290" role="img" aria-labelledby="t d">
-  <title id="t">Decode String: nested frames carry prev and k</title>
-  <desc id="d">On 3[a2[c]] the outer frame holds prev="" k=3, the inner holds prev="a" k=2. When ] closes the inner, "c" repeats twice and appends to "a".</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">Decode String: frames carry prev and k</title>
+  <desc id="desc">Decoding 3[a2[c]]: when the first closing bracket arrives, the stack holds the outer frame with prev empty and k 3 and the inner frame with prev a and k 2, while cur is c. Popping the inner frame gives acc and popping the outer frame gives accaccacc.</desc>
   <defs>
-    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}
-      .code{font-family:ui-monospace,Menlo,monospace;font-size:16px;fill:#26323d}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect class="bg" width="680" height="290"/>
-  <rect class="card" x="8" y="8" width="664" height="274" rx="12"/>
-  <text class="t title" x="26" y="36">Decode String: nested frames carry prev and k</text>
-
-  <text class="t lab" x="26" y="64">input: </text>
-  <text class="code" x="70" y="66">3 [ a 2 [ c ] ]</text>
-  <path class="dash" d="M186 78 L186 96" marker-end="none"/>
-  <text class="t lab c" x="200" y="112">the inner ] is arriving; cur = "c"</text>
-
-  <text class="t lab c" x="380" y="64">stack before ]</text>
-  <rect class="cur" x="290" y="80" width="180" height="44" rx="6"/><text class="t val c" x="380" y="102">inner: prev="a", k=2</text>
-  <rect class="b"   x="290" y="128" width="180" height="44" rx="6"/><text class="t val c" x="380" y="150">outer: prev="",  k=3</text>
-
-  <text class="t lab c" x="580" y="64">after ]</text>
-  <rect class="ans" x="500" y="128" width="160" height="44" rx="6"/><text class="t val c" x="580" y="150">outer stays; cur = "acc"</text>
-  <path class="dash" d="M470 102 C 484 102, 500 130, 500 140"/>
-  <text class="t lab c" x="486" y="88">prev + cur·k</text>
-
-  <text class="t lab" x="26" y="216">prev and k are stored at push time, when we still know them from the outer level. At pop time cur is the inner result and</text>
-  <text class="t lab" x="26" y="236">the frame's k tells us how many times to repeat it before appending onto prev.</text>
-  <text class="t lab" x="26" y="260">Same skeleton reappears in the Basic Calculator family; only the frame's fields change (prevSum, sign) and the merge rule.</text>
+  <text class="heading" x="40" y="36">1. Nested repeats</text>
+  <text class="small" x="40" y="58">k[text] means text repeated k times.</text>
+  <text class="heading" x="420" y="36">2. Stack at the first ]</text>
+  <text class="small" x="420" y="58">A frame is saved at each [.</text>
+  <text class="heading" x="820" y="36">3. Each ] pops one frame</text>
+  <text class="small" x="820" y="58">cur = prev + cur repeated k times.</text>
+  <path class="sep" d="M395 18 V342"/>
+  <path class="sep" d="M795 18 V342"/>
+  <rect class="bWait" x="40" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="57" y="117" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bWait" x="77" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="94" y="117" text-anchor="middle" dominant-baseline="central">[</text>
+  <rect class="bWait" x="114" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="131" y="117" text-anchor="middle" dominant-baseline="central">a</text>
+  <rect class="bWait" x="151" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="168" y="117" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bWait" x="188" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="205" y="117" text-anchor="middle" dominant-baseline="central">[</text>
+  <rect class="bWait" x="225" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="242" y="117" text-anchor="middle" dominant-baseline="central">c</text>
+  <rect class="bWait" x="262" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="279" y="117" text-anchor="middle" dominant-baseline="central">]</text>
+  <rect class="bWait" x="299" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="316" y="117" text-anchor="middle" dominant-baseline="central">]</text>
+  <path d="M40 142 V164 H333 V142" fill="none" stroke="#78716c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="lnT" d="M155 142 V152 H296 V142"/>
+  <circle class="bTop" cx="48" cy="204" r="6"/>
+  <text class="smallD" x="64" y="208">inner: k = 2, text c</text>
+  <circle class="bWait" cx="48" cy="228" r="6"/>
+  <text class="smallD" x="64" y="232">outer: k = 3, text a + inner</text>
+  <text class="small" x="40" y="276">answer</text>
+  <text class="code" x="96" y="276">accaccacc</text>
+  <rect class="bTop" x="445" y="96" width="230" height="34" rx="6"/>
+  <text class="codeW" x="560" y="113" text-anchor="middle" dominant-baseline="central">cur = "c"</text>
+  <text class="small" x="560" y="150" text-anchor="middle">working text, not on the stack</text>
+  <rect class="bWait" x="445" y="222" width="230" height="46" rx="6"/>
+  <text class="code" x="560" y="245" text-anchor="middle" dominant-baseline="central">prev = "",  k = 3</text>
+  <rect class="bWait" x="445" y="170" width="230" height="46" rx="6"/>
+  <text class="code" x="560" y="193" text-anchor="middle" dominant-baseline="central">prev = "a", k = 2</text>
+  <path class="floor" d="M433 273 H687"/>
+  <text class="small" x="420" y="300">prev and k are saved at [, because</text>
+  <text class="small" x="420" y="318">cur is reset to empty at that moment.</text>
+  <text class="labelB" x="820" y="100">First ]   inner: prev "a", k = 2</text>
+  <text class="code" x="820" y="126">cur = "a" + "c" × 2</text>
+  <text class="code" x="820" y="148">    = "acc"</text>
+  <text class="labelB" x="820" y="192">Second ]   outer: prev "", k = 3</text>
+  <text class="code" x="820" y="218">cur = "" + "acc" × 3</text>
+  <text class="code" x="820" y="240">    = "accaccacc"</text>
+  <path class="sep" d="M820 268 H1170"/>
+  <text class="small" x="820" y="292">Without prev and k in the frame, the</text>
+  <text class="small" x="820" y="310">outer level is lost once cur resets.</text>
 </svg>

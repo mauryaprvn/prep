@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">Kruskal processes edges from cheapest to most expensive</title>
+  <desc id="desc">Edges of costs one and two join separate components and are accepted. The edge of cost three has endpoints already connected and is skipped. The edge of cost four then joins the final node.</desc>
+  <defs>
+    <style>
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .edge { fill: none; stroke: #73907a; stroke-width: 5; stroke-linecap: round; }
+      .candidate { fill: none; stroke: #c96f4a; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 10 8; }
+      .unused { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 5 7; }
+      .node { fill: #fff; stroke: #78716c; stroke-width: 3; }
+      .root { fill: #c96f4a; stroke: #9a4d30; stroke-width: 3; }
+      .label { fill: #737373; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; }
+      .small { fill: #737373; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .strong { fill: #c96f4a; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 700; }
+      .nodeText { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .rootText { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .tick { fill: none; stroke: #73907a; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .cross { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .arrow { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <text class="label" x="42" y="34">Process edges by increasing cost</text>
+  <rect class="panel" x="30" y="52" width="430" height="360" rx="16"/>
+
+  <text class="small" x="58" y="92">edge</text>
+  <text class="small" x="202" y="92">cost</text>
+  <text class="small" x="302" y="92">decision</text>
+
+  <text class="label" x="58" y="139">B — C</text><text class="strong" x="210" y="139">1</text>
+  <path class="tick" d="M306 132 l8 8 l16 -19"/><text class="small" x="346" y="139">merge</text>
+  <path class="arrow" d="M64 157 H420"/>
+
+  <text class="label" x="58" y="204">A — B</text><text class="strong" x="210" y="204">2</text>
+  <path class="tick" d="M306 197 l8 8 l16 -19"/><text class="small" x="346" y="204">merge</text>
+  <path class="arrow" d="M64 222 H420"/>
+
+  <text class="label" x="58" y="269">A — C</text><text class="strong" x="210" y="269">3</text>
+  <path class="cross" d="M306 254 l20 20 M326 254 l-20 20"/><text class="small" x="346" y="269">same root</text>
+  <path class="arrow" d="M64 287 H420"/>
+
+  <text class="label" x="58" y="334">C — D</text><text class="strong" x="210" y="334">4</text>
+  <path class="tick" d="M306 327 l8 8 l16 -19"/><text class="small" x="346" y="334">merge</text>
+  <text class="strong" x="58" y="384">total = 1 + 2 + 4 = 7</text>
+
+  <path class="arrow" d="M480 230 H538"/>
+
+  <text class="label" x="570" y="34">DSU keeps the purchased edges cycle-free</text>
+  <rect class="panel" x="550" y="52" width="620" height="360" rx="16"/>
+
+  <path class="edge" d="M665 150 L845 115"/>
+  <path class="edge" d="M845 115 L985 215"/>
+  <path class="edge" d="M985 215 L905 340"/>
+  <path class="candidate" d="M665 150 Q810 290 985 215"/>
+  <path class="unused" d="M665 150 Q690 330 905 340"/>
+
+  <circle class="root" cx="665" cy="150" r="28"/><text class="rootText" x="665" y="150">A</text>
+  <circle class="node" cx="845" cy="115" r="28"/><text class="nodeText" x="845" y="115">B</text>
+  <circle class="node" cx="985" cy="215" r="28"/><text class="nodeText" x="985" y="215">C</text>
+  <circle class="node" cx="905" cy="340" r="28"/><text class="nodeText" x="905" y="340">D</text>
+
+  <text class="small" x="744" y="115">2</text>
+  <text class="small" x="927" y="144">1</text>
+  <text class="small" x="962" y="294">4</text>
+  <text class="strong" x="788" y="250">3: skip</text>
+  <text class="small" x="685" y="328">unprocessed</text>
+
+  <text class="small" x="600" y="449" text-anchor="middle">sort chooses the next candidate · union decides whether it adds connectivity</text>
+</svg>

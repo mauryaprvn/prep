@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-labelledby="title desc">
+  <title id="title">Explicit stack: each frame stores (node, phase) so one loop emits preorder, inorder and postorder</title>
+  <desc id="desc">On [1,2,3] the stack starts with frame 1 at phase 0. Phase 0 emits preorder and pushes the left child, phase 1 emits inorder and pushes the right child, phase 2 emits postorder and pops. Nine loop steps produce preorder 1,2,3, inorder 2,1,3 and postorder 2,3,1.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+      .mw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .mk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .md { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .wcode { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .wsmall { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .sagec { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .sages { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .terras { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .mid { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .tcode { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .scode { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .gcode { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+    </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrT" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrS" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#6f8c75" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrM" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#78716c" stroke-width="1.5"/>
+    </marker>
+  </defs>
+  <path d="M200 140 L110 228" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M200 140 L290 228" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="200" cy="140" r="22" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="200" y="141">1</text>
+  <circle cx="110" cy="228" r="22" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="110" y="229">2</text>
+  <circle cx="290" cy="228" r="22" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="290" y="229">3</text>
+  <text class="heading" x="40" y="36">1. allTraversals on [1, 2, 3]</text>
+  <text class="code" x="40" y="300">preorder   [1, 2, 3]</text>
+  <text class="code" x="40" y="326">inorder    [2, 1, 3]</text>
+  <text class="code" x="40" y="352">postorder  [2, 3, 1]</text>
+  <text class="mid" x="40" y="400">Each node is emitted three times over its life:</text>
+  <text class="mid" x="40" y="420">once per phase.</text>
+  <path class="separator" d="M400 20 V620"/>
+  <text class="heading" x="425" y="36">2. Loop trace</text>
+  <text class="small" x="425" y="58">top frame = last tile. p = phase.</text>
+  <text class="small" x="425" y="92">step</text>
+  <text class="small" x="480" y="92">top</text>
+  <text class="small" x="550" y="92">emits</text>
+  <text class="small" x="670" y="92">stack after</text>
+  <path class="separator" d="M425 104 H900"/>
+  <text class="dim" x="425" y="132">1</text>
+  <rect x="478" y="112" width="52" height="30" rx="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="504.0" y="128.0">1·0</text>
+  <text class="code" x="550" y="132">pre 1</text>
+  <rect x="670" y="112" width="52" height="30" rx="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="696.0" y="128.0">1·1</text>
+  <rect x="730" y="112" width="52" height="30" rx="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="756.0" y="128.0">2·0</text>
+  <text class="dim" x="425" y="176">2</text>
+  <rect x="478" y="156" width="52" height="30" rx="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="504.0" y="172.0">2·0</text>
+  <text class="code" x="550" y="176">pre 2</text>
+  <rect x="670" y="156" width="52" height="30" rx="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="696.0" y="172.0">1·1</text>
+  <rect x="730" y="156" width="52" height="30" rx="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="756.0" y="172.0">2·1</text>
+  <text class="dim" x="425" y="220">3</text>
+  <rect x="478" y="200" width="52" height="30" rx="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="504.0" y="216.0">2·1</text>
+  <text class="code" x="550" y="220">in 2</text>
+  <rect x="670" y="200" width="52" height="30" rx="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="696.0" y="216.0">1·1</text>
+  <rect x="730" y="200" width="52" height="30" rx="8" fill="#e7e5e4" stroke="#a8a29e" stroke-width="2"/>
+  <text class="md" x="756.0" y="216.0">2·2</text>
+  <text class="dim" x="425" y="264">4</text>
+  <rect x="478" y="244" width="52" height="30" rx="8" fill="#e7e5e4" stroke="#a8a29e" stroke-width="2"/>
+  <text class="md" x="504.0" y="260.0">2·2</text>
+  <text class="code" x="550" y="264">post 2, pop</text>
+  <rect x="670" y="244" width="52" height="30" rx="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="696.0" y="260.0">1·1</text>
+  <text class="dim" x="425" y="308">5</text>
+  <rect x="478" y="288" width="52" height="30" rx="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="504.0" y="304.0">1·1</text>
+  <text class="code" x="550" y="308">in 1</text>
+  <rect x="670" y="288" width="52" height="30" rx="8" fill="#e7e5e4" stroke="#a8a29e" stroke-width="2"/>
+  <text class="md" x="696.0" y="304.0">1·2</text>
+  <rect x="730" y="288" width="52" height="30" rx="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="756.0" y="304.0">3·0</text>
+  <text class="dim" x="425" y="352">6</text>
+  <rect x="478" y="332" width="52" height="30" rx="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="504.0" y="348.0">3·0</text>
+  <text class="code" x="550" y="352">pre 3</text>
+  <rect x="670" y="332" width="52" height="30" rx="8" fill="#e7e5e4" stroke="#a8a29e" stroke-width="2"/>
+  <text class="md" x="696.0" y="348.0">1·2</text>
+  <rect x="730" y="332" width="52" height="30" rx="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="756.0" y="348.0">3·1</text>
+  <text class="dim" x="425" y="396">7</text>
+  <rect x="478" y="376" width="52" height="30" rx="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="504.0" y="392.0">3·1</text>
+  <text class="code" x="550" y="396">in 3</text>
+  <rect x="670" y="376" width="52" height="30" rx="8" fill="#e7e5e4" stroke="#a8a29e" stroke-width="2"/>
+  <text class="md" x="696.0" y="392.0">1·2</text>
+  <rect x="730" y="376" width="52" height="30" rx="8" fill="#e7e5e4" stroke="#a8a29e" stroke-width="2"/>
+  <text class="md" x="756.0" y="392.0">3·2</text>
+  <text class="dim" x="425" y="440">8</text>
+  <rect x="478" y="420" width="52" height="30" rx="8" fill="#e7e5e4" stroke="#a8a29e" stroke-width="2"/>
+  <text class="md" x="504.0" y="436.0">3·2</text>
+  <text class="code" x="550" y="440">post 3, pop</text>
+  <rect x="670" y="420" width="52" height="30" rx="8" fill="#e7e5e4" stroke="#a8a29e" stroke-width="2"/>
+  <text class="md" x="696.0" y="436.0">1·2</text>
+  <text class="dim" x="425" y="484">9</text>
+  <rect x="478" y="464" width="52" height="30" rx="8" fill="#e7e5e4" stroke="#a8a29e" stroke-width="2"/>
+  <text class="md" x="504.0" y="480.0">1·2</text>
+  <text class="code" x="550" y="484">post 1, pop</text>
+  <text class="dim" x="670" y="484">(empty)</text>
+  <path class="separator" d="M930 20 V620"/>
+  <text class="heading" x="955" y="36">3. Phase decides the move</text>
+  <rect x="955" y="100" width="72" height="32" rx="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="991.0" y="117.0">p = 0</text>
+  <text class="code" x="955" y="158">emit preorder, push left</text>
+  <rect x="955" y="180" width="72" height="32" rx="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="991.0" y="197.0">p = 1</text>
+  <text class="code" x="955" y="238">emit inorder, push right</text>
+  <rect x="955" y="260" width="72" height="32" rx="8" fill="#e7e5e4" stroke="#a8a29e" stroke-width="2"/>
+  <text class="md" x="991.0" y="277.0">p = 2</text>
+  <text class="code" x="955" y="318">emit postorder, pop</text>
+  <text class="mid" x="955" y="360">A bare stack of nodes cannot say</text>
+  <text class="mid" x="955" y="380">which phase a node is in.</text>
+</svg>

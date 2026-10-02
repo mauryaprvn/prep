@@ -1,71 +1,127 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="940" height="330" viewBox="0 0 940 330" role="img" aria-labelledby="title desc">
-  <title id="title">Permutation by in-place swap zones</title>
-  <desc id="desc">The in-place swap method stores the current permutation in the prefix of nums. The suffix remains the pool of unused candidates for the next slot.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">In-place swap: the prefix of nums is cur and the suffix is the pool</title>
+  <desc id="desc">With nums equal to [2, 1, 3] and slot 1, the prefix [2] is locked and [1, 3] is open. Trying j equal to 1 swaps nums[1] with itself, recurses, and swaps back. Trying j equal to 2 swaps 3 into slot 1 giving [2, 3, 1], recurses, and swaps back to [2, 1, 3].</desc>
   <defs>
     <style>
-      .bg{fill:#fbfaf7}
-      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4}
-      .locked{fill:#fff3d6;stroke:#c47b24;stroke-width:1.7}
-      .open{fill:#e8f4ff;stroke:#3b7dbd;stroke-width:1.7}
-      .try{fill:#e8faef;stroke:#2f9d58;stroke-width:1.7}
-      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
-      .title{font-size:18px;font-weight:720}
-      .label{font-size:14px;font-weight:650}
-      .small{font-size:12px;fill:#66717d}
-      .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;fill:#27313b}
-      .num{font-size:19px;font-weight:760;text-anchor:middle}
-      .idx{font-size:11px;fill:#66717d;text-anchor:middle}
-      .cut{stroke:#c47b24;stroke-width:2;stroke-dasharray:6 5}
-      .arrow{stroke:#66717d;stroke-width:1.8;fill:none;marker-end:url(#arrow)}
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
+      .mw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .mk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .md { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .wcode { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .wsmall { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .sagec { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .sages { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .terras { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .mid { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+
     </style>
-    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#66717d"/>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrT" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrS" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#6f8c75" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrM" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#78716c" stroke-width="1.5"/>
     </marker>
   </defs>
-
-  <rect class="bg" width="940" height="330"/>
-  <rect class="panel" x="30" y="28" width="880" height="274" rx="16"/>
-  <text class="txt title" x="58" y="62">Second approach: store the same state inside nums by swapping</text>
-  <text class="txt small" x="58" y="84">Example state after slot 0 is locked as 2. The next frame is filling slot = 1.</text>
-
-  <text class="txt label" x="76" y="138">current nums</text>
-  <g transform="translate(210,108)">
-    <rect class="locked" x="0" y="0" width="66" height="50" rx="8"/>
-    <text class="txt num" x="33" y="32">2</text>
-    <rect class="open" x="88" y="0" width="66" height="50" rx="8"/>
-    <text class="txt num" x="121" y="32">1</text>
-    <rect class="open" x="176" y="0" width="66" height="50" rx="8"/>
-    <text class="txt num" x="209" y="32">3</text>
-    <line class="cut" x1="77" y1="-14" x2="77" y2="66"/>
-    <text class="idx" x="33" y="70">locked prefix</text>
-    <text class="idx" x="165" y="70">open suffix</text>
-  </g>
-  <text class="mono" x="525" y="133">slot = 1</text>
-  <text class="mono" x="525" y="158">prefix nums[0..slot-1] is already used</text>
-
-  <path class="arrow" d="M331 170 C300 202 300 232 250 250"/>
-  <path class="arrow" d="M419 170 C470 202 470 232 535 250"/>
-
-  <g transform="translate(145,230)">
-    <rect class="locked" x="0" y="0" width="54" height="42" rx="7"/>
-    <text class="txt num" x="27" y="28">2</text>
-    <rect class="try" x="62" y="0" width="54" height="42" rx="7"/>
-    <text class="txt num" x="89" y="28">1</text>
-    <rect class="open" x="124" y="0" width="54" height="42" rx="7"/>
-    <text class="txt num" x="151" y="28">3</text>
-    <text class="idx" x="88" y="62">j=1: seat 1 in slot 1</text>
-  </g>
-
-  <g transform="translate(450,230)">
-    <rect class="locked" x="0" y="0" width="54" height="42" rx="7"/>
-    <text class="txt num" x="27" y="28">2</text>
-    <rect class="try" x="62" y="0" width="54" height="42" rx="7"/>
-    <text class="txt num" x="89" y="28">3</text>
-    <rect class="open" x="124" y="0" width="54" height="42" rx="7"/>
-    <text class="txt num" x="151" y="28">1</text>
-    <text class="idx" x="92" y="62">j=2: swap 3 into slot 1</text>
-  </g>
-
-  <text class="txt small" x="640" y="250">After each recursive call, swap back.</text>
-  <text class="txt small" x="640" y="270">The next sibling sees the same suffix.</text>
+    <text class="heading" x="40" y="36">1. nums holds the seats and the pool</text>
+  <text class="small" x="40" y="58">nums = [2, 1, 3] while filling slot 1.</text>
+  <rect x="70" y="170" width="60" height="46" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="100.0" y="194.0">2</text>
+  <text class="idx" x="100.0" y="234" text-anchor="middle">0</text>
+  <rect x="136" y="170" width="60" height="46" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="166.0" y="194.0">1</text>
+  <text class="idx" x="166.0" y="234" text-anchor="middle">1</text>
+  <rect x="202" y="170" width="60" height="46" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="232.0" y="194.0">3</text>
+  <text class="idx" x="232.0" y="234" text-anchor="middle">2</text>
+  <text class="ptr" x="166.0" y="134" text-anchor="middle">slot</text>
+  <path d="M166.0 140 L166.0 164" fill="none" stroke="#c96f4a" stroke-width="2" stroke-linecap="round" marker-end="url(#arrT)"/>
+  <path d="M70 250 H130" stroke="#6f8c75" stroke-width="3" stroke-linecap="round"/>
+  <path d="M136 250 H262" stroke="#a8a29e" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 4"/>
+  <text class="sages" x="70" y="272">locked: nums[0..slot-1]</text>
+  <text class="small" x="70" y="292">seats already filled = cur</text>
+  <text class="label" x="136" y="316">open: nums[slot..n-1]</text>
+  <text class="small" x="136" y="336">cards not used yet</text>
+  <path class="separator" d="M420 18 V450"/>
+  <text class="heading" x="450" y="36">2. slot = 1 tries every j in the open suffix</text>
+  <text class="small" x="450" y="58">swap nums[j] into nums[slot], recurse, swap back.</text>
+  <text class="small" x="470" y="106">start of the iteration</text>
+  <text class="small" x="710" y="106">after swap(slot, j)</text>
+  <text class="small" x="950" y="106">after dfs(2) and swap back</text>
+  <text class="label" x="450" y="136">j = 1</text>
+  <rect x="470" y="150" width="42" height="40" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="491.0" y="171.0">2</text>
+  <rect x="516" y="150" width="42" height="40" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="537.0" y="171.0">1</text>
+  <rect x="562" y="150" width="42" height="40" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="583.0" y="171.0">3</text>
+  <rect x="710" y="150" width="42" height="40" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="731.0" y="171.0">2</text>
+  <rect x="756" y="150" width="42" height="40" rx="6" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="777.0" y="171.0">1</text>
+  <rect x="802" y="150" width="42" height="40" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="823.0" y="171.0">3</text>
+  <rect x="950" y="150" width="42" height="40" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="971.0" y="171.0">2</text>
+  <rect x="996" y="150" width="42" height="40" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="1017.0" y="171.0">1</text>
+  <rect x="1042" y="150" width="42" height="40" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="1063.0" y="171.0">3</text>
+  <path d="M616 170 L704 170" fill="none" stroke="#c96f4a" stroke-width="2" stroke-linecap="round" marker-end="url(#arrT)"/>
+  <path d="M856 170 L944 170" fill="none" stroke="#6f8c75" stroke-width="2" stroke-linecap="round" marker-end="url(#arrS)"/>
+  <text class="small" x="664.0" y="158" text-anchor="middle">swap</text>
+  <text class="small" x="904.0" y="158" text-anchor="middle">swap back</text>
+  <path d="M531 202 L537 195 L543 202 Z" fill="#c96f4a"/>
+  <text class="ptr" x="537" y="217" text-anchor="middle">slot = j</text>
+  <text class="small" x="710" y="210">dfs(2) emits [2,1,3]</text>
+  <text class="label" x="450" y="276">j = 2</text>
+  <rect x="470" y="290" width="42" height="40" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="491.0" y="311.0">2</text>
+  <rect x="516" y="290" width="42" height="40" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="537.0" y="311.0">1</text>
+  <rect x="562" y="290" width="42" height="40" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="583.0" y="311.0">3</text>
+  <rect x="710" y="290" width="42" height="40" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="731.0" y="311.0">2</text>
+  <rect x="756" y="290" width="42" height="40" rx="6" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="777.0" y="311.0">3</text>
+  <rect x="802" y="290" width="42" height="40" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="823.0" y="311.0">1</text>
+  <rect x="950" y="290" width="42" height="40" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="971.0" y="311.0">2</text>
+  <rect x="996" y="290" width="42" height="40" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="1017.0" y="311.0">1</text>
+  <rect x="1042" y="290" width="42" height="40" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="1063.0" y="311.0">3</text>
+  <path d="M616 310 L704 310" fill="none" stroke="#c96f4a" stroke-width="2" stroke-linecap="round" marker-end="url(#arrT)"/>
+  <path d="M856 310 L944 310" fill="none" stroke="#6f8c75" stroke-width="2" stroke-linecap="round" marker-end="url(#arrS)"/>
+  <text class="small" x="664.0" y="298" text-anchor="middle">swap</text>
+  <text class="small" x="904.0" y="298" text-anchor="middle">swap back</text>
+  <path d="M531 342 L537 335 L543 342 Z" fill="#c96f4a"/>
+  <text class="ptr" x="537" y="357" text-anchor="middle">slot</text>
+  <path d="M577 342 L583 335 L589 342 Z" fill="#6f8c75"/>
+  <text class="ptrs" x="583" y="357" text-anchor="middle">j</text>
+  <text class="small" x="710" y="350">dfs(2) emits [2,3,1]</text>
+  <path class="separator" d="M450 240 H1160"/>
+  <text class="strong" x="450" y="420">After the swap back the suffix is [1, 3] again, so j = 2 starts from the same array j = 1 did.</text>
 </svg>

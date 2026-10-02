@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 230" role="img" aria-labelledby="title desc">
+  <title id="title">Change planning and approval lifecycle</title>
+  <desc id="desc">A model proposes a bounded change. Go builds a versioned plan, checks it with Kubernetes dry-run, waits for human approval, then executes and verifies the exact plan.</desc>
+  <rect width="880" height="230" rx="18" fill="#fbf8f2"/>
+  <g font-family="Inter, ui-sans-serif, system-ui, sans-serif" fill="#322f2a">
+    <rect x="22" y="64" width="128" height="82" rx="13" fill="#f1e6d8" stroke="#cbb79f"/>
+    <text x="86" y="98" text-anchor="middle" font-size="16" font-weight="600">Proposal</text>
+    <text x="86" y="122" text-anchor="middle" font-size="12" fill="#665e54">model output</text>
+    <rect x="196" y="64" width="128" height="82" rx="13" fill="#e4ede7" stroke="#a8beb0"/>
+    <text x="260" y="98" text-anchor="middle" font-size="16" font-weight="600">Plan</text>
+    <text x="260" y="122" text-anchor="middle" font-size="12" fill="#59685e">exact version</text>
+    <rect x="370" y="64" width="128" height="82" rx="13" fill="#f1e6d8" stroke="#cbb79f"/>
+    <text x="434" y="98" text-anchor="middle" font-size="16" font-weight="600">Dry-run</text>
+    <text x="434" y="122" text-anchor="middle" font-size="12" fill="#665e54">API validation</text>
+    <rect x="544" y="64" width="128" height="82" rx="13" fill="#e4ede7" stroke="#a8beb0"/>
+    <text x="608" y="98" text-anchor="middle" font-size="16" font-weight="600">Approval</text>
+    <text x="608" y="122" text-anchor="middle" font-size="12" fill="#59685e">same digest</text>
+    <rect x="718" y="64" width="140" height="82" rx="13" fill="#f1e6d8" stroke="#cbb79f"/>
+    <text x="788" y="98" text-anchor="middle" font-size="16" font-weight="600">Execute</text>
+    <text x="788" y="122" text-anchor="middle" font-size="12" fill="#665e54">check + verify</text>
+    <path d="M150 105h38m136 0h38m136 0h38m136 0h38" fill="none" stroke="#927d68" stroke-width="2"/>
+    <path d="m188 105-7-5v10zm174 0-7-5v10zm174 0-7-5v10zm174 0-7-5v10z" fill="#927d68"/>
+    <text x="440" y="190" text-anchor="middle" font-size="12" fill="#76695b">only the approved plan reaches the write boundary</text>
+  </g>
+</svg>

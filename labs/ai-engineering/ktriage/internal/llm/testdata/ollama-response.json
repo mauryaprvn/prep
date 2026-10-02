@@ -1,0 +1,21 @@
+{
+  "id": "chatcmpl-411",
+  "object": "chat.completion",
+  "created": 1790154000,
+  "model": "qwen3:8b",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"summary\":\"checkout keeps crashing after it starts, and cart cannot pull registry.local/cart:2.0.0-rc1 because that tag does not exist.\",\"suspects\":[{\"object\":\"pod/checkout-6d8f9c7b5d-x2x9k\",\"reason\":\"The checkout container exits repeatedly. The events do not say why; the previous container logs will.\",\"evidence\":\"Back-off restarting failed container checkout in pod checkout-6d8f9c7b5d-x2x9k_shop(9b1e4c2a-5d7f-4e8b-a0c3-2f6d8e1b7a94)\"},{\"object\":\"pod/cart-7b9c5f6d4-mq8zt\",\"reason\":\"Image tag 2.0.0-rc1 is not in registry.local.\",\"evidence\":\"Error: ErrImagePull\"},{\"object\":\"pod/payments-5f4d8b9c6-7kq2w\",\"reason\":\"Readiness probe returns 503, possibly because it depends on checkout.\",\"evidence\":\"Readiness probe failed: HTTP probe failed with statuscode: 503\"}],\"next_commands\":[\"kubectl logs checkout-6d8f9c7b5d-x2x9k -n shop --previous\",\"kubectl describe pod cart-7b9c5f6d4-mq8zt -n shop\",\"kubectl describe pod payments-5f4d8b9c6-7kq2w -n shop\"]}"
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 611,
+    "completion_tokens": 305,
+    "total_tokens": 916
+  }
+}

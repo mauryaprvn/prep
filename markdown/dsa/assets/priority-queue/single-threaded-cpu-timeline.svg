@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480" xml:space="preserve" role="img" aria-labelledby="title desc">
+  <title id="title">Single-Threaded CPU: pick the shortest arrived task</title>
+  <desc id="desc">Tasks are enqueue time and duration: t0 (1, 2), t1 (2, 4), t2 (3, 2), t3 (4, 1). The CPU runs t0, then t2, then t3, then t1, so the order is 0, 2, 3, 1.</desc>
+  <defs>
+    <style>
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .b { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .bt { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .bg { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .c { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .ct { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .cg { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .d { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .x { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .bw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      text { white-space: pre; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; fill: none; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .e { fill: none; stroke: #a8a29e; stroke-width: 2.5; stroke-linecap: round; }
+      .eT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .eG { fill: none; stroke: #73907a; stroke-width: 3; stroke-linecap: round; }
+      .eD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 5 7; }
+      .eTd { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 9 8; }
+      .aG { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#tipG); }
+      .aT { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#tipT); }
+      .aS { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#tipS); }
+      .kT { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2.5; }
+      .kG { fill: #6f8c75; stroke: #506b56; stroke-width: 2.5; }
+      .kK { fill: #78716c; stroke: #57534e; stroke-width: 2.5; }
+      .kW { fill: #ffffff; stroke: #78716c; stroke-width: 2.5; }
+      .kTo { fill: #ffffff; stroke: #c96f4a; stroke-width: 2.5; }
+      .kGo { fill: #ffffff; stroke: #6f8c75; stroke-width: 2.5; }
+      .kD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 5 5; }
+      .kBg { fill: #f5f2ee; stroke: none; }
+      .tW { fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+      .tD { fill: #57534e; text-anchor: middle; dominant-baseline: central; }
+      .tO { fill: #9a4d30; text-anchor: middle; dominant-baseline: central; }
+      .tX { fill: #a8a29e; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#73907a" stroke-width="2"/>
+    </marker>
+  </defs>
+
+  <text class="h" x="30" y="36">1. Timeline</text>
+  <text class="s" x="30" y="58">tasks = [[1,2], [2,4], [3,2], [4,1]]</text>
+  <rect class="kW" x="130" y="84" width="60" height="26" rx="8"/>
+  <text class="tD" x="160.0" y="97.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">t0</text>
+  <path class="eD" d="M160 112 V150"/>
+  <circle class="kTo" cx="160" cy="150" r="5"/>
+  <rect class="kW" x="230" y="84" width="60" height="26" rx="8"/>
+  <text class="tD" x="260.0" y="97.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">t1</text>
+  <path class="eD" d="M260 112 V150"/>
+  <circle class="kTo" cx="260" cy="150" r="5"/>
+  <rect class="kW" x="330" y="84" width="60" height="26" rx="8"/>
+  <text class="tD" x="360.0" y="97.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">t2</text>
+  <path class="eD" d="M360 112 V150"/>
+  <circle class="kTo" cx="360" cy="150" r="5"/>
+  <rect class="kW" x="430" y="84" width="60" height="26" rx="8"/>
+  <text class="tD" x="460.0" y="97.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px;font-weight:500">t3</text>
+  <path class="eD" d="M460 112 V150"/>
+  <circle class="kTo" cx="460" cy="150" r="5"/>
+  <text class="s" x="130" y="78">arrives</text>
+  <rect class="kG" x="160" y="160" width="200" height="34" rx="6"/>
+  <text class="tW" x="260.0" y="178" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px">t0 (2)</text>
+  <rect class="kT" x="360" y="160" width="200" height="34" rx="6"/>
+  <text class="tW" x="460.0" y="178" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px">t2 (2)</text>
+  <rect class="kT" x="560" y="160" width="100" height="34" rx="6"/>
+  <text class="tW" x="610.0" y="178" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px">t3 (1)</text>
+  <rect class="kG" x="660" y="160" width="400" height="34" rx="6"/>
+  <text class="tW" x="860.0" y="178" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px">t1 (4)</text>
+  <text class="x" x="60" y="216" text-anchor="middle">0</text>
+  <text class="x" x="160" y="216" text-anchor="middle">1</text>
+  <text class="x" x="260" y="216" text-anchor="middle">2</text>
+  <text class="x" x="360" y="216" text-anchor="middle">3</text>
+  <text class="x" x="460" y="216" text-anchor="middle">4</text>
+  <text class="x" x="560" y="216" text-anchor="middle">5</text>
+  <text class="x" x="660" y="216" text-anchor="middle">6</text>
+  <text class="x" x="760" y="216" text-anchor="middle">7</text>
+  <text class="x" x="860" y="216" text-anchor="middle">8</text>
+  <text class="x" x="960" y="216" text-anchor="middle">9</text>
+  <text class="x" x="1060" y="216" text-anchor="middle">10</text>
+  <text class="x" x="1090" y="216">time</text>
+  <text class="s" x="60" y="240">terracotta: shorter than t1, so it ran before t1 although t1 arrived earlier</text>
+  <path class="sep" d="M30 258 H1170"/>
+  <text class="h" x="30" y="292">time 1</text>
+  <text class="s" x="30" y="314">The CPU was idle until t0 arrived.</text>
+  <text class="d" x="30" y="356">heap, ordered by (duration, index)</text>
+  <rect class="kT" x="30" y="368" width="90" height="34" rx="8"/>
+  <text class="tW" x="75.0" y="385.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">t0 (2)</text>
+  <text class="ct" x="30" y="448">pick t0</text>
+  <text class="h" x="320" y="292">time 3</text>
+  <text class="s" x="320" y="314">t1 (4) arrived at 2, t2 (2) arrives at 3.</text>
+  <text class="d" x="320" y="356">heap, ordered by (duration, index)</text>
+  <rect class="kT" x="320" y="368" width="90" height="34" rx="8"/>
+  <text class="tW" x="365.0" y="385.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">t2 (2)</text>
+  <rect class="kW" x="418" y="368" width="90" height="34" rx="8"/>
+  <text class="tD" x="463.0" y="385.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">t1 (4)</text>
+  <text class="ct" x="320" y="448">pick t2: 2 &lt; 4</text>
+  <text class="h" x="610" y="292">time 5</text>
+  <text class="s" x="610" y="314">t3 arrived at 4, after t1, but is shorter.</text>
+  <text class="d" x="610" y="356">heap, ordered by (duration, index)</text>
+  <rect class="kT" x="610" y="368" width="90" height="34" rx="8"/>
+  <text class="tW" x="655.0" y="385.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">t3 (1)</text>
+  <rect class="kW" x="708" y="368" width="90" height="34" rx="8"/>
+  <text class="tD" x="753.0" y="385.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">t1 (4)</text>
+  <text class="ct" x="610" y="448">pick t3: 1 &lt; 4</text>
+  <text class="h" x="900" y="292">time 6</text>
+  <text class="s" x="900" y="314">Only t1 is left.</text>
+  <text class="d" x="900" y="356">heap, ordered by (duration, index)</text>
+  <rect class="kT" x="900" y="368" width="90" height="34" rx="8"/>
+  <text class="tW" x="945.0" y="385.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">t1 (4)</text>
+  <text class="ct" x="900" y="448">pick t1</text>
+  <path class="sep" d="M300 270 V460"/>
+  <path class="sep" d="M590 270 V460"/>
+  <path class="sep" d="M880 270 V460"/>
+</svg>

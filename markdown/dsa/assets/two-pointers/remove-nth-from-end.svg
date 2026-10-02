@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">Remove Nth Node From End, a fixed gap of n + 1 leaves trail on the predecessor</title>
+  <desc id="desc">List 1 2 3 4 5 with n equal to 2. A dummy node precedes the head. Lead moves n plus 1 nodes ahead of trail, then both move together until lead is nil. Trail then sits on node 3, the predecessor of node 4, and unlinking node 4 gives 1 2 3 5.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
+    </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+  </defs>
+    <text class="heading" x="40" y="36">1. Open a gap of n + 1, then slide both pointers</text>
+  <text class="small" x="40" y="58">head = [1,2,3,4,5], n = 2   (LeetCode example 1, answer [1,2,3,5])</text>
+  <rect x="60" y="116" width="56" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="88.0" y="137.0">dummy</text>
+  <rect x="128" y="116" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="156.0" y="137.0">1</text>
+  <rect x="196" y="116" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="224.0" y="137.0">2</text>
+  <rect x="264" y="116" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="292.0" y="137.0">3</text>
+  <rect x="332" y="116" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="360.0" y="137.0">4</text>
+  <rect x="400" y="116" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="428.0" y="137.0">5</text>
+  <rect x="468" y="116" width="56" height="40" rx="7" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="cellk" x="496.0" y="137.0">nil</text>
+  <path d="M117.0 136 L127.0 136" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M185.0 136 L195.0 136" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M253.0 136 L263.0 136" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M321.0 136 L331.0 136" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M389.0 136 L399.0 136" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M457.0 136 L467.0 136" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M82.0 168 L88.0 161 L94.0 168 Z" fill="#c96f4a"/>
+  <text class="ptr" x="88.0" y="183" text-anchor="middle">trail = lead</text>
+  <text class="label" x="560" y="140">start: lead and trail both on dummy</text>
+  <rect x="60" y="200" width="56" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="88.0" y="221.0">dummy</text>
+  <rect x="128" y="200" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="156.0" y="221.0">1</text>
+  <rect x="196" y="200" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="224.0" y="221.0">2</text>
+  <rect x="264" y="200" width="56" height="40" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="292.0" y="221.0">3</text>
+  <rect x="332" y="200" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="360.0" y="221.0">4</text>
+  <rect x="400" y="200" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="428.0" y="221.0">5</text>
+  <rect x="468" y="200" width="56" height="40" rx="7" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="cellk" x="496.0" y="221.0">nil</text>
+  <path d="M117.0 220 L127.0 220" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M185.0 220 L195.0 220" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M253.0 220 L263.0 220" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M321.0 220 L331.0 220" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M389.0 220 L399.0 220" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M457.0 220 L467.0 220" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M82.0 252 L88.0 245 L94.0 252 Z" fill="#6f8c75"/>
+  <text class="ptrs" x="88.0" y="267" text-anchor="middle">trail</text>
+  <path d="M286.0 252 L292.0 245 L298.0 252 Z" fill="#c96f4a"/>
+  <text class="ptr" x="292.0" y="267" text-anchor="middle">lead</text>
+  <text class="label" x="560" y="224">lead moves n + 1 = 3 nodes ahead. Gap between lead and trail: 3 links</text>
+  <rect x="60" y="284" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="88.0" y="305.0">dummy</text>
+  <rect x="128" y="284" width="56" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="156.0" y="305.0">1</text>
+  <rect x="196" y="284" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="224.0" y="305.0">2</text>
+  <rect x="264" y="284" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="292.0" y="305.0">3</text>
+  <rect x="332" y="284" width="56" height="40" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="360.0" y="305.0">4</text>
+  <rect x="400" y="284" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="428.0" y="305.0">5</text>
+  <rect x="468" y="284" width="56" height="40" rx="7" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="cellk" x="496.0" y="305.0">nil</text>
+  <path d="M117.0 304 L127.0 304" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M185.0 304 L195.0 304" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M253.0 304 L263.0 304" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M321.0 304 L331.0 304" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M389.0 304 L399.0 304" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M457.0 304 L467.0 304" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M150.0 336 L156.0 329 L162.0 336 Z" fill="#6f8c75"/>
+  <text class="ptrs" x="156.0" y="351" text-anchor="middle">trail</text>
+  <path d="M354.0 336 L360.0 329 L366.0 336 Z" fill="#c96f4a"/>
+  <text class="ptr" x="360.0" y="351" text-anchor="middle">lead</text>
+  <text class="label" x="560" y="308">both move one node: gap stays 3</text>
+  <rect x="60" y="368" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="88.0" y="389.0">dummy</text>
+  <rect x="128" y="368" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="156.0" y="389.0">1</text>
+  <rect x="196" y="368" width="56" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="224.0" y="389.0">2</text>
+  <rect x="264" y="368" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="292.0" y="389.0">3</text>
+  <rect x="332" y="368" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="360.0" y="389.0">4</text>
+  <rect x="400" y="368" width="56" height="40" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="428.0" y="389.0">5</text>
+  <rect x="468" y="368" width="56" height="40" rx="7" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="cellk" x="496.0" y="389.0">nil</text>
+  <path d="M117.0 388 L127.0 388" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M185.0 388 L195.0 388" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M253.0 388 L263.0 388" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M321.0 388 L331.0 388" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M389.0 388 L399.0 388" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M457.0 388 L467.0 388" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M218.0 420 L224.0 413 L230.0 420 Z" fill="#6f8c75"/>
+  <text class="ptrs" x="224.0" y="435" text-anchor="middle">trail</text>
+  <path d="M422.0 420 L428.0 413 L434.0 420 Z" fill="#c96f4a"/>
+  <text class="ptr" x="428.0" y="435" text-anchor="middle">lead</text>
+  <text class="label" x="560" y="392">both move one node: gap stays 3</text>
+  <rect x="60" y="452" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="88.0" y="473.0">dummy</text>
+  <rect x="128" y="452" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="156.0" y="473.0">1</text>
+  <rect x="196" y="452" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="224.0" y="473.0">2</text>
+  <rect x="264" y="452" width="56" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="292.0" y="473.0">3</text>
+  <rect x="332" y="452" width="56" height="40" rx="7" fill="#f5f5f4" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <text class="celld" x="360.0" y="473.0">4</text>
+  <rect x="400" y="452" width="56" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="428.0" y="473.0">5</text>
+  <rect x="468" y="452" width="56" height="40" rx="7" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="cellk" x="496.0" y="473.0">nil</text>
+  <path d="M117.0 472 L127.0 472" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M185.0 472 L195.0 472" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M253.0 472 L263.0 472" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M457.0 472 L467.0 472" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M306.0 452 C 306.0 428, 414.0 428, 414.0 452" fill="none" stroke="#c96f4a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M286.0 504 L292.0 497 L298.0 504 Z" fill="#6f8c75"/>
+  <text class="ptrs" x="292.0" y="519" text-anchor="middle">trail</text>
+  <path d="M490.0 504 L496.0 497 L502.0 504 Z" fill="#c96f4a"/>
+  <text class="ptr" x="496.0" y="519" text-anchor="middle">lead</text>
+  <text class="strong" x="560" y="476">lead is nil. trail is on the predecessor of the target: trail.next = trail.next.next</text>
+  <path class="separator" d="M40 526 H1160"/>
+  <text class="small" x="40" y="556">Lead ends n + 1 nodes ahead of trail, so when lead falls off the end, trail sits one node before the one to delete.</text>
+  <text class="small" x="40" y="574">The dummy node makes this work when the head itself is removed: trail can stop on dummy.</text>
+</svg>

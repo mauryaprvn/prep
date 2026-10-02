@@ -1,111 +1,160 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="280" font-family="'Courier New', Courier, monospace">
-  <rect width="720" height="280" fill="#fafafa" rx="8"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500" xml:space="preserve" role="img" aria-labelledby="title desc">
+  <title id="title">Kth largest with a min-heap of size k</title>
+  <desc id="desc">Streaming 3, 2, 1, 5, 6, 4 through a min-heap capped at two elements leaves 5 and 6. The root, 5, is the second largest value.</desc>
+  <defs>
+    <style>
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .b { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .bt { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .bg { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .c { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .ct { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .cg { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .d { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .x { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .bw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      text { white-space: pre; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; fill: none; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .e { fill: none; stroke: #a8a29e; stroke-width: 2.5; stroke-linecap: round; }
+      .eT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .eG { fill: none; stroke: #73907a; stroke-width: 3; stroke-linecap: round; }
+      .eD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 5 7; }
+      .eTd { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 9 8; }
+      .aG { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#tipG); }
+      .aT { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#tipT); }
+      .aS { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#tipS); }
+      .kT { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2.5; }
+      .kG { fill: #6f8c75; stroke: #506b56; stroke-width: 2.5; }
+      .kK { fill: #78716c; stroke: #57534e; stroke-width: 2.5; }
+      .kW { fill: #ffffff; stroke: #78716c; stroke-width: 2.5; }
+      .kTo { fill: #ffffff; stroke: #c96f4a; stroke-width: 2.5; }
+      .kGo { fill: #ffffff; stroke: #6f8c75; stroke-width: 2.5; }
+      .kD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 5 5; }
+      .kBg { fill: #f5f2ee; stroke: none; }
+      .tW { fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+      .tD { fill: #57534e; text-anchor: middle; dominant-baseline: central; }
+      .tO { fill: #9a4d30; text-anchor: middle; dominant-baseline: central; }
+      .tX { fill: #a8a29e; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#73907a" stroke-width="2"/>
+    </marker>
+  </defs>
 
-  <text x="360" y="26" text-anchor="middle" font-size="13" font-weight="bold" fill="#1a202c">Top-K Pattern: Min-Heap of Size K Maintains K Largest</text>
-  <text x="360" y="42" text-anchor="middle" font-size="10" fill="#718096">Stream: [4, 1, 7, 3, 8, 2]   K=3   → find 3 largest</text>
-
-  <!-- Invariant box -->
-  <rect x="12" y="52" width="696" height="20" fill="#eff6ff" rx="3"/>
-  <text x="360" y="66" text-anchor="middle" font-size="10" fill="#1e40af">Invariant: heap holds exactly K elements; root is the Kth-largest seen so far. New element &gt; root → evict root, push new element.</text>
-
-  <!-- Columns: steps 1-6, each ~115px wide -->
-  <!-- Stream element labels at top -->
-  <text x="66"  y="94" text-anchor="middle" font-size="10" fill="#64748b">push 4</text>
-  <text x="181" y="94" text-anchor="middle" font-size="10" fill="#64748b">push 1</text>
-  <text x="296" y="94" text-anchor="middle" font-size="10" fill="#64748b">push 7 → full</text>
-  <text x="421" y="94" text-anchor="middle" font-size="10" fill="#64748b">3 &lt; root(1) → skip</text>
-  <text x="546" y="94" text-anchor="middle" font-size="10" fill="#64748b">8 &gt; root(1) → evict</text>
-  <text x="671" y="94" text-anchor="middle" font-size="10" fill="#64748b">2 &lt; root(3) → skip</text>
-
-  <!-- Column separators -->
-  <line x1="115" y1="82" x2="115" y2="270" stroke="#e2e8f0" stroke-width="1"/>
-  <line x1="230" y1="82" x2="230" y2="270" stroke="#e2e8f0" stroke-width="1"/>
-  <line x1="345" y1="82" x2="345" y2="270" stroke="#e2e8f0" stroke-width="1"/>
-  <line x1="460" y1="82" x2="460" y2="270" stroke="#e2e8f0" stroke-width="1"/>
-  <line x1="575" y1="82" x2="575" y2="270" stroke="#e2e8f0" stroke-width="1"/>
-
-  <!-- ── Step 1: push 4 ── -->
-  <!-- heap: [4] -->
-  <circle cx="66" cy="140" r="22" fill="#3b82f6" stroke="#1d4ed8" stroke-width="2"/>
-  <text x="66" y="145" text-anchor="middle" font-size="15" font-weight="bold" fill="white">4</text>
-  <text x="66" y="118" text-anchor="middle" font-size="9" fill="#94a3b8">root</text>
-  <text x="66" y="175" text-anchor="middle" font-size="9" fill="#64748b">size=1</text>
-
-  <!-- ── Step 2: push 1 ── -->
-  <!-- heap: [1, 4] — min is at root -->
-  <circle cx="169" cy="130" r="20" fill="#3b82f6" stroke="#1d4ed8" stroke-width="2"/>
-  <text x="169" y="135" text-anchor="middle" font-size="14" font-weight="bold" fill="white">1</text>
-  <text x="169" y="110" text-anchor="middle" font-size="9" fill="#94a3b8">root</text>
-  <line x1="169" y1="150" x2="193" y2="168" stroke="#94a3b8" stroke-width="1.5"/>
-  <circle cx="193" cy="178" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="193" y="183" text-anchor="middle" font-size="13" fill="#1a202c">4</text>
-  <text x="181" y="210" text-anchor="middle" font-size="9" fill="#64748b">size=2</text>
-
-  <!-- ── Step 3: push 7, full ── -->
-  <!-- heap: [1, 4, 7] -->
-  <circle cx="284" cy="120" r="20" fill="#3b82f6" stroke="#1d4ed8" stroke-width="2"/>
-  <text x="284" y="125" text-anchor="middle" font-size="14" font-weight="bold" fill="white">1</text>
-  <text x="284" y="100" text-anchor="middle" font-size="9" fill="#94a3b8">root=Kth</text>
-  <line x1="278" y1="139" x2="261" y2="162" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="290" y1="139" x2="307" y2="162" stroke="#94a3b8" stroke-width="1.5"/>
-  <circle cx="256" cy="172" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="256" y="177" text-anchor="middle" font-size="13" fill="#1a202c">4</text>
-  <circle cx="312" cy="172" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="312" y="177" text-anchor="middle" font-size="13" fill="#1a202c">7</text>
-  <text x="284" y="210" text-anchor="middle" font-size="9" fill="#059669" font-weight="bold">size=K=3 ✓</text>
-
-  <!-- ── Step 4: 3 arrives, 3 < root(1), skip ── -->
-  <!-- heap unchanged: [1, 4, 7] -->
-  <!-- show incoming element 3 with X -->
-  <text x="403" y="118" text-anchor="middle" font-size="11" fill="#6b7280">new: </text>
-  <circle cx="435" cy="112" r="16" fill="#fee2e2" stroke="#fca5a5" stroke-width="1.5"/>
-  <text x="435" y="117" text-anchor="middle" font-size="13" fill="#dc2626">3</text>
-  <text x="465" y="118" font-size="11" fill="#dc2626">✗</text>
-  <!-- heap unchanged -->
-  <circle cx="409" cy="150" r="20" fill="#3b82f6" stroke="#1d4ed8" stroke-width="2"/>
-  <text x="409" y="155" text-anchor="middle" font-size="14" font-weight="bold" fill="white">1</text>
-  <line x1="403" y1="168" x2="388" y2="188" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="415" y1="168" x2="430" y2="188" stroke="#94a3b8" stroke-width="1.5"/>
-  <circle cx="383" cy="198" r="17" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="383" y="203" text-anchor="middle" font-size="12" fill="#1a202c">4</text>
-  <circle cx="435" cy="198" r="17" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="435" y="203" text-anchor="middle" font-size="12" fill="#1a202c">7</text>
-  <text x="409" y="230" text-anchor="middle" font-size="9" fill="#64748b">no change</text>
-
-  <!-- ── Step 5: 8 arrives, 8 > root(1), evict 1, push 8 ── -->
-  <text x="528" y="118" text-anchor="middle" font-size="11" fill="#6b7280">new: </text>
-  <circle cx="560" cy="112" r="16" fill="#d1fae5" stroke="#6ee7b7" stroke-width="1.5"/>
-  <text x="560" y="117" text-anchor="middle" font-size="13" fill="#065f46">8</text>
-  <text x="510" y="132" text-anchor="middle" font-size="9" fill="#059669">evict root(1)</text>
-  <!-- updated heap: [3, 4, 7] wait, after evicting 1 and pushing 8 → [4, 8, 7] or [4, 7, 8] -->
-  <!-- min-heap after: [4, 7, 8] with 4 at root -->
-  <circle cx="534" cy="155" r="20" fill="#3b82f6" stroke="#1d4ed8" stroke-width="2"/>
-  <text x="534" y="160" text-anchor="middle" font-size="14" font-weight="bold" fill="white">4</text>
-  <text x="534" y="136" text-anchor="middle" font-size="9" fill="#94a3b8">new Kth</text>
-  <line x1="528" y1="173" x2="513" y2="193" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="540" y1="173" x2="557" y2="193" stroke="#94a3b8" stroke-width="1.5"/>
-  <circle cx="508" cy="203" r="17" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="508" y="208" text-anchor="middle" font-size="12" fill="#1a202c">7</text>
-  <circle cx="562" cy="203" r="17" fill="#d1fae5" stroke="#6ee7b7" stroke-width="1.5"/>
-  <text x="562" y="208" text-anchor="middle" font-size="12" fill="#065f46">8</text>
-  <text x="534" y="233" text-anchor="middle" font-size="9" fill="#64748b">heap: {4,7,8}</text>
-
-  <!-- ── Step 6: 2 arrives, 2 < root(4), skip ── -->
-  <text x="653" y="118" text-anchor="middle" font-size="11" fill="#6b7280">new: </text>
-  <circle cx="685" cy="112" r="16" fill="#fee2e2" stroke="#fca5a5" stroke-width="1.5"/>
-  <text x="685" y="117" text-anchor="middle" font-size="13" fill="#dc2626">2</text>
-  <text x="707" y="118" font-size="11" fill="#dc2626">✗</text>
-  <circle cx="659" cy="155" r="20" fill="#3b82f6" stroke="#1d4ed8" stroke-width="2"/>
-  <text x="659" y="160" text-anchor="middle" font-size="14" font-weight="bold" fill="white">4</text>
-  <line x1="653" y1="173" x2="638" y2="193" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="665" y1="173" x2="682" y2="193" stroke="#94a3b8" stroke-width="1.5"/>
-  <circle cx="633" cy="203" r="17" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="633" y="208" text-anchor="middle" font-size="12" fill="#1a202c">7</text>
-  <circle cx="687" cy="203" r="17" fill="#d1fae5" stroke="#6ee7b7" stroke-width="1.5"/>
-  <text x="687" y="208" text-anchor="middle" font-size="12" fill="#065f46">8</text>
-  <text x="659" y="233" text-anchor="middle" font-size="9" fill="#059669" font-weight="bold">final: root=4 is K-th</text>
-
-  <!-- Bottom summary -->
-  <rect x="12" y="252" width="696" height="20" fill="#f0fdf4" rx="3"/>
-  <text x="360" y="266" text-anchor="middle" font-size="10" fill="#166534">Answer: Kth largest = heap root = 4   ·   Time: O(n log k)   ·   Space: O(k)</text>
+  <text class="h" x="30" y="36">1. Keep only k = 2 values</text>
+  <text class="s" x="30" y="58">Push each number. If the heap grows past 2, pop the root.</text>
+  <text class="d" x="60" y="92" text-anchor="middle">next</text>
+  <text class="d" x="210" y="92" text-anchor="middle">heap after push</text>
+  <text class="d" x="400" y="92" text-anchor="middle">pop</text>
+  <text class="d" x="560" y="92" text-anchor="middle">heap kept</text>
+  <rect class="kW" x="38" y="108" width="44" height="38" rx="8"/>
+  <text class="tD" x="60.0" y="127.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">3</text>
+  <rect class="kT" x="130" y="108" width="44" height="38" rx="8"/>
+  <text class="tW" x="152.0" y="127.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">3</text>
+  <text class="d" x="400" y="132" text-anchor="middle">-</text>
+  <rect class="kT" x="500" y="108" width="44" height="38" rx="8"/>
+  <text class="tW" x="522.0" y="127.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">3</text>
+  <rect class="kW" x="38" y="164" width="44" height="38" rx="8"/>
+  <text class="tD" x="60.0" y="183.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">2</text>
+  <rect class="kT" x="130" y="164" width="44" height="38" rx="8"/>
+  <text class="tW" x="152.0" y="183.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">2</text>
+  <rect class="kW" x="180" y="164" width="44" height="38" rx="8"/>
+  <text class="tD" x="202.0" y="183.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">3</text>
+  <text class="d" x="400" y="188" text-anchor="middle">-</text>
+  <rect class="kT" x="500" y="164" width="44" height="38" rx="8"/>
+  <text class="tW" x="522.0" y="183.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">2</text>
+  <rect class="kG" x="550" y="164" width="44" height="38" rx="8"/>
+  <text class="tW" x="572.0" y="183.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">3</text>
+  <rect class="kW" x="38" y="220" width="44" height="38" rx="8"/>
+  <text class="tD" x="60.0" y="239.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">1</text>
+  <rect class="kT" x="130" y="220" width="44" height="38" rx="8"/>
+  <text class="tW" x="152.0" y="239.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">1</text>
+  <rect class="kW" x="180" y="220" width="44" height="38" rx="8"/>
+  <text class="tD" x="202.0" y="239.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">3</text>
+  <rect class="kW" x="230" y="220" width="44" height="38" rx="8"/>
+  <text class="tD" x="252.0" y="239.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">2</text>
+  <rect class="kK" x="378" y="220" width="44" height="38" rx="8"/>
+  <text class="tW" x="400.0" y="239.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">1</text>
+  <path class="aG" d="M278 239 H372"/>
+  <rect class="kT" x="500" y="220" width="44" height="38" rx="8"/>
+  <text class="tW" x="522.0" y="239.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">2</text>
+  <rect class="kG" x="550" y="220" width="44" height="38" rx="8"/>
+  <text class="tW" x="572.0" y="239.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">3</text>
+  <rect class="kW" x="38" y="276" width="44" height="38" rx="8"/>
+  <text class="tD" x="60.0" y="295.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">5</text>
+  <rect class="kT" x="130" y="276" width="44" height="38" rx="8"/>
+  <text class="tW" x="152.0" y="295.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">2</text>
+  <rect class="kW" x="180" y="276" width="44" height="38" rx="8"/>
+  <text class="tD" x="202.0" y="295.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">3</text>
+  <rect class="kW" x="230" y="276" width="44" height="38" rx="8"/>
+  <text class="tD" x="252.0" y="295.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">5</text>
+  <rect class="kK" x="378" y="276" width="44" height="38" rx="8"/>
+  <text class="tW" x="400.0" y="295.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">2</text>
+  <path class="aG" d="M278 295 H372"/>
+  <rect class="kT" x="500" y="276" width="44" height="38" rx="8"/>
+  <text class="tW" x="522.0" y="295.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">3</text>
+  <rect class="kG" x="550" y="276" width="44" height="38" rx="8"/>
+  <text class="tW" x="572.0" y="295.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">5</text>
+  <rect class="kW" x="38" y="332" width="44" height="38" rx="8"/>
+  <text class="tD" x="60.0" y="351.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">6</text>
+  <rect class="kT" x="130" y="332" width="44" height="38" rx="8"/>
+  <text class="tW" x="152.0" y="351.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">3</text>
+  <rect class="kW" x="180" y="332" width="44" height="38" rx="8"/>
+  <text class="tD" x="202.0" y="351.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">5</text>
+  <rect class="kW" x="230" y="332" width="44" height="38" rx="8"/>
+  <text class="tD" x="252.0" y="351.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">6</text>
+  <rect class="kK" x="378" y="332" width="44" height="38" rx="8"/>
+  <text class="tW" x="400.0" y="351.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">3</text>
+  <path class="aG" d="M278 351 H372"/>
+  <rect class="kT" x="500" y="332" width="44" height="38" rx="8"/>
+  <text class="tW" x="522.0" y="351.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">5</text>
+  <rect class="kG" x="550" y="332" width="44" height="38" rx="8"/>
+  <text class="tW" x="572.0" y="351.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">6</text>
+  <rect class="kW" x="38" y="388" width="44" height="38" rx="8"/>
+  <text class="tD" x="60.0" y="407.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">4</text>
+  <rect class="kT" x="130" y="388" width="44" height="38" rx="8"/>
+  <text class="tW" x="152.0" y="407.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">4</text>
+  <rect class="kW" x="180" y="388" width="44" height="38" rx="8"/>
+  <text class="tD" x="202.0" y="407.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">6</text>
+  <rect class="kW" x="230" y="388" width="44" height="38" rx="8"/>
+  <text class="tD" x="252.0" y="407.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">5</text>
+  <rect class="kK" x="378" y="388" width="44" height="38" rx="8"/>
+  <text class="tW" x="400.0" y="407.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">4</text>
+  <path class="aG" d="M278 407 H372"/>
+  <rect class="kT" x="500" y="388" width="44" height="38" rx="8"/>
+  <text class="tW" x="522.0" y="407.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">5</text>
+  <rect class="kG" x="550" y="388" width="44" height="38" rx="8"/>
+  <text class="tW" x="572.0" y="407.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:500">6</text>
+  <path class="sep" d="M660 18 V480"/>
+  <text class="h" x="690" y="36">2. Where the answer sits</text>
+  <text class="s" x="690" y="58">Sorted order of the input, with the two kept values marked.</text>
+  <rect class="kD" x="700" y="120" width="64" height="52" rx="8"/>
+  <text class="tX" x="732.0" y="146.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:16px;font-weight:500">1</text>
+  <rect class="kD" x="776" y="120" width="64" height="52" rx="8"/>
+  <text class="tX" x="808.0" y="146.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:16px;font-weight:500">2</text>
+  <rect class="kD" x="852" y="120" width="64" height="52" rx="8"/>
+  <text class="tX" x="884.0" y="146.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:16px;font-weight:500">3</text>
+  <rect class="kD" x="928" y="120" width="64" height="52" rx="8"/>
+  <text class="tX" x="960.0" y="146.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:16px;font-weight:500">4</text>
+  <rect class="kT" x="1004" y="120" width="64" height="52" rx="8"/>
+  <text class="tW" x="1036.0" y="146.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:16px;font-weight:500">5</text>
+  <rect class="kG" x="1080" y="120" width="64" height="52" rx="8"/>
+  <text class="tW" x="1112.0" y="146.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:16px;font-weight:500">6</text>
+  <path class="e" d="M844 190 V206 H1084 V190"/>
+  <text class="b" x="964" y="230" text-anchor="middle">the k = 2 largest are in the heap</text>
+  <text class="ct" x="700" y="292">root = 5</text>
+  <text class="b" x="700" y="316">the smallest value still kept, so it is the 2nd largest</text>
+  <text class="d" x="700" y="348">popped = 1, 2, 3, 4</text>
+  <text class="b" x="700" y="370">each was outranked by k larger values</text>
+  <path class="sep" d="M690 400 H1170"/>
+  <text class="ct" x="700" y="432">return h[0]  -&gt;  5</text>
+  <text class="d" x="700" y="456">n log k time, k space</text>
 </svg>

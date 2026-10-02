@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+  <title id="title">Rerooting: a postorder pass computes down, a preorder pass computes outside, the answer is the larger</title>
+  <desc id="desc">On [1,2,3,4,5] the first pass gives down values 2 for the root, 1 for node 2 and 0 for the leaves. The second pass hands each child an outside value made from the parent and the sibling subtree. Node 3 gets outside 3, and nodes 4 and 5 get outside 3, so their farthest distance is 3. The answers are 2, 2, 3, 3, 3.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+      .mw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .mk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .md { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .wcode { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .wsmall { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .sagec { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .sages { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .terras { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .mid { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .tcode { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .scode { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .gcode { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+    </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrT" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrS" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#6f8c75" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrM" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#78716c" stroke-width="1.5"/>
+    </marker>
+  </defs>
+  <path d="M362 160 L194 252" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M362 160 L446 252" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M194 252 L110 344" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M194 252 L278 344" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="362" cy="160" r="22" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="362" y="161">1</text>
+  <circle cx="194" cy="252" r="22" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="194" y="253">2</text>
+  <circle cx="446" cy="252" r="22" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="446" y="253">3</text>
+  <circle cx="110" cy="344" r="22" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="110" y="345">4</text>
+  <circle cx="278" cy="344" r="22" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="278" y="345">5</text>
+  <rect x="286" y="127" width="46" height="20" rx="10.0" fill="#6f8c75"/>
+  <text class="wcode" x="309.0" y="141.5" text-anchor="middle">d 2</text>
+  <rect x="286" y="151" width="46" height="20" rx="10.0" fill="#78716c"/>
+  <text class="wcode" x="309.0" y="165.5" text-anchor="middle">o −1</text>
+  <rect x="286" y="175" width="46" height="20" rx="10.0" fill="#c96f4a"/>
+  <text class="wcode" x="309.0" y="189.5" text-anchor="middle">ans 2</text>
+  <rect x="118" y="219" width="46" height="20" rx="10.0" fill="#6f8c75"/>
+  <text class="wcode" x="141.0" y="233.5" text-anchor="middle">d 1</text>
+  <rect x="118" y="243" width="46" height="20" rx="10.0" fill="#78716c"/>
+  <text class="wcode" x="141.0" y="257.5" text-anchor="middle">o 2</text>
+  <rect x="118" y="267" width="46" height="20" rx="10.0" fill="#c96f4a"/>
+  <text class="wcode" x="141.0" y="281.5" text-anchor="middle">ans 2</text>
+  <rect x="476" y="219" width="46" height="20" rx="10.0" fill="#6f8c75"/>
+  <text class="wcode" x="499.0" y="233.5" text-anchor="middle">d 0</text>
+  <rect x="476" y="243" width="46" height="20" rx="10.0" fill="#78716c"/>
+  <text class="wcode" x="499.0" y="257.5" text-anchor="middle">o 3</text>
+  <rect x="476" y="267" width="46" height="20" rx="10.0" fill="#c96f4a"/>
+  <text class="wcode" x="499.0" y="281.5" text-anchor="middle">ans 3</text>
+  <rect x="34" y="311" width="46" height="20" rx="10.0" fill="#6f8c75"/>
+  <text class="wcode" x="57.0" y="325.5" text-anchor="middle">d 0</text>
+  <rect x="34" y="335" width="46" height="20" rx="10.0" fill="#78716c"/>
+  <text class="wcode" x="57.0" y="349.5" text-anchor="middle">o 3</text>
+  <rect x="34" y="359" width="46" height="20" rx="10.0" fill="#c96f4a"/>
+  <text class="wcode" x="57.0" y="373.5" text-anchor="middle">ans 3</text>
+  <rect x="308" y="311" width="46" height="20" rx="10.0" fill="#6f8c75"/>
+  <text class="wcode" x="331.0" y="325.5" text-anchor="middle">d 0</text>
+  <rect x="308" y="335" width="46" height="20" rx="10.0" fill="#78716c"/>
+  <text class="wcode" x="331.0" y="349.5" text-anchor="middle">o 3</text>
+  <rect x="308" y="359" width="46" height="20" rx="10.0" fill="#c96f4a"/>
+  <text class="wcode" x="331.0" y="373.5" text-anchor="middle">ans 3</text>
+  <text class="heading" x="40" y="36">1. Farthest distance from every node in [1, 2, 3, 4, 5]</text>
+  <text class="small" x="40" y="58">d = down (inside), o = outside, ans = max(d, o). Distances count edges.</text>
+  <text class="mid" x="40" y="470">Node 3 is a leaf: down 0, but it reaches 4 and 5 through</text>
+  <text class="mid" x="40" y="490">the root, 3 edges away. The outside pass finds that.</text>
+  <path class="separator" d="M560 20 V580"/>
+  <text class="heading" x="585" y="36">2. Pass 1: down, postorder</text>
+  <text class="small" x="585" y="58">down = 1 + max(child downs), nil = −1.</text>
+  <text class="small" x="585" y="100">node</text>
+  <text class="small" x="655" y="100">child downs</text>
+  <text class="small" x="775" y="100">down</text>
+  <path class="separator" d="M585 112 H835"/>
+  <text class="code" x="585" y="138">4</text>
+  <text class="code" x="655" y="138">−1, −1</text>
+  <text class="code" x="775" y="138">0</text>
+  <text class="code" x="585" y="174">5</text>
+  <text class="code" x="655" y="174">−1, −1</text>
+  <text class="code" x="775" y="174">0</text>
+  <text class="code" x="585" y="210">2</text>
+  <text class="code" x="655" y="210">0, 0</text>
+  <text class="code" x="775" y="210">1</text>
+  <text class="code" x="585" y="246">3</text>
+  <text class="code" x="655" y="246">−1, −1</text>
+  <text class="code" x="775" y="246">0</text>
+  <text class="tcode" x="585" y="282">1</text>
+  <text class="tcode" x="655" y="282">1, 0</text>
+  <text class="tcode" x="775" y="282">2</text>
+  <path class="separator" d="M860 20 V580"/>
+  <text class="heading" x="885" y="36">3. Pass 2: outside, preorder</text>
+  <text class="small" x="885" y="58">outside = 1 + max(0, parent out, 1 + sibling down)</text>
+  <text class="small" x="885" y="100">node</text>
+  <text class="small" x="925" y="100">max( … )</text>
+  <text class="small" x="1130" y="100">outside</text>
+  <path class="separator" d="M885 112 H1185"/>
+  <text class="code" x="885" y="138">1</text>
+  <text class="code" x="925" y="138">—</text>
+  <text class="code" x="1130" y="138">−1</text>
+  <text class="code" x="885" y="174">2</text>
+  <text class="code" x="925" y="174">max(0, −1, 1+0) = 1</text>
+  <text class="code" x="1130" y="174">2</text>
+  <text class="code" x="885" y="210">3</text>
+  <text class="code" x="925" y="210">max(0, −1, 1+1) = 2</text>
+  <text class="code" x="1130" y="210">3</text>
+  <text class="code" x="885" y="246">4</text>
+  <text class="code" x="925" y="246">max(0, 2, 1+0) = 2</text>
+  <text class="code" x="1130" y="246">3</text>
+  <text class="code" x="885" y="282">5</text>
+  <text class="code" x="925" y="282">max(0, 2, 1+0) = 2</text>
+  <text class="code" x="1130" y="282">3</text>
+  <text class="code" x="885" y="320">ans[node] = max(down, outside)</text>
+  <text class="mid" x="885" y="344">Each edge is crossed once each way, O(n).</text>
+</svg>

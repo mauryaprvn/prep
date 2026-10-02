@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">Weighted Union-Find: the weight on a parent edge</title>
+  <desc id="desc">A chain c to b to a with root a. Each node stores weight equal to node divided by parent: b over a is one half and c over b is one third. Find of c repoints c to the root and multiplies its weight by its old parent's weight, giving c over a equals one sixth. With both nodes under one root, x over y equals weight of x divided by weight of y, so a over c is six and b over c is three.</desc>
+  <defs>
+    <style>
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; text-anchor: middle; }
+      .cellText { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .nodeText { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; text-anchor: middle; dominant-baseline: central; }
+      .rootText { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; text-anchor: middle; dominant-baseline: central; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+      .node { fill: none; stroke: #78716c; stroke-width: 2; }
+      .root { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .link { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; marker-end: url(#tip); }
+      .cell { fill: none; stroke: #a8a29e; stroke-width: 1.5; }
+      .hit { fill: none; stroke: #c96f4a; stroke-width: 2; }
+    </style>
+    <marker id="tip" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+  </defs>
+
+  <!-- 1. weight on the parent edge -->
+  <text class="heading" x="40" y="36">1. Ratio to the parent</text>
+  <text class="small" x="40" y="58">weight[x] = x / parent[x]. Arrows point to the parent.</text>
+
+  <circle class="root" cx="90" cy="112" r="27"/><text class="rootText" x="90" y="112">a</text>
+  <circle class="node" cx="90" cy="197" r="27"/><text class="nodeText" x="90" y="197">b</text>
+  <circle class="node" cx="90" cy="282" r="27"/><text class="nodeText" x="90" y="282">c</text>
+  <path class="link" d="M90 170 V143"/>
+  <path class="link" d="M90 255 V228"/>
+  <text class="code" x="136" y="116">weight[a] = 1</text>
+  <text class="dim" x="136" y="134">a / a</text>
+  <text class="code" x="136" y="201">weight[b] = 1/2</text>
+  <text class="dim" x="136" y="219">b / a</text>
+  <text class="code" x="136" y="286">weight[c] = 1/3</text>
+  <text class="dim" x="136" y="304">c / b</text>
+  <text class="small" x="40" y="352">Each array slot holds one node's parent and weight.</text>
+
+  <text class="idx" x="138" y="394">a</text><text class="idx" x="196" y="394">b</text><text class="idx" x="254" y="394">c</text>
+  <text class="dim" x="40" y="419">parent</text><text class="dim" x="40" y="455">weight</text>
+  <rect class="cell" x="112" y="402" width="52" height="30" rx="5"/><text class="cellText" x="138" y="417">a</text>
+  <rect class="cell" x="170" y="402" width="52" height="30" rx="5"/><text class="cellText" x="196" y="417">a</text>
+  <rect class="cell" x="228" y="402" width="52" height="30" rx="5"/><text class="cellText" x="254" y="417">b</text>
+  <rect class="cell" x="112" y="438" width="52" height="30" rx="5"/><text class="cellText" x="138" y="453">1</text>
+  <rect class="cell" x="170" y="438" width="52" height="30" rx="5"/><text class="cellText" x="196" y="453">1/2</text>
+  <rect class="cell" x="228" y="438" width="52" height="30" rx="5"/><text class="cellText" x="254" y="453">1/3</text>
+
+  <path class="separator" d="M395 18 V480"/>
+
+  <!-- 2. find multiplies -->
+  <text class="heading" x="420" y="36">2. Find(c) multiplies along the path</text>
+  <text class="small" x="420" y="58">c is repointed to the root, and its weight absorbs b's.</text>
+
+  <text class="code" x="420" y="96">oldParent = parent[c]</text><text class="dim" x="604" y="96">// b</text>
+  <text class="code" x="420" y="118">parent[c] = Find(b)</text><text class="dim" x="604" y="118">// a</text>
+  <text class="code" x="420" y="140">weight[c] *= weight[b]</text>
+  <text class="dim" x="420" y="160">= 1/3 × 1/2 = 1/6</text>
+
+  <circle class="root" cx="595" cy="222" r="27"/><text class="rootText" x="595" y="222">a</text>
+  <circle class="node" cx="505" cy="312" r="27"/><text class="nodeText" x="505" y="312">b</text>
+  <circle class="node" cx="685" cy="312" r="27"/><text class="nodeText" x="685" y="312">c</text>
+  <path class="link" d="M524 293 L574 243"/>
+  <path class="link" d="M666 293 L616 243"/>
+  <text class="code" x="538" y="270" text-anchor="end">1/2</text>
+  <text class="code" x="652" y="270">1/6</text>
+  <text class="small" x="420" y="366">Every non-root node now points straight at the root.</text>
+
+  <text class="idx" x="518" y="394">a</text><text class="idx" x="576" y="394">b</text><text class="idx" x="634" y="394">c</text>
+  <text class="dim" x="420" y="419">parent</text><text class="dim" x="420" y="455">weight</text>
+  <rect class="cell" x="492" y="402" width="52" height="30" rx="5"/><text class="cellText" x="518" y="417">a</text>
+  <rect class="cell" x="550" y="402" width="52" height="30" rx="5"/><text class="cellText" x="576" y="417">a</text>
+  <rect class="hit" x="608" y="402" width="52" height="30" rx="5"/><text class="cellText" x="634" y="417">a</text>
+  <rect class="cell" x="492" y="438" width="52" height="30" rx="5"/><text class="cellText" x="518" y="453">1</text>
+  <rect class="cell" x="550" y="438" width="52" height="30" rx="5"/><text class="cellText" x="576" y="453">1/2</text>
+  <rect class="hit" x="608" y="438" width="52" height="30" rx="5"/><text class="cellText" x="634" y="453">1/6</text>
+
+  <path class="separator" d="M795 18 V480"/>
+
+  <!-- 3. query -->
+  <text class="heading" x="820" y="36">3. Divide two weights</text>
+  <text class="small" x="820" y="58">Same root, so the root cancels.</text>
+
+  <text class="code" x="820" y="98">x / y = weight[x] / weight[y]</text>
+  <text class="dim" x="820" y="120">(x / root) ÷ (y / root)</text>
+
+  <path class="separator" d="M820 146 H1170"/>
+  <text class="small" x="820" y="174">query a / c</text>
+  <text class="code" x="820" y="198">weight[a] / weight[c]</text>
+  <text class="code" x="820" y="222">= 1 ÷ 1/6 = 6</text>
+
+  <text class="small" x="820" y="268">query b / c</text>
+  <text class="code" x="820" y="292">weight[b] / weight[c]</text>
+  <text class="code" x="820" y="316">= 1/2 ÷ 1/6 = 3</text>
+  <text class="small" x="820" y="338">This matches the given equation b / c = 3.</text>
+
+  <path class="separator" d="M820 366 H1170"/>
+  <text class="small" x="820" y="394">Different roots: no relation, return −1.0.</text>
+  <text class="small" x="820" y="414">Name not in any equation: return −1.0.</text>
+</svg>

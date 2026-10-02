@@ -1,36 +1,104 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="280" viewBox="0 0 640 280" role="img" aria-labelledby="t d">
-  <title id="t">Min Stack: a parallel stack mirrors the running minimum</title>
-  <desc id="d">data and mins grow in lock-step. mins[i] is the minimum of data[0..i], so GetMin is O(1).</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="title desc">
+  <title id="title">Min Stack: a parallel stack holds the running minimum</title>
+  <desc id="desc">After push -2, push 0, push -3, the data stack holds -2, 0, -3 and the mins stack holds -2, -2, -3. Each mins entry is the minimum of data at that depth or below. After pop, both stacks lose their top, so getMin reads -2.</desc>
   <defs>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.6}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:15px;font-weight:700}
-      .c{text-anchor:middle;dominant-baseline:middle}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect class="bg" width="640" height="280"/>
-  <rect class="card" x="8" y="8" width="624" height="264" rx="12"/>
-  <text class="t title" x="26" y="36">Min Stack: a parallel stack mirrors the running minimum</text>
-
-  <text class="t lab" x="26" y="66">pushed in order: 5, 3, 7, 2</text>
-
-  <text class="t lab c" x="180" y="98">data</text>
-  <rect class="b" x="130" y="112" width="100" height="34" rx="6"/><text class="t val c" x="180" y="130">2</text>
-  <rect class="b" x="130" y="150" width="100" height="34" rx="6"/><text class="t val c" x="180" y="168">7</text>
-  <rect class="b" x="130" y="188" width="100" height="34" rx="6"/><text class="t val c" x="180" y="206">3</text>
-  <rect class="b" x="130" y="226" width="100" height="34" rx="6"/><text class="t val c" x="180" y="244">5</text>
-
-  <text class="t lab c" x="380" y="98">mins</text>
-  <rect class="ans" x="330" y="112" width="100" height="34" rx="6"/><text class="t val c" x="380" y="130">2</text>
-  <rect class="ans" x="330" y="150" width="100" height="34" rx="6"/><text class="t val c" x="380" y="168">3</text>
-  <rect class="ans" x="330" y="188" width="100" height="34" rx="6"/><text class="t val c" x="380" y="206">3</text>
-  <rect class="ans" x="330" y="226" width="100" height="34" rx="6"/><text class="t val c" x="380" y="244">5</text>
-
-  <text class="t lab" x="470" y="130">GetMin() = 2</text>
-  <text class="t lab" x="470" y="168">min of data[0..2]</text>
-  <text class="t lab" x="470" y="206">min of data[0..1]</text>
-  <text class="t lab" x="470" y="244">min of data[0..0]</text>
-
-  <text class="t lab" x="26" y="72">invariant: mins[i] = min(data[0..i]). Every push writes both stacks; every pop removes from both.</text>
+  <text class="heading" x="40" y="36">1. Operations</text>
+  <text class="small" x="40" y="58">getMin must be O(1).</text>
+  <text class="heading" x="420" y="36">2. After push -2, 0, -3</text>
+  <text class="small" x="420" y="58">mins[d] = min of data[0..d]</text>
+  <text class="heading" x="820" y="36">3. After pop()</text>
+  <text class="small" x="820" y="58">Both stacks pop together.</text>
+  <path class="sep" d="M395 18 V382"/>
+  <path class="sep" d="M795 18 V382"/>
+  <text class="code" x="40" y="106">push(-2)</text>
+  <text class="code" x="40" y="134">push(0)</text>
+  <text class="code" x="40" y="162">push(-3)</text>
+  <text class="code" x="40" y="190">getMin()</text>
+  <text class="code" x="150" y="190">→ -3</text>
+  <text class="code" x="40" y="218">pop()</text>
+  <text class="code" x="40" y="246">top()</text>
+  <text class="code" x="150" y="246">→ 0</text>
+  <text class="code" x="40" y="274">getMin()</text>
+  <text class="code" x="150" y="274">→ -2</text>
+  <path class="sep" d="M40 312 H380"/>
+  <text class="small" x="40" y="336">A running minimum cannot be</text>
+  <text class="small" x="40" y="354">recomputed from data in O(1).</text>
+  <text class="smallD" x="520" y="104" text-anchor="middle">data</text>
+  <text class="smallD" x="700" y="104" text-anchor="middle">mins</text>
+  <rect class="bWait" x="475" y="226" width="90" height="34" rx="6"/>
+  <text class="code" x="520" y="243" text-anchor="middle" dominant-baseline="central">-2</text>
+  <rect class="bWait" x="655" y="226" width="90" height="34" rx="6"/>
+  <text class="code" x="700" y="243" text-anchor="middle" dominant-baseline="central">-2</text>
+  <text class="tiny" x="462" y="243" text-anchor="end" dominant-baseline="central">d=0</text>
+  <rect class="bWait" x="475" y="186" width="90" height="34" rx="6"/>
+  <text class="code" x="520" y="203" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect class="bWait" x="655" y="186" width="90" height="34" rx="6"/>
+  <text class="code" x="700" y="203" text-anchor="middle" dominant-baseline="central">-2</text>
+  <text class="tiny" x="462" y="203" text-anchor="end" dominant-baseline="central">d=1</text>
+  <rect class="bTop" x="475" y="146" width="90" height="34" rx="6"/>
+  <text class="codeW" x="520" y="163" text-anchor="middle" dominant-baseline="central">-3</text>
+  <rect class="bDone" x="655" y="146" width="90" height="34" rx="6"/>
+  <text class="codeW" x="700" y="163" text-anchor="middle" dominant-baseline="central">-3</text>
+  <text class="tiny" x="462" y="163" text-anchor="end" dominant-baseline="central">d=2</text>
+  <path class="floor" d="M463 265 H577"/>
+  <path class="floor" d="M643 265 H757"/>
+  <text class="code" x="610" y="296" text-anchor="middle">getMin() = top of mins = -3</text>
+  <text class="small" x="420" y="340">push x: mins gets min(x, its top).</text>
+  <text class="smallD" x="920" y="104" text-anchor="middle">data</text>
+  <text class="smallD" x="1090" y="104" text-anchor="middle">mins</text>
+  <rect class="bWait" x="875" y="226" width="90" height="34" rx="6"/>
+  <text class="code" x="920" y="243" text-anchor="middle" dominant-baseline="central">-2</text>
+  <rect class="bWait" x="1045" y="226" width="90" height="34" rx="6"/>
+  <text class="code" x="1090" y="243" text-anchor="middle" dominant-baseline="central">-2</text>
+  <text class="tiny" x="862" y="243" text-anchor="end" dominant-baseline="central">d=0</text>
+  <rect class="bTop" x="875" y="186" width="90" height="34" rx="6"/>
+  <text class="codeW" x="920" y="203" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect class="bDone" x="1045" y="186" width="90" height="34" rx="6"/>
+  <text class="codeW" x="1090" y="203" text-anchor="middle" dominant-baseline="central">-2</text>
+  <text class="tiny" x="862" y="203" text-anchor="end" dominant-baseline="central">d=1</text>
+  <path class="floor" d="M863 265 H977"/>
+  <path class="floor" d="M1033 265 H1147"/>
+  <text class="code" x="1005" y="296" text-anchor="middle">getMin() = top of mins = -2</text>
+  <text class="small" x="820" y="340">pop: remove the top of both.</text>
+  <text class="small" x="820" y="362">Lower depths were never touched.</text>
 </svg>

@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" xml:space="preserve" role="img" aria-labelledby="title desc">
+  <title id="title">The Skyline Problem: sweep x, read the tallest active building</title>
+  <desc id="desc">Five buildings are swept left to right. The heap root is the tallest building that has started and not ended. Key points are recorded where the root height changes: (2,10), (3,15), (7,12), (12,0), (15,10), (20,8), (24,0).</desc>
+  <defs>
+    <style>
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .b { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .bt { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .bg { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .c { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .ct { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .cg { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .d { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .x { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .bw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      text { white-space: pre; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; fill: none; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .e { fill: none; stroke: #a8a29e; stroke-width: 2.5; stroke-linecap: round; }
+      .eT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .eG { fill: none; stroke: #73907a; stroke-width: 3; stroke-linecap: round; }
+      .eD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 5 7; }
+      .eTd { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 9 8; }
+      .aG { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#tipG); }
+      .aT { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#tipT); }
+      .aS { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#tipS); }
+      .kT { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2.5; }
+      .kG { fill: #6f8c75; stroke: #506b56; stroke-width: 2.5; }
+      .kK { fill: #78716c; stroke: #57534e; stroke-width: 2.5; }
+      .kW { fill: #ffffff; stroke: #78716c; stroke-width: 2.5; }
+      .kTo { fill: #ffffff; stroke: #c96f4a; stroke-width: 2.5; }
+      .kGo { fill: #ffffff; stroke: #6f8c75; stroke-width: 2.5; }
+      .kD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 5 5; }
+      .kBg { fill: #f5f2ee; stroke: none; }
+      .tW { fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+      .tD { fill: #57534e; text-anchor: middle; dominant-baseline: central; }
+      .tO { fill: #9a4d30; text-anchor: middle; dominant-baseline: central; }
+      .tX { fill: #a8a29e; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#73907a" stroke-width="2"/>
+    </marker>
+  </defs>
+
+  <text class="h" x="30" y="36">1. Buildings, and the outline the sweep produces</text>
+  <text class="s" x="30" y="58">buildings = [2,9,10] [3,7,15] [5,12,12] [15,20,10] [19,24,8]</text>
+  <rect x="140" y="216" width="280" height="100" rx="3" fill="#f5f2ee" stroke="#d6d3d1" stroke-width="1.5"/>
+  <rect x="180" y="166" width="160" height="150" rx="3" fill="#f5f2ee" stroke="#d6d3d1" stroke-width="1.5"/>
+  <rect x="260" y="196" width="280" height="120" rx="3" fill="#f5f2ee" stroke="#d6d3d1" stroke-width="1.5"/>
+  <rect x="660" y="216" width="200" height="100" rx="3" fill="#f5f2ee" stroke="#d6d3d1" stroke-width="1.5"/>
+  <rect x="820" y="236" width="200" height="80" rx="3" fill="#f5f2ee" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="x" x="146.0" y="232">b0</text>
+  <text class="x" x="186.0" y="182">b1</text>
+  <text class="x" x="348.0" y="212">b2</text>
+  <text class="x" x="666.0" y="232">b3</text>
+  <text class="x" x="868.0" y="252">b4</text>
+  <path class="e" d="M60 316 H1060"/>
+  <path class="eT" d="M140 316 L140 316 L140 216 L180 216 L180 166 L340 166 L340 196 L540 196 L540 316 L660 316 L660 216 L860 216 L860 236 L1020 236 L1020 316"/>
+  <circle class="kT" cx="140" cy="216" r="5.5"/>
+  <circle class="kT" cx="180" cy="166" r="5.5"/>
+  <circle class="kT" cx="340" cy="196" r="5.5"/>
+  <circle class="kT" cx="540" cy="316" r="5.5"/>
+  <circle class="kT" cx="660" cy="216" r="5.5"/>
+  <circle class="kT" cx="860" cy="236" r="5.5"/>
+  <circle class="kT" cx="1020" cy="316" r="5.5"/>
+  <text class="ct" x="130" y="204" text-anchor="end">(2,10)</text>
+  <text class="ct" x="180" y="152" text-anchor="middle">(3,15)</text>
+  <text class="ct" x="348" y="184" text-anchor="start">(7,12)</text>
+  <text class="ct" x="548" y="306" text-anchor="start">(12,0)</text>
+  <text class="ct" x="658" y="202" text-anchor="middle">(15,10)</text>
+  <text class="ct" x="868" y="224" text-anchor="start">(20,8)</text>
+  <text class="ct" x="1012" y="306" text-anchor="end">(24,0)</text>
+  <path class="sep" d="M30 346 H1170"/>
+  <text class="h" x="30" y="380">2. What the heap root says at each sweep x</text>
+  <text class="s" x="30" y="402">Add buildings starting at x, pop ended buildings from the root, read the tallest.</text>
+  <text class="d" x="30" y="452">sweep x</text>
+  <text class="d" x="30" y="494">root height</text>
+  <rect class="kW" x="130" y="436" width="92" height="26" rx="8"/>
+  <text class="tD" x="176.0" y="449.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">2</text>
+  <rect class="kT" x="130" y="474" width="92" height="26" rx="8"/>
+  <text class="tW" x="176.0" y="487.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">10</text>
+  <rect class="kW" x="232" y="436" width="92" height="26" rx="8"/>
+  <text class="tD" x="278.0" y="449.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">3</text>
+  <rect class="kT" x="232" y="474" width="92" height="26" rx="8"/>
+  <text class="tW" x="278.0" y="487.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">15</text>
+  <rect class="kW" x="334" y="436" width="92" height="26" rx="8"/>
+  <text class="tD" x="380.0" y="449.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">5</text>
+  <rect class="kW" x="334" y="474" width="92" height="26" rx="8"/>
+  <text class="tD" x="380.0" y="487.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">15</text>
+  <rect class="kW" x="436" y="436" width="92" height="26" rx="8"/>
+  <text class="tD" x="482.0" y="449.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">7</text>
+  <rect class="kT" x="436" y="474" width="92" height="26" rx="8"/>
+  <text class="tW" x="482.0" y="487.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">12</text>
+  <rect class="kW" x="538" y="436" width="92" height="26" rx="8"/>
+  <text class="tD" x="584.0" y="449.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">9</text>
+  <rect class="kW" x="538" y="474" width="92" height="26" rx="8"/>
+  <text class="tD" x="584.0" y="487.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">12</text>
+  <rect class="kW" x="640" y="436" width="92" height="26" rx="8"/>
+  <text class="tD" x="686.0" y="449.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">12</text>
+  <rect class="kT" x="640" y="474" width="92" height="26" rx="8"/>
+  <text class="tW" x="686.0" y="487.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">0</text>
+  <rect class="kW" x="742" y="436" width="92" height="26" rx="8"/>
+  <text class="tD" x="788.0" y="449.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">15</text>
+  <rect class="kT" x="742" y="474" width="92" height="26" rx="8"/>
+  <text class="tW" x="788.0" y="487.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">10</text>
+  <rect class="kW" x="844" y="436" width="92" height="26" rx="8"/>
+  <text class="tD" x="890.0" y="449.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">19</text>
+  <rect class="kW" x="844" y="474" width="92" height="26" rx="8"/>
+  <text class="tD" x="890.0" y="487.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">10</text>
+  <rect class="kW" x="946" y="436" width="92" height="26" rx="8"/>
+  <text class="tD" x="992.0" y="449.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">20</text>
+  <rect class="kT" x="946" y="474" width="92" height="26" rx="8"/>
+  <text class="tW" x="992.0" y="487.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">8</text>
+  <rect class="kW" x="1048" y="436" width="92" height="26" rx="8"/>
+  <text class="tD" x="1094.0" y="449.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">24</text>
+  <rect class="kT" x="1048" y="474" width="92" height="26" rx="8"/>
+  <text class="tW" x="1094.0" y="487.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">0</text>
+</svg>

@@ -1,69 +1,143 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
-  <title id="title">Divide and conquer with linear merge</title>
-  <desc id="desc">Array is split in halves, each half solved recursively, then merged in linear time.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="540" viewBox="0 0 1200 540" role="img" aria-labelledby="title desc">
+  <title id="title">Divide and conquer: split to singles, merge sorted halves and count cross pairs</title>
+  <desc id="desc">count on [3, 7, 2, 5] splits into [3, 7] and [2, 5], then into singles. Each merge returns a sorted list and its cross count. The two small merges count 0 and the top merge of [3, 7] with [2, 5] counts 3, so the inversions total 0 + 0 + 3 = 3. The trace shows a take from the right counting every left element still waiting.</desc>
   <defs>
-    <marker id="dar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0 L10 5 L0 10 z" fill="#3b5b7d"/>
-    </marker>
     <style>
-      .bg{fill:#fbfaf7}
-      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
-      .cell{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:6}
-      .cellHot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.6;rx:6}
-      .cellOut{fill:#fff1dc;stroke:#c47b24;stroke-width:1.6;rx:6}
-      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
-      .muted{fill:#66717d}
-      .label{font-size:16px;font-weight:650}
-      .small{font-size:12px}
-      .num{font-size:14px;font-weight:700}
-      .arrow{stroke:#3b5b7d;stroke-width:1.6;fill:none;marker-end:url(#dar)}
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
+      .mw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .mk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .md { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .wcode { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .wsmall { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .sagec { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .sages { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .terras { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .mid { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+
     </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrT" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrS" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#6f8c75" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrM" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#78716c" stroke-width="1.5"/>
+    </marker>
   </defs>
-  <rect class="bg" width="960" height="380"/>
-  <rect class="panel" x="30" y="30" width="900" height="320"/>
-  <text class="txt label" x="60" y="62">Merge sort: divide, recurse, merge</text>
-  <text class="txt small muted" x="60" y="82">T(n) = 2 T(n/2) + O(n)   ⇒   O(n log n)</text>
-
-  <g transform="translate(0,90)">
-    <text class="txt small muted" x="60" y="0">level 0</text>
-    <g transform="translate(360,0)">
-      <rect class="cell" x="0"  y="10" width="34" height="34"/><text class="txt num" x="10" y="34">5</text>
-      <rect class="cell" x="36" y="10" width="34" height="34"/><text class="txt num" x="46" y="34">2</text>
-      <rect class="cell" x="72" y="10" width="34" height="34"/><text class="txt num" x="82" y="34">7</text>
-      <rect class="cell" x="108" y="10" width="34" height="34"/><text class="txt num" x="118" y="34">1</text>
-      <rect class="cell" x="144" y="10" width="34" height="34"/><text class="txt num" x="154" y="34">8</text>
-      <rect class="cell" x="180" y="10" width="34" height="34"/><text class="txt num" x="190" y="34">3</text>
-      <rect class="cell" x="216" y="10" width="34" height="34"/><text class="txt num" x="226" y="34">6</text>
-      <rect class="cell" x="252" y="10" width="34" height="34"/><text class="txt num" x="262" y="34">4</text>
-    </g>
-
-    <path class="arrow" d="M430 50 L 360 90"/>
-    <path class="arrow" d="M610 50 L 680 90"/>
-
-    <text class="txt small muted" x="60" y="115">level 1</text>
-    <rect class="cellHot" x="280" y="100" width="180" height="34"/>
-    <text class="txt num" x="290" y="124">5  2  7  1</text>
-    <rect class="cellHot" x="540" y="100" width="180" height="34"/>
-    <text class="txt num" x="550" y="124">8  3  6  4</text>
-
-    <path class="arrow" d="M310 140 L 240 180"/>
-    <path class="arrow" d="M430 140 L 380 180"/>
-    <path class="arrow" d="M580 140 L 530 180"/>
-    <path class="arrow" d="M700 140 L 660 180"/>
-
-    <text class="txt small muted" x="60" y="200">level 2</text>
-    <rect class="cellHot" x="170" y="185" width="80" height="30"/><text class="txt num" x="184" y="206">5  2</text>
-    <rect class="cellHot" x="330" y="185" width="80" height="30"/><text class="txt num" x="346" y="206">7  1</text>
-    <rect class="cellHot" x="490" y="185" width="80" height="30"/><text class="txt num" x="506" y="206">8  3</text>
-    <rect class="cellHot" x="650" y="185" width="80" height="30"/><text class="txt num" x="666" y="206">6  4</text>
-
-    <text class="txt small muted" x="60" y="248">merge ↑</text>
-    <rect class="cellOut" x="170" y="232" width="80" height="30"/><text class="txt num" x="184" y="253">2  5</text>
-    <rect class="cellOut" x="330" y="232" width="80" height="30"/><text class="txt num" x="346" y="253">1  7</text>
-    <rect class="cellOut" x="490" y="232" width="80" height="30"/><text class="txt num" x="506" y="253">3  8</text>
-    <rect class="cellOut" x="650" y="232" width="80" height="30"/><text class="txt num" x="666" y="253">4  6</text>
-
-    <rect class="cellOut" x="220" y="270" width="180" height="30"/><text class="txt num" x="244" y="291">1  2  5  7</text>
-    <rect class="cellOut" x="540" y="270" width="180" height="30"/><text class="txt num" x="564" y="291">3  4  6  8</text>
-  </g>
+    <text class="heading" x="40" y="36">1. count([3, 7, 2, 5]): split down, merge up</text>
+  <text class="small" x="40" y="58">Each call returns (sorted list, inversions inside it).</text>
+  <path d="M300 134 L170 196" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M300 134 L430 196" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M170 234 L105 296" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M170 234 L235 296" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M430 234 L365 296" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M430 234 L495 296" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="226.0" y="100" width="34" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="243.0" y="116.0">3</text>
+  <rect x="264.0" y="100" width="34" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="281.0" y="116.0">7</text>
+  <rect x="302.0" y="100" width="34" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="319.0" y="116.0">2</text>
+  <rect x="340.0" y="100" width="34" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="357.0" y="116.0">5</text>
+  <text class="terras" x="382.0" y="120">→ ([2,3,5,7], 3)</text>
+  <rect x="134.0" y="200" width="34" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="151.0" y="216.0">3</text>
+  <rect x="172.0" y="200" width="34" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="189.0" y="216.0">7</text>
+  <text class="sages" x="214.0" y="220">→ ([3,7], 0)</text>
+  <rect x="394.0" y="200" width="34" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="411.0" y="216.0">2</text>
+  <rect x="432.0" y="200" width="34" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="449.0" y="216.0">5</text>
+  <text class="sages" x="474.0" y="220">→ ([2,5], 0)</text>
+  <rect x="88.0" y="300" width="34" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="105.0" y="316.0">3</text>
+  <text class="sages" x="130.0" y="320">([3], 0)</text>
+  <rect x="218.0" y="300" width="34" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="235.0" y="316.0">7</text>
+  <text class="sages" x="260.0" y="320">([7], 0)</text>
+  <rect x="348.0" y="300" width="34" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="365.0" y="316.0">2</text>
+  <text class="sages" x="390.0" y="320">([2], 0)</text>
+  <rect x="478.0" y="300" width="34" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="495.0" y="316.0">5</text>
+  <text class="sages" x="520.0" y="320">([5], 0)</text>
+  <text class="small" x="40" y="385">down: split at the middle, no work</text>
+  <text class="small" x="40" y="405">up: merge two sorted halves in one pass</text>
+  <path class="separator" d="M40 430 H570"/>
+  <text class="strong" x="40" y="462">inversions = 0 + 0 + 3 = 3</text>
+  <text class="small" x="40" y="490">Every merge level touches all 4 elements once, and there are</text>
+  <text class="small" x="40" y="508">log₂ 4 = 2 levels of merges: n log n.</text>
+  <path class="separator" d="M600 18 V520"/>
+  <text class="heading" x="630" y="36">2. mergeCount(L = [3, 7], R = [2, 5])</text>
+  <text class="small" x="630" y="58">Taking from R counts every left element still waiting.</text>
+  <text class="label" x="630" y="108">L</text>
+  <rect x="660" y="90" width="40" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="680.0" y="106.0">3</text>
+  <rect x="704" y="90" width="40" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="724.0" y="106.0">7</text>
+  <text class="label" x="830" y="108">R</text>
+  <rect x="860" y="90" width="40" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="880.0" y="106.0">2</text>
+  <rect x="904" y="90" width="40" height="30" rx="6" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="924.0" y="106.0">5</text>
+  <text class="small" x="630" y="178">step</text>
+  <text class="small" x="680" y="178">compare</text>
+  <text class="small" x="790" y="178">take</text>
+  <text class="small" x="890" y="178">pairs counted</text>
+  <text class="small" x="1075" y="178">cross</text>
+  <path class="separator" d="M630 190 H1160"/>
+  <text class="codeb" x="630" y="226">1</text>
+  <text class="codeb" x="680" y="226">3 &gt; 2</text>
+  <text class="codeb" x="790" y="226">2, from R</text>
+  <text class="codeb" x="890" y="226">(3,2) (7,2)</text>
+  <text class="codeb" x="1075" y="226">0 + 2 = 2</text>
+  <text class="code" x="630" y="272">2</text>
+  <text class="code" x="680" y="272">3 ≤ 5</text>
+  <text class="code" x="790" y="272">3, from L</text>
+  <text class="code" x="890" y="272">—</text>
+  <text class="code" x="1075" y="272">2</text>
+  <text class="codeb" x="630" y="318">3</text>
+  <text class="codeb" x="680" y="318">7 &gt; 5</text>
+  <text class="codeb" x="790" y="318">5, from R</text>
+  <text class="codeb" x="890" y="318">(7,5)</text>
+  <text class="codeb" x="1075" y="318">2 + 1 = 3</text>
+  <text class="code" x="630" y="364">4</text>
+  <text class="code" x="680" y="364">R empty</text>
+  <text class="code" x="790" y="364">7, from L</text>
+  <text class="code" x="890" y="364">—</text>
+  <text class="code" x="1075" y="364">3</text>
+  <path class="separator" d="M630 396 H1160"/>
+  <text class="label" x="630" y="432">merged</text>
+  <rect x="710" y="414" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="730.0" y="431.0">2</text>
+  <rect x="754" y="414" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="774.0" y="431.0">3</text>
+  <rect x="798" y="414" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="818.0" y="431.0">5</text>
+  <rect x="842" y="414" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="862.0" y="431.0">7</text>
+  <text class="strong" x="920" y="435">cross = 3</text>
+  <text class="small" x="630" y="480">The pairs counted are exactly the cross inversions of</text>
+  <text class="small" x="630" y="498">[3, 7, 2, 5]: one for every take from R, len(L) − i at that moment.</text>
 </svg>

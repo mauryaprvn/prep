@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="510" viewBox="0 0 1200 510" role="img" aria-labelledby="title desc">
+  <title id="title">Most Stones Removed, five stones added one at a time</title>
+  <desc id="desc">Five stones on a three by three grid are processed one at a time. Each stone activates only the row and column nodes not seen before, then unions its row with its column. The component count goes 1, 1, 2, 2, 2. Two DSU trees remain, so five stones minus two components gives three removable stones.</desc>
+  <defs>
+    <style>
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .axis { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; text-anchor: middle; dominant-baseline: central; }
+      .number { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .nodeText { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+      .cell { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .stoneA { fill: #c96f4a; }
+      .stoneB { fill: #6f8c75; }
+      .node { fill: none; stroke: #78716c; stroke-width: 2; }
+      .rootA { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .rootB { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .componentA { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .componentB { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+    </style>
+  </defs>
+
+  <!-- 1. stones on the grid -->
+  <text class="heading" x="40" y="36">1. Stones on the grid</text>
+  <text class="small" x="40" y="58">stones = [[0,0], [0,2], [1,1], [2,0], [2,2]]</text>
+
+  <text class="axis" x="127" y="104">C0</text><text class="axis" x="197" y="104">C1</text><text class="axis" x="267" y="104">C2</text>
+  <text class="axis" x="64" y="147">R0</text><text class="axis" x="64" y="217">R1</text><text class="axis" x="64" y="287">R2</text>
+  <rect class="cell" x="95" y="115" width="64" height="64" rx="8"/>
+  <rect class="cell" x="165" y="115" width="64" height="64" rx="8"/>
+  <rect class="cell" x="235" y="115" width="64" height="64" rx="8"/>
+  <rect class="cell" x="95" y="185" width="64" height="64" rx="8"/>
+  <rect class="cell" x="165" y="185" width="64" height="64" rx="8"/>
+  <rect class="cell" x="235" y="185" width="64" height="64" rx="8"/>
+  <rect class="cell" x="95" y="255" width="64" height="64" rx="8"/>
+  <rect class="cell" x="165" y="255" width="64" height="64" rx="8"/>
+  <rect class="cell" x="235" y="255" width="64" height="64" rx="8"/>
+
+  <circle class="stoneA" cx="127" cy="147" r="15"/><text class="number" x="127" y="147">1</text>
+  <circle class="stoneA" cx="267" cy="147" r="15"/><text class="number" x="267" y="147">2</text>
+  <circle class="stoneB" cx="197" cy="217" r="15"/><text class="number" x="197" y="217">3</text>
+  <circle class="stoneA" cx="127" cy="287" r="15"/><text class="number" x="127" y="287">4</text>
+  <circle class="stoneA" cx="267" cy="287" r="15"/><text class="number" x="267" y="287">5</text>
+
+  <text class="small" x="40" y="360">A stone is not a node. It is the union of its row</text>
+  <text class="small" x="40" y="378">node and its column node: (2,0) is union(R2, C0).</text>
+  <text class="small" x="40" y="410">Stones 1 and 4 share column 0, so both use the</text>
+  <text class="small" x="40" y="428">same node C0. It is one node, counted once.</text>
+
+  <path class="separator" d="M395 18 V490"/>
+
+  <!-- 2. trace -->
+  <text class="heading" x="420" y="36">2. Add the stones one at a time</text>
+  <text class="small" x="420" y="58">Only a row or column seen for the first time is new.</text>
+
+  <text class="small" x="420" y="98">stone</text>
+  <text class="small" x="500" y="98">new nodes</text>
+  <text class="small" x="650" y="98">count</text>
+  <path class="separator" d="M420 110 H770"/>
+
+  <circle class="stoneA" cx="428" cy="138" r="8"/>
+  <text class="code" x="446" y="142">(0,0)</text>
+  <text class="code" x="500" y="142">R0 C0</text>
+  <text class="code" x="650" y="142">0 + 2 − 1 = 1</text>
+
+  <circle class="stoneA" cx="428" cy="194" r="8"/>
+  <text class="code" x="446" y="198">(0,2)</text>
+  <text class="code" x="500" y="198">C2</text><text class="dim" x="500" y="216">R0 reused</text>
+  <text class="code" x="650" y="198">1 + 1 − 1 = 1</text>
+
+  <circle class="stoneB" cx="428" cy="250" r="8"/>
+  <text class="code" x="446" y="254">(1,1)</text>
+  <text class="code" x="500" y="254">R1 C1</text>
+  <text class="code" x="650" y="254">1 + 2 − 1 = 2</text>
+
+  <circle class="stoneA" cx="428" cy="306" r="8"/>
+  <text class="code" x="446" y="310">(2,0)</text>
+  <text class="code" x="500" y="310">R2</text><text class="dim" x="500" y="328">C0 reused</text>
+  <text class="code" x="650" y="310">2 + 1 − 1 = 2</text>
+
+  <circle class="stoneA" cx="428" cy="362" r="8"/>
+  <text class="code" x="446" y="366">(2,2)</text>
+  <text class="code" x="500" y="366">none</text><text class="dim" x="500" y="384">R2, C2 reused</text>
+  <text class="code" x="650" y="366">2 + 0 − 0 = 2</text>
+
+  <path class="separator" d="M420 404 H770"/>
+  <text class="small" x="420" y="428">count = previous + new nodes − 1 if the union merged.</text>
+  <text class="small" x="420" y="446">Stone 5 adds no node, and both its ends already</text>
+  <text class="small" x="420" y="464">share a root, so the count stays 2.</text>
+
+  <path class="separator" d="M795 18 V490"/>
+
+  <!-- 3. trees -->
+  <text class="heading" x="820" y="36">3. The DSU keeps two trees</text>
+  <text class="small" x="820" y="58">Roots are the components.</text>
+
+  <text class="small" x="820" y="96">component A</text>
+  <circle class="rootA" cx="990" cy="140" r="27"/><text class="number" x="990" y="140">R0</text>
+  <text class="small" x="1026" y="144">size = 4</text>
+  <path class="componentA" d="M990 167 V196 M990 196 H890 M990 196 H990 M990 196 H1090 M890 196 V214 M990 196 V214 M1090 196 V214"/>
+  <circle class="node" cx="890" cy="238" r="24"/><text class="nodeText" x="890" y="238">C0</text>
+  <circle class="node" cx="990" cy="238" r="24"/><text class="nodeText" x="990" y="238">C2</text>
+  <circle class="node" cx="1090" cy="238" r="24"/><text class="nodeText" x="1090" y="238">R2</text>
+  <text class="small" x="820" y="284">stones 1, 2, 4, 5 resolve to this root</text>
+
+  <text class="small" x="820" y="316">component B</text>
+  <circle class="rootB" cx="880" cy="356" r="27"/><text class="number" x="880" y="356">R1</text>
+  <path class="componentB" d="M880 383 V400"/>
+  <circle class="node" cx="880" cy="424" r="24"/><text class="nodeText" x="880" y="424">C1</text>
+  <text class="small" x="920" y="394">stone 3</text>
+
+  <path class="separator" d="M820 456 H1170"/>
+  <text class="label" x="820" y="482">5 stones − 2 roots = 3 removable</text>
+</svg>

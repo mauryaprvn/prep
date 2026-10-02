@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 160" role="img" aria-labelledby="title desc">
+  <title id="title">An approved scale change</title>
+  <desc id="desc">Store the plan, then Obtain approval, then Recheck live state, then Apply or refuse.</desc>
+  <rect width="980" height="160" rx="16" fill="#fbf8f2"/>
+  <g font-family="Inter, ui-sans-serif, system-ui, sans-serif">
+    <rect x="24" y="28" width="203" height="104" rx="13" fill="#f1e6d8" stroke="#cbb79f"/>
+    <text x="40" y="51" font-size="11" fill="#665e54">1</text>
+    <text x="125.5" y="83" text-anchor="middle" font-size="15" font-weight="600" fill="#322f2a">Store the plan</text>
+    <text x="125.5" y="109" text-anchor="middle" font-size="12" fill="#5e615b">ScaleRecord</text>
+    <path d="M228 80h36" fill="none" stroke="#927d68" stroke-width="2"/>
+    <path d="m267 80-7-5v10z" fill="#927d68"/>
+    <rect x="267" y="28" width="203" height="104" rx="13" fill="#e4ede7" stroke="#a8beb0"/>
+    <text x="283" y="51" font-size="11" fill="#665e54">2</text>
+    <text x="368.5" y="83" text-anchor="middle" font-size="15" font-weight="600" fill="#322f2a">Obtain approval</text>
+    <text x="368.5" y="109" text-anchor="middle" font-size="12" fill="#5e615b">ApproveScale</text>
+    <path d="M471 80h36" fill="none" stroke="#927d68" stroke-width="2"/>
+    <path d="m510 80-7-5v10z" fill="#927d68"/>
+    <rect x="510" y="28" width="203" height="104" rx="13" fill="#f1e6d8" stroke="#cbb79f"/>
+    <text x="526" y="51" font-size="11" fill="#665e54">3</text>
+    <text x="611.5" y="83" text-anchor="middle" font-size="15" font-weight="600" fill="#322f2a">Recheck live state</text>
+    <text x="611.5" y="109" text-anchor="middle" font-size="12" fill="#5e615b">ApplyApprovedScale</text>
+    <path d="M714 80h36" fill="none" stroke="#927d68" stroke-width="2"/>
+    <path d="m753 80-7-5v10z" fill="#927d68"/>
+    <rect x="753" y="28" width="203" height="104" rx="13" fill="#e4ede7" stroke="#a8beb0"/>
+    <text x="769" y="51" font-size="11" fill="#665e54">4</text>
+    <text x="854.5" y="83" text-anchor="middle" font-size="15" font-weight="600" fill="#322f2a">Apply or refuse</text>
+    <text x="854.5" y="109" text-anchor="middle" font-size="12" fill="#5e615b">Update + record</text>
+  </g>
+</svg>

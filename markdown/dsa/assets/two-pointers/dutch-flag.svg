@@ -1,71 +1,175 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="340" viewBox="0 0 960 340" role="img" aria-labelledby="title desc">
-  <title id="title">Dutch National Flag: three-way partition with three pointers</title>
-  <desc id="desc">The array is split into four regions: confirmed zeroes, confirmed ones, the active unknown zone, and confirmed twos. The mid pointer classifies each value and triggers swaps with low or high.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="680" viewBox="0 0 1200 680" role="img" aria-labelledby="title desc">
+  <title id="title">Sort Colors, three pointers keep four zones and mid classifies the unknown zone</title>
+  <desc id="desc">Array 2 0 2 1 1 0. Zero, one and two are sorted in one pass with low, mid and high. A zero swaps with low and both advance. A one just advances mid. A two swaps with high and only high moves, because the value that arrives from the unknown zone is unclassified.</desc>
   <defs>
-    <marker id="arrow6" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
-    </marker>
     <style>
-      .title { font: 600 17px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
-      .label { font: 600 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .cellText { font: 600 16px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .zeros { fill: #fee2e2; stroke: #ef4444; }
-      .ones { fill: #f1f5f9; stroke: #94a3b8; }
-      .twos { fill: #dbeafe; stroke: #3b82f6; }
-      .unknown { fill: #fef3c7; stroke: #f59e0b; stroke-dasharray: 5 3; }
-      .pointer { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
-      .arrow { stroke: #334155; stroke-width: 2; marker-end: url(#arrow6); fill: none; }
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
     </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
   </defs>
-
-  <text x="32" y="30" class="title">Dutch Flag invariant: [0, low) all 0, [low, mid) all 1, [mid, high] unknown, (high, n) all 2</text>
-
-  <g transform="translate(48 70)">
-    <rect class="zeros" x="0" y="0" width="48" height="46" rx="6"/>
-    <rect class="zeros" x="48" y="0" width="48" height="46" rx="6"/>
-    <rect class="ones" x="96" y="0" width="48" height="46" rx="6"/>
-    <rect class="ones" x="144" y="0" width="48" height="46" rx="6"/>
-    <rect class="unknown" x="192" y="0" width="48" height="46" rx="6"/>
-    <rect class="unknown" x="240" y="0" width="48" height="46" rx="6"/>
-    <rect class="unknown" x="288" y="0" width="48" height="46" rx="6"/>
-    <rect class="twos" x="336" y="0" width="48" height="46" rx="6"/>
-    <rect class="twos" x="384" y="0" width="48" height="46" rx="6"/>
-
-    <text class="cellText" x="18" y="30">0</text>
-    <text class="cellText" x="66" y="30">0</text>
-    <text class="cellText" x="114" y="30">1</text>
-    <text class="cellText" x="162" y="30">1</text>
-    <text class="cellText" x="210" y="30">?</text>
-    <text class="cellText" x="258" y="30">?</text>
-    <text class="cellText" x="306" y="30">?</text>
-    <text class="cellText" x="354" y="30">2</text>
-    <text class="cellText" x="402" y="30">2</text>
-
-    <path class="arrow" d="M120 100 L120 54"/>
-    <text class="label" x="106" y="120">low</text>
-    <path class="arrow" d="M216 100 L216 54"/>
-    <text class="label" x="200" y="120">mid</text>
-    <path class="arrow" d="M312 100 L312 54"/>
-    <text class="label" x="300" y="120">high</text>
-
-    <text class="small" x="0" y="156">red = 0s finalized   gray = 1s finalized   yellow = unknown   blue = 2s finalized</text>
-  </g>
-
-  <g transform="translate(48 200)">
-    <text class="title" x="0" y="0">Why mid stops on case 2 but not on case 0</text>
-    <text class="small" x="0" y="24">case 0: swap nums[low] and nums[mid]. The incoming value was in the 1-region, so it is a 1. Step mid.</text>
-    <text class="small" x="0" y="46">case 1: no swap. Already in the right region. Step mid.</text>
-    <text class="small" x="0" y="68">case 2: swap nums[mid] and nums[high]. The incoming value came from the unknown region.</text>
-    <text class="small" x="0" y="88">         We have not classified it yet. Re-examine: do NOT step mid.</text>
-  </g>
-
-  <g transform="translate(560 70)">
-    <rect class="pointer" x="0" y="0" width="360" height="120" rx="10"/>
-    <text class="title" x="16" y="28">Pointer roles</text>
-    <text class="small" x="16" y="52">low  = first unfilled slot for 0</text>
-    <text class="small" x="16" y="72">mid  = current classifier</text>
-    <text class="small" x="16" y="92">high = last unfilled slot for 2</text>
-    <text class="small" x="16" y="108">Loop condition: mid &lt;= high.</text>
-  </g>
+    <text class="heading" x="40" y="36">1. mid classifies the unknown zone one element at a time</text>
+  <text class="small" x="40" y="58">nums = [2,0,2,1,1,0]   (LeetCode example 1, answer [0,0,1,1,2,2])</text>
+  <rect x="60" y="100" width="46" height="40" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="83.0" y="121.0">2</text>
+  <rect x="112" y="100" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="135.0" y="121.0">0</text>
+  <rect x="164" y="100" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="187.0" y="121.0">2</text>
+  <rect x="216" y="100" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="239.0" y="121.0">1</text>
+  <rect x="268" y="100" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="291.0" y="121.0">1</text>
+  <rect x="320" y="100" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="343.0" y="121.0">0</text>
+  <path d="M77.0 152 L83.0 145 L89.0 152 Z" fill="#c96f4a"/>
+  <text class="ptr" x="83.0" y="167" text-anchor="middle">low, mid</text>
+  <path d="M337.0 152 L343.0 145 L349.0 152 Z" fill="#c96f4a"/>
+  <text class="ptr" x="343.0" y="167" text-anchor="middle">high</text>
+  <text class="strong" x="420" y="120">nums[mid] = 2: swap with high, high-- only</text>
+  <text class="small" x="420" y="140">the value that comes from high is unknown, so mid stays and looks again</text>
+  <rect x="60" y="178" width="46" height="40" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="83.0" y="199.0">0</text>
+  <rect x="112" y="178" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="135.0" y="199.0">0</text>
+  <rect x="164" y="178" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="187.0" y="199.0">2</text>
+  <rect x="216" y="178" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="239.0" y="199.0">1</text>
+  <rect x="268" y="178" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="291.0" y="199.0">1</text>
+  <rect x="320" y="178" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="343.0" y="199.0">2</text>
+  <path d="M77.0 230 L83.0 223 L89.0 230 Z" fill="#c96f4a"/>
+  <text class="ptr" x="83.0" y="245" text-anchor="middle">low, mid</text>
+  <path d="M285.0 230 L291.0 223 L297.0 230 Z" fill="#c96f4a"/>
+  <text class="ptr" x="291.0" y="245" text-anchor="middle">high</text>
+  <text class="label" x="420" y="198">nums[mid] = 0: swap with low, low++ and mid++</text>
+  <text class="small" x="420" y="218">the value that comes from low is a known 1, so mid can move on</text>
+  <rect x="60" y="256" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="83.0" y="277.0">0</text>
+  <rect x="112" y="256" width="46" height="40" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="135.0" y="277.0">0</text>
+  <rect x="164" y="256" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="187.0" y="277.0">2</text>
+  <rect x="216" y="256" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="239.0" y="277.0">1</text>
+  <rect x="268" y="256" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="291.0" y="277.0">1</text>
+  <rect x="320" y="256" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="343.0" y="277.0">2</text>
+  <path d="M129.0 308 L135.0 301 L141.0 308 Z" fill="#c96f4a"/>
+  <text class="ptr" x="135.0" y="323" text-anchor="middle">low, mid</text>
+  <path d="M285.0 308 L291.0 301 L297.0 308 Z" fill="#c96f4a"/>
+  <text class="ptr" x="291.0" y="323" text-anchor="middle">high</text>
+  <text class="label" x="420" y="276">nums[mid] = 0: swap with low, low++ and mid++</text>
+  <text class="small" x="420" y="296">the value that comes from low is a known 1, so mid can move on</text>
+  <rect x="60" y="334" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="83.0" y="355.0">0</text>
+  <rect x="112" y="334" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="135.0" y="355.0">0</text>
+  <rect x="164" y="334" width="46" height="40" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="187.0" y="355.0">2</text>
+  <rect x="216" y="334" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="239.0" y="355.0">1</text>
+  <rect x="268" y="334" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="291.0" y="355.0">1</text>
+  <rect x="320" y="334" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="343.0" y="355.0">2</text>
+  <path d="M181.0 386 L187.0 379 L193.0 386 Z" fill="#c96f4a"/>
+  <text class="ptr" x="187.0" y="401" text-anchor="middle">low, mid</text>
+  <path d="M285.0 386 L291.0 379 L297.0 386 Z" fill="#c96f4a"/>
+  <text class="ptr" x="291.0" y="401" text-anchor="middle">high</text>
+  <text class="strong" x="420" y="354">nums[mid] = 2: swap with high, high-- only</text>
+  <text class="small" x="420" y="374">the value that comes from high is unknown, so mid stays and looks again</text>
+  <rect x="60" y="412" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="83.0" y="433.0">0</text>
+  <rect x="112" y="412" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="135.0" y="433.0">0</text>
+  <rect x="164" y="412" width="46" height="40" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="187.0" y="433.0">1</text>
+  <rect x="216" y="412" width="46" height="40" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="239.0" y="433.0">1</text>
+  <rect x="268" y="412" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="291.0" y="433.0">2</text>
+  <rect x="320" y="412" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="343.0" y="433.0">2</text>
+  <path d="M181.0 464 L187.0 457 L193.0 464 Z" fill="#c96f4a"/>
+  <text class="ptr" x="187.0" y="479" text-anchor="middle">low, mid</text>
+  <path d="M233.0 464 L239.0 457 L245.0 464 Z" fill="#c96f4a"/>
+  <text class="ptr" x="239.0" y="479" text-anchor="middle">high</text>
+  <text class="label" x="420" y="432">nums[mid] = 1: already in place, mid++</text>
+  <rect x="60" y="490" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="83.0" y="511.0">0</text>
+  <rect x="112" y="490" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="135.0" y="511.0">0</text>
+  <rect x="164" y="490" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="187.0" y="511.0">1</text>
+  <rect x="216" y="490" width="46" height="40" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="239.0" y="511.0">1</text>
+  <rect x="268" y="490" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="291.0" y="511.0">2</text>
+  <rect x="320" y="490" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="343.0" y="511.0">2</text>
+  <path d="M181.0 542 L187.0 535 L193.0 542 Z" fill="#6f8c75"/>
+  <text class="ptrs" x="187.0" y="557" text-anchor="middle">low</text>
+  <path d="M233.0 542 L239.0 535 L245.0 542 Z" fill="#c96f4a"/>
+  <text class="ptr" x="239.0" y="557" text-anchor="middle">mid, high</text>
+  <text class="label" x="420" y="510">nums[mid] = 1: already in place, mid++</text>
+  <rect x="60" y="568" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="83.0" y="589.0">0</text>
+  <rect x="112" y="568" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="135.0" y="589.0">0</text>
+  <rect x="164" y="568" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="187.0" y="589.0">1</text>
+  <rect x="216" y="568" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="239.0" y="589.0">1</text>
+  <rect x="268" y="568" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="291.0" y="589.0">2</text>
+  <rect x="320" y="568" width="46" height="40" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="343.0" y="589.0">2</text>
+  <path d="M181.0 620 L187.0 613 L193.0 620 Z" fill="#6f8c75"/>
+  <text class="ptrs" x="187.0" y="635" text-anchor="middle">low</text>
+  <path d="M285.0 620 L291.0 613 L297.0 620 Z" fill="#c96f4a"/>
+  <text class="ptr" x="291.0" y="635" text-anchor="middle">mid</text>
+  <path d="M233.0 620 L239.0 613 L245.0 620 Z" fill="#c96f4a"/>
+  <text class="ptr" x="239.0" y="635" text-anchor="middle">high</text>
+  <text class="strong" x="420" y="588">mid passed high: the unknown zone is empty, sorted</text>
+  <path class="separator" d="M950 18 V660"/>
+  <text class="heading" x="975" y="36">2. Four zones</text>
+  <text class="small" x="975" y="58">Invariant on every row.</text>
+  <rect x="975" y="100" width="60" height="40" rx="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="1005.0" y="121.0"></text>
+  <text class="code" x="1052" y="117">[0, low)</text>
+  <text class="small" x="1052" y="135">all 0s</text>
+  <rect x="975" y="174" width="60" height="40" rx="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="1005.0" y="195.0"></text>
+  <text class="code" x="1052" y="191">[low, mid)</text>
+  <text class="small" x="1052" y="209">all 1s</text>
+  <rect x="975" y="248" width="60" height="40" rx="8" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="1005.0" y="269.0"></text>
+  <text class="code" x="1052" y="265">[mid, high]</text>
+  <text class="small" x="1052" y="283">unknown</text>
+  <rect x="975" y="322" width="60" height="40" rx="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="1005.0" y="343.0"></text>
+  <text class="code" x="1052" y="339">(high, end]</text>
+  <text class="small" x="1052" y="357">all 2s</text>
+  <text class="small" x="975" y="406">mid only stops when the</text>
+  <text class="small" x="975" y="424">unknown zone is empty.</text>
 </svg>

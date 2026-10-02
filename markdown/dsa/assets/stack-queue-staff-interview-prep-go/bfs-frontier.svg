@@ -1,48 +1,152 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="310" viewBox="0 0 680 310" role="img" aria-labelledby="t d">
-  <title id="t">BFS frontier: a queue dequeues whole layers in distance order</title>
-  <desc id="d">Grid with source at S and cells labeled by BFS distance 0, 1, 2, 3. A layer at distance d empties before any layer d+1 begins.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="title desc">
+  <title id="title">BFS frontier: a queue dequeues whole layers in distance order</title>
+  <desc id="desc">On a five by five grid with the start in the center, the queue first holds the start, then its four neighbors at distance 1, then eight cells at distance 2. A layer is fully dequeued before any cell of the next layer.</desc>
   <defs>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}
-      .l0{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.6}
-      .l1{fill:#f7dfae;stroke:#c88b30;stroke-width:1.2}
-      .l2{fill:#e9e0d5;stroke:#9d8a70;stroke-width:1.2}
-      .l3{fill:#d9ece0;stroke:#479a74;stroke-width:1.4}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}
-      .c{text-anchor:middle;dominant-baseline:middle}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect class="bg" width="680" height="310"/>
-  <rect class="card" x="8" y="8" width="664" height="294" rx="12"/>
-  <text class="t title" x="26" y="36">BFS frontier: a queue dequeues whole layers in distance order</text>
-
-  <g transform="translate(40,60)">
-    <rect class="l3" x="0"   y="0"   width="44" height="44" rx="6"/><text class="t val c" x="22" y="22">3</text>
-    <rect class="l2" x="48"  y="0"   width="44" height="44" rx="6"/><text class="t val c" x="70" y="22">2</text>
-    <rect class="l3" x="96"  y="0"   width="44" height="44" rx="6"/><text class="t val c" x="118" y="22">3</text>
-    <rect class="l2" x="0"   y="48"  width="44" height="44" rx="6"/><text class="t val c" x="22" y="70">2</text>
-    <rect class="l1" x="48"  y="48"  width="44" height="44" rx="6"/><text class="t val c" x="70" y="70">1</text>
-    <rect class="l2" x="96"  y="48"  width="44" height="44" rx="6"/><text class="t val c" x="118" y="70">2</text>
-    <rect class="l3" x="0"   y="96"  width="44" height="44" rx="6"/><text class="t val c" x="22" y="118">3</text>
-    <rect class="l0" x="48"  y="96"  width="44" height="44" rx="6"/><text class="t val c" x="70" y="118">S</text>
-    <rect class="l1" x="96"  y="96"  width="44" height="44" rx="6"/><text class="t val c" x="118" y="118">1</text>
-    <rect class="l2" x="0"   y="144" width="44" height="44" rx="6"/><text class="t val c" x="22" y="166">2</text>
-    <rect class="l1" x="48"  y="144" width="44" height="44" rx="6"/><text class="t val c" x="70" y="166">1</text>
-    <rect class="l2" x="96"  y="144" width="44" height="44" rx="6"/><text class="t val c" x="118" y="166">2</text>
-  </g>
-
-  <text class="t lab" x="230" y="76">queue state, snapshot at end of layer 1</text>
-
-  <text class="t lab c" x="260" y="110">front</text>
-  <rect class="l1" x="230" y="122" width="60" height="34" rx="6"/><text class="t val c" x="260" y="140">1</text>
-  <rect class="l1" x="292" y="122" width="60" height="34" rx="6"/><text class="t val c" x="322" y="140">1</text>
-  <rect class="l1" x="354" y="122" width="60" height="34" rx="6"/><text class="t val c" x="384" y="140">1</text>
-  <rect class="l1" x="416" y="122" width="60" height="34" rx="6"/><text class="t val c" x="446" y="140">1</text>
-  <text class="t lab c" x="446" y="110">back</text>
-
-  <text class="t lab" x="230" y="188">Only 1's are in the queue. Nothing labeled 2 arrives until every 1 has been served.</text>
-
-  <text class="t lab" x="26" y="240">Two ways to code it: (A) process one layer per outer iteration when you need the level number, (B) store the distance in each frame.</text>
-  <text class="t lab" x="26" y="264">Mark cells visited at enqueue time, not dequeue — else the same cell rides the queue through many neighbors and the distance invariant breaks.</text>
+  <text class="heading" x="40" y="36">1. Grid, start at the center</text>
+  <text class="small" x="40" y="58">Each cell shows its distance from the start.</text>
+  <text class="heading" x="420" y="36">2. The queue, layer by layer</text>
+  <text class="small" x="420" y="58">Dequeue a whole layer, enqueue the next.</text>
+  <text class="heading" x="820" y="36">3. Two ways to code it</text>
+  <path class="sep" d="M395 18 V422"/>
+  <path class="sep" d="M795 18 V422"/>
+  <rect class="bGhost" x="60" y="100" width="44" height="44" rx="6"/>
+  <text class="tiny" x="82" y="122" text-anchor="middle" dominant-baseline="central">4</text>
+  <rect class="bGhost" x="108" y="100" width="44" height="44" rx="6"/>
+  <text class="tiny" x="130" y="122" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bGhost" x="156" y="100" width="44" height="44" rx="6"/>
+  <text class="tiny" x="178" y="122" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bGhost" x="204" y="100" width="44" height="44" rx="6"/>
+  <text class="tiny" x="226" y="122" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bGhost" x="252" y="100" width="44" height="44" rx="6"/>
+  <text class="tiny" x="274" y="122" text-anchor="middle" dominant-baseline="central">4</text>
+  <rect class="bGhost" x="60" y="148" width="44" height="44" rx="6"/>
+  <text class="tiny" x="82" y="170" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bGhost" x="108" y="148" width="44" height="44" rx="6"/>
+  <text class="tiny" x="130" y="170" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bTop" x="156" y="148" width="44" height="44" rx="6"/>
+  <text class="codeW" x="178" y="170" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bGhost" x="204" y="148" width="44" height="44" rx="6"/>
+  <text class="tiny" x="226" y="170" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bGhost" x="252" y="148" width="44" height="44" rx="6"/>
+  <text class="tiny" x="274" y="170" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bGhost" x="60" y="196" width="44" height="44" rx="6"/>
+  <text class="tiny" x="82" y="218" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bTop" x="108" y="196" width="44" height="44" rx="6"/>
+  <text class="codeW" x="130" y="218" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bDone" x="156" y="196" width="44" height="44" rx="6"/>
+  <text class="codeW" x="178" y="218" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect class="bTop" x="204" y="196" width="44" height="44" rx="6"/>
+  <text class="codeW" x="226" y="218" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bGhost" x="252" y="196" width="44" height="44" rx="6"/>
+  <text class="tiny" x="274" y="218" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bGhost" x="60" y="244" width="44" height="44" rx="6"/>
+  <text class="tiny" x="82" y="266" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bGhost" x="108" y="244" width="44" height="44" rx="6"/>
+  <text class="tiny" x="130" y="266" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bTop" x="156" y="244" width="44" height="44" rx="6"/>
+  <text class="codeW" x="178" y="266" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bGhost" x="204" y="244" width="44" height="44" rx="6"/>
+  <text class="tiny" x="226" y="266" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bGhost" x="252" y="244" width="44" height="44" rx="6"/>
+  <text class="tiny" x="274" y="266" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bGhost" x="60" y="292" width="44" height="44" rx="6"/>
+  <text class="tiny" x="82" y="314" text-anchor="middle" dominant-baseline="central">4</text>
+  <rect class="bGhost" x="108" y="292" width="44" height="44" rx="6"/>
+  <text class="tiny" x="130" y="314" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bGhost" x="156" y="292" width="44" height="44" rx="6"/>
+  <text class="tiny" x="178" y="314" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bGhost" x="204" y="292" width="44" height="44" rx="6"/>
+  <text class="tiny" x="226" y="314" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bGhost" x="252" y="292" width="44" height="44" rx="6"/>
+  <text class="tiny" x="274" y="314" text-anchor="middle" dominant-baseline="central">4</text>
+  <circle class="bDone" cx="56" cy="372" r="6"/>
+  <text class="smallD" x="72" y="376">start, done</text>
+  <circle class="bTop" cx="176" cy="372" r="6"/>
+  <text class="smallD" x="192" y="376">in the queue now</text>
+  <text class="small" x="40" y="406">Faint numbers are the final distances,</text>
+  <text class="small" x="40" y="424">not yet reached.</text>
+  <text class="small" x="420" y="100">front</text>
+  <text class="small" x="720" y="100" text-anchor="end">back</text>
+  <rect class="bDone" x="420" y="110" width="34" height="30" rx="6"/>
+  <text class="codeW" x="437" y="125" text-anchor="middle" dominant-baseline="central">0</text>
+  <text class="small" x="470" y="130">start</text>
+  <rect class="bTop" x="420" y="190" width="34" height="30" rx="6"/>
+  <text class="codeW" x="437" y="205" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bTop" x="458" y="190" width="34" height="30" rx="6"/>
+  <text class="codeW" x="475" y="205" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bTop" x="496" y="190" width="34" height="30" rx="6"/>
+  <text class="codeW" x="513" y="205" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bTop" x="534" y="190" width="34" height="30" rx="6"/>
+  <text class="codeW" x="551" y="205" text-anchor="middle" dominant-baseline="central">1</text>
+  <text class="small" x="590" y="210">after dequeuing 0</text>
+  <rect class="bStone" x="420" y="270" width="34" height="30" rx="6"/>
+  <text class="codeW" x="437" y="285" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bStone" x="458" y="270" width="34" height="30" rx="6"/>
+  <text class="codeW" x="475" y="285" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bStone" x="496" y="270" width="34" height="30" rx="6"/>
+  <text class="codeW" x="513" y="285" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bStone" x="534" y="270" width="34" height="30" rx="6"/>
+  <text class="codeW" x="551" y="285" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bStone" x="572" y="270" width="34" height="30" rx="6"/>
+  <text class="codeW" x="589" y="285" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bStone" x="610" y="270" width="34" height="30" rx="6"/>
+  <text class="codeW" x="627" y="285" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bStone" x="648" y="270" width="34" height="30" rx="6"/>
+  <text class="codeW" x="665" y="285" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bStone" x="686" y="270" width="34" height="30" rx="6"/>
+  <text class="codeW" x="703" y="285" text-anchor="middle" dominant-baseline="central">2</text>
+  <text class="small" x="420" y="322">after dequeuing all four 1s</text>
+  <text class="small" x="420" y="370">Every 1 is dequeued before any 2.</text>
+  <text class="small" x="420" y="388">Layer number = distance from the start.</text>
+  <text class="labelB" x="820" y="106">A. One layer per outer loop</text>
+  <text class="code" x="820" y="130">width = len(q)</text>
+  <text class="code" x="820" y="152">process width nodes</text>
+  <text class="code" x="820" y="174">level++</text>
+  <text class="labelB" x="820" y="226">B. Carry the distance</text>
+  <text class="code" x="820" y="250">q := []frame{{root, 0}}</text>
+  <text class="code" x="820" y="272">each frame stores node and d</text>
+  <path class="sep" d="M820 322 H1170"/>
+  <text class="small" x="820" y="346">Mark visited when you enqueue, not when you</text>
+  <text class="small" x="820" y="364">dequeue. Otherwise a cell enters the queue</text>
+  <text class="small" x="820" y="382">through several neighbors and the layers break.</text>
 </svg>

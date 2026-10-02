@@ -1,72 +1,115 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="256" viewBox="0 0 760 256" role="img" aria-labelledby="t d">
-  <title id="t">The buffer stack evolving character by character on (u(love)i)</title>
-  <desc id="d">Scanning (u(love)i) left to right. Every open paren pushes a fresh empty buffer on top of the stack — the box currently being filled. Letters append to the top buffer. Every close paren reverses the top buffer and appends it to the buffer below. The stack goes empty,empty then empty,u then empty,u,empty then empty,u,love then empty,uevol then empty,uevoli then finally iloveu.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
+  <title id="title">Reverse Substrings: the stack while scanning (u(love)i)</title>
+  <desc id="desc">Each open parenthesis pushes an empty buffer and letters append to the top buffer. Each close parenthesis reverses the top buffer and appends it to the buffer below. The bottom buffer ends as iloveu.</desc>
   <defs>
     <style>
-      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
-      .title{font-size:15.5px;font-weight:700}
-      .lab{font-size:12px;fill:#526077}
-      .val{font-family:ui-monospace,Menlo,monospace;font-size:14px;font-weight:700;fill:#172033}
-      .empty{font-family:ui-monospace,Menlo,monospace;font-size:14px;fill:#98a2b3}
-      .hd{font-family:ui-monospace,Menlo,monospace;font-size:17px;font-weight:700}
-      .open{fill:#4f78b8}
-      .close{fill:#c98524}
-      .paused{fill:#f8fafc;stroke:#a7b0bf;stroke-width:1.2}
-      .active{fill:#fff7e6;stroke:#c98524;stroke-width:1.5}
-      .result{fill:#ecfdf5;stroke:#36856b;stroke-width:1.7}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .dash{stroke:#a7b0bf;stroke-width:1;stroke-dasharray:4 4}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect width="760" height="256" fill="#ffffff"/>
-  <text class="t title" x="28" y="26">Scanning (u(love)i) — every ( pushes an empty buffer; every ) reverses the top buffer and folds it down</text>
-
-  <!-- close-step annotations -->
-  <text class="t lab c" x="480" y="88">reverse love → evol, append</text>
-  <text class="t lab c" x="680" y="88">reverse uevoli → iloveu</text>
-
-  <!-- col0 '(' -->
-  <text class="t hd open c" x="80" y="56">(</text><text class="t lab c" x="80" y="72">open outer</text>
-  <rect class="paused" x="44" y="176" width="72" height="24" rx="5"/><text class="t empty c" x="80" y="188">""</text>
-  <rect class="active" x="44" y="149" width="72" height="24" rx="5"/><text class="t empty c" x="80" y="161">""</text>
-
-  <!-- col1 'u' -->
-  <text class="t hd c" x="180" y="56">u</text><text class="t lab c" x="180" y="72">fill</text>
-  <rect class="paused" x="144" y="176" width="72" height="24" rx="5"/><text class="t empty c" x="180" y="188">""</text>
-  <rect class="active" x="144" y="149" width="72" height="24" rx="5"/><text class="t val c" x="180" y="161">u</text>
-
-  <!-- col2 '(' -->
-  <text class="t hd open c" x="280" y="56">(</text><text class="t lab c" x="280" y="72">open inner</text>
-  <rect class="paused" x="244" y="176" width="72" height="24" rx="5"/><text class="t empty c" x="280" y="188">""</text>
-  <rect class="paused" x="244" y="149" width="72" height="24" rx="5"/><text class="t val c" x="280" y="161">u</text>
-  <rect class="active" x="244" y="122" width="72" height="24" rx="5"/><text class="t empty c" x="280" y="134">""</text>
-
-  <!-- col3 'love' -->
-  <text class="t hd c" x="380" y="56">love</text><text class="t lab c" x="380" y="72">fill l,o,v,e</text>
-  <rect class="paused" x="344" y="176" width="72" height="24" rx="5"/><text class="t empty c" x="380" y="188">""</text>
-  <rect class="paused" x="344" y="149" width="72" height="24" rx="5"/><text class="t val c" x="380" y="161">u</text>
-  <rect class="active" x="344" y="122" width="72" height="24" rx="5"/><text class="t val c" x="380" y="134">love</text>
-
-  <!-- col4 ')' -->
-  <text class="t hd close c" x="480" y="56">)</text><text class="t lab c" x="480" y="72">close</text>
-  <rect class="paused" x="444" y="176" width="72" height="24" rx="5"/><text class="t empty c" x="480" y="188">""</text>
-  <rect class="result" x="444" y="149" width="72" height="24" rx="5"/><text class="t val c" x="480" y="161">uevol</text>
-
-  <!-- col5 'i' -->
-  <text class="t hd c" x="580" y="56">i</text><text class="t lab c" x="580" y="72">fill</text>
-  <rect class="paused" x="544" y="176" width="72" height="24" rx="5"/><text class="t empty c" x="580" y="188">""</text>
-  <rect class="active" x="544" y="149" width="72" height="24" rx="5"/><text class="t val c" x="580" y="161">uevoli</text>
-
-  <!-- col6 ')' -->
-  <text class="t hd close c" x="680" y="56">)</text><text class="t lab c" x="680" y="72">close</text>
-  <rect class="result" x="644" y="176" width="72" height="24" rx="5"/><text class="t val c" x="680" y="188">iloveu</text>
-
-  <!-- root floor -->
-  <line class="dash" x1="34" y1="201" x2="726" y2="201"/>
-  <text class="t lab" x="34" y="216">bottom row = root, outside all parentheses (starts as an empty buffer)</text>
-
-  <!-- legend -->
-  <rect class="active" x="250" y="226" width="14" height="14" rx="3"/><text class="t lab" x="270" y="237">filling now</text>
-  <rect class="result" x="360" y="226" width="14" height="14" rx="3"/><text class="t lab" x="380" y="237">just folded into parent</text>
-  <rect class="paused" x="600" y="226" width="14" height="14" rx="3"/><text class="t lab" x="620" y="237">waiting</text>
+  <text class="heading" x="40" y="36">Reverse Substrings: the stack while scanning (u(love)i)</text>
+  <text class="small" x="40" y="58">Each frame holds the letters collected inside its open (. The bottom frame is outside all parentheses.</text>
+  <text class="codeL" x="110" y="104" text-anchor="middle">(</text>
+  <text class="small" x="110" y="128" text-anchor="middle">push empty</text>
+  <text class="small" x="110" y="146" text-anchor="middle">buffer</text>
+  <rect class="bWait" x="55" y="266" width="110" height="34" rx="6"/>
+  <text class="code" x="110" y="283" text-anchor="middle" dominant-baseline="central">""</text>
+  <rect class="bTop" x="55" y="226" width="110" height="34" rx="6"/>
+  <text class="codeW" x="110" y="243" text-anchor="middle" dominant-baseline="central">""</text>
+  <path class="floor" d="M45 305 H175"/>
+  <text class="codeL" x="260" y="104" text-anchor="middle">u</text>
+  <text class="small" x="260" y="128" text-anchor="middle">append u</text>
+  <rect class="bWait" x="205" y="266" width="110" height="34" rx="6"/>
+  <text class="code" x="260" y="283" text-anchor="middle" dominant-baseline="central">""</text>
+  <rect class="bTop" x="205" y="226" width="110" height="34" rx="6"/>
+  <text class="codeW" x="260" y="243" text-anchor="middle" dominant-baseline="central">u</text>
+  <path class="floor" d="M195 305 H325"/>
+  <text class="codeL" x="410" y="104" text-anchor="middle">(</text>
+  <text class="small" x="410" y="128" text-anchor="middle">push empty</text>
+  <text class="small" x="410" y="146" text-anchor="middle">buffer</text>
+  <rect class="bWait" x="355" y="266" width="110" height="34" rx="6"/>
+  <text class="code" x="410" y="283" text-anchor="middle" dominant-baseline="central">""</text>
+  <rect class="bWait" x="355" y="226" width="110" height="34" rx="6"/>
+  <text class="code" x="410" y="243" text-anchor="middle" dominant-baseline="central">u</text>
+  <rect class="bTop" x="355" y="186" width="110" height="34" rx="6"/>
+  <text class="codeW" x="410" y="203" text-anchor="middle" dominant-baseline="central">""</text>
+  <path class="floor" d="M345 305 H475"/>
+  <text class="codeL" x="560" y="104" text-anchor="middle">love</text>
+  <text class="small" x="560" y="128" text-anchor="middle">append</text>
+  <text class="small" x="560" y="146" text-anchor="middle">l, o, v, e</text>
+  <rect class="bWait" x="505" y="266" width="110" height="34" rx="6"/>
+  <text class="code" x="560" y="283" text-anchor="middle" dominant-baseline="central">""</text>
+  <rect class="bWait" x="505" y="226" width="110" height="34" rx="6"/>
+  <text class="code" x="560" y="243" text-anchor="middle" dominant-baseline="central">u</text>
+  <rect class="bTop" x="505" y="186" width="110" height="34" rx="6"/>
+  <text class="codeW" x="560" y="203" text-anchor="middle" dominant-baseline="central">love</text>
+  <path class="floor" d="M495 305 H625"/>
+  <text class="codeL" x="710" y="104" text-anchor="middle">)</text>
+  <text class="small" x="710" y="128" text-anchor="middle">reverse: love→evol</text>
+  <text class="small" x="710" y="146" text-anchor="middle">append below</text>
+  <rect class="bWait" x="655" y="266" width="110" height="34" rx="6"/>
+  <text class="code" x="710" y="283" text-anchor="middle" dominant-baseline="central">""</text>
+  <rect class="bDone" x="655" y="226" width="110" height="34" rx="6"/>
+  <text class="codeW" x="710" y="243" text-anchor="middle" dominant-baseline="central">uevol</text>
+  <path class="floor" d="M645 305 H775"/>
+  <text class="codeL" x="860" y="104" text-anchor="middle">i</text>
+  <text class="small" x="860" y="128" text-anchor="middle">append i</text>
+  <rect class="bWait" x="805" y="266" width="110" height="34" rx="6"/>
+  <text class="code" x="860" y="283" text-anchor="middle" dominant-baseline="central">""</text>
+  <rect class="bTop" x="805" y="226" width="110" height="34" rx="6"/>
+  <text class="codeW" x="860" y="243" text-anchor="middle" dominant-baseline="central">uevoli</text>
+  <path class="floor" d="M795 305 H925"/>
+  <text class="codeL" x="1010" y="104" text-anchor="middle">)</text>
+  <text class="small" x="1010" y="128" text-anchor="middle">reverse: uevoli</text>
+  <text class="small" x="1010" y="146" text-anchor="middle">→ iloveu</text>
+  <rect class="bDone" x="955" y="266" width="110" height="34" rx="6"/>
+  <text class="codeW" x="1010" y="283" text-anchor="middle" dominant-baseline="central">iloveu</text>
+  <path class="floor" d="M945 305 H1075"/>
+  <circle class="bTop" cx="48" cy="342" r="6"/>
+  <text class="smallD" x="64" y="346">filling now</text>
+  <circle class="bDone" cx="190" cy="342" r="6"/>
+  <text class="smallD" x="206" y="346">just received a child's result</text>
+  <circle class="bWait" cx="432" cy="342" r="6"/>
+  <text class="smallD" x="448" y="346">waiting</text>
+  <text class="codeT" x="40" y="382">(</text>
+  <text class="code" x="60" y="382">push empty buffer</text>
+  <text class="codeT" x="300" y="382">letter</text>
+  <text class="code" x="360" y="382">append to top</text>
+  <text class="codeT" x="560" y="382">)</text>
+  <text class="code" x="580" y="382">reverse top, append below</text>
 </svg>

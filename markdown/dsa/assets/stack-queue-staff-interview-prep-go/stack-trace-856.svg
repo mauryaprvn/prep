@@ -1,81 +1,125 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="850" height="256" viewBox="0 0 850 256" role="img" aria-labelledby="t d">
-  <title id="t">The score stack evolving character by character on (()(()))</title>
-  <desc id="d">Scanning (()(())) left to right. Every open paren pushes a fresh 0 on top of the stack — the box currently being filled. Every close paren turns the top box into its score, one for an empty pair or double otherwise, and adds it into the box below. The stack goes 0,0 then 0,0,0 then 0,1 then 0,1,0 then 0,1,0,0 then 0,1,1 then 0,3 then finally 6.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="title desc">
+  <title id="title">Score of Parentheses: the stack while scanning (()(()))</title>
+  <desc id="desc">Each open parenthesis pushes a fresh 0. Each close parenthesis pops the top value, turns it into 1 if it was 0 or into double its value otherwise, and adds it to the frame below. The bottom frame ends at 6.</desc>
   <defs>
     <style>
-      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
-      .title{font-size:15.5px;font-weight:700}
-      .lab{font-size:12px;fill:#526077}
-      .val{font-family:ui-monospace,Menlo,monospace;font-size:14px;font-weight:700;fill:#172033}
-      .hd{font-family:ui-monospace,Menlo,monospace;font-size:17px;font-weight:700}
-      .open{fill:#4f78b8}
-      .close{fill:#c98524}
-      .paused{fill:#f8fafc;stroke:#a7b0bf;stroke-width:1.2}
-      .active{fill:#fff7e6;stroke:#c98524;stroke-width:1.5}
-      .result{fill:#ecfdf5;stroke:#36856b;stroke-width:1.7}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .dash{stroke:#a7b0bf;stroke-width:1;stroke-dasharray:4 4}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect width="850" height="256" fill="#ffffff"/>
-  <text class="t title" x="28" y="26">Scanning (()(())) — every ( pushes a fresh box; every ) doubles the top box and folds it down</text>
-
-  <!-- close-step annotations -->
-  <text class="t lab c" x="277" y="88">() → +1</text>
-  <text class="t lab c" x="573" y="88">() → +1</text>
-  <text class="t lab c" x="672" y="88">2×1 → +2</text>
-  <text class="t lab c" x="770" y="88">2×3 → +6</text>
-
-  <!-- col0 '(' -->
-  <text class="t hd open c" x="79" y="56">(</text><text class="t lab c" x="79" y="72">open</text>
-  <rect class="paused" x="51" y="176" width="56" height="24" rx="5"/><text class="t val c" x="79" y="188">0</text>
-  <rect class="active" x="51" y="149" width="56" height="24" rx="5"/><text class="t val c" x="79" y="161">0</text>
-
-  <!-- col1 '(' -->
-  <text class="t hd open c" x="178" y="56">(</text><text class="t lab c" x="178" y="72">open</text>
-  <rect class="paused" x="150" y="176" width="56" height="24" rx="5"/><text class="t val c" x="178" y="188">0</text>
-  <rect class="paused" x="150" y="149" width="56" height="24" rx="5"/><text class="t val c" x="178" y="161">0</text>
-  <rect class="active" x="150" y="122" width="56" height="24" rx="5"/><text class="t val c" x="178" y="134">0</text>
-
-  <!-- col2 ')' -->
-  <text class="t hd close c" x="277" y="56">)</text><text class="t lab c" x="277" y="72">close</text>
-  <rect class="paused" x="249" y="176" width="56" height="24" rx="5"/><text class="t val c" x="277" y="188">0</text>
-  <rect class="result" x="249" y="149" width="56" height="24" rx="5"/><text class="t val c" x="277" y="161">1</text>
-
-  <!-- col3 '(' -->
-  <text class="t hd open c" x="375" y="56">(</text><text class="t lab c" x="375" y="72">open</text>
-  <rect class="paused" x="347" y="176" width="56" height="24" rx="5"/><text class="t val c" x="375" y="188">0</text>
-  <rect class="paused" x="347" y="149" width="56" height="24" rx="5"/><text class="t val c" x="375" y="161">1</text>
-  <rect class="active" x="347" y="122" width="56" height="24" rx="5"/><text class="t val c" x="375" y="134">0</text>
-
-  <!-- col4 '(' -->
-  <text class="t hd open c" x="474" y="56">(</text><text class="t lab c" x="474" y="72">open</text>
-  <rect class="paused" x="446" y="176" width="56" height="24" rx="5"/><text class="t val c" x="474" y="188">0</text>
-  <rect class="paused" x="446" y="149" width="56" height="24" rx="5"/><text class="t val c" x="474" y="161">1</text>
-  <rect class="paused" x="446" y="122" width="56" height="24" rx="5"/><text class="t val c" x="474" y="134">0</text>
-  <rect class="active" x="446" y="95" width="56" height="24" rx="5"/><text class="t val c" x="474" y="107">0</text>
-
-  <!-- col5 ')' -->
-  <text class="t hd close c" x="573" y="56">)</text><text class="t lab c" x="573" y="72">close</text>
-  <rect class="paused" x="545" y="176" width="56" height="24" rx="5"/><text class="t val c" x="573" y="188">0</text>
-  <rect class="paused" x="545" y="149" width="56" height="24" rx="5"/><text class="t val c" x="573" y="161">1</text>
-  <rect class="result" x="545" y="122" width="56" height="24" rx="5"/><text class="t val c" x="573" y="134">1</text>
-
-  <!-- col6 ')' -->
-  <text class="t hd close c" x="672" y="56">)</text><text class="t lab c" x="672" y="72">close</text>
-  <rect class="paused" x="644" y="176" width="56" height="24" rx="5"/><text class="t val c" x="672" y="188">0</text>
-  <rect class="result" x="644" y="149" width="56" height="24" rx="5"/><text class="t val c" x="672" y="161">3</text>
-
-  <!-- col7 ')' -->
-  <text class="t hd close c" x="770" y="56">)</text><text class="t lab c" x="770" y="72">close</text>
-  <rect class="result" x="742" y="176" width="56" height="24" rx="5"/><text class="t val c" x="770" y="188">6</text>
-
-  <!-- root floor -->
-  <line class="dash" x1="40" y1="201" x2="810" y2="201"/>
-  <text class="t lab" x="40" y="216">bottom row = root, outside all parentheses (the sentinel 0)</text>
-
-  <!-- legend -->
-  <rect class="active" x="430" y="226" width="14" height="14" rx="3"/><text class="t lab" x="450" y="237">filling now</text>
-  <rect class="result" x="540" y="226" width="14" height="14" rx="3"/><text class="t lab" x="560" y="237">just folded into parent</text>
-  <rect class="paused" x="710" y="226" width="14" height="14" rx="3"/><text class="t lab" x="730" y="237">waiting</text>
+  <text class="heading" x="40" y="36">Score of Parentheses: the stack while scanning (()(()))</text>
+  <text class="small" x="40" y="58">Each frame holds the score completed so far inside its open (. The bottom frame is outside all parentheses.</text>
+  <text class="codeL" x="110" y="104" text-anchor="middle">(</text>
+  <text class="small" x="110" y="128" text-anchor="middle">push 0</text>
+  <rect class="bWait" x="62" y="286" width="96" height="34" rx="6"/>
+  <text class="code" x="110" y="303" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect class="bTop" x="62" y="246" width="96" height="34" rx="6"/>
+  <text class="codeW" x="110" y="263" text-anchor="middle" dominant-baseline="central">0</text>
+  <path class="floor" d="M52 325 H168"/>
+  <text class="codeL" x="242" y="104" text-anchor="middle">(</text>
+  <text class="small" x="242" y="128" text-anchor="middle">push 0</text>
+  <rect class="bWait" x="194" y="286" width="96" height="34" rx="6"/>
+  <text class="code" x="242" y="303" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect class="bWait" x="194" y="246" width="96" height="34" rx="6"/>
+  <text class="code" x="242" y="263" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect class="bTop" x="194" y="206" width="96" height="34" rx="6"/>
+  <text class="codeW" x="242" y="223" text-anchor="middle" dominant-baseline="central">0</text>
+  <path class="floor" d="M184 325 H300"/>
+  <text class="codeL" x="374" y="104" text-anchor="middle">)</text>
+  <text class="small" x="374" y="128" text-anchor="middle">pop 0</text>
+  <text class="small" x="374" y="146" text-anchor="middle">() → +1</text>
+  <rect class="bWait" x="326" y="286" width="96" height="34" rx="6"/>
+  <text class="code" x="374" y="303" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect class="bDone" x="326" y="246" width="96" height="34" rx="6"/>
+  <text class="codeW" x="374" y="263" text-anchor="middle" dominant-baseline="central">1</text>
+  <path class="floor" d="M316 325 H432"/>
+  <text class="codeL" x="506" y="104" text-anchor="middle">(</text>
+  <text class="small" x="506" y="128" text-anchor="middle">push 0</text>
+  <rect class="bWait" x="458" y="286" width="96" height="34" rx="6"/>
+  <text class="code" x="506" y="303" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect class="bWait" x="458" y="246" width="96" height="34" rx="6"/>
+  <text class="code" x="506" y="263" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bTop" x="458" y="206" width="96" height="34" rx="6"/>
+  <text class="codeW" x="506" y="223" text-anchor="middle" dominant-baseline="central">0</text>
+  <path class="floor" d="M448 325 H564"/>
+  <text class="codeL" x="638" y="104" text-anchor="middle">(</text>
+  <text class="small" x="638" y="128" text-anchor="middle">push 0</text>
+  <rect class="bWait" x="590" y="286" width="96" height="34" rx="6"/>
+  <text class="code" x="638" y="303" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect class="bWait" x="590" y="246" width="96" height="34" rx="6"/>
+  <text class="code" x="638" y="263" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bWait" x="590" y="206" width="96" height="34" rx="6"/>
+  <text class="code" x="638" y="223" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect class="bTop" x="590" y="166" width="96" height="34" rx="6"/>
+  <text class="codeW" x="638" y="183" text-anchor="middle" dominant-baseline="central">0</text>
+  <path class="floor" d="M580 325 H696"/>
+  <text class="codeL" x="770" y="104" text-anchor="middle">)</text>
+  <text class="small" x="770" y="128" text-anchor="middle">pop 0</text>
+  <text class="small" x="770" y="146" text-anchor="middle">() → +1</text>
+  <rect class="bWait" x="722" y="286" width="96" height="34" rx="6"/>
+  <text class="code" x="770" y="303" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect class="bWait" x="722" y="246" width="96" height="34" rx="6"/>
+  <text class="code" x="770" y="263" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bDone" x="722" y="206" width="96" height="34" rx="6"/>
+  <text class="codeW" x="770" y="223" text-anchor="middle" dominant-baseline="central">1</text>
+  <path class="floor" d="M712 325 H828"/>
+  <text class="codeL" x="902" y="104" text-anchor="middle">)</text>
+  <text class="small" x="902" y="128" text-anchor="middle">pop 1</text>
+  <text class="small" x="902" y="146" text-anchor="middle">2×1 → +2</text>
+  <rect class="bWait" x="854" y="286" width="96" height="34" rx="6"/>
+  <text class="code" x="902" y="303" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect class="bDone" x="854" y="246" width="96" height="34" rx="6"/>
+  <text class="codeW" x="902" y="263" text-anchor="middle" dominant-baseline="central">3</text>
+  <path class="floor" d="M844 325 H960"/>
+  <text class="codeL" x="1034" y="104" text-anchor="middle">)</text>
+  <text class="small" x="1034" y="128" text-anchor="middle">pop 3</text>
+  <text class="small" x="1034" y="146" text-anchor="middle">2×3 → +6</text>
+  <rect class="bDone" x="986" y="286" width="96" height="34" rx="6"/>
+  <text class="codeW" x="1034" y="303" text-anchor="middle" dominant-baseline="central">6</text>
+  <path class="floor" d="M976 325 H1092"/>
+  <circle class="bTop" cx="48" cy="362" r="6"/>
+  <text class="smallD" x="64" y="366">filling now</text>
+  <circle class="bDone" cx="190" cy="362" r="6"/>
+  <text class="smallD" x="206" y="366">just received a child's result</text>
+  <circle class="bWait" cx="432" cy="362" r="6"/>
+  <text class="smallD" x="448" y="366">waiting</text>
+  <text class="codeT" x="40" y="402">(</text>
+  <text class="code" x="60" y="402">push 0</text>
+  <text class="codeT" x="190" y="402">)</text>
+  <text class="code" x="210" y="402">x := pop(); top += (x == 0 ? 1 : 2·x)</text>
 </svg>

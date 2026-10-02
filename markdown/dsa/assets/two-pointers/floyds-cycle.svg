@@ -1,71 +1,104 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
-  <title id="title">Floyd's tortoise and hare: cycle detection and entry point</title>
-  <desc id="desc">A linked list with a tail that loops back. Slow moves one step per tick, fast moves two. Inside the cycle, fast gains one step on slow each tick, so they must meet.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">Linked List Cycle, fast gains one node per round and meets slow inside the cycle</title>
+  <desc id="desc">List 3, 2, 0, minus 4 with the tail pointing back to 2. Slow moves one node and fast moves two. They meet at minus 4 after three rounds. Resetting slow to the head and moving both one node at a time makes them meet again at the cycle entry, node 2, because the head to entry distance equals a whole number of laps minus the entry to meeting distance.</desc>
   <defs>
-    <marker id="arrow8" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
-    </marker>
     <style>
-      .title { font: 600 17px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
-      .label { font: 600 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .node { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; }
-      .entry { fill: #fde68a; stroke: #f59e0b; stroke-width: 2; }
-      .meet  { fill: #dcfce7; stroke: #22c55e; stroke-width: 2; }
-      .slow  { fill: #bae6fd; stroke: #0ea5e9; stroke-width: 2; }
-      .hare  { fill: #fecaca; stroke: #ef4444; stroke-width: 2; }
-      .edge  { stroke: #334155; stroke-width: 1.6; marker-end: url(#arrow8); fill: none; }
-      .loop  { stroke: #334155; stroke-width: 1.6; marker-end: url(#arrow8); fill: none; stroke-dasharray: 5 4; }
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
     </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
   </defs>
-
-  <text x="32" y="30" class="title">Floyd's cycle: slow moves 1 step, fast moves 2 steps; meeting proves a cycle exists.</text>
-
-  <g transform="translate(48 90)">
-    <circle class="node" cx="30" cy="30" r="22"/>
-    <text class="label" x="22" y="36">A</text>
-    <circle class="node" cx="110" cy="30" r="22"/>
-    <text class="label" x="102" y="36">B</text>
-    <circle class="entry" cx="190" cy="30" r="22"/>
-    <text class="label" x="182" y="36">C</text>
-    <circle class="node" cx="290" cy="30" r="22"/>
-    <text class="label" x="282" y="36">D</text>
-    <circle class="meet" cx="390" cy="30" r="22"/>
-    <text class="label" x="382" y="36">E</text>
-    <circle class="node" cx="490" cy="30" r="22"/>
-    <text class="label" x="482" y="36">F</text>
-    <circle class="node" cx="440" cy="120" r="22"/>
-    <text class="label" x="432" y="126">G</text>
-    <circle class="node" cx="340" cy="120" r="22"/>
-    <text class="label" x="332" y="126">H</text>
-
-    <path class="edge" d="M52 30 L88 30"/>
-    <path class="edge" d="M132 30 L168 30"/>
-    <path class="edge" d="M212 30 L268 30"/>
-    <path class="edge" d="M312 30 L368 30"/>
-    <path class="edge" d="M412 30 L468 30"/>
-    <path class="edge" d="M482 50 L458 100"/>
-    <path class="edge" d="M418 124 L362 124"/>
-    <path class="loop" d="M318 120 Q 210 120 195 50"/>
-
-    <text class="small" x="160" y="78">cycle entry C</text>
-    <text class="small" x="360" y="78">slow and fast meet at E</text>
-  </g>
-
-  <g transform="translate(48 240)">
-    <text class="title" x="0" y="0">Math behind detectCycle</text>
-    <text class="small" x="0" y="22">Let L = head -&gt; entry, C = cycle length, k = entry -&gt; meeting point.</text>
-    <text class="small" x="0" y="42">slow walked L + k, fast walked 2(L + k) = L + k + nC, so L = nC - k.</text>
-    <text class="small" x="0" y="62">Reset slow to head and step both by 1: slow walks L, fast walks nC - k from</text>
-    <text class="small" x="0" y="82">the meeting point and lands on the entry. They meet at C.</text>
-  </g>
-
-  <g transform="translate(620 90)">
-    <rect x="0" y="0" width="300" height="130" rx="10" fill="#fff7ed" stroke="#f97316"/>
-    <text class="title" x="14" y="28">Why they must meet</text>
-    <text class="small" x="14" y="52">Once both are inside the cycle, fast</text>
-    <text class="small" x="14" y="72">gains exactly one step on slow per tick.</text>
-    <text class="small" x="14" y="92">The gap shrinks from at most C to 0,</text>
-    <text class="small" x="14" y="112">so they collide within C steps.</text>
-  </g>
+    <text class="heading" x="40" y="36">1. Phase 1: fast gains one node per round</text>
+  <text class="small" x="40" y="58">head = [3,2,0,-4], tail points back to index 1   (LeetCode example 1)</text>
+  <path d="M115.0 190.0 L200.0 190.0" fill="none" stroke="#a8a29e" stroke-width="2" stroke-linecap="round"/>
+  <path d="M205.0 190.0 L194.0 195.0 L194.0 185.0 Z" fill="#a8a29e"/>
+  <path d="M252.65457849988164 179.4278633667219 L352.81450580014206 132.68656395993372" fill="none" stroke="#a8a29e" stroke-width="2" stroke-linecap="round"/>
+  <path d="M357.3 130.6 L349.5 139.8 L345.3 130.7 Z" fill="#a8a29e"/>
+  <path d="M380.0 145.0 L380.0 230.0" fill="none" stroke="#a8a29e" stroke-width="2" stroke-linecap="round"/>
+  <path d="M380.0 235.0 L375.0 224.0 L385.0 224.0 Z" fill="#a8a29e"/>
+  <path d="M357.3454215001184 249.4278633667219 L257.18549419985794 202.68656395993372" fill="none" stroke="#a8a29e" stroke-width="2" stroke-linecap="round"/>
+  <path d="M252.7 200.6 L264.7 200.7 L260.5 209.8 Z" fill="#a8a29e"/>
+  <circle cx="90" cy="190" r="25" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="90" y="191">3</text>
+  <circle cx="230" cy="190" r="25" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="230" y="191">2</text>
+  <circle cx="380" cy="120" r="25" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="380" y="121">0</text>
+  <circle cx="380" cy="260" r="25" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="380" y="261">-4</text>
+  <text class="small" x="90" y="234" text-anchor="middle">head</text>
+  <text class="small" x="230" y="234" text-anchor="middle">cycle entry</text>
+  <text class="ptr" x="414" y="264">meet</text>
+  <text class="small" x="60" y="330">round</text>
+  <text class="small" x="150" y="330">slow</text>
+  <text class="small" x="240" y="330">fast</text>
+  <text class="small" x="330" y="330">fast is ahead of slow by</text>
+  <path class="separator" d="M60 342 H570"/>
+  <text class="code" x="60" y="370">0</text>
+  <text class="code" x="150" y="370">3</text>
+  <text class="code" x="240" y="370">3</text>
+  <text class="code" x="330" y="370">0</text>
+  <text class="code" x="60" y="404">1</text>
+  <text class="code" x="150" y="404">2</text>
+  <text class="code" x="240" y="404">0</text>
+  <text class="code" x="330" y="404">1</text>
+  <text class="code" x="60" y="438">2</text>
+  <text class="code" x="150" y="438">0</text>
+  <text class="code" x="240" y="438">2</text>
+  <text class="code" x="330" y="438">2</text>
+  <text class="codeb" x="60" y="472">3</text>
+  <text class="codeb" x="150" y="472">-4</text>
+  <text class="codeb" x="240" y="472">-4</text>
+  <text class="codeb" x="330" y="472">3 = C, fast lapped slow: same node, cycle found</text>
+  <text class="small" x="60" y="512">Inside a cycle of length C, fast pulls one node further ahead each round. At C it has lapped slow.</text>
+  <path class="separator" d="M620 18 V540"/>
+  <text class="heading" x="650" y="36">2. Phase 2: reset slow to head, step both by 1</text>
+  <text class="small" x="650" y="58">Both walk L = 1 step and land on the cycle entry.</text>
+  <path d="M715.0 190.0 L800.0 190.0" fill="none" stroke="#d6d3d1" stroke-width="2" stroke-linecap="round"/>
+  <path d="M805.0 190.0 L794.0 195.0 L794.0 185.0 Z" fill="#d6d3d1"/>
+  <path d="M852.6545784998816 179.4278633667219 L952.814505800142 132.68656395993372" fill="none" stroke="#d6d3d1" stroke-width="2" stroke-linecap="round"/>
+  <path d="M957.3 130.6 L949.5 139.8 L945.3 130.7 Z" fill="#d6d3d1"/>
+  <path d="M980.0 145.0 L980.0 230.0" fill="none" stroke="#d6d3d1" stroke-width="2" stroke-linecap="round"/>
+  <path d="M980.0 235.0 L975.0 224.0 L985.0 224.0 Z" fill="#d6d3d1"/>
+  <path d="M957.3454215001184 249.4278633667219 L857.185494199858 202.68656395993372" fill="none" stroke="#d6d3d1" stroke-width="2" stroke-linecap="round"/>
+  <path d="M852.7 200.6 L864.7 200.7 L860.5 209.8 Z" fill="#d6d3d1"/>
+  <path d="M715.0 190.0 L800.0 190.0" fill="none" stroke="#c96f4a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M805.0 190.0 L794.0 195.0 L794.0 185.0 Z" fill="#c96f4a"/>
+  <path d="M957.3454215001184 249.4278633667219 L857.185494199858 202.68656395993372" fill="none" stroke="#73907a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M852.7 200.6 L864.7 200.7 L860.5 209.8 Z" fill="#73907a"/>
+  <circle cx="690" cy="190" r="25" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="690" y="191">3</text>
+  <circle cx="830" cy="190" r="25" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="830" y="191">2</text>
+  <circle cx="980" cy="120" r="25" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="980" y="121">0</text>
+  <circle cx="980" cy="260" r="25" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="980" y="261">-4</text>
+  <text class="ptr" x="690" y="234" text-anchor="middle">slow (reset)</text>
+  <text class="ptrs" x="1014" y="264">fast (from meeting point)</text>
+  <text class="ptr" x="830" y="234" text-anchor="middle">both arrive</text>
+  <text class="label" x="660" y="330">Let L = head to entry, k = entry to meeting point, C = cycle length.</text>
+  <text class="small" x="660" y="366">slow walked L + k when they met; fast walked twice that:</text>
+  <text class="code" x="660" y="388">2(L + k) = L + k + nC   →   L = nC − k</text>
+  <text class="small" x="660" y="424">In this list L = 1, k = 2, C = 3, n = 1:   1 = 3 − 2.</text>
+  <text class="small" x="660" y="450">From the head, slow needs L steps to reach the entry.</text>
+  <text class="small" x="660" y="468">From the meeting point, fast needs nC − k steps, which is</text>
+  <text class="small" x="660" y="486">the rest of a lap that ends at the same entry node.</text>
+  <text class="strong" x="660" y="520">They collide at the entry: return that node.</text>
 </svg>

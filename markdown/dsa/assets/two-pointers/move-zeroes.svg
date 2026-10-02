@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">Move Zeroes, a swap drops each nonzero at write and pushes a zero to read</title>
+  <desc id="desc">Array 0 1 0 3 12. The read pointer scans. Each nonzero value is swapped with the element at write, so nonzero values gather at the front in order and the zeros pile up between write and read, ending at the back.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
+    </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+  </defs>
+    <text class="heading" x="40" y="36">1. Swap each nonzero to write; zeros collect behind it</text>
+  <text class="small" x="40" y="58">nums = [0,1,0,3,12]   (LeetCode example, answer [1,3,12,0,0])</text>
+  <rect x="60" y="120" width="56" height="42" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="88.0" y="142.0">0</text>
+  <rect x="124" y="120" width="56" height="42" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="152.0" y="142.0">1</text>
+  <rect x="188" y="120" width="56" height="42" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="216.0" y="142.0">0</text>
+  <rect x="252" y="120" width="56" height="42" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="280.0" y="142.0">3</text>
+  <rect x="316" y="120" width="56" height="42" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="344.0" y="142.0">12</text>
+  <path d="M82.0 108 L88.0 115 L94.0 108 Z" fill="#c96f4a"/>
+  <text class="ptr" x="88.0" y="103" text-anchor="middle">read</text>
+  <path d="M82.0 174 L88.0 167 L94.0 174 Z" fill="#6f8c75"/>
+  <text class="ptrs" x="88.0" y="189" text-anchor="middle">write</text>
+  <text class="label" x="470" y="146">start: write = 0, read = 0</text>
+  <rect x="60" y="210" width="56" height="42" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="88.0" y="232.0">1</text>
+  <rect x="124" y="210" width="56" height="42" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="152.0" y="232.0">0</text>
+  <rect x="188" y="210" width="56" height="42" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="216.0" y="232.0">0</text>
+  <rect x="252" y="210" width="56" height="42" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="280.0" y="232.0">3</text>
+  <rect x="316" y="210" width="56" height="42" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="344.0" y="232.0">12</text>
+  <path d="M146.0 198 L152.0 205 L158.0 198 Z" fill="#c96f4a"/>
+  <text class="ptr" x="152.0" y="193" text-anchor="middle">read</text>
+  <path d="M146.0 264 L152.0 257 L158.0 264 Z" fill="#6f8c75"/>
+  <text class="ptrs" x="152.0" y="279" text-anchor="middle">write</text>
+  <text class="label" x="470" y="236">read 1: 1 is nonzero. Swap nums[0] and nums[1]: it goes to write, the zero goes to read. write = 1</text>
+  <rect x="60" y="300" width="56" height="42" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="88.0" y="322.0">1</text>
+  <rect x="124" y="300" width="56" height="42" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="152.0" y="322.0">3</text>
+  <rect x="188" y="300" width="56" height="42" rx="7" fill="#f5f5f4" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <text class="celld" x="216.0" y="322.0">0</text>
+  <rect x="252" y="300" width="56" height="42" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="280.0" y="322.0">0</text>
+  <rect x="316" y="300" width="56" height="42" rx="7" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="344.0" y="322.0">12</text>
+  <path d="M274.0 288 L280.0 295 L286.0 288 Z" fill="#c96f4a"/>
+  <text class="ptr" x="280.0" y="283" text-anchor="middle">read</text>
+  <path d="M210.0 354 L216.0 347 L222.0 354 Z" fill="#6f8c75"/>
+  <text class="ptrs" x="216.0" y="369" text-anchor="middle">write</text>
+  <text class="label" x="470" y="326">read 3: 3 is nonzero. Swap nums[1] and nums[3]: it goes to write, the zero goes to read. write = 2</text>
+  <rect x="60" y="390" width="56" height="42" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="88.0" y="412.0">1</text>
+  <rect x="124" y="390" width="56" height="42" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="152.0" y="412.0">3</text>
+  <rect x="188" y="390" width="56" height="42" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="216.0" y="412.0">12</text>
+  <rect x="252" y="390" width="56" height="42" rx="7" fill="#f5f5f4" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <text class="celld" x="280.0" y="412.0">0</text>
+  <rect x="316" y="390" width="56" height="42" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="344.0" y="412.0">0</text>
+  <path d="M338.0 378 L344.0 385 L350.0 378 Z" fill="#c96f4a"/>
+  <text class="ptr" x="344.0" y="373" text-anchor="middle">read</text>
+  <path d="M274.0 444 L280.0 437 L286.0 444 Z" fill="#6f8c75"/>
+  <text class="ptrs" x="280.0" y="459" text-anchor="middle">write</text>
+  <text class="label" x="470" y="416">read 4: 12 is nonzero. Swap nums[2] and nums[4]: it goes to write, the zero goes to read. write = 3</text>
+  <path class="separator" d="M40 468 H1160"/>
+  <text class="small" x="40" y="500">The dashed tiles between write and read are all zeros. The swap moves the zero at write out to read, so no zero is lost.</text>
+  <text class="small" x="40" y="518">Assigning nums[write] = nums[read] would overwrite those zeros. Remove Duplicates could assign because its stale tiles were not part of the answer.</text>
+  <rect x="40" y="536" width="30" height="22" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="cellw" x="55.0" y="548.0"></text>
+  <text class="small" x="80" y="552">nonzero prefix nums[0:write]</text>
+  <rect x="279.20000000000005" y="536" width="30" height="22" rx="5" fill="#f5f5f4" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <text class="celld" x="294.20000000000005" y="548.0"></text>
+  <text class="small" x="319.20000000000005" y="552">zeros parked in [write:read)</text>
+  <rect x="518.4000000000001" y="536" width="30" height="22" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="533.4000000000001" y="548.0"></text>
+  <text class="small" x="558.4000000000001" y="552">read</text>
+  <rect x="604.0000000000001" y="536" width="30" height="22" rx="5" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="cellk" x="619.0000000000001" y="548.0"></text>
+  <text class="small" x="644.0000000000001" y="552">unread</text>
+</svg>

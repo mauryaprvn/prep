@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 190" role="img" aria-labelledby="title desc">
+  <title id="title">The tool boundary</title>
+  <desc id="desc">A model proposes JSON. The dispatcher looks up a tool in the registry, prepares checked arguments, asks policy, then runs the Go tool to read Kubernetes logs.</desc>
+  <rect width="920" height="190" rx="18" fill="#f8f5ef"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" text-anchor="middle">
+    <rect x="28" y="48" width="150" height="92" rx="12" fill="#e9dfd2" stroke="#b9a893"/>
+    <text x="103" y="84" font-size="17" fill="#3d352c">Model proposal</text>
+    <text x="103" y="108" font-size="13" fill="#625649">JSON, not an action</text>
+
+    <rect x="214" y="48" width="150" height="92" rx="12" fill="#efe8dc" stroke="#b9a893"/>
+    <text x="289" y="84" font-size="17" fill="#3d352c">Registry</text>
+    <text x="289" y="108" font-size="13" fill="#625649">name lookup only</text>
+
+    <rect x="400" y="48" width="150" height="92" rx="12" fill="#e8eadf" stroke="#9da78b"/>
+    <text x="475" y="84" font-size="17" fill="#3d352c">Policy</text>
+    <text x="475" y="108" font-size="13" fill="#625649">run scope</text>
+
+    <rect x="586" y="48" width="150" height="92" rx="12" fill="#dfe8e5" stroke="#93aba5"/>
+    <text x="661" y="84" font-size="17" fill="#3d352c">Go tool</text>
+    <text x="661" y="108" font-size="13" fill="#625649">bounded read</text>
+
+    <rect x="772" y="48" width="120" height="92" rx="12" fill="#e6e9ec" stroke="#a3adb8"/>
+    <text x="832" y="84" font-size="17" fill="#3d352c">Kubernetes</text>
+    <text x="832" y="108" font-size="13" fill="#625649">pods/log</text>
+  </g>
+  <g fill="none" stroke="#8b7e70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M178 94h31m-7-6 7 6-7 6"/>
+    <path d="M364 94h31m-7-6 7 6-7 6"/>
+    <path d="M550 94h31m-7-6 7 6-7 6"/>
+    <path d="M736 94h31m-7-6 7 6-7 6"/>
+  </g>
+  <text x="460" y="166" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#766b60">The dispatcher controls lookup, preparation, policy, and execution.</text>
+</svg>

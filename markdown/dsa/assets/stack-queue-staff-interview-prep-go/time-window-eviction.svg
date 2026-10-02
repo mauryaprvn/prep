@@ -1,32 +1,96 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="260" viewBox="0 0 680 260" role="img" aria-labelledby="t d">
-  <title id="t">Time window: drop the front while its timestamp is older than now − W</title>
-  <desc id="d">Timestamps 1, 100, 3001, 3002 with window 3000 and now=3002. Front 1 is stale (1 &lt; 2), so it evicts. 100 survives.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="title desc">
+  <title id="title">Time window: drop the front while it is older than now − W</title>
+  <desc id="desc">Pings at 1, 100, 3001 and 3002 with a window of 3000. At ping 3002 the cutoff is 2, so the front entry 1 is dequeued, and 100 is fresh so eviction stops. The queue length 3 is the answer.</desc>
   <defs>
-    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c66666"/></marker>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.6}
-      .dead{fill:#f6d6d3;stroke:#c66666;stroke-width:1.6}
-      .cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .dash{stroke:#c66666;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect class="bg" width="680" height="260"/>
-  <rect class="card" x="8" y="8" width="664" height="244" rx="12"/>
-  <text class="t title" x="26" y="36">Time window: drop the front while its timestamp is older than now − W</text>
-
-  <text class="t lab" x="26" y="70">now = 3002, window W = 3000, cutoff = 2</text>
-
-  <text class="t lab" x="80" y="98">front</text>
-  <rect class="dead" x="60" y="112" width="90" height="42" rx="6"/><text class="t val c" x="105" y="134">t=1</text>
-  <rect class="ans"  x="160" y="112" width="90" height="42" rx="6"/><text class="t val c" x="205" y="134">t=100</text>
-  <rect class="ans"  x="260" y="112" width="90" height="42" rx="6"/><text class="t val c" x="305" y="134">t=3001</text>
-  <rect class="cur"  x="360" y="112" width="90" height="42" rx="6"/><text class="t val c" x="405" y="134">t=3002</text>
-
-  <path class="dash" d="M105 156 L105 200"/>
-  <text class="t lab c" x="105" y="212">evict, 1 &lt; 2</text>
-
-  <text class="t lab" x="26" y="230">Every timestamp is enqueued once and dequeued once; the amortized cost of an eviction is O(1) per operation.</text>
+  <text class="heading" x="40" y="36">1. Pings in the last 3000</text>
+  <text class="small" x="40" y="58">ping(t) counts times in [t − 3000, t].</text>
+  <text class="heading" x="420" y="36">2. The queue at ping(3002)</text>
+  <text class="small" x="420" y="58">Enqueue, then drop stale fronts.</text>
+  <text class="heading" x="820" y="36">3. Why a queue</text>
+  <path class="sep" d="M395 18 V362"/>
+  <path class="sep" d="M795 18 V362"/>
+  <rect class="bDash" x="40" y="100" width="76" height="36" rx="8"/>
+  <text class="dim" x="78" y="118" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bWait" x="124" y="100" width="76" height="36" rx="8"/>
+  <text class="code" x="162" y="118" text-anchor="middle" dominant-baseline="central">100</text>
+  <rect class="bWait" x="208" y="100" width="76" height="36" rx="8"/>
+  <text class="code" x="246" y="118" text-anchor="middle" dominant-baseline="central">3001</text>
+  <rect class="bTop" x="292" y="100" width="76" height="36" rx="8"/>
+  <text class="codeW" x="330" y="118" text-anchor="middle" dominant-baseline="central">3002</text>
+  <path class="lnT" d="M128 148 V158 H376 V148"/>
+  <text class="code" x="252" y="178" text-anchor="middle">window [2, 3002]</text>
+  <text class="small" x="40" y="178"></text>
+  <text class="small" x="40" y="226">cutoff = 3002 − 3000 = 2</text>
+  <text class="small" x="40" y="244">1 &lt; 2, so the ping at 1 is stale.</text>
+  <text class="code" x="40" y="280">ping(1) = 1</text>
+  <text class="code" x="40" y="302">ping(100) = 2</text>
+  <text class="code" x="40" y="324">ping(3001) = 3</text>
+  <text class="code" x="40" y="346">ping(3002) = 3</text>
+  <text class="small" x="420" y="100">after enqueue(3002)</text>
+  <rect class="bTopO" x="420" y="110" width="70" height="32" rx="6"/>
+  <text class="code" x="455" y="126" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bWait" x="496" y="110" width="70" height="32" rx="6"/>
+  <text class="code" x="531" y="126" text-anchor="middle" dominant-baseline="central">100</text>
+  <rect class="bWait" x="572" y="110" width="70" height="32" rx="6"/>
+  <text class="code" x="607" y="126" text-anchor="middle" dominant-baseline="central">3001</text>
+  <rect class="bWait" x="648" y="110" width="70" height="32" rx="6"/>
+  <text class="code" x="683" y="126" text-anchor="middle" dominant-baseline="central">3002</text>
+  <text class="code" x="420" y="168">front 1 &lt; 2: dequeue</text>
+  <text class="small" x="420" y="214">after dequeue</text>
+  <rect class="bTopO" x="420" y="224" width="70" height="32" rx="6"/>
+  <text class="code" x="455" y="240" text-anchor="middle" dominant-baseline="central">100</text>
+  <rect class="bWait" x="496" y="224" width="70" height="32" rx="6"/>
+  <text class="code" x="531" y="240" text-anchor="middle" dominant-baseline="central">3001</text>
+  <rect class="bWait" x="572" y="224" width="70" height="32" rx="6"/>
+  <text class="code" x="607" y="240" text-anchor="middle" dominant-baseline="central">3002</text>
+  <text class="code" x="420" y="282">front 100 ≥ 2: stop</text>
+  <path class="sep" d="M420 310 H780"/>
+  <text class="code" x="420" y="334">answer = len(queue) = 3</text>
+  <text class="small" x="820" y="100">Timestamps arrive in increasing order,</text>
+  <text class="small" x="820" y="118">so the oldest is always at the front.</text>
+  <text class="small" x="820" y="152">Stop at the first fresh front: everything</text>
+  <text class="small" x="820" y="170">behind it is newer.</text>
+  <path class="sep" d="M820 206 H1170"/>
+  <text class="small" x="820" y="230">Each timestamp is enqueued once and</text>
+  <text class="small" x="820" y="248">dequeued once: amortized O(1) per ping.</text>
 </svg>

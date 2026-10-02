@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 225" role="img" aria-labelledby="title desc">
+  <title id="title">A skill provides guidance and an enforceable tool scope</title>
+  <desc id="desc">A reviewed skill bundle sends instructions to model context and tool limits to a Go scope. The model requests a tool, but the scope decides whether the runner may execute it.</desc>
+  <rect width="820" height="225" rx="18" fill="#fbf8f2"/>
+  <g font-family="Inter, ui-sans-serif, system-ui, sans-serif" fill="#322f2a">
+    <rect x="28" y="66" width="175" height="92" rx="14" fill="#f1e6d8" stroke="#cbb79f"/>
+    <text x="115" y="102" text-anchor="middle" font-size="17" font-weight="600">Skill bundle</text>
+    <text x="115" y="128" text-anchor="middle" font-size="12" fill="#665e54">instructions + policy</text>
+    <rect x="301" y="27" width="182" height="74" rx="14" fill="#e4ede7" stroke="#a8beb0"/>
+    <text x="392" y="59" text-anchor="middle" font-size="16" font-weight="600">Model context</text>
+    <text x="392" y="82" text-anchor="middle" font-size="12" fill="#59685e">procedure text</text>
+    <rect x="301" y="127" width="182" height="74" rx="14" fill="#e4ede7" stroke="#a8beb0"/>
+    <text x="392" y="159" text-anchor="middle" font-size="16" font-weight="600">Go tool scope</text>
+    <text x="392" y="182" text-anchor="middle" font-size="12" fill="#59685e">allowlist + budget</text>
+    <rect x="589" y="127" width="202" height="74" rx="14" fill="#f1e6d8" stroke="#cbb79f"/>
+    <text x="690" y="159" text-anchor="middle" font-size="16" font-weight="600">Runner + tools</text>
+    <text x="690" y="182" text-anchor="middle" font-size="12" fill="#665e54">checked execution</text>
+    <path d="M203 98h48v-34h42M203 126h48v38h42m190 0h98" fill="none" stroke="#927d68" stroke-width="2"/>
+    <path d="m293 64-7-5v10zm0 100-7-5v10zm288 0-7-5v10z" fill="#927d68"/>
+  </g>
+</svg>

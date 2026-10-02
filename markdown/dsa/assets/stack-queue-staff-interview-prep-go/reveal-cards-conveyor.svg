@@ -1,38 +1,137 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="270" viewBox="0 0 680 270" role="img" aria-labelledby="t d">
-  <title id="t">Reveal Cards: simulate the inverse procedure on a queue of positions</title>
-  <desc id="d">Queue of position indices 0..n-1. For each card in sorted order, dequeue a position and place the card there; then dequeue another and re-enqueue it.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="title desc">
+  <title id="title">Reveal Cards: simulate the procedure backward on a queue of positions</title>
+  <desc id="desc">The deck order 2, 13, 3, 11, 5, 17, 7 reveals 2, 3, 5, 7, 11, 13, 17. To build it, keep a queue of positions 0 to 6. For each card in sorted order, dequeue a position and put the card there, then dequeue the next position and send it to the back.</desc>
   <defs>
-    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}
-      .ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.6}
-      .cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .arr{stroke:#d29a3d;stroke-width:1.8;fill:none;marker-end:url(#ao)}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect class="bg" width="680" height="270"/>
-  <rect class="card" x="8" y="8" width="664" height="254" rx="12"/>
-  <text class="t title" x="26" y="36">Reveal Cards: simulate the inverse procedure on a queue of positions</text>
-
-  <text class="t lab" x="26" y="72">step: dequeue a position, place next-smallest card there; then dequeue another position and re-enqueue it at the back</text>
-
-  <text class="t lab" x="80" y="102">before</text>
-  <rect class="cur" x="60" y="116" width="50" height="34" rx="6"/><text class="t val c" x="85" y="134">0</text>
-  <rect class="b"   x="112" y="116" width="50" height="34" rx="6"/><text class="t val c" x="137" y="134">1</text>
-  <rect class="b"   x="164" y="116" width="50" height="34" rx="6"/><text class="t val c" x="189" y="134">2</text>
-  <rect class="b"   x="216" y="116" width="50" height="34" rx="6"/><text class="t val c" x="241" y="134">3</text>
-
-  <path class="arr" d="M280 134 L320 134"/>
-  <text class="t lab c" x="300" y="106">step</text>
-
-  <text class="t lab" x="360" y="102">after</text>
-  <rect class="b" x="340" y="116" width="50" height="34" rx="6"/><text class="t val c" x="365" y="134">2</text>
-  <rect class="b" x="392" y="116" width="50" height="34" rx="6"/><text class="t val c" x="417" y="134">3</text>
-  <rect class="ans" x="444" y="116" width="50" height="34" rx="6"/><text class="t val c" x="469" y="134">1</text>
-
-  <text class="t lab" x="26" y="182">position 0 receives the smallest card (placed and gone from the queue). position 1 was next in line, so it goes to the back to wait.</text>
-  <text class="t lab" x="26" y="204">The queue rotation mirrors the reveal-and-bottom rotation of the actual procedure. The FIFO discipline is what makes this land in five lines.</text>
+  <text class="heading" x="40" y="36">1. The reveal procedure</text>
+  <text class="small" x="40" y="58">Reveal the top, move the next card to the bottom.</text>
+  <text class="heading" x="420" y="36">2. Simulate it on positions</text>
+  <text class="small" x="420" y="58">Cards in sorted order.</text>
+  <text class="heading" x="820" y="36">3. Fill the result</text>
+  <text class="small" x="820" y="58">res[position] = card</text>
+  <path class="sep" d="M395 18 V422"/>
+  <path class="sep" d="M795 18 V422"/>
+  <rect class="bWait" x="40" y="100" width="42" height="34" rx="6"/>
+  <text class="code" x="61" y="117" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bWait" x="86" y="100" width="42" height="34" rx="6"/>
+  <text class="code" x="107" y="117" text-anchor="middle" dominant-baseline="central">13</text>
+  <rect class="bWait" x="132" y="100" width="42" height="34" rx="6"/>
+  <text class="code" x="153" y="117" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bWait" x="178" y="100" width="42" height="34" rx="6"/>
+  <text class="code" x="199" y="117" text-anchor="middle" dominant-baseline="central">11</text>
+  <rect class="bWait" x="224" y="100" width="42" height="34" rx="6"/>
+  <text class="code" x="245" y="117" text-anchor="middle" dominant-baseline="central">5</text>
+  <rect class="bWait" x="270" y="100" width="42" height="34" rx="6"/>
+  <text class="code" x="291" y="117" text-anchor="middle" dominant-baseline="central">17</text>
+  <rect class="bWait" x="316" y="100" width="42" height="34" rx="6"/>
+  <text class="code" x="337" y="117" text-anchor="middle" dominant-baseline="central">7</text>
+  <text class="small" x="40" y="176">reveal 2, move 13 to the bottom</text>
+  <text class="small" x="40" y="198">reveal 3, move 11 to the bottom</text>
+  <text class="small" x="40" y="220">reveal 5, move 17 to the bottom</text>
+  <text class="small" x="40" y="242">reveal 7</text>
+  <text class="small" x="40" y="290">revealed</text>
+  <text class="code" x="110" y="290">2 3 5 7 11 13 17</text>
+  <text class="small" x="40" y="322">Sorted, as required.</text>
+  <text class="small" x="420" y="96">card</text>
+  <text class="small" x="470" y="96">queue before</text>
+  <text class="small" x="620" y="96">lands</text>
+  <text class="small" x="690" y="96">to back</text>
+  <path class="sep" d="M420 108 H780"/>
+  <text class="code" x="420" y="134">2</text>
+  <text class="code" x="470" y="134">0 1 2 3 4 5 6</text>
+  <text class="code" x="620" y="134">0</text>
+  <text class="code" x="690" y="134">1</text>
+  <text class="code" x="420" y="164">3</text>
+  <text class="code" x="470" y="164">2 3 4 5 6 1</text>
+  <text class="code" x="620" y="164">2</text>
+  <text class="code" x="690" y="164">3</text>
+  <text class="code" x="420" y="194">5</text>
+  <text class="code" x="470" y="194">4 5 6 1 3</text>
+  <text class="code" x="620" y="194">4</text>
+  <text class="code" x="690" y="194">5</text>
+  <text class="code" x="420" y="224">7</text>
+  <text class="code" x="470" y="224">6 1 3 5</text>
+  <text class="code" x="620" y="224">6</text>
+  <text class="code" x="690" y="224">1</text>
+  <text class="code" x="420" y="254">11</text>
+  <text class="code" x="470" y="254">3 5 1</text>
+  <text class="code" x="620" y="254">3</text>
+  <text class="code" x="690" y="254">5</text>
+  <text class="code" x="420" y="284">13</text>
+  <text class="code" x="470" y="284">1 5</text>
+  <text class="code" x="620" y="284">1</text>
+  <text class="code" x="690" y="284">5</text>
+  <text class="code" x="420" y="314">17</text>
+  <text class="code" x="470" y="314">5</text>
+  <text class="code" x="620" y="314">5</text>
+  <text class="code" x="690" y="314">-</text>
+  <path class="sep" d="M420 350 H780"/>
+  <text class="small" x="420" y="374">Dequeue a position: the card lands there.</text>
+  <text class="small" x="420" y="392">Dequeue the next: it goes to the back.</text>
+  <text class="tiny" x="841" y="104" text-anchor="middle">0</text>
+  <rect class="bDoneO" x="820" y="114" width="42" height="34" rx="6"/>
+  <text class="code" x="841" y="131" text-anchor="middle" dominant-baseline="central">2</text>
+  <text class="tiny" x="887" y="104" text-anchor="middle">1</text>
+  <rect class="bDoneO" x="866" y="114" width="42" height="34" rx="6"/>
+  <text class="code" x="887" y="131" text-anchor="middle" dominant-baseline="central">13</text>
+  <text class="tiny" x="933" y="104" text-anchor="middle">2</text>
+  <rect class="bDoneO" x="912" y="114" width="42" height="34" rx="6"/>
+  <text class="code" x="933" y="131" text-anchor="middle" dominant-baseline="central">3</text>
+  <text class="tiny" x="979" y="104" text-anchor="middle">3</text>
+  <rect class="bDoneO" x="958" y="114" width="42" height="34" rx="6"/>
+  <text class="code" x="979" y="131" text-anchor="middle" dominant-baseline="central">11</text>
+  <text class="tiny" x="1025" y="104" text-anchor="middle">4</text>
+  <rect class="bDoneO" x="1004" y="114" width="42" height="34" rx="6"/>
+  <text class="code" x="1025" y="131" text-anchor="middle" dominant-baseline="central">5</text>
+  <text class="tiny" x="1071" y="104" text-anchor="middle">5</text>
+  <rect class="bDoneO" x="1050" y="114" width="42" height="34" rx="6"/>
+  <text class="code" x="1071" y="131" text-anchor="middle" dominant-baseline="central">17</text>
+  <text class="tiny" x="1117" y="104" text-anchor="middle">6</text>
+  <rect class="bDoneO" x="1096" y="114" width="42" height="34" rx="6"/>
+  <text class="code" x="1117" y="131" text-anchor="middle" dominant-baseline="central">7</text>
+  <text class="small" x="820" y="172">position</text>
+  <text class="small" x="820" y="214">The queue rotation mirrors the</text>
+  <text class="small" x="820" y="232">reveal-and-bottom rotation, run backward.</text>
+  <text class="small" x="820" y="266">Sort the deck, then per card: dequeue</text>
+  <text class="small" x="820" y="284">a position and place the card there,</text>
+  <text class="small" x="820" y="302">then move the next position to the back.</text>
 </svg>

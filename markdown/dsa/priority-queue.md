@@ -41,7 +41,7 @@ left(i)   = 2i+1
 right(i)  = 2i+2
 ```
 
-![Heap structure: array to tree mapping](assets/priority-queue/heap-structure.svg)
+![The same seven values as an array and as a tree: index 4 finds its parent at index 1 with (4 - 1) / 2](assets/priority-queue/heap-structure.svg)
 
 | Operation | Time | Why |
 |-----------|------|-----|
@@ -57,7 +57,7 @@ Two local repairs maintain the invariant:
 - **Sift up** after push: the new leaf may outrank its parent.
 - **Sift down** after pop: the replacement root may be worse than one of its children.
 
-![Sift-up and sift-down operations](assets/priority-queue/sift-operations.svg)
+![Push 2 swaps up past 7 and 3 and stops under 1; pop moves 6 to the root and swaps it down past 3](assets/priority-queue/sift-operations.svg)
 
 ### 1. Base Go Min-Heap
 
@@ -153,7 +153,9 @@ Heap invariant: contains the k largest values seen so far
 Root meaning: kth largest, also the weakest kept value
 ```
 
-![Top-K pattern: fixed-size min-heap maintaining K largest](assets/priority-queue/top-k-pattern.svg)
+![Streaming 3, 2, 1, 5, 6, 4 through a min-heap capped at 2 leaves 5 and 6, and the root 5 is the 2nd largest](assets/priority-queue/top-k-pattern.svg)
+
+The figure traces [LC 215](https://leetcode.com/problems/kth-largest-element-in-an-array/) Example 1.
 
 The root isn't always the answer to return. Sometimes it is the boundary that tells you what to evict.
 
@@ -186,7 +188,7 @@ if hi.Len() > lo.Len() {
 }
 ```
 
-![Two heaps: balanced partition for running median](assets/priority-queue/two-heaps-partition.svg)
+![lo holds the 3 smallest values as a max-heap, hi holds the 3 largest as a min-heap, and the median is the average of the two roots](assets/priority-queue/two-heaps-partition.svg)
 
 The two heaps split the data into two halves:
 
@@ -219,9 +221,18 @@ for heap not empty:
         push next cursor from same stream
 ```
 
-![K-Way Merge: cursor per stream in a min-heap](assets/priority-queue/k-way-merge-cursors.svg)
+![Three sorted lists, one cursor each: the heap root is the next value to output, and popping it pushes the next value from the same list](assets/priority-queue/k-way-merge-cursors.svg)
 
 The invariant: **one active cursor per stream**. The root is the next globally smallest candidate across all streams.
+
+A sorted matrix is the same loop with each row as a stream. Start with one cursor per row and stop at the kth pop ([LC 378](https://leetcode.com/problems/kth-smallest-element-in-a-sorted-matrix/)).
+
+```text
+Input:  matrix = [[1,5,9],[10,11,13],[12,13,15]], k = 8
+Output: 13
+```
+
+![Sorted matrix with k = 8: the eight pops come out as 1, 5, 9, 10, 11, 12, 13, 13, so the answer is 13](assets/priority-queue/kth-smallest-matrix.svg)
 
 ### 7. Variation: Available-Now Heap
 
@@ -252,6 +263,8 @@ time=1:    only task 0 is available, so CPU must run it
 time=9:    task 1 is available; task 2 is still future
 time=10:   task 2 becomes available
 ```
+
+![The heap only ever holds tasks that have arrived: waiting tasks are unlocked into the heap at each decision time](assets/priority-queue/available-now-heap.svg)
 
 If you put all tasks into the heap immediately by duration, you would incorrectly run the duration-1 task before it has arrived. The heap finds the **best among currently eligible candidates**, not the best overall.
 
@@ -318,6 +331,8 @@ root is 7
 delayed[7] > 0, so pop and discard it
 ```
 
+![7 leaves while buried, so it is only marked; after 9 pops, 7 reaches the root, is found marked, and is discarded](assets/priority-queue/lazy-deletion.svg)
+
 The heap may contain stale values, but the root is cleaned before use. So the invariant is **the root is valid after pruning**, not that every value in the heap is valid.
 
 Use lazy deletion when:
@@ -365,6 +380,8 @@ for heap not empty:
             heap.Push(h, nextState)
 ```
 
+![B is pushed with distance 4, then improved to 3 through C; the old (B, 4) entry is skipped when it pops](assets/priority-queue/best-first-stale-state.svg)
+
 This is Dijkstra's shape. It works with non-negative edge weights because extending a path cannot make it cheaper. It also works for max probability paths because multiplying by probabilities in `[0, 1]` cannot make a path more likely.
 
 ### 10. Variation: Heap Alone To Line Sweep + Heap
@@ -392,7 +409,14 @@ Each full solution below includes the problem statement, the pattern fit, and co
 
 **Problem statement:** Given an integer array `nums` and integer `k`, return the kth largest element in the array. It is the kth largest in sorted order, not the kth distinct value.
 
+```text
+Input:  nums = [3,2,1,5,6,4], k = 2
+Output: 5
+```
+
 **Pattern fit:** fixed-size top-k. Keep a min-heap of size `k`; the root is the weakest value among the k largest values seen so far.
+
+![Streaming 3, 2, 1, 5, 6, 4 through a min-heap capped at 2 leaves 5 and 6, and the root 5 is the 2nd largest](assets/priority-queue/top-k-pattern.svg)
 
 ```go
 // imports: container/heap
@@ -428,6 +452,12 @@ Complexity: O(n log k) time, O(k) space. Quickselect is O(n) average time, but t
 ### [LC 703](https://leetcode.com/problems/kth-largest-element-in-a-stream/): Kth Largest Element In A Stream
 
 **Problem statement:** Design a class that receives an initial stream and supports `Add(val)`, returning the kth largest element after each insertion.
+
+```text
+Input:  k = 3, nums = [4,5,8,2]
+        add(3), add(5), add(10), add(9), add(4)
+Output: 4, 5, 5, 8, 8
+```
 
 **Pattern fit:** same fixed-size top-k invariant, but the heap persists across calls.
 
@@ -474,7 +504,14 @@ func (kl *KthLargest) Add(val int) int {
 
 **Problem statement:** Given an integer array `nums` and integer `k`, return the `k` most frequent elements.
 
+```text
+Input:  nums = [1,1,1,2,2,3], k = 2
+Output: [1,2]
+```
+
 **Pattern fit:** fixed-size top-k with structured entries. The priority is frequency, not value.
+
+![Counts 1 x3, 2 x2, 3 x1; a size-2 heap by frequency evicts 3 and keeps 2 and 1](assets/priority-queue/top-k-frequent.svg)
 
 ```go
 // imports: container/heap
@@ -537,6 +574,8 @@ Reusing the size-k heap from the array version directly breaks in three ways:
 - **Evicted then hot.** An `x` you dropped while it was rare can later become the most frequent thing in the stream. A bare size-k heap threw it away and has no way to bring it back.
 
 The last failure decides the design: you must keep a count for **every** distinct element, not just the k in the heap. The heap becomes a *view* onto those counts, not the source of truth.
+
+![Counts a=5, b=4, c=2, d=1 with k = 2: three more adds of c raise it to 5, which beats the root b, so b leaves the heap but stays counted](assets/priority-queue/frequency-stream-view.svg)
 
 **Exact, insert-only stream.** Keep `count[x]` for all elements and a size-`k` min-heap of just the current top-k values, ordered by their live count. The root is the weakest kept element. The heap stores only values and reads each value's frequency from the shared `count` map, so a bump is visible to `Less` immediately and `heap.Fix` can re-sift in place.
 
@@ -640,7 +679,14 @@ Any element whose true frequency exceeds `total/m` is guaranteed to still be mon
 
 **Problem statement:** Design a data structure that supports adding integers from a stream and returning the median at any time.
 
+```text
+Input:  addNum(1), addNum(2), findMedian(), addNum(3), findMedian()
+Output: 1.5, 2.0
+```
+
 **Pattern fit:** two heaps as a balanced partition.
+
+![Adding 1, 2, 3: each add pushes into lo, then moves roots between the heaps until the sizes and order hold](assets/priority-queue/median-stream-trace.svg)
 
 ```go
 // imports: container/heap
@@ -707,7 +753,14 @@ Follow-up: sliding window median adds expiry. Use two heaps plus lazy deletion a
 
 **Problem statement:** Given an array `nums` and window size `k`, return the median for every contiguous window of size `k`.
 
+```text
+Input:  nums = [1,3,-1,-3,5,3,6,7], k = 3
+Output: [1,-1,-1,3,5,6]
+```
+
 **Pattern fit:** two heaps plus lazy deletion. The two heaps maintain the median boundary, while `delayed` records outgoing values that should be ignored once they reach a heap root.
+
+![Sliding from window -3, 5, 3 to 5, 3, 6: -3 is buried in lo, so it is marked and stays until it reaches the root](assets/priority-queue/sliding-window-median-trace.svg)
 
 ```go
 // imports: container/heap
@@ -851,7 +904,14 @@ Note `loSize` and `hiSize`: they count logically valid elements. The physical he
 
 **Problem statement:** Given `k` sorted linked lists, merge them into one sorted linked list.
 
+```text
+Input:  lists = [[1,4,5],[1,3,4],[2,6]]
+Output: [1,1,2,3,4,4,5,6]
+```
+
 **Pattern fit:** k-way merge. The heap stores one cursor per non-empty list.
+
+![Three sorted lists, one cursor each: the heap root is the next value to output, and popping it pushes the next value from the same list](assets/priority-queue/k-way-merge-cursors.svg)
 
 ```go
 // imports: container/heap
@@ -916,7 +976,14 @@ Complexity: O(N log k) time, O(k) heap space, where `N` is the total number of n
 
 **Problem statement:** Given two sorted arrays `nums1` and `nums2`, return the `k` pairs `(nums1[i], nums2[j])` with the smallest sums.
 
+```text
+Input:  nums1 = [1,7,11], nums2 = [2,4,6], k = 3
+Output: [[1,2],[1,4],[1,6]]
+```
+
 **Pattern fit:** k-way merge. For each fixed `nums1[i]`, the stream is `nums1[i]+nums2[0]`, `nums1[i]+nums2[1]`, ...
+
+![Each row of the sum grid is a sorted stream; three pops from row 0 give the pairs [1,2], [1,4], [1,6]](assets/priority-queue/k-smallest-pairs-grid.svg)
 
 ```go
 // imports: container/heap
@@ -985,7 +1052,14 @@ func kSmallestPairs(nums1 []int, nums2 []int, k int) [][]int {
 
 **Problem statement:** Given tasks represented by capital letters and a cooldown `n`, return the minimum units of time needed to finish all tasks.
 
+```text
+Input:  tasks = ["A","A","A","B","B","B"], n = 2
+Output: 8        (A B idle A B idle A B)
+```
+
 **Pattern fit:** greedy eligible set. Use a max-heap for available task counts and a FIFO cooldown queue for unavailable tasks.
+
+![Eight slots: each used task waits in a cooldown queue for n slots before its count re-enters the heap](assets/priority-queue/task-scheduler-timeline.svg)
 
 ```go
 // imports: container/heap
@@ -1043,7 +1117,14 @@ Interview shortcut: the formula `max(len(tasks), (maxFreq-1)*(n+1)+numMaxFreq)` 
 
 **Problem statement:** Given tasks with enqueue time and processing time, return the order in which a single-threaded CPU processes them. The CPU chooses the shortest processing time among available tasks, breaking ties by original index.
 
+```text
+Input:  tasks = [[1,2],[2,4],[3,2],[4,1]]
+Output: [0,2,3,1]
+```
+
 **Pattern fit:** greedy eligible set. Sort by enqueue time; heap available tasks by processing time and index.
+
+![The CPU runs t0, then t2 and t3 because they are shorter than the earlier-arriving t1, then t1](assets/priority-queue/single-threaded-cpu-timeline.svg)
 
 ```go
 // imports: container/heap, sort
@@ -1116,7 +1197,14 @@ func getOrder(tasks [][]int) []int {
 
 **Problem statement:** Given directed weighted edges and a starting node `k`, return the time for a signal to reach all nodes, or `-1` if some node is unreachable.
 
+```text
+Input:  times = [[2,1,1],[2,3,1],[3,4,1]], n = 4, k = 2
+Output: 2
+```
+
 **Pattern fit:** best-first search / Dijkstra. The heap root is the unsettled node with the smallest known distance.
+
+![The signal reaches nodes 1 and 3 at time 1 and node 4 at time 2; the largest arrival time is the answer](assets/priority-queue/network-delay-time.svg)
 
 ```go
 // imports: container/heap
@@ -1199,7 +1287,14 @@ Lazy stale-state skipping replaces decrease-key. Complexity is commonly written 
 
 **Problem statement:** Given buildings as `[left, right, height]`, return key points describing the outer skyline.
 
+```text
+Input:  buildings = [[2,9,10],[3,7,15],[5,12,12],[15,20,10],[19,24,8]]
+Output: [[2,10],[3,15],[7,12],[12,0],[15,10],[20,8],[24,0]]
+```
+
 **Pattern fit:** line sweep + active max-heap. Sweep all x-coordinates; the heap root is the tallest active building.
+
+![Sweeping x left to right, a key point is recorded wherever the tallest active building changes](assets/priority-queue/skyline-sweep.svg)
 
 ```go
 // imports: container/heap, sort

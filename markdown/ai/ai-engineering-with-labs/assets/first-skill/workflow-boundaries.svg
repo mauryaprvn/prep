@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="285" viewBox="0 0 940 285" role="img" aria-labelledby="title desc">
+  <title id="title">How a skill guides tools and a deterministic script</title>
+  <desc id="desc">A user request activates a skill. The skill directs the agent to obtain saved events from an MCP tool or a supplied JSON file, run a Go validator, and write a cited report. The server controls access to events; the script validates the data shape.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #263746; }
+    .box { fill: #fff; stroke: #9aaabb; stroke-width: 1.5; rx: 8; }
+    .head { font-size: 17px; font-weight: 600; }
+    .small { font-size: 13px; fill: #526477; }
+    .line { stroke: #526477; stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+  </style>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="#526477"/></marker></defs>
+  <rect class="box" x="20" y="75" width="175" height="110"/>
+  <text class="head" x="40" y="110">User request</text>
+  <text class="small" x="40" y="139">“Why is this pod</text>
+  <text class="small" x="40" y="158">pending?”</text>
+  <rect class="box" x="245" y="65" width="195" height="130"/>
+  <text class="head" x="265" y="100">SKILL.md</text>
+  <text class="small" x="265" y="128">When to use it</text>
+  <text class="small" x="265" y="149">Evidence to gather</text>
+  <text class="small" x="265" y="170">Report requirements</text>
+  <rect class="box" x="500" y="25" width="185" height="85"/>
+  <text class="head" x="520" y="58">MCP tool / JSON</text>
+  <text class="small" x="520" y="82">Saved event evidence</text>
+  <rect class="box" x="500" y="150" width="185" height="85"/>
+  <text class="head" x="520" y="183">Go script</text>
+  <text class="small" x="520" y="207">Validate and number facts</text>
+  <rect class="box" x="745" y="75" width="175" height="110"/>
+  <text class="head" x="765" y="110">Report</text>
+  <text class="small" x="765" y="139">Observations</text>
+  <text class="small" x="765" y="158">Unknowns and next check</text>
+  <path class="line" d="M195 130 H240"/>
+  <path class="line" d="M440 100 H495"/>
+  <path class="line" d="M592 110 V145"/>
+  <path class="line" d="M685 193 H715 V130 H740"/>
+</svg>

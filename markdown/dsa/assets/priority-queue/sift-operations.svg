@@ -1,133 +1,144 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="340" font-family="'Courier New', Courier, monospace">
-  <rect width="720" height="340" fill="#fafafa" rx="8"/>
-
-  <!-- Divider -->
-  <line x1="360" y1="16" x2="360" y2="330" stroke="#e2e8f0" stroke-width="1.5" stroke-dasharray="6,4"/>
-
-  <!-- ======= LEFT SIDE: Sift-Up ======= -->
-  <text x="180" y="26" text-anchor="middle" font-size="13" font-weight="bold" fill="#1a202c">Sift-Up (after Push)</text>
-  <text x="180" y="42" text-anchor="middle" font-size="10" fill="#718096">insert 2 → bubble up until parent ≤ child</text>
-
-  <!-- Step 1: heap before -->
-  <!-- Tree: root=1, left=3, right=5, left.left=7, left.right=9, [insert 2 at end] -->
-  <!-- Positions: root(90,85), L(40,145), R(140,145), LL(20,205), LR(70,205), [new=120,205] -->
-
-  <!-- Left tree edges -->
-  <line x1="90" y1="102" x2="45" y2="132" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="90" y1="102" x2="140" y2="132" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="45" y1="160" x2="20" y2="196" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="45" y1="160" x2="72" y2="196" stroke="#94a3b8" stroke-width="1.5"/>
-  <!-- new node dashed edge -->
-  <line x1="140" y1="160" x2="120" y2="196" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4,3"/>
-
-  <!-- Nodes -->
-  <circle cx="90" cy="88" r="18" fill="#3b82f6" stroke="#1d4ed8" stroke-width="2"/>
-  <text x="90" y="93" text-anchor="middle" font-size="14" font-weight="bold" fill="white">1</text>
-
-  <circle cx="45" cy="146" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="45" y="151" text-anchor="middle" font-size="14" fill="#1a202c">3</text>
-
-  <circle cx="140" cy="146" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="140" y="151" text-anchor="middle" font-size="14" fill="#1a202c">5</text>
-
-  <circle cx="20" cy="204" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="20" y="209" text-anchor="middle" font-size="14" fill="#1a202c">7</text>
-
-  <circle cx="72" cy="204" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="72" y="209" text-anchor="middle" font-size="14" fill="#1a202c">9</text>
-
-  <!-- New node (2) inserted -->
-  <circle cx="120" cy="204" r="18" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
-  <text x="120" y="209" text-anchor="middle" font-size="14" font-weight="bold" fill="#92400e">2</text>
-  <text x="120" y="232" text-anchor="middle" font-size="9" fill="#f59e0b">new</text>
-
-  <!-- Arrow: sift-up step 1: 2 < 5, swap -->
-  <path d="M 125 190 Q 148 165 143 157" fill="none" stroke="#ef4444" stroke-width="2" marker-end="url(#arrowRed)"/>
-  <text x="168" y="178" font-size="9" fill="#ef4444">2 &lt; 5 → swap</text>
-
-  <!-- After step 1 (right sub-panel) -->
-  <!-- step2 tree: root=1, L=3, R=2, LL=7, LR=9, R.L=5 -->
-  <!-- Positions shifted right: root(240,85), L(195,145), R(290,145), LL(170,205), LR(218,205), RL(268,205) -->
-  <text x="245" y="260" text-anchor="middle" font-size="9" fill="#718096">→ step 2: 2 &lt; 1? No. Stop.</text>
-
-  <line x1="245" y1="102" x2="200" y2="132" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="245" y1="102" x2="295" y2="132" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="200" y1="160" x2="175" y2="196" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="200" y1="160" x2="225" y2="196" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="295" y1="160" x2="270" y2="196" stroke="#94a3b8" stroke-width="1.5"/>
-
-  <circle cx="245" cy="88" r="18" fill="#3b82f6" stroke="#1d4ed8" stroke-width="2"/>
-  <text x="245" y="93" text-anchor="middle" font-size="14" font-weight="bold" fill="white">1</text>
-
-  <circle cx="200" cy="146" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="200" y="151" text-anchor="middle" font-size="14" fill="#1a202c">3</text>
-
-  <circle cx="295" cy="146" r="18" fill="#d1fae5" stroke="#059669" stroke-width="2"/>
-  <text x="295" y="151" text-anchor="middle" font-size="14" font-weight="bold" fill="#065f46">2</text>
-
-  <circle cx="175" cy="204" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="175" y="209" text-anchor="middle" font-size="14" fill="#1a202c">7</text>
-
-  <circle cx="225" cy="204" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="225" y="209" text-anchor="middle" font-size="14" fill="#1a202c">9</text>
-
-  <circle cx="270" cy="204" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="270" y="209" text-anchor="middle" font-size="14" fill="#1a202c">5</text>
-
-  <!-- ======= RIGHT SIDE: Sift-Down ======= -->
-  <text x="540" y="26" text-anchor="middle" font-size="13" font-weight="bold" fill="#1a202c">Sift-Down (after Pop)</text>
-  <text x="540" y="42" text-anchor="middle" font-size="10" fill="#718096">remove root → move last to root → push down</text>
-
-  <!-- Initial: heap [1,3,5,7,9,8,6], remove 1, put 6 at root -->
-  <!-- Positions: root(540,85), L(490,145), R(590,145), LL(465,205), LR(515,205), RL(565,205), [no RR] -->
-
-  <line x1="540" y1="102" x2="490" y2="132" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="540" y1="102" x2="590" y2="132" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="490" y1="160" x2="465" y2="196" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="490" y1="160" x2="515" y2="196" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="590" y1="160" x2="565" y2="196" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="590" y1="160" x2="617" y2="196" stroke="#94a3b8" stroke-width="1.5"/>
-
-  <!-- 6 at root (displaced) -->
-  <circle cx="540" cy="88" r="18" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
-  <text x="540" y="93" text-anchor="middle" font-size="14" font-weight="bold" fill="#92400e">6</text>
-  <text x="540" y="67" text-anchor="middle" font-size="9" fill="#f59e0b">moved here</text>
-
-  <circle cx="490" cy="146" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="490" y="151" text-anchor="middle" font-size="14" fill="#1a202c">3</text>
-
-  <circle cx="590" cy="146" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="590" y="151" text-anchor="middle" font-size="14" fill="#1a202c">5</text>
-
-  <circle cx="465" cy="204" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="465" y="209" text-anchor="middle" font-size="14" fill="#1a202c">7</text>
-
-  <circle cx="515" cy="204" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="515" y="209" text-anchor="middle" font-size="14" fill="#1a202c">9</text>
-
-  <circle cx="565" cy="204" r="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="565" y="209" text-anchor="middle" font-size="14" fill="#1a202c">8</text>
-
-  <circle cx="617" cy="204" r="18" fill="#fee2e2" stroke="#fca5a5" stroke-width="1.5" stroke-dasharray="4,2"/>
-  <text x="617" y="209" text-anchor="middle" font-size="14" fill="#9ca3af">—</text>
-  <text x="617" y="232" text-anchor="middle" font-size="9" fill="#9ca3af">removed</text>
-
-  <!-- Arrow: 6 > 3, swap with smaller child -->
-  <path d="M 535 104 Q 510 125 493 131" fill="none" stroke="#ef4444" stroke-width="2" marker-end="url(#arrowRed)"/>
-  <text x="408" y="125" font-size="9" fill="#ef4444">6 &gt; 3 → swap</text>
-
-  <!-- Result label -->
-  <text x="540" y="250" text-anchor="middle" font-size="9" fill="#718096">after swap: 3 at root, 6 at i=1</text>
-  <text x="540" y="264" text-anchor="middle" font-size="9" fill="#718096">then compare 6 with {7,9}: 6 &lt; both → done</text>
-
-  <!-- Complexity box -->
-  <rect x="10" y="290" width="700" height="34" fill="#eff6ff" rx="4"/>
-  <text x="350" y="309" text-anchor="middle" font-size="11" fill="#1e40af" font-weight="bold">Both operations touch ≤ ⌊log₂ n⌋ nodes → O(log n)   ·   Peek root: O(1)   ·   Build heap: O(n)</text>
-
-  <!-- Arrow marker -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" xml:space="preserve" role="img" aria-labelledby="title desc">
+  <title id="title">Sift up after a push, sift down after a pop</title>
+  <desc id="desc">Pushing 2 into the heap 1, 3, 5, 7, 9, 8, 6 appends it under 7 and swaps it up twice, stopping under 1. Popping the root moves 6 to the top and swaps it down once, stopping above 7 and 9.</desc>
   <defs>
-    <marker id="arrowRed" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-      <path d="M0,0 L0,6 L8,3 z" fill="#ef4444"/>
+    <style>
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .b { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .bt { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .bg { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .c { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .ct { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .cg { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .d { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .x { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .bw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      text { white-space: pre; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; fill: none; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .e { fill: none; stroke: #a8a29e; stroke-width: 2.5; stroke-linecap: round; }
+      .eT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .eG { fill: none; stroke: #73907a; stroke-width: 3; stroke-linecap: round; }
+      .eD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 5 7; }
+      .eTd { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 9 8; }
+      .aG { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#tipG); }
+      .aT { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#tipT); }
+      .aS { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#tipS); }
+      .kT { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2.5; }
+      .kG { fill: #6f8c75; stroke: #506b56; stroke-width: 2.5; }
+      .kK { fill: #78716c; stroke: #57534e; stroke-width: 2.5; }
+      .kW { fill: #ffffff; stroke: #78716c; stroke-width: 2.5; }
+      .kTo { fill: #ffffff; stroke: #c96f4a; stroke-width: 2.5; }
+      .kGo { fill: #ffffff; stroke: #6f8c75; stroke-width: 2.5; }
+      .kD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 5 5; }
+      .kBg { fill: #f5f2ee; stroke: none; }
+      .tW { fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+      .tD { fill: #57534e; text-anchor: middle; dominant-baseline: central; }
+      .tO { fill: #9a4d30; text-anchor: middle; dominant-baseline: central; }
+      .tX { fill: #a8a29e; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#73907a" stroke-width="2"/>
     </marker>
   </defs>
+
+  <text class="h" x="30" y="36">1. Push 2, then sift up</text>
+  <text class="s" x="30" y="58">Append at the end. Swap with the parent while smaller.</text>
+  <path class="eT" d="M300 146 L180 176"/>
+  <path class="e" d="M300 146 L420 176"/>
+  <path class="eT" d="M180 212 L120 242"/>
+  <path class="e" d="M180 212 L240 242"/>
+  <path class="e" d="M420 212 L360 242"/>
+  <path class="e" d="M420 212 L480 242"/>
+  <path class="eT" d="M120 278 L90 308"/>
+  <circle class="kG" cx="300" cy="128" r="22"/>
+  <text class="tW" x="300" y="128" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">1</text>
+  <circle class="kTo" cx="180" cy="194" r="22"/>
+  <text class="tD" x="180" y="194" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">3</text>
+  <circle class="kW" cx="420" cy="194" r="22"/>
+  <text class="tD" x="420" y="194" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">5</text>
+  <circle class="kTo" cx="120" cy="260" r="22"/>
+  <text class="tD" x="120" y="260" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">7</text>
+  <circle class="kW" cx="240" cy="260" r="22"/>
+  <text class="tD" x="240" y="260" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">9</text>
+  <circle class="kW" cx="360" cy="260" r="22"/>
+  <text class="tD" x="360" y="260" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">8</text>
+  <circle class="kW" cx="480" cy="260" r="22"/>
+  <text class="tD" x="480" y="260" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">6</text>
+  <circle class="kT" cx="90" cy="326" r="22"/>
+  <text class="tW" x="90" y="326" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">2</text>
+  <text class="bt" x="132" y="330">new leaf</text>
+  <circle class="kT" cx="44" cy="380" r="7"/>
+  <text class="c" x="62" y="384">2 &lt; 7</text>
+  <text class="b" x="150" y="384">swap up to index 3</text>
+  <circle class="kT" cx="44" cy="412" r="7"/>
+  <text class="c" x="62" y="416">2 &lt; 3</text>
+  <text class="b" x="150" y="416">swap up to index 1</text>
+  <circle class="kG" cx="44" cy="444" r="7"/>
+  <text class="c" x="62" y="448">1 &lt;= 2</text>
+  <text class="b" x="150" y="448">stop: the parent is not larger</text>
+  <text class="d" x="30" y="500">array after</text>
+  <rect class="kW" x="30" y="512" width="40" height="32" rx="8"/>
+  <text class="tD" x="50.0" y="528.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">1</text>
+  <rect class="kT" x="75" y="512" width="40" height="32" rx="8"/>
+  <text class="tW" x="95.0" y="528.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">2</text>
+  <rect class="kW" x="120" y="512" width="40" height="32" rx="8"/>
+  <text class="tD" x="140.0" y="528.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">5</text>
+  <rect class="kTo" x="165" y="512" width="40" height="32" rx="8"/>
+  <text class="tD" x="185.0" y="528.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">3</text>
+  <rect class="kW" x="210" y="512" width="40" height="32" rx="8"/>
+  <text class="tD" x="230.0" y="528.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">9</text>
+  <rect class="kW" x="255" y="512" width="40" height="32" rx="8"/>
+  <text class="tD" x="275.0" y="528.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">8</text>
+  <rect class="kW" x="300" y="512" width="40" height="32" rx="8"/>
+  <text class="tD" x="320.0" y="528.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">6</text>
+  <rect class="kTo" x="345" y="512" width="40" height="32" rx="8"/>
+  <text class="tD" x="365.0" y="528.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">7</text>
+  <path class="sep" d="M600 18 V542"/>
+  <text class="h" x="630" y="36">2. Pop the root, then sift down</text>
+  <text class="s" x="630" y="58">Move the last element to the root. Swap with the smaller child while larger.</text>
+  <path class="eT" d="M900 146 L780 176"/>
+  <path class="e" d="M900 146 L1020 176"/>
+  <path class="e" d="M780 212 L720 242"/>
+  <path class="e" d="M780 212 L840 242"/>
+  <path class="e" d="M1020 212 L960 242"/>
+  <circle class="kT" cx="900" cy="128" r="22"/>
+  <text class="tW" x="900" y="128" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">6</text>
+  <circle class="kG" cx="780" cy="194" r="22"/>
+  <text class="tW" x="780" y="194" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">3</text>
+  <circle class="kW" cx="1020" cy="194" r="22"/>
+  <text class="tD" x="1020" y="194" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">5</text>
+  <circle class="kW" cx="720" cy="260" r="22"/>
+  <text class="tD" x="720" y="260" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">7</text>
+  <circle class="kW" cx="840" cy="260" r="22"/>
+  <text class="tD" x="840" y="260" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">9</text>
+  <circle class="kW" cx="960" cy="260" r="22"/>
+  <text class="tD" x="960" y="260" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:500">8</text>
+  <text class="d" x="940" y="132">1 removed, 6 moved up</text>
+  <circle class="kT" cx="644" cy="380" r="7"/>
+  <text class="c" x="662" y="384">children 3, 5: smaller is 3</text>
+  <text class="b" x="940" y="384">6 &gt; 3, swap down</text>
+  <circle class="kG" cx="644" cy="412" r="7"/>
+  <text class="c" x="662" y="416">children 7, 9: smaller is 7</text>
+  <text class="b" x="940" y="416">6 &lt;= 7, stop</text>
+  <text class="d" x="630" y="500">array after</text>
+  <rect class="kG" x="630" y="512" width="40" height="32" rx="8"/>
+  <text class="tW" x="650.0" y="528.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">3</text>
+  <rect class="kT" x="675" y="512" width="40" height="32" rx="8"/>
+  <text class="tW" x="695.0" y="528.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">6</text>
+  <rect class="kW" x="720" y="512" width="40" height="32" rx="8"/>
+  <text class="tD" x="740.0" y="528.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">5</text>
+  <rect class="kW" x="765" y="512" width="40" height="32" rx="8"/>
+  <text class="tD" x="785.0" y="528.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">7</text>
+  <rect class="kW" x="810" y="512" width="40" height="32" rx="8"/>
+  <text class="tD" x="830.0" y="528.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">9</text>
+  <rect class="kW" x="855" y="512" width="40" height="32" rx="8"/>
+  <text class="tD" x="875.0" y="528.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px;font-weight:500">8</text>
 </svg>

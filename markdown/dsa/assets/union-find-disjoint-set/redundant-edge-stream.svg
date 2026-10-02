@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">A failed union identifies the redundant edge</title>
+  <desc id="desc">Edges one-two, two-three, and three-four are accepted in order. When edge one-four arrives, nodes one and four already share a representative, so the new edge closes a cycle and is rejected.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8d614a"/>
+    </marker>
+    <style>
+      .panel { fill: none; stroke: #d8d2cb; stroke-width: 1.5; }
+      .node { fill: #fffdf9; stroke: #574d46; stroke-width: 2; }
+      .root { fill: #c96f4f; stroke: #9f4f36; stroke-width: 2; }
+      .accepted { fill: none; stroke: #718a76; stroke-width: 3; stroke-linecap: round; }
+      .candidate { fill: none; stroke: #c96f4f; stroke-width: 3; stroke-dasharray: 8 6; stroke-linecap: round; }
+      .flow { fill: none; stroke: #8d614a; stroke-width: 2; marker-end: url(#arrow); }
+      .chip-ok { fill: #718a76; stroke: #526b58; stroke-width: 1.5; }
+      .chip-stop { fill: #c96f4f; stroke: #9f4f36; stroke-width: 1.5; }
+      .label { fill: #757575; font: 500 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      .small { fill: #757575; font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      .mono { fill: #757575; font: 400 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .node-text { fill: #3f3934; font: 500 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-anchor: middle; dominant-baseline: central; }
+      .root-text { fill: #fffaf2; font: 500 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-anchor: middle; dominant-baseline: central; }
+      .chip-text { fill: #fffdf9; font: 500 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-anchor: middle; dominant-baseline: central; }
+    </style>
+  </defs>
+
+  <rect class="panel" x="30" y="34" width="1140" height="118" rx="16"/>
+  <text class="label" x="56" y="66">Process edges in input order</text>
+
+  <g transform="translate(72 98)">
+    <text class="mono" x="0" y="0">(1,2)</text>
+    <rect class="chip-ok" x="58" y="-18" width="64" height="28" rx="14"/><text class="chip-text" x="90" y="-4">merge</text>
+    <path class="flow" d="M 140 -4 L 184 -4"/>
+
+    <text class="mono" x="206" y="0">(2,3)</text>
+    <rect class="chip-ok" x="264" y="-18" width="64" height="28" rx="14"/><text class="chip-text" x="296" y="-4">merge</text>
+    <path class="flow" d="M 346 -4 L 390 -4"/>
+
+    <text class="mono" x="412" y="0">(3,4)</text>
+    <rect class="chip-ok" x="470" y="-18" width="64" height="28" rx="14"/><text class="chip-text" x="502" y="-4">merge</text>
+    <path class="flow" d="M 552 -4 L 596 -4"/>
+
+    <text class="mono" x="618" y="0">(1,4)</text>
+    <rect class="chip-stop" x="676" y="-18" width="82" height="28" rx="14"/><text class="chip-text" x="717" y="-4">same root</text>
+    <path class="flow" d="M 776 -4 L 820 -4"/>
+
+    <text class="mono" x="842" y="0">(1,5)</text>
+    <text class="small" x="904" y="0">answer already known</text>
+  </g>
+
+  <rect class="panel" x="30" y="180" width="1140" height="260" rx="16"/>
+  <text class="label" x="56" y="214">State immediately before (1,4)</text>
+  <text class="small" x="56" y="238">earlier accepted edges already connect its endpoints</text>
+
+  <line class="accepted" x1="232" y1="330" x2="430" y2="270"/>
+  <line class="accepted" x1="430" y1="270" x2="650" y2="330"/>
+  <line class="accepted" x1="650" y1="330" x2="850" y2="270"/>
+  <path class="candidate" d="M 232 330 Q 530 438 850 270"/>
+
+  <circle class="root" cx="232" cy="330" r="27"/><text class="root-text" x="232" y="330">1</text>
+  <circle class="node" cx="430" cy="270" r="27"/><text class="node-text" x="430" y="270">2</text>
+  <circle class="node" cx="650" cy="330" r="27"/><text class="node-text" x="650" y="330">3</text>
+  <circle class="node" cx="850" cy="270" r="27"/><text class="node-text" x="850" y="270">4</text>
+  <circle class="root" cx="1040" cy="336" r="27"/><text class="root-text" x="1040" y="336">5</text>
+
+  <text class="small" x="448" y="402">accepted route: 1 → 2 → 3 → 4</text>
+  <text class="small" x="702" y="382">candidate (1,4)</text>
+  <text class="mono" x="880" y="224">find(1) = find(4)</text>
+  <text class="label" x="880" y="248">Union returns false</text>
+
+  <text class="label" x="600" y="476" text-anchor="middle">the current edge closes a route that earlier edges already built</text>
+</svg>

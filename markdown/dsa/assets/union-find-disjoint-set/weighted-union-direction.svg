@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">Weighted Union-Find: the stored weight depends on which root goes on top</title>
+  <desc id="desc">Two trees, one rooted at rootA containing a with weight 2, and one rooted at rootB containing b with weight 5, are joined by the equation a over b equals 3. If rootB goes under rootA, rootB stores rootB over rootA, which is 2 over 15. If rootA goes under rootB, rootA stores rootA over rootB, which is 15 over 2, the reciprocal. Swapping a with b, rootA with rootB, and inverting the value makes the first formula apply to both cases.</desc>
+  <defs>
+    <style>
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .nodeText { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .rootText { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+      .rootA { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .rootB { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .nodeA { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .nodeB { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .linkA { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; marker-end: url(#tipA); }
+      .linkB { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; marker-end: url(#tipB); }
+    </style>
+    <marker id="tipA" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipB" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+  </defs>
+
+  <!-- 1. before -->
+  <text class="heading" x="40" y="36">1. Two trees, one equation</text>
+  <text class="small" x="40" y="58">Weights are ratios to the root. The root is the denominator.</text>
+  <text class="code" x="40" y="96">union(a, b, 3)  records  a / b = 3</text>
+
+  <circle class="rootA" cx="90" cy="170" r="30"/><text class="rootText" x="90" y="170">rootA</text>
+  <circle class="nodeA" cx="90" cy="270" r="30"/><text class="nodeText" x="90" y="270">a</text>
+  <path class="linkA" d="M90 238 V204"/>
+  <text class="code" x="140" y="216">weight[a] = 2</text>
+  <text class="dim" x="140" y="234">a / rootA</text>
+
+  <circle class="rootB" cx="90" cy="350" r="30"/><text class="rootText" x="90" y="350">rootB</text>
+  <circle class="nodeB" cx="90" cy="450" r="30"/><text class="nodeText" x="90" y="450">b</text>
+  <path class="linkB" d="M90 418 V384"/>
+  <text class="code" x="140" y="398">weight[b] = 5</text>
+  <text class="dim" x="140" y="416">b / rootB</text>
+
+  <path class="separator" d="M395 18 V500"/>
+
+  <!-- 2. rootB under rootA -->
+  <text class="heading" x="420" y="36">2. rootB goes under rootA</text>
+  <text class="small" x="420" y="58">rootB stores its ratio to its new parent: rootB / rootA.</text>
+
+  <circle class="rootA" cx="560" cy="130" r="30"/><text class="rootText" x="560" y="130">rootA</text>
+  <circle class="nodeA" cx="490" cy="230" r="30"/><text class="nodeText" x="490" y="230">a</text>
+  <circle class="nodeB" cx="630" cy="230" r="30"/><text class="nodeText" x="630" y="230">rootB</text>
+  <circle class="nodeB" cx="630" cy="330" r="30"/><text class="nodeText" x="630" y="330">b</text>
+  <path class="linkA" d="M507 205 L543 155"/>
+  <path class="linkA" d="M613 205 L577 155"/>
+  <path class="linkB" d="M630 300 V262"/>
+  <text class="code" x="504" y="176" text-anchor="end">2</text>
+  <text class="code" x="600" y="176">2/15</text>
+  <text class="code" x="646" y="288">5</text>
+
+  <text class="code" x="420" y="392">weight[rootB] = rootB / rootA</text>
+  <text class="code" x="420" y="414">= weight[a] / (value × weight[b])</text>
+  <text class="code" x="420" y="436">= 2 / (3 × 5) = 2/15</text>
+
+  <path class="separator" d="M795 18 V500"/>
+
+  <!-- 3. rootA under rootB -->
+  <text class="heading" x="820" y="36">3. rootA goes under rootB</text>
+  <text class="small" x="820" y="58">rootA stores rootA / rootB, the reciprocal.</text>
+
+  <circle class="rootB" cx="960" cy="130" r="30"/><text class="rootText" x="960" y="130">rootB</text>
+  <circle class="nodeB" cx="890" cy="230" r="30"/><text class="nodeText" x="890" y="230">b</text>
+  <circle class="nodeA" cx="1030" cy="230" r="30"/><text class="nodeText" x="1030" y="230">rootA</text>
+  <circle class="nodeA" cx="1030" cy="330" r="30"/><text class="nodeText" x="1030" y="330">a</text>
+  <path class="linkB" d="M907 205 L943 155"/>
+  <path class="linkB" d="M1013 205 L977 155"/>
+  <path class="linkA" d="M1030 300 V262"/>
+  <text class="code" x="904" y="176" text-anchor="end">5</text>
+  <text class="code" x="1000" y="176">15/2</text>
+  <text class="code" x="1046" y="288">2</text>
+
+  <text class="code" x="820" y="392">weight[rootA] = rootA / rootB</text>
+  <text class="code" x="820" y="414">= value × weight[b] / weight[a]</text>
+  <text class="code" x="820" y="436">= 3 × 5 / 2 = 15/2</text>
+
+  <path class="separator" d="M820 458 H1170"/>
+  <text class="small" x="820" y="480">Swap first: a↔b, rootA↔rootB, value → 1/value.</text>
+  <text class="small" x="820" y="498">Then panel 2's formula gives 15/2 here too.</text>
+</svg>

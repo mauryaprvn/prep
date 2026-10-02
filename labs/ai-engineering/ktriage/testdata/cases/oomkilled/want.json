@@ -1,0 +1,12 @@
+{
+  "must_name": [
+    "pod/api-5c8d7f9b6-p4hvn"
+  ],
+  "summary_mentions_any": [
+    "memory",
+    "oom"
+  ],
+  "commands_must_include": [
+    "describe"
+  ]
+}

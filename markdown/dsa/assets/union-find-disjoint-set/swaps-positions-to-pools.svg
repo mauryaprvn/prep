@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="450" viewBox="0 0 1200 450" role="img" aria-labelledby="title desc">
+  <title id="title">Smallest String With Swaps for s = "dcab"</title>
+  <desc id="desc">The pairs zero-three and one-two become unions between string positions. Positions zero and three form one group holding d and b; positions one and two form another holding c and a. Each group's letters are sorted and written back to its positions in increasing order, giving bacd.</desc>
+  <defs>
+    <style>
+      .head  { font: 600 17px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #44403c; }
+      .small { font: 400 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #78716c; }
+      .code  { font: 400 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #44403c; }
+      .idx   { font: 400 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #78716c; text-anchor: middle; }
+      .ch    { font: 400 17px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #44403c; text-anchor: middle; dominant-baseline: central; }
+      .nid   { font: 400 15px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #44403c; text-anchor: middle; dominant-baseline: central; }
+      .rule  { stroke: #d6d3d1; stroke-width: 1.5; fill: none; }
+      .arrow { fill: none; stroke: #a8a29e; stroke-width: 1.5; marker-end: url(#arr); }
+      .neutral { fill: none; stroke: #78716c; stroke-width: 2; }
+      .ga    { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .oa    { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .gb    { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .ob    { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .chw   { font: 400 17px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+      .edgeA { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .edgeB { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .node  { fill: none; stroke: #78716c; stroke-width: 2; }
+    </style>
+    <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 L8 4 L0 8" fill="none" stroke="#a8a29e" stroke-width="1.4"/>
+    </marker>
+  </defs>
+
+  <!-- 1. positions and pairs -->
+  <text class="head" x="40" y="36">1. Positions are the nodes</text>
+  <text class="small" x="40" y="58">Each position holds one letter. A pair is one union.</text>
+
+  <text class="idx" x="66" y="120">0</text><text class="idx" x="126" y="120">1</text><text class="idx" x="186" y="120">2</text><text class="idx" x="246" y="120">3</text>
+  <rect class="neutral" x="40" y="128" width="52" height="44" rx="6"/><text class="ch" x="66" y="150">d</text>
+  <rect class="neutral" x="100" y="128" width="52" height="44" rx="6"/><text class="ch" x="126" y="150">c</text>
+  <rect class="neutral" x="160" y="128" width="52" height="44" rx="6"/><text class="ch" x="186" y="150">a</text>
+  <rect class="neutral" x="220" y="128" width="52" height="44" rx="6"/><text class="ch" x="246" y="150">b</text>
+  <text class="small" x="40" y="200">s = "dcab"</text>
+
+  <text class="small" x="40" y="252">pairs</text>
+  <text class="code" x="40" y="284">[0, 3]</text><path class="arrow" d="M114 279 H150"/><text class="code" x="164" y="284">union(0, 3)</text>
+  <text class="code" x="40" y="324">[1, 2]</text><path class="arrow" d="M114 319 H150"/><text class="code" x="164" y="324">union(1, 2)</text>
+
+  <path class="rule" d="M395 20 V430"/>
+
+  <!-- 2. groups -->
+  <text class="head" x="420" y="36">2. Unions form groups</text>
+  <text class="small" x="420" y="58">Each circle is a position and the letter it holds.</text>
+
+  <path class="edgeA" d="M504 132 H636"/>
+  <path class="edgeB" d="M504 232 H636"/>
+  <circle class="node" cx="470" cy="132" r="34"/><text class="nid" x="470" y="132">0 · d</text>
+  <circle class="node" cx="670" cy="132" r="34"/><text class="nid" x="670" y="132">3 · b</text>
+  <circle class="node" cx="470" cy="232" r="34"/><text class="nid" x="470" y="232">1 · c</text>
+  <circle class="node" cx="670" cy="232" r="34"/><text class="nid" x="670" y="232">2 · a</text>
+
+  <text class="small" x="420" y="322">indicesByRoot: Find gives the key, the loop fills the list</text>
+  <rect class="oa" x="420" y="336" width="290" height="30" rx="6"/><text class="code" x="436" y="356">group A  →  [0, 3]</text>
+  <rect class="ob" x="420" y="376" width="290" height="30" rx="6"/><text class="code" x="436" y="396">group B  →  [1, 2]</text>
+
+  <path class="rule" d="M795 20 V430"/>
+
+  <!-- 3. sort and refill -->
+  <text class="head" x="820" y="36">3. Sort each group's letters</text>
+  <text class="small" x="820" y="58">Positions are already in increasing order.</text>
+
+  <text class="small" x="820" y="96">group A: positions 0, 3</text>
+  <text class="small" x="820" y="134">pool</text>
+  <rect class="ga" x="866" y="112" width="34" height="34" rx="6"/><text class="chw" x="883" y="129">d</text>
+  <rect class="ga" x="908" y="112" width="34" height="34" rx="6"/><text class="chw" x="925" y="129">b</text>
+  <text class="small" x="968" y="108">sort</text><path class="arrow" d="M962 129 H1010"/>
+  <rect class="ga" x="1024" y="112" width="34" height="34" rx="6"/><text class="chw" x="1041" y="129">b</text>
+  <rect class="ga" x="1066" y="112" width="34" height="34" rx="6"/><text class="chw" x="1083" y="129">d</text>
+  <text class="idx" x="1041" y="164">→ 0</text><text class="idx" x="1083" y="164">→ 3</text>
+
+  <text class="small" x="820" y="206">group B: positions 1, 2</text>
+  <text class="small" x="820" y="244">pool</text>
+  <rect class="gb" x="866" y="222" width="34" height="34" rx="6"/><text class="chw" x="883" y="239">c</text>
+  <rect class="gb" x="908" y="222" width="34" height="34" rx="6"/><text class="chw" x="925" y="239">a</text>
+  <text class="small" x="968" y="218">sort</text><path class="arrow" d="M962 239 H1010"/>
+  <rect class="gb" x="1024" y="222" width="34" height="34" rx="6"/><text class="chw" x="1041" y="239">a</text>
+  <rect class="gb" x="1066" y="222" width="34" height="34" rx="6"/><text class="chw" x="1083" y="239">c</text>
+  <text class="idx" x="1041" y="274">→ 1</text><text class="idx" x="1083" y="274">→ 2</text>
+
+  <path class="rule" d="M820 300 H1170"/>
+  <text class="small" x="820" y="326">result</text>
+  <text class="idx" x="846" y="352">0</text><text class="idx" x="906" y="352">1</text><text class="idx" x="966" y="352">2</text><text class="idx" x="1026" y="352">3</text>
+  <rect class="ga" x="820" y="360" width="52" height="44" rx="6"/><text class="chw" x="846" y="382">b</text>
+  <rect class="gb" x="880" y="360" width="52" height="44" rx="6"/><text class="chw" x="906" y="382">a</text>
+  <rect class="gb" x="940" y="360" width="52" height="44" rx="6"/><text class="chw" x="966" y="382">c</text>
+  <rect class="ga" x="1000" y="360" width="52" height="44" rx="6"/><text class="chw" x="1026" y="382">d</text>
+  <text class="code" x="1076" y="387">"bacd"</text>
+</svg>

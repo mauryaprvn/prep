@@ -1,26 +1,6 @@
 # Binary Tree, Recreated From One Recursion (Go)
 
-Audience: senior and staff interviews
-Language: Go 1.22+
-Goal: start from one recursion and change one thing at a time. Each change gives you a named LeetCode problem.
 
-Like the monotonic-stack note, it follows this order:
-
-```text
-definition -> invariant -> variation -> why this variation creates the problem -> code
-```
-
-Binary search trees are **out of scope** here. A BST is this same skeleton plus the "inorder is sorted" invariant; that progression lives in [bst-staff-interview-prep-go.md](bst-staff-interview-prep-go.md).
-
-Source scan used while recreating this note:
-
-- [LeetCode `binary-tree` tag](https://leetcode.com/tag/binary-tree/) and the [binary-tree problem list](https://leetcode.com/problem-list/binary-tree/) for the full tagged surface.
-- [LeetCode "Master Tree Patterns"](https://leetcode.com/discuss/post/5020529/master-tree-patterns-by-mercer80-8b0z/) and [Tree question pattern (placement)](https://leetcode.com/discuss/study-guide/1337373/tree-question-pattern-2021-placement) for how the tag clusters into traversal, BFS, DFS-return, path, LCA, construction, and mutation buckets.
-- [AlgoMaster: Binary Tree Maximum Path Sum](https://algomaster.io/learn/dsa/binary-tree-maximum-path-sum) and [Hello Interview: 124. Max Path Sum](https://www.hellointerview.com/community/questions/binary-tree-max-sum/cm5eh7nrh04qg838ohcis83zd) for the "dual role of a node" framing (return one branch, score the fork).
-- [Labuladong: thinking recursion from a binary tree perspective](https://labuladong.online/algo/en/essential-technique/binary-tree-summary/) for the "traverse vs. divide-and-conquer" split that this note reframes as preorder-down vs. postorder-up.
-- [takeUforward binary tree blogs](https://takeuforward.org/blogs/binary-tree) for the Striver-style spread: traversals, views, diameter, LCA, distance K, serialization, construction.
-
-The explanations and code here are original, not copied from those sources.
 
 ---
 
@@ -32,26 +12,35 @@ Every binary-tree solution in the tag is a single function:
 dfs(node, down) -> up
 ```
 
-`down` is whatever the parent hands the child (the **preorder slot**). `up` is whatever the child reports back (the **postorder slot**). The call stack while you stand at a node is exactly the root-to-node path, and the siblings of that path are *not* on the stack.
+`down` is what the parent hands the child. `up` is what the child reports back. While you stand on a node, the call stack holds exactly the path from the root to that node. The siblings of that path are not on the stack.
 
-![Recursion stack is the root-to-node path](assets/binary-tree-recreated/recursion-as-pathstack.svg)
+![While dfs runs on node 15 the call stack holds the path 3, 20, 15; the siblings 9 and 7 are not frames](assets/binary-tree-recreated/recursion-as-pathstack.svg)
 
-Every solution in this note comes from four choices:
+Standing on a node, you do two jobs:
 
-1. **What goes down:** nothing, a scalar, a small struct, a mutable path, or a backtracked map.
-2. **What comes up:** nothing, a height, a sum, a tuple of states, a canonical fingerprint, or a pruned subtree.
-3. **What you record on the side:** a global best, a list, or a frequency map.
-4. **When you read the answer:** before children (preorder), after children (postorder), or by distance from the root (BFS).
+1. Answer the question at this node. Use what came from above (`down`) and the results from both children. If the final answer can sit anywhere in the tree, record it in a variable outside the recursion.
+2. Report to the parent. Return the one thing the parent can use. This is often less than what job 1 used.
 
-The rest of this note changes those choices one at a time. This map shows where each change leads:
+The two jobs answer different questions, so they often use different numbers. Diameter is the clearest case: job 1 adds both sides, and job 2 returns only the longer side.
 
-![Binary tree variation map](assets/binary-tree-recreated/variation-map.svg)
+![Standing on a node: down and both child results arrive; job 1 records the answer, job 2 returns to the parent, and Diameter records 5 but returns 4](assets/binary-tree-recreated/node-two-jobs.svg)
+
+To decide what travels down and what travels up, take one node and ask what its answer depends on:
+
+- Only its ancestors (max so far, sum so far, depth): pass the value down. Count Good Nodes is like this.
+- Its subtrees (heights, sums, validity): return the value up. Balanced and Diameter are like this.
+- Both: two passes, covered under rerooting.
+
+> [!TIP]
+> The wording of a problem hints at the direction. "From the root", "so far", "no ancestor greater" and "root to leaf" usually mean down. "Height of a subtree", "longest path between any two nodes", "subtree sum" and "every subtree" usually mean up.
+>
+> Max Depth works either way because its answer is a single number. Diameter is only cheap when the call returns up.
 
 ---
 
 ## Go Baseline
 
-The LeetCode node and the closure-DFS shape we will keep reusing:
+The LeetCode node, and the closure-based DFS we will keep reusing:
 
 ```go
 type TreeNode struct {
@@ -60,21 +49,20 @@ type TreeNode struct {
 	Right *TreeNode
 }
 
-// The reusable shell. Fill in `down`, `up`, and the side-effect.
 func solve(root *TreeNode) int {
-	best := 0
+	best := 0 // job 1 writes here when the answer can sit anywhere in the tree
 
-	var dfs func(node *TreeNode) int // <- the `up` type changes per variation
+	var dfs func(node *TreeNode) int // the return type is job 2: what the parent receives
 	dfs = func(node *TreeNode) int {
 		if node == nil {
-			return 0 // <- the base case *is* the definition of `up`
+			return 0 // what an empty tree returns: 0 works for a height or a count
 		}
 		left := dfs(node.Left)
 		right := dfs(node.Right)
-		_ = left
-		_ = right
-		// score `best` here, then return the summary for the parent
-		return 0
+		_, _ = left, right
+		// job 1: use left and right to update best
+		// job 2: return what the parent can use
+		return 0 // placeholder for job 2, for example 1 + max(left, right) for a height
 	}
 
 	dfs(root)
@@ -82,22 +70,25 @@ func solve(root *TreeNode) int {
 }
 ```
 
-The base case decides what `up` *means*:
-
-| `dfs(nil)` returns | `up` means | Used by |
-| --- | --- | --- |
-| `0` | height in nodes, count, sum | [Maximum Depth of Binary Tree](https://leetcode.com/problems/maximum-depth-of-binary-tree/), count problems |
-| `-1` | impossible / balance failure / height in edges | Balanced Tree variants |
-| `math.MinInt` | a best that may be negative | [Maximum Path Sum](https://leetcode.com/problems/binary-tree-maximum-path-sum/) |
-| `(0, true)` | a value plus a validity flag | Balanced (tuple form) |
-| `(0, 0)` | two competing states | [House Robber III](https://leetcode.com/problems/house-robber-iii/) |
-| `""` or a sentinel id | canonical subtree fingerprint | [Find Duplicate Subtrees](https://leetcode.com/problems/find-duplicate-subtrees/) |
-
-Pick the base case from the invariant, never from habit.
+The two `return 0` lines are placeholders. Each variation changes the return type, the empty-tree value, and the two jobs. Pick the empty-tree value from what the return value means, never from habit.
 
 ---
 
 ## Postorder Return: Pick What The Subtree Reports Upward
+
+Diameter needs the height of a node's left side and the height of its right side. There are two ways to get them.
+
+The first is to ask. At every node, call a separate `height()` on each child. Each call walks the whole subtree below that child to count it.
+
+The second is to let the children hand the numbers up. Each child had to work out its own height to finish its own call, so it returns that number and the parent reads it. Nothing is asked twice.
+
+The first way repeats work, because `height()` is called again at every ancestor and walks the same nodes each time. On a chain of 5 nodes, `height()` at node 1 walks 4 nodes, at node 2 walks 3, and so on. Node 5 is walked once for every ancestor above it.
+
+![Top-down height() calls walk the same nodes for every ancestor, 10 walks on a 5-node chain; returning the height visits each node once](assets/binary-tree-recreated/topdown-vs-return.svg)
+
+A chain of `n` nodes costs about `n²/2` walks this way, and a balanced tree costs `n log n`. Returning the height costs `n`.
+
+This is the reason to return values whenever a node's answer depends on what is below it. Max Depth and Min Depth need only the depth so far, so passing `depth` down and updating a global also works for them. Balanced, Max Path Sum and Longest Univalue Path below would repeat the same walks if written top-down.
 
 **Starting algorithm.** The smallest non-trivial postorder function is *height*:
 
@@ -112,7 +103,14 @@ func maxDepth(root *TreeNode) int {
 
 **Invariant:** `dfs(node)` returns the height of the subtree rooted at `node`; `dfs(nil) = 0`.
 
-![Height as a postorder return value](assets/binary-tree-recreated/height-postorder.svg)
+> **Problem statement.** *[Maximum Depth of Binary Tree](https://leetcode.com/problems/maximum-depth-of-binary-tree/).* Return the number of nodes on the longest root-to-leaf path.
+
+```text
+Input:  root = [3,9,20,null,null,15,7]
+Output: 3
+```
+
+![maxDepth on (3,9,20,null,null,15,7) returns 1, 1, 1, 2, 3 in postorder; each parent waits for both children](assets/binary-tree-recreated/height-postorder.svg)
 
 Each variation below changes one thing about that return value: the operator, what it holds, how many values it has, or what it means.
 
@@ -121,6 +119,14 @@ Each variation below changes one thing about that return value: the operator, wh
 **What we tweak:** `max` becomes `min`.
 
 > **Problem statement.** *[Minimum Depth of Binary Tree](https://leetcode.com/problems/minimum-depth-of-binary-tree/).* Return the number of nodes along the shortest root-to-leaf path.
+
+```text
+Input:  root = [3,9,20,null,null,15,7]
+Output: 2
+
+Input:  root = [2,null,3,null,4,null,5,null,6]
+Output: 5
+```
 
 The naive diff is wrong:
 
@@ -131,7 +137,7 @@ The naive diff is wrong:
 
 It is wrong because **a nil child is not a leaf**. A node with one child must take the *real* side, not the missing one (`min` would pick the `0` from the absent side and report depth `1`).
 
-![Minimum depth half-leaf trap](assets/binary-tree-recreated/mindepth-trap.svg)
+![On the right-only chain 2, 3, 4, 5, 6 the naive 1 + min(L, R) returns 1 everywhere; guarding the nil side returns 5](assets/binary-tree-recreated/mindepth-trap.svg)
 
 ```go
 func minDepth(root *TreeNode) int {
@@ -164,6 +170,16 @@ Correct diff from `maxDepth`:
 **What we tweak:** `up` becomes `(height, ok)`. The height is still the useful payload; `ok` is a local validity check attached to it.
 
 > **Problem statement.** *[Balanced Binary Tree](https://leetcode.com/problems/balanced-binary-tree/).* Return true if for every node the heights of its two subtrees differ by at most 1.
+
+```text
+Input:  root = [3,9,20,null,null,15,7]
+Output: true
+
+Input:  root = [1,2,2,3,3,null,null,4,4]
+Output: false
+```
+
+![On (1,2,2,3,3,null,null,4,4) the root sees heights 3 and 1 and returns (0, false)](assets/binary-tree-recreated/balanced-tuple.svg)
 
 ```go
 func isBalanced(root *TreeNode) bool {
@@ -204,13 +220,27 @@ Diff from `maxDepth`: the return type gained a flag, and a short-circuit reads i
 
 **Problem set created:** Balanced Binary Tree; the same "value + validity" return is the shape behind [Maximum Sum BST in Binary Tree](https://leetcode.com/problems/maximum-sum-bst-in-binary-tree/) (Variation 7).
 
-### Variation 3 — Split the node's two roles: return one branch, score the fork
+### Variation 3 — A path can bend at a node: return one side, record both
 
-**What we tweak:** `maxDepth` still returns the height, but it now also updates a global `best` with `left + right` before returning. The return value is the longest single branch, because a path can't fork at the parent. `best` holds the path that bends at this node through both children, and that path can't be extended any higher.
+**What we tweak:** `maxDepth` still returns the height. Each node now also works out `l + r`: the length of the path that goes down its left side, passes through the node, and goes down its right side. The largest such length is kept in a variable `best` outside the recursion.
 
 > **Problem statement.** *[Diameter of Binary Tree](https://leetcode.com/problems/diameter-of-binary-tree/).* Return the length (in edges) of the longest path between any two nodes.
 
-![Diameter: turn-at-node answer versus extendable return](assets/binary-tree-recreated/diameter-split.svg)
+```text
+Input:  root = [1,2,3,4,5]
+Output: 3   (edges on 4 -> 2 -> 1 -> 3)
+
+Input:  root = [1,2]
+Output: 1
+```
+
+![Diameter of (1,2,3,4,5): best records l + r at each node while the call returns max(l, r) + 1; on (1,2) the two numbers differ](assets/binary-tree-recreated/diameter-split.svg)
+
+Two numbers are needed because a path in a tree can do two different things at a node. It can stay on one side and keep going down, or it can bend: come up one child, pass through the node, and go down the other child. Every path bends at exactly one node, the highest node it touches. So the diameter is the largest `l + r` over all nodes.
+
+The parent cannot use a bent path. In the first sample, the path 4, 2, 5 bends at node 2. If it kept going up to node 1, it would have to visit node 2 again. So node 2 tells its parent only about one side: the longer chain hanging below it, plus the edge up, which is `max(l, r) + 1`.
+
+On `[1,2,3,4,5]`, node 2 has `l = 1` and `r = 1`. The path 4, 2, 5 has 2 edges, so `best` becomes 2, and node 2 returns 2. At the root, `l = 2` (the chain 2, 4) and `r = 1` (node 3). The path 4, 2, 1, 3 has 3 edges, so `best` becomes 3.
 
 ```go
 func diameterOfBinaryTree(root *TreeNode) int {
@@ -222,8 +252,8 @@ func diameterOfBinaryTree(root *TreeNode) int {
 		}
 		l := height(node.Left)
 		r := height(node.Right)
-		best = max(best, l+r)   // path TURNS here: cannot go higher
-		return max(l, r) + 1    // only one branch extends through the parent
+		best = max(best, l+r)   // longest path that bends at this node
+		return max(l, r) + 1    // the parent can extend only one side
 	}
 	height(root)
 	return best
@@ -239,11 +269,11 @@ Diff from `maxDepth`: same return, plus one global update before returning.
   return max(l, r) + 1
 ```
 
-Many tree problems use this split: return one branch, score both. Remember it as:
+Many tree problems have this shape. Remember it as:
 
 ```text
-return value   = what survives going up through the parent
-global answer  = what is best if the path bends at this node and ends here
+return value = the longest chain going down from this node (the parent can extend it)
+best         = the longest path that bends at this node (the parent cannot extend it)
 ```
 
 **Problem set created:** Diameter of Binary Tree; [Longest Univalue Path](https://leetcode.com/problems/longest-univalue-path/) and [Longest ZigZag Path in a Binary Tree](https://leetcode.com/problems/longest-zigzag-path-in-a-binary-tree/) are the same picture with an extra constraint on which edges may extend.
@@ -254,7 +284,18 @@ global answer  = what is best if the path bends at this node and ends here
 
 > **Problem statement.** *[Binary Tree Maximum Path Sum](https://leetcode.com/problems/binary-tree-maximum-path-sum/).* Return the maximum sum of any non-empty path. The path may start and end anywhere and need not pass through the root.
 
-![Max path sum clamps negative child gains to zero](assets/binary-tree-recreated/maxpathsum-clamp.svg)
+```text
+Input:  root = [-10,9,20,null,null,15,7]
+Output: 42   (15 + 20 + 7)
+
+Input:  root = [2,-1]
+Output: 2
+
+Input:  root = [-3]
+Output: -3
+```
+
+![Max path sum of (-10,9,20,null,null,15,7): node 20 bends over 15 and 7 for 42 but returns 35; negative gains are clamped to 0](assets/binary-tree-recreated/maxpathsum-clamp.svg)
 
 ```go
 func maxPathSum(root *TreeNode) int {
@@ -266,7 +307,7 @@ func maxPathSum(root *TreeNode) int {
 		}
 		l := max(0, gain(node.Left))
 		r := max(0, gain(node.Right))
-		best = max(best, node.Val+l+r) // fork: down-left, node, down-right
+		best = max(best, node.Val+l+r) // path that bends here: down-left, node, down-right
 		return node.Val + max(l, r)    // extend: node + best single branch
 	}
 	gain(root)
@@ -297,7 +338,14 @@ There are two traps here: `max(0, child)` (never extend into a branch that only 
 
 **What we tweak:** before extending into a child, check a relation between `node.Val` and `child.Val`. Only the qualifying child contributes to the return; both qualifying children contribute to the global.
 
-> **Problem statement.** *Longest Univalue Path.* Return the number of edges on the longest path where every node has the same value.
+> **Problem statement.** *[Longest Univalue Path](https://leetcode.com/problems/longest-univalue-path/).* Return the number of edges on the longest path where every node has the same value.
+
+```text
+Input:  root = [5,4,5,1,1,null,5]
+Output: 2
+```
+
+![On (5,4,5,1,1,null,5) only the two 5 to 5 edges extend the chain; the root returns 2](assets/binary-tree-recreated/univalue-gating.svg)
 
 ```go
 func longestUnivaluePath(root *TreeNode) int {
@@ -318,7 +366,7 @@ func longestUnivaluePath(root *TreeNode) int {
 		if node.Right != nil && node.Right.Val == node.Val {
 			rExt = r + 1
 		}
-		best = max(best, lExt+rExt) // fork at node
+		best = max(best, lExt+rExt) // path that bends here
 		return max(lExt, rExt)      // extend one equal-valued branch
 	}
 	dfs(root)
@@ -345,7 +393,12 @@ Diff from Diameter: the child's contribution is gated by an equality test instea
 
 > **Problem statement.** *[House Robber III](https://leetcode.com/problems/house-robber-iii/).* Each node has a value. You cannot rob a node and its direct child. Return the maximum total you can rob.
 
-![Tuple return: rob versus skip bubbling up](assets/binary-tree-recreated/dp-state-tuple.svg)
+```text
+Input:  root = [3,2,3,null,3,null,1]
+Output: 7   (3 + 3 + 1)
+```
+
+![House Robber III on (3,2,3,null,3,null,1): each node returns (rob, skip) and the root robs itself for 3 + 3 + 1 = 7](assets/binary-tree-recreated/dp-state-tuple.svg)
 
 ```go
 func rob(root *TreeNode) int {
@@ -384,6 +437,30 @@ Same template, different tuple:
 | [Distribute Coins in Binary Tree](https://leetcode.com/problems/distribute-coins-in-binary-tree/) | surplus `coins - 1` of the subtree | moves `+= abs(leftSurplus) + abs(rightSurplus)` |
 | Maximum Sum BST | `(ok, subtreeMin, subtreeMax, sum)` | valid only if `leftMax < node.Val < rightMin` |
 
+> **Problem statement.** *[Binary Tree Cameras](https://leetcode.com/problems/binary-tree-cameras/).* A camera on a node monitors that node, its parent, and its children. Return the minimum number of cameras that monitor every node.
+
+```text
+Input:  root = [0,0,null,0,0]
+Output: 1
+
+Input:  root = [0,0,null,0,null,0,null,null,0]
+Output: 2
+```
+
+![A camera watches its node, parent and children; a leaf's parent watches more than the leaf; the six child-state cases and what the node returns](assets/binary-tree-recreated/cameras-cases.svg)
+
+A camera watches its own node, its parent and its children. A leaf's parent watches more than the leaf does, so cameras go on the parents of unwatched nodes, working bottom-up. Each call reports one of three states to its parent:
+
+- `needsCover`: nothing below watches this node, so the parent must take a camera.
+- `hasCamera`: this node has a camera, so its parent is watched too.
+- `covered`: a child's camera watches this node, but this node cannot watch its parent.
+
+A missing child counts as `covered`, so it never forces a camera. The parent checks its children in this order: any `needsCover` means put a camera here; otherwise any `hasCamera` means `covered`; otherwise `needsCover`. The order matters for a node with one needy child and one child with a camera: it still needs its own camera. The root has no parent, so if it returns `needsCover`, add one more camera.
+
+Walking through the sample, then a chain where the root check matters:
+
+![On (0,0,null,0,0) the leaves return needsCover, so their parent takes the only camera and the root returns covered; on a four-node chain the root returns needsCover and gets an extra camera](assets/binary-tree-recreated/cameras-states.svg)
+
 ```go
 func minCameraCover(root *TreeNode) int {
 	const needsCover, hasCamera, covered = 0, 1, 2
@@ -411,13 +488,27 @@ func minCameraCover(root *TreeNode) int {
 }
 ```
 
+Two more from the same table:
+
+```text
+Distribute Coins:  root = [3,0,0]  ->  2
+Maximum Sum BST:   root = [1,4,3,2,4,2,5,null,null,null,null,null,null,4,6]  ->  20
+```
+
 **Problem set created:** House Robber III, Binary Tree Cameras, Distribute Coins in Binary Tree, Maximum Sum BST in Binary Tree.
 
 ### Variation 7 — Return a canonical fingerprint of the subtree
 
 **What we tweak:** the return value becomes an integer id for the subtree's shape and values, so two subtrees can be compared in O(1).
 
-> **Problem statement.** *[Find Duplicate Subtrees](https://leetcode.com/problems/find-duplicate-subtrees/).* Return one root for each subtree shape (structure + values) that appears more than once.
+> **Problem statement.** *[Find Duplicate Subtrees](https://leetcode.com/problems/find-duplicate-subtrees/).* Given the `root` of a binary tree, return all duplicate subtrees. For each kind of duplicate subtrees, you only need to return the root node of any one of them. Two trees are duplicate if they have the same structure with the same node values.
+
+```text
+Input:  root = [1,2,3,4,null,2,4,null,null,4]
+Output: [[2,4],[4]]   (any order)
+```
+
+![On (1,2,3,4,null,2,4,null,null,4) the leaf 4 gets id 1 and the subtree 2 with left child 4 gets id 2; each is emitted when its count reaches 2](assets/binary-tree-recreated/duplicate-subtree-ids.svg)
 
 Serializing to strings works but re-hashes long strings; giving each distinct `(val, leftId, rightId)` a small integer id avoids that.
 
@@ -463,6 +554,19 @@ Diff from `maxDepth`: the return is now an id derived from `(node.Val, leftRetur
 
 **Problem set created:** Find Duplicate Subtrees; Count Univalue Subtrees, [Subtree of Another Tree](https://leetcode.com/problems/subtree-of-another-tree/) (hash/serialize), and [Most Frequent Subtree Sum](https://leetcode.com/problems/most-frequent-subtree-sum/) (return the subtree sum, count sums) use the same idea.
 
+The seven variations differ only in the two jobs:
+
+| Problem | Job 1: answer at this node | Job 2: return to the parent |
+| --- | --- | --- |
+| Max Depth | none, the root's return is the answer | `1 + max(l, r)` |
+| Min Depth | none | `1 + min(l, r)`, real side only when one side is nil |
+| Balanced | fail if `abs(lh - rh) > 1` | `(height, ok)` |
+| Diameter | `best = max(best, l + r)` | `max(l, r) + 1` |
+| Max Path Sum | `best = max(best, val + l + r)` | `val + max(l, r)` |
+| Longest Univalue | `best = max(best, lExt + rExt)` | `max(lExt, rExt)` |
+| House Robber III | none, the answer is `max(rob, skip)` at the root | `(rob, skip)` |
+| Find Duplicate Subtrees | record the node when its id count reaches 2 | the subtree's id |
+
 ---
 
 ## Preorder Pass-Down: Add One Parameter
@@ -475,7 +579,12 @@ So far `dfs` took only `node`. Now add `down`: `dfs(node)` becomes `dfs(node, ct
 
 > **Problem statement.** *[Count Good Nodes in Binary Tree](https://leetcode.com/problems/count-good-nodes-in-binary-tree/).* A node is *good* if no node on the path from the root to it has a strictly greater value. Return the number of good nodes.
 
-![Pass-down context: every child gets its own copy](assets/binary-tree-recreated/passdown-context.svg)
+```text
+Input:  root = [3,1,4,3,null,1,5]
+Output: 4   (the good nodes are 3, 3, 4, 5)
+```
+
+![Count Good Nodes on (3,1,4,3,null,1,5): each root-to-leaf path keeps its own running maximum, so the copies split at node 4](assets/binary-tree-recreated/passdown-context.svg)
 
 ```go
 func goodNodes(root *TreeNode) int {
@@ -512,7 +621,14 @@ Swap the carried fact and you swap problems:
 | parity `mask ^= 1<<node.Val` | [Pseudo-Palindromic Paths](https://leetcode.com/problems/pseudo-palindromic-paths-in-a-binary-tree/) | leaf is valid if `mask` has ≤ 1 bit set |
 | `depth` | Deepest Leaves Sum, Maximum Level Sum | by depth |
 
-> **Problem statement.** *Path Sum.* Return true if some root-to-leaf path sums to `target`.
+> **Problem statement.** *[Path Sum](https://leetcode.com/problems/path-sum/).* Return true if some root-to-leaf path sums to `target`.
+
+```text
+Input:  root = [5,4,8,11,null,13,4,7,2,null,null,null,1], target = 22
+Output: true   (5 + 4 + 11 + 2)
+```
+
+![Path Sum on the LeetCode tree: each call receives target minus everything above, and only the leaf 2 receives 2 and matches](assets/binary-tree-recreated/pathsum-remaining.svg)
 
 ```go
 func hasPathSum(root *TreeNode, target int) bool {
@@ -534,6 +650,13 @@ func hasPathSum(root *TreeNode, target int) bool {
 **What we tweak:** the scalar `down` becomes a *mutable slice* representing the current root-to-node path. Because all branches share that slice, you must pop on the way out.
 
 > **Problem statement.** *[Binary Tree Paths](https://leetcode.com/problems/binary-tree-paths/).* Return every root-to-leaf path as `"a->b->c"` strings. (*[Path Sum II](https://leetcode.com/problems/path-sum-ii/)* is the same with a numeric filter and `[]int` paths.)
+
+```text
+Input:  root = [1,2,3,null,5]
+Output: ["1->2->5","1->3"]
+```
+
+![Binary Tree Paths on (1,2,3,null,5): one shared slice is pushed and popped; storing it without a copy lets later pushes overwrite the saved path](assets/binary-tree-recreated/paths-shared-slice.svg)
 
 ```go
 func binaryTreePaths(root *TreeNode) []string {
@@ -575,7 +698,12 @@ Go trap: if you store `path` into `ans` (for `[][]int` output), **copy it first*
 
 > **Problem statement.** *[Path Sum III](https://leetcode.com/problems/path-sum-iii/).* Return the number of downward paths (parent to child direction, any start, any end) whose values sum to `target`.
 
-![Path Sum III: prefix subtraction along the root-to-node path](assets/binary-tree-recreated/pathsum3-prefix.svg)
+```text
+Input:  root = [10,5,-3,3,2,null,11,3,-2,null,1], targetSum = 8
+Output: 3   (5 + 3, 5 + 2 + 1, -3 + 11)
+```
+
+![Path Sum III on the LeetCode tree: nodes 3, 1 and 11 all have prefix 18, and 18 minus 8 is the prefix 10 at the root, giving three segments](assets/binary-tree-recreated/pathsum3-prefix.svg)
 
 ```go
 func pathSum(root *TreeNode, target int) int {
@@ -618,6 +746,13 @@ This is the array prefix-sum trick applied to a root-to-node path. Pseudo-Palind
 Postorder tells a node what is inside each child subtree. Preorder tells a child what was already known above it. Some problems need both pieces for every node: the answer at `node` may use its own subtree, its ancestors, and the subtree on the other side of its parent. If we start a fresh DFS from every node, we rediscover the same paths and drift toward `O(n^2)`. Rerooting avoids that repetition with two passes. The first pass computes an `inside` summary for every subtree. The second pass walks from the root down and gives each child an `outside` summary made from everything the child could not see in the first pass: the parent itself, the parent's outside world, and the sibling subtree. Each edge carries information once in each direction, so every node gets a whole-tree answer in `O(n)`.
 
 For example, suppose we want the farthest distance from every node. The postorder pass stores `down[node]`, the farthest distance from `node` to a node in its own subtree. In the second pass, `outside` is the farthest distance to a node outside that subtree. The answer is the larger of the two. When we descend to the left child, its best upward route must cross the parent, then it may stop at the parent, continue through the parent's `outside`, or enter the right sibling subtree. The right child uses the mirror calculation.
+
+```text
+Tree:   [1,2,3,4,5]   (edges 1-2, 1-3, 2-4, 2-5)
+Output: farthest distance from node 1..5 = 2, 2, 3, 3, 3
+```
+
+![Rerooting on (1,2,3,4,5): a postorder pass gives down, a preorder pass gives outside, and the answer is the larger; node 3 is a leaf yet reaches 4 and 5 in 3 edges](assets/binary-tree-recreated/rerooting-two-pass.svg)
 
 ```go
 func farthestDistanceFromEveryNode(root *TreeNode) map[*TreeNode]int {
@@ -678,7 +813,15 @@ Every variation so far moved information along existing edges, parent→child or
 
 > **Problem statement.** *[Lowest Common Ancestor of a Binary Tree](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/).* Given `p` and `q` (both guaranteed present), return their lowest common ancestor.
 
-![LCA as evidence bubbling up postorder](assets/binary-tree-recreated/lca-evidence.svg)
+```text
+Input:  root = [3,5,1,6,2,0,8,null,null,7,4], p = 5, q = 1
+Output: 3
+
+Input:  root = [3,5,1,6,2,0,8,null,null,7,4], p = 5, q = 4
+Output: 5   (a node can be its own ancestor)
+```
+
+![LCA on the LeetCode tree with p = 5 and q = 1: the calls at 5 and 1 return at once, and the root receives two non-nil results](assets/binary-tree-recreated/lca-evidence.svg)
 
 ```go
 func lowestCommonAncestor(root, p, q *TreeNode) *TreeNode {
@@ -700,6 +843,11 @@ func lowestCommonAncestor(root, p, q *TreeNode) *TreeNode {
 This is mostly postorder (the parent needs both child results to detect a split); the `root == p || root == q` short-circuit is justified *only* by the "both present" guarantee. **Do not delete that check** — without it, a leaf target returns `nil` and its parent never learns the target exists.
 
 **If a node may be missing**, the early return is unsound (it would return `p` when `q` is absent). Switch to a postorder proof: return whether `p` was seen and whether `q` was seen, and snapshot the first node where both are true.
+
+```text
+Input:  root = [3,5,1,6,2,0,8,null,null,7,4], p = 5, q = 10   (10 is not in the tree)
+Output: nil   (the early-return version would return node 5)
+```
 
 ```go
 func lcaMaybeMissing(root, p, q *TreeNode) *TreeNode {
@@ -745,7 +893,12 @@ If parent pointers exist (or you build a parent map first), LCA becomes "mark ev
 
 > **Problem statement.** *[All Nodes Distance K in Binary Tree](https://leetcode.com/problems/all-nodes-distance-k-in-binary-tree/).* Given the root, a `target` node, and `k`, return all node values whose shortest path to `target` has exactly `k` edges. Answers may be ancestors, descendants, or in a different subtree reached by going up first.
 
-![All Nodes Distance K: parent links turn the tree into an undirected graph](assets/binary-tree-recreated/parent-map-bfs.svg)
+```text
+Input:  root = [3,5,1,6,2,0,8,null,null,7,4], target = 5, k = 2
+Output: [7,4,1]
+```
+
+![All Nodes Distance K with target 5 and k = 2: BFS uses left, right and parent, so layer 2 is 7 and 4 below, and 1 through the parent 3](assets/binary-tree-recreated/parent-map-bfs.svg)
 
 ```go
 func distanceK(root, target *TreeNode, k int) []int {
@@ -831,6 +984,14 @@ func subtreeIntervals(root *TreeNode) (
 }
 ```
 
+```text
+Tree:   [1,2,3,4,5]   (node values are the labels)
+Query:  sum of the subtree of node 2
+Output: 11   (order = [1,2,4,5,3], tin[2] = 1, tout[2] = 4, so 2 + 4 + 5)
+```
+
+![Euler tour on (1,2,3,4,5): the subtree of node 2 is the slice order(1:4), and a prefix array turns its sum into one subtraction](assets/binary-tree-recreated/euler-interval.svg)
+
 Once values are laid out in `order`, a prefix-sum array answers a static subtree-sum query in `O(1)`: `prefix[tout[node]] - prefix[tin[node]]`. If values change, put the same flattened array behind a Fenwick tree or segment tree and both updates and range queries become `O(log n)`. Think of the Euler-tour technique as turning a nested tree region into an ordinary array interval.
 
 ### Cache upward jumps in powers of two
@@ -842,6 +1003,14 @@ up[node][j] = up[ up[node][j-1] ][j-1]
 ```
 
 The table costs `O(n log n)` to build. After that, a kth-ancestor query and an LCA query both take `O(log n)`.
+
+```text
+Tree:   [1,2,3,4,5,null,null,6,null,null,null,7]
+Query:  kth ancestor of node 7 with k = 3      ->  2
+Query:  lca(7, 5)                              ->  2
+```
+
+![Binary lifting on a depth-4 chain: node 7 reaches its 3rd ancestor with the 2^0 jump then the 2^1 jump; lca(7, 5) lifts 7 to node 4 and finds the shared parent 2](assets/binary-tree-recreated/binary-lifting.svg)
 
 ```go
 type ancestorIndex struct {
@@ -939,7 +1108,12 @@ DFS works one subtree at a time. BFS works one **level** at a time. The loop sta
 
 > **Problem statement.** *[Binary Tree Level Order Traversal](https://leetcode.com/problems/binary-tree-level-order-traversal/).* Return the node values level by level, top to bottom.
 
-![BFS processes one full level per outer iteration](assets/binary-tree-recreated/bfs-level-wave.svg)
+```text
+Input:  root = [3,9,20,null,null,15,7]
+Output: [[3],[9,20],[15,7]]
+```
+
+![Level order on (3,9,20,null,null,15,7): each wave fixes size = len(queue), dequeues that many nodes and enqueues the next level](assets/binary-tree-recreated/bfs-level-wave.svg)
 
 ```go
 func levelOrder(root *TreeNode) [][]int {
@@ -994,7 +1168,12 @@ The diff for Right Side View is one line:
 
 > **Problem statement.** *[Maximum Width of Binary Tree](https://leetcode.com/problems/maximum-width-of-binary-tree/).* Return the maximum width of any level, where width is the distance between the leftmost and rightmost non-null nodes, *including* the null slots between them.
 
-![Maximum Width: carry the heap index, count the null gaps](assets/binary-tree-recreated/bfs-width-index.svg)
+```text
+Input:  root = [1,3,2,5,3,null,9]
+Output: 4   (slots 0 to 3 on the last level)
+```
+
+![Maximum Width on (1,3,2,5,3,null,9): the last level has nodes at slots 0, 1 and 3, so the empty slot 2 makes the width 4](assets/binary-tree-recreated/bfs-width-index.svg)
 
 ```go
 func widthOfBinaryTree(root *TreeNode) int {
@@ -1050,7 +1229,15 @@ Diff from plain level order: the queue carries an index, and the answer is `last
 
 > **Problem statement.** *[Vertical Order Traversal of a Binary Tree](https://leetcode.com/problems/vertical-order-traversal-of-a-binary-tree/).* Return columns left to right; within a column, top to bottom; for nodes at the same `(row, col)`, in increasing value order.
 
-![Coordinates turn a tree into grid cells](assets/binary-tree-recreated/coordinates-grid.svg)
+```text
+Input:  root = [3,9,20,null,null,15,7]
+Output: [[9],[3,15],[20],[7]]
+
+Input:  root = [1,2,3,4,5,6,7]
+Output: [[4],[2],[1,5,6],[3],[7]]   (5 and 6 share cell (2, 0), so value breaks the tie)
+```
+
+![Vertical Order on (3,9,20,null,null,15,7): each node gets (row, col); sorting by col then row then value groups them into columns](assets/binary-tree-recreated/coordinates-grid.svg)
 
 ```go
 func verticalTraversal(root *TreeNode) [][]int {
@@ -1146,6 +1333,15 @@ func allTraversals(root *TreeNode) (preorder, inorder, postorder []int) {
 }
 ```
 
+```text
+Tree:      [1,2,3]
+preorder:  [1,2,3]
+inorder:   [2,1,3]
+postorder: [2,3,1]
+```
+
+![Explicit stack on (1,2,3): each frame stores (node, phase), and one loop emits preorder, inorder and postorder by phase](assets/binary-tree-recreated/explicit-stack-phases.svg)
+
 The three phases are the three useful moments in a recursive call: before the children, between them, and after both. A two-state `visited` flag is enough when you only need entry and exit; a phase is clearer when inorder timing matters. The frame can also carry the same state a recursive call would carry, such as a running sum, depth, or coordinates.
 
 Postorder calculations work the same way. Compute the node's return value in the final phase, after both child results exist:
@@ -1165,8 +1361,6 @@ Go returns `0` for a missing key in this map, so nil children naturally have hei
 
 These are really array or string parsing problems. Decide two things: **what identifies the root** and **what bounds each subtree**.
 
-![Construction is boundary management](assets/binary-tree-recreated/construction-boundary.svg)
-
 | Input | Root from | Boundary from |
 | --- | --- | --- |
 | preorder + inorder | next preorder token | root's index in inorder |
@@ -1176,6 +1370,13 @@ These are really array or string parsing problems. Decide two things: **what ide
 | sorted array | middle index | index range *(this is a BST — see the BST note)* |
 
 > **Problem statement.** *[Construct Binary Tree from Preorder and Inorder Traversal](https://leetcode.com/problems/construct-binary-tree-from-preorder-and-inorder-traversal/).* Given both arrays (all values distinct), rebuild the tree.
+
+```text
+Input:  preorder = [3,9,20,15,7], inorder = [9,3,15,20,7]
+Output: [3,9,20,null,null,15,7]
+```
+
+![Build from preorder and inorder: the next preorder token is the root and its inorder position splits the range; the pre pointer only moves forward](assets/binary-tree-recreated/construction-boundary.svg)
 
 ```go
 func buildTree(preorder, inorder []int) *TreeNode {
@@ -1205,6 +1406,14 @@ func buildTree(preorder, inorder []int) *TreeNode {
 Why left first: preorder is `root, [entire left subtree], [entire right subtree]`, so once inorder fixes the left subtree's size, the next preorder token must be the left subtree's root. For postorder + inorder you consume from the *end* and build **right before left** for the mirror reason.
 
 > **Problem statement.** *[Serialize and Deserialize Binary Tree](https://leetcode.com/problems/serialize-and-deserialize-binary-tree/).* Encode the tree to a string and decode it back.
+
+```text
+Input:  root = [1,2,3,null,null,4,5]
+serialize:   "1,2,#,#,3,4,#,#,5,#,#"
+deserialize: [1,2,3,null,null,4,5]
+```
+
+![Serialize on (1,2,3,null,null,4,5) writes # for every nil child, so 11 tokens rebuild the shape without a second array](assets/binary-tree-recreated/serialize-null-tokens.svg)
 
 A single traversal without null markers cannot recover shape, so emit them:
 
@@ -1268,7 +1477,12 @@ When you rewire pointers, the only real question is "have I already read everyth
 
 > **Problem statement.** *[Flatten Binary Tree to Linked List](https://leetcode.com/problems/flatten-binary-tree-to-linked-list/).* In place, flatten the tree to a "linked list" using only the right pointers, in preorder.
 
-![Flatten to linked list: reverse-preorder with a prev pointer](assets/binary-tree-recreated/flatten-rewire.svg)
+```text
+Input:  root = [1,2,5,3,4,null,6]
+Output: [1,null,2,null,3,null,4,null,5,null,6]
+```
+
+![Flatten on (1,2,5,3,4,null,6): visiting right, left, then the node builds the list backward from 6 to 1](assets/binary-tree-recreated/flatten-rewire.svg)
 
 ```go
 func flatten(root *TreeNode) {
@@ -1288,7 +1502,14 @@ func flatten(root *TreeNode) {
 }
 ```
 
-> **Problem statement.** *Delete Nodes and Return Forest.* Given values to delete, delete those nodes; return the roots of the remaining trees.
+> **Problem statement.** *[Delete Nodes and Return Forest](https://leetcode.com/problems/delete-nodes-and-return-forest/).* Given values to delete, delete those nodes; return the roots of the remaining trees.
+
+```text
+Input:  root = [1,2,3,4,5,6,7], to_delete = [3,5]
+Output: [[1,2,null,4],[6],[7]]
+```
+
+![Delete Nodes on (1,2,3,4,5,6,7) with 3 and 5 deleted: isRoot goes down, so the children 6 and 7 of the deleted 3 become new roots](assets/binary-tree-recreated/delete-forest.svg)
 
 ```go
 func delNodes(root *TreeNode, toDelete []int) []*TreeNode {
@@ -1337,6 +1558,18 @@ When the question *compares* trees, you need a shape-aware comparison. These are
 | [Flip Equivalent Binary Trees](https://leetcode.com/problems/flip-equivalent-binary-trees/) | match children in either order |
 | [Find Duplicate Subtrees](https://leetcode.com/problems/find-duplicate-subtrees/) | Variation 7 above (subtree ids) |
 
+For [Symmetric Tree](https://leetcode.com/problems/symmetric-tree/):
+
+```text
+Input:  root = [1,2,2,3,4,4,3]
+Output: true
+
+Input:  root = [1,2,2,null,3,null,3]
+Output: false
+```
+
+![Symmetric Tree on (1,2,2,3,4,4,3): mirror compares outer 3 with 3 and inner 4 with 4; on (1,2,2,null,3,null,3) it compares nil with 3 and returns false](assets/binary-tree-recreated/mirror-pairs.svg)
+
 ```go
 func isSymmetric(root *TreeNode) bool {
 	var mirror func(a, b *TreeNode) bool
@@ -1364,6 +1597,13 @@ When the tree carries a **completeness/perfectness guarantee**, treating it like
 
 [Count Complete Tree Nodes](https://leetcode.com/problems/count-complete-tree-nodes/) is the standard example: walk down the leftmost and rightmost paths. If their depths match, the subtree is **perfect** and you return `2^depth - 1` in `O(log n)` without visiting any interior node; you only recurse when they differ. That makes the whole count `O(log² n)` instead of `O(n)`.
 
+```text
+Input:  root = [1,2,3,4,5,6]
+Output: 6
+```
+
+![Count Complete Tree Nodes on (1,2,3,4,5,6): node 2 has equal depths 2 and 2 so it counts 3 without being entered; only the path through 1 and 3 recurses](assets/binary-tree-recreated/complete-tree-count.svg)
+
 ```go
 func countNodes(root *TreeNode) int {
 	if root == nil {
@@ -1389,6 +1629,10 @@ The change here is that the structural guarantee lets you stop early. This doesn
 
 ## The Variation Ladder
 
+The families at a glance:
+
+![Eight families, each one changing a single part of dfs(node, down) -> up](assets/binary-tree-recreated/variation-map.svg)
+
 Each row changes one thing from the row above. To practice, say the change out loud.
 
 | Step | What changes | Becomes | Representative problems |
@@ -1396,7 +1640,7 @@ Each row changes one thing from the row above. To practice, say the change out l
 | 0 | — | `dfs(node) -> height` | [Maximum Depth](https://leetcode.com/problems/maximum-depth-of-binary-tree/) |
 | 1 | combining operator (`max`→`min`, with the nil-child guard) | shortest path | [Minimum Depth](https://leetcode.com/problems/minimum-depth-of-binary-tree/) |
 | 2 | add a validity flag to `up` | value + validity | [Balanced Binary Tree](https://leetcode.com/problems/balanced-binary-tree/) |
-| 3 | split: return one branch, score the fork | extendable vs. turning | [Diameter](https://leetcode.com/problems/diameter-of-binary-tree/), [Longest Univalue](https://leetcode.com/problems/longest-univalue-path/)/[ZigZag Path](https://leetcode.com/problems/longest-zigzag-path-in-a-binary-tree/) |
+| 3 | return one side, record the path that bends here | extendable vs. turning | [Diameter](https://leetcode.com/problems/diameter-of-binary-tree/), [Longest Univalue](https://leetcode.com/problems/longest-univalue-path/)/[ZigZag Path](https://leetcode.com/problems/longest-zigzag-path-in-a-binary-tree/) |
 | 4 | payload height→sum, clamp negatives | best path sum | [Binary Tree Maximum Path Sum](https://leetcode.com/problems/binary-tree-maximum-path-sum/) |
 | 5 | `up` becomes a tuple of states | tree DP | [House Robber III](https://leetcode.com/problems/house-robber-iii/), [Cameras](https://leetcode.com/problems/binary-tree-cameras/), [Distribute Coins](https://leetcode.com/problems/distribute-coins-in-binary-tree/), [Max Sum BST](https://leetcode.com/problems/maximum-sum-bst-in-binary-tree/) |
 | 6 | `up` becomes a canonical id | subtree comparison | [Find Duplicate Subtrees](https://leetcode.com/problems/find-duplicate-subtrees/), [Subtree of Another Tree](https://leetcode.com/problems/subtree-of-another-tree/) |
@@ -1421,7 +1665,7 @@ Each row changes one thing from the row above. To practice, say the change out l
 | If the prompt says... | Change this |
 | --- | --- |
 | height / depth / count below a node | postorder scalar return |
-| longest path *between* nodes / path that bends | return one branch, score the fork |
+| longest path *between* nodes / path that bends | return one side, record the path that bends here |
 | sums, negatives matter | clamp child gains to 0, init best to `MinInt` |
 | can't decide locally without "used vs. skipped" | tuple return (tree DP) |
 | compare or dedup subtrees | canonical id / serialization |

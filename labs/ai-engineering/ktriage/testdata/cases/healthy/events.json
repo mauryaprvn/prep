@@ -1,0 +1,107 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "metadata": {
+    "resourceVersion": ""
+  },
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "Event",
+      "metadata": {
+        "name": "web-6f7d8c9b5-2kxqz.004e9f9efcaa",
+        "namespace": "shop",
+        "creationTimestamp": "2026-09-23T11:00:02Z"
+      },
+      "involvedObject": {
+        "kind": "Pod",
+        "namespace": "shop",
+        "name": "web-6f7d8c9b5-2kxqz"
+      },
+      "reason": "Scheduled",
+      "message": "Successfully assigned shop/web-6f7d8c9b5-2kxqz to orders-worker",
+      "type": "Normal",
+      "count": 1,
+      "firstTimestamp": "2026-09-23T11:00:02Z",
+      "lastTimestamp": "2026-09-23T11:00:02Z",
+      "source": {
+        "component": "default-scheduler",
+        "host": "orders-worker"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Event",
+      "metadata": {
+        "name": "web-6f7d8c9b5-2kxqz.005a95b6a8ba",
+        "namespace": "shop",
+        "creationTimestamp": "2026-09-23T11:00:03Z"
+      },
+      "involvedObject": {
+        "kind": "Pod",
+        "namespace": "shop",
+        "name": "web-6f7d8c9b5-2kxqz",
+        "fieldPath": "spec.containers{web}"
+      },
+      "reason": "Pulled",
+      "message": "Container image \"registry.local/web:3.1.0\" already present on machine",
+      "type": "Normal",
+      "count": 1,
+      "firstTimestamp": "2026-09-23T11:00:03Z",
+      "lastTimestamp": "2026-09-23T11:00:03Z",
+      "source": {
+        "component": "kubelet",
+        "host": "orders-worker"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Event",
+      "metadata": {
+        "name": "web-6f7d8c9b5-2kxqz.00decb0882de",
+        "namespace": "shop",
+        "creationTimestamp": "2026-09-23T11:00:04Z"
+      },
+      "involvedObject": {
+        "kind": "Pod",
+        "namespace": "shop",
+        "name": "web-6f7d8c9b5-2kxqz",
+        "fieldPath": "spec.containers{web}"
+      },
+      "reason": "Started",
+      "message": "Started container web",
+      "type": "Normal",
+      "count": 1,
+      "firstTimestamp": "2026-09-23T11:00:04Z",
+      "lastTimestamp": "2026-09-23T11:00:04Z",
+      "source": {
+        "component": "kubelet",
+        "host": "orders-worker"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Event",
+      "metadata": {
+        "name": "web.00013c1b6b74",
+        "namespace": "shop",
+        "creationTimestamp": "2026-09-23T11:00:01Z"
+      },
+      "involvedObject": {
+        "kind": "Deployment",
+        "namespace": "shop",
+        "name": "web"
+      },
+      "reason": "ScalingReplicaSet",
+      "message": "Scaled up replica set web-6f7d8c9b5 to 3",
+      "type": "Normal",
+      "count": 1,
+      "firstTimestamp": "2026-09-23T11:00:01Z",
+      "lastTimestamp": "2026-09-23T11:00:01Z",
+      "source": {
+        "component": "deployment-controller",
+        "host": "orders-worker"
+      }
+    }
+  ]
+}

@@ -44,7 +44,7 @@ editDist(i, j)    := min edits to turn s[..i] into t[..j]
 
 Every call pushes a **frame** holding locals and a return address. Frames unwind in LIFO order.
 
-![Call stack growing and unwinding](assets/recursive-patterns/call-stack.svg)
+![fact(4) pushes four frames and pops them with 1, 2, 6, 24; stack memory follows depth, not node count](assets/recursive-patterns/call-stack.svg)
 
 Two facts to say out loud in an interview:
 
@@ -68,11 +68,11 @@ func dfs(node, state) {
 }
 ```
 
-![Pre vs in vs post vs dfs-with-state](assets/recursive-patterns/pre-vs-post.svg)
+![One frame has three places for work; on the same tree pre, in and post visit 4 2 1 3 6, 1 2 3 4 6 and 1 3 2 6 4](assets/recursive-patterns/pre-vs-post.svg)
 
 Independently of position, information moves in two directions:
 
-![Pass-down vs return-up](assets/recursive-patterns/pass-down-return-up.svg)
+![Path sum 9 passes the remaining target down and finds 4, 2, 3; max depth returns heights up and gives 3](assets/recursive-patterns/pass-down-return-up.svg)
 
 | Direction   | Carried as        | Example                                          |
 | ----------- | ----------------- | ------------------------------------------------ |
@@ -94,7 +94,7 @@ In both, you only ever design **one frame**: decide what this node does and when
 
 The basic form is a straight line: one call per frame, shrinking by one:
 
-![Linear recursion as a stick](assets/recursive-patterns/linear-stick.svg)
+![fact(5) is a chain of five frames; calls go down, values 1, 2, 6, 24, 120 come back up](assets/recursive-patterns/linear-stick.svg)
 
 ```go
 // fact(n) := n!, assuming fact(n-1) is correct.
@@ -125,9 +125,23 @@ func reverse(head *Node) *Node {
 
 The leap of faith: `reverse(head.Next)` already reversed everything after me; my only job is to splice myself onto the end. The post-order line `head.Next.Next = head` does all the work.
 
+```text
+Input:  head = 1 → 2 → 3
+Output: 3 → 2 → 1
+```
+
+![In the frame for head = 1, the child returned 3 → 2 → nil; head.Next.Next = head links 2 → 1 and head.Next = nil ends the list](assets/recursive-patterns/reverse-list-splice.svg)
+
 ## Variation A1: Shrink By Half, Not By One
 
 **What we tweak:** the subproblem size. `n-1` becomes `n/2`; depth drops from `n` to `log n`.
+
+**Pow(x, n)** ([LC 50](https://leetcode.com/problems/powx-n/)): compute `x` raised to the integer power `n`.
+
+```text
+Input:  x = 2.00000, n = 10
+Output: 1024.00000
+```
 
 ```go
 // power(x, n) := x^n, assuming power(x, n/2) is correct.
@@ -181,7 +195,14 @@ Five frames for `n=10`; doubling `n` adds one frame.
 
 **What we tweak:** the number of calls. The input is a tree, so each frame recurses into both children. The stick becomes a tree; depth is height; total work is node count.
 
-![Binary recursion tree](assets/recursive-patterns/binary-tree.svg)
+**Maximum Depth of Binary Tree** ([LC 104](https://leetcode.com/problems/maximum-depth-of-binary-tree/)): the number of nodes on the longest root-to-leaf path.
+
+```text
+Input:  root = [3,9,20,null,null,15,7]
+Output: 3
+```
+
+![maxDepth on [3,9,20,null,null,15,7] makes 11 calls; each real node returns 1 + max(L, R) and the root returns 3](assets/recursive-patterns/binary-tree.svg)
 
 ```go
 // maxDepth(node) := number of nodes on the longest root-to-leaf path.
@@ -227,6 +248,13 @@ The key choice is `Result`: **return the minimum envelope that lets the parent c
 
 **Diameter of a binary tree** breaks the naive contract. "Return diameter of subtree" does not compose — the parent's diameter may pass *through* the parent using both children's **depths**, and a child's diameter tells the parent nothing about depth. So return the composable quantity (height) and record diameter as a side effect when a candidate path passes through the current node.
 
+**Problem ([LC 543 Diameter of Binary Tree](https://leetcode.com/problems/diameter-of-binary-tree/)):** the length in edges of the longest path between any two nodes.
+
+```text
+Input:  root = [1,2,3,4,5]
+Output: 3          (path 4 → 2 → 1 → 3)
+```
+
 ```go
 func diameter(root *T) int {
 	best := 0
@@ -269,7 +297,12 @@ height(a)=3                  diameter = 3 edges (d–b–a–c)
 
 Notice the answer `3` never travels through a return value. Only heights do.
 
-The same move with negatives — **Binary Tree Maximum Path Sum**. A path may dip through both children at one node, but a path that continues up to the parent can use only one child:
+The same move with negatives — **Binary Tree Maximum Path Sum** ([LC 124](https://leetcode.com/problems/binary-tree-maximum-path-sum/)). A path may dip through both children at one node, but a path that continues up to the parent can use only one child:
+
+```text
+Input:  root = [-10,9,20,null,null,15,7]
+Output: 42         (15 + 20 + 7)
+```
 
 ```go
 // gain(n) := max sum of a path starting at n going down into at most one child.
@@ -301,7 +334,12 @@ Diff from diameter:
 + return n.Val + max(L, R)      // extension uses one arm
 ```
 
-When a side-effect variable feels wrong, the other resolution is to **widen the envelope** — return every future the parent might need and let the parent choose. **House Robber III**:
+When a side-effect variable feels wrong, the other resolution is to **widen the envelope** — return every future the parent might need and let the parent choose. **House Robber III** ([LC 337](https://leetcode.com/problems/house-robber-iii/)):
+
+```text
+Input:  root = [3,2,3,null,3,null,1]
+Output: 7          (3 + 3 + 1)
+```
 
 ```go
 // rob(n) := (best if n is robbed, best if n is skipped).
@@ -331,7 +369,14 @@ Same tension, opposite fix: diameter keeps the return small and harvests the ans
 
 **What we tweak:** the return value carries different meanings over its lifetime, and one combine rule handles all of them.
 
-**Lowest Common Ancestor.** Think of each subtree as filing a one-pointer report to its parent. Only four reports are possible:
+**Problem ([LC 236 Lowest Common Ancestor of a Binary Tree](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/)):** return the lowest node that has both `p` and `q` in its subtree.
+
+```text
+Input:  root = [3,5,1,6,2,null,null,null,null,7,4], p = 6, q = 4
+Output: 5
+```
+
+Think of each subtree as filing a one-pointer report to its parent. Only four reports are possible:
 
 ```text
 nil       neither p nor q lives in this subtree
@@ -408,8 +453,6 @@ at 3:  L=5, R=nil          → relay 5       (answer rides up untouched)
 
 **What we tweak:** we recurse on halves of an array instead of children of a node, and the combine step becomes a real algorithm.
 
-![Divide and conquer with linear merge](assets/recursive-patterns/divide-conquer.svg)
-
 ```go
 // mergeSort(a) := a sorted permutation of a.
 func mergeSort(a []int) []int {
@@ -425,7 +468,14 @@ func mergeSort(a []int) []int {
 
 `T(n) = 2T(n/2) + O(n)` gives `O(n log n)`. The recursion only hands you sorted halves; the merge does the algorithmic work.
 
-Now make the merge report something — **count inversions**: pairs `i < j` with `a[i] > a[j]`. Splitting at the middle sorts every inversion into one of three buckets:
+Now make the merge report something — **count inversions**: pairs `i < j` with `a[i] > a[j]`.
+
+```text
+Input:  a = [3,7,2,5]
+Output: 3          (pairs (3,2), (7,2), (7,5))
+```
+
+Splitting at the middle sorts every inversion into one of three buckets:
 
 ```text
 left-only    both elements in the left half     → counted by the left recursion
@@ -485,6 +535,10 @@ func count(a []int) ([]int, int) {
 }
 ```
 
+On the sample, the recursion splits to singles and the merges return bottom-up. Only the top merge finds cross pairs:
+
+![count on [3,7,2,5] splits to singles and merges up; the top merge counts 3 cross pairs](assets/recursive-patterns/divide-conquer.svg)
+
 Diff from merge sort:
 
 ```diff
@@ -502,7 +556,14 @@ Diff from merge sort:
 
 **What we tweak:** recurse into only one side. The recurrence changes from `2T(n/2) + n` to `T(n/2) + n`, which sums to `O(n)` average.
 
-**Quickselect** — kth smallest without a full sort. The core is `partition`: pick a pivot, sweep once, move every smaller element to its left and every larger to its right. One sweep gives one guarantee:
+**Quickselect** — kth smallest without a full sort, the core of [LC 215 Kth Largest Element in an Array](https://leetcode.com/problems/kth-largest-element-in-an-array/):
+
+```text
+Input:  nums = [3,2,1,5,6,4], k = 2
+Output: 5          (the 2nd largest is the 5th smallest, index 4 counting from 0)
+```
+
+The core is `partition`: pick a pivot, sweep once, move every smaller element to its left and every larger to its right. One sweep gives one guarantee:
 
 ```text
 after partition, the pivot sits at index p — its final sorted position —
@@ -546,16 +607,16 @@ func kth(a []int, k int) int {
 The rank arithmetic in the last case: discarding the left side plus the pivot removes `p+1` elements, every one confirmed smaller than everything that remains. So the kth smallest overall is the `(k-p-1)`th smallest of what's left.
 
 ```text
-a = [9, 2, 7, 4, 5], k = 3          0-indexed: want the 4th smallest, which is 7
+a = [3, 2, 1, 5, 6, 4], k = 4       0-indexed: want the 5th smallest, which is 5
 
-partition around 5:   [2, 4 | 5 | 9, 7]     p = 2 — sides unsorted
-k=3 > p=2  →  the left side and the pivot can never contain the answer;
-              discard 3 elements forever, recurse on [9, 7], k' = 3-2-1 = 0
+partition around 4:   [3, 2, 1 | 4 | 6, 5]  p = 3 — sides unsorted
+k=4 > p=3  →  the left side and the pivot can never contain the answer;
+              discard 4 elements forever, recurse on [6, 5], k' = 4-3-1 = 0
 
-partition around 7:   [ | 7 | 9]            p = 0 = k'  →  answer 7
+partition around 5:   [ | 5 | 6]            p = 0 = k'  →  answer 5
 ```
 
-No sorting happened: exactly two elements ever learned their final rank (5, then 7), and that was enough. A full sort keeps refining *both* sides at every level — which is where its `log n` factor comes from. Quickselect abandons one side per level, so the work sums geometrically: `n + n/2 + n/4 + … < 2n`.
+No sorting happened: exactly two elements ever learned their final rank (4, then 5), and that was enough. A full sort keeps refining *both* sides at every level — which is where its `log n` factor comes from. Quickselect abandons one side per level, so the work sums geometrically: `n + n/2 + n/4 + … < 2n`.
 
 Diff from merge sort:
 
@@ -590,7 +651,7 @@ At every moment, cur == the choices along the path
 from the root to wherever the walker is standing.
 ```
 
-![Backtracking decision tree](assets/recursive-patterns/backtracking-tree.svg)
+![The walker edits one buffer; cur always equals the path from the root to the walker](assets/recursive-patterns/backtracking-tree.svg)
 
 The template maintains that invariant. Walking down an edge = making a choice = `apply`. Walking back up the same edge = `undo`. Standing on a leaf = holding a full solution = `emit`:
 
@@ -630,9 +691,14 @@ The base instance — **Subsets**.
 >
 > Given an array `nums` of distinct integers, return every possible subset (the power set), in any order. ([Subsets](https://leetcode.com/problems/subsets/))
 
+```text
+Input:  nums = [1,2,3]
+Output: [[],[3],[2],[2,3],[1],[1,3],[1,2],[1,2,3]]     (any order; this is the code's emit order, leaves 1 to 8 in the figure)
+```
+
 State is `(cur, i)`: the choices so far, plus the next index to decide. At index `i` there are exactly two edges out: exclude `nums[i]` or include it.
 
-![Subset include / exclude tree](assets/recursive-patterns/subset-include-exclude.svg)
+![subsets([1,2,3]): eight leaves, one include or exclude decision per index, and why emit copies cur](assets/recursive-patterns/subset-include-exclude.svg)
 
 ```go
 // dfs(i) emits every subset extending cur with elements of nums[i..].
@@ -700,6 +766,11 @@ The pops are why the `include 1` branch starts from a clean `cur` after the excl
 > **Problem statement**
 >
 > Given `n` and `k`, return all combinations of `k` numbers chosen from `1..n`. ([Combinations](https://leetcode.com/problems/combinations/))
+
+```text
+Input:  n = 4, k = 2
+Output: [[1,2],[1,3],[1,4],[2,3],[2,4],[3,4]]
+```
 
 Subsets asked, at every index, "is `nums[i]` in or out?" — a binary edge per element, so the tree is depth `n` even when almost nothing gets taken. When the output has a fixed size `k`, flip the question to "**who fills the next slot?**": each frame loops over the remaining candidates, and only picks cost stack frames. Depth drops from `n` (every index decided) to `k` (every slot filled). The not-picks don't disappear; they become the loop iterations you step past, as the mapping below shows. This loop form is what every later variation builds on.
 
@@ -778,6 +849,11 @@ Passing `i+1` (not `start+1`) into the next call enforces strictly increasing in
 > **Problem statement**
 >
 > Same as B1: given `n` and `k`, return all `k`-sized combinations from `1..n`. ([Combinations](https://leetcode.com/problems/combinations/))
+
+```text
+Input:  n = 4, k = 2
+Output: [[1,2],[1,3],[1,4],[2,3],[2,4],[3,4]]
+```
 
 B1 is already correct. B2 does **not** change the output. It only stops the loop from starting a sibling branch that cannot possibly fill the remaining slots.
 
@@ -883,6 +959,11 @@ The runtime is still output-bound because we must copy every emitted combination
 > **Problem statement**
 >
 > Given an array `nums` that may contain duplicates, return all unique subsets. ([Subsets II](https://leetcode.com/problems/subsets-ii/))
+
+```text
+Input:  nums = [1,2,2]
+Output: [[],[1],[1,2],[1,2,2],[2],[2,2]]
+```
 
 The output is judged by values, but the recursion walks array positions. With `[1,1,2]`, the first `1` and second `1` are different positions but the same value. If both positions are allowed to start sibling branches at the same depth, they produce duplicate subsets.
 
@@ -1080,6 +1161,11 @@ Answer those five before coding. B1-B3 all follow from the same sibling-loop mod
 >
 > Given an array `nums` of distinct integers, return all permutations. ([Permutations](https://leetcode.com/problems/permutations/))
 
+```text
+Input:  nums = [1,2,3]
+Output: [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]     (any order)
+```
+
 The forward-only pool (`start..n`) is what made each unordered output appear once: after picking `2`, the next frame cannot go back and pick `1`, so `[2,1]` is impossible and only `[1,2]` survives.
 
 Permutations change the question a frame asks. Combinations are a **hallway**: keep walking right so the same unordered set is produced once. Permutations are **seats**: fill slot `0`, then slot `1`, then slot `2`; every slot may choose any card that is not already seated.
@@ -1105,9 +1191,9 @@ The frame contract is:
 dfs() fills slot len(cur) using every nums[i] whose used[i] is false.
 ```
 
-![Permutation with cur and used array](assets/recursive-patterns/permutation-used-slots.svg)
+![Permutations of [1,2,3] with cur and used: one tree level per slot, the frame at [2] skips the used card, the root loop places and undoes](assets/recursive-patterns/permutation-used-slots.svg)
 
-Read the first row of the diagram as the root call:
+The bottom panel of the diagram is the root call:
 
 ```text
 dfs(), cur=[]
@@ -1202,7 +1288,7 @@ nums[0 .. slot-1]     locked prefix = seats already filled
 nums[slot .. n-1]     open suffix   = cards not used yet
 ```
 
-![Permutation in-place swap zones](assets/recursive-patterns/permutation-swap-zones.svg)
+![With nums = [2,1,3] and slot 1, the prefix is locked and the suffix is open; each j swaps in, recurses and swaps back](assets/recursive-patterns/permutation-swap-zones.svg)
 
 Now there is no `used[]` because the used cards are physically sitting in the locked prefix. There is no separate `cur` because the prefix of `nums` itself is the current partial permutation.
 
@@ -1214,7 +1300,7 @@ At frame `slot`, try every candidate `j` in the open suffix:
 3. swap back                        // restore the open suffix for the next sibling
 ```
 
-![Permutation swap recursion](assets/recursive-patterns/permutation-swap.svg)
+![Permutations of [1,2,3] by swapping into each slot: three slot-0 swaps, two slot-1 swaps each, six leaves](assets/recursive-patterns/permutation-swap.svg)
 
 ```go
 var dfs func(slot int)
@@ -1247,7 +1333,7 @@ used[] version: keep the original nums fixed; track seated cards separately.
 swap version:  move seated cards into the front of nums; the prefix is the used set.
 ```
 
-For duplicates ([Permutations II](https://leetcode.com/problems/permutations-ii/)), the B3 skip returns with one extra condition:
+For duplicates ([Permutations II](https://leetcode.com/problems/permutations-ii/): `[1,1,2]` gives `[[1,1,2],[1,2,1],[2,1,1]]`), the B3 skip returns with one extra condition:
 
 ```diff
   sort.Ints(nums)
@@ -1282,6 +1368,12 @@ The nine named problems (Subsets / Combinations / Permutations, each × unique /
 > **Problem statement**
 >
 > Given an integer `n`, place exactly `n` queens on an `n × n` chessboard. A queen attacks every square in its row, column, and both diagonal directions. Return every board placement where no two queens attack each other. ([N-Queens](https://leetcode.com/problems/n-queens/))
+
+```text
+Input:  n = 4
+Output: [[".Q..","...Q","Q...","..Q."],
+         ["..Q.","Q...","...Q",".Q.."]]
+```
 
 First reduce the board to the backtracking shape. We place queens **row by row**:
 
@@ -1413,6 +1505,13 @@ Diff from the B seed:
 >
 > Given a grid of letters and a word, decide whether the word can be traced through horizontally or vertically adjacent cells, using no cell twice. ([Word Search](https://leetcode.com/problems/word-search/))
 
+```text
+Input:  board = [["A","B","C","E"],
+                 ["S","F","C","S"],
+                 ["A","D","E","E"]], word = "ABCCED"
+Output: true
+```
+
 Overwrite the cell with a sentinel while the search is past it, and restore it on the way back, so the board itself records the current path:
 
 ```go
@@ -1459,7 +1558,12 @@ Also note the contract changed from *emit all* to *does one exist* — the four 
 >
 > Given a string `s`, split it so that every piece is a palindrome; return all such partitions. ([Palindrome Partitioning](https://leetcode.com/problems/palindrome-partitioning/))
 
-![Partition cuts](assets/recursive-patterns/partition-cuts.svg)
+```text
+Input:  s = "aab"
+Output: [["a","a","b"],["aa","b"]]
+```
+
+![dfs on "aab" tries pieces a, aa, aab; the palindrome pieces give [a,a,b] and [aa,b]](assets/recursive-patterns/partition-cuts.svg)
 
 Same loop as B1 — but each iteration commits a whole substring `s[i..k]` instead of one element, and feasibility judges the piece:
 

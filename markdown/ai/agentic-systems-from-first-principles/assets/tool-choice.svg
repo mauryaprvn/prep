@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 200" role="img" aria-labelledby="title desc">
+  <title id="title">Choosing between Kubernetes tools</title>
+  <desc id="desc">A question enters the agent loop. The loop reads Pod status to identify the affected container, then requests that container's logs. The answer uses both observations.</desc>
+  <rect width="920" height="200" rx="18" fill="#f8f5ef"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" text-anchor="middle">
+    <rect x="26" y="48" width="170" height="100" rx="12" fill="#e9dfd2" stroke="#b9a893"/>
+    <text x="111" y="84" font-size="17" fill="#3d352c">Question</text>
+    <text x="111" y="110" font-size="13" fill="#625649">Why the restarts?</text>
+
+    <rect x="254" y="48" width="170" height="100" rx="12" fill="#dfe8e5" stroke="#93aba5"/>
+    <text x="339" y="84" font-size="17" fill="#3d352c">Pod status</text>
+    <text x="339" y="110" font-size="13" fill="#625649">api: OOMKilled</text>
+
+    <rect x="482" y="48" width="170" height="100" rx="12" fill="#efe8dc" stroke="#b9a893"/>
+    <text x="567" y="84" font-size="17" fill="#3d352c">Current logs</text>
+    <text x="567" y="110" font-size="13" fill="#625649">api: server started</text>
+
+    <rect x="710" y="48" width="184" height="100" rx="12" fill="#e8eadf" stroke="#9da78b"/>
+    <text x="802" y="84" font-size="17" fill="#3d352c">Answer</text>
+    <text x="802" y="110" font-size="13" fill="#625649">report + qualify</text>
+  </g>
+  <g fill="none" stroke="#8b7e70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M196 98h52m-7-6 7 6-7 6"/>
+    <path d="M424 98h52m-7-6 7 6-7 6"/>
+    <path d="M652 98h52m-7-6 7 6-7 6"/>
+  </g>
+  <text x="460" y="176" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#766b60">The second read is guided by the first.</text>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 210" role="img" aria-labelledby="title desc">
+  <title id="title">A recoverable read-only tool call</title>
+  <desc id="desc">The queued event is committed before the Kubernetes read. If the process exits before the finished event is committed, a restarted runner sees the pending call and repeats the read.</desc>
+  <rect width="900" height="210" rx="18" fill="#f8f5ef"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" text-anchor="middle">
+    <rect x="32" y="48" width="215" height="96" rx="12" fill="#e9dfd2" stroke="#b9a893"/>
+    <text x="139" y="85" font-size="17" fill="#3d352c">Queue event committed</text>
+    <text x="139" y="112" font-size="13" fill="#625649">call ID + arguments</text>
+
+    <rect x="342" y="48" width="215" height="96" rx="12" fill="#dfe8e5" stroke="#93aba5"/>
+    <text x="449" y="85" font-size="17" fill="#3d352c">Read pod logs</text>
+    <text x="449" y="112" font-size="13" fill="#625649">safe to repeat</text>
+
+    <rect x="652" y="48" width="215" height="96" rx="12" fill="#e8eadf" stroke="#9da78b"/>
+    <text x="759" y="85" font-size="17" fill="#3d352c">Finish event committed</text>
+    <text x="759" y="112" font-size="13" fill="#625649">result or failure</text>
+  </g>
+  <g fill="none" stroke="#8b7e70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M247 96h89m-7-6 7 6-7 6"/>
+    <path d="M557 96h89m-7-6 7 6-7 6"/>
+  </g>
+  <path d="M602 57v79" stroke="#bb8f79" stroke-width="2" stroke-dasharray="5 5"/>
+  <text x="602" y="174" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#8a654f">Exit here? Restart sees a pending call.</text>
+</svg>

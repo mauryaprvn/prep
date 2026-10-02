@@ -1,34 +1,110 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="240" viewBox="0 0 680 240" role="img" aria-labelledby="t d">
-  <title id="t">Queue: a commitment to honor work in arrival order</title>
-  <desc id="d">Front is the oldest outstanding commitment; enqueue appends at the back. Dequeue proves nothing newer jumped ahead.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="title desc">
+  <title id="title">Queue: arrival order is service order</title>
+  <desc id="desc">A queue with A at the front and D at the back. Enqueue adds at the back and dequeue removes from the front. Items leave in the order they arrived, which is why BFS reaches nodes in distance order: the distances in the queue never decrease from front to back.</desc>
   <defs>
-    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.6}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:16px;font-weight:700}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .arr{stroke:#d29a3d;stroke-width:1.8;fill:none;marker-end:url(#ao)}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect class="bg" width="680" height="240"/>
-  <rect class="card" x="8" y="8" width="664" height="224" rx="12"/>
-  <text class="t title" x="26" y="36">Queue: a commitment to honor work in arrival order</text>
-
-  <text class="t lab" x="120" y="88">front (oldest)</text>
-  <text class="t lab" x="510" y="88">back (newest)</text>
-
-  <rect class="ans" x="120" y="100" width="70" height="42" rx="6"/><text class="t val c" x="155" y="122">A</text>
-  <rect class="b"   x="200" y="100" width="70" height="42" rx="6"/><text class="t val c" x="235" y="122">B</text>
-  <rect class="b"   x="280" y="100" width="70" height="42" rx="6"/><text class="t val c" x="315" y="122">C</text>
-  <rect class="b"   x="360" y="100" width="70" height="42" rx="6"/><text class="t val c" x="395" y="122">D</text>
-  <rect class="cur" x="500" y="100" width="70" height="42" rx="6"/><text class="t val c" x="535" y="122">E</text>
-
-  <path class="arr" d="M600 122 L575 122"/>
-  <text class="t lab c" x="610" y="122">enqueue</text>
-  <path class="arr" d="M100 122 L75 122"/>
-  <text class="t lab c" x="60" y="122">dequeue</text>
-
-  <text class="t lab" x="26" y="182">Enqueue schedules a future commitment. Dequeue proves the oldest one has been honored, and nothing newer jumped ahead.</text>
-  <text class="t lab" x="26" y="204">Every problem in Part II tweaks one of: what "arrival" means, when the front is allowed to leave, what a node represents.</text>
+  <text class="heading" x="40" y="36">1. Two ends</text>
+  <text class="small" x="40" y="58">Enqueue at the back, dequeue at the front.</text>
+  <text class="heading" x="420" y="36">2. Arrival order is service order</text>
+  <text class="small" x="420" y="58">Nothing newer jumps ahead of an older one.</text>
+  <text class="heading" x="820" y="36">3. Why BFS uses a queue</text>
+  <text class="small" x="820" y="58">Distance never decreases front to back.</text>
+  <path class="sep" d="M395 18 V362"/>
+  <path class="sep" d="M795 18 V362"/>
+  <text class="small" x="110" y="108">front (oldest)</text>
+  <text class="small" x="336" y="108" text-anchor="end">back (newest)</text>
+  <rect class="bDone" x="110" y="120" width="52" height="40" rx="8"/>
+  <text class="codeW" x="136" y="140" text-anchor="middle" dominant-baseline="central">A</text>
+  <rect class="bWait" x="168" y="120" width="52" height="40" rx="8"/>
+  <text class="code" x="194" y="140" text-anchor="middle" dominant-baseline="central">B</text>
+  <rect class="bWait" x="226" y="120" width="52" height="40" rx="8"/>
+  <text class="code" x="252" y="140" text-anchor="middle" dominant-baseline="central">C</text>
+  <rect class="bWait" x="284" y="120" width="52" height="40" rx="8"/>
+  <text class="code" x="310" y="140" text-anchor="middle" dominant-baseline="central">D</text>
+  <path class="lnT" d="M104 140 L66 140" marker-end="url(#tipT)"/>
+  <text class="small" x="66" y="176" text-anchor="middle">dequeue</text>
+  <path class="lnS" d="M378 140 L344 140" marker-end="url(#tipS)"/>
+  <text class="small" x="378" y="176" text-anchor="end">enqueue</text>
+  <text class="small" x="40" y="232">Enqueue schedules a commitment.</text>
+  <text class="small" x="40" y="250">Dequeue proves the oldest one is done.</text>
+  <text class="small" x="500" y="106" text-anchor="middle">enqueue order</text>
+  <rect class="bWait" x="436" y="118" width="48" height="34" rx="8"/>
+  <text class="code" x="460" y="135" text-anchor="middle" dominant-baseline="central">A</text>
+  <path class="lnS" d="M460 158 L460 212" marker-end="url(#tipS)"/>
+  <rect class="bDone" x="436" y="220" width="48" height="34" rx="8"/>
+  <text class="codeW" x="460" y="237" text-anchor="middle" dominant-baseline="central">A</text>
+  <rect class="bWait" x="546" y="118" width="48" height="34" rx="8"/>
+  <text class="code" x="570" y="135" text-anchor="middle" dominant-baseline="central">B</text>
+  <path class="lnS" d="M570 158 L570 212" marker-end="url(#tipS)"/>
+  <rect class="bDone" x="546" y="220" width="48" height="34" rx="8"/>
+  <text class="codeW" x="570" y="237" text-anchor="middle" dominant-baseline="central">B</text>
+  <rect class="bWait" x="656" y="118" width="48" height="34" rx="8"/>
+  <text class="code" x="680" y="135" text-anchor="middle" dominant-baseline="central">C</text>
+  <path class="lnS" d="M680 158 L680 212" marker-end="url(#tipS)"/>
+  <rect class="bDone" x="656" y="220" width="48" height="34" rx="8"/>
+  <text class="codeW" x="680" y="237" text-anchor="middle" dominant-baseline="central">C</text>
+  <text class="small" x="500" y="280" text-anchor="middle">dequeue order</text>
+  <text class="small" x="420" y="320">A, B, C in, A, B, C out.</text>
+  <text class="small" x="420" y="338">Lines never cross.</text>
+  <rect class="bDoneO" x="820" y="120" width="40" height="34" rx="6"/>
+  <text class="code" x="840" y="137" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bDoneO" x="866" y="120" width="40" height="34" rx="6"/>
+  <text class="code" x="886" y="137" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bDoneO" x="912" y="120" width="40" height="34" rx="6"/>
+  <text class="code" x="932" y="137" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bTopO" x="958" y="120" width="40" height="34" rx="6"/>
+  <text class="code" x="978" y="137" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bTopO" x="1004" y="120" width="40" height="34" rx="6"/>
+  <text class="code" x="1024" y="137" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bTopO" x="1050" y="120" width="40" height="34" rx="6"/>
+  <text class="code" x="1070" y="137" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bTopO" x="1096" y="120" width="40" height="34" rx="6"/>
+  <text class="code" x="1116" y="137" text-anchor="middle" dominant-baseline="central">2</text>
+  <text class="small" x="820" y="108">front</text>
+  <text class="small" x="1122" y="108" text-anchor="end">back</text>
+  <text class="small" x="820" y="176">distance 1</text>
+  <text class="small" x="1040" y="176">distance 2</text>
+  <text class="small" x="820" y="222">A node at distance d cannot leave before</text>
+  <text class="small" x="820" y="240">every node at distance less than d.</text>
+  <text class="small" x="820" y="274">So the first time BFS reaches a node,</text>
+  <text class="small" x="820" y="292">it came by a shortest path.</text>
 </svg>

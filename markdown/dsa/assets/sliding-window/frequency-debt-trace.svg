@@ -1,56 +1,467 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" role="img" aria-labelledby="title desc">
-  <title id="title">Frequency debt trace</title>
-  <desc id="desc">The target AABC starts with debt A two, B one, C one. A window is valid only after all debt reaches zero or below.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-labelledby="title desc">
+  <title id="title">Minimum window substring: expand until covered, then shrink while covered</title>
+  <desc id="desc">On ADOBECODEBANC with t ABC the first covering window is ADOBEC of length 6. Later covers found while shrinking include DOBECODEBA and CODEBA. The window BANC of length 4 is the smallest. Each row shows the smallest window recorded when right enters.</desc>
   <defs>
     <style>
-      .title { font: 700 22px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .label { font: 600 17px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .small { font: 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
-      .cell { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; }
-      .hit { fill: #dcfce7; stroke: #22c55e; stroke-width: 2; }
-      .break { fill: #fee2e2; stroke: #ef4444; stroke-width: 2; }
-      .box { fill: #fff7ed; stroke: #f97316; stroke-width: 2; rx: 12; }
-      .txt { font: 700 20px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .mono { font: 700 17px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #0f172a; }
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
+      .mw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .mk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .md { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .wcode { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .wsmall { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .sagec { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .sages { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .terras { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .mid { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+
     </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrT" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrS" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#6f8c75" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrM" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#78716c" stroke-width="1.5"/>
+    </marker>
   </defs>
-
-  <text x="48" y="46" class="title">Frequency debt for t = "AABC"</text>
-  <text x="48" y="74" class="small">A valid window must pay two A copies, one B copy, and one C copy. Extra characters do not matter.</text>
-
-  <g transform="translate(66 122)">
-    <rect class="hit" x="0" y="0" width="58" height="54" rx="6"/>
-    <rect class="cell" x="58" y="0" width="58" height="54" rx="6"/>
-    <rect class="cell" x="116" y="0" width="58" height="54" rx="6"/>
-    <rect class="hit" x="174" y="0" width="58" height="54" rx="6"/>
-    <rect class="cell" x="232" y="0" width="58" height="54" rx="6"/>
-    <rect class="hit" x="290" y="0" width="58" height="54" rx="6"/>
-    <rect class="hit" x="348" y="0" width="58" height="54" rx="6"/>
-
-    <text class="txt" x="20" y="35">A</text>
-    <text class="txt" x="78" y="35">D</text>
-    <text class="txt" x="136" y="35">O</text>
-    <text class="txt" x="194" y="35">B</text>
-    <text class="txt" x="252" y="35">E</text>
-    <text class="txt" x="310" y="35">C</text>
-    <text class="txt" x="368" y="35">A</text>
-
-    <text x="0" y="-18" class="label">window = "ADOBECA"</text>
-    <text x="0" y="88" class="small">after scanning this window: need(A)=0, need(B)=0, need(C)=0, missing=0</text>
-  </g>
-
-  <g transform="translate(560 110)">
-    <rect class="box" x="0" y="0" width="330" height="166" rx="12"/>
-    <text x="24" y="36" class="label">Debt accounting</text>
-    <text x="24" y="68" class="mono">start: A:2 B:1 C:1</text>
-    <text x="24" y="98" class="mono">after: A:0 B:0 C:0</text>
-    <text x="24" y="128" class="mono">missing = 0</text>
-    <text x="24" y="150" class="small">valid, so record and try shrinking</text>
-  </g>
-
-  <g transform="translate(66 242)">
-    <rect class="break" x="0" y="0" width="58" height="46" rx="6"/>
-    <text class="txt" x="20" y="30">A</text>
-    <text x="74" y="29" class="small">If left removes this required A, need(A) becomes 1 and missing becomes 1. Coverage breaks.</text>
-  </g>
+    <text class="heading" x="40" y="36">1. minWindow("ADOBECODEBANC", "ABC")</text>
+  <text class="small" x="40" y="58">Each row: the smallest valid window recorded once right entered. Terracotta is the final answer.</text>
+  <text class="small" x="40" y="96">right</text>
+  <text class="small" x="130" y="96">string</text>
+  <text class="small" x="540" y="96">missing</text>
+  <text class="small" x="620" y="96">recorded</text>
+  <path class="separator" d="M40 108 H720"/>
+  <text class="idx" x="144.0" y="118" text-anchor="middle">0</text>
+  <text class="idx" x="174.0" y="118" text-anchor="middle">1</text>
+  <text class="idx" x="204.0" y="118" text-anchor="middle">2</text>
+  <text class="idx" x="234.0" y="118" text-anchor="middle">3</text>
+  <text class="idx" x="264.0" y="118" text-anchor="middle">4</text>
+  <text class="idx" x="294.0" y="118" text-anchor="middle">5</text>
+  <text class="idx" x="324.0" y="118" text-anchor="middle">6</text>
+  <text class="idx" x="354.0" y="118" text-anchor="middle">7</text>
+  <text class="idx" x="384.0" y="118" text-anchor="middle">8</text>
+  <text class="idx" x="414.0" y="118" text-anchor="middle">9</text>
+  <text class="idx" x="444.0" y="118" text-anchor="middle">10</text>
+  <text class="idx" x="474.0" y="118" text-anchor="middle">11</text>
+  <text class="idx" x="504.0" y="118" text-anchor="middle">12</text>
+  <text class="dim" x="40" y="147">0</text>
+  <rect x="130" y="130" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="144.0" y="144.0">A</text>
+  <rect x="160" y="130" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="174.0" y="144.0">D</text>
+  <rect x="190" y="130" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="204.0" y="144.0">O</text>
+  <rect x="220" y="130" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="234.0" y="144.0">B</text>
+  <rect x="250" y="130" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="264.0" y="144.0">E</text>
+  <rect x="280" y="130" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="294.0" y="144.0">C</text>
+  <rect x="310" y="130" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="324.0" y="144.0">O</text>
+  <rect x="340" y="130" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="354.0" y="144.0">D</text>
+  <rect x="370" y="130" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="384.0" y="144.0">E</text>
+  <rect x="400" y="130" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="414.0" y="144.0">B</text>
+  <rect x="430" y="130" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="444.0" y="144.0">A</text>
+  <rect x="460" y="130" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="474.0" y="144.0">N</text>
+  <rect x="490" y="130" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="504.0" y="144.0">C</text>
+  <text class="code" x="540" y="147">2</text>
+  <text class="dim" x="620" y="147">—</text>
+  <text class="dim" x="40" y="181">1</text>
+  <rect x="130" y="164" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="144.0" y="178.0">A</text>
+  <rect x="160" y="164" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="174.0" y="178.0">D</text>
+  <rect x="190" y="164" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="204.0" y="178.0">O</text>
+  <rect x="220" y="164" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="234.0" y="178.0">B</text>
+  <rect x="250" y="164" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="264.0" y="178.0">E</text>
+  <rect x="280" y="164" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="294.0" y="178.0">C</text>
+  <rect x="310" y="164" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="324.0" y="178.0">O</text>
+  <rect x="340" y="164" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="354.0" y="178.0">D</text>
+  <rect x="370" y="164" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="384.0" y="178.0">E</text>
+  <rect x="400" y="164" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="414.0" y="178.0">B</text>
+  <rect x="430" y="164" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="444.0" y="178.0">A</text>
+  <rect x="460" y="164" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="474.0" y="178.0">N</text>
+  <rect x="490" y="164" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="504.0" y="178.0">C</text>
+  <text class="code" x="540" y="181">2</text>
+  <text class="dim" x="620" y="181">—</text>
+  <text class="dim" x="40" y="215">2</text>
+  <rect x="130" y="198" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="144.0" y="212.0">A</text>
+  <rect x="160" y="198" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="174.0" y="212.0">D</text>
+  <rect x="190" y="198" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="204.0" y="212.0">O</text>
+  <rect x="220" y="198" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="234.0" y="212.0">B</text>
+  <rect x="250" y="198" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="264.0" y="212.0">E</text>
+  <rect x="280" y="198" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="294.0" y="212.0">C</text>
+  <rect x="310" y="198" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="324.0" y="212.0">O</text>
+  <rect x="340" y="198" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="354.0" y="212.0">D</text>
+  <rect x="370" y="198" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="384.0" y="212.0">E</text>
+  <rect x="400" y="198" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="414.0" y="212.0">B</text>
+  <rect x="430" y="198" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="444.0" y="212.0">A</text>
+  <rect x="460" y="198" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="474.0" y="212.0">N</text>
+  <rect x="490" y="198" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="504.0" y="212.0">C</text>
+  <text class="code" x="540" y="215">2</text>
+  <text class="dim" x="620" y="215">—</text>
+  <text class="dim" x="40" y="249">3</text>
+  <rect x="130" y="232" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="144.0" y="246.0">A</text>
+  <rect x="160" y="232" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="174.0" y="246.0">D</text>
+  <rect x="190" y="232" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="204.0" y="246.0">O</text>
+  <rect x="220" y="232" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="234.0" y="246.0">B</text>
+  <rect x="250" y="232" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="264.0" y="246.0">E</text>
+  <rect x="280" y="232" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="294.0" y="246.0">C</text>
+  <rect x="310" y="232" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="324.0" y="246.0">O</text>
+  <rect x="340" y="232" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="354.0" y="246.0">D</text>
+  <rect x="370" y="232" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="384.0" y="246.0">E</text>
+  <rect x="400" y="232" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="414.0" y="246.0">B</text>
+  <rect x="430" y="232" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="444.0" y="246.0">A</text>
+  <rect x="460" y="232" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="474.0" y="246.0">N</text>
+  <rect x="490" y="232" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="504.0" y="246.0">C</text>
+  <text class="code" x="540" y="249">1</text>
+  <text class="dim" x="620" y="249">—</text>
+  <text class="dim" x="40" y="283">4</text>
+  <rect x="130" y="266" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="144.0" y="280.0">A</text>
+  <rect x="160" y="266" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="174.0" y="280.0">D</text>
+  <rect x="190" y="266" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="204.0" y="280.0">O</text>
+  <rect x="220" y="266" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="234.0" y="280.0">B</text>
+  <rect x="250" y="266" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="264.0" y="280.0">E</text>
+  <rect x="280" y="266" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="294.0" y="280.0">C</text>
+  <rect x="310" y="266" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="324.0" y="280.0">O</text>
+  <rect x="340" y="266" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="354.0" y="280.0">D</text>
+  <rect x="370" y="266" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="384.0" y="280.0">E</text>
+  <rect x="400" y="266" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="414.0" y="280.0">B</text>
+  <rect x="430" y="266" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="444.0" y="280.0">A</text>
+  <rect x="460" y="266" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="474.0" y="280.0">N</text>
+  <rect x="490" y="266" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="504.0" y="280.0">C</text>
+  <text class="code" x="540" y="283">1</text>
+  <text class="dim" x="620" y="283">—</text>
+  <text class="dim" x="40" y="317">5</text>
+  <rect x="130" y="300" width="28" height="26" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="144.0" y="314.0">A</text>
+  <rect x="160" y="300" width="28" height="26" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="174.0" y="314.0">D</text>
+  <rect x="190" y="300" width="28" height="26" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="204.0" y="314.0">O</text>
+  <rect x="220" y="300" width="28" height="26" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="234.0" y="314.0">B</text>
+  <rect x="250" y="300" width="28" height="26" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="264.0" y="314.0">E</text>
+  <rect x="280" y="300" width="28" height="26" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="294.0" y="314.0">C</text>
+  <rect x="310" y="300" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="324.0" y="314.0">O</text>
+  <rect x="340" y="300" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="354.0" y="314.0">D</text>
+  <rect x="370" y="300" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="384.0" y="314.0">E</text>
+  <rect x="400" y="300" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="414.0" y="314.0">B</text>
+  <rect x="430" y="300" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="444.0" y="314.0">A</text>
+  <rect x="460" y="300" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="474.0" y="314.0">N</text>
+  <rect x="490" y="300" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="504.0" y="314.0">C</text>
+  <text class="codeb" x="540" y="317">0</text>
+  <text class="code" x="620" y="317">len 6</text>
+  <text class="dim" x="40" y="351">6</text>
+  <rect x="130" y="334" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="144.0" y="348.0">A</text>
+  <rect x="160" y="334" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="174.0" y="348.0">D</text>
+  <rect x="190" y="334" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="204.0" y="348.0">O</text>
+  <rect x="220" y="334" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="234.0" y="348.0">B</text>
+  <rect x="250" y="334" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="264.0" y="348.0">E</text>
+  <rect x="280" y="334" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="294.0" y="348.0">C</text>
+  <rect x="310" y="334" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="324.0" y="348.0">O</text>
+  <rect x="340" y="334" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="354.0" y="348.0">D</text>
+  <rect x="370" y="334" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="384.0" y="348.0">E</text>
+  <rect x="400" y="334" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="414.0" y="348.0">B</text>
+  <rect x="430" y="334" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="444.0" y="348.0">A</text>
+  <rect x="460" y="334" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="474.0" y="348.0">N</text>
+  <rect x="490" y="334" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="504.0" y="348.0">C</text>
+  <text class="code" x="540" y="351">1</text>
+  <text class="dim" x="620" y="351">—</text>
+  <text class="dim" x="40" y="385">7</text>
+  <rect x="130" y="368" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="144.0" y="382.0">A</text>
+  <rect x="160" y="368" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="174.0" y="382.0">D</text>
+  <rect x="190" y="368" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="204.0" y="382.0">O</text>
+  <rect x="220" y="368" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="234.0" y="382.0">B</text>
+  <rect x="250" y="368" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="264.0" y="382.0">E</text>
+  <rect x="280" y="368" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="294.0" y="382.0">C</text>
+  <rect x="310" y="368" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="324.0" y="382.0">O</text>
+  <rect x="340" y="368" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="354.0" y="382.0">D</text>
+  <rect x="370" y="368" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="384.0" y="382.0">E</text>
+  <rect x="400" y="368" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="414.0" y="382.0">B</text>
+  <rect x="430" y="368" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="444.0" y="382.0">A</text>
+  <rect x="460" y="368" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="474.0" y="382.0">N</text>
+  <rect x="490" y="368" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="504.0" y="382.0">C</text>
+  <text class="code" x="540" y="385">1</text>
+  <text class="dim" x="620" y="385">—</text>
+  <text class="dim" x="40" y="419">8</text>
+  <rect x="130" y="402" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="144.0" y="416.0">A</text>
+  <rect x="160" y="402" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="174.0" y="416.0">D</text>
+  <rect x="190" y="402" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="204.0" y="416.0">O</text>
+  <rect x="220" y="402" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="234.0" y="416.0">B</text>
+  <rect x="250" y="402" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="264.0" y="416.0">E</text>
+  <rect x="280" y="402" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="294.0" y="416.0">C</text>
+  <rect x="310" y="402" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="324.0" y="416.0">O</text>
+  <rect x="340" y="402" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="354.0" y="416.0">D</text>
+  <rect x="370" y="402" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="384.0" y="416.0">E</text>
+  <rect x="400" y="402" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="414.0" y="416.0">B</text>
+  <rect x="430" y="402" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="444.0" y="416.0">A</text>
+  <rect x="460" y="402" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="474.0" y="416.0">N</text>
+  <rect x="490" y="402" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="504.0" y="416.0">C</text>
+  <text class="code" x="540" y="419">1</text>
+  <text class="dim" x="620" y="419">—</text>
+  <text class="dim" x="40" y="453">9</text>
+  <rect x="130" y="436" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="144.0" y="450.0">A</text>
+  <rect x="160" y="436" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="174.0" y="450.0">D</text>
+  <rect x="190" y="436" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="204.0" y="450.0">O</text>
+  <rect x="220" y="436" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="234.0" y="450.0">B</text>
+  <rect x="250" y="436" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="264.0" y="450.0">E</text>
+  <rect x="280" y="436" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="294.0" y="450.0">C</text>
+  <rect x="310" y="436" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="324.0" y="450.0">O</text>
+  <rect x="340" y="436" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="354.0" y="450.0">D</text>
+  <rect x="370" y="436" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="384.0" y="450.0">E</text>
+  <rect x="400" y="436" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="414.0" y="450.0">B</text>
+  <rect x="430" y="436" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="444.0" y="450.0">A</text>
+  <rect x="460" y="436" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="474.0" y="450.0">N</text>
+  <rect x="490" y="436" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="504.0" y="450.0">C</text>
+  <text class="code" x="540" y="453">1</text>
+  <text class="dim" x="620" y="453">—</text>
+  <text class="dim" x="40" y="487">10</text>
+  <rect x="130" y="470" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="144.0" y="484.0">A</text>
+  <rect x="160" y="470" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="174.0" y="484.0">D</text>
+  <rect x="190" y="470" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="204.0" y="484.0">O</text>
+  <rect x="220" y="470" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="234.0" y="484.0">B</text>
+  <rect x="250" y="470" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="264.0" y="484.0">E</text>
+  <rect x="280" y="470" width="28" height="26" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="294.0" y="484.0">C</text>
+  <rect x="310" y="470" width="28" height="26" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="324.0" y="484.0">O</text>
+  <rect x="340" y="470" width="28" height="26" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="354.0" y="484.0">D</text>
+  <rect x="370" y="470" width="28" height="26" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="384.0" y="484.0">E</text>
+  <rect x="400" y="470" width="28" height="26" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="414.0" y="484.0">B</text>
+  <rect x="430" y="470" width="28" height="26" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="444.0" y="484.0">A</text>
+  <rect x="460" y="470" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="474.0" y="484.0">N</text>
+  <rect x="490" y="470" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="504.0" y="484.0">C</text>
+  <text class="codeb" x="540" y="487">0</text>
+  <text class="code" x="620" y="487">len 6</text>
+  <text class="dim" x="40" y="521">11</text>
+  <rect x="130" y="504" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="144.0" y="518.0">A</text>
+  <rect x="160" y="504" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="174.0" y="518.0">D</text>
+  <rect x="190" y="504" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="204.0" y="518.0">O</text>
+  <rect x="220" y="504" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="234.0" y="518.0">B</text>
+  <rect x="250" y="504" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="264.0" y="518.0">E</text>
+  <rect x="280" y="504" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="294.0" y="518.0">C</text>
+  <rect x="310" y="504" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="324.0" y="518.0">O</text>
+  <rect x="340" y="504" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="354.0" y="518.0">D</text>
+  <rect x="370" y="504" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="384.0" y="518.0">E</text>
+  <rect x="400" y="504" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="414.0" y="518.0">B</text>
+  <rect x="430" y="504" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="444.0" y="518.0">A</text>
+  <rect x="460" y="504" width="28" height="26" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="474.0" y="518.0">N</text>
+  <rect x="490" y="504" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="504.0" y="518.0">C</text>
+  <text class="code" x="540" y="521">1</text>
+  <text class="dim" x="620" y="521">—</text>
+  <text class="dim" x="40" y="555">12</text>
+  <rect x="130" y="538" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="144.0" y="552.0">A</text>
+  <rect x="160" y="538" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="174.0" y="552.0">D</text>
+  <rect x="190" y="538" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="204.0" y="552.0">O</text>
+  <rect x="220" y="538" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="234.0" y="552.0">B</text>
+  <rect x="250" y="538" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="264.0" y="552.0">E</text>
+  <rect x="280" y="538" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="294.0" y="552.0">C</text>
+  <rect x="310" y="538" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="324.0" y="552.0">O</text>
+  <rect x="340" y="538" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="354.0" y="552.0">D</text>
+  <rect x="370" y="538" width="28" height="26" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="384.0" y="552.0">E</text>
+  <rect x="400" y="538" width="28" height="26" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="414.0" y="552.0">B</text>
+  <rect x="430" y="538" width="28" height="26" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="444.0" y="552.0">A</text>
+  <rect x="460" y="538" width="28" height="26" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="474.0" y="552.0">N</text>
+  <rect x="490" y="538" width="28" height="26" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="504.0" y="552.0">C</text>
+  <text class="codeb" x="540" y="555">0</text>
+  <text class="codeb" x="620" y="555">len 4</text>
+  <text class="small" x="40" y="590">Dashed cells are the window while it is not yet covered. missing counts copies of A, B, C still owed.</text>
+  <path class="separator" d="M760 18 V620"/>
+  <text class="heading" x="790" y="36">2. Covers found, in order</text>
+  <text class="code" x="790" y="117">ADOBEC</text>
+  <text class="code" x="1050" y="117">len 6</text>
+  <text class="code" x="790" y="153">DOBECODEBA</text>
+  <text class="code" x="1050" y="153">len 10</text>
+  <text class="code" x="790" y="189">OBECODEBA</text>
+  <text class="code" x="1050" y="189">len 9</text>
+  <text class="code" x="790" y="225">BECODEBA</text>
+  <text class="code" x="1050" y="225">len 8</text>
+  <text class="code" x="790" y="261">ECODEBA</text>
+  <text class="code" x="1050" y="261">len 7</text>
+  <text class="code" x="790" y="297">CODEBA</text>
+  <text class="code" x="1050" y="297">len 6</text>
+  <text class="code" x="790" y="333">ODEBANC</text>
+  <text class="code" x="1050" y="333">len 7</text>
+  <text class="code" x="790" y="369">DEBANC</text>
+  <text class="code" x="1050" y="369">len 6</text>
+  <text class="code" x="790" y="405">EBANC</text>
+  <text class="code" x="1050" y="405">len 5</text>
+  <text class="codeb" x="790" y="441">BANC</text>
+  <text class="codeb" x="1050" y="441">len 4</text>
+  <text class="strong" x="790" y="490">Answer: "BANC"</text>
 </svg>

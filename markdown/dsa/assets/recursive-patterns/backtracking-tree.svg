@@ -1,50 +1,146 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
-  <title id="title">Backtracking decision tree with choose / explore / unchoose</title>
-  <desc id="desc">Each node is a partial solution; each edge a choice. Pruned branches are dashed.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="540" viewBox="0 0 1200 540" role="img" aria-labelledby="title desc">
+  <title id="title">Backtracking: the walker edits one buffer that always equals its path</title>
+  <desc id="desc">Decision tree for choosing 2 numbers from 1, 2, 3 with a forward-only fence. The walker stands on [1, 2]. The right-hand table lists the first nine apply, emit and undo events with the shared buffer after each one. The buffer always equals the path from the root to the walker. Node [3] is a dead end and is pruned.</desc>
   <defs>
     <style>
-      .bg{fill:#fbfaf7}
-      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
-      .node{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.6}
-      .nodeLeaf{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8}
-      .nodePruned{fill:#f3eee3;stroke:#a8a092;stroke-width:1.4;stroke-dasharray:4 4}
-      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
-      .muted{fill:#66717d}
-      .pruned{fill:#a8a092}
-      .label{font-size:16px;font-weight:650}
-      .small{font-size:12px}
-      .num{font-size:14px;font-weight:700}
-      .edge{stroke:#8fa4b8;stroke-width:1.6;fill:none}
-      .edgeP{stroke:#a8a092;stroke-width:1.4;stroke-dasharray:4 4;fill:none}
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
+      .mw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .mk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .md { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .wcode { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .wsmall { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .sagec { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .sages { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .terras { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .mid { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+
     </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrT" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrS" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#6f8c75" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrM" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#78716c" stroke-width="1.5"/>
+    </marker>
   </defs>
-  <rect class="bg" width="960" height="380"/>
-  <rect class="panel" x="30" y="30" width="900" height="320"/>
-  <text class="txt label" x="60" y="62">Backtracking: choose · explore · unchoose · prune infeasible</text>
-  <text class="txt small muted" x="60" y="82">The unchoose restores state so siblings start clean.</text>
-
-  <g transform="translate(0,30)">
-    <line class="edge" x1="480" y1="80" x2="220" y2="160"/>
-    <line class="edge" x1="480" y1="80" x2="480" y2="160"/>
-    <line class="edgeP" x1="480" y1="80" x2="740" y2="160"/>
-
-    <line class="edge" x1="220" y1="180" x2="120" y2="250"/>
-    <line class="edge" x1="220" y1="180" x2="320" y2="250"/>
-    <line class="edgeP" x1="480" y1="180" x2="420" y2="250"/>
-    <line class="edge" x1="480" y1="180" x2="540" y2="250"/>
-
-    <circle class="node" cx="480" cy="70" r="24"/><text class="txt num" x="470" y="74">∅</text>
-
-    <circle class="node" cx="220" cy="170" r="22"/><text class="txt num" x="210" y="174">a</text>
-    <circle class="node" cx="480" cy="170" r="22"/><text class="txt num" x="470" y="174">b</text>
-    <circle class="nodePruned" cx="740" cy="170" r="22"/><text class="txt num pruned" x="730" y="174">c</text>
-
-    <circle class="nodeLeaf" cx="120" cy="270" r="20"/><text class="txt num" x="106" y="274">a b</text>
-    <circle class="nodeLeaf" cx="320" cy="270" r="20"/><text class="txt num" x="306" y="274">a c</text>
-    <circle class="nodePruned" cx="420" cy="270" r="20"/><text class="txt num pruned" x="406" y="274">b a</text>
-    <circle class="nodeLeaf" cx="540" cy="270" r="20"/><text class="txt num" x="526" y="274">b c</text>
-
-    <text class="txt small muted" x="700" y="200">pruned: feasibility fails</text>
-    <text class="txt small muted" x="380" y="295">pruned: same-depth duplicate</text>
-  </g>
+    <text class="heading" x="40" y="36">1. Decision tree: choose 2 of [1, 2, 3]</text>
+  <text class="small" x="40" y="58">Each node is cur. Each edge is one apply.</text>
+  <path d="M290 120 L130 225" fill="none" stroke="#c96f4a" stroke-width="3" stroke-linecap="round"/>
+  <path d="M290 120 L290 225" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M290 120 L450 225" fill="none" stroke="#78716c" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <path d="M130 225 L60 335" fill="none" stroke="#c96f4a" stroke-width="3" stroke-linecap="round"/>
+  <path d="M130 225 L170 335" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M290 225 L290 335" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="195.0" y="163.5" width="30" height="18" rx="9" fill="#ffffff"/>
+  <text class="terras" x="210.0" y="176.5" text-anchor="middle">+1</text>
+  <rect x="275.0" y="163.5" width="30" height="18" rx="9" fill="#ffffff"/>
+  <text class="small" x="290.0" y="176.5" text-anchor="middle">+2</text>
+  <rect x="355.0" y="163.5" width="30" height="18" rx="9" fill="#ffffff"/>
+  <text class="small" x="370.0" y="176.5" text-anchor="middle">+3</text>
+  <rect x="80.0" y="271.0" width="30" height="18" rx="9" fill="#ffffff"/>
+  <text class="terras" x="95.0" y="284.0" text-anchor="middle">+2</text>
+  <rect x="135.0" y="271.0" width="30" height="18" rx="9" fill="#ffffff"/>
+  <text class="small" x="150.0" y="284.0" text-anchor="middle">+3</text>
+  <rect x="275.0" y="271.0" width="30" height="18" rx="9" fill="#ffffff"/>
+  <text class="small" x="290.0" y="284.0" text-anchor="middle">+3</text>
+  <circle cx="290" cy="120" r="27" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="290" y="121">[]</text>
+  <circle cx="130" cy="225" r="27" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="130" y="226">[1]</text>
+  <circle cx="290" cy="225" r="27" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="290" y="226">[2]</text>
+  <circle cx="450" cy="225" r="27" fill="#f5f5f4" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <text class="md" x="450" y="226">[3]</text>
+  <circle cx="60" cy="335" r="27" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="60" y="336">[1,2]</text>
+  <circle cx="170" cy="335" r="27" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="170" y="336">[1,3]</text>
+  <circle cx="290" cy="335" r="27" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="mk" x="290" y="336">[2,3]</text>
+  <text class="ptr" x="60" y="385" text-anchor="middle">walker</text>
+  <text class="small" x="450" y="275" text-anchor="middle">dead end: nothing right of 3</text>
+  <rect x="50" y="428" width="16" height="16" rx="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="small" x="74" y="441">cur = path from the root to the walker</text>
+  <rect x="50" y="458" width="16" height="16" rx="8" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text class="small" x="74" y="471">not walked yet</text>
+  <rect x="300" y="458" width="16" height="16" rx="8" fill="#f5f5f4" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text class="small" x="324" y="471">pruned</text>
+  <path class="separator" d="M560 18 V490"/>
+  <text class="heading" x="590" y="36">2. The walk edits one buffer</text>
+  <text class="small" x="590" y="58">cur after each event. Events 2 and 3 are the walker in panel 1.</text>
+  <text class="small" x="590" y="100">#</text>
+  <text class="small" x="625" y="100">event</text>
+  <text class="small" x="860" y="100">cur after</text>
+  <path class="separator" d="M590 112 H1160"/>
+  <text class="dim" x="590" y="150">1</text>
+  <text class="code" x="625" y="150">apply 1</text>
+  <rect x="860" y="130" width="34" height="28" rx="6" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="877.0" y="145.0">1</text>
+  <text class="dim" x="590" y="188">2</text>
+  <text class="code" x="625" y="188">apply 2</text>
+  <rect x="860" y="168" width="34" height="28" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="877.0" y="183.0">1</text>
+  <rect x="898" y="168" width="34" height="28" rx="6" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="915.0" y="183.0">2</text>
+  <text class="dim" x="590" y="226">3</text>
+  <text class="codeb" x="625" y="226">emit [1,2]</text>
+  <rect x="860" y="206" width="34" height="28" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="877.0" y="221.0">1</text>
+  <rect x="898" y="206" width="34" height="28" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="915.0" y="221.0">2</text>
+  <text class="small" x="960" y="226">copy cur into the answer</text>
+  <text class="dim" x="590" y="264">4</text>
+  <text class="code" x="625" y="264">undo 2</text>
+  <rect x="860" y="244" width="34" height="28" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="877.0" y="259.0">1</text>
+  <text class="small" x="960" y="264">← walker steps back up</text>
+  <text class="dim" x="590" y="302">5</text>
+  <text class="code" x="625" y="302">apply 3</text>
+  <rect x="860" y="282" width="34" height="28" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="877.0" y="297.0">1</text>
+  <rect x="898" y="282" width="34" height="28" rx="6" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="915.0" y="297.0">3</text>
+  <text class="dim" x="590" y="340">6</text>
+  <text class="codeb" x="625" y="340">emit [1,3]</text>
+  <rect x="860" y="320" width="34" height="28" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="877.0" y="335.0">1</text>
+  <rect x="898" y="320" width="34" height="28" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="915.0" y="335.0">3</text>
+  <text class="small" x="960" y="340">copy cur into the answer</text>
+  <text class="dim" x="590" y="378">7</text>
+  <text class="code" x="625" y="378">undo 3</text>
+  <rect x="860" y="358" width="34" height="28" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="877.0" y="373.0">1</text>
+  <text class="small" x="960" y="378">← walker steps back up</text>
+  <text class="dim" x="590" y="416">8</text>
+  <text class="code" x="625" y="416">undo 1</text>
+  <text class="dim" x="860" y="416">[ ]</text>
+  <text class="small" x="960" y="416">← walker steps back up</text>
+  <text class="dim" x="590" y="454">9</text>
+  <text class="code" x="625" y="454">apply 2</text>
+  <rect x="860" y="434" width="34" height="28" rx="6" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="877.0" y="449.0">2</text>
+  <text class="dim" x="625" y="492">⋯</text>
+  <path class="separator" d="M590 505 H1160"/>
+  <text class="strong" x="590" y="528">apply and undo bracket every call, so cur is identical before and after each edge.</text>
 </svg>

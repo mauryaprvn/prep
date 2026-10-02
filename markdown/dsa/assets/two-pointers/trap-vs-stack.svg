@@ -1,85 +1,84 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-labelledby="ti de">
-  <title id="ti">Two pointers vs. monotonic stack: column 1's water finalized in ONE visit vs. accumulated across TWO pops</title>
-  <desc id="de">Same heights [3,0,2,0,4]. Both algorithms give column 1 the same 3 units of water. Two pointers deposits all 3 units in a single iteration k. Monotonic stack deposits 2 units at i=2 (popping col 1) then 1 more unit at i=4 (popping col 2, whose slab at level 2 spans cols 1..3).</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">Trapping Rain Water, two pointers add vertical columns and the stack adds horizontal slabs</title>
+  <desc id="desc">Heights 3 0 2 0 4 hold 7 units of water. Two pointers finalize columns 1, 2 and 3 in that order, adding 3, 1 and 3. The monotonic stack pops index 1 for a slab of 2, index 3 for a slab of 2, then index 2 for a slab of 3 that spans three columns.</desc>
   <defs>
     <style>
-      .title { font: 600 15px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .head  { font: 700 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .small { font: 12px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
-      .strip { font: 700 12px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .idx   { font: 700 11px ui-monospace, SFMono-Regular, monospace; fill: #64748b; text-anchor: middle; }
-      .focus { font: 700 12px ui-monospace, SFMono-Regular, monospace; fill: #dc2626; text-anchor: middle; }
-      .lbl   { font: 700 12px system-ui, -apple-system, Segoe UI, sans-serif; text-anchor: middle; }
-      .bar   { fill: #e2e8f0; stroke: #64748b; stroke-width: 1; }
-      .shot  { fill: #93c5fd; fill-opacity: 0.85; stroke: #1d4ed8; stroke-width: 1.4; }
-      .slabA { fill: #93c5fd; fill-opacity: 0.85; stroke: #1d4ed8; stroke-width: 1.4; }
-      .slabB { fill: #fca5a5; fill-opacity: 0.85; stroke: #b91c1c; stroke-width: 1.4; }
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
     </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
   </defs>
-
-  <text x="24" y="24" class="title">heights = [3, 0, 2, 0, 4]  ·  focus on column 1 (h=0). Total water above col 1 = 3 either way — but WHEN each unit lands differs.</text>
-
-  <!-- LEFT PANEL: two pointers -->
-  <g transform="translate(40 56)">
-    <text class="head" x="0" y="0">Two pointers: ONE visit finalizes the column</text>
-
-    <!-- bars, baseline y=220, unit=40, width=60, gap=10 -->
-    <rect class="bar" x="0"   y="100" width="60" height="120"/>
-    <rect class="bar" x="140" y="140" width="60" height="80"/>
-    <rect class="bar" x="280" y="60"  width="60" height="160"/>
-
-    <!-- col 1 water: single rectangle for all 3 units, one iteration -->
-    <rect class="shot" x="70" y="100" width="60" height="120"/>
-    <text class="lbl" x="100" y="164" fill="#1e40af">+3</text>
-
-    <line x1="-10" y1="220" x2="350" y2="220" stroke="#64748b"/>
-    <text class="idx" x="30"  y="238">0</text>
-    <text class="idx" x="100" y="238">1</text>
-    <text class="idx" x="170" y="238">2</text>
-    <text class="idx" x="240" y="238">3</text>
-    <text class="idx" x="310" y="238">4</text>
-    <text class="focus" x="100" y="256">col 1</text>
-
-    <!-- timeline strip -->
-    <g transform="translate(0 274)">
-      <rect x="0" y="0" width="340" height="28" rx="4" fill="#eff6ff" stroke="#1d4ed8"/>
-      <text class="strip" x="12" y="19">iter k  →  column 1 done  (+3)</text>
-    </g>
-  </g>
-
-  <!-- RIGHT PANEL: monotonic stack -->
-  <g transform="translate(500 56)">
-    <text class="head" x="0" y="0">Monotonic stack: TWO horizontal slabs, deposited at different times</text>
-
-    <rect class="bar" x="0"   y="100" width="60" height="120"/>
-    <rect class="bar" x="140" y="140" width="60" height="80"/>
-    <rect class="bar" x="280" y="60"  width="60" height="160"/>
-
-    <!-- Slab A: at i=2, pop col 1. Nearest taller left h=3, right h=2 → level 2, thickness 2, over col 1 only. -->
-    <rect class="slabA" x="70" y="140" width="60" height="80"/>
-    <text class="lbl" x="100" y="186" fill="#1e40af">+2</text>
-
-    <!-- Slab B: at i=4, pop col 2. Nearest taller left h=3, right h=4 → level 3, thickness 1, over cols 1..3. -->
-    <rect class="slabB" x="70" y="100" width="200" height="40"/>
-    <text class="lbl" x="170" y="126" fill="#b91c1c">+1  ·  spans cols 1..3</text>
-
-    <line x1="-10" y1="220" x2="350" y2="220" stroke="#64748b"/>
-    <text class="idx" x="30"  y="238">0</text>
-    <text class="idx" x="100" y="238">1</text>
-    <text class="idx" x="170" y="238">2</text>
-    <text class="idx" x="240" y="238">3</text>
-    <text class="idx" x="310" y="238">4</text>
-    <text class="focus" x="100" y="256">col 1</text>
-
-    <!-- timeline strip with two events -->
-    <g transform="translate(0 274)">
-      <rect x="0"   y="0" width="164" height="28" rx="4" fill="#eff6ff" stroke="#1d4ed8"/>
-      <text class="strip" x="12" y="19">i = 2  →  +2</text>
-      <rect x="176" y="0" width="164" height="28" rx="4" fill="#fef2f2" stroke="#b91c1c"/>
-      <text class="strip" x="188" y="19">i = 4  →  +1 slab</text>
-    </g>
-  </g>
-
-  <!-- Bottom takeaway, well below the timeline strips -->
-  <text x="24" y="380" class="small">Two pointers uses the running max on each side, so a column resolves in one shot. Stack uses the nearest taller wall on each side, so a column absorbs a new slab each time a taller wall arrives.</text>
+    <text class="heading" x="40" y="36">1. Two pointers: one vertical column per visit</text>
+  <text class="small" x="40" y="58">Level = min(leftMax, rightMax). Columns are finalized in order 1, 2, 3.</text>
+  <rect x="60" y="156" width="66" height="174" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="93.0" y="346">0</text>
+  <text class="code" x="93.0" y="364" text-anchor="middle">3</text>
+  <text class="idx" x="165.0" y="346">1</text>
+  <text class="code" x="165.0" y="364" text-anchor="middle">0</text>
+  <rect x="204" y="214" width="66" height="116" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="237.0" y="346">2</text>
+  <text class="code" x="237.0" y="364" text-anchor="middle">2</text>
+  <text class="idx" x="309.0" y="346">3</text>
+  <text class="code" x="309.0" y="364" text-anchor="middle">0</text>
+  <rect x="348" y="98" width="66" height="232" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="381.0" y="346">4</text>
+  <text class="code" x="381.0" y="364" text-anchor="middle">4</text>
+  <rect x="132" y="156" width="66" height="174" rx="0" fill="#c96f4a" stroke="#9a4d30" stroke-width="2" fill-opacity="0.18"/>
+  <text class="ptr" x="165.0" y="241.0" text-anchor="middle">visit 1</text>
+  <text class="strong" x="165.0" y="259.0" text-anchor="middle">+3</text>
+  <rect x="204" y="156" width="66" height="58" rx="0" fill="#c96f4a" stroke="#9a4d30" stroke-width="2" fill-opacity="0.18"/>
+  <text class="ptr" x="237.0" y="183.0" text-anchor="middle">visit 2</text>
+  <text class="strong" x="237.0" y="201.0" text-anchor="middle">+1</text>
+  <rect x="276" y="156" width="66" height="174" rx="0" fill="#c96f4a" stroke="#9a4d30" stroke-width="2" fill-opacity="0.18"/>
+  <text class="ptr" x="309.0" y="241.0" text-anchor="middle">visit 3</text>
+  <text class="strong" x="309.0" y="259.0" text-anchor="middle">+3</text>
+  <text class="code" x="60" y="396">col 1: 3 − 0 = 3     col 2: 3 − 2 = 1     col 3: 3 − 0 = 3</text>
+  <text class="small" x="60" y="426">Each column is added once, up to the level its shorter side sets.</text>
+  <text class="small" x="60" y="444">O(1) extra space, no stack.</text>
+  <text class="strong" x="60" y="476">total = 3 + 1 + 3 = 7</text>
+  <path class="separator" d="M620 18 V500"/>
+  <text class="heading" x="650" y="36">2. Monotonic stack: horizontal slabs on a pop</text>
+  <text class="small" x="650" y="58">Water is added when a taller wall closes a valley.</text>
+  <rect x="670" y="156" width="66" height="174" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="703.0" y="346">0</text>
+  <text class="code" x="703.0" y="364" text-anchor="middle">3</text>
+  <text class="idx" x="775.0" y="346">1</text>
+  <text class="code" x="775.0" y="364" text-anchor="middle">0</text>
+  <rect x="814" y="214" width="66" height="116" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="847.0" y="346">2</text>
+  <text class="code" x="847.0" y="364" text-anchor="middle">2</text>
+  <text class="idx" x="919.0" y="346">3</text>
+  <text class="code" x="919.0" y="364" text-anchor="middle">0</text>
+  <rect x="958" y="98" width="66" height="232" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="991.0" y="346">4</text>
+  <text class="code" x="991.0" y="364" text-anchor="middle">4</text>
+  <rect x="742" y="214" width="66" height="116" rx="0" fill="#c96f4a" stroke="#9a4d30" stroke-width="2" fill-opacity="0.18"/>
+  <text class="ptr" x="775.0" y="270.0" text-anchor="middle">pop 1</text>
+  <text class="strong" x="775.0" y="288.0" text-anchor="middle">+2</text>
+  <rect x="886" y="214" width="66" height="116" rx="0" fill="#c96f4a" stroke="#9a4d30" stroke-width="2" fill-opacity="0.18"/>
+  <text class="ptr" x="919.0" y="270.0" text-anchor="middle">pop 3</text>
+  <text class="strong" x="919.0" y="288.0" text-anchor="middle">+2</text>
+  <rect x="742" y="156" width="210" height="58" rx="0" fill="#c96f4a" stroke="#9a4d30" stroke-width="2" fill-opacity="0.18"/>
+  <text class="strong" x="847.0" y="185.0" text-anchor="middle">pop 2   +3  (3 wide × 1 tall)</text>
+  <path d="M847.0 156 h0" />
+  <text class="code" x="670" y="396">slab = (right − left − 1) × (min(walls) − popped height)</text>
+  <text class="small" x="670" y="426">left and right are the nearest taller walls around the popped index.</text>
+  <text class="small" x="670" y="444">Above column 1 the stack adds slab pop 1 (2 units), then a slice of pop 2 (1 unit).</text>
+  <text class="strong" x="670" y="476">total = 2 + 2 + 3 = 7</text>
 </svg>

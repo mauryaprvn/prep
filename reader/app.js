@@ -4,6 +4,9 @@
 (function () {
   'use strict';
 
+  // One token per page load: a reload fetches edited diagrams instead of cached copies.
+  var ASSET_VERSION = String(Date.now());
+
   var LS = {
     theme: 'prep.theme',
     fs: 'prep.fontsize',
@@ -18,10 +21,23 @@
     scroll: 'prep.scroll.'
   };
 
+  // Keep links saved before the AI engineering lessons gained reading-order prefixes.
+  var LEGACY_NOTE_IDS = {
+    'ai/ai-engineering/ai-engineering-roadmap-for-go-developers': 'ai/ai-engineering/00-ai-engineering-roadmap',
+    'ai/ai-engineering/first-go-bug-fix': 'ai/ai-engineering/01-fix-a-go-bug-with-a-coding-agent',
+    'ai/ai-engineering/first-model-call': 'ai/ai-engineering/02-call-a-model-from-go',
+    'ai/ai-engineering/typed-incident-triage': 'ai/ai-engineering/03-return-typed-incident-triage',
+    'ai/ai-engineering/first-tool-call': 'ai/ai-engineering/04-call-one-tool',
+    'ai/ai-engineering/bounded-agent-loop': 'ai/ai-engineering/05-build-a-bounded-agent-loop',
+    'ai/ai-engineering/first-mcp-server': 'ai/ai-engineering/06-build-an-mcp-server',
+    'ai/ai-engineering/first-skill': 'ai/ai-engineering/07-package-pod-triage-as-a-skill',
+    'ai/ai-engineering/ground-answers-in-evidence': 'ai/ai-engineering/08-ground-answers-in-evidence'
+  };
+
   var FONT_SIZES = [16, 17, 18, 19, 21];
-  var WIDTHS = [{ id: 'narrow', measure: '58ch' },
-                { id: 'normal', measure: '68ch' },
-                { id: 'wide',   measure: '80ch' }];
+  var WIDTHS = [{ id: 'narrow', measure: '72ch' },
+                { id: 'normal', measure: '88ch' },
+                { id: 'wide',   measure: '104ch' }];
 
   var state = {
     index: null,
@@ -437,7 +453,7 @@
 
     host.querySelectorAll('img').forEach(function (img) {
       var src = img.getAttribute('src') || '';
-      if (!/^([a-z]+:|\/|data:)/i.test(src)) img.src = '../' + joinPath(note.dir, src);
+      if (!/^([a-z]+:|\/|data:)/i.test(src)) img.src = '../' + joinPath(note.dir, src) + '?v=' + ASSET_VERSION;
       img.loading = 'lazy';
       var p = img.parentNode;
       if (p && p.tagName === 'P' && p.childNodes.length === 1) {
@@ -880,8 +896,12 @@
     var target = parseHash();
     if (!target) {
       var last = recall(LS.last, null);
+      last = LEGACY_NOTE_IDS[last] || last;
       var id = last && state.byId[last] ? last : state.order[0];
       return go(id);
+    }
+    if (LEGACY_NOTE_IDS[target.id]) {
+      return go(LEGACY_NOTE_IDS[target.id], target.anchor);
     }
     if (state.current && state.current.id === target.id && target.anchor) {
       var node = document.getElementById(target.anchor);

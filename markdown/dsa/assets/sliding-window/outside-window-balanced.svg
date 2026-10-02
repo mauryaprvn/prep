@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="540" viewBox="0 0 1200 540" role="img" aria-labelledby="title desc">
+  <title id="title">Outside-window validity: the window is replaced, so the outside must be within budget</title>
+  <desc id="desc">On QQQW each letter may appear once, target 1. Outside counts start at Q 3, W 1. As right enters, the outside counts drop. When the window QQ is replaced, the outside is Q 1, W 1, which is within budget and the window length 2 is recorded. The smallest replacement window has length 2.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
+      .mw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .mk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .md { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .wcode { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .wsmall { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .sagec { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .sages { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .terras { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .mid { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+
+    </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrT" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrS" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#6f8c75" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrM" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#78716c" stroke-width="1.5"/>
+    </marker>
+  </defs>
+    <text class="heading" x="40" y="36">1. balancedString("QQQW")</text>
+  <text class="small" x="40" y="58">Bars count the characters outside the window. Each letter may appear once (n / 4 = 1).</text>
+  <text class="small" x="40" y="96">#</text>
+  <text class="small" x="70" y="96">event</text>
+  <text class="small" x="200" y="96">replaced window</text>
+  <text class="small" x="368" y="96">outside Q</text>
+  <text class="small" x="478" y="96">W</text>
+  <text class="small" x="568" y="96">E</text>
+  <text class="small" x="648" y="96">R</text>
+  <text class="small" x="728" y="96">valid?</text>
+  <path class="separator" d="M40 108 H1160"/>
+  <text class="dim" x="40" y="141">0</text>
+  <text class="code" x="70" y="141">start</text>
+  <rect x="200" y="122" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="217.0" y="137.0">Q</text>
+  <rect x="237" y="122" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="254.0" y="137.0">Q</text>
+  <rect x="274" y="122" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="291.0" y="137.0">Q</text>
+  <rect x="311" y="122" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="328.0" y="137.0">W</text>
+  <rect x="368" y="126" width="16" height="18" rx="3" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="376.0" y="136.0"></text>
+  <rect x="386" y="126" width="16" height="18" rx="3" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="394.0" y="136.0"></text>
+  <rect x="404" y="126" width="16" height="18" rx="3" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="412.0" y="136.0"></text>
+  <rect x="478" y="126" width="16" height="18" rx="3" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="486.0" y="136.0"></text>
+  <text class="dim" x="568" y="140">0</text>
+  <text class="dim" x="648" y="140">0</text>
+  <text class="dim" x="728" y="141">no</text>
+  <text class="dim" x="40" y="187">1</text>
+  <text class="code" x="70" y="187">enter Q</text>
+  <rect x="200" y="168" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="217.0" y="183.0">Q</text>
+  <rect x="237" y="168" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="254.0" y="183.0">Q</text>
+  <rect x="274" y="168" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="291.0" y="183.0">Q</text>
+  <rect x="311" y="168" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="328.0" y="183.0">W</text>
+  <rect x="368" y="172" width="16" height="18" rx="3" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="376.0" y="182.0"></text>
+  <rect x="386" y="172" width="16" height="18" rx="3" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="394.0" y="182.0"></text>
+  <rect x="478" y="172" width="16" height="18" rx="3" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="486.0" y="182.0"></text>
+  <text class="dim" x="568" y="186">0</text>
+  <text class="dim" x="648" y="186">0</text>
+  <text class="dim" x="728" y="187">no</text>
+  <text class="dim" x="40" y="233">2</text>
+  <text class="code" x="70" y="233">enter Q</text>
+  <rect x="200" y="214" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="217.0" y="229.0">Q</text>
+  <rect x="237" y="214" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="254.0" y="229.0">Q</text>
+  <rect x="274" y="214" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="291.0" y="229.0">Q</text>
+  <rect x="311" y="214" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="328.0" y="229.0">W</text>
+  <rect x="368" y="218" width="16" height="18" rx="3" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="376.0" y="228.0"></text>
+  <rect x="478" y="218" width="16" height="18" rx="3" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="486.0" y="228.0"></text>
+  <text class="dim" x="568" y="232">0</text>
+  <text class="dim" x="648" y="232">0</text>
+  <text class="codeb" x="728" y="233">yes</text>
+  <text class="code" x="768" y="233">record len 2</text>
+  <text class="dim" x="40" y="279">3</text>
+  <text class="code" x="70" y="279">leave Q</text>
+  <rect x="200" y="260" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="217.0" y="275.0">Q</text>
+  <rect x="237" y="260" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="254.0" y="275.0">Q</text>
+  <rect x="274" y="260" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="291.0" y="275.0">Q</text>
+  <rect x="311" y="260" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="328.0" y="275.0">W</text>
+  <rect x="368" y="264" width="16" height="18" rx="3" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="376.0" y="274.0"></text>
+  <rect x="386" y="264" width="16" height="18" rx="3" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="394.0" y="274.0"></text>
+  <rect x="478" y="264" width="16" height="18" rx="3" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="486.0" y="274.0"></text>
+  <text class="dim" x="568" y="278">0</text>
+  <text class="dim" x="648" y="278">0</text>
+  <text class="dim" x="728" y="279">no</text>
+  <text class="dim" x="40" y="325">4</text>
+  <text class="code" x="70" y="325">enter Q</text>
+  <rect x="200" y="306" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="217.0" y="321.0">Q</text>
+  <rect x="237" y="306" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="254.0" y="321.0">Q</text>
+  <rect x="274" y="306" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="291.0" y="321.0">Q</text>
+  <rect x="311" y="306" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="328.0" y="321.0">W</text>
+  <rect x="368" y="310" width="16" height="18" rx="3" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="376.0" y="320.0"></text>
+  <rect x="478" y="310" width="16" height="18" rx="3" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="486.0" y="320.0"></text>
+  <text class="dim" x="568" y="324">0</text>
+  <text class="dim" x="648" y="324">0</text>
+  <text class="codeb" x="728" y="325">yes</text>
+  <text class="code" x="768" y="325">record len 2</text>
+  <text class="dim" x="40" y="371">5</text>
+  <text class="code" x="70" y="371">leave Q</text>
+  <rect x="200" y="352" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="217.0" y="367.0">Q</text>
+  <rect x="237" y="352" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="254.0" y="367.0">Q</text>
+  <rect x="274" y="352" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="291.0" y="367.0">Q</text>
+  <rect x="311" y="352" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="328.0" y="367.0">W</text>
+  <rect x="368" y="356" width="16" height="18" rx="3" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="376.0" y="366.0"></text>
+  <rect x="386" y="356" width="16" height="18" rx="3" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="394.0" y="366.0"></text>
+  <rect x="478" y="356" width="16" height="18" rx="3" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="486.0" y="366.0"></text>
+  <text class="dim" x="568" y="370">0</text>
+  <text class="dim" x="648" y="370">0</text>
+  <text class="dim" x="728" y="371">no</text>
+  <text class="dim" x="40" y="417">6</text>
+  <text class="code" x="70" y="417">enter W</text>
+  <rect x="200" y="398" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="217.0" y="413.0">Q</text>
+  <rect x="237" y="398" width="34" height="28" rx="5" fill="#ffffff" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="md" x="254.0" y="413.0">Q</text>
+  <rect x="274" y="398" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="291.0" y="413.0">Q</text>
+  <rect x="311" y="398" width="34" height="28" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="328.0" y="413.0">W</text>
+  <rect x="368" y="402" width="16" height="18" rx="3" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="376.0" y="412.0"></text>
+  <rect x="386" y="402" width="16" height="18" rx="3" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="394.0" y="412.0"></text>
+  <text class="dim" x="478" y="416">0</text>
+  <text class="dim" x="568" y="416">0</text>
+  <text class="dim" x="648" y="416">0</text>
+  <text class="dim" x="728" y="417">no</text>
+  <text class="small" x="40" y="458">A unit inside the budget is sage, an extra unit is terracotta. valid = no terracotta anywhere.</text>
+  <text class="strong" x="40" y="488">Answer 2: replacing "QQ" leaves Q, W, which can be completed with E, R.</text>
+</svg>

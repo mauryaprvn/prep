@@ -1,165 +1,130 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="460" font-family="'Courier New', Courier, monospace">
-  <rect width="720" height="460" fill="#fafafa" rx="8"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="470" viewBox="0 0 1200 470" xml:space="preserve" role="img" aria-labelledby="title desc">
+  <title id="title">Kth smallest in a sorted matrix with a cursor heap</title>
+  <desc id="desc">Matrix 1 5 9, 10 11 13, 12 13 15 with k equal to 8. Each row is a sorted stream. The eight pops come out as 1, 5, 9, 10, 11, 12, 13, 13, so the answer is 13.</desc>
+  <defs>
+    <style>
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .b { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .bt { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .bg { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .c { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .ct { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .cg { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .d { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .x { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .bw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      text { white-space: pre; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; fill: none; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .e { fill: none; stroke: #a8a29e; stroke-width: 2.5; stroke-linecap: round; }
+      .eT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .eG { fill: none; stroke: #73907a; stroke-width: 3; stroke-linecap: round; }
+      .eD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 5 7; }
+      .eTd { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 9 8; }
+      .aG { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#tipG); }
+      .aT { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#tipT); }
+      .aS { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#tipS); }
+      .kT { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2.5; }
+      .kG { fill: #6f8c75; stroke: #506b56; stroke-width: 2.5; }
+      .kK { fill: #78716c; stroke: #57534e; stroke-width: 2.5; }
+      .kW { fill: #ffffff; stroke: #78716c; stroke-width: 2.5; }
+      .kTo { fill: #ffffff; stroke: #c96f4a; stroke-width: 2.5; }
+      .kGo { fill: #ffffff; stroke: #6f8c75; stroke-width: 2.5; }
+      .kD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 5 5; }
+      .kBg { fill: #f5f2ee; stroke: none; }
+      .tW { fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+      .tD { fill: #57534e; text-anchor: middle; dominant-baseline: central; }
+      .tO { fill: #9a4d30; text-anchor: middle; dominant-baseline: central; }
+      .tX { fill: #a8a29e; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#73907a" stroke-width="2"/>
+    </marker>
+  </defs>
 
-  <!-- Title & description -->
-  <text x="360" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#1a202c">Kth Smallest in Sorted Matrix (k = 8 → answer = 13)</text>
-  <text x="360" y="40" text-anchor="middle" font-size="10" fill="#718096">Each row is a sorted stream. Push row heads. On each pop, advance that row's cursor by one column.</text>
-
-  <!-- Panel separators -->
-  <line x1="265" y1="55" x2="265" y2="425" stroke="#e2e8f0" stroke-width="1.5" stroke-dasharray="3,3"/>
-  <line x1="490" y1="55" x2="490" y2="425" stroke="#e2e8f0" stroke-width="1.5" stroke-dasharray="3,3"/>
-
-  <!-- =============================================== -->
-  <!-- ============== PANEL 1: Initial =============== -->
-  <!-- =============================================== -->
-  <text x="135" y="70" text-anchor="middle" font-size="11" font-weight="bold" fill="#1a202c">Step 0: push row heads</text>
-
-  <!-- Matrix 3x3, x=75..195, y=85..193 -->
-  <!-- Row 0: 1, 5, 9 -->
-  <rect x="75"  y="85"  width="40" height="36" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2"/>
-  <text x="95"  y="109" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">1</text>
-  <rect x="115" y="85"  width="40" height="36" fill="#fff" stroke="#cbd5e0" stroke-width="1"/>
-  <text x="135" y="109" text-anchor="middle" font-size="13" fill="#475569">5</text>
-  <rect x="155" y="85"  width="40" height="36" fill="#fff" stroke="#cbd5e0" stroke-width="1"/>
-  <text x="175" y="109" text-anchor="middle" font-size="13" fill="#475569">9</text>
-
-  <!-- Row 1: 10, 11, 13 -->
-  <rect x="75"  y="121" width="40" height="36" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2"/>
-  <text x="95"  y="145" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">10</text>
-  <rect x="115" y="121" width="40" height="36" fill="#fff" stroke="#cbd5e0" stroke-width="1"/>
-  <text x="135" y="145" text-anchor="middle" font-size="13" fill="#475569">11</text>
-  <rect x="155" y="121" width="40" height="36" fill="#fff" stroke="#cbd5e0" stroke-width="1"/>
-  <text x="175" y="145" text-anchor="middle" font-size="13" fill="#475569">13</text>
-
-  <!-- Row 2: 12, 13, 15 -->
-  <rect x="75"  y="157" width="40" height="36" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2"/>
-  <text x="95"  y="181" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">12</text>
-  <rect x="115" y="157" width="40" height="36" fill="#fff" stroke="#cbd5e0" stroke-width="1"/>
-  <text x="135" y="181" text-anchor="middle" font-size="13" fill="#475569">13</text>
-  <rect x="155" y="157" width="40" height="36" fill="#fff" stroke="#cbd5e0" stroke-width="1"/>
-  <text x="175" y="181" text-anchor="middle" font-size="13" fill="#475569">15</text>
-
-  <!-- Cursor arrows at row starts -->
-  <text x="63" y="109" font-size="11" fill="#1d4ed8">→</text>
-  <text x="63" y="145" font-size="11" fill="#1d4ed8">→</text>
-  <text x="63" y="181" font-size="11" fill="#1d4ed8">→</text>
-
-  <!-- Heap label -->
-  <text x="135" y="220" text-anchor="middle" font-size="10" fill="#475569">min-heap (val, row, col)</text>
-
-  <!-- Heap tree: root + 2 children -->
-  <line x1="135" y1="252" x2="100" y2="285" stroke="#94a3b8" stroke-width="1.5"/>
-  <line x1="135" y1="252" x2="170" y2="285" stroke="#94a3b8" stroke-width="1.5"/>
-
-  <rect x="110" y="232" width="50" height="26" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.5" rx="4"/>
-  <text x="135" y="250" text-anchor="middle" font-size="11" font-weight="bold" fill="white">1,0,0</text>
-
-  <rect x="75"  y="285" width="50" height="26" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5" rx="4"/>
-  <text x="100" y="303" text-anchor="middle" font-size="11" fill="#1e3a8a">10,1,0</text>
-
-  <rect x="145" y="285" width="50" height="26" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5" rx="4"/>
-  <text x="170" y="303" text-anchor="middle" font-size="11" fill="#1e3a8a">12,2,0</text>
-
-  <!-- Status -->
-  <text x="135" y="345" text-anchor="middle" font-size="10" fill="#475569">popped: (none)</text>
-  <text x="135" y="395" text-anchor="middle" font-size="10" fill="#0369a1">next pop → 1, push (5,0,1)</text>
-
-  <!-- =============================================== -->
-  <!-- ============= PANEL 2: After 4 pops =========== -->
-  <!-- =============================================== -->
-  <text x="378" y="70" text-anchor="middle" font-size="11" font-weight="bold" fill="#1a202c">Step 4: row 0 exhausted</text>
-
-  <!-- Matrix: row 0 fully popped, (1,0) popped, others vary -->
-  <!-- Row 0: all gray -->
-  <rect x="318" y="85"  width="40" height="36" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="338" y="109" text-anchor="middle" font-size="13" fill="#94a3b8" text-decoration="line-through">1</text>
-  <rect x="358" y="85"  width="40" height="36" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="378" y="109" text-anchor="middle" font-size="13" fill="#94a3b8" text-decoration="line-through">5</text>
-  <rect x="398" y="85"  width="40" height="36" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="418" y="109" text-anchor="middle" font-size="13" fill="#94a3b8" text-decoration="line-through">9</text>
-
-  <!-- Row 1: (1,0)=10 popped, (1,1)=11 cursor (in heap), (1,2)=13 unseen -->
-  <rect x="318" y="121" width="40" height="36" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="338" y="145" text-anchor="middle" font-size="13" fill="#94a3b8" text-decoration="line-through">10</text>
-  <rect x="358" y="121" width="40" height="36" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2"/>
-  <text x="378" y="145" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">11</text>
-  <rect x="398" y="121" width="40" height="36" fill="#fff" stroke="#cbd5e0" stroke-width="1"/>
-  <text x="418" y="145" text-anchor="middle" font-size="13" fill="#475569">13</text>
-
-  <!-- Row 2: (2,0)=12 cursor (in heap), 13 and 15 unseen -->
-  <rect x="318" y="157" width="40" height="36" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2"/>
-  <text x="338" y="181" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">12</text>
-  <rect x="358" y="157" width="40" height="36" fill="#fff" stroke="#cbd5e0" stroke-width="1"/>
-  <text x="378" y="181" text-anchor="middle" font-size="13" fill="#475569">13</text>
-  <rect x="398" y="157" width="40" height="36" fill="#fff" stroke="#cbd5e0" stroke-width="1"/>
-  <text x="418" y="181" text-anchor="middle" font-size="13" fill="#475569">15</text>
-
-  <!-- Cursor arrows: row 0 done, row 1 at col 1, row 2 at col 0 -->
-  <text x="306" y="109" font-size="11" fill="#94a3b8">✓</text>
-  <text x="346" y="145" font-size="11" fill="#1d4ed8">↑</text>
-  <text x="306" y="181" font-size="11" fill="#1d4ed8">→</text>
-
-  <!-- Heap label -->
-  <text x="378" y="220" text-anchor="middle" font-size="10" fill="#475569">heap = 2 entries</text>
-
-  <!-- Heap tree: root + 1 child -->
-  <line x1="378" y1="252" x2="378" y2="285" stroke="#94a3b8" stroke-width="1.5"/>
-
-  <rect x="353" y="232" width="50" height="26" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.5" rx="4"/>
-  <text x="378" y="250" text-anchor="middle" font-size="11" font-weight="bold" fill="white">11,1,1</text>
-
-  <rect x="353" y="285" width="50" height="26" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5" rx="4"/>
-  <text x="378" y="303" text-anchor="middle" font-size="11" fill="#1e3a8a">12,2,0</text>
-
-  <!-- Status -->
-  <text x="378" y="345" text-anchor="middle" font-size="10" fill="#475569">popped: 1, 5, 9, 10</text>
-  <text x="378" y="395" text-anchor="middle" font-size="10" fill="#0369a1">next pop → 11, push (13,1,2)</text>
-
-  <!-- =============================================== -->
-  <!-- ============= PANEL 3: After 8 pops =========== -->
-  <!-- =============================================== -->
-  <text x="605" y="70" text-anchor="middle" font-size="11" font-weight="bold" fill="#16a34a">Step 8: kth pop returns 13</text>
-
-  <!-- Matrix: only (2,2)=15 remains; the kth pop highlighted green -->
-  <rect x="545" y="85"  width="40" height="36" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="565" y="109" text-anchor="middle" font-size="13" fill="#94a3b8" text-decoration="line-through">1</text>
-  <rect x="585" y="85"  width="40" height="36" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="605" y="109" text-anchor="middle" font-size="13" fill="#94a3b8" text-decoration="line-through">5</text>
-  <rect x="625" y="85"  width="40" height="36" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="645" y="109" text-anchor="middle" font-size="13" fill="#94a3b8" text-decoration="line-through">9</text>
-
-  <rect x="545" y="121" width="40" height="36" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="565" y="145" text-anchor="middle" font-size="13" fill="#94a3b8" text-decoration="line-through">10</text>
-  <rect x="585" y="121" width="40" height="36" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="605" y="145" text-anchor="middle" font-size="13" fill="#94a3b8" text-decoration="line-through">11</text>
-  <rect x="625" y="121" width="40" height="36" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="645" y="145" text-anchor="middle" font-size="13" fill="#94a3b8" text-decoration="line-through">13</text>
-
-  <rect x="545" y="157" width="40" height="36" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="565" y="181" text-anchor="middle" font-size="13" fill="#94a3b8" text-decoration="line-through">12</text>
-  <!-- (2,1)=13 highlighted green: this is the 8th pop -->
-  <rect x="585" y="157" width="40" height="36" fill="#86efac" stroke="#15803d" stroke-width="2.5"/>
-  <text x="605" y="181" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">13</text>
-  <rect x="625" y="157" width="40" height="36" fill="#fff" stroke="#cbd5e0" stroke-width="1"/>
-  <text x="645" y="181" text-anchor="middle" font-size="13" fill="#475569">15</text>
-
-  <text x="605" y="206" text-anchor="middle" font-size="9" fill="#15803d" font-weight="bold">★ 8th pop</text>
-
-  <!-- Heap label and state after 8th pop -->
-  <text x="605" y="220" text-anchor="middle" font-size="10" fill="#475569">heap after pop+push</text>
-
-  <!-- After 8th pop: pushed (15,2,2) -->
-  <rect x="580" y="232" width="50" height="26" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.5" rx="4"/>
-  <text x="605" y="250" text-anchor="middle" font-size="11" font-weight="bold" fill="white">15,2,2</text>
-
-  <!-- Pop trace -->
-  <text x="605" y="295" text-anchor="middle" font-size="10" fill="#475569">pop trace (in order):</text>
-  <text x="605" y="310" text-anchor="middle" font-size="9" fill="#475569">1, 5, 9, 10, 11, 12, 13, 13</text>
-
-  <text x="605" y="345" text-anchor="middle" font-size="10" fill="#475569">return val = 13</text>
-  <text x="605" y="395" text-anchor="middle" font-size="12" font-weight="bold" fill="#15803d">answer = 13 ✓</text>
-
-  <!-- Bottom invariant -->
-  <rect x="40" y="432" width="640" height="20" fill="#eff6ff" rx="3"/>
-  <text x="360" y="446" text-anchor="middle" font-size="10" fill="#1e3a8a">Heap holds at most n cursors (one per row).  Each pop = next element of merged output.  Stop after k pops.  Time O(k log n), space O(n).</text>
+  <text class="h" x="30" y="36">1. Pop order on the matrix</text>
+  <text class="s" x="30" y="58">k = 8. Numbers in the corner are the pop order.</text>
+  <text class="x" x="148" y="104" text-anchor="middle">c0</text>
+  <text class="x" x="244" y="104" text-anchor="middle">c1</text>
+  <text class="x" x="340" y="104" text-anchor="middle">c2</text>
+  <text class="x" x="66" y="148" text-anchor="middle">r0</text>
+  <rect class="kG" x="100" y="118" width="88" height="66" rx="8"/>
+  <text class="tW" x="144.0" y="151.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:17px;font-weight:500">1</text>
+  <text class="bw" x="108" y="133">1</text>
+  <rect class="kG" x="196" y="118" width="88" height="66" rx="8"/>
+  <text class="tW" x="240.0" y="151.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:17px;font-weight:500">5</text>
+  <text class="bw" x="204" y="133">2</text>
+  <rect class="kG" x="292" y="118" width="88" height="66" rx="8"/>
+  <text class="tW" x="336.0" y="151.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:17px;font-weight:500">9</text>
+  <text class="bw" x="300" y="133">3</text>
+  <text class="x" x="66" y="224" text-anchor="middle">r1</text>
+  <rect class="kG" x="100" y="194" width="88" height="66" rx="8"/>
+  <text class="tW" x="144.0" y="227.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:17px;font-weight:500">10</text>
+  <text class="bw" x="108" y="209">4</text>
+  <rect class="kG" x="196" y="194" width="88" height="66" rx="8"/>
+  <text class="tW" x="240.0" y="227.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:17px;font-weight:500">11</text>
+  <text class="bw" x="204" y="209">5</text>
+  <rect class="kG" x="292" y="194" width="88" height="66" rx="8"/>
+  <text class="tW" x="336.0" y="227.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:17px;font-weight:500">13</text>
+  <text class="bw" x="300" y="209">7</text>
+  <text class="x" x="66" y="300" text-anchor="middle">r2</text>
+  <rect class="kG" x="100" y="270" width="88" height="66" rx="8"/>
+  <text class="tW" x="144.0" y="303.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:17px;font-weight:500">12</text>
+  <text class="bw" x="108" y="285">6</text>
+  <rect class="kT" x="196" y="270" width="88" height="66" rx="8"/>
+  <text class="tW" x="240.0" y="303.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:17px;font-weight:500">13</text>
+  <text class="bw" x="204" y="285">8</text>
+  <rect class="kGo" x="292" y="270" width="88" height="66" rx="8"/>
+  <text class="tD" x="336.0" y="303.5" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:17px;font-weight:500">15</text>
+  <text class="d" x="30" y="372">sage: popped, in pop order</text>
+  <text class="d" x="30" y="394">terracotta: the 8th pop, the answer</text>
+  <text class="d" x="30" y="416">outline: pushed by pop 8, never popped</text>
+  <path class="sep" d="M420 18 V452"/>
+  <text class="h" x="450" y="36">2. Pop log</text>
+  <text class="s" x="450" y="58">Start with one cursor per row: heap = 1, 10, 12.</text>
+  <text class="d" x="450" y="98">pop</text>
+  <text class="d" x="510" y="98">value</text>
+  <text class="d" x="610" y="98">cell</text>
+  <text class="d" x="740" y="98">push next</text>
+  <text class="c" x="450" y="124">1</text>
+  <text class="c" x="510" y="124">1</text>
+  <text class="c" x="610" y="124">r0 c0</text>
+  <text class="c" x="740" y="124">5</text>
+  <text class="c" x="450" y="162">2</text>
+  <text class="c" x="510" y="162">5</text>
+  <text class="c" x="610" y="162">r0 c1</text>
+  <text class="c" x="740" y="162">9</text>
+  <text class="c" x="450" y="200">3</text>
+  <text class="c" x="510" y="200">9</text>
+  <text class="c" x="610" y="200">r0 c2</text>
+  <text class="c" x="740" y="200">none</text>
+  <text class="c" x="450" y="238">4</text>
+  <text class="c" x="510" y="238">10</text>
+  <text class="c" x="610" y="238">r1 c0</text>
+  <text class="c" x="740" y="238">11</text>
+  <text class="c" x="450" y="276">5</text>
+  <text class="c" x="510" y="276">11</text>
+  <text class="c" x="610" y="276">r1 c1</text>
+  <text class="c" x="740" y="276">13</text>
+  <text class="c" x="450" y="314">6</text>
+  <text class="c" x="510" y="314">12</text>
+  <text class="c" x="610" y="314">r2 c0</text>
+  <text class="c" x="740" y="314">13</text>
+  <text class="c" x="450" y="352">7</text>
+  <text class="c" x="510" y="352">13</text>
+  <text class="c" x="610" y="352">r1 c2</text>
+  <text class="c" x="740" y="352">none</text>
+  <rect class="kBg" x="440" y="370" width="440" height="32" rx="6"/>
+  <text class="ct" x="450" y="390">8</text>
+  <text class="ct" x="510" y="390">13</text>
+  <text class="ct" x="610" y="390">r2 c1</text>
+  <text class="ct" x="740" y="390">15</text>
+  <text class="bt" x="450" y="448">the 8th pop is the answer: 13</text>
 </svg>

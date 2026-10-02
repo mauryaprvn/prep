@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480" role="img" aria-labelledby="title desc">
+  <title id="title">Shared emails connect account rows</title>
+  <desc id="desc">Two John account rows both contain the same email, so their account IDs are unioned. A Mary row with a different email stays separate. Unique emails are then collected by the final roots.</desc>
+  <defs>
+    <style>
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .link { fill: none; stroke: #73907a; stroke-width: 4; stroke-linecap: round; }
+      .evidence { fill: none; stroke: #c96f4a; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 9 8; }
+      .account { fill: #fff; stroke: #78716c; stroke-width: 3; }
+      .root { fill: #c96f4a; stroke: #9a4d30; stroke-width: 3; }
+      .email { fill: #fff; stroke: #73907a; stroke-width: 3; }
+      .label { fill: #737373; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; }
+      .small { fill: #737373; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .strong { fill: #c96f4a; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; font-weight: 700; }
+      .accountText { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; text-anchor: middle; dominant-baseline: central; }
+      .rootText { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; text-anchor: middle; dominant-baseline: central; }
+      .arrow { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <text class="label" x="42" y="34">Rows become nodes; repeated emails become edges</text>
+  <rect class="panel" x="30" y="52" width="690" height="365" rx="16"/>
+
+  <rect class="root" x="68" y="92" width="130" height="54" rx="27"/>
+  <text class="rootText" x="133" y="119">account 0 · John</text>
+  <rect class="account" x="68" y="285" width="130" height="54" rx="27"/>
+  <text class="accountText" x="133" y="312">account 1 · John</text>
+  <rect class="account" x="545" y="285" width="130" height="54" rx="27"/>
+  <text class="accountText" x="610" y="312">account 2 · Mary</text>
+
+  <rect class="email" x="275" y="86" width="225" height="48" rx="24"/>
+  <text class="small" x="387" y="115" text-anchor="middle">john_newyork@mail.com</text>
+  <rect class="email" x="275" y="181" width="225" height="48" rx="24"/>
+  <text class="strong" x="387" y="210" text-anchor="middle">johnsmith@mail.com</text>
+  <rect class="email" x="275" y="291" width="225" height="48" rx="24"/>
+  <text class="small" x="387" y="320" text-anchor="middle">john00@mail.com</text>
+  <rect class="email" x="512" y="181" width="170" height="48" rx="24"/>
+  <text class="small" x="597" y="210" text-anchor="middle">mary@mail.com</text>
+
+  <path class="link" d="M198 110 H275"/>
+  <path class="evidence" d="M198 128 Q236 205 275 205"/>
+  <path class="evidence" d="M198 300 Q235 205 275 205"/>
+  <path class="link" d="M198 318 H275"/>
+  <path class="link" d="M597 229 V285"/>
+  <text class="small" x="78" y="220">same email → union(0, 1)</text>
+
+  <path class="arrow" d="M740 233 H794"/>
+
+  <text class="label" x="828" y="34">Collect unique emails by final root</text>
+  <rect class="panel" x="810" y="52" width="360" height="365" rx="16"/>
+
+  <text class="strong" x="842" y="102">root 0 · John</text>
+  <text class="small" x="864" y="139">john00@mail.com</text>
+  <text class="small" x="864" y="170">john_newyork@mail.com</text>
+  <text class="small" x="864" y="201">johnsmith@mail.com</text>
+
+  <path class="panel" d="M842 232 H1138"/>
+
+  <text class="strong" x="842" y="278">root 2 · Mary</text>
+  <text class="small" x="864" y="315">mary@mail.com</text>
+
+  <text class="small" x="600" y="456" text-anchor="middle">the map understands email labels · DSU understands account IDs</text>
+</svg>

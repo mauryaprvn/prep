@@ -1,90 +1,136 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="340" viewBox="0 0 960 340" role="img" aria-labelledby="title desc">
-  <title id="title">Two Sum on sorted array using converging pointers</title>
-  <desc id="desc">Three snapshots show how left advances when sum is too small and right retreats when sum is too large until the target is found.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="540" viewBox="0 0 1200 540" role="img" aria-labelledby="title desc">
+  <title id="title">Two Sum II, every comparison rules out a row or a column of pairs</title>
+  <desc id="desc">Grid of every pair in the sorted array 1 3 4 6 8 11 with target 10. Each comparison of the two pointers either rules out the whole column of the right pointer or the whole row of the left pointer. Five comparisons sweep the fifteen pairs and land on 4 plus 6.</desc>
   <defs>
-    <marker id="arrow2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
-    </marker>
     <style>
-      .title { font: 600 17px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
-      .label { font: 600 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .cellText { font: 600 16px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .cell { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; }
-      .active { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
-      .matched { fill: #dcfce7; stroke: #22c55e; stroke-width: 2; }
-      .dead { fill: #fee2e2; stroke: #ef4444; }
-      .arrow { stroke: #334155; stroke-width: 2; marker-end: url(#arrow2); fill: none; }
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
     </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
   </defs>
-
-  <text x="32" y="30" class="title">Two Sum on sorted nums = [1, 3, 5, 6, 8, 9], target = 11</text>
-
-  <g transform="translate(48 60)">
-    <text class="label" x="0" y="0">Step 1: sum = 1 + 9 = 10 &lt; 11, advance L</text>
-    <g transform="translate(0 14)">
-      <rect class="active" x="0" y="0" width="48" height="42" rx="6"/>
-      <rect class="cell" x="48" y="0" width="48" height="42" rx="6"/>
-      <rect class="cell" x="96" y="0" width="48" height="42" rx="6"/>
-      <rect class="cell" x="144" y="0" width="48" height="42" rx="6"/>
-      <rect class="cell" x="192" y="0" width="48" height="42" rx="6"/>
-      <rect class="active" x="240" y="0" width="48" height="42" rx="6"/>
-      <text class="cellText" x="18" y="28">1</text>
-      <text class="cellText" x="66" y="28">3</text>
-      <text class="cellText" x="114" y="28">5</text>
-      <text class="cellText" x="162" y="28">6</text>
-      <text class="cellText" x="210" y="28">8</text>
-      <text class="cellText" x="258" y="28">9</text>
-      <path class="arrow" d="M24 80 L24 48"/>
-      <path class="arrow" d="M264 80 L264 48"/>
-      <text class="label" x="14" y="100">L</text>
-      <text class="label" x="254" y="100">R</text>
-    </g>
-  </g>
-
-  <g transform="translate(440 60)">
-    <text class="label" x="0" y="0">Step 2: sum = 3 + 9 = 12 &gt; 11, retreat R</text>
-    <g transform="translate(0 14)">
-      <rect class="dead" x="0" y="0" width="48" height="42" rx="6"/>
-      <rect class="active" x="48" y="0" width="48" height="42" rx="6"/>
-      <rect class="cell" x="96" y="0" width="48" height="42" rx="6"/>
-      <rect class="cell" x="144" y="0" width="48" height="42" rx="6"/>
-      <rect class="cell" x="192" y="0" width="48" height="42" rx="6"/>
-      <rect class="active" x="240" y="0" width="48" height="42" rx="6"/>
-      <text class="cellText" x="18" y="28">1</text>
-      <text class="cellText" x="66" y="28">3</text>
-      <text class="cellText" x="114" y="28">5</text>
-      <text class="cellText" x="162" y="28">6</text>
-      <text class="cellText" x="210" y="28">8</text>
-      <text class="cellText" x="258" y="28">9</text>
-      <path class="arrow" d="M72 80 L72 48"/>
-      <path class="arrow" d="M264 80 L264 48"/>
-      <text class="label" x="62" y="100">L</text>
-      <text class="label" x="254" y="100">R</text>
-    </g>
-  </g>
-
-  <g transform="translate(240 200)">
-    <text class="label" x="0" y="0">Step 3: sum = 3 + 8 = 11, return</text>
-    <g transform="translate(0 14)">
-      <rect class="dead" x="0" y="0" width="48" height="42" rx="6"/>
-      <rect class="matched" x="48" y="0" width="48" height="42" rx="6"/>
-      <rect class="cell" x="96" y="0" width="48" height="42" rx="6"/>
-      <rect class="cell" x="144" y="0" width="48" height="42" rx="6"/>
-      <rect class="matched" x="192" y="0" width="48" height="42" rx="6"/>
-      <rect class="dead" x="240" y="0" width="48" height="42" rx="6"/>
-      <text class="cellText" x="18" y="28">1</text>
-      <text class="cellText" x="66" y="28">3</text>
-      <text class="cellText" x="114" y="28">5</text>
-      <text class="cellText" x="162" y="28">6</text>
-      <text class="cellText" x="210" y="28">8</text>
-      <text class="cellText" x="258" y="28">9</text>
-      <path class="arrow" d="M72 80 L72 48"/>
-      <path class="arrow" d="M216 80 L216 48"/>
-      <text class="label" x="62" y="100">L</text>
-      <text class="label" x="206" y="100">R</text>
-    </g>
-  </g>
-
-  <text class="small" x="32" y="320">Red cells are proven impossible; their entire row or column is excluded by a previous comparison.</text>
+    <text class="heading" x="40" y="36">1. Every pair of positions is one cell</text>
+  <text class="small" x="40" y="58">Cell (L, R) holds nums[L] + nums[R]. Target = 10.</text>
+  <text class="idx" x="180.0" y="100">R=1</text>
+  <text class="code" x="180.0" y="122" text-anchor="middle">3</text>
+  <text class="idx" x="246.0" y="100">R=2</text>
+  <text class="code" x="246.0" y="122" text-anchor="middle">4</text>
+  <text class="idx" x="312.0" y="100">R=3</text>
+  <text class="code" x="312.0" y="122" text-anchor="middle">6</text>
+  <text class="idx" x="378.0" y="100">R=4</text>
+  <text class="code" x="378.0" y="122" text-anchor="middle">8</text>
+  <text class="idx" x="444.0" y="100">R=5</text>
+  <text class="code" x="444.0" y="122" text-anchor="middle">11</text>
+  <text class="idx" x="62" y="172.0" text-anchor="start">L=0</text>
+  <text class="code" x="134" y="173.0" text-anchor="end">1</text>
+  <rect x="150" y="138" width="60" height="60" rx="8" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="celld" x="180.0" y="171.0">4</text>
+  <rect x="216" y="138" width="60" height="60" rx="8" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="celld" x="246.0" y="171.0">5</text>
+  <rect x="282" y="138" width="60" height="60" rx="8" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="celld" x="312.0" y="171.0">7</text>
+  <rect x="348" y="138" width="60" height="60" rx="8" fill="#ffffff" stroke="#c96f4a" stroke-width="3"/>
+  <text class="cellk" x="378.0" y="171.0">9</text>
+  <text class="ptr" x="355" y="153">2</text>
+  <rect x="414" y="138" width="60" height="60" rx="8" fill="#ffffff" stroke="#c96f4a" stroke-width="3"/>
+  <text class="cellk" x="444.0" y="171.0">12</text>
+  <text class="ptr" x="421" y="153">1</text>
+  <text class="idx" x="62" y="238.0" text-anchor="start">L=1</text>
+  <text class="code" x="134" y="239.0" text-anchor="end">3</text>
+  <rect x="216" y="204" width="60" height="60" rx="8" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="celld" x="246.0" y="237.0">7</text>
+  <rect x="282" y="204" width="60" height="60" rx="8" fill="#ffffff" stroke="#c96f4a" stroke-width="3"/>
+  <text class="cellk" x="312.0" y="237.0">9</text>
+  <text class="ptr" x="289" y="219">4</text>
+  <rect x="348" y="204" width="60" height="60" rx="8" fill="#ffffff" stroke="#c96f4a" stroke-width="3"/>
+  <text class="cellk" x="378.0" y="237.0">11</text>
+  <text class="ptr" x="355" y="219">3</text>
+  <rect x="414" y="204" width="60" height="60" rx="8" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="celld" x="444.0" y="237.0">14</text>
+  <text class="idx" x="62" y="304.0" text-anchor="start">L=2</text>
+  <text class="code" x="134" y="305.0" text-anchor="end">4</text>
+  <rect x="282" y="270" width="60" height="60" rx="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="cellw" x="312.0" y="303.0">10</text>
+  <text class="ptr" x="289" y="285">5</text>
+  <rect x="348" y="270" width="60" height="60" rx="8" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="celld" x="378.0" y="303.0">12</text>
+  <rect x="414" y="270" width="60" height="60" rx="8" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="celld" x="444.0" y="303.0">15</text>
+  <text class="idx" x="62" y="370.0" text-anchor="start">L=3</text>
+  <text class="code" x="134" y="371.0" text-anchor="end">6</text>
+  <rect x="348" y="336" width="60" height="60" rx="8" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="celld" x="378.0" y="369.0">14</text>
+  <rect x="414" y="336" width="60" height="60" rx="8" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="celld" x="444.0" y="369.0">17</text>
+  <text class="idx" x="62" y="436.0" text-anchor="start">L=4</text>
+  <text class="code" x="134" y="437.0" text-anchor="end">8</text>
+  <rect x="414" y="402" width="60" height="60" rx="8" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="celld" x="444.0" y="435.0">19</text>
+  <rect x="40" y="490" width="20" height="20" rx="5" fill="#ffffff" stroke="#c96f4a" stroke-width="3"/>
+  <text class="small" x="68" y="505">compared (step)</text>
+  <rect x="190" y="490" width="20" height="20" rx="5" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text class="small" x="218" y="505">ruled out, never computed</text>
+  <rect x="378" y="490" width="20" height="20" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="small" x="406" y="505">answer</text>
+  <path class="separator" d="M580 18 V520"/>
+  <text class="heading" x="610" y="36">2. Compare, then rule out a line</text>
+  <text class="small" x="610" y="58">The step number in each cell matches the row below.</text>
+  <text class="small" x="610" y="100">step</text>
+  <text class="small" x="652" y="100">L, R</text>
+  <text class="small" x="728" y="100">nums[L] + nums[R]</text>
+  <text class="small" x="878" y="100">vs 10</text>
+  <text class="small" x="940" y="100">move</text>
+  <text class="small" x="1030" y="100">ruled out</text>
+  <path class="separator" d="M610 112 H1170"/>
+  <text class="code" x="610" y="146">1</text>
+  <text class="code" x="652" y="146">0, 5</text>
+  <text class="code" x="728" y="146">1 + 11 = 12</text>
+  <text class="code" x="878" y="146">&gt;</text>
+  <text class="code" x="940" y="146">R--</text>
+  <text class="code" x="1030" y="146">column R=5</text>
+  <text class="code" x="610" y="198">2</text>
+  <text class="code" x="652" y="198">0, 4</text>
+  <text class="code" x="728" y="198">1 + 8 = 9</text>
+  <text class="code" x="878" y="198">&lt;</text>
+  <text class="code" x="940" y="198">L++</text>
+  <text class="code" x="1030" y="198">row L=0</text>
+  <text class="code" x="610" y="250">3</text>
+  <text class="code" x="652" y="250">1, 4</text>
+  <text class="code" x="728" y="250">3 + 8 = 11</text>
+  <text class="code" x="878" y="250">&gt;</text>
+  <text class="code" x="940" y="250">R--</text>
+  <text class="code" x="1030" y="250">column R=4</text>
+  <text class="code" x="610" y="302">4</text>
+  <text class="code" x="652" y="302">1, 3</text>
+  <text class="code" x="728" y="302">3 + 6 = 9</text>
+  <text class="code" x="878" y="302">&lt;</text>
+  <text class="code" x="940" y="302">L++</text>
+  <text class="code" x="1030" y="302">row L=1</text>
+  <text class="codeb" x="610" y="354">5</text>
+  <text class="codeb" x="652" y="354">2, 3</text>
+  <text class="codeb" x="728" y="354">4 + 6 = 10</text>
+  <text class="codeb" x="878" y="354">=</text>
+  <text class="codeb" x="940" y="354">found</text>
+  <path class="separator" d="M610 380 H1170"/>
+  <text class="small" x="610" y="410">sum &lt; target: even the largest partner is too small,</text>
+  <text class="small" x="610" y="428">so nums[L] is finished with every column. Its row goes.</text>
+  <text class="small" x="610" y="458">sum &gt; target: even the smallest partner is too big,</text>
+  <text class="small" x="610" y="476">so nums[R] is finished with every row. Its column goes.</text>
+  <text class="label" x="610" y="514">Each step deletes a whole line and moves one pointer:</text>
+  <text class="strong" x="610" y="536">15 pairs, 5 comparisons, answer [3, 4] (1-indexed)</text>
 </svg>

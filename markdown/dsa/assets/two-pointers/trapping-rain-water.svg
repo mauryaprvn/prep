@@ -1,89 +1,158 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-labelledby="ti de">
-  <title id="ti">Trapping Rain Water: sit on a slab, look left and right for the tallest wall, water rises to whichever is shorter</title>
-  <desc id="de">Sitting on slab i (h=0), the tallest bar to the left is leftMax=3 (col 0) and to the right is rightMax=4 (col 4). Water above slab i = min(leftMax, rightMax) − h[i] = 3 − 0 = 3.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">Trapping Rain Water, the shorter side is finalized because its own max is the level</title>
+  <desc id="desc">Heights 0 1 0 2 1 0 1 3 2 1 2 1. Water above a column is the smaller of the tallest wall on its left and on its right, minus its height. The two pointers finalize the column on the shorter side each step, so no right max is needed. The total is 6.</desc>
   <defs>
-    <marker id="gaze" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
-    </marker>
     <style>
-      .title { font: 600 15px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .head  { font: 700 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .small { font: 12px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
-      .form  { font: 700 13px ui-monospace, SFMono-Regular, monospace; fill: #0f172a; }
-      .wallLbl { font: 700 12px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; text-anchor: middle; }
-      .bar   { fill: #e2e8f0; stroke: #64748b; stroke-width: 1; }
-      .wallL { fill: #fde68a; stroke: #d97706; stroke-width: 2; }
-      .wallR { fill: #bae6fd; stroke: #0284c7; stroke-width: 2; }
-      .water { fill: #93c5fd; fill-opacity: 0.55; stroke: #2563eb; stroke-width: 1.2; stroke-dasharray: 4 3; }
-      .level { stroke: #2563eb; stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
-      .gaze  { stroke: #334155; stroke-width: 2; fill: none; marker-end: url(#gaze); }
-      .idx   { font: 700 11px ui-monospace, SFMono-Regular, monospace; fill: #64748b; text-anchor: middle; }
-      .focus { font: 700 12px ui-monospace, SFMono-Regular, monospace; fill: #dc2626; text-anchor: middle; }
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
     </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
   </defs>
-
-  <text x="24" y="24" class="title">Sit on slab i. Scan left → tallest bar is leftMax. Scan right → tallest bar is rightMax. Water rises to min.</text>
-
-  <!-- MAIN DIAGRAM -->
-  <g transform="translate(60 60)">
-    <!-- heights = [3, 0, 2, 0, 4]; baseline y=270, unit=40, width=70, gap=10 -->
-    <rect class="wallL" x="0"   y="150" width="70" height="120"/>
-    <rect class="bar"   x="160" y="190" width="70" height="80"/>
-    <rect class="wallR" x="320" y="110" width="70" height="160"/>
-
-    <!-- water column above slab (col 1) from level 3 to baseline -->
-    <rect class="water" x="80" y="150" width="70" height="120"/>
-
-    <!-- water level dashed line, label at the RIGHT end above the line, inside diagram -->
-    <path class="level" d="M-30 150 L410 150"/>
-    <text class="small" x="408" y="142" text-anchor="end">min(leftMax, rightMax) = 3</text>
-
-    <!-- baseline -->
-    <line x1="-30" y1="270" x2="410" y2="270" stroke="#94a3b8"/>
-
-    <!-- slab red dot at baseline (col 1) + dashed vertical connector up to gaze origin -->
-    <circle cx="115" cy="270" r="4" fill="#dc2626"/>
-    <line x1="115" y1="266" x2="115" y2="94" stroke="#dc2626" stroke-width="1" stroke-dasharray="3 3"/>
-    <circle cx="115" cy="88" r="6" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
-
-    <!-- caption above the gaze origin -->
-    <text class="small" x="115" y="70" text-anchor="middle" fill="#dc2626">scan from slab i</text>
-
-    <!-- straight gaze arrows from just outside the origin to just above each wall top;
-         both stay clear of every bar rectangle -->
-    <path class="gaze" d="M109 91 L42 146"/>
-    <path class="gaze" d="M121 91 L344 106"/>
-
-    <!-- wall labels INSIDE their bars (no risk of colliding with arrows or level line) -->
-    <text class="wallLbl" x="35"  y="216">leftMax</text>
-    <text class="wallLbl" x="35"  y="234">= 3</text>
-    <text class="wallLbl" x="355" y="196">rightMax</text>
-    <text class="wallLbl" x="355" y="214">= 4</text>
-
-    <!-- column indexes -->
-    <text class="idx" x="35"  y="288">0</text>
-    <text class="idx" x="115" y="288">1</text>
-    <text class="idx" x="195" y="288">2</text>
-    <text class="idx" x="275" y="288">3</text>
-    <text class="idx" x="355" y="288">4</text>
-    <text class="focus" x="115" y="306">slab i (h = 0)</text>
-  </g>
-
-  <!-- RIGHT SIDEBAR -->
-  <g transform="translate(600 60)">
-    <text class="head" x="0" y="0">Why min, not something else?</text>
-    <text class="small" x="0" y="22">Fill higher than min(leftMax, rightMax) →</text>
-    <text class="small" x="0" y="40">water spills over the shorter wall.</text>
-    <text class="form" x="0" y="76">water(i) = min(leftMax, rightMax) − h[i]</text>
-    <text class="small" x="0" y="98">Sum over every column i for the total.</text>
-
-    <rect x="0" y="126" width="330" height="152" rx="8" fill="#fff7ed" stroke="#f97316"/>
-    <text class="head" x="14" y="150">Two-pointer shortcut</text>
-    <text class="small" x="14" y="174">Compare h[L] and h[R] at the pointers.</text>
-    <text class="small" x="14" y="196">If h[L] &lt; h[R]:</text>
-    <text class="small" x="14" y="214">    rightMax ≥ h[R] &gt; h[L]</text>
-    <text class="small" x="14" y="232">    → min is pinned to running leftMax</text>
-    <text class="small" x="14" y="252">Finalize column L using leftMax alone.</text>
-    <text class="small" x="14" y="270">Advance L. Symmetric on the other side.</text>
-  </g>
+    <text class="heading" x="40" y="36">1. Water above a column = min(leftMax, rightMax) − height</text>
+  <text class="small" x="40" y="58">heights = [0,1,0,2,1,0,1,3,2,1,2,1]   (LeetCode example, answer 6)</text>
+  <text class="idx" x="80.0" y="318">0</text>
+  <text class="code" x="80.0" y="336" text-anchor="middle">0</text>
+  <rect x="106" y="260" width="40" height="40" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="126.0" y="318">1</text>
+  <text class="code" x="126.0" y="336" text-anchor="middle">1</text>
+  <rect x="152" y="260" width="40" height="40" rx="0" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.5" stroke-dasharray="5 4" fill-opacity="0.18"/>
+  <text class="strong" x="172.0" y="285.0" text-anchor="middle">1</text>
+  <text class="idx" x="172.0" y="318">2</text>
+  <text class="code" x="172.0" y="336" text-anchor="middle">0</text>
+  <rect x="198" y="220" width="40" height="80" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="218.0" y="318">3</text>
+  <text class="code" x="218.0" y="336" text-anchor="middle">2</text>
+  <rect x="244" y="220" width="40" height="40" rx="0" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.5" stroke-dasharray="5 4" fill-opacity="0.18"/>
+  <text class="strong" x="264.0" y="245.0" text-anchor="middle">1</text>
+  <rect x="244" y="260" width="40" height="40" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="264.0" y="318">4</text>
+  <text class="code" x="264.0" y="336" text-anchor="middle">1</text>
+  <rect x="290" y="220" width="40" height="80" rx="0" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.5" stroke-dasharray="5 4" fill-opacity="0.18"/>
+  <text class="strong" x="310.0" y="265.0" text-anchor="middle">2</text>
+  <text class="idx" x="310.0" y="318">5</text>
+  <text class="code" x="310.0" y="336" text-anchor="middle">0</text>
+  <rect x="336" y="220" width="40" height="40" rx="0" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.5" stroke-dasharray="5 4" fill-opacity="0.18"/>
+  <text class="strong" x="356.0" y="245.0" text-anchor="middle">1</text>
+  <rect x="336" y="260" width="40" height="40" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="356.0" y="318">6</text>
+  <text class="code" x="356.0" y="336" text-anchor="middle">1</text>
+  <rect x="382" y="180" width="40" height="120" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="402.0" y="318">7</text>
+  <text class="code" x="402.0" y="336" text-anchor="middle">3</text>
+  <rect x="428" y="220" width="40" height="80" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="448.0" y="318">8</text>
+  <text class="code" x="448.0" y="336" text-anchor="middle">2</text>
+  <rect x="474" y="220" width="40" height="40" rx="0" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.5" stroke-dasharray="5 4" fill-opacity="0.18"/>
+  <text class="strong" x="494.0" y="245.0" text-anchor="middle">1</text>
+  <rect x="474" y="260" width="40" height="40" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="494.0" y="318">9</text>
+  <text class="code" x="494.0" y="336" text-anchor="middle">1</text>
+  <rect x="520" y="220" width="40" height="80" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="540.0" y="318">10</text>
+  <text class="code" x="540.0" y="336" text-anchor="middle">2</text>
+  <rect x="566" y="260" width="40" height="40" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="idx" x="586.0" y="318">11</text>
+  <text class="code" x="586.0" y="336" text-anchor="middle">1</text>
+  <path d="M54 220 L310.0 220" fill="none" stroke="#9a4d30" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 4"/>
+  <text class="ptr" x="56" y="212">leftMax = 2</text>
+  <path d="M310.0 180 L612 180" fill="none" stroke="#506b56" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 4"/>
+  <text class="ptrs" x="612" y="172" text-anchor="end">rightMax = 3</text>
+  <path d="M310.0 180 V217" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="3 3"/>
+  <text class="small" x="60" y="368">Column 5 (height 0): level = min(2, 3) = 2, so it holds 2. The lower side sets the level.</text>
+  <text class="small" x="60" y="390">Two pointers never see rightMax for a left column. They do not need it:</text>
+  <text class="small" x="60" y="408">if heights[L] &lt; heights[R], some wall of at least heights[R] exists on the right,</text>
+  <text class="small" x="60" y="426">so the level over L is leftMax no matter what is between. Finalize L, move L.</text>
+  <text class="strong" x="60" y="460">total = 6, one column finalized per step.</text>
+  <path class="separator" d="M640 18 V480"/>
+  <text class="heading" x="670" y="36">2. Trace: finalize the shorter side</text>
+  <text class="small" x="670" y="58">leftMax and rightMax only grow.</text>
+  <text class="small" x="670" y="100">L, R</text>
+  <text class="small" x="728" y="100">moves</text>
+  <text class="small" x="806" y="100">finalizes</text>
+  <text class="small" x="894" y="100">max used</text>
+  <text class="small" x="976" y="100">+ water</text>
+  <text class="small" x="1054" y="100">total</text>
+  <path class="separator" d="M670 112 H1170"/>
+  <text class="code" x="670" y="140">0, 11</text>
+  <text class="code" x="728" y="140">L++</text>
+  <text class="code" x="806" y="140">col 0</text>
+  <text class="code" x="894" y="140">lmax 0</text>
+  <text class="code" x="976" y="140">0</text>
+  <text class="code" x="1054" y="140">0</text>
+  <text class="code" x="670" y="170">1, 11</text>
+  <text class="code" x="728" y="170">R--</text>
+  <text class="code" x="806" y="170">col 11</text>
+  <text class="code" x="894" y="170">rmax 1</text>
+  <text class="code" x="976" y="170">0</text>
+  <text class="code" x="1054" y="170">0</text>
+  <text class="code" x="670" y="200">1, 10</text>
+  <text class="code" x="728" y="200">L++</text>
+  <text class="code" x="806" y="200">col 1</text>
+  <text class="code" x="894" y="200">lmax 1</text>
+  <text class="code" x="976" y="200">0</text>
+  <text class="code" x="1054" y="200">0</text>
+  <text class="codeb" x="670" y="230">2, 10</text>
+  <text class="codeb" x="728" y="230">L++</text>
+  <text class="codeb" x="806" y="230">col 2</text>
+  <text class="codeb" x="894" y="230">lmax 1</text>
+  <text class="codeb" x="976" y="230">+1</text>
+  <text class="codeb" x="1054" y="230">1</text>
+  <text class="code" x="670" y="260">3, 10</text>
+  <text class="code" x="728" y="260">R--</text>
+  <text class="code" x="806" y="260">col 10</text>
+  <text class="code" x="894" y="260">rmax 2</text>
+  <text class="code" x="976" y="260">0</text>
+  <text class="code" x="1054" y="260">1</text>
+  <text class="codeb" x="670" y="290">3, 9</text>
+  <text class="codeb" x="728" y="290">R--</text>
+  <text class="codeb" x="806" y="290">col 9</text>
+  <text class="codeb" x="894" y="290">rmax 2</text>
+  <text class="codeb" x="976" y="290">+1</text>
+  <text class="codeb" x="1054" y="290">2</text>
+  <text class="code" x="670" y="320">3, 8</text>
+  <text class="code" x="728" y="320">R--</text>
+  <text class="code" x="806" y="320">col 8</text>
+  <text class="code" x="894" y="320">rmax 2</text>
+  <text class="code" x="976" y="320">0</text>
+  <text class="code" x="1054" y="320">2</text>
+  <text class="code" x="670" y="350">3, 7</text>
+  <text class="code" x="728" y="350">L++</text>
+  <text class="code" x="806" y="350">col 3</text>
+  <text class="code" x="894" y="350">lmax 2</text>
+  <text class="code" x="976" y="350">0</text>
+  <text class="code" x="1054" y="350">2</text>
+  <text class="codeb" x="670" y="380">4, 7</text>
+  <text class="codeb" x="728" y="380">L++</text>
+  <text class="codeb" x="806" y="380">col 4</text>
+  <text class="codeb" x="894" y="380">lmax 2</text>
+  <text class="codeb" x="976" y="380">+1</text>
+  <text class="codeb" x="1054" y="380">3</text>
+  <text class="codeb" x="670" y="410">5, 7</text>
+  <text class="codeb" x="728" y="410">L++</text>
+  <text class="codeb" x="806" y="410">col 5</text>
+  <text class="codeb" x="894" y="410">lmax 2</text>
+  <text class="codeb" x="976" y="410">+2</text>
+  <text class="codeb" x="1054" y="410">5</text>
+  <text class="codeb" x="670" y="440">6, 7</text>
+  <text class="codeb" x="728" y="440">L++</text>
+  <text class="codeb" x="806" y="440">col 6</text>
+  <text class="codeb" x="894" y="440">lmax 2</text>
+  <text class="codeb" x="976" y="440">+1</text>
+  <text class="codeb" x="1054" y="440">6</text>
 </svg>

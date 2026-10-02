@@ -1,35 +1,95 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="280" viewBox="0 0 680 280" role="img" aria-labelledby="t d">
-  <title id="t">Queue from two stacks: pour in→out flips the order</title>
-  <desc id="d">Push goes to in. When out is empty, drain in into out, reversing the order. Pop reads from out.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="title desc">
+  <title id="title">Queue from two stacks: pouring reverses the order</title>
+  <desc id="desc">Pushing 1, 2, 3 stacks them in the in stack with 3 on top. When out is empty, popping from in and pushing to out gives out the order 3, 2, 1 with 1 on top, so Pop returns 1 first. Later pushes wait in in until out is empty again.</desc>
   <defs>
-    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.6}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:15px;font-weight:700}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect class="bg" width="680" height="280"/>
-  <rect class="card" x="8" y="8" width="664" height="264" rx="12"/>
-  <text class="t title" x="26" y="36">Queue from two stacks: pour in→out flips the order</text>
-
-  <text class="t lab" x="26" y="66">pushed 1, 2, 3 into "in"</text>
-
-  <text class="t lab c" x="150" y="94">in (top on top)</text>
-  <rect class="b" x="100" y="108" width="100" height="34" rx="6"/><text class="t val c" x="150" y="126">3</text>
-  <rect class="b" x="100" y="146" width="100" height="34" rx="6"/><text class="t val c" x="150" y="164">2</text>
-  <rect class="b" x="100" y="184" width="100" height="34" rx="6"/><text class="t val c" x="150" y="202">1</text>
-
-  <path class="dash" d="M210 168 L390 168"/>
-  <text class="t lab c" x="300" y="152">pop in, push out</text>
-
-  <text class="t lab c" x="450" y="94">out (top on top)</text>
-  <rect class="ans" x="400" y="108" width="100" height="34" rx="6"/><text class="t val c" x="450" y="126">1</text>
-  <rect class="ans" x="400" y="146" width="100" height="34" rx="6"/><text class="t val c" x="450" y="164">2</text>
-  <rect class="ans" x="400" y="184" width="100" height="34" rx="6"/><text class="t val c" x="450" y="202">3</text>
-  <text class="t lab c" x="450" y="234">Pop() returns 1 first</text>
-
-  <text class="t lab" x="26" y="256">Every element moves at most twice (in→out). Pop is worst-case O(n) but amortized O(1). The two stacks together simulate FIFO from LIFO parts.</text>
+  <text class="heading" x="40" y="36">1. Push 1, 2, 3</text>
+  <text class="small" x="40" y="58">All pushes go to in.</text>
+  <text class="heading" x="420" y="36">2. Pop with out empty</text>
+  <text class="small" x="420" y="58">Pour in into out: the order flips.</text>
+  <text class="heading" x="820" y="36">3. Later operations</text>
+  <text class="small" x="820" y="58">Pour only when out is empty.</text>
+  <path class="sep" d="M395 18 V362"/>
+  <path class="sep" d="M795 18 V362"/>
+  <text class="smallD" x="110" y="112" text-anchor="middle">in</text>
+  <text class="smallD" x="290" y="112" text-anchor="middle">out</text>
+  <rect class="bWait" x="70" y="218" width="80" height="32" rx="6"/>
+  <text class="code" x="110" y="234" text-anchor="middle" dominant-baseline="central">1</text>
+  <rect class="bWait" x="70" y="180" width="80" height="32" rx="6"/>
+  <text class="code" x="110" y="196" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bTop" x="70" y="142" width="80" height="32" rx="6"/>
+  <text class="codeW" x="110" y="158" text-anchor="middle" dominant-baseline="central">3</text>
+  <path class="floor" d="M58 255 H162"/>
+  <rect class="bDash" x="250" y="218" width="80" height="32" rx="6"/>
+  <text class="dim" x="290" y="234" text-anchor="middle" dominant-baseline="central">empty</text>
+  <path class="floor" d="M238 255 H342"/>
+  <text class="small" x="40" y="290">Pop would need 1, but 1 is at the bottom.</text>
+  <text class="smallD" x="480" y="112" text-anchor="middle">in</text>
+  <text class="smallD" x="700" y="112" text-anchor="middle">out</text>
+  <rect class="bDash" x="440" y="218" width="80" height="32" rx="6"/>
+  <text class="dim" x="480" y="234" text-anchor="middle" dominant-baseline="central">empty</text>
+  <path class="floor" d="M428 255 H532"/>
+  <rect class="bWait" x="660" y="218" width="80" height="32" rx="6"/>
+  <text class="code" x="700" y="234" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bWait" x="660" y="180" width="80" height="32" rx="6"/>
+  <text class="code" x="700" y="196" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect class="bDone" x="660" y="142" width="80" height="32" rx="6"/>
+  <text class="codeW" x="700" y="158" text-anchor="middle" dominant-baseline="central">1</text>
+  <path class="floor" d="M648 255 H752"/>
+  <text class="small" x="590" y="196" text-anchor="middle">pop in, push out</text>
+  <path class="lnT" d="M535 210 L645 210" marker-end="url(#tipT)"/>
+  <text class="code" x="700" y="290" text-anchor="middle">Pop() returns 1</text>
+  <text class="smallD" x="880" y="112" text-anchor="middle">in</text>
+  <text class="smallD" x="1060" y="112" text-anchor="middle">out</text>
+  <rect class="bTop" x="840" y="218" width="80" height="32" rx="6"/>
+  <text class="codeW" x="880" y="234" text-anchor="middle" dominant-baseline="central">4</text>
+  <path class="floor" d="M828 255 H932"/>
+  <rect class="bWait" x="1020" y="218" width="80" height="32" rx="6"/>
+  <text class="code" x="1060" y="234" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bDone" x="1020" y="180" width="80" height="32" rx="6"/>
+  <text class="codeW" x="1060" y="196" text-anchor="middle" dominant-baseline="central">2</text>
+  <path class="floor" d="M1008 255 H1112"/>
+  <text class="small" x="820" y="290">Push(4) waits in in.</text>
+  <text class="small" x="820" y="308">Pop() reads the top of out: 2.</text>
+  <path class="sep" d="M820 328 H1170"/>
+  <text class="small" x="820" y="350">Each element moves at most twice: amortized O(1).</text>
 </svg>

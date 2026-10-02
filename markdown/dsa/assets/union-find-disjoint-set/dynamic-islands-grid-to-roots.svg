@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="450" viewBox="0 0 1200 450" role="img" aria-labelledby="title desc">
+  <title id="title">Number of Islands II, Example 1, update 5</title>
+  <desc id="desc">On a three by three grid, cells zero, one, five and seven are land, forming three islands. Adding land at row one, column one, cell four, first counts one new island, then makes three successful unions with cells one, seven and five. The count falls from four to one, and every land cell resolves to root one.</desc>
+  <defs>
+    <style>
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .dim { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .cellId { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .waterId { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .nodeText { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+      .guide { fill: none; stroke: #a8a29e; stroke-width: 1.5; marker-end: url(#arrow); }
+      .landA { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .landB { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .landC { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .water { fill: none; stroke: #a8a29e; stroke-width: 1.5; }
+      .next { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .dotA { fill: #c96f4a; }
+      .dotB { fill: #6f8c75; }
+      .dotC { fill: #78716c; }
+      .node { fill: none; stroke: #78716c; stroke-width: 2; }
+      .rootA { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .edgeA { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+    </style>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 L8 4 L0 8" fill="none" stroke="#a8a29e" stroke-width="1.4"/>
+    </marker>
+  </defs>
+
+  <!-- 1. cells are the nodes -->
+  <text class="heading" x="40" y="36">1. Cells are the nodes</text>
+  <text class="small" x="40" y="58">id = row × 3 + col. State before update 5, at (1,1).</text>
+
+  <rect class="landA" x="40" y="96" width="64" height="64" rx="8"/><text class="cellId" x="72" y="128">0</text>
+  <rect class="landA" x="110" y="96" width="64" height="64" rx="8"/><text class="cellId" x="142" y="128">1</text>
+  <rect class="water" x="180" y="96" width="64" height="64" rx="8"/><text class="waterId" x="212" y="128">2</text>
+  <rect class="water" x="40" y="166" width="64" height="64" rx="8"/><text class="waterId" x="72" y="198">3</text>
+  <rect class="next" x="110" y="166" width="64" height="64" rx="8"/><text class="waterId" x="142" y="198">4</text>
+  <rect class="landB" x="180" y="166" width="64" height="64" rx="8"/><text class="cellId" x="212" y="198">5</text>
+  <rect class="water" x="40" y="236" width="64" height="64" rx="8"/><text class="waterId" x="72" y="268">6</text>
+  <rect class="landC" x="110" y="236" width="64" height="64" rx="8"/><text class="cellId" x="142" y="268">7</text>
+  <rect class="water" x="180" y="236" width="64" height="64" rx="8"/><text class="waterId" x="212" y="268">8</text>
+
+  <text class="label" x="40" y="332">islands = 3: {0, 1}, {5}, {7}</text>
+  <text class="small" x="40" y="358">Water cells have parent entries but are never unioned:</text>
+  <text class="small" x="40" y="376">land[id] is false.</text>
+  <text class="small" x="40" y="402">A repeated position finds land[id] already true</text>
+  <text class="small" x="40" y="420">and changes nothing.</text>
+
+  <path class="separator" d="M395 18 V430"/>
+
+  <!-- 2. one update -->
+  <text class="heading" x="420" y="36">2. One update: add (1,1)</text>
+  <text class="small" x="420" y="58">Activate first, then try each neighbor.</text>
+
+  <text class="small" x="448" y="98">neighbor</text>
+  <text class="small" x="566" y="98">call</text>
+  <text class="small" x="692" y="98">islands</text>
+  <path class="separator" d="M420 110 H770"/>
+
+  <text class="code" x="420" y="140">activate 4</text>
+  <text class="code" x="566" y="140">land[4] = true</text>
+  <text class="code" x="692" y="140">3 + 1 = 4</text>
+
+  <circle class="dotA" cx="428" cy="188" r="6"/>
+  <text class="code" x="448" y="192">up · id 1</text>
+  <text class="code" x="566" y="192">union(4, 1)</text>
+  <text class="code" x="668" y="192">true</text>
+  <path class="guide" d="M706 188 H732"/>
+  <text class="code" x="744" y="192">3</text>
+
+  <circle class="dotC" cx="428" cy="238" r="6"/>
+  <text class="code" x="448" y="242">down · id 7</text>
+  <text class="code" x="566" y="242">union(4, 7)</text>
+  <text class="code" x="668" y="242">true</text>
+  <path class="guide" d="M706 238 H732"/>
+  <text class="code" x="744" y="242">2</text>
+
+  <circle class="water" cx="428" cy="288" r="6"/>
+  <text class="dim" x="448" y="292">left · water</text>
+  <text class="dim" x="566" y="292">skip</text>
+  <text class="dim" x="744" y="292">2</text>
+
+  <circle class="dotB" cx="428" cy="338" r="6"/>
+  <text class="code" x="448" y="342">right · id 5</text>
+  <text class="code" x="566" y="342">union(4, 5)</text>
+  <text class="code" x="668" y="342">true</text>
+  <path class="guide" d="M706 338 H732"/>
+  <text class="code" x="744" y="342">1</text>
+
+  <path class="separator" d="M420 372 H770"/>
+  <text class="small" x="420" y="396">Each true union merges two islands, so it subtracts 1.</text>
+
+  <path class="separator" d="M795 18 V430"/>
+
+  <!-- 3. roots -->
+  <text class="heading" x="820" y="36">3. Roots are the islands</text>
+  <text class="small" x="820" y="58">Parent pointers after update 5.</text>
+  <text class="small" x="820" y="96">before: roots 1, 5, 7</text>
+  <text class="small" x="820" y="114">after: one root</text>
+
+  <circle class="rootA" cx="1000" cy="170" r="27"/><text class="cellId" x="1000" y="170">1</text>
+  <text class="small" x="1036" y="174">size = 5</text>
+  <path class="edgeA" d="M1000 197 V226 M1000 226 H868 M1000 226 H956 M1000 226 H1044 M1000 226 H1132 M868 226 V250 M956 226 V250 M1044 226 V250 M1132 226 V250"/>
+  <circle class="node" cx="868" cy="274" r="24"/><text class="nodeText" x="868" y="274">0</text>
+  <circle class="node" cx="956" cy="274" r="24"/><text class="nodeText" x="956" y="274">4</text>
+  <circle class="node" cx="1044" cy="274" r="24"/><text class="nodeText" x="1044" y="274">5</text>
+  <circle class="node" cx="1132" cy="274" r="24"/><text class="nodeText" x="1132" y="274">7</text>
+  <text class="small" x="820" y="326">Cell 4 and all three old islands now resolve to root 1.</text>
+
+  <path class="separator" d="M820 356 H1170"/>
+  <text class="label" x="820" y="388">islands = 3 + 1 − 3 = 1</text>
+  <text class="small" x="820" y="410">answer[4] = 1</text>
+</svg>

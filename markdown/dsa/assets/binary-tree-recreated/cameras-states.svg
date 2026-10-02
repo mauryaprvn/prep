@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">Binary Tree Cameras: each node returns one of three states and the parent reacts</title>
+  <desc id="desc">On [0,0,null,0,0] the two leaves return needsCover. Their parent sees a child that needs cover, so it places the only camera and returns hasCamera. The root sees a child with a camera and returns covered. Total cameras is 1. On the four-node chain [0,0,null,0,null,0,null,null,0] the root returns needsCover and gets an extra camera, so the total is 2.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+      .mw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .mk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .md { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .wcode { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .wsmall { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .sagec { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .sages { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .terras { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .mid { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .tcode { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .scode { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .gcode { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+    </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrT" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrS" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#6f8c75" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrM" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#78716c" stroke-width="1.5"/>
+    </marker>
+  </defs>
+  <path d="M380 140 L200 235" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M200 235 L110 330" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <path d="M200 235 L290 330" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <circle cx="380" cy="140" r="24" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mw" x="380" y="141">0</text>
+  <circle cx="200" cy="235" r="24" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="200" y="236">0</text>
+  <circle cx="110" cy="330" r="24" fill="#ffffff" stroke="#a8a29e" stroke-width="2" stroke-dasharray="4 4"/>
+  <text class="md" x="110" y="331">0</text>
+  <circle cx="290" cy="330" r="24" fill="#ffffff" stroke="#a8a29e" stroke-width="2" stroke-dasharray="4 4"/>
+  <text class="md" x="290" y="331">0</text>
+  <circle cx="450" cy="190" r="11" fill="#f5f5f4" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <path d="M380 140 L450 190" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <text class="ptrs" x="380" y="104" text-anchor="middle">covered</text>
+  <text class="ptr" x="166" y="240" text-anchor="end">hasCamera</text>
+  <text class="small" x="110" y="376" text-anchor="middle">needsCover</text>
+  <text class="small" x="290" y="376" text-anchor="middle">needsCover</text>
+  <text class="heading" x="40" y="36">1. minCameraCover on [0, 0, null, 0, 0]</text>
+  <text class="small" x="40" y="58">Each label is the state that node returns.</text>
+  <circle cx="48" cy="450" r="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.5"/>
+  <text class="small" x="62" y="454">has a camera</text>
+  <circle cx="171.6" cy="450" r="8" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/>
+  <text class="small" x="185.6" y="454">covered</text>
+  <circle cx="263.7" cy="450" r="8" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <text class="small" x="277.7" y="454">needs cover</text>
+  <path class="separator" d="M490 20 V540"/>
+  <text class="heading" x="520" y="36">2. Postorder trace</text>
+  <text class="small" x="520" y="58">nil children return covered.</text>
+  <text class="small" x="520" y="100">node</text>
+  <text class="small" x="580" y="100">children</text>
+  <text class="small" x="710" y="100">action</text>
+  <text class="small" x="830" y="100">returns</text>
+  <path class="separator" d="M520 112 H940"/>
+  <text class="code" x="520" y="138">leaf</text>
+  <text class="code" x="580" y="138">nil, nil</text>
+  <text class="code" x="710" y="138">none</text>
+  <text class="code" x="830" y="138">needsCover</text>
+  <text class="code" x="520" y="182">leaf</text>
+  <text class="code" x="580" y="182">nil, nil</text>
+  <text class="code" x="710" y="182">none</text>
+  <text class="code" x="830" y="182">needsCover</text>
+  <text class="tcode" x="520" y="226">parent</text>
+  <text class="tcode" x="580" y="226">needsCover ×2</text>
+  <text class="tcode" x="710" y="226">camera here</text>
+  <text class="tcode" x="830" y="226">hasCamera</text>
+  <text class="code" x="520" y="270">root</text>
+  <text class="code" x="580" y="270">hasCamera, nil</text>
+  <text class="code" x="710" y="270">child has one</text>
+  <text class="code" x="830" y="270">covered</text>
+  <text class="strong" x="520" y="340">cameras = 1 after the root returns covered.</text>
+  <text class="mid" x="520" y="368">A root that returns needsCover gets one extra camera.</text>
+  <path class="separator" d="M980 20 V540"/>
+  <text class="heading" x="1005" y="36">3. Root check</text>
+  <text class="small" x="1005" y="58">[0,0,null,0,null,0,null,null,0]</text>
+  <path d="M1030 110 L1030 190" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M1030 190 L1030 270" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M1030 270 L1030 350" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="1030" cy="110" r="17" fill="#ffffff" stroke="#a8a29e" stroke-width="2" stroke-dasharray="4 4"/>
+  <text class="small" x="1056" y="114">needsCover</text>
+  <circle cx="1030" cy="190" r="17" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="small" x="1056" y="194">covered</text>
+  <circle cx="1030" cy="270" r="17" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="small" x="1056" y="274">hasCamera</text>
+  <circle cx="1030" cy="350" r="17" fill="#ffffff" stroke="#a8a29e" stroke-width="2" stroke-dasharray="4 4"/>
+  <text class="small" x="1056" y="354">needsCover</text>
+  <text class="ptr" x="1056" y="132">root: +1 camera</text>
+  <text class="mid" x="1005" y="420">cameras = 1 (parent of</text>
+  <text class="mid" x="1005" y="440">the leaf) + 1 (root) = 2</text>
+</svg>

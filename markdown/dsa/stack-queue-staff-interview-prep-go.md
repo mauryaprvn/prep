@@ -92,8 +92,15 @@ The one choice you make is what identity to store, and it falls out of what you 
 | which positions to drop      | indexes       | you need to mutate the string by position      |
 | max depth                    | nothing       | it's a counter's peak; the stack is unused     |
 
-> **LC 20 — Valid Parentheses.** Given `s` containing only `()[]{}`, return `true` iff every opener has a matching closer and they nest correctly.
-> Sample: `"([{}])"` → `true`. `"(]"` → `false`.
+**Problem ([LC 20 Valid Parentheses](https://leetcode.com/problems/valid-parentheses/)):** Given `s` containing only `()[]{}`, return `true` iff every opener has a matching closer and they nest correctly.
+
+```text
+Input:  s = "([{}])"
+Output: true
+
+Input:  s = "(]"
+Output: false
+```
 
 ```go
 func isValid(s string) bool {
@@ -114,8 +121,15 @@ func isValid(s string) bool {
 }
 ```
 
-> **LC 1249 — Minimum Remove to Make Valid Parentheses.** Given `s` with `(`, `)`, and lowercase letters, remove the fewest parentheses to make `s` valid.
-> Sample: `"lee(t(c)o)de)"` → `"lee(t(c)o)de"`. `"a)b(c)d"` → `"ab(c)d"`.
+**Problem ([LC 1249 Minimum Remove to Make Valid Parentheses](https://leetcode.com/problems/minimum-remove-to-make-valid-parentheses/)):** Given `s` with `(`, `)`, and lowercase letters, remove the fewest parentheses to make `s` valid.
+
+```text
+Input:  s = "lee(t(c)o)de)"
+Output: "lee(t(c)o)de"
+
+Input:  s = "a)b(c)d"
+Output: "ab(c)d"
+```
 
 Same loop, frame swapped from `byte` to `int`, because now you have to reach back and delete leftover positions:
 
@@ -151,7 +165,7 @@ The push/pop shape is exactly S1's; the one change is that a frame now carries a
 
 Every `(` opens a box. Only `(` opens a box, so a letter just drops into whatever box is currently open, and a `)` closes the top box. Boxes side by side are siblings; a box inside a box is nesting. Drawn this way, `(u(love)i)` shows `u`, the box `(love)`, and `i` side by side in the outer box; `love` is not inside `u`.
 
-![Reading a parenthesis string as nested boxes: every ( is a box, side-by-side boxes are siblings, a box inside a box is nesting; (()(())) is an outer box holding an empty box and a box wrapping an empty box, and (u(love)i) is an outer box holding u, the box (love), and i](assets/stack-queue-staff-interview-prep-go/parens-as-boxes.svg)
+![Parentheses as nested boxes: every ( opens a box, side-by-side boxes are siblings, and each box is one stack frame](assets/stack-queue-staff-interview-prep-go/parens-as-boxes.svg)
 
 The boxes are only the skeleton, the same for every problem. Each problem just decorates them: it writes something inside a box, and does something to the box when it closes.
 
@@ -189,8 +203,15 @@ The two columns match every row, all the way down to `0`. Before you trust any a
 - [LC 1021](https://leetcode.com/problems/remove-outermost-parentheses/) Remove Outermost Parentheses
 - [LC 1190](https://leetcode.com/problems/reverse-substrings-between-each-pair-of-parentheses/) Reverse Substrings Between Each Pair of Parentheses
 
-> **LC 856 — Score of Parentheses.** Given a balanced string of `(` and `)`, compute its score by the rules `"()" = 1`, `"AB" = A + B`, `"(A)" = 2·A`.
-> Sample: `"(())"` → `2`. `"()()"` → `2`. `"(()(()))"` → `6`.
+**Problem ([LC 856 Score of Parentheses](https://leetcode.com/problems/score-of-parentheses/)):** Given a balanced string of `(` and `)`, compute its score by the rules `"()" = 1`, `"AB" = A + B`, `"(A)" = 2·A`.
+
+```text
+Input:  s = "(()(()))"
+Output: 6                (inner () = 1, (()) = 2, 1 + 2 = 3, outer doubles it)
+
+Input:  s = "(())"
+Output: 2
+```
 
 **First, read "score," not "square."** We are assigning a value to a balanced group of parentheses. There is no squaring operation.
 
@@ -219,7 +240,7 @@ Now watch the stack build character by character on `(()(()))` — the bottom ro
 
 ![Stack trace on (()(())): each ( pushes a fresh 0; each ) turns the top box into its score, 1 for an empty pair or double otherwise, and folds it into the box below, ending at 6](assets/stack-queue-staff-interview-prep-go/stack-trace-856.svg)
 
-Amber is the box you're filling; every `(` pushes a fresh `0` on top of it. Green is a box that just received a child's score; every `)` turns the top value into `1` or `2x` and adds it down. The root ends holding `6`.
+Terracotta is the box being filled; every `(` pushes a fresh `0` on top of it. Sage is a box that just received a child's score; every `)` turns the top value into `1` or `2x` and adds it down. The root ends holding `6`.
 
 ```go
 func scoreOfParentheses(s string) int {
@@ -243,8 +264,15 @@ func scoreOfParentheses(s string) int {
 
 Keep the sentinel `0` at the bottom. Without it, closing the outermost box would find an empty stack and need an `if empty { ... }` branch. With it, every close has a parent to fold into.
 
-> **LC 1190 — Reverse Substrings Between Each Pair of Parentheses.** Reverse the substring between each matched pair, then drop all parens.
-> Sample: `"(u(love)i)"` → `"iloveu"`. `"(ed(et(oc))el)"` → `"leetcode"`.
+**Problem ([LC 1190 Reverse Substrings Between Each Pair of Parentheses](https://leetcode.com/problems/reverse-substrings-between-each-pair-of-parentheses/)):** Reverse the substring between each matched pair, then drop all parens.
+
+```text
+Input:  s = "(u(love)i)"
+Output: "iloveu"
+
+Input:  s = "(ed(et(oc))el)"
+Output: "leetcode"
+```
 
 Same loop with two changes: a box now fills with **letters** instead of a number, and closing **reverses** the box instead of doubling it. Watch the identical stack on `(u(love)i)`:
 
@@ -282,8 +310,15 @@ Same loop again. The frame is now a small struct — it carries multiple things 
 - [LC 772](https://leetcode.com/problems/basic-calculator-iii/) Basic Calculator III (`+ - * /` and parens)
 - [LC 736](https://leetcode.com/problems/parse-lisp-expression/) Parse Lisp Expression
 
-> **LC 394 — Decode String.** `k[encoded]` means the substring `encoded` repeated `k` times. Decode the whole string.
-> Sample: `"3[a2[c]]"` → `"accaccacc"`. `"3[a]2[bc]"` → `"aaabcbc"`.
+**Problem ([LC 394 Decode String](https://leetcode.com/problems/decode-string/)):** `k[encoded]` means the substring `encoded` repeated `k` times. Decode the whole string.
+
+```text
+Input:  s = "3[a2[c]]"
+Output: "accaccacc"       (2[c] = "cc", a + cc = "acc", repeated 3 times)
+
+Input:  s = "3[a]2[bc]"
+Output: "aaabcbc"
+```
 
 The merge rule is "repeat the closed frame's text `k` times and append into the parent". The frame stores what it needs so pop can run:
 
@@ -328,8 +363,21 @@ LC 224 frame:  { prevSum int, sign int }
 LC 772 frame:  { prevSum int, sign int }   // '*' '/' fold into the running term in O(1)
 ```
 
-> **LC 224 / 227 / 772 — Basic Calculator I / II / III.** Evaluate an arithmetic expression string. I: `+ -` and parens. II: `+ - * /` (integer division), no parens. III: all four ops and parens.
-> Sample: `"1 + 1"` → `2`. `"(1+(4+5+2)-3)+(6+8)"` → `23`. `"3+2*2"` → `7`. `"2*(5+5*2)/3+(6/2+8)"` → `21`.
+**Problem ([LC 224](https://leetcode.com/problems/basic-calculator/) / [LC 227](https://leetcode.com/problems/basic-calculator-ii/) / [LC 772](https://leetcode.com/problems/basic-calculator-iii/) Basic Calculator I / II / III):** Evaluate an arithmetic expression string. I: `+ -` and parens. II: `+ - * /` (integer division), no parens. III: all four ops and parens.
+
+```text
+LC 224
+Input:  s = "(1+(4+5+2)-3)+(6+8)"
+Output: 23
+
+LC 227
+Input:  s = "3+2*2"
+Output: 7
+
+LC 772
+Input:  s = "2*(5+5*2)/3+(6/2+8)"
+Output: 21
+```
 
 A single Basic Calculator that handles `+ - * /` and nested parens:
 
@@ -394,8 +442,18 @@ So far, whatever arrived went straight onto the stack. Change that. The new elem
 - [LC 1209](https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string-ii/) Remove All Adjacent Duplicates II
 - [LC 1047](https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string/) Remove All Adjacent Duplicates
 
-> **LC 735 — Asteroid Collision.** Array of nonzero ints; positive moves right, negative moves left, magnitude is size. Equal-size collisions destroy both. Return survivors.
-> Sample: `[5, 10, -5]` → `[5, 10]`. `[8, -8]` → `[]`. `[10, 2, -5]` → `[10]`.
+**Problem ([LC 735 Asteroid Collision](https://leetcode.com/problems/asteroid-collision/)):** Array of nonzero ints; positive moves right, negative moves left, magnitude is size. Equal-size collisions destroy both. Return survivors.
+
+```text
+Input:  asteroids = [10,2,3,-5]
+Output: [10]             (-5 destroys 3, destroys 2, then hits 10 and is destroyed)
+
+Input:  asteroids = [5,10,-5]
+Output: [5,10]
+
+Input:  asteroids = [8,-8]
+Output: []
+```
 
 A positive asteroid flies right, a negative one flies left. They only meet when a negative arrives and finds a positive on top of the stack. Smaller magnitude explodes; equal magnitudes explode both.
 
@@ -426,8 +484,15 @@ func asteroidCollision(a []int) []int {
 
 The inner while looks like it could blow up the runtime, but each frame is pushed once and popped once across the whole scan. Total work stays O(n).
 
-> **LC 1209 — Remove All Adjacent Duplicates II.** Repeatedly remove any `k` adjacent equal characters until no more can be removed.
-> Sample: `s = "deeedbbcccbdaa", k = 3` → `"aa"`. `s = "pbbcggttciiippooaais", k = 2` → `"ps"`.
+**Problem ([LC 1209 Remove All Adjacent Duplicates in String II](https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string-ii/)):** Repeatedly remove any `k` adjacent equal characters until no more can be removed.
+
+```text
+Input:  s = "deeedbbcccbdaa", k = 3
+Output: "aa"
+
+Input:  s = "pbbcggttciiippooaais", k = 2
+Output: "ps"
+```
 
 Same skeleton with a different collision rule: the "collision" is character equality, and the frame holds a counter that resets to 1 or grows and pops when it hits `k`:
 
@@ -459,8 +524,15 @@ The pop trigger is no longer a paired character. A token like `..` or a `#` (bac
 - [LC 844](https://leetcode.com/problems/backspace-string-compare/) Backspace String Compare
 - [LC 1003](https://leetcode.com/problems/check-if-word-is-valid-after-substitutions/) Check If Word Is Valid After Substitutions
 
-> **LC 71 — Simplify Path.** Given a Unix-style absolute path with `.`, `..`, and repeated `/`, return the canonical form.
-> Sample: `"/home/"` → `"/home"`. `"/a/./b/../../c/"` → `"/c"`.
+**Problem ([LC 71 Simplify Path](https://leetcode.com/problems/simplify-path/)):** Given a Unix-style absolute path with `.`, `..`, and repeated `/`, return the canonical form.
+
+```text
+Input:  path = "/a/./b/../../c/"
+Output: "/c"             (a, skip ., b, pop b, pop a, c)
+
+Input:  path = "/home/"
+Output: "/home"
+```
 
 ```go
 func simplifyPath(p string) string {
@@ -497,8 +569,17 @@ The main stack is unchanged. Alongside it, keep a **parallel stack** whose top a
 - [LC 1381](https://leetcode.com/problems/design-a-stack-with-increment-operation/) Design a Stack With Increment Operation
 - [LC 895](https://leetcode.com/problems/maximum-frequency-stack/) Maximum Frequency Stack
 
-> **LC 155 — Min Stack.** Support `push`, `pop`, `top`, and `getMin`, all in O(1).
-> Sample: push -2, 0, -3 → `getMin` = -3; pop; `top` = 0; `getMin` = -2.
+**Problem ([LC 155 Min Stack](https://leetcode.com/problems/min-stack/)):** Support `push`, `pop`, `top`, and `getMin`, all in O(1).
+
+```text
+Push(-2)
+Push(0)
+Push(-3)
+GetMin() → -3
+Pop()
+Top()    → 0
+GetMin() → -2
+```
 
 Invariant, in one sentence:
 
@@ -525,8 +606,15 @@ func (s *MinStack) Top() int    { return s.data[len(s.data)-1] }
 func (s *MinStack) GetMin() int { return s.mins[len(s.mins)-1] }
 ```
 
-> **LC 895 — Maximum Frequency Stack.** Support `push(x)` and `pop()`, where `pop` returns the most frequent element (ties: the one most recently pushed).
-> Sample: push 5, 7, 5, 7, 4, 5 → pop = 5, pop = 7, pop = 5, pop = 4.
+**Problem ([LC 895 Maximum Frequency Stack](https://leetcode.com/problems/maximum-frequency-stack/)):** Support `push(x)` and `pop()`, where `pop` returns the most frequent element (ties: the one most recently pushed).
+
+```text
+Push(5)  Push(7)  Push(5)  Push(7)  Push(4)  Push(5)
+Pop() → 5
+Pop() → 7
+Pop() → 5
+Pop() → 4
+```
 
 Same idea generalized: instead of one auxiliary stack you keep a *family of stacks indexed by frequency*. Push increments the element's frequency `f` and appends it to `groups[f]`. Pop always reads the top of `groups[maxFreq]` and decrements.
 
@@ -573,8 +661,18 @@ One stack is LIFO. Chain two, and you can simulate FIFO, or a back/forward histo
 - [LC 1472](https://leetcode.com/problems/design-browser-history/) Design Browser History
 - [LC 173](https://leetcode.com/problems/binary-search-tree-iterator/) BST Iterator (single stack, covered in S8 — same amortized argument)
 
-> **LC 232 — Implement Queue using Stacks.** Support `push(x)`, `pop`, `peek`, `empty` on a FIFO queue using only two stacks.
-> Sample: push 1; push 2; peek = 1; pop = 1; empty = false.
+**Problem ([LC 232 Implement Queue using Stacks](https://leetcode.com/problems/implement-queue-using-stacks/)):** Support `push(x)`, `pop`, `peek`, `empty` on a FIFO queue using only two stacks.
+
+```text
+Push(1)
+Push(2)
+Push(3)
+Pop()   → 1              (out was empty, so 1, 2, 3 are poured from in)
+Push(4)                  (waits in "in")
+Pop()   → 2
+Peek()  → 3
+Empty() → false
+```
 
 `in` receives pushes; `out` serves pops. Whenever `out` runs dry, **pour** all of `in` into `out` — reversing order once. Every element moves at most twice, so each operation is amortized O(1).
 
@@ -603,8 +701,19 @@ func (q *MyQueue) Peek() int {
 func (q *MyQueue) Empty() bool { return len(q.in) == 0 && len(q.out) == 0 }
 ```
 
-> **LC 1472 — Design Browser History.** Support `visit(url)` (drops forward history), `back(steps)`, `forward(steps)`.
-> Sample: start `"leetcode.com"`; visit `google`, `facebook`, `youtube`; `back(1)` = `facebook`; `back(1)` = `google`; `forward(1)` = `facebook`; visit `linkedin`; `forward(2)` = `linkedin`.
+**Problem ([LC 1472 Design Browser History](https://leetcode.com/problems/design-browser-history/)):** Support `visit(url)` (drops forward history), `back(steps)`, `forward(steps)`.
+
+```text
+BrowserHistory("leetcode.com")
+Visit("google.com")
+Visit("facebook.com")
+Visit("youtube.com")
+Back(1)    → "facebook.com"
+Back(1)    → "google.com"
+Forward(1) → "facebook.com"
+Visit("linkedin.com")
+Forward(2) → "linkedin.com"
+```
 
 Same shape: `back` holds pages behind the current one, `fwd` holds pages ahead. `Visit(url)` clears `fwd` (you broke the timeline). Every move pushes the current page onto the *other* stack — that symmetry is what keeps both directions correct.
 
@@ -654,8 +763,15 @@ Every recursive walk over a tree or nested structure has a call stack. Make that
 - [LC 341](https://leetcode.com/problems/flatten-nested-list-iterator/) Flatten Nested List Iterator
 - [LC 590](https://leetcode.com/problems/n-ary-tree-postorder-traversal/) / [LC 589](https://leetcode.com/problems/n-ary-tree-preorder-traversal/) N-ary iterative walks
 
-> **LC 173 — BST Iterator.** Iterator over inorder traversal of a BST. `next()` returns the next value; `hasNext()` says whether more remain. Both amortized O(1), memory O(h).
-> Sample: tree `[7, 3, 15, null, null, 9, 20]` → `next=3, next=7, hasNext=true, next=9, next=15, next=20, hasNext=false`.
+**Problem ([LC 173 BST Iterator](https://leetcode.com/problems/binary-search-tree-iterator/)):** Iterator over inorder traversal of a BST. `next()` returns the next value; `hasNext()` says whether more remain. Both amortized O(1), memory O(h).
+
+```text
+Input:  root = [5,3,7,1,4,null,8]
+Output: Next() → 1, 3, 4, 5, 7, 8; HasNext() → false
+
+Input:  root = [7,3,15,null,null,9,20]
+Output: Next() → 3, 7, 9, 15, 20; HasNext() → false
+```
 
 A frame on the stack means "I've already emitted everything in your left subtree, but not you yet." Popping the top emits its value; then descend into the popped node's right subtree and push its left spine.
 
@@ -684,8 +800,15 @@ func (it *BSTIterator) HasNext() bool { return len(it.st) > 0 }
 
 Every node is pushed once and popped once over the iterator's lifetime, so `Next` is amortized O(1). Stack height is O(h), which is why this is the answer when memory has to be O(h) and not O(n).
 
-> **LC 341 — Flatten Nested List Iterator.** Iterator over a possibly-nested list of integers.
-> Sample: `[[1,1], 2, [1,1]]` yields `1, 1, 2, 1, 1`. `[1, [4, [6]]]` yields `1, 4, 6`.
+**Problem ([LC 341 Flatten Nested List Iterator](https://leetcode.com/problems/flatten-nested-list-iterator/)):** Iterator over a possibly-nested list of integers.
+
+```text
+Input:  nestedList = [[1,1],2,[1,1]]
+Output: [1,1,2,1,1]
+
+Input:  nestedList = [1,[4,[6]]]
+Output: [1,4,6]
+```
 
 The frame generalizes from "tree node" to "iterator over a list". The pop happens when the top iterator runs out; the push happens when it yields a nested list.
 
@@ -738,8 +861,12 @@ Same engine as S3, but the input is a log of `start` / `end` events instead of c
 - LC 591 Tag Validator (frames are open HTML-like tags)
 - LC 1106 Parsing A Boolean Expression (frame carries an operator + list of children)
 
-> **LC 636 — Exclusive Time of Functions.** `n` functions run on one CPU. Logs are `"id:start:t"` or `"id:end:t"`. Return the exclusive time each function spent running (paused while nested calls run).
-> Sample: `n=2`, logs = `["0:start:0", "1:start:2", "1:end:5", "0:end:6"]` → `[3, 4]`.
+**Problem ([LC 636 Exclusive Time of Functions](https://leetcode.com/problems/exclusive-time-of-functions/)):** `n` functions run on one CPU. Logs are `"id:start:t"` or `"id:end:t"`. Return the exclusive time each function spent running (paused while nested calls run).
+
+```text
+Input:  n = 2, logs = ["0:start:0","1:start:2","1:end:5","0:end:6"]
+Output: [3,4]            (function 0 ran units 0, 1, 6; function 1 ran units 2 to 5)
+```
 
 Each frame is `{ funcID, startTime }`. On a `start` at time `t`, credit the currently running function with `t - prev` and push a fresh frame. On an `end`, credit the top frame with `t - prev + 1` and pop.
 
@@ -815,8 +942,19 @@ Give the queue a hard cap and reuse the backing array in a circle. Track `head`,
 - LC 641 Design Circular Deque
 - LC 346 Moving Average from Data Stream
 
-> **LC 622 — Design Circular Queue.** Fixed capacity `k`. Support `EnQueue`, `DeQueue`, `Front`, `Rear`, `IsEmpty`, `IsFull`.
-> Sample: cap 3; EnQueue 1 → true; EnQueue 2 → true; EnQueue 3 → true; EnQueue 4 → false; Rear = 3; IsFull = true; DeQueue → true; EnQueue 4 → true; Rear = 4.
+**Problem ([LC 622 Design Circular Queue](https://leetcode.com/problems/design-circular-queue/)):** Fixed capacity `k`. Support `EnQueue`, `DeQueue`, `Front`, `Rear`, `IsEmpty`, `IsFull`.
+
+```text
+MyCircularQueue(6)
+EnQueue(1) … EnQueue(5)  → true (five times)
+DeQueue()  → true
+DeQueue()  → true        (head = 2, tail = 5, holds 3, 4, 5)
+EnQueue(6) → true        (buf[5] = 6, tail wraps to 0)
+DeQueue()  → true        (head = 3)
+Front()    → 4
+Rear()     → 6
+IsFull()   → false
+```
 
 Invariant:
 
@@ -867,8 +1005,15 @@ Two details to explain:
 - **Why store `size`?** `head == tail` means empty *or* full otherwise. Storing `size` disambiguates and gives you the full capacity.
 - **Why `(tail-1+cap)%cap` for `Rear`?** `tail` is the write slot, not the last written index. The `+cap` keeps `%` non-negative in Go (Go's `%` takes the sign of the dividend).
 
-> **LC 346 — Moving Average from Data Stream.** Fixed window size `k`. `next(val)` returns the average of the last `k` values seen (or fewer at the start).
-> Sample: `k=3`; `next(1)=1`; `next(10)=5.5`; `next(3)=14/3`; `next(5)=6`.
+**Problem ([LC 346 Moving Average from Data Stream](https://leetcode.com/problems/moving-average-from-data-stream/)):** Fixed window size `k`. `next(val)` returns the average of the last `k` values seen (or fewer at the start).
+
+```text
+MovingAverage(3)
+Next(1)  → 1.0
+Next(10) → 5.5           ((1 + 10) / 2)
+Next(3)  → 4.66667       ((1 + 10 + 3) / 3)
+Next(5)  → 6.0           ((10 + 3 + 5) / 3, the 1 was evicted)
+```
 
 Same ring with the job downgraded — just carry a running sum, subtract the evicted element:
 
@@ -913,8 +1058,15 @@ Same queue, one change: the eviction rule is no longer "size hit cap" — it's "
 - LC 362 Design Hit Counter
 - LC 1610 Maximum Number of Visible Points
 
-> **LC 933 — Number of Recent Calls.** `ping(t)` records a ping at time `t` (times are non-decreasing) and returns the number of pings in the range `[t-3000, t]`.
-> Sample: `ping(1)=1`; `ping(100)=2`; `ping(3001)=3`; `ping(3002)=3`.
+**Problem ([LC 933 Number of Recent Calls](https://leetcode.com/problems/number-of-recent-calls/)):** `ping(t)` records a ping at time `t` (times are non-decreasing) and returns the number of pings in the range `[t-3000, t]`.
+
+```text
+RecentCounter()
+Ping(1)    → 1
+Ping(100)  → 2
+Ping(3001) → 3
+Ping(3002) → 3           (window [2, 3002], the ping at 1 is dropped)
+```
 
 ```go
 type RecentCounter struct{ q []int }
@@ -931,8 +1083,15 @@ func (r *RecentCounter) Ping(t int) int {
 
 Amortized O(1) per Ping, same argument as the two-stack queue in S7 — each timestamp is enqueued once and dequeued once over the structure's whole life.
 
-> **LC 362 — Design Hit Counter.** `hit(t)` records a hit at second `t`; `getHits(t)` returns the number of hits in the last 5 minutes (past 300 seconds).
-> Sample: `hit(1)`, `hit(2)`, `hit(3)`; `getHits(4)=3`; `hit(300)`; `getHits(300)=4`; `getHits(301)=3`.
+**Problem ([LC 362 Design Hit Counter](https://leetcode.com/problems/design-hit-counter/)):** `hit(t)` records a hit at second `t`; `getHits(t)` returns the number of hits in the last 5 minutes (past 300 seconds).
+
+```text
+Hit(1)  Hit(2)  Hit(3)
+GetHits(4)   → 3
+Hit(300)
+GetHits(300) → 4
+GetHits(301) → 3
+```
 
 One wrinkle: the spec allows heavy call volume. The queue solution above is O(hits) per call. A **bucketed circular array of 300 seconds** trades exactness for a memory bound: `bucket[t%300]` is `(time, count)`; on `hit(t)`, if `bucket[t%300].time != t`, reset it; on `getHits(t)`, sum buckets whose `time >= t-299`. Constant memory regardless of QPS.
 
@@ -977,8 +1136,15 @@ for len(q) > 0 {
 }
 ```
 
-> **LC 1091 — Shortest Path in Binary Matrix.** In an `n×n` grid of 0/1, find the shortest 8-directional path from `(0,0)` to `(n-1,n-1)` through 0s; return its length, or `-1`.
-> Sample: `[[0,1],[1,0]]` → `2`. `[[0,0,0],[1,1,0],[1,1,0]]` → `4`.
+**Problem ([LC 1091 Shortest Path in Binary Matrix](https://leetcode.com/problems/shortest-path-in-binary-matrix/)):** In an `n×n` grid of 0/1, find the shortest 8-directional path from `(0,0)` to `(n-1,n-1)` through 0s; return its length, or `-1`.
+
+```text
+Input:  grid = [[0,1],[1,0]]
+Output: 2
+
+Input:  grid = [[0,0,0],[1,1,0],[1,1,0]]
+Output: 4
+```
 
 Grid BFS:
 
@@ -1025,8 +1191,18 @@ One BFS, not many. Push every source into the queue upfront. The distance BFS re
 - LC 286 Walls and Gates
 - LC 1162 As Far From Land as Possible
 
-> **LC 994 — Rotting Oranges.** Grid of 0 (empty), 1 (fresh), 2 (rotten). Every minute, each rotten orange rots its 4-neighbor fresh ones. Return minutes until none are fresh, or `-1` if some are unreachable.
-> Sample: `[[2,1,1],[1,1,0],[0,1,1]]` → `4`. `[[2,1,1],[0,1,1],[1,0,1]]` → `-1`.
+**Problem ([LC 994 Rotting Oranges](https://leetcode.com/problems/rotting-oranges/)):** Grid of 0 (empty), 1 (fresh), 2 (rotten). Every minute, each rotten orange rots its 4-neighbor fresh ones. Return minutes until none are fresh, or `-1` if some are unreachable.
+
+```text
+Input:  grid = [[2,1,1,1,2],[1,1,1,1,1],[1,1,1,1,1]]
+Output: 4                (both 2s spread at once; the last fresh orange is at distance 4)
+
+Input:  grid = [[2,1,1],[1,1,0],[0,1,1]]
+Output: 4
+
+Input:  grid = [[2,1,1],[0,1,1],[1,0,1]]
+Output: -1
+```
 
 ```go
 func orangesRotting(g [][]int) int {
@@ -1085,8 +1261,15 @@ The graph isn't given. A neighbor function generates it on demand from the curre
 - LC 773 Sliding Puzzle
 - LC 909 Snakes and Ladders
 
-> **LC 752 — Open the Lock.** 4-wheel lock; each wheel is a digit 0..9 with wrap. Turning one wheel one slot counts as one move. Deadends can't be visited. Start at `"0000"`; return the minimum moves to reach `target`, or `-1`.
-> Sample: deadends = `["0201","0101","0102","1212","2002"]`, target = `"0202"` → `6`. deadends = `["8888"]`, target = `"0009"` → `1`.
+**Problem ([LC 752 Open the Lock](https://leetcode.com/problems/open-the-lock/)):** 4-wheel lock; each wheel is a digit 0..9 with wrap. Turning one wheel one slot counts as one move. Deadends can't be visited. Start at `"0000"`; return the minimum moves to reach `target`, or `-1`.
+
+```text
+Input:  deadends = ["0201","0101","0102","1212","2002"], target = "0202"
+Output: 6                (0000 → 1000 → 1100 → 1200 → 1201 → 1202 → 0202)
+
+Input:  deadends = ["8888"], target = "0009"
+Output: 1
+```
 
 Each state is a 4-digit string; each digit can go `+1` or `-1` (mod 10), yielding 8 neighbors:
 
@@ -1163,8 +1346,15 @@ Edges have exactly two costs, 0 and 1. A plain queue would lose the distance ord
 - LC 2290 Minimum Obstacle Removal to Reach Corner
 - LC 1129 Shortest Path with Alternating Colors
 
-> **LC 1368 — Minimum Cost to Make at Least One Valid Path in a Grid.** Each cell holds an arrow (`1`=right, `2`=left, `3`=down, `4`=up). Following the arrow costs 0; changing one cell's arrow costs 1. Return the minimum total cost to reach `(rows-1, cols-1)` from `(0,0)`.
-> Sample: `[[1,1,1,1],[2,2,2,2],[1,1,1,1],[2,2,2,2]]` → `3`. `[[1,1,3],[3,2,2],[1,1,4]]` → `0`.
+**Problem ([LC 1368 Minimum Cost to Make at Least One Valid Path in a Grid](https://leetcode.com/problems/minimum-cost-to-make-at-least-one-valid-path-in-a-grid/)):** Each cell holds an arrow (`1`=right, `2`=left, `3`=down, `4`=up). Following the arrow costs 0; changing one cell's arrow costs 1. Return the minimum total cost to reach `(rows-1, cols-1)` from `(0,0)`.
+
+```text
+Input:  grid = [[1,1,1,1],[2,2,2,2],[1,1,1,1],[2,2,2,2]]
+Output: 3
+
+Input:  grid = [[1,1,3],[3,2,2],[1,1,4]]
+Output: 0
+```
 
 The grid's arrow points one way; following the arrow costs 0, any other direction costs 1.
 
@@ -1221,8 +1411,15 @@ Symmetric to S7. Two queues can simulate a stack, or model two-sided turn-taking
 - LC 1700 Number of Students Unable to Eat Lunch
 - LC 649 Dota2 Senate
 
-> **LC 225 — Implement Stack using Queues.** Support `push`, `pop`, `top`, `empty` on a LIFO stack using only queue operations.
-> Sample: push 1; push 2; top = 2; pop = 2; empty = false.
+**Problem ([LC 225 Implement Stack using Queues](https://leetcode.com/problems/implement-stack-using-queues/)):** Support `push`, `pop`, `top`, `empty` on a LIFO stack using only queue operations.
+
+```text
+Push(1)
+Push(2)
+Top()   → 2
+Pop()   → 2
+Empty() → false
+```
 
 One queue, expensive push:
 
@@ -1242,8 +1439,15 @@ func (s *MyStack) Empty() bool { return len(s.q) == 0 }
 
 The two-queue version does the work on push instead: push to the empty queue, then drain the other into it. Same O(n) per push, O(1) per pop. Worth knowing both — pop-heavy variants flip which side rotates.
 
-> **LC 649 — Dota2 Senate.** String of `R` and `D` — senators voting in a round-robin. In each turn a senator may ban one senator from the other party. The last party with a senator standing wins.
-> Sample: `"RD"` → `"Radiant"`. `"RDD"` → `"Dire"`.
+**Problem ([LC 649 Dota2 Senate](https://leetcode.com/problems/dota2-senate/)):** String of `R` and `D` — senators voting in a round-robin. In each turn a senator may ban one senator from the other party. The last party with a senator standing wins.
+
+```text
+Input:  senate = "RD"
+Output: "Radiant"
+
+Input:  senate = "RDD"
+Output: "Dire"
+```
 
 Two queues of senator indices, one per party. Whichever front is smaller votes first and bans the other party's front. The actor re-queues at index `+ n` so they get to vote again in the next round after everyone with a fresher index.
 
@@ -1284,8 +1488,12 @@ Not a frontier, not a window — an actual line of people or cards. The FIFO dis
 - LC 1700 Number of Students Unable to Eat Lunch (Q7 fits, but this framing is cleaner)
 - LC 933 Number of Recent Calls (covered in Q2)
 
-> **LC 950 — Reveal Cards in Increasing Order.** Given `deck`, return an ordering so that the procedure "take top and reveal; take new top and move it to the bottom; repeat" reveals cards in increasing order.
-> Sample: `deck = [17, 13, 11, 2, 3, 5, 7]` → `[2, 13, 3, 11, 5, 17, 7]`.
+**Problem ([LC 950 Reveal Cards in Increasing Order](https://leetcode.com/problems/reveal-cards-in-increasing-order/)):** Given `deck`, return an ordering so that the procedure "take top and reveal; take new top and move it to the bottom; repeat" reveals cards in increasing order.
+
+```text
+Input:  deck = [17,13,11,2,3,5,7]
+Output: [2,13,3,11,5,17,7]   (reveals 2, 3, 5, 7, 11, 13, 17)
+```
 
 Pick an ordering for the deck so that this procedure yields cards in increasing order.
 

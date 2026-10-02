@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 460" role="img" aria-labelledby="title description">
+  <title id="title">The Kubernetes investigator's components</title>
+  <desc id="description">A caller starts the Go runner. The runner exchanges decisions with a model adapter. A dispatcher looks up tools in the registry, checks policy, and executes a Kubernetes tool. The runner records the run in a store.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0 L9 4.5 L0 9 Z" fill="#956C50"/>
+    </marker>
+    <style>
+      .label { font: 600 18px ui-sans-serif, system-ui, sans-serif; fill: #3F362F; text-anchor: middle; }
+      .sub { font: 14px ui-sans-serif, system-ui, sans-serif; fill: #6C5D50; text-anchor: middle; }
+      .line { fill: none; stroke: #956C50; stroke-width: 2.5; marker-end: url(#arrow); }
+      .brown { fill: #F4E4D0; stroke: #B7825E; stroke-width: 2; }
+      .green { fill: #E6EFE8; stroke: #7B987E; stroke-width: 2; }
+    </style>
+  </defs>
+  <rect width="1000" height="460" rx="18" fill="#FFFCF7"/>
+
+  <rect class="brown" x="36" y="178" width="158" height="84" rx="14"/>
+  <text class="label" x="115" y="213">Caller</text>
+  <text class="sub" x="115" y="238">asks a question</text>
+
+  <rect class="brown" x="270" y="155" width="218" height="130" rx="16"/>
+  <text class="label" x="379" y="199">Go runner</text>
+  <text class="sub" x="379" y="227">owns each turn</text>
+  <text class="sub" x="379" y="250">and its order</text>
+
+  <rect class="green" x="668" y="30" width="260" height="78" rx="14"/>
+  <text class="label" x="798" y="62">Model adapter</text>
+  <text class="sub" x="798" y="87">proposes the next step</text>
+
+  <rect class="brown" x="668" y="166" width="260" height="78" rx="14"/>
+  <text class="label" x="798" y="198">Tool dispatcher</text>
+  <text class="sub" x="798" y="223">registry lookup + policy</text>
+
+  <rect class="green" x="668" y="302" width="260" height="78" rx="14"/>
+  <text class="label" x="798" y="334">Kubernetes tool</text>
+  <text class="sub" x="798" y="359">reads the cluster</text>
+
+  <rect class="brown" x="270" y="344" width="218" height="78" rx="14"/>
+  <text class="label" x="379" y="376">Run store</text>
+  <text class="sub" x="379" y="401">records what happened</text>
+
+  <path class="line" d="M194 220 H260"/>
+  <path class="line" d="M488 182 C557 182 570 68 658 68"/>
+  <path class="line" d="M668 91 C586 103 573 204 498 210"/>
+  <path class="line" d="M488 222 H658"/>
+  <path class="line" d="M798 244 V292"/>
+  <path class="line" d="M668 343 C582 343 564 255 498 255"/>
+  <path class="line" d="M379 285 V334"/>
+  <path class="line" d="M270 383 C225 383 225 295 260 260"/>
+</svg>

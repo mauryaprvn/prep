@@ -1,58 +1,133 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="620" height="322" viewBox="0 0 620 322" role="img" aria-labelledby="t d">
-  <title id="t">Maximum Frequency Stack as one stack per frequency level</title>
-  <desc id="d">Pushing 5, 7, 5, 7, 4, 5 builds three stacks indexed by frequency. Group 1 holds 5, 7, 4 (each value's first copy). Group 2 holds 5, 7 (their second copy). Group 3 holds 5 (its third copy). Pop always takes the top of the highest non-empty group: first 5 from group 3, then 7 and 5 from group 2, then 4 from group 1, giving 5, 7, 5, 4, while maxFreq steps 3, 2, 2, 1.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
+  <title id="title">Maximum Frequency Stack: one stack per frequency</title>
+  <desc id="desc">Pushing 5, 7, 5, 7, 4, 5 puts the k-th copy of each value into groups[k]: groups[1] holds 5, 7, 4, groups[2] holds 5, 7 and groups[3] holds 5. Pop takes the top of the highest non-empty group and returns 5, 7, 5, 4 while maxFreq steps 3, 2, 2, 1.</desc>
   <defs>
     <style>
-      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
-      .title{font-size:15px;font-weight:700}
-      .sub{font-size:12px;fill:#526077}
-      .lab{font-size:12px;fill:#526077}
-      .cap{font-size:11.5px;fill:#526077}
-      .val{font-family:ui-monospace,Menlo,monospace;font-size:15px;font-weight:700;fill:#172033}
-      .tag{font-family:ui-monospace,Menlo,monospace;font-size:9px;fill:#8a94a3}
-      .badge{font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:700;fill:#172033}
-      .v5{fill:#eff6ff;stroke:#4f78b8;stroke-width:1.6}
-      .v7{fill:#fff7e6;stroke:#c98524;stroke-width:1.6}
-      .v4{fill:#ecfdf5;stroke:#36856b;stroke-width:1.6}
-      .base{stroke:#cbd2dc;stroke-width:3}
-      .conn{stroke:#8a94a3;stroke-width:1.2}
-      .bcirc{fill:#ffffff;stroke:#64748b;stroke-width:1.4}
-      .c{text-anchor:middle;dominant-baseline:middle}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect width="620" height="322" fill="#ffffff"/>
-  <text class="t title" x="24" y="26">Maximum Frequency Stack — keep one stack per frequency level</text>
-  <text class="t sub" x="24" y="45">push a value's k-th copy into group k; pop takes the top of the highest non-empty group</text>
-
-  <!-- maxFreq pointer over group 3 -->
-  <text class="t lab" x="450" y="132" text-anchor="middle" font-weight="700" fill="#526077">maxFreq = 3</text>
-  <path d="M444 138 L456 138 L450 146 Z" fill="#64748b"/>
-
-  <!-- group 1 -->
-  <rect class="v4" x="118" y="150" width="64" height="30" rx="6"/><text class="val c" x="150" y="166">4</text><text class="tag" x="123" y="162">5</text>
-  <rect class="v7" x="118" y="184" width="64" height="30" rx="6"/><text class="val c" x="150" y="200">7</text><text class="tag" x="123" y="196">2</text>
-  <rect class="v5" x="118" y="218" width="64" height="30" rx="6"/><text class="val c" x="150" y="234">5</text><text class="tag" x="123" y="230">1</text>
-  <line class="base" x1="114" y1="250" x2="186" y2="250"/>
-  <text class="t lab c" x="150" y="266">freq 1</text>
-
-  <!-- group 2 -->
-  <rect class="v7" x="268" y="184" width="64" height="30" rx="6"/><text class="val c" x="300" y="200">7</text><text class="tag" x="273" y="196">4</text>
-  <rect class="v5" x="268" y="218" width="64" height="30" rx="6"/><text class="val c" x="300" y="234">5</text><text class="tag" x="273" y="230">3</text>
-  <line class="base" x1="264" y1="250" x2="336" y2="250"/>
-  <text class="t lab c" x="300" y="266">freq 2</text>
-
-  <!-- group 3 -->
-  <rect class="v5" x="418" y="218" width="64" height="30" rx="6"/><text class="val c" x="450" y="234">5</text><text class="tag" x="423" y="230">6</text>
-  <line class="base" x1="414" y1="250" x2="486" y2="250"/>
-  <text class="t lab c" x="450" y="266">freq 3</text>
-
-  <!-- pop-order badges (drain top of highest group first) -->
-  <line class="conn" x1="482" y1="233" x2="491" y2="233"/><circle class="bcirc" cx="501" cy="233" r="10"/><text class="badge c" x="501" y="234">1</text>
-  <line class="conn" x1="332" y1="199" x2="341" y2="199"/><circle class="bcirc" cx="351" cy="199" r="10"/><text class="badge c" x="351" y="200">2</text>
-  <line class="conn" x1="332" y1="233" x2="341" y2="233"/><circle class="bcirc" cx="351" cy="233" r="10"/><text class="badge c" x="351" y="234">3</text>
-  <line class="conn" x1="182" y1="165" x2="191" y2="165"/><circle class="bcirc" cx="201" cy="165" r="10"/><text class="badge c" x="201" y="166">4</text>
-
-  <!-- captions -->
-  <text class="t cap" x="24" y="288">Corner number = push order · circled number = pop order (top of the highest group).</text>
-  <text class="t cap" x="24" y="307" fill="#172033">Same colour = same value. Pops return 5, 7, 5, 4 as maxFreq steps 3 → 2 → 2 → 1.</text>
+  <text class="heading" x="40" y="36">1. Pushes</text>
+  <text class="small" x="40" y="58">The k-th copy of a value goes to groups[k].</text>
+  <text class="heading" x="420" y="36">2. One stack per frequency</text>
+  <text class="small" x="420" y="58">Circled = pop order.</text>
+  <text class="heading" x="820" y="36">3. Pop</text>
+  <text class="small" x="820" y="58">Take the top of groups[maxFreq].</text>
+  <path class="sep" d="M395 18 V402"/>
+  <path class="sep" d="M795 18 V402"/>
+  <circle class="bTop" cx="48" cy="104" r="7"/>
+  <text class="code" x="66" y="108">push 5</text>
+  <text class="code" x="150" y="108">freq 1</text>
+  <text class="code" x="226" y="108">→ groups[1]</text>
+  <circle class="bDone" cx="48" cy="136" r="7"/>
+  <text class="code" x="66" y="140">push 7</text>
+  <text class="code" x="150" y="140">freq 1</text>
+  <text class="code" x="226" y="140">→ groups[1]</text>
+  <circle class="bTop" cx="48" cy="168" r="7"/>
+  <text class="code" x="66" y="172">push 5</text>
+  <text class="code" x="150" y="172">freq 2</text>
+  <text class="code" x="226" y="172">→ groups[2]</text>
+  <circle class="bDone" cx="48" cy="200" r="7"/>
+  <text class="code" x="66" y="204">push 7</text>
+  <text class="code" x="150" y="204">freq 2</text>
+  <text class="code" x="226" y="204">→ groups[2]</text>
+  <circle class="bStone" cx="48" cy="232" r="7"/>
+  <text class="code" x="66" y="236">push 4</text>
+  <text class="code" x="150" y="236">freq 1</text>
+  <text class="code" x="226" y="236">→ groups[1]</text>
+  <circle class="bTop" cx="48" cy="264" r="7"/>
+  <text class="code" x="66" y="268">push 5</text>
+  <text class="code" x="150" y="268">freq 3</text>
+  <text class="code" x="226" y="268">→ groups[3]</text>
+  <path class="sep" d="M40 306 H380"/>
+  <text class="small" x="40" y="330">Each copy of a value sits in a different</text>
+  <text class="small" x="40" y="348">group, in the order it arrived.</text>
+  <rect class="bTop" x="448" y="238" width="64" height="32" rx="6"/>
+  <text class="codeW" x="480" y="254" text-anchor="middle" dominant-baseline="central">5</text>
+  <rect class="bDone" x="448" y="200" width="64" height="32" rx="6"/>
+  <text class="codeW" x="480" y="216" text-anchor="middle" dominant-baseline="central">7</text>
+  <rect class="bStone" x="448" y="162" width="64" height="32" rx="6"/>
+  <text class="codeW" x="480" y="178" text-anchor="middle" dominant-baseline="central">4</text>
+  <circle class="bWait" cx="526" cy="178" r="10"/>
+  <text class="small" x="526" y="178" text-anchor="middle" dominant-baseline="central">4</text>
+  <path class="floor" d="M436 275 H524"/>
+  <text class="code" x="480" y="298" text-anchor="middle">groups[1]</text>
+  <rect class="bTop" x="568" y="238" width="64" height="32" rx="6"/>
+  <text class="codeW" x="600" y="254" text-anchor="middle" dominant-baseline="central">5</text>
+  <circle class="bWait" cx="646" cy="254" r="10"/>
+  <text class="small" x="646" y="254" text-anchor="middle" dominant-baseline="central">3</text>
+  <rect class="bDone" x="568" y="200" width="64" height="32" rx="6"/>
+  <text class="codeW" x="600" y="216" text-anchor="middle" dominant-baseline="central">7</text>
+  <circle class="bWait" cx="646" cy="216" r="10"/>
+  <text class="small" x="646" y="216" text-anchor="middle" dominant-baseline="central">2</text>
+  <path class="floor" d="M556 275 H644"/>
+  <text class="code" x="600" y="298" text-anchor="middle">groups[2]</text>
+  <rect class="bTop" x="688" y="238" width="64" height="32" rx="6"/>
+  <text class="codeW" x="720" y="254" text-anchor="middle" dominant-baseline="central">5</text>
+  <circle class="bWait" cx="766" cy="254" r="10"/>
+  <text class="small" x="766" y="254" text-anchor="middle" dominant-baseline="central">1</text>
+  <path class="floor" d="M676 275 H764"/>
+  <text class="code" x="720" y="298" text-anchor="middle">groups[3]</text>
+  <text class="code" x="720" y="150" text-anchor="middle">maxFreq = 3</text>
+  <path class="lnT" d="M720 160 L720 224" marker-end="url(#tipT)"/>
+  <text class="small" x="420" y="346">5 rose to groups[3], so it pops first.</text>
+  <text class="small" x="820" y="100">pop</text>
+  <text class="small" x="880" y="100">maxFreq</text>
+  <text class="small" x="970" y="100">returns</text>
+  <text class="small" x="1050" y="100">then</text>
+  <path class="sep" d="M820 112 H1170"/>
+  <text class="code" x="820" y="140">1</text>
+  <text class="code" x="880" y="140">3</text>
+  <text class="code" x="970" y="140">5</text>
+  <text class="small" x="1050" y="140">maxFreq 2</text>
+  <text class="code" x="820" y="170">2</text>
+  <text class="code" x="880" y="170">2</text>
+  <text class="code" x="970" y="170">7</text>
+  <text class="code" x="820" y="200">3</text>
+  <text class="code" x="880" y="200">2</text>
+  <text class="code" x="970" y="200">5</text>
+  <text class="small" x="1050" y="200">maxFreq 1</text>
+  <text class="code" x="820" y="230">4</text>
+  <text class="code" x="880" y="230">1</text>
+  <text class="code" x="970" y="230">4</text>
+  <text class="small" x="1050" y="230">maxFreq 0</text>
+  <path class="sep" d="M820 268 H1170"/>
+  <text class="small" x="820" y="292">A group that empties lowers maxFreq.</text>
+  <text class="small" x="820" y="310">Ties on frequency: the newest copy is on</text>
+  <text class="small" x="820" y="328">top of its group, so it pops first.</text>
 </svg>

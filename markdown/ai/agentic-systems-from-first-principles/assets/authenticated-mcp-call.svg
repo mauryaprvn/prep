@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 225" role="img" aria-labelledby="title desc">
+  <title id="title">Authenticated internal MCP call</title>
+  <desc id="desc">A caller token is reviewed for the MCP audience, bound to a service identity and tool policy, then passed to guarded read tools and Kubernetes RBAC.</desc>
+  <rect width="900" height="225" rx="18" fill="#fbf8f2"/>
+  <g font-family="Inter, ui-sans-serif, system-ui, sans-serif" fill="#322f2a">
+    <rect x="24" y="65" width="145" height="95" rx="14" fill="#f1e6d8" stroke="#cbb79f"/>
+    <text x="96" y="101" text-anchor="middle" font-size="16" font-weight="600">Caller</text>
+    <text x="96" y="126" text-anchor="middle" font-size="12" fill="#665e54">bearer token</text>
+    <rect x="214" y="65" width="145" height="95" rx="14" fill="#e4ede7" stroke="#a8beb0"/>
+    <text x="286" y="101" text-anchor="middle" font-size="16" font-weight="600">TokenReview</text>
+    <text x="286" y="126" text-anchor="middle" font-size="12" fill="#59685e">audience + identity</text>
+    <rect x="404" y="65" width="145" height="95" rx="14" fill="#f1e6d8" stroke="#cbb79f"/>
+    <text x="476" y="101" text-anchor="middle" font-size="16" font-weight="600">Caller policy</text>
+    <text x="476" y="126" text-anchor="middle" font-size="12" fill="#665e54">tool + namespace</text>
+    <rect x="594" y="65" width="145" height="95" rx="14" fill="#e4ede7" stroke="#a8beb0"/>
+    <text x="666" y="101" text-anchor="middle" font-size="16" font-weight="600">MCP tools</text>
+    <text x="666" y="126" text-anchor="middle" font-size="12" fill="#59685e">guarded output</text>
+    <rect x="784" y="65" width="92" height="95" rx="14" fill="#f1e6d8" stroke="#cbb79f"/>
+    <text x="830" y="101" text-anchor="middle" font-size="16" font-weight="600">API</text>
+    <text x="830" y="126" text-anchor="middle" font-size="12" fill="#665e54">RBAC</text>
+    <path d="M169 112h37m153 0h37m153 0h37m153 0h37" fill="none" stroke="#927d68" stroke-width="2"/>
+    <path d="m206 112-7-5v10zm190 0-7-5v10zm190 0-7-5v10zm190 0-7-5v10z" fill="#927d68"/>
+    <text x="450" y="197" text-anchor="middle" font-size="12" fill="#76695b">identity is bound before tool arguments are interpreted</text>
+  </g>
+</svg>

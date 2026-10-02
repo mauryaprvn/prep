@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 240" role="img" aria-labelledby="title desc">
+  <title id="title">Two checks for an agent-made code change</title>
+  <desc id="desc">A failing test defines the task. The agent proposes a patch. Passing tests and a human diff review both feed the accept decision.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 L8 4 L0 8" fill="none" stroke="#56636b" stroke-width="1.5"/>
+    </marker>
+  </defs>
+  <rect width="820" height="240" fill="#ffffff"/>
+  <g fill="#f6f7f7" stroke="#77848a" stroke-width="1.4">
+    <rect x="24" y="87" width="142" height="66" rx="5"/>
+    <rect x="228" y="87" width="142" height="66" rx="5"/>
+    <rect x="445" y="27" width="150" height="66" rx="5"/>
+    <rect x="445" y="147" width="150" height="66" rx="5"/>
+    <rect x="665" y="87" width="130" height="66" rx="5"/>
+  </g>
+  <g stroke="#56636b" stroke-width="1.6" fill="none" marker-end="url(#arrow)">
+    <path d="M166 120 H218"/>
+    <path d="M370 120 H402 V60 H435"/>
+    <path d="M370 120 H402 V180 H435"/>
+    <path d="M595 60 H625 V110 H655"/>
+    <path d="M595 180 H625 V130 H655"/>
+  </g>
+  <g fill="#23343d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" text-anchor="middle">
+    <text x="95" y="114" font-size="15" font-weight="600">Failing test</text>
+    <text x="95" y="134" font-size="12">required behavior</text>
+    <text x="299" y="114" font-size="15" font-weight="600">Agent patch</text>
+    <text x="299" y="134" font-size="12">candidate change</text>
+    <text x="520" y="54" font-size="15" font-weight="600">Go tests</text>
+    <text x="520" y="74" font-size="12">behavior check</text>
+    <text x="520" y="174" font-size="15" font-weight="600">Diff review</text>
+    <text x="520" y="194" font-size="12">scope and judgment</text>
+    <text x="730" y="114" font-size="15" font-weight="600">Accept</text>
+    <text x="730" y="134" font-size="12">both checks pass</text>
+  </g>
+</svg>

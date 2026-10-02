@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+  <title id="title">Find Duplicate Subtrees: each distinct (value, left id, right id) gets one small integer id</title>
+  <desc id="desc">On [1,2,3,4,null,2,4,null,null,4] the leaf 4 gets id 1 and is seen three times. The subtree 2 with left child 4 gets id 2 and is seen twice. Each subtree is emitted when its count reaches 2, so the roots of the second 4 and the second 2-subtree are returned. Ids 3 and 4 are seen once.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+      .mw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .mk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .md { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .wcode { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .wsmall { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .sagec { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .sages { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .terras { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .mid { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .tcode { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .scode { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .gcode { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+    </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrT" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrS" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#6f8c75" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrM" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#78716c" stroke-width="1.5"/>
+    </marker>
+  </defs>
+  <path d="M170 140 L115 230" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M170 140 L335 230" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M115 230 L60 320" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M335 230 L280 320" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M335 230 L390 320" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M280 320 L225 410" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="170" cy="140" r="20" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="170" y="141">1</text>
+  <circle cx="115" cy="230" r="20" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="115" y="231">2</text>
+  <circle cx="335" cy="230" r="20" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="335" y="231">3</text>
+  <circle cx="60" cy="320" r="20" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="60" y="321">4</text>
+  <circle cx="280" cy="320" r="20" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="280" y="321">2</text>
+  <circle cx="390" cy="320" r="20" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="mk" x="390" y="321">4</text>
+  <circle cx="225" cy="410" r="20" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mw" x="225" y="411">4</text>
+  <rect x="25.0" y="288" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="37.0" y="302" text-anchor="middle">1</text>
+  <rect x="80.0" y="198" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="92.0" y="212" text-anchor="middle">2</text>
+  <rect x="190.0" y="378" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="202.0" y="392" text-anchor="middle">1</text>
+  <rect x="245.0" y="288" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="257.0" y="302" text-anchor="middle">2</text>
+  <rect x="401.0" y="288" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="413.0" y="302" text-anchor="middle">1</text>
+  <rect x="346.0" y="198" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="358.0" y="212" text-anchor="middle">3</text>
+  <rect x="181.0" y="108" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="193.0" y="122" text-anchor="middle">4</text>
+  <text class="dim" x="60" y="358" text-anchor="middle">4a</text>
+  <text class="dim" x="115" y="268" text-anchor="middle">2a</text>
+  <text class="dim" x="225" y="448" text-anchor="middle">4b</text>
+  <text class="dim" x="280" y="358" text-anchor="middle">2b</text>
+  <text class="dim" x="390" y="358" text-anchor="middle">4c</text>
+  <text class="heading" x="40" y="36">1. Tree with subtree ids</text>
+  <text class="small" x="40" y="58">Green = id. Terracotta = emitted when its id is seen the second time.</text>
+  <circle cx="48" cy="470" r="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.5"/>
+  <text class="small" x="62" y="474">emitted: 4b and 2b</text>
+  <rect x="201.39999999999998" y="460" width="24" height="20" rx="10" fill="#6f8c75"/>
+  <text class="wsmall" x="213.39999999999998" y="474" text-anchor="middle">1</text>
+  <text class="small" x="233.39999999999998" y="474">id of the subtree</text>
+  <path class="separator" d="M470 20 V580"/>
+  <text class="heading" x="500" y="36">2. Postorder trace</text>
+  <text class="small" x="500" y="58">key = (val, left id, right id). nil has id 0.</text>
+  <text class="small" x="500" y="100">node</text>
+  <text class="small" x="560" y="100">key</text>
+  <text class="small" x="670" y="100">id</text>
+  <text class="small" x="715" y="100">count</text>
+  <text class="small" x="790" y="100"></text>
+  <path class="separator" d="M500 112 H840"/>
+  <text class="code" x="500" y="138">4a</text>
+  <text class="code" x="560" y="138">(4, 0, 0)</text>
+  <text class="code" x="670" y="138">1</text>
+  <text class="code" x="715" y="138">1</text>
+  <text class="code" x="790" y="138"></text>
+  <text class="code" x="500" y="178">2a</text>
+  <text class="code" x="560" y="178">(2, 1, 0)</text>
+  <text class="code" x="670" y="178">2</text>
+  <text class="code" x="715" y="178">1</text>
+  <text class="code" x="790" y="178"></text>
+  <text class="tcode" x="500" y="218">4b</text>
+  <text class="tcode" x="560" y="218">(4, 0, 0)</text>
+  <text class="tcode" x="670" y="218">1</text>
+  <text class="tcode" x="715" y="218">2</text>
+  <text class="tcode" x="790" y="218">emit</text>
+  <text class="tcode" x="500" y="258">2b</text>
+  <text class="tcode" x="560" y="258">(2, 1, 0)</text>
+  <text class="tcode" x="670" y="258">2</text>
+  <text class="tcode" x="715" y="258">2</text>
+  <text class="tcode" x="790" y="258">emit</text>
+  <text class="code" x="500" y="298">4c</text>
+  <text class="code" x="560" y="298">(4, 0, 0)</text>
+  <text class="code" x="670" y="298">1</text>
+  <text class="code" x="715" y="298">3</text>
+  <text class="code" x="790" y="298"></text>
+  <text class="code" x="500" y="338">3</text>
+  <text class="code" x="560" y="338">(3, 2, 1)</text>
+  <text class="code" x="670" y="338">3</text>
+  <text class="code" x="715" y="338">1</text>
+  <text class="code" x="790" y="338"></text>
+  <text class="code" x="500" y="378">1</text>
+  <text class="code" x="560" y="378">(1, 2, 3)</text>
+  <text class="code" x="670" y="378">4</text>
+  <text class="code" x="715" y="378">1</text>
+  <text class="code" x="790" y="378"></text>
+  <path class="separator" d="M880 20 V580"/>
+  <text class="heading" x="910" y="36">3. The two maps</text>
+  <text class="small" x="910" y="58">ids interns keys. freq counts ids.</text>
+  <text class="small" x="910" y="100">ids: key → id</text>
+  <path class="separator" d="M910 112 H1160"/>
+  <text class="code" x="910" y="140">(4, 0, 0)</text>
+  <text class="dim" x="1040" y="140">→</text>
+  <text class="code" x="1070" y="140">1</text>
+  <text class="code" x="910" y="172">(2, 1, 0)</text>
+  <text class="dim" x="1040" y="172">→</text>
+  <text class="code" x="1070" y="172">2</text>
+  <text class="code" x="910" y="204">(3, 2, 1)</text>
+  <text class="dim" x="1040" y="204">→</text>
+  <text class="code" x="1070" y="204">3</text>
+  <text class="code" x="910" y="236">(1, 2, 3)</text>
+  <text class="dim" x="1040" y="236">→</text>
+  <text class="code" x="1070" y="236">4</text>
+  <text class="small" x="910" y="300">freq: id → count</text>
+  <path class="separator" d="M910 312 H1160"/>
+  <text class="code" x="910" y="340">id 1</text>
+  <text class="dim" x="1040" y="340">→</text>
+  <text class="code" x="1070" y="340">3</text>
+  <text class="code" x="910" y="372">id 2</text>
+  <text class="dim" x="1040" y="372">→</text>
+  <text class="tcode" x="1070" y="372">2</text>
+  <text class="code" x="910" y="404">id 3</text>
+  <text class="dim" x="1040" y="404">→</text>
+  <text class="code" x="1070" y="404">1</text>
+  <text class="code" x="910" y="436">id 4</text>
+  <text class="dim" x="1040" y="436">→</text>
+  <text class="code" x="1070" y="436">1</text>
+  <text class="mid" x="910" y="500">Emit when the count becomes exactly 2,</text>
+  <text class="mid" x="910" y="520">so a subtree seen 3 times is returned once.</text>
+</svg>

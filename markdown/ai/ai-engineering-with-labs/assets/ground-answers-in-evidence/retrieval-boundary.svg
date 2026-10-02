@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 240" role="img" aria-labelledby="title desc">
+  <title id="title">Retrieval and evidence boundaries</title>
+  <desc id="desc">Saved source text is indexed, a query retrieves candidates, and a grounding gate combines a saved event with applicable runbook guidance.</desc>
+  <rect width="920" height="240" fill="#f8fafb"/>
+  <g fill="#fff" stroke="#667985" stroke-width="1.5">
+    <rect x="24" y="38" width="175" height="76" rx="8"/>
+    <rect x="252" y="38" width="175" height="76" rx="8"/>
+    <rect x="480" y="38" width="175" height="76" rx="8"/>
+    <rect x="708" y="38" width="187" height="76" rx="8"/>
+    <rect x="252" y="157" width="175" height="55" rx="8"/>
+  </g>
+  <g stroke="#667985" stroke-width="1.6" fill="none">
+    <path d="M199 76h53M427 76h53M655 76h53M339 157v-43"/>
+  </g>
+  <g fill="#33434d" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" text-anchor="middle">
+    <text x="111" y="70">saved runbooks</text><text x="111" y="94" font-size="13">source IDs + scope</text>
+    <text x="339" y="70">search</text><text x="339" y="94" font-size="13">keyword or vector</text>
+    <text x="567" y="70">check relevance</text><text x="567" y="94" font-size="13">scope + event type</text>
+    <text x="801" y="70">cited report</text><text x="801" y="94" font-size="13">event ≠ guidance</text>
+    <text x="339" y="190">saved event [e1]</text>
+  </g>
+</svg>

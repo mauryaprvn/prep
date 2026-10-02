@@ -1,65 +1,134 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
-  <title id="title">Call stack growing and unwinding</title>
-  <desc id="desc">Frames push on the way down, base case stops the push, frames pop on the way up returning values.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">Call stack: frames push on the way down and pop on the way up</title>
+  <desc id="desc">fact(4) pushes four frames, each holding its own n and a resume point. The base case returns 1 and the frames pop with values 1, 2, 6, 24. The stack height over time peaks at 4. A balanced tree and a chain with the same seven nodes peak at 3 and 7 frames, so memory follows depth, not node count.</desc>
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0 L10 5 L0 10 z" fill="#3b5b7d"/>
-    </marker>
     <style>
-      .bg{fill:#fbfaf7}
-      .panel{fill:#fff;stroke:#d8d3c7;stroke-width:1.4;rx:16}
-      .frame{fill:#edf1f5;stroke:#8fa4b8;stroke-width:1.4;rx:8}
-      .frameHot{fill:#d9ebff;stroke:#3b7dbd;stroke-width:1.8;rx:8}
-      .frameBase{fill:#fff1dc;stroke:#c47b24;stroke-width:1.8;rx:8}
-      .txt{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#27313b}
-      .muted{fill:#66717d}
-      .label{font-size:16px;font-weight:650}
-      .small{font-size:13px}
-      .num{font-size:17px;font-weight:700}
-      .arrow{stroke:#3b5b7d;stroke-width:2;fill:none;marker-end:url(#arr)}
+      text { white-space: pre; }
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .strong { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeb { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .ptr { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .ptrs { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 700; }
+      .cellw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cellk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .celld { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .separator { stroke: #d6d3d1; stroke-width: 1.5; }
+
+      .mw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .mk { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .md { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+      .wcode { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .wsmall { fill: #ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .sagec { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .sages { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .terras { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 600; }
+      .mid { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+
     </style>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrT" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrS" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#6f8c75" stroke-width="1.8"/>
+    </marker>
+    <marker id="arrM" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#78716c" stroke-width="1.5"/>
+    </marker>
   </defs>
-  <rect class="bg" width="960" height="380"/>
-
-  <rect class="panel" x="30" y="30" width="290" height="320"/>
-  <text class="txt label" x="55" y="62">Pushing (going down)</text>
-  <text class="txt small muted" x="55" y="82">f(4) → f(3) → f(2) → f(1)</text>
-
-  <rect class="frame"     x="80" y="290" width="190" height="40"/><text class="txt num" x="100" y="316">f(4)  n=4</text>
-  <rect class="frame"     x="80" y="245" width="190" height="40"/><text class="txt num" x="100" y="271">f(3)  n=3</text>
-  <rect class="frame"     x="80" y="200" width="190" height="40"/><text class="txt num" x="100" y="226">f(2)  n=2</text>
-  <rect class="frameBase" x="80" y="155" width="190" height="40"/><text class="txt num" x="100" y="181">f(1)  base</text>
-
-  <path class="arrow" d="M295 310 L 305 200"/>
-  <text class="txt small muted" x="305" y="280">depth</text>
-  <text class="txt small muted" x="305" y="298">grows</text>
-
-  <rect class="panel" x="340" y="30" width="290" height="320"/>
-  <text class="txt label" x="365" y="62">Unwinding (going up)</text>
-  <text class="txt small muted" x="365" y="82">base returns → frames pop with values</text>
-
-  <rect class="frame"     x="390" y="290" width="190" height="40"/><text class="txt num" x="410" y="316">f(4)  ret 24</text>
-  <rect class="frame"     x="390" y="245" width="190" height="40"/><text class="txt num" x="410" y="271">f(3)  ret 6</text>
-  <rect class="frame"     x="390" y="200" width="190" height="40"/><text class="txt num" x="410" y="226">f(2)  ret 2</text>
-  <rect class="frameBase" x="390" y="155" width="190" height="40"/><text class="txt num" x="410" y="181">f(1)  = 1</text>
-
-  <path class="arrow" d="M605 195 L 605 305"/>
-  <text class="txt small muted" x="615" y="220">values</text>
-  <text class="txt small muted" x="615" y="238">flow</text>
-  <text class="txt small muted" x="615" y="256">upward</text>
-
-  <rect class="panel" x="650" y="30" width="280" height="320"/>
-  <text class="txt label" x="675" y="62">Cost model</text>
-  <text class="txt small muted" x="675" y="86">Each frame holds locals + return address.</text>
-
-  <text class="txt small" x="675" y="130">• Memory = O(depth), not O(work).</text>
-  <text class="txt small" x="675" y="156">• Balanced tree: depth = log n.</text>
-  <text class="txt small" x="675" y="182">• Skewed tree: depth = n.</text>
-  <text class="txt small" x="675" y="208">• Each frame can do work on the</text>
-  <text class="txt small" x="685" y="226">way down (pre) and the way up (post).</text>
-
-  <rect class="frameHot" x="675" y="262" width="230" height="64"/>
-  <text class="txt num" x="690" y="287">Staff-level tell:</text>
-  <text class="txt small muted" x="690" y="310">state worst-case depth before</text>
-  <text class="txt small muted" x="690" y="324">writing the function body.</text>
+    <text class="heading" x="40" y="36">1. Frames push on the way down</text>
+  <text class="small" x="40" y="58">fact(4): each call adds a frame with its own n and a resume point.</text>
+  <rect x="60" y="390" width="300" height="62" rx="8" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="code" x="76" y="416">fact(4)</text>
+  <text class="dim" x="344" y="416" text-anchor="end">n = 4</text>
+  <text class="small" x="76" y="438">resumes at:  return 4 * ▢</text>
+  <rect x="60" y="318" width="300" height="62" rx="8" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="code" x="76" y="344">fact(3)</text>
+  <text class="dim" x="344" y="344" text-anchor="end">n = 3</text>
+  <text class="small" x="76" y="366">resumes at:  return 3 * ▢</text>
+  <rect x="60" y="246" width="300" height="62" rx="8" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="code" x="76" y="272">fact(2)</text>
+  <text class="dim" x="344" y="272" text-anchor="end">n = 2</text>
+  <text class="small" x="76" y="294">resumes at:  return 2 * ▢</text>
+  <rect x="60" y="174" width="300" height="62" rx="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="wcode" x="76" y="200">fact(1)</text>
+  <text class="wsmall" x="344" y="200" text-anchor="end">n = 1</text>
+  <text class="wsmall" x="76" y="222">base case: return 1, no further call</text>
+  <path d="M385 420 L385 175" fill="none" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" marker-end="url(#arr)"/>
+  <text class="ptr" x="60" y="150">top of stack</text>
+  <text class="small" x="60" y="476">fact(4) is the oldest frame and waits the longest</text>
+  <path class="separator" d="M415 18 V480"/>
+  <text class="heading" x="445" y="36">2. Stack height over the run</text>
+  <text class="small" x="445" y="58">4 pushes, then 4 pops. The peak is what memory holds.</text>
+  <path d="M445 420 L790 420" fill="none" stroke="#a8a29e" stroke-width="2" stroke-linecap="round"/>
+  <text class="idx" x="440" y="424" text-anchor="end">0</text>
+  <path d="M445 358 L790 358" fill="none" stroke="#d6d3d1" stroke-width="1.5" stroke-linecap="round"/>
+  <text class="idx" x="440" y="362" text-anchor="end">1</text>
+  <path d="M445 296 L790 296" fill="none" stroke="#d6d3d1" stroke-width="1.5" stroke-linecap="round"/>
+  <text class="idx" x="440" y="300" text-anchor="end">2</text>
+  <path d="M445 234 L790 234" fill="none" stroke="#d6d3d1" stroke-width="1.5" stroke-linecap="round"/>
+  <text class="idx" x="440" y="238" text-anchor="end">3</text>
+  <path d="M445 172 L790 172" fill="none" stroke="#d6d3d1" stroke-width="1.5" stroke-linecap="round"/>
+  <text class="idx" x="440" y="176" text-anchor="end">4</text>
+  <text class="small" x="445" y="140">frames on the stack</text>
+  <polyline points="480,358 522,296 564,234 606,172 648,234 690,296 732,358 774,420" fill="none" stroke="#a8a29e" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="480" cy="358" r="8" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="dim" x="480" y="448" text-anchor="middle">f(4)</text>
+  <circle cx="522" cy="296" r="8" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="dim" x="522" y="448" text-anchor="middle">f(3)</text>
+  <circle cx="564" cy="234" r="8" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="dim" x="564" y="448" text-anchor="middle">f(2)</text>
+  <circle cx="606" cy="172" r="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="dim" x="606" y="448" text-anchor="middle">f(1)</text>
+  <circle cx="648" cy="234" r="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="sagec" x="648" y="448" text-anchor="middle">1</text>
+  <circle cx="690" cy="296" r="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="sagec" x="690" y="448" text-anchor="middle">2</text>
+  <circle cx="732" cy="358" r="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="sagec" x="732" y="448" text-anchor="middle">6</text>
+  <circle cx="774" cy="420" r="8" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="sagec" x="774" y="448" text-anchor="middle">24</text>
+  <text class="small" x="543.0" y="472" text-anchor="middle">push</text>
+  <text class="small" x="711.0" y="472" text-anchor="middle">pop, returning</text>
+  <text class="strong" x="622" y="164">peak = 4 frames</text>
+  <path class="separator" d="M815 18 V480"/>
+  <text class="heading" x="845" y="36">3. Memory follows depth</text>
+  <text class="small" x="845" y="58">Same 7 nodes, two shapes.</text>
+  <path d="M985 150 L925 205" fill="none" stroke="#c96f4a" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M985 150 L1045 205" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M925 205 L895 260" fill="none" stroke="#c96f4a" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M925 205 L955 260" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M1045 205 L1015 260" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M1045 205 L1075 260" fill="none" stroke="#a8a29e" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="985" cy="150" r="11" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <circle cx="925" cy="205" r="11" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <circle cx="1045" cy="205" r="11" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <circle cx="895" cy="260" r="11" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <circle cx="955" cy="260" r="11" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <circle cx="1015" cy="260" r="11" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <circle cx="1075" cy="260" r="11" fill="#ffffff" stroke="#78716c" stroke-width="2"/>
+  <text class="label" x="985" y="305" text-anchor="middle">height 3: 3 frames at peak</text>
+  <path d="M850 370 L900 370" fill="none" stroke="#c96f4a" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M900 370 L950 370" fill="none" stroke="#c96f4a" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M950 370 L1000 370" fill="none" stroke="#c96f4a" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M1000 370 L1050 370" fill="none" stroke="#c96f4a" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M1050 370 L1100 370" fill="none" stroke="#c96f4a" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M1100 370 L1150 370" fill="none" stroke="#c96f4a" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="850" cy="370" r="11" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <circle cx="900" cy="370" r="11" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <circle cx="950" cy="370" r="11" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <circle cx="1000" cy="370" r="11" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <circle cx="1050" cy="370" r="11" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <circle cx="1100" cy="370" r="11" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <circle cx="1150" cy="370" r="11" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text class="label" x="1000" y="415" text-anchor="middle">height 7: 7 frames at peak</text>
+  <text class="small" x="845" y="462">Total work is the same 7 calls. The stack holds only</text>
+  <text class="small" x="845" y="480">the path from the root to the current call.</text>
 </svg>

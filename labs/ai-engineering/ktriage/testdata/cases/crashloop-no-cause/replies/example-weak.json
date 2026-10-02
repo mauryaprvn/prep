@@ -1,0 +1,1 @@
+{"summary": "checkout is running out of memory and restarting.", "suspects": [{"object": "pod/checkout-6d8f9c7b5d-x2x9k", "reason": "Probably out of memory.", "evidence": "Back-off restarting failed container checkout in pod checkout-6d8f9c7b5d-x2x9k_shop(9b1e4c2a-5d7f-4e8b-a0c3-2f6d8e1b7a94)"}], "next_commands": ["kubectl describe pod checkout-6d8f9c7b5d-x2x9k -n shop"]}

@@ -1,35 +1,122 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="250" viewBox="0 0 680 250" role="img" aria-labelledby="t d">
-  <title id="t">Simplify Path: pop trigger is a symbolic step-back</title>
-  <desc id="d">Directories push; ".." pops one; the stack at the end IS the answer.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="title desc">
+  <title id="title">Simplify Path: the stack holds the path so far</title>
+  <desc id="desc">Splitting /a/./b/../../c/ on / gives the tokens a, dot, b, dot-dot, dot-dot, c. Names are pushed, a dot is skipped, and dot-dot pops. The stack goes a, a, a b, a, empty, c, so the result is /c.</desc>
   <defs>
-    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.6}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
-      .dead{fill:#f6d6d3;stroke:#c66666;stroke-width:1.4}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}
-      .code{font-family:ui-monospace,Menlo,monospace;font-size:15px;fill:#26323d}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect class="bg" width="680" height="250"/>
-  <rect class="card" x="8" y="8" width="664" height="234" rx="12"/>
-  <text class="t title" x="26" y="36">Simplify Path: pop trigger is a symbolic step-back</text>
-
-  <text class="t lab" x="26" y="66">tokens</text>
-  <text class="code" x="26" y="90">/home / user / ../ docs</text>
-
-  <text class="t lab c" x="220" y="128">before "..":</text>
-  <rect class="ans" x="160" y="140" width="120" height="34" rx="6"/><text class="t val c" x="220" y="158">user</text>
-  <rect class="b"   x="160" y="176" width="120" height="34" rx="6"/><text class="t val c" x="220" y="194">home</text>
-
-  <rect class="cur" x="320" y="140" width="80" height="34" rx="6"/><text class="t val c" x="360" y="158">..</text>
-  <path class="dash" d="M320 158 L282 158"/>
-
-  <text class="t lab c" x="490" y="128">after "..":</text>
-  <rect class="b"   x="430" y="176" width="120" height="34" rx="6"/><text class="t val c" x="490" y="194">home</text>
-  <rect class="ans" x="430" y="140" width="120" height="34" rx="6"/><text class="t val c" x="490" y="158">docs</text>
-
-  <text class="t lab" x="26" y="224">Same engine as bracket pairing. The pop trigger is in-band: the token ".." is itself the closing event. The stack IS the answer.</text>
+  <text class="heading" x="40" y="36">1. /a/./b/../../c/ split on /</text>
+  <text class="small" x="40" y="58">Empty tokens are skipped like .</text>
+  <text class="heading" x="420" y="36">2. The stack after each token</text>
+  <text class="small" x="420" y="58">Bottom to top is the path so far.</text>
+  <text class="heading" x="820" y="36">3. The stack is the answer</text>
+  <path class="sep" d="M395 18 V362"/>
+  <path class="sep" d="M795 18 V362"/>
+  <rect class="bWait" x="40" y="100" width="46" height="34" rx="6"/>
+  <text class="code" x="63" y="117" text-anchor="middle" dominant-baseline="central">a</text>
+  <text class="small" x="63" y="158" text-anchor="middle">push</text>
+  <rect class="bGhost" x="92" y="100" width="46" height="34" rx="6"/>
+  <text class="code" x="115" y="117" text-anchor="middle" dominant-baseline="central">.</text>
+  <text class="small" x="115" y="158" text-anchor="middle">skip</text>
+  <rect class="bWait" x="144" y="100" width="46" height="34" rx="6"/>
+  <text class="code" x="167" y="117" text-anchor="middle" dominant-baseline="central">b</text>
+  <text class="small" x="167" y="158" text-anchor="middle">push</text>
+  <rect class="bTop" x="196" y="100" width="46" height="34" rx="6"/>
+  <text class="codeW" x="219" y="117" text-anchor="middle" dominant-baseline="central">..</text>
+  <text class="small" x="219" y="158" text-anchor="middle">pop</text>
+  <rect class="bTop" x="248" y="100" width="46" height="34" rx="6"/>
+  <text class="codeW" x="271" y="117" text-anchor="middle" dominant-baseline="central">..</text>
+  <text class="small" x="271" y="158" text-anchor="middle">pop</text>
+  <rect class="bWait" x="300" y="100" width="46" height="34" rx="6"/>
+  <text class="code" x="323" y="117" text-anchor="middle" dominant-baseline="central">c</text>
+  <text class="small" x="323" y="158" text-anchor="middle">push</text>
+  <text class="code" x="40" y="214">name</text>
+  <text class="small" x="120" y="214">push it</text>
+  <text class="code" x="40" y="240">. or empty</text>
+  <text class="small" x="142" y="240">skip</text>
+  <text class="code" x="40" y="266">..</text>
+  <text class="small" x="72" y="266">pop, only if the stack is not empty</text>
+  <text class="small" x="40" y="312">The closing event is a token here,</text>
+  <text class="small" x="40" y="330">not a matching character.</text>
+  <text class="code" x="447" y="106" text-anchor="middle">a</text>
+  <rect class="bTop" x="423" y="200" width="48" height="30" rx="6"/>
+  <text class="codeW" x="447" y="215" text-anchor="middle" dominant-baseline="central">a</text>
+  <path class="floor" d="M417 235 H477"/>
+  <text class="small" x="447" y="258" text-anchor="middle">push</text>
+  <text class="code" x="505" y="106" text-anchor="middle">.</text>
+  <rect class="bWait" x="481" y="200" width="48" height="30" rx="6"/>
+  <text class="code" x="505" y="215" text-anchor="middle" dominant-baseline="central">a</text>
+  <path class="floor" d="M475 235 H535"/>
+  <text class="small" x="505" y="258" text-anchor="middle">skip</text>
+  <text class="code" x="563" y="106" text-anchor="middle">b</text>
+  <rect class="bWait" x="539" y="200" width="48" height="30" rx="6"/>
+  <text class="code" x="563" y="215" text-anchor="middle" dominant-baseline="central">a</text>
+  <rect class="bTop" x="539" y="165" width="48" height="30" rx="6"/>
+  <text class="codeW" x="563" y="180" text-anchor="middle" dominant-baseline="central">b</text>
+  <path class="floor" d="M533 235 H593"/>
+  <text class="small" x="563" y="258" text-anchor="middle">push</text>
+  <text class="code" x="621" y="106" text-anchor="middle">..</text>
+  <rect class="bTop" x="597" y="200" width="48" height="30" rx="6"/>
+  <text class="codeW" x="621" y="215" text-anchor="middle" dominant-baseline="central">a</text>
+  <rect class="bDash" x="597" y="165" width="48" height="30" rx="6"/>
+  <text class="dim" x="621" y="180" text-anchor="middle" dominant-baseline="central">b</text>
+  <path class="floor" d="M591 235 H651"/>
+  <text class="small" x="621" y="258" text-anchor="middle">pop</text>
+  <text class="code" x="679" y="106" text-anchor="middle">..</text>
+  <rect class="bDash" x="655" y="200" width="48" height="30" rx="6"/>
+  <text class="dim" x="679" y="215" text-anchor="middle" dominant-baseline="central">a</text>
+  <path class="floor" d="M649 235 H709"/>
+  <text class="small" x="679" y="258" text-anchor="middle">pop</text>
+  <text class="code" x="737" y="106" text-anchor="middle">c</text>
+  <rect class="bTop" x="713" y="200" width="48" height="30" rx="6"/>
+  <text class="codeW" x="737" y="215" text-anchor="middle" dominant-baseline="central">c</text>
+  <path class="floor" d="M707 235 H767"/>
+  <text class="small" x="737" y="258" text-anchor="middle">push</text>
+  <text class="small" x="420" y="300">Dashed = the frame just popped.</text>
+  <text class="smallD" x="820" y="100">After the last token</text>
+  <rect class="bDoneO" x="820" y="116" width="60" height="30" rx="6"/>
+  <text class="code" x="850" y="131" text-anchor="middle" dominant-baseline="central">c</text>
+  <text class="small" x="820" y="190">join with "/"</text>
+  <text class="code" x="940" y="190">"/" + "c"  =  "/c"</text>
+  <path class="sep" d="M820 222 H1170"/>
+  <text class="smallD" x="820" y="246">The stack stores the result, not the input.</text>
+  <text class="small" x="820" y="268">/home/  →  [home]  →  /home</text>
+  <text class="small" x="820" y="286">.. at the root pops nothing.</text>
 </svg>

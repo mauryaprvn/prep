@@ -1,0 +1,84 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "metadata": {
+    "resourceVersion": ""
+  },
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "Event",
+      "metadata": {
+        "name": "checkout-6d8f9c7b5d-x2x9k.00b8895d1704",
+        "namespace": "shop",
+        "creationTimestamp": "2026-09-23T09:40:52Z"
+      },
+      "involvedObject": {
+        "kind": "Pod",
+        "namespace": "shop",
+        "name": "checkout-6d8f9c7b5d-x2x9k",
+        "fieldPath": "spec.containers{checkout}"
+      },
+      "reason": "Pulled",
+      "message": "Container image \"registry.local/checkout:1.8.2\" already present on machine",
+      "type": "Normal",
+      "count": 15,
+      "firstTimestamp": "2026-09-23T09:40:52Z",
+      "lastTimestamp": "2026-09-23T09:40:52Z",
+      "source": {
+        "component": "kubelet",
+        "host": "orders-worker"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Event",
+      "metadata": {
+        "name": "checkout-6d8f9c7b5d-x2x9k.000a95d962cc",
+        "namespace": "shop",
+        "creationTimestamp": "2026-09-23T09:40:53Z"
+      },
+      "involvedObject": {
+        "kind": "Pod",
+        "namespace": "shop",
+        "name": "checkout-6d8f9c7b5d-x2x9k",
+        "fieldPath": "spec.containers{checkout}"
+      },
+      "reason": "Started",
+      "message": "Started container checkout",
+      "type": "Normal",
+      "count": 15,
+      "firstTimestamp": "2026-09-23T09:40:53Z",
+      "lastTimestamp": "2026-09-23T09:40:53Z",
+      "source": {
+        "component": "kubelet",
+        "host": "orders-worker"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Event",
+      "metadata": {
+        "name": "checkout-6d8f9c7b5d-x2x9k.0004e125577e",
+        "namespace": "shop",
+        "creationTimestamp": "2026-09-23T09:41:07Z"
+      },
+      "involvedObject": {
+        "kind": "Pod",
+        "namespace": "shop",
+        "name": "checkout-6d8f9c7b5d-x2x9k",
+        "fieldPath": "spec.containers{checkout}"
+      },
+      "reason": "BackOff",
+      "message": "Back-off restarting failed container checkout in pod checkout-6d8f9c7b5d-x2x9k_shop(9b1e4c2a-5d7f-4e8b-a0c3-2f6d8e1b7a94)",
+      "type": "Warning",
+      "count": 62,
+      "firstTimestamp": "2026-09-23T09:41:07Z",
+      "lastTimestamp": "2026-09-23T09:41:07Z",
+      "source": {
+        "component": "kubelet",
+        "host": "orders-worker"
+      }
+    }
+  ]
+}

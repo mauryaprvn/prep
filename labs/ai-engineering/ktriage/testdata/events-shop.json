@@ -1,0 +1,112 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "metadata": {"resourceVersion": ""},
+  "items": [
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "checkout-6d8f9c7b5d-x2x9k.17f7a1c0e2b4d001", "namespace": "shop", "creationTimestamp": "2026-09-23T09:02:11Z"},
+      "involvedObject": {"kind": "Pod", "namespace": "shop", "name": "checkout-6d8f9c7b5d-x2x9k"},
+      "reason": "Scheduled",
+      "message": "Successfully assigned shop/checkout-6d8f9c7b5d-x2x9k to orders-worker",
+      "type": "Normal",
+      "eventTime": "2026-09-23T09:02:11.204918Z",
+      "firstTimestamp": null, "lastTimestamp": null,
+      "reportingComponent": "default-scheduler", "reportingInstance": "default-scheduler-orders-control-plane",
+      "source": {}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "checkout-6d8f9c7b5d-x2x9k.17f7a1c1a0c3e002", "namespace": "shop", "creationTimestamp": "2026-09-23T09:02:13Z"},
+      "involvedObject": {"kind": "Pod", "namespace": "shop", "name": "checkout-6d8f9c7b5d-x2x9k", "fieldPath": "spec.containers{checkout}"},
+      "reason": "Pulled",
+      "message": "Container image \"registry.local/checkout:1.8.2\" already present on machine",
+      "type": "Normal", "count": 15,
+      "firstTimestamp": "2026-09-23T09:02:13Z", "lastTimestamp": "2026-09-23T09:40:52Z",
+      "source": {"component": "kubelet", "host": "orders-worker"}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "checkout-6d8f9c7b5d-x2x9k.17f7a1c1b2d4f003", "namespace": "shop", "creationTimestamp": "2026-09-23T09:02:13Z"},
+      "involvedObject": {"kind": "Pod", "namespace": "shop", "name": "checkout-6d8f9c7b5d-x2x9k", "fieldPath": "spec.containers{checkout}"},
+      "reason": "Started",
+      "message": "Started container checkout",
+      "type": "Normal", "count": 15,
+      "firstTimestamp": "2026-09-23T09:02:13Z", "lastTimestamp": "2026-09-23T09:40:53Z",
+      "source": {"component": "kubelet", "host": "orders-worker"}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "checkout-6d8f9c7b5d-x2x9k.17f7a1c3d9e1a004", "namespace": "shop", "creationTimestamp": "2026-09-23T09:02:20Z"},
+      "involvedObject": {"kind": "Pod", "namespace": "shop", "name": "checkout-6d8f9c7b5d-x2x9k", "fieldPath": "spec.containers{checkout}"},
+      "reason": "BackOff",
+      "message": "Back-off restarting failed container checkout in pod checkout-6d8f9c7b5d-x2x9k_shop(9b1e4c2a-5d7f-4e8b-a0c3-2f6d8e1b7a94)",
+      "type": "Warning", "count": 62,
+      "firstTimestamp": "2026-09-23T09:02:20Z", "lastTimestamp": "2026-09-23T09:41:07Z",
+      "source": {"component": "kubelet", "host": "orders-worker"}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "cart-7b9c5f6d4-mq8zt.17f7a2a0c1b2c005", "namespace": "shop", "creationTimestamp": "2026-09-23T09:20:44Z"},
+      "involvedObject": {"kind": "Pod", "namespace": "shop", "name": "cart-7b9c5f6d4-mq8zt", "fieldPath": "spec.containers{cart}"},
+      "reason": "Pulling",
+      "message": "Pulling image \"registry.local/cart:2.0.0-rc1\"",
+      "type": "Normal", "count": 4,
+      "firstTimestamp": "2026-09-23T09:20:44Z", "lastTimestamp": "2026-09-23T09:22:15Z",
+      "source": {"component": "kubelet", "host": "orders-worker"}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "cart-7b9c5f6d4-mq8zt.17f7a2a0d3e4f006", "namespace": "shop", "creationTimestamp": "2026-09-23T09:20:45Z"},
+      "involvedObject": {"kind": "Pod", "namespace": "shop", "name": "cart-7b9c5f6d4-mq8zt", "fieldPath": "spec.containers{cart}"},
+      "reason": "Failed",
+      "message": "Failed to pull image \"registry.local/cart:2.0.0-rc1\": rpc error: code = NotFound desc = failed to pull and unpack image \"registry.local/cart:2.0.0-rc1\": failed to resolve reference \"registry.local/cart:2.0.0-rc1\": registry.local/cart:2.0.0-rc1: not found",
+      "type": "Warning", "count": 4,
+      "firstTimestamp": "2026-09-23T09:20:45Z", "lastTimestamp": "2026-09-23T09:22:16Z",
+      "source": {"component": "kubelet", "host": "orders-worker"}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "cart-7b9c5f6d4-mq8zt.17f7a2a0d3e5a007", "namespace": "shop", "creationTimestamp": "2026-09-23T09:20:45Z"},
+      "involvedObject": {"kind": "Pod", "namespace": "shop", "name": "cart-7b9c5f6d4-mq8zt", "fieldPath": "spec.containers{cart}"},
+      "reason": "Failed",
+      "message": "Error: ErrImagePull",
+      "type": "Warning", "count": 4,
+      "firstTimestamp": "2026-09-23T09:20:45Z", "lastTimestamp": "2026-09-23T09:22:16Z",
+      "source": {"component": "kubelet", "host": "orders-worker"}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "cart-7b9c5f6d4-mq8zt.17f7a2a1b8c9d008", "namespace": "shop", "creationTimestamp": "2026-09-23T09:20:58Z"},
+      "involvedObject": {"kind": "Pod", "namespace": "shop", "name": "cart-7b9c5f6d4-mq8zt", "fieldPath": "spec.containers{cart}"},
+      "reason": "Failed",
+      "message": "Error: ImagePullBackOff",
+      "type": "Warning", "count": 31,
+      "firstTimestamp": "2026-09-23T09:20:58Z", "lastTimestamp": "2026-09-23T09:40:31Z",
+      "source": {"component": "kubelet", "host": "orders-worker"}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "payments-5f4d8b9c6-7kq2w.17f7a2f4e5d6c009", "namespace": "shop", "creationTimestamp": "2026-09-23T09:31:02Z"},
+      "involvedObject": {"kind": "Pod", "namespace": "shop", "name": "payments-5f4d8b9c6-7kq2w", "fieldPath": "spec.containers{payments}"},
+      "reason": "Unhealthy",
+      "message": "Readiness probe failed: HTTP probe failed with statuscode: 503",
+      "type": "Warning",
+      "eventTime": "2026-09-23T09:31:02.118273Z",
+      "series": {"count": 9, "lastObservedTime": "2026-09-23T09:39:47.502114Z"},
+      "firstTimestamp": null, "lastTimestamp": null,
+      "reportingComponent": "kubelet", "reportingInstance": "orders-worker",
+      "source": {}
+    },
+    {
+      "apiVersion": "v1", "kind": "Event",
+      "metadata": {"name": "checkout.17f7a1c0d1a2b010", "namespace": "shop", "creationTimestamp": "2026-09-23T09:02:11Z"},
+      "involvedObject": {"kind": "Deployment", "namespace": "shop", "name": "checkout"},
+      "reason": "ScalingReplicaSet",
+      "message": "Scaled up replica set checkout-6d8f9c7b5d to 1",
+      "type": "Normal", "count": 1,
+      "firstTimestamp": "2026-09-23T09:02:11Z", "lastTimestamp": "2026-09-23T09:02:11Z",
+      "source": {"component": "deployment-controller"}
+    }
+  ]
+}

@@ -22,7 +22,7 @@ Read the note in this order:
 
 After that, the pattern is mostly about what state the window carries: sum, counts, last-seen indexes, frequency debt, a deque, a bitmask, or prefix sums.
 
-![Sliding window invariant](assets/sliding-window/window-invariant.svg)
+![On [2,3,1,2,4,3] a fixed window slides rigidly, the longest window is repaired then recorded, the shortest is recorded then shrunk; left and right only move forward](assets/sliding-window/window-invariant.svg)
 
 ---
 
@@ -42,11 +42,14 @@ When a new value enters at `right`, the value that leaves is at:
 right - k
 ```
 
-Problem:
+**Problem:** find the maximum sum of any subarray of length `k`.
 
 ```text
-Find the maximum sum of any subarray of length k.
+Input:  nums = [2,1,5,1,3,2], k = 3
+Output: 9          (5 + 1 + 3)
 ```
+
+![Sliding a size-3 window over [2,1,5,1,3,2]: one value enters, one leaves, sums 8, 7, 9, 6, best 9](assets/sliding-window/fixed-window-sum.svg)
 
 ```go
 func maxSumOfSizeK(nums []int, k int) int {
@@ -88,11 +91,14 @@ Interview details:
 
 The boundary rule stays the same, but the state changes from a scalar sum to character counts.
 
-Problem:
+**Problem ([LC 567 Permutation in String](https://leetcode.com/problems/permutation-in-string/)):** return true if `text` contains any permutation of `pattern`.
 
 ```text
-Return true if text contains any permutation of pattern.
+Input:  pattern = "ab", text = "eidbaooo"          (LeetCode calls them s1 and s2)
+Output: true          ("ba" is a permutation of "ab")
 ```
+
+![need and missing on pattern "ab" and text "eidbaooo": missing reaches 0 at right 4](assets/sliding-window/fixed-window-frequency.svg)
 
 ```go
 func checkInclusion(pattern string, text string) bool {
@@ -167,6 +173,15 @@ for right := 0; right < len(nums); right++ {
 }
 ```
 
+To watch the loop run, take the longest subarray with sum at most `limit` on non-negative numbers:
+
+```text
+Input:  nums = [2,3,1,2,4,3], limit = 7
+Output: 3          ([2,3,1], [3,1,2] or [1,2,4])
+```
+
+![Variable window on [2,3,1,2,4,3] with limit 7: add right, repair with left, then read the window; repairs happen at right 3, 4 and 5](assets/sliding-window/variable-window-repair.svg)
+
 Code diff from fixed window:
 
 ```diff
@@ -194,11 +209,14 @@ Most sliding-window interview problems use this version.
 
 For longest-window problems, the window is allowed to expand until it breaks. Then `left` repairs it.
 
-Problem:
+**Problem ([LC 1004 Max Consecutive Ones III](https://leetcode.com/problems/max-consecutive-ones-iii/)):** find the longest subarray with at most `k` zeroes.
 
 ```text
-Find the longest subarray with at most k zeroes.
+Input:  nums = [1,1,1,0,0,0,1,1,1,1,0], k = 2
+Output: 6          ([0,0,1,1,1,1])
 ```
+
+![longestOnes on [1,1,1,0,0,0,1,1,1,1,0] with k 2: zeros use the budget, left repairs when the third zero enters, best window 6](assets/sliding-window/longest-window-ones.svg)
 
 ```go
 func longestOnes(nums []int, k int) int {
@@ -256,17 +274,84 @@ The common shape is:
 expand until illegal, repair until legal, record maximum after repair
 ```
 
+### Distinct-Count Window: A Map With Deletion
+
+A zero count is one integer. Counting distinct values needs a count per value, so the state becomes a map, and `len(count)` is the distinct number.
+
+**Problem ([LC 904 Fruit Into Baskets](https://leetcode.com/problems/fruit-into-baskets/)):** each `fruits[i]` is a type. Pick one contiguous run that holds at most two types and return the longest length.
+
+```text
+Input:  fruits = [1,2,3,2,2]
+Output: 4          ([2,3,2,2])
+```
+
+![totalFruit on [1,2,3,2,2]: the map of counts, the third type entering at right 2, and left deleting type 1 when its count reaches 0](assets/sliding-window/distinct-count-map.svg)
+
+```go
+func totalFruit(fruits []int) int {
+	count := make(map[int]int)
+	left, best := 0, 0
+
+	for right, f := range fruits {
+		count[f]++
+
+		for len(count) > 2 {
+			count[fruits[left]]--
+			if count[fruits[left]] == 0 {
+				delete(count, fruits[left])
+			}
+			left++
+		}
+
+		best = max(best, right-left+1)
+	}
+
+	return best
+}
+```
+
+Code diff from the zero-budget window:
+
+```diff
+- if nums[right] == 0 {
+-     zeros++
+- }
+- for zeros > k {
+-     if nums[left] == 0 {
+-         zeros--
+-     }
+-     left++
+- }
++ count[f]++
++ for len(count) > 2 {
++     count[fruits[left]]--
++     if count[fruits[left]] == 0 {
++         delete(count, fruits[left])
++     }
++     left++
++ }
+```
+
+> [!WARNING]
+> `len(count)` counts keys. A key whose count reached 0 must be deleted, or the window looks like it holds three types when it holds two.
+
 ---
 
 ## 4. Map Jump: Uniqueness Without Step-By-Step Shrink
 
 A map can do more than count frequencies. For "no duplicates", storing the last seen index lets `left` jump instead of moving one step at a time.
 
-Problem:
+**Problem ([LC 3 Longest Substring Without Repeating Characters](https://leetcode.com/problems/longest-substring-without-repeating-characters/)):** return the length of the longest substring without repeated characters.
 
 ```text
-Return the length of the longest substring without repeated characters.
+Input:  s = "abcabcbb"
+Output: 3          ("abc")
+
+Input:  s = "abba"
+Output: 2          ("ab" or "ba"; the second a must not move left backward)
 ```
+
+![last-seen jumps on "abcabcbb", and why "abba" needs the prev >= left check](assets/sliding-window/last-seen-jump.svg)
 
 ```go
 func lengthOfLongestSubstring(s string) int {
@@ -322,10 +407,11 @@ This is still sliding window. The repair step happens in one jump instead of man
 
 Some windows need a frequency table plus a derived statistic. This pattern is still a longest-valid-window problem, but the invalid condition is not a direct count like `zeros > k`.
 
-Problem:
+**Problem ([LC 424 Longest Repeating Character Replacement](https://leetcode.com/problems/longest-repeating-character-replacement/)):** given an uppercase string `s` and an integer `k`, you may replace at most `k` characters in one substring. Return the length of the longest substring that can be turned into one repeated character.
 
 ```text
-Given an uppercase string s and an integer k, you may replace at most k characters in one substring. Return the length of the longest substring that can be turned into one repeated character.
+Input:  s = "AABABBA", k = 1
+Output: 4          ("AABA" becomes "AAAA")
 ```
 
 The key question is:
@@ -335,8 +421,6 @@ For this window, what is the cheapest target character?
 ```
 
 The cheapest target is the most frequent character already inside the window. Keep those copies and replace every other character.
-
-![Replacement budget window](assets/sliding-window/replacement-budget.svg)
 
 For a window:
 
@@ -356,6 +440,8 @@ window "AABA":
 
 So "AABA" is valid because one B can become A.
 ```
+
+![characterReplacement on "AABABBA" with k 1: sage cells are the majority letter to keep, terracotta cells are replaced, repairs at right 4 and 6](assets/sliding-window/replacement-budget.svg)
 
 If the window needs more than `k` replacements, expanding further cannot repair the current window. The only way to reduce the replacement need for this `right` is to move `left` and remove characters from the window.
 
@@ -439,11 +525,14 @@ For shortest problems, shrinking looks for a smaller answer: the window is alrea
 | longest valid | while invalid | after repair | widest valid window ending at `right` |
 | shortest valid | while valid | before each shrink | every valid shrink is a candidate |
 
-Problem:
+**Problem ([LC 209 Minimum Size Subarray Sum](https://leetcode.com/problems/minimum-size-subarray-sum/)):** given positive integers, find the minimum length subarray with sum `>= target`.
 
 ```text
-Given positive integers, find the minimum length subarray with sum >= target.
+Input:  target = 7, nums = [2,3,1,2,4,3]
+Output: 2          ([4,3])
 ```
+
+![minSubArrayLen on [2,3,1,2,4,3] with target 7: eleven events, records 4, 4, 3, 3, 2, and where longest and shortest windows record](assets/sliding-window/shortest-window-sum.svg)
 
 ```go
 func minSubArrayLen(target int, nums []int) int {
@@ -518,12 +607,11 @@ use:
 valid when all required character copies are covered
 ```
 
-Problem:
+**Problem ([LC 76 Minimum Window Substring](https://leetcode.com/problems/minimum-window-substring/)):** given strings `s` and `t`, return the smallest substring of `s` that contains every character copy required by `t`. If `t = "AABC"`, the window must contain two A's, one B, and one C. A single A is not enough.
 
 ```text
-Given strings s and t, return the smallest substring of s that contains every
-character copy required by t. If t = "AABC", the window must contain two A's,
-one B, and one C. A single A is not enough.
+Input:  s = "ADOBECODEBANC", t = "ABC"
+Output: "BANC"
 ```
 
 This is not a set membership problem. It is a multiset coverage problem:
@@ -544,9 +632,14 @@ need[c] = how many more copies of c the current window still owes
 
 `missing` is the total number of required character copies still unpaid.
 
-![Minimum covering window frequency debt](assets/sliding-window/min-window-debt.svg)
+To see duplicates and surplus, trace a smaller input with `t = "AABC"`:
 
-![Frequency debt trace](assets/sliding-window/frequency-debt-trace.svg)
+```text
+Input:  s = "ABAACB", t = "AABC"
+Output: "BAAC"
+```
+
+![minWindow on "ABAACB" with t "AABC": need counts what is owed, the third A goes to surplus, removing the surplus A keeps coverage and removing B breaks it](assets/sliding-window/min-window-debt.svg)
 
 The incoming-character rule is:
 
@@ -618,6 +711,10 @@ func minWindow(s string, t string) string {
 }
 ```
 
+The full run on the LeetCode sample:
+
+![minWindow on "ADOBECODEBANC" with t "ABC": the smallest window recorded at each right, covers ADOBEC, CODEBA and BANC, answer BANC](assets/sliding-window/frequency-debt-trace.svg)
+
 Code diff from shortest positive-sum window:
 
 ```diff
@@ -680,11 +777,14 @@ After repair, `[left, right]` is valid. If the predicate remains valid when remo
 
 That is `right-left+1` windows.
 
-Problem:
+**Problem ([LC 713 Subarray Product Less Than K](https://leetcode.com/problems/subarray-product-less-than-k/)):** count subarrays with product less than `k`, where all `nums[i]` are positive.
 
 ```text
-Count subarrays with product less than k, where all nums[i] are positive.
+Input:  nums = [10,5,2,6], k = 100
+Output: 8          ([10] [5] [2] [6] [10,5] [5,2] [2,6] [5,2,6])
 ```
+
+![Product below 100 on [10,5,2,6]: right adds right minus left plus 1 subarrays, 1 + 2 + 2 + 3 = 8, and every suffix of the window has a smaller product](assets/sliding-window/count-at-most-suffixes.svg)
 
 ```go
 func numSubarrayProductLessThanK(nums []int, k int) int {
@@ -752,12 +852,14 @@ For "at least" properties, the direction flips. Once `[left, right]` is valid, e
 total += n - right
 ```
 
-Problem:
+**Problem ([LC 1358 Number of Substrings Containing All Three Characters](https://leetcode.com/problems/number-of-substrings-containing-all-three-characters/)):** given a string containing only `a`, `b`, and `c`, count substrings containing at least one of each character.
 
 ```text
-Given a string containing only a, b, and c, count substrings containing at least
-one of each character.
+Input:  s = "abcabc"
+Output: 10         (abc, abca, abcab, abcabc, bca, bcab, bcabc, cab, cabc, abc)
 ```
+
+![numberOfSubstrings on "abcabc": each valid window adds every end from right to n minus 1, 4 + 3 + 2 + 1 = 10](assets/sliding-window/count-at-least-extensions.svg)
 
 ```go
 func numberOfSubstrings(s string) int {
@@ -828,13 +930,14 @@ So count:
 exactly(k) = atMost(k) - atMost(k-1)
 ```
 
-![Exactly K from at most K](assets/sliding-window/at-most-to-exactly.svg)
-
-Problem:
+**Problem ([LC 992 Subarrays with K Different Integers](https://leetcode.com/problems/subarrays-with-k-different-integers/)):** count subarrays with exactly `k` distinct integers.
 
 ```text
-Count subarrays with exactly k distinct integers.
+Input:  nums = [1,2,1,2,3], k = 2
+Output: 7          ([1,2] [2,1] [1,2] [1,2,1] [2,1,2] [1,2,1,2] [2,3])
 ```
+
+![Exactly 2 distinct on [1,2,1,2,3]: atMost(2) is 12, atMost(1) is 5, the difference 7 is the cells with two distinct values](assets/sliding-window/at-most-to-exactly.svg)
 
 ```go
 func subarraysWithKDistinct(nums []int, k int) int {
@@ -921,11 +1024,14 @@ Fixed-size windows are easy for sums because subtraction gives O(1) updates. The
 
 Add a monotonic deque of indexes.
 
-Problem:
+**Problem ([LC 239 Sliding Window Maximum](https://leetcode.com/problems/sliding-window-maximum/)):** return the maximum value in every subarray of size `k`.
 
 ```text
-Return the maximum value in every subarray of size k.
+Input:  nums = [1,3,-1,-3,5,3,6,7], k = 3
+Output: [3,3,5,5,6,7]
 ```
+
+![maxSlidingWindow on [1,3,-1,-3,5,3,6,7] with k 3: the deque of index and value, pops at the back, expiry at the front, outputs 3,3,5,5,6,7](assets/sliding-window/deque-window-max.svg)
 
 ```go
 func maxSlidingWindow(nums []int, k int) []int {
@@ -987,12 +1093,14 @@ The newer value dominates it.
 
 When the alphabet is "bit positions," a bitmask can replace a set or frequency map.
 
-Problem:
+**Problem ([LC 2401 Longest Nice Subarray](https://leetcode.com/problems/longest-nice-subarray/)):** return the length of the longest subarray where every pair of elements has bitwise AND equal to 0.
 
 ```text
-Return the length of the longest subarray where every pair of elements has
-bitwise AND equal to 0.
+Input:  nums = [1,3,8,48,10]
+Output: 3          ([3,8,48])
 ```
+
+![Bitmask window on [1,3,8,48,10]: the mask is the OR of the window, an overlap with x means drop from the left, the window [3,8,48] reaches length 3](assets/sliding-window/bitmask-window.svg)
 
 For the current valid window, `mask` is the OR of all numbers in it. If `mask & nums[right] != 0`, the incoming number shares a bit with some existing number, so the window is invalid.
 
@@ -1047,12 +1155,14 @@ Removing nums[left] can toggle its bits out with XOR.
 
 Some problems look like sliding window but the chosen elements are not contiguous.
 
-Problem:
+**Problem ([LC 1423 Maximum Points You Can Obtain from Cards](https://leetcode.com/problems/maximum-points-you-can-obtain-from-cards/)):** you can pick exactly `k` cards from either the left end or the right end. Return the maximum score.
 
 ```text
-You can pick exactly k cards from either the left end or the right end.
-Return the maximum score.
+Input:  cardPoints = [1,2,3,4,5,6,1], k = 3
+Output: 12         (the last three cards: 5 + 6 + 1)
 ```
+
+![maxScore on [1,2,3,4,5,6,1] with k 3: the left-behind middle window of size 4 has sums 10, 14, 18, 16, the smallest leaves 12](assets/sliding-window/complement-window.svg)
 
 The picked cards are two edge blocks, not one window. Flip the problem:
 
@@ -1115,12 +1225,14 @@ This same idea appears when an operation removes from the ends. If the remaining
 
 Usually the window state describes what is inside `[left, right]`. Some replacement problems are easier if the state describes what remains outside the window.
 
-Problem:
+**Problem ([LC 1234 Replace the Substring for Balanced String](https://leetcode.com/problems/replace-the-substring-for-balanced-string/)):** given a string containing `Q`, `W`, `E`, and `R`, replace the shortest substring so the final string has each character exactly `n/4` times.
 
 ```text
-Given a string containing Q, W, E, and R, replace the shortest substring so the
-final string has each character exactly n/4 times.
+Input:  s = "QQQW"
+Output: 2          (replace "QQ" with "ER")
 ```
+
+![balancedString on "QQQW": bars count the characters outside the window against the budget of 1, the window QQ is valid at length 2](assets/sliding-window/outside-window-balanced.svg)
 
 A replacement window is valid when the outside characters are already not over budget:
 
@@ -1202,11 +1314,14 @@ remove left -> sum does not increase
 
 Negative numbers break that.
 
-Problem:
+**Problem ([LC 862 Shortest Subarray with Sum at Least K](https://leetcode.com/problems/shortest-subarray-with-sum-at-least-k/)):** given integers that may be negative, find the shortest non-empty subarray with sum `>= k`.
 
 ```text
-Given integers that may be negative, find the shortest non-empty subarray with sum >= k.
+Input:  nums = [2,-1,2], k = 3
+Output: 3
 ```
+
+![shortestSubarray on [2,-1,2] with k 3: the window sum is not monotone, prefix sums 0,2,1,3, index 1 is dominated by index 2, and 3 minus 0 gives length 3](assets/sliding-window/negative-prefix-deque.svg)
 
 Use prefix sums plus a monotonic deque:
 
@@ -1266,6 +1381,12 @@ the older left is dominated:
     later left gives shorter length
     smaller prefix gives larger sum
 ```
+
+## The Data Structure Follows The Validity Test
+
+Each section above picked one structure to answer one question about the window: a total, copies owed, distinct keys, the last index, the maximum, shared bits, or a prefix difference. The figure lists them with the snapshot each held on its sample.
+
+![Window state by data structure: scalar, count array with missing, map of counts, last-seen map, monotonic deque, bitmask, prefix sums with a deque, and what right entering and left leaving do to each](assets/sliding-window/window-state-structures.svg)
 
 ## Interview Decision Tree
 

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 260" role="img" aria-labelledby="title desc">
+  <title id="title">Tool construction and tool calls</title>
+  <desc id="desc">At startup, a Kubernetes log reader is given to GetPodLogsTool and the tool is registered. During a run, a ToolCall goes to the dispatcher, which uses the registry and run policy before calling the tool.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#9b765b"/></marker>
+    <style>
+      .label { font: 600 15px ui-sans-serif, system-ui, sans-serif; fill: #40382f; text-anchor: middle; }
+      .small { font: 12px ui-sans-serif, system-ui, sans-serif; fill: #685c50; text-anchor: middle; }
+      .lane { font: 600 13px ui-sans-serif, system-ui, sans-serif; fill: #7c604d; }
+      .line { fill: none; stroke: #9b765b; stroke-width: 2; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="920" height="260" rx="18" fill="#fbf8f2"/>
+  <text class="lane" x="30" y="31">STARTUP</text>
+  <rect x="30" y="48" width="195" height="67" rx="12" fill="#e8efe9" stroke="#91a594"/>
+  <text class="label" x="127" y="76">KubernetesLogs</text><text class="small" x="127" y="97">implements PodLogReader</text>
+  <rect x="285" y="48" width="195" height="67" rx="12" fill="#f1e8dd" stroke="#bea68f"/>
+  <text class="label" x="382" y="76">GetPodLogsTool</text><text class="small" x="382" y="97">definition + behavior</text>
+  <rect x="540" y="48" width="195" height="67" rx="12" fill="#f1e8dd" stroke="#bea68f"/>
+  <text class="label" x="637" y="76">Registry</text><text class="small" x="637" y="97">stores name → tool</text>
+  <path class="line" d="M225 81 H275"/><path class="line" d="M480 81 H530"/>
+  <text class="lane" x="30" y="155">EACH CALL</text>
+  <rect x="30" y="174" width="195" height="64" rx="12" fill="#e9e1d7" stroke="#b69e87"/>
+  <text class="label" x="127" y="201">ToolCall</text><text class="small" x="127" y="221">name + JSON arguments</text>
+  <rect x="285" y="174" width="195" height="64" rx="12" fill="#e9e1d7" stroke="#b69e87"/>
+  <text class="label" x="382" y="201">Dispatcher</text><text class="small" x="382" y="221">lookup + policy + timeout</text>
+  <rect x="540" y="174" width="195" height="64" rx="12" fill="#e8efe9" stroke="#91a594"/>
+  <text class="label" x="637" y="201">GetPodLogsTool.Run</text><text class="small" x="637" y="221">reads through PodLogReader</text>
+  <path class="line" d="M225 206 H275"/><path class="line" d="M480 206 H530"/>
+  <path class="line" d="M637 116 C637 148 382 145 382 164"/>
+  <text class="small" x="735" y="148">lookup, not execution</text>
+</svg>

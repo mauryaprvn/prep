@@ -1,41 +1,120 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="290" viewBox="0 0 680 290" role="img" aria-labelledby="t d">
-  <title id="t">Exclusive Time: each open event pushes a frame; each end event commits its running time</title>
-  <desc id="d">Function 0 starts at t=0. Function 1 starts at t=2 (pause 0 for 2 units). Function 1 ends at t=5 (add 4 units to 1). Function 0 resumes; ends at t=6 (add 1 unit to 0).</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
+  <title id="title">Exclusive Time of Functions: frames record when each function runs</title>
+  <desc id="desc">Logs 0:start:0, 1:start:2, 1:end:5, 0:end:6 with n = 2. Function 0 runs during units 0, 1 and 6 and function 1 runs during units 2 to 5. A start credits the running top frame with t minus prev and pushes. An end credits the top frame with t minus prev plus 1 and pops. The answer is [3, 4].</desc>
   <defs>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}
-      .ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.6}
-      .cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:14px;font-weight:700}
-      .code{font-family:ui-monospace,Menlo,monospace;font-size:14px;fill:#26323d}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .axis{stroke:#9fb1c3;stroke-width:1.2}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect class="bg" width="680" height="290"/>
-  <rect class="card" x="8" y="8" width="664" height="274" rx="12"/>
-  <text class="t title" x="26" y="36">Exclusive Time: each open event pushes; each end event commits</text>
-
-  <line class="axis" x1="60" y1="80" x2="640" y2="80"/>
-  <text class="t lab" x="60" y="70">t=0</text><text class="t lab" x="200" y="70">t=2</text><text class="t lab" x="440" y="70">t=5</text><text class="t lab" x="580" y="70">t=6</text>
-  <line class="axis" x1="60" y1="76" x2="60" y2="84"/><line class="axis" x1="200" y1="76" x2="200" y2="84"/><line class="axis" x1="440" y1="76" x2="440" y2="84"/><line class="axis" x1="580" y1="76" x2="580" y2="84"/>
-
-  <rect class="ans" x="60"  y="94" width="140" height="30" rx="4"/><text class="t val c" x="130" y="110">func 0 running (+2)</text>
-  <rect class="cur" x="200" y="94" width="240" height="30" rx="4"/><text class="t val c" x="320" y="110">func 1 running (+4)</text>
-  <rect class="ans" x="440" y="94" width="140" height="30" rx="4"/><text class="t val c" x="510" y="110">func 0 resumes (+1)</text>
-
-  <text class="t lab" x="26" y="164">stack over time (snapshots):</text>
-
-  <text class="t lab c" x="120" y="184">t∈[0,2)</text>
-  <rect class="b" x="80" y="196" width="80" height="30" rx="4"/><text class="t val c" x="120" y="212">frame 0</text>
-
-  <text class="t lab c" x="320" y="184">t∈[2,5]</text>
-  <rect class="cur" x="280" y="196" width="80" height="30" rx="4"/><text class="t val c" x="320" y="212">frame 1</text>
-  <rect class="b"   x="280" y="230" width="80" height="30" rx="4"/><text class="t val c" x="320" y="246">frame 0</text>
-
-  <text class="t lab c" x="520" y="184">t∈(5,6]</text>
-  <rect class="b" x="480" y="196" width="80" height="30" rx="4"/><text class="t val c" x="520" y="212">frame 0</text>
-
-  <text class="t lab" x="26" y="278">Track prev = when the current top last started running. Every event settles prev→now on the top frame, then updates the stack.</text>
+  <text class="heading" x="40" y="36">1. Logs on a timeline</text>
+  <text class="small" x="40" y="58">One CPU, time units 0 to 6.</text>
+  <text class="heading" x="420" y="36">2. The stack at each log</text>
+  <text class="small" x="420" y="58">prev = when the top frame last began running.</text>
+  <text class="heading" x="820" y="36">3. Two rules</text>
+  <text class="small" x="820" y="58">Credit the function that was running.</text>
+  <path class="sep" d="M395 18 V402"/>
+  <path class="sep" d="M795 18 V402"/>
+  <text class="tiny" x="63" y="108" text-anchor="middle">0</text>
+  <rect class="bTop" x="40" y="118" width="42" height="34" rx="6"/>
+  <text class="codeW" x="61" y="135" text-anchor="middle" dominant-baseline="central">0</text>
+  <text class="tiny" x="109" y="108" text-anchor="middle">1</text>
+  <rect class="bTop" x="86" y="118" width="42" height="34" rx="6"/>
+  <text class="codeW" x="107" y="135" text-anchor="middle" dominant-baseline="central">0</text>
+  <text class="tiny" x="155" y="108" text-anchor="middle">2</text>
+  <rect class="bDone" x="132" y="118" width="42" height="34" rx="6"/>
+  <text class="codeW" x="153" y="135" text-anchor="middle" dominant-baseline="central">1</text>
+  <text class="tiny" x="201" y="108" text-anchor="middle">3</text>
+  <rect class="bDone" x="178" y="118" width="42" height="34" rx="6"/>
+  <text class="codeW" x="199" y="135" text-anchor="middle" dominant-baseline="central">1</text>
+  <text class="tiny" x="247" y="108" text-anchor="middle">4</text>
+  <rect class="bDone" x="224" y="118" width="42" height="34" rx="6"/>
+  <text class="codeW" x="245" y="135" text-anchor="middle" dominant-baseline="central">1</text>
+  <text class="tiny" x="293" y="108" text-anchor="middle">5</text>
+  <rect class="bDone" x="270" y="118" width="42" height="34" rx="6"/>
+  <text class="codeW" x="291" y="135" text-anchor="middle" dominant-baseline="central">1</text>
+  <text class="tiny" x="339" y="108" text-anchor="middle">6</text>
+  <rect class="bTop" x="316" y="118" width="42" height="34" rx="6"/>
+  <text class="codeW" x="337" y="135" text-anchor="middle" dominant-baseline="central">0</text>
+  <circle class="bTop" cx="48" cy="184" r="6"/>
+  <text class="smallD" x="64" y="188">function 0</text>
+  <circle class="bDone" cx="168" cy="184" r="6"/>
+  <text class="smallD" x="184" y="188">function 1</text>
+  <text class="code" x="40" y="236">0:start:0</text>
+  <text class="code" x="40" y="260">1:start:2</text>
+  <text class="code" x="40" y="284">1:end:5</text>
+  <text class="code" x="40" y="308">0:end:6</text>
+  <path class="sep" d="M40 336 H380"/>
+  <text class="small" x="40" y="360">function 0 ran units 0, 1, 6: total 3</text>
+  <text class="small" x="40" y="378">function 1 ran units 2 to 5: total 4</text>
+  <text class="small" x="420" y="94">log</text>
+  <text class="small" x="540" y="94">stack (top on the right)</text>
+  <text class="code" x="420" y="136">0:start:0</text>
+  <rect class="bTop" x="600" y="118" width="32" height="28" rx="6"/>
+  <text class="codeW" x="616" y="132" text-anchor="middle" dominant-baseline="central">0</text>
+  <text class="code" x="700" y="136">prev = 0</text>
+  <text class="small" x="420" y="162">nothing running yet</text>
+  <text class="code" x="420" y="210">1:start:2</text>
+  <rect class="bWait" x="600" y="192" width="32" height="28" rx="6"/>
+  <text class="code" x="616" y="206" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect class="bTop" x="638" y="192" width="32" height="28" rx="6"/>
+  <text class="codeW" x="654" y="206" text-anchor="middle" dominant-baseline="central">1</text>
+  <text class="code" x="700" y="210">prev = 2</text>
+  <text class="small" x="420" y="236">f0 += 2 − 0 = 2</text>
+  <text class="code" x="420" y="284">1:end:5</text>
+  <rect class="bTop" x="600" y="266" width="32" height="28" rx="6"/>
+  <text class="codeW" x="616" y="280" text-anchor="middle" dominant-baseline="central">0</text>
+  <text class="code" x="700" y="284">prev = 6</text>
+  <text class="small" x="420" y="310">f1 += 5 − 2 + 1 = 4</text>
+  <text class="code" x="420" y="358">0:end:6</text>
+  <text class="small" x="600" y="358">empty</text>
+  <text class="code" x="700" y="358">prev = 7</text>
+  <text class="small" x="420" y="384">f0 += 6 − 6 + 1 = 1</text>
+  <text class="labelB" x="820" y="106">start at t</text>
+  <text class="small" x="820" y="130">credit the top frame  t − prev</text>
+  <text class="small" x="820" y="150">push the new frame</text>
+  <text class="small" x="820" y="170">prev = t</text>
+  <text class="labelB" x="820" y="220">end at t</text>
+  <text class="small" x="820" y="244">credit the top frame  t − prev + 1</text>
+  <text class="small" x="820" y="264">pop it</text>
+  <text class="small" x="820" y="284">prev = t + 1</text>
+  <path class="sep" d="M820 322 H1170"/>
+  <text class="small" x="820" y="346">end:t includes unit t, hence the + 1.</text>
+  <text class="small" x="820" y="364">prev moves whenever a different frame</text>
+  <text class="small" x="820" y="382">starts or resumes running.</text>
 </svg>

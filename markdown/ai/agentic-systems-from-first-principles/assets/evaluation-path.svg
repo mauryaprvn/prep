@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 190" role="img" aria-labelledby="title desc">
+  <title id="title">Evaluation path</title>
+  <desc id="desc">A versioned case supplies a goal and synthetic tool data to the agent loop. The loop produces an answer and recorded tool events. A scorer checks both and returns a reviewable verdict.</desc>
+  <rect width="900" height="190" rx="18" fill="#f8f5ef"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" text-anchor="middle">
+    <rect x="26" y="48" width="170" height="94" rx="12" fill="#e9dfd2" stroke="#b9a893"/>
+    <text x="111" y="84" font-size="17" fill="#3d352c">Versioned case</text>
+    <text x="111" y="110" font-size="13" fill="#625649">goal + fake logs</text>
+
+    <rect x="248" y="48" width="170" height="94" rx="12" fill="#dfe8e5" stroke="#93aba5"/>
+    <text x="333" y="84" font-size="17" fill="#3d352c">Agent loop</text>
+    <text x="333" y="110" font-size="13" fill="#625649">same Go code</text>
+
+    <rect x="470" y="48" width="170" height="94" rx="12" fill="#efe8dc" stroke="#b9a893"/>
+    <text x="555" y="84" font-size="17" fill="#3d352c">Recorded run</text>
+    <text x="555" y="110" font-size="13" fill="#625649">answer + tool path</text>
+
+    <rect x="692" y="48" width="180" height="94" rx="12" fill="#e8eadf" stroke="#9da78b"/>
+    <text x="782" y="84" font-size="17" fill="#3d352c">Scorer</text>
+    <text x="782" y="110" font-size="13" fill="#625649">reasons, not a grade</text>
+  </g>
+  <g fill="none" stroke="#8b7e70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M196 95h46m-7-6 7 6-7 6"/>
+    <path d="M418 95h46m-7-6 7 6-7 6"/>
+    <path d="M640 95h46m-7-6 7 6-7 6"/>
+  </g>
+  <text x="450" y="169" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#766b60">A failed case is useful when its trace tells you why.</text>
+</svg>

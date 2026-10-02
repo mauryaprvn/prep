@@ -1,31 +1,98 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="270" viewBox="0 0 640 270" role="img" aria-labelledby="t d">
-  <title id="t">Stack: a stand of suspended work</title>
-  <desc id="d">Scanning (a+(b+c)) leaves two frames alive: the outer paused at (a+, the inner currently being built. The scanner sits inside the top frame.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="title desc">
+  <title id="title">Stack: paused work</title>
+  <desc id="desc">Scanning (a+(b+c)) leaves two frames on the stack. The outer frame is paused waiting for its closing parenthesis. The inner frame is the work in progress. An opening parenthesis pushes a frame and a closing parenthesis pops one.</desc>
   <defs>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:15px;font-weight:700}
-      .code{font-family:ui-monospace,Menlo,monospace;font-size:16px;fill:#26323d}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .arr{stroke:#d29a3d;stroke-width:1.8;fill:none}
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
     </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
   </defs>
-  <rect class="bg" width="640" height="270"/>
-  <rect class="card" x="8" y="8" width="624" height="254" rx="12"/>
-  <text class="t title" x="26" y="36">Stack: a stand of suspended work</text>
-
-  <text class="t lab" x="26" y="66">input, scanned left to right</text>
-  <text class="code" x="26" y="94">( a + ( b + c ) )</text>
-  <path class="arr" d="M126 100 L126 118"/>
-  <text class="t lab c" x="150" y="112">scanner is inside the inner frame</text>
-
-  <text class="t lab" x="380" y="66">stack of frames (top = active)</text>
-  <rect class="cur" x="380" y="82" width="230" height="44" rx="6"/>
-  <text class="t val" x="396" y="106">inner:  ( b + c   ← being built</text>
-  <rect class="b" x="380" y="132" width="230" height="44" rx="6"/>
-  <text class="t val" x="396" y="156">outer:  ( a +     ← waiting for )</text>
-
-  <text class="t lab" x="26" y="196">Push opens a frame. Pop fires when the frame's closing event arrives; its result folds into the parent.</text>
-  <text class="t lab" x="26" y="220">Every problem in Part I tweaks one of: what the frame holds, what event closes it, what "closing" merges into the parent.</text>
+  <text class="heading" x="40" y="36">1. Input, scanned left to right</text>
+  <text class="small" x="40" y="58">The scanner has read up to the first ).</text>
+  <text class="heading" x="420" y="36">2. The stack of frames</text>
+  <text class="small" x="420" y="58">Top = the work in progress.</text>
+  <text class="heading" x="820" y="36">3. Two events change the stack</text>
+  <text class="small" x="820" y="58">Every problem in Part I varies these.</text>
+  <path class="sep" d="M395 18 V322"/>
+  <path class="sep" d="M795 18 V322"/>
+  <rect class="bWait" x="40" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="57" y="117" text-anchor="middle" dominant-baseline="central">(</text>
+  <rect class="bWait" x="77" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="94" y="117" text-anchor="middle" dominant-baseline="central">a</text>
+  <rect class="bWait" x="114" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="131" y="117" text-anchor="middle" dominant-baseline="central">+</text>
+  <rect class="bWait" x="151" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="168" y="117" text-anchor="middle" dominant-baseline="central">(</text>
+  <rect class="bWait" x="188" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="205" y="117" text-anchor="middle" dominant-baseline="central">b</text>
+  <rect class="bWait" x="225" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="242" y="117" text-anchor="middle" dominant-baseline="central">+</text>
+  <rect class="bWait" x="262" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="279" y="117" text-anchor="middle" dominant-baseline="central">c</text>
+  <rect class="bGhost" x="299" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="316" y="117" text-anchor="middle" dominant-baseline="central">)</text>
+  <rect class="bGhost" x="336" y="100" width="34" height="34" rx="6"/>
+  <text class="code" x="353" y="117" text-anchor="middle" dominant-baseline="central">)</text>
+  <text class="small" x="279" y="76" text-anchor="middle">scanner</text>
+  <path class="lnT" d="M279 82 L279 97" marker-end="url(#tipT)"/>
+  <path d="M40 142 V164 H300 V142" fill="none" stroke="#78716c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="lnT" d="M155 142 V152 H292 V142"/>
+  <circle class="bTop" cx="48" cy="208" r="6"/>
+  <text class="smallD" x="64" y="212">inner ( b + c   in progress</text>
+  <circle class="bWait" cx="48" cy="232" r="6"/>
+  <text class="smallD" x="64" y="236">outer ( a +   waiting for its )</text>
+  <text class="small" x="40" y="282">A ) always closes the newest open (.</text>
+  <text class="small" x="40" y="300">Older ones wait until it is gone.</text>
+  <rect class="bWait" x="485" y="204" width="230" height="46" rx="6"/>
+  <text class="code" x="600" y="227" text-anchor="middle" dominant-baseline="central">outer: ( a +</text>
+  <rect class="bTop" x="485" y="152" width="230" height="46" rx="6"/>
+  <text class="codeW" x="600" y="175" text-anchor="middle" dominant-baseline="central">inner: ( b + c</text>
+  <path class="floor" d="M473 255 H727"/>
+  <text class="small" x="600" y="140" text-anchor="middle">top = active</text>
+  <text class="small" x="600" y="282" text-anchor="middle">bottom = oldest, paused</text>
+  <text class="labelB" x="820" y="100">( arrives</text>
+  <text class="small" x="820" y="122">push a new frame on top</text>
+  <text class="labelB" x="820" y="164">) arrives</text>
+  <text class="small" x="820" y="186">pop the top frame,</text>
+  <text class="small" x="820" y="204">fold its result into the frame below</text>
+  <path class="sep" d="M820 232 H1170"/>
+  <text class="smallD" x="820" y="256">Each problem chooses:</text>
+  <text class="small" x="820" y="278">what a frame holds</text>
+  <text class="small" x="820" y="296">what event closes it</text>
+  <text class="small" x="820" y="314">how a closed frame folds into its parent</text>
 </svg>

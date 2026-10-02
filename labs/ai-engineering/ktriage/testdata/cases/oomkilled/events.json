@@ -1,0 +1,58 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "metadata": {
+    "resourceVersion": ""
+  },
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "Event",
+      "metadata": {
+        "name": "orders-worker.005b07206203",
+        "namespace": "",
+        "creationTimestamp": "2026-09-23T10:05:41Z"
+      },
+      "involvedObject": {
+        "kind": "Node",
+        "namespace": "",
+        "name": "orders-worker"
+      },
+      "reason": "SystemOOM",
+      "message": "System OOM encountered, victim process: api, pid: 48213",
+      "type": "Warning",
+      "count": 6,
+      "firstTimestamp": "2026-09-23T10:05:41Z",
+      "lastTimestamp": "2026-09-23T10:05:41Z",
+      "source": {
+        "component": "kubelet",
+        "host": "orders-worker"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Event",
+      "metadata": {
+        "name": "api-5c8d7f9b6-p4hvn.0001dd9eeb17",
+        "namespace": "shop",
+        "creationTimestamp": "2026-09-23T10:06:02Z"
+      },
+      "involvedObject": {
+        "kind": "Pod",
+        "namespace": "shop",
+        "name": "api-5c8d7f9b6-p4hvn",
+        "fieldPath": "spec.containers{api}"
+      },
+      "reason": "BackOff",
+      "message": "Back-off restarting failed container api in pod api-5c8d7f9b6-p4hvn_shop(4d2f8a1e-7b3c-4c9e-9f0a-6e5d1c2b8a73)",
+      "type": "Warning",
+      "count": 23,
+      "firstTimestamp": "2026-09-23T10:06:02Z",
+      "lastTimestamp": "2026-09-23T10:06:02Z",
+      "source": {
+        "component": "kubelet",
+        "host": "orders-worker"
+      }
+    }
+  ]
+}
