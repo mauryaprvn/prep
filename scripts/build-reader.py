@@ -9,6 +9,10 @@ reader loads:
     reader/data/index.json   metadata only, loaded on startup
     reader/data/search.json  full note bodies, loaded on first search
 
+A note that links to a folder under labs/ gets a code view: the index lists
+that lab's files and the Go symbols in them, and the reader fetches the files
+at runtime.
+
 Standard library only. Run it after adding or renaming a note.
 """
 
@@ -26,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "markdown"
 OUT = ROOT / "reader" / "data"
 
-SKIP_NAMES = {"AGENTS.md", "REVIEW.md"}
+SKIP_NAMES = {"AGENTS.md", "REVIEW.md", "LLD_PLAYBOOK.md"}
 
 TOPIC_LABELS = {
     "ai": "AI",
@@ -46,6 +50,20 @@ GROUP_LABELS = {
 }
 
 ORDER_PREFIX = re.compile(r"^(\d+)-")
+
+LABS = ROOT / "labs"
+LAB_LINK = re.compile(r"\]\(([^)\s]*labs/[^)\s#]*)")
+LAB_SKIP_DIRS = {"node_modules", "vendor", "bin", "dist", "build"}
+LAB_SKIP_FILES = {"go.sum"}
+LAB_TEXT = {".go", ".mod", ".md", ".json", ".yaml", ".yml", ".sql", ".sh", ".proto",
+            ".toml", ".txt", ".py", ".js", ".ts"}
+LAB_NAMED = {"Makefile", "Dockerfile"}
+LAB_MAX_BYTES = 200_000
+
+GO_FUNC = re.compile(r"^func\s+(?:\(\s*(?:\w+\s+)?\*?\s*(\w+)(?:\[[^\]]*\])?\s*\)\s*)?(\w+)")
+GO_TOP = re.compile(r"^(type|const|var)\s+(\w+)")
+GO_BLOCK = re.compile(r"^(type|const|var)\s*\($")
+GO_BLOCK_ITEM = re.compile(r"^\t(\w+)\b")
 
 FENCE = re.compile(r"^\s{0,3}(```|~~~)")
 HEADING = re.compile(r"^(#{1,4})\s+(.+?)\s*#*\s*$")
@@ -142,6 +160,116 @@ def parse_note(path: Path) -> dict:
     }, raw
 
 
+def go_symbols(text: str, rel: str) -> list:
+    """Top-level Go declarations: types, funcs, methods, consts and vars."""
+    out = []
+    block = ""
+    for no, line in enumerate(text.split("\n"), 1):
+        if block:
+            if line.startswith(")"):
+                block = ""
+                continue
+            hit = GO_BLOCK_ITEM.match(line)
+            if hit and hit.group(1) != "_":
+                out.append({"name": hit.group(1), "kind": block, "file": rel, "line": no})
+            continue
+        hit = GO_BLOCK.match(line)
+        if hit:
+            block = hit.group(1)
+            continue
+        hit = GO_FUNC.match(line)
+        if hit:
+            recv, name = hit.group(1), hit.group(2)
+            sym = {"name": name, "kind": "method" if recv else "func", "file": rel, "line": no}
+            if recv:
+                sym["recv"] = recv
+            out.append(sym)
+            continue
+        hit = GO_TOP.match(line)
+        if hit and hit.group(2) != "_":
+            out.append({"name": hit.group(2), "kind": hit.group(1), "file": rel, "line": no})
+    return out
+
+
+def file_summary(text: str) -> str:
+    """The first sentence of the first comment block, for the file map."""
+    lines = []
+    for line in text.split("\n"):
+        s = line.strip()
+        if s.startswith("//") and not s.startswith("//go:"):
+            lines.append(s[2:].strip())
+        elif lines:
+            break
+    summary = " ".join(lines)
+    hit = re.match(r"(.+?\.)(\s|$)", summary)
+    return (hit.group(1) if hit else summary)[:180]
+
+
+def parse_lab(path: Path) -> dict:
+    files = []
+    symbols = []
+    for f in sorted(path.rglob("*")):
+        rel_parts = f.relative_to(path).parts
+        if not f.is_file() or any(p.startswith(".") or p in LAB_SKIP_DIRS for p in rel_parts):
+            continue
+        if f.name in LAB_SKIP_FILES:
+            continue
+        if f.suffix not in LAB_TEXT and f.name not in LAB_NAMED:
+            continue
+        if f.stat().st_size > LAB_MAX_BYTES:
+            continue
+        text = f.read_text(encoding="utf-8", errors="replace")
+        rel = "/".join(rel_parts)
+        files.append({
+            "path": rel,
+            "lines": text.count("\n") + (0 if text.endswith("\n") else 1),
+            "test": f.name.endswith("_test.go"),
+            "summary": file_summary(text) if f.suffix == ".go" else "",
+        })
+        if f.suffix == ".go":
+            symbols.extend(go_symbols(text, rel))
+
+    rel_dir = path.relative_to(ROOT).as_posix()
+    name = path.name.replace("-", " ").title()
+    return {
+        "id": "code/" + path.relative_to(LABS).as_posix(),
+        "dir": rel_dir,
+        "name": name,
+        "title": name + " (Code)",
+        "files": files,
+        "symbols": symbols,
+        "lines": sum(f["lines"] for f in files),
+        "tests": sum(1 for f in files if f["test"]),
+    }
+
+
+def find_labs(notes: list, bodies: dict) -> list:
+    """Pair each note with the first labs/ folder it links to."""
+    labs = []
+    seen = set()
+    for note in notes:
+        for href in LAB_LINK.findall(bodies[note["id"]]):
+            target = (ROOT / note["dir"] / href).resolve()
+            try:
+                target.relative_to(LABS)
+            except ValueError:
+                continue
+            if not target.is_dir() or target in seen:
+                continue
+            seen.add(target)
+            lab = parse_lab(target)
+            if not lab["files"]:
+                continue
+            lab["note"] = note["id"]
+            lab["topic"] = note["topic"]
+            lab["topicLabel"] = note["topicLabel"]
+            note["lab"] = lab["id"]
+            note["railTitle"] = lab["name"] + " (Design)"
+            labs.append(lab)
+            break
+    return labs
+
+
 def build() -> int:
     if not SRC.is_dir():
         print("no markdown/ directory at %s" % SRC, file=sys.stderr)
@@ -168,6 +296,7 @@ def build() -> int:
         return (n["topic"], n["group"], order, n["title"].lower())
 
     notes.sort(key=sort_key)
+    labs = find_labs(notes, bodies)
 
     topics = {}
     for note in notes:
@@ -186,9 +315,11 @@ def build() -> int:
             "topics": len(topics),
             "words": sum(n["words"] for n in notes),
             "diagrams": sum(n["images"] for n in notes),
+            "labs": len(labs),
         },
         "topics": [topics[k] for k in sorted(topics, key=lambda k: -topics[k]["count"])],
         "notes": notes,
+        "labs": labs,
     }
 
     OUT.mkdir(parents=True, exist_ok=True)
@@ -197,7 +328,7 @@ def build() -> int:
 
     idx_kb = (OUT / "index.json").stat().st_size / 1024
     src_kb = (OUT / "search.json").stat().st_size / 1024
-    print("indexed %d notes across %d topics" % (len(notes), len(topics)))
+    print("indexed %d notes across %d topics, %d labs" % (len(notes), len(topics), len(labs)))
     print("  reader/data/index.json   %6.0f KB" % idx_kb)
     print("  reader/data/search.json  %6.0f KB" % src_kb)
 

@@ -18,7 +18,9 @@
     last: 'prep.lastdoc',
     open: 'prep.opentopics',
     closed: 'prep.closedgroups',
-    scroll: 'prep.scroll.'
+    scroll: 'prep.scroll.',
+    railClosed: 'prep.railclosed',
+    outlineClosed: 'prep.outlineclosed'
   };
 
   // Keep links saved before the AI engineering lessons gained reading-order prefixes.
@@ -43,6 +45,11 @@
     index: null,
     notes: [],
     byId: {},
+    labs: [],
+    labById: {},
+    responsibilities: {},
+    roles: {},
+    diagramClasses: {},
     order: [],
     current: null,
     token: 0,
@@ -210,6 +217,23 @@
     $('t-theme').textContent = mode.charAt(0).toUpperCase() + mode.slice(1);
   }
 
+  /* The library (left) and the contents (right) each collapse on their own.
+     On a phone the library is a drawer instead, opened with the same button. */
+  function setPanel(which, closed) {
+    document.body.classList.toggle(which + '-closed', closed);
+    $('t-' + which).setAttribute('aria-pressed', closed ? 'false' : 'true');
+    store(which === 'rail' ? LS.railClosed : LS.outlineClosed, closed ? '1' : '0');
+  }
+
+  function toggleRail() {
+    if (window.innerWidth <= 860) return document.body.classList.toggle('rail-open');
+    setPanel('rail', !document.body.classList.contains('rail-closed'));
+  }
+
+  function toggleOutline() {
+    setPanel('outline', !document.body.classList.contains('outline-closed'));
+  }
+
   function setFocus(on) {
     document.body.classList.toggle('focus', on);
     $('t-focus').setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -284,9 +308,19 @@
         var item = document.createElement('button');
         item.className = 'note-item';
         item.dataset.id = note.id;
-        item.textContent = note.title;
+        item.textContent = note.railTitle || note.title;
         item.addEventListener('click', function () { go(note.id); });
         list.appendChild(item);
+
+        var lab = note.lab && state.labById[note.lab];
+        if (lab) {
+          var code = document.createElement('button');
+          code.className = 'note-item code-item';
+          code.dataset.id = lab.id;
+          code.textContent = lab.title;
+          code.addEventListener('click', function () { go(lab.id); });
+          list.appendChild(code);
+        }
       });
 
       wrap.appendChild(btn);
@@ -342,20 +376,31 @@
   }
 
   function readToast(note, on) {
-    toast((on ? 'Marked as read · ' : 'Marked unread · ') +
+    toast((on ? 'Marked complete · ' : 'Marked not complete · ') +
       readTally(note.topic, readMap()) + ' in ' + note.topicLabel);
   }
 
-  /* A note counts as read once its pager scrolls into view. */
-  function markFinished() {
+  /* A note is complete only when the reader says so, with the button at the
+     top or the bottom of the note (or the m key). Both buttons stay in step. */
+  function paintMarkButtons() {
     var note = state.current;
-    var end = el.doc.querySelector('.pager');
-    if (!note || !end || end.dataset.id !== note.id || state.keptUnread === note.id) return;
-    if (el.pane.scrollTop <= 0 || !el.pane.clientWidth) return;
-    var box = end.getBoundingClientRect();
-    var view = el.pane.getBoundingClientRect();
-    if (!box.height || box.top < view.top || box.top > view.bottom) return;
-    if (setRead(note.id, true)) readToast(note, true);
+    if (!note) return;
+    var done = !!readMap()[note.id];
+    el.doc.querySelectorAll('[data-mark]').forEach(function (b) {
+      b.classList.toggle('done', done);
+      b.setAttribute('aria-pressed', done ? 'true' : 'false');
+      b.textContent = done ? '✓ Completed' : (b.dataset.mark === 'top' ? '○ Mark complete' : '✓ Mark complete');
+      b.title = done ? 'Click to mark this note not complete (m)' : 'Mark this note complete (m)';
+    });
+    var ring = el.doc.querySelector('.doc-head .chip.ring');
+    if (ring) ring.hidden = done;
+  }
+
+  function finishBar() {
+    var wrap = document.createElement('div');
+    wrap.className = 'finish';
+    wrap.innerHTML = '<button class="mark-btn" data-mark="bottom"></button>';
+    return wrap;
   }
 
   function markRailActive(id) {
@@ -444,6 +489,9 @@
     // After the pass above, so each tab panel holds a fully rendered .slab.
     buildTabWidgets(host);
 
+    // Read before tables get wrapped; class diagrams use it once Mermaid has drawn them.
+    state.patterns = readPatterns(host);
+
     host.querySelectorAll('table').forEach(function (table) {
       var wrap = document.createElement('div');
       wrap.className = 'table-scroll';
@@ -506,8 +554,17 @@
         return;
       }
 
+      // A lab folder or a file in it: open the code view.
+      var repoPath = joinPath(note.dir, clean);
+      var lab = labForPath(repoPath);
+      if (lab) {
+        var inLab = repoPath.slice(lab.dir.length).replace(/^\/+/, '');
+        a.setAttribute('href', '#/' + lab.id + (inLab ? '::' + inLab : ''));
+        return;
+      }
+
       // Anything else in the repo — a folder, a PDF, an asset.
-      a.setAttribute('href', '../' + joinPath(note.dir, clean) + (frag ? '#' + frag : ''));
+      a.setAttribute('href', '../' + repoPath + (frag ? '#' + frag : ''));
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
     });
@@ -531,6 +588,7 @@
     });
 
     makeCallouts(host);
+    renderContract(host, note);
     return host;
   }
 
@@ -596,13 +654,15 @@
       '<div class="meta">' +
         chips.map(function (c) { return '<span class="chip">' + escapeHtml(c) + '</span>'; }).join('') +
         progressChip(note) +
+        '<button class="chip mark-chip" data-mark="top"></button>' +
+        (note.lab ? '<a class="chip link" href="#/' + note.lab + '">View the code →</a>' : '') +
       '</div>';
     return head;
   }
 
-  // "✓ Read", or how far you got last time.
+  // How far you got last time, while the note is not complete.
   function progressChip(note) {
-    if (readMap()[note.id]) return '<span class="chip done">✓ Read</span>';
+    if (readMap()[note.id]) return '';
     var pct = parseInt(recall(LS.progress + note.id, '0'), 10);
     if (!(pct >= 3)) return '';
     return '<span class="chip ring" style="--pct:' + pct + '"><i></i>' + pct + '% read</span>';
@@ -710,6 +770,7 @@
         mermaid.render(id, source).then(function (out) {
           fig.innerHTML = out.svg;
           delete fig.dataset.mermaid;
+          if (/^\s*classDiagram/.test(source)) liveClassDiagram(fig, state.patterns || []);
         }).catch(function () {
           // leave the source block visible — a broken diagram is still readable text
         });
@@ -717,11 +778,879 @@
     }).catch(function () { toast('Could not load the diagram renderer'); });
   }
 
+  /* ───────────────────── class diagrams: links + patterns ───────────────────── */
+
+  // Reads the note's "| Pattern | Where | Why it fits |" table(s). The classes
+  // of a pattern are the backticked names in the Where column: `Policy[K,V]`
+  // counts as Policy and `Group.Rebuild` as Group. Rows with the same pattern
+  // name merge, so a note can list Strategy once per interface.
+  function readPatterns(host) {
+    var byName = {}, order = [];
+    host.querySelectorAll('table').forEach(function (table) {
+      var head = table.querySelectorAll('thead th');
+      if (head.length < 2 || !/^pattern/i.test(head[0].textContent.trim()) ||
+          !/^where/i.test(head[1].textContent.trim())) return;
+      table.querySelectorAll('tbody tr').forEach(function (row) {
+        var cells = row.children;
+        var name = cells[0].textContent.trim();
+        if (!name || !cells[1]) return;
+        if (!byName[name]) { byName[name] = { name: name, classes: {}, why: [], rows: [] }; order.push(name); }
+        var row = { classes: {}, why: cells[2] ? cells[2].textContent.trim() : '' };
+        cells[1].querySelectorAll('code').forEach(function (code) {
+          var cls = code.textContent.trim().replace(/[\[<~(].*$/, '').split('.')[0];
+          if (cls) { byName[name].classes[cls] = true; row.classes[cls] = true; }
+        });
+        if (row.why) byName[name].why.push(row.why);
+        byName[name].rows.push(row);
+      });
+    });
+    return order.map(function (n) { return byName[n]; });
+  }
+
+  // Hover (or tap) a class to light up its links and the patterns it takes
+  // part in. Hover a pattern to light up its classes. Works for any Mermaid
+  // classDiagram; patterns appear only when the note has a pattern table.
+  function liveClassDiagram(fig, patterns) {
+    var svg = fig.querySelector(':scope > svg');
+    if (!svg) return;
+
+    var nodes = {};
+    svg.querySelectorAll('g.node').forEach(function (g) {
+      var m = g.id.match(/^classId-(.+)-\d+$/);
+      if (m) { nodes[m[1]] = g; g.dataset.cls = m[1]; g.setAttribute('tabindex', '0'); }
+    });
+    var names = Object.keys(nodes);
+    if (!names.length) return;
+
+    // Edge ids look like id_From_To_7. Names can hold "_", so try each split.
+    var edges = [];
+    svg.querySelectorAll('path.relation').forEach(function (path) {
+      var m = path.id.match(/^id_(.+)_\d+$/);
+      if (!m) return;
+      var parts = m[1].split('_');
+      for (var i = 1; i < parts.length; i++) {
+        var a = parts.slice(0, i).join('_'), b = parts.slice(i).join('_');
+        if (nodes[a] && nodes[b]) { edges.push({ path: path, a: a, b: b }); return; }
+      }
+    });
+
+    // A class that implements or extends a listed interface takes part in
+    // the same pattern (MemoryStore with GroupStore), so add it. The hollow
+    // triangle marker tells which end is the parent.
+    var parentOf = {};
+    edges.forEach(function (e) {
+      var start = e.path.getAttribute('marker-start') || '', end = e.path.getAttribute('marker-end') || '';
+      if (/extensionEnd/.test(end)) (parentOf[e.a] = parentOf[e.a] || []).push(e.b);
+      if (/extensionStart/.test(start)) (parentOf[e.b] = parentOf[e.b] || []).push(e.a);
+    });
+    var used = patterns.map(function (p) {
+      var classes = {};
+      Object.keys(p.classes).forEach(function (c) { classes[c] = true; });
+      names.forEach(function (n) {
+        (parentOf[n] || []).forEach(function (parent) { if (p.classes[parent]) classes[n] = true; });
+      });
+      return { name: p.name, why: p.why, rows: p.rows || [], classes: classes };
+    }).filter(function (p) {
+      return names.some(function (n) { return p.classes[n]; });
+    });
+
+    var bar = document.createElement('div');
+    bar.className = 'cd-bar';
+    if (!used.length) bar.hidden = true;
+    bar.innerHTML = (used.length ? '<span class="cd-label">Patterns</span>' + used.map(function (p, i) {
+      return '<button type="button" class="cd-chip" data-p="' + i + '">' + escapeHtml(p.name) + '</button>';
+    }).join('') : '');
+    // Fixed height and always present: if it opened on hover, the diagram
+    // would jump away from the pointer and the hover would flicker.
+    var hint = '<p class="cd-none">Hover or tap a class to see its links' +
+      (used.length ? ' and patterns, or hover a pattern to see its classes' : '') + '.</p>';
+    var info = document.createElement('div');
+    info.className = 'cd-info';
+    info.innerHTML = hint;
+    info.setAttribute('aria-live', 'polite');
+    fig.insertBefore(info, svg);
+    fig.insertBefore(bar, info);
+    fig.classList.add('cd-live');
+
+    // Each edge label sits on its edge; find the owner by distance, once, on
+    // first use (the diagram must be laid out to measure it).
+    var labelOwner = null;
+    function measureLabels() {
+      labelOwner = [];
+      var samples = edges.map(function (e) {
+        var len = e.path.getTotalLength(), ctm = e.path.getScreenCTM(), pts = [];
+        for (var d = 0; d <= len; d += Math.max(4, len / 40)) {
+          var p = e.path.getPointAtLength(d);
+          pts.push(ctm ? new DOMPoint(p.x, p.y).matrixTransform(ctm) : p);
+        }
+        return pts;
+      });
+      svg.querySelectorAll('g.edgeLabel, g.edgeTerminals').forEach(function (label) {
+        var r = label.getBoundingClientRect();
+        if (!r.width) return;
+        var cx = r.left + r.width / 2, cy = r.top + r.height / 2, best = -1, bestD = Infinity;
+        samples.forEach(function (pts, i) {
+          pts.forEach(function (p) {
+            var d = Math.hypot(p.x - cx, p.y - cy);
+            if (d < bestD) { bestD = d; best = i; }
+          });
+        });
+        if (best >= 0) labelOwner.push({ label: label, edge: edges[best] });
+      });
+    }
+
+    function light(set, edgeTest) {
+      if (!labelOwner) measureLabels();
+      svg.classList.add('cd-focus');
+      names.forEach(function (n) { nodes[n].classList.toggle('cd-hot', !!set[n]); });
+      edges.forEach(function (e) { e.path.classList.toggle('cd-hot', !!edgeTest(e)); });
+      labelOwner.forEach(function (o) { o.label.classList.toggle('cd-hot', !!edgeTest(o.edge)); });
+    }
+
+    function clear() {
+      svg.classList.remove('cd-focus');
+      svg.querySelectorAll('.cd-hot, .cd-self').forEach(function (x) { x.classList.remove('cd-hot', 'cd-self'); });
+      bar.querySelectorAll('.cd-chip').forEach(function (c) { c.classList.remove('on'); });
+      info.innerHTML = hint;
+    }
+
+    function showClass(name) {
+      var set = {}; set[name] = true;
+      var links = [];
+      edges.forEach(function (e) {
+        if (e.a === name && links.indexOf(e.b) < 0) links.push(e.b);
+        if (e.b === name && links.indexOf(e.a) < 0) links.push(e.a);
+      });
+      links.forEach(function (l) { set[l] = true; });
+      light(set, function (e) { return e.a === name || e.b === name; });
+      nodes[name].classList.add('cd-self');
+
+      var mine = used.filter(function (p) { return p.classes[name]; });
+      bar.querySelectorAll('.cd-chip').forEach(function (c) {
+        c.classList.toggle('on', mine.indexOf(used[+c.dataset.p]) >= 0);
+      });
+      var duty = state.responsibilities[name], role = state.roles[name];
+      info.innerHTML = '<p><b>' + escapeHtml(name) + '</b> · ' +
+        (links.length ? 'linked to ' + links.map(escapeHtml).join(', ') : 'no links') + '</p>' +
+        (duty ? '<p class="cd-duty">' + rcCap(escapeHtml(duty)) + '.</p>' : '') +
+        (role ? '<p class="cd-duty">Called by ' + escapeHtml(role.by) + '. Implemented by ' + escapeHtml(role.impl) + '.</p>' : '') +
+        (mine.length ? mine.map(function (p) {
+          // Only the rows that name this class or the interface it implements.
+          var own = p.rows.filter(function (r) {
+            return r.classes[name] || (parentOf[name] || []).some(function (par) { return r.classes[par]; });
+          }).map(function (r) { return r.why; });
+          return '<p><span class="cd-tag">' + escapeHtml(p.name) + '</span>' + escapeHtml((own.length ? own : p.why).join(' ')) + '</p>';
+        }).join('') : (used.length ? '<p class="cd-none">Not part of a listed pattern.</p>' : ''));
+    }
+
+    function showPattern(i) {
+      var p = used[i];
+      light(p.classes, function (e) { return p.classes[e.a] && p.classes[e.b]; });
+      bar.querySelectorAll('.cd-chip').forEach(function (c) { c.classList.toggle('on', +c.dataset.p === i); });
+      var inDiagram = names.filter(function (n) { return p.classes[n]; });
+      info.innerHTML = '<p><span class="cd-tag">' + escapeHtml(p.name) + '</span>' +
+        inDiagram.map(escapeHtml).join(', ') + '</p><p>' + escapeHtml(p.why.join(' ')) + '</p>';
+    }
+
+    // A tap pins the view so touch screens work; hover and focus show it live.
+    var pinned = null;
+    function pin(key, show) {
+      if (pinned === key) { pinned = null; clear(); return; }
+      pinned = key; show();
+    }
+    names.forEach(function (n) {
+      var g = nodes[n];
+      g.addEventListener('mouseenter', function () { if (!pinned) showClass(n); });
+      g.addEventListener('mouseleave', function () { if (!pinned) clear(); });
+      g.addEventListener('focus', function () { showClass(n); });
+      g.addEventListener('blur', function () { if (!pinned) clear(); });
+      g.addEventListener('click', function () { pin('c:' + n, function () { showClass(n); }); });
+    });
+    // A type elsewhere in the note asks to be shown: pin it.
+    fig.addEventListener('cd-show', function (event) {
+      var n = event.detail;
+      if (!nodes[n]) return;
+      pinned = 'c:' + n;
+      showClass(n);
+    });
+    bar.querySelectorAll('.cd-chip').forEach(function (c) {
+      var i = +c.dataset.p;
+      c.addEventListener('mouseenter', function () { if (!pinned) showPattern(i); });
+      c.addEventListener('mouseleave', function () { if (!pinned) clear(); });
+      c.addEventListener('focus', function () { if (!pinned) showPattern(i); });
+      c.addEventListener('blur', function () { if (!pinned) clear(); });
+      c.addEventListener('click', function () { pin('p:' + i, function () { showPattern(i); }); });
+    });
+  }
+
+  /* ───────────────────────── LLD render contract ─────────────────────────
+     markdown/lld/LLD_PLAYBOOK.md gives each LLD section a fixed shape: an exact
+     heading, exact table headers, and fixed bold paragraph leads. This pass
+     finds those shapes and draws a visual for each one. The Markdown the
+     visual came from stays one click away ("Text"). A section that does not
+     match its shape stays as plain Markdown. */
+
+  // Standard terms for what a noun becomes. The last two show only when used.
+  var RC_BINS = [
+    { id: 'entity',       name: 'Entity',       def: 'Has an identity and a lifecycle.' },
+    { id: 'value object', name: 'Value Object', def: 'No identity. Equal when the fields are equal.' },
+    { id: 'interface',    name: 'Interface',    def: 'Behaviour behind an interface: a port or a strategy.' },
+    { id: 'attribute',    name: 'Attribute',    def: 'A field or a role inside another type.' },
+    { id: 'derived',      name: 'Derived',      def: 'Calculated from other data. Not a source of truth.' },
+    { id: 'synonym',      name: 'Synonym',      def: 'The same thing as another noun.', optional: true },
+    { id: 'event',        name: 'Event',        def: 'An immutable record that something happened.', optional: true }
+  ];
+
+  function sectionKey(h) {
+    return headingText(h).replace(/^\s*\d+[.)]\s*/, '').trim().toLowerCase();
+  }
+
+  // Top-level sections: each h2 with the nodes up to the next h2 or h1.
+  function rcSections(host) {
+    var out = [], cur = null;
+    Array.prototype.slice.call(host.children).forEach(function (node) {
+      if (node.tagName === 'H1') { cur = null; return; }
+      if (node.tagName === 'H2') { cur = { h: node, key: sectionKey(node), nodes: [] }; out.push(cur); return; }
+      if (cur) cur.nodes.push(node);
+    });
+    return out;
+  }
+
+  // Split a section's nodes at its h3 headings.
+  function rcSubsections(nodes) {
+    var out = [], cur = null;
+    nodes.forEach(function (node) {
+      if (node.tagName === 'H3') { cur = { h: node, key: sectionKey(node), nodes: [] }; out.push(cur); return; }
+      if (cur) cur.nodes.push(node);
+    });
+    return out;
+  }
+
+  // The first table whose leading headers are exactly `headers`.
+  function rcTable(nodes, headers) {
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      var table = n.tagName === 'TABLE' ? n : n.querySelector && n.querySelector(':scope > table');
+      if (!table) continue;
+      var ths = table.querySelectorAll('thead th');
+      if (ths.length < headers.length) continue;
+      var match = headers.every(function (h, k) { return ths[k].textContent.trim().toLowerCase() === h.toLowerCase(); });
+      if (!match) continue;
+      return {
+        node: n,
+        rows: Array.prototype.map.call(table.querySelectorAll('tbody tr'), function (tr) {
+          return Array.prototype.map.call(tr.children, function (td) {
+            return { html: td.innerHTML.trim(), text: td.textContent.trim() };
+          });
+        })
+      };
+    }
+    return null;
+  }
+
+  // A paragraph that opens with **Label:** (or **Label.**). Returns the rest.
+  function rcLead(node, test) {
+    if (!node || node.tagName !== 'P') return null;
+    var first = node.firstChild;
+    while (first && first.nodeType === 3 && !first.nodeValue.trim()) first = first.nextSibling;
+    if (!first || first.tagName !== 'STRONG') return null;
+    var label = first.textContent.trim().replace(/[:.]\s*$/, '');
+    if (!test(label.toLowerCase(), label)) return null;
+    var clone = node.cloneNode(true);
+    clone.removeChild(clone.querySelector('strong'));
+    return { node: node, label: label, html: clone.innerHTML.trim().replace(/^[:.]\s*/, '') };
+  }
+
+  function rcFindLead(nodes, name) {
+    for (var i = 0; i < nodes.length; i++) {
+      var hit = rcLead(nodes[i], function (l) { return l === name; });
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  // Leads often continue a sentence in lower case; a card starts one.
+  function rcCap(html) {
+    return html.replace(/^([a-z])/, function (c) { return c.toUpperCase(); });
+  }
+
+  function rcEl(tag, cls, html) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (html !== undefined) n.innerHTML = html;
+    return n;
+  }
+
+  /* Put `visual` where `anchor` was, and move `textNodes` into a hidden
+     container behind a Text / Visual switch. Returns the bar's tool slot. */
+  function rcMount(anchor, textNodes, visual, label) {
+    var wrap = rcEl('div', 'rc');
+    var bar = rcEl('div', 'rc-bar',
+      '<span class="rc-label">' + escapeHtml(label) + '</span><span class="rc-tools"></span>' +
+      '<button type="button" class="rc-swap" title="Show the Markdown this view is drawn from">Text</button>');
+    var text = rcEl('div', 'rc-text');
+    text.hidden = true;
+    anchor.parentNode.insertBefore(wrap, anchor);
+    textNodes.forEach(function (n) { if (n) text.appendChild(n); });
+    wrap.appendChild(bar);
+    wrap.appendChild(visual);
+    wrap.appendChild(text);
+    bar.querySelector('.rc-swap').addEventListener('click', function (event) {
+      var showText = text.hidden;
+      text.hidden = !showText;
+      visual.hidden = showText;
+      event.currentTarget.textContent = showText ? 'Visual' : 'Text';
+    });
+    return bar.querySelector('.rc-tools');
+  }
+
+  function rcTool(slot, label, onClick) {
+    var b = rcEl('button', 'rc-tool', escapeHtml(label));
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    slot.appendChild(b);
+    return b;
+  }
+
+  /* Flip cards: both faces share one grid cell, so a card is as tall as its
+     longer face and the grid never jumps when a card turns. */
+  function rcFlip(front, back, cls) {
+    var card = rcEl('div', 'rc-flip' + (cls ? ' ' + cls : ''),
+      '<div class="rc-flip-in"><div class="rc-face front">' + front + '</div>' +
+      '<div class="rc-face back">' + back + '</div></div>');
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-pressed', 'false');
+    function turn() {
+      var on = card.classList.toggle('flipped');
+      card.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    card.addEventListener('click', function (event) { if (!event.target.closest('a, .rc-type')) turn(); });
+    card.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); turn(); }
+    });
+    return card;
+  }
+
+  function rcFlipAll(slot, grid) {
+    var b = rcTool(slot, 'Flip all', function () {
+      var cards = grid.querySelectorAll('.rc-flip');
+      var anyFront = Array.prototype.some.call(cards, function (c) { return !c.classList.contains('flipped'); });
+      cards.forEach(function (c) {
+        c.classList.toggle('flipped', anyFront);
+        c.setAttribute('aria-pressed', anyFront ? 'true' : 'false');
+      });
+      b.textContent = anyFront ? 'Turn back' : 'Flip all';
+    });
+  }
+
+  /* ── one renderer per section ── */
+
+  function rcPositioning(sec) {
+    var ul = sec.nodes.filter(function (n) { return n.tagName === 'UL'; })[0];
+    if (!ul) return;
+    var staff = rcFindLead(sec.nodes, 'staff signal');
+    var items = Array.prototype.map.call(ul.children, function (li) { return li.innerHTML; });
+    var v = rcEl('div', 'rc-signals',
+      '<ol class="rc-tiles">' + items.map(function (html, i) {
+        return '<li><span class="n">' + (i + 1) + '</span><div>' + html + '</div></li>';
+      }).join('') + '</ol>' +
+      (staff ? '<div class="rc-banner"><span class="k">Staff signal</span><p>' + rcCap(staff.html) + '</p></div>' : ''));
+    rcMount(ul, [ul, staff && staff.node], v, 'Graded signals · ' + items.length);
+  }
+
+  function rcDesigning(sec) {
+    var t = rcTable(sec.nodes, ['Action', 'What it does', 'Writes?']);
+    if (!t) return;
+    function lane(write) {
+      var rows = t.rows.filter(function (r) { return /^yes/i.test(r[2].text) === write; });
+      if (!rows.length) return '';
+      return '<div class="rc-lane ' + (write ? 'w' : 'r') + '"><p class="rc-lane-h">' +
+        (write ? 'Writes · change state' : 'Reads · change nothing') + '</p>' +
+        rows.map(function (r) {
+          return '<div class="rc-action"><b>' + r[0].html + '</b><p>' + r[1].html + '</p></div>';
+        }).join('') + '</div>';
+    }
+    var v = rcEl('div', 'rc-lanes', lane(true) + lane(false));
+    rcMount(t.node, [t.node], v, 'Actions · ' + t.rows.length);
+  }
+
+  function rcGlossary(sec, ctx) {
+    var t = rcTable(sec.nodes, ['Term', 'Meaning in this design']);
+    if (!t) return;
+    t.rows.forEach(function (r) { ctx.terms.push({ term: r[0].text, def: r[1].text }); });
+    var v = rcEl('div', 'rc-gloss', t.rows.map(function (r) {
+      return '<div><dt>' + r[0].html + '</dt><dd>' + r[1].html + '</dd></div>';
+    }).join(''));
+    rcMount(t.node, [t.node], v, 'Terms · ' + t.rows.length + ' · hover a dotted term in the note to see its meaning');
+  }
+
+  function rcClarifying(sec) {
+    var t = rcTable(sec.nodes, ['Question', 'What it changes']);
+    if (!t) return;
+    var assume = rcFindLead(sec.nodes, 'assumptions');
+    var v = rcEl('div', 'rc-clarify');
+    var grid = rcEl('div', 'rc-flips');
+    t.rows.forEach(function (r, i) {
+      grid.appendChild(rcFlip(
+        '<span class="k">Q' + (i + 1) + '</span><p>' + r[0].html + '</p><span class="hint">What does it change?</span>',
+        '<span class="k">Changes</span><p>' + r[1].html + '</p>'));
+    });
+    v.appendChild(grid);
+    if (assume) {
+      v.appendChild(rcEl('div', 'rc-strip', '<span class="k">Assumptions</span>' +
+        assume.html.split(/;\s*/).filter(Boolean).map(function (a) {
+          return '<span class="rc-pill">' + rcCap(a.replace(/\.\s*$/, '')) + '</span>';
+        }).join('')));
+    }
+    var tools = rcMount(t.node, [t.node, assume && assume.node], v, 'Clarifying questions · ' + t.rows.length);
+    rcFlipAll(tools, grid);
+  }
+
+  function rcRequirements(sec) {
+    var t = rcTable(sec.nodes, ['Requirement', 'Primary use case', 'Observable result']);
+    if (!t) return;
+    var v = rcEl('div', 'rc-reqs', t.rows.map(function (r) {
+      return '<div class="rc-req"><b>' + r[0].html + '</b>' +
+        '<p class="uc"><span class="k">Use case</span>' + r[1].html + '</p>' +
+        '<p class="ob"><span class="k">You can see</span>' + r[2].html + '</p></div>';
+    }).join(''));
+    rcMount(t.node, [t.node], v, 'Requirements · ' + t.rows.length);
+  }
+
+  function rcEntities(sec) {
+    var t = rcTable(sec.nodes, ['Noun', 'Becomes', 'Reason']);
+    // The responsibility block feeds the class diagram's hover panel.
+    sec.nodes.forEach(function (n) {
+      if (!n.classList || !n.classList.contains('slab')) return;
+      n.textContent.split('\n').forEach(function (line) {
+        var m = line.match(/^\s*([A-Z]\w*)\s{2,}(\S.*)$/);
+        if (m) state.responsibilities[m[1]] = m[2].trim();
+      });
+    });
+    if (!t) return;
+    var nouns = rcFindLead(sec.nodes, 'nouns');
+
+    var items = t.rows.map(function (r, i) {
+      var head = r[1].text.toLowerCase();
+      var word = (RC_BINS.filter(function (b) { return head.indexOf(b.id) === 0; })[0] || {}).id || '';
+      var type = (r[1].html.match(/<code>([^<]+)<\/code>/) || [])[1] || '';
+      return { i: i, noun: r[0].html, bin: word, type: type, reason: r[2].html };
+    });
+    var v = rcEl('div', 'rc-sorter');
+    v.innerHTML =
+      '<p class="rc-sub">Pick a noun, then pick the bin it belongs in.</p>' +
+      '<div class="rc-pool"></div>' +
+      '<div class="rc-bins">' + RC_BINS.filter(function (b) {
+        return !b.optional || items.some(function (it) { return it.bin === b.id; });
+      }).map(function (b) {
+        return '<div class="rc-bin" data-bin="' + b.id + '" role="button" tabindex="0">' +
+          '<p class="rc-bin-h"><b>' + b.name + '</b><span>' + b.def + '</span></p><div class="rc-bin-items"></div></div>';
+      }).join('') + '</div>';
+    var pool = v.querySelector('.rc-pool');
+    var picked = null, misses = 0;
+
+    items.forEach(function (it) {
+      var chip = rcEl('button', 'rc-noun', it.noun);
+      chip.type = 'button';
+      chip.dataset.i = it.i;
+      chip.addEventListener('click', function () {
+        pool.querySelectorAll('.rc-noun.sel').forEach(function (c) { c.classList.remove('sel'); });
+        picked = picked === it ? null : it;
+        if (picked) chip.classList.add('sel');
+        v.classList.toggle('picking', !!picked);
+      });
+      pool.appendChild(chip);
+    });
+
+    function place(it) {
+      var chip = pool.querySelector('.rc-noun[data-i="' + it.i + '"]');
+      if (chip) chip.remove();
+      var bin = v.querySelector('.rc-bin[data-bin="' + it.bin + '"] .rc-bin-items');
+      if (!bin) return;
+      bin.appendChild(rcEl('div', 'rc-sorted',
+        '<b>' + it.noun + '</b>' + (it.type ? ' → <code>' + escapeHtml(it.type) + '</code>' : '') +
+        '<p>' + it.reason + '</p>'));
+      score();
+    }
+
+    function score() {
+      var left = pool.children.length;
+      status.textContent = (items.length - left) + '/' + items.length + ' sorted' +
+        (misses ? ' · ' + misses + ' miss' + (misses > 1 ? 'es' : '') : '');
+      if (!left) pool.innerHTML = '<p class="rc-done">All sorted.</p>';
+    }
+
+    v.querySelectorAll('.rc-bin').forEach(function (bin) {
+      function drop() {
+        if (!picked) return;
+        if (bin.dataset.bin === picked.bin) {
+          place(picked);
+        } else {
+          misses++;
+          bin.classList.remove('miss');
+          void bin.offsetWidth;  // restart the shake
+          bin.classList.add('miss');
+          setTimeout(function () { bin.classList.remove('miss'); }, 900);
+          score();
+        }
+        picked = null;
+        v.classList.remove('picking');
+        pool.querySelectorAll('.rc-noun.sel').forEach(function (c) { c.classList.remove('sel'); });
+      }
+      bin.addEventListener('click', drop);
+      bin.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); drop(); }
+      });
+    });
+
+    var tools = rcMount(t.node, [nouns && nouns.node, t.node], v, 'Noun sorter · ' + items.length + ' nouns');
+    var status = rcEl('span', 'rc-status');
+    tools.appendChild(status);
+    rcTool(tools, 'Sort all', function () {
+      items.forEach(function (it) { if (pool.querySelector('.rc-noun[data-i="' + it.i + '"]')) place(it); });
+    });
+    score();
+  }
+
+  function rcCoreTypes(sec) {
+    var order = ['primitives and enums', 'value types', 'interfaces', 'entities'];
+    var subs = rcSubsections(sec.nodes).filter(function (s) { return order.indexOf(s.key) > -1; });
+    if (subs.length < 2) return;
+    var v = rcEl('div', 'tab-widget rc-tabs');
+    var nav = rcEl('div', 'tab-widget-nav');
+    var panels = rcEl('div', 'tab-widget-panels');
+    v.appendChild(nav);
+    v.appendChild(panels);
+    var originals = [];
+    subs.forEach(function (s, i) {
+      var btn = rcEl('button', 'tab-widget-btn' + (i ? '' : ' active'), escapeHtml(headingText(s.h)));
+      btn.type = 'button';
+      var panel = rcEl('div', 'tab-widget-panel' + (i ? '' : ' active'));
+      s.nodes.forEach(function (n) { panel.appendChild(n.cloneNode(true)); });
+      btn.addEventListener('click', function () {
+        nav.querySelectorAll('.active').forEach(function (b) { b.classList.remove('active'); });
+        panels.querySelectorAll('.active').forEach(function (p) { p.classList.remove('active'); });
+        btn.classList.add('active');
+        panel.classList.add('active');
+      });
+      nav.appendChild(btn);
+      panels.appendChild(panel);
+      originals.push(s.h);
+      originals.push.apply(originals, s.nodes);
+      if (s.key === 'interfaces') {
+        s.nodes.forEach(function (n) {
+          n.textContent.split('\n').forEach(function (line) {
+            var m = line.match(/\/\/\s*(\w+) is called by (.+?); implemented by (.+?)\.?\s*$/);
+            if (m) state.roles[m[1]] = { by: m[2], impl: m[3] };
+          });
+        });
+      }
+    });
+    rcMount(subs[0].h, originals, v, 'Core types · ' + subs.length + ' groups');
+  }
+
+  function rcPatterns(sec) {
+    var t = rcTable(sec.nodes, ['Pattern', 'Where', 'Why it fits']);
+    if (t) {
+      var groups = [], byName = {};
+      t.rows.forEach(function (r) {
+        var g = byName[r[0].text];
+        if (!g) { g = byName[r[0].text] = { name: r[0].html, rows: [] }; groups.push(g); }
+        g.rows.push(r);
+      });
+      var v = rcEl('div', 'rc-patterns', groups.map(function (g) {
+        return '<div class="rc-pattern"><p class="rc-pattern-h">' + g.name + '</p>' + g.rows.map(function (r) {
+          return '<div class="rc-where">' + r[1].html + '</div><p>' + r[2].html + '</p>';
+        }).join('') + '</div>';
+      }).join(''));
+      rcMount(t.node, [t.node], v, 'Patterns · click a type to find it in the diagram');
+    }
+
+    var solid = rcSubsections(sec.nodes).filter(function (s) { return s.key === 'solid in this design'; })[0];
+    if (!solid) return;
+    var names = ['single responsibility', 'open/closed', 'liskov substitution', 'interface segregation', 'dependency inversion'];
+    var leads = [];
+    solid.nodes.forEach(function (n) {
+      var hit = rcLead(n, function (l) { return names.indexOf(l) > -1; });
+      if (hit) leads.push(hit);
+    });
+    if (!leads.length) return;
+    var tabs = rcEl('div', 'tab-widget rc-tabs rc-solid');
+    var nav = rcEl('div', 'tab-widget-nav');
+    var panels = rcEl('div', 'tab-widget-panels');
+    tabs.appendChild(nav);
+    tabs.appendChild(panels);
+    leads.forEach(function (l, i) {
+      var btn = rcEl('button', 'tab-widget-btn' + (i ? '' : ' active'),
+        '<b>' + l.label.charAt(0) + '</b> ' + escapeHtml(l.label));
+      btn.type = 'button';
+      var panel = rcEl('div', 'tab-widget-panel' + (i ? '' : ' active'), '<p>' + rcCap(l.html) + '</p>');
+      btn.addEventListener('click', function () {
+        nav.querySelectorAll('.active').forEach(function (b) { b.classList.remove('active'); });
+        panels.querySelectorAll('.active').forEach(function (p) { p.classList.remove('active'); });
+        btn.classList.add('active');
+        panel.classList.add('active');
+      });
+      nav.appendChild(btn);
+      panels.appendChild(panel);
+    });
+    rcMount(solid.h, [solid.h].concat(leads.map(function (l) { return l.node; })), tabs, 'SOLID in this design');
+  }
+
+  function rcDecisions(sec) {
+    var subs = rcSubsections(sec.nodes);
+    var cards = [];
+    subs.forEach(function (s) {
+      var chosen = rcFindLead(s.nodes, 'chosen');
+      if (!chosen) return;
+      var rejected = [];
+      s.nodes.forEach(function (n) {
+        var hit = rcLead(n, function (l) { return l.indexOf('rejected:') === 0; });
+        if (hit) rejected.push(hit);
+      });
+      cards.push({ s: s, chosen: chosen, rejected: rejected });
+    });
+    if (!cards.length) return;
+    var grid = rcEl('div', 'rc-flips rc-decisions');
+    var originals = [];
+    cards.forEach(function (c) {
+      var title = escapeHtml(headingText(c.s.h));
+      grid.appendChild(rcFlip(
+        '<p class="ttl">' + title + '</p><span class="k ok">Chosen</span><p>' + rcCap(c.chosen.html) + '</p>' +
+          (c.rejected.length ? '<span class="hint">' + c.rejected.length + ' rejected option' +
+            (c.rejected.length > 1 ? 's' : '') + ' on the back</span>' : ''),
+        '<p class="ttl">' + title + '</p>' + c.rejected.map(function (r) {
+          return '<span class="k no">Rejected</span><p><b>' + r.label.replace(/^rejected:\s*/i, '') + '.</b> ' + r.html + '</p>';
+        }).join(''),
+        'wide'));
+      originals.push(c.s.h);
+      originals.push.apply(originals, c.s.nodes);
+    });
+    var tools = rcMount(cards[0].s.h, originals, grid, 'Decisions · ' + cards.length);
+    rcFlipAll(tools, grid);
+  }
+
+  function rcEdgeCases(sec) {
+    var t = rcTable(sec.nodes, ['Scenario', 'Handling']);
+    if (!t) return;
+    var v = rcEl('div', 'rc-quiz');
+    var list = rcEl('div', 'rc-quiz-list');
+    t.rows.forEach(function (r) {
+      var item = rcEl('div', 'rc-q',
+        '<p class="s">' + r[0].html + '</p><p class="a">' + r[1].html + '</p>');
+      item.tabIndex = 0;
+      item.setAttribute('role', 'button');
+      item.dataset.text = (r[0].text + ' ' + r[1].text).toLowerCase();
+      function show() { item.classList.toggle('open'); count(); }
+      item.addEventListener('click', function (event) { if (!event.target.closest('a, .rc-type')) show(); });
+      item.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); show(); }
+      });
+      list.appendChild(item);
+    });
+    var find = rcEl('input', 'rc-find');
+    find.type = 'search';
+    find.placeholder = 'Filter the scenarios…';
+    find.addEventListener('input', function () {
+      var q = find.value.trim().toLowerCase();
+      list.querySelectorAll('.rc-q').forEach(function (it) { it.hidden = !!q && it.dataset.text.indexOf(q) < 0; });
+    });
+    v.appendChild(find);
+    v.appendChild(list);
+    var tools = rcMount(t.node, [t.node], v, 'Edge cases · say the handling, then check');
+    var status = rcEl('span', 'rc-status');
+    tools.appendChild(status);
+    function count() {
+      status.textContent = list.querySelectorAll('.rc-q.open').length + '/' + t.rows.length + ' open';
+    }
+    rcTool(tools, 'Open all', function () {
+      var anyClosed = list.querySelector('.rc-q:not(.open)');
+      list.querySelectorAll('.rc-q').forEach(function (it) { it.classList.toggle('open', !!anyClosed); });
+      count();
+    });
+    count();
+  }
+
+  function rcExtensions(sec) {
+    var t = rcTable(sec.nodes, ['Extension', 'What changes']);
+    if (!t) return;
+    var v = rcEl('div', 'rc-exts', t.rows.map(function (r) {
+      return '<div class="rc-ext"><b>' + r[0].html + '</b><p>' + r[1].html + '</p></div>';
+    }).join(''));
+    rcMount(t.node, [t.node], v, 'Extension points · click a type to find it in the diagram');
+  }
+
+  function rcSummary(sec, ctx, note) {
+    var inv = rcSubsections(sec.nodes).filter(function (s) { return s.key === 'invariants'; })[0];
+    if (!inv) return;
+    var ol = inv.nodes.filter(function (n) { return n.tagName === 'OL'; })[0];
+    if (!ol) return;
+    var key = 'prep.inv.' + note.id;
+    var known = {};
+    try { known = JSON.parse(recall(key, '{}')) || {}; } catch (e) {}
+    var items = Array.prototype.map.call(ol.children, function (li) {
+      var hit = rcLead(rcEl('p', '', li.innerHTML), function () { return true; });
+      return hit ? { name: hit.label, html: hit.html } : { name: '', html: li.innerHTML };
+    });
+    var v = rcEl('ol', 'rc-invariants');
+    items.forEach(function (it, i) {
+      var row = rcEl('li', known[i] ? 'known' : '',
+        '<label class="chk" title="I can state this invariant"><input type="checkbox"' + (known[i] ? ' checked' : '') + '></label>' +
+        '<div class="body" role="button" tabindex="0"><b>' + escapeHtml(it.name || 'Invariant ' + (i + 1)) + '</b>' +
+        '<p>' + it.html + '</p></div>');
+      row.querySelector('input').addEventListener('change', function (event) {
+        if (event.target.checked) known[i] = 1; else delete known[i];
+        row.classList.toggle('known', event.target.checked);
+        store(key, JSON.stringify(known));
+        count();
+      });
+      var body = row.querySelector('.body');
+      function open() { row.classList.toggle('open'); }
+      body.addEventListener('click', function (event) { if (!event.target.closest('a, .rc-type')) open(); });
+      body.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); }
+      });
+      v.appendChild(row);
+    });
+    var tools = rcMount(inv.h, [inv.h, ol], v, 'Invariants · name them, then check');
+    var status = rcEl('span', 'rc-status');
+    tools.appendChild(status);
+    function count() {
+      status.textContent = Object.keys(known).length + '/' + items.length + ' known';
+    }
+    rcTool(tools, 'Show all', function () {
+      var anyClosed = v.querySelector('li:not(.open)');
+      v.querySelectorAll('li').forEach(function (li) { li.classList.toggle('open', !!anyClosed); });
+    });
+    count();
+  }
+
+  var RC_RENDERERS = {
+    'interview positioning': rcPositioning,
+    'what are we designing?': rcDesigning,
+    'glossary': rcGlossary,
+    'clarifying questions': rcClarifying,
+    'requirements and use cases': rcRequirements,
+    'how we derive the entities': rcEntities,
+    'core types': rcCoreTypes,
+    'design patterns used': rcPatterns,
+    'key design decisions and rejected alternatives': rcDecisions,
+    'edge cases the interviewer will probe': rcEdgeCases,
+    'extension points': rcExtensions,
+    'staff-level summary': rcSummary
+  };
+
+  function renderContract(host, note) {
+    state.responsibilities = {};
+    state.roles = {};
+    state.diagramClasses = {};
+    if (note.topic !== 'lld') return;
+
+    // Class names from the note's class diagram, so a backticked type anywhere
+    // in the note can point at its box.
+    host.querySelectorAll('.mermaid-figure').forEach(function (fig) {
+      var src = fig.dataset.mermaid || '';
+      if (!/^\s*classDiagram/.test(src)) return;
+      src.replace(/^\s*class\s+(\w+)/gm, function (m, name) { state.diagramClasses[name] = true; });
+    });
+
+    var ctx = { terms: [] };
+    rcSections(host).forEach(function (sec) {
+      var fn = RC_RENDERERS[sec.key];
+      if (!fn) return;
+      try { fn(sec, ctx, note); } catch (e) { console.warn('render contract: ' + sec.key, e); }
+    });
+    rcLinkTypes(host);
+    if (ctx.terms.length) rcGlossaryHover(host, ctx.terms);
+  }
+
+  /* A backticked type that the class diagram draws: hover shows its
+     responsibility, click shows it in the diagram. */
+  function rcLinkTypes(host) {
+    var names = state.diagramClasses;
+    if (!Object.keys(names).length) return;
+    host.querySelectorAll('code').forEach(function (code) {
+      if (code.closest('pre, .slab, .mermaid-figure, .rc-text, h1, h2, h3, h4')) return;
+      var name = code.textContent.trim().replace(/[\[<~(].*$/, '').split('.')[0];
+      if (!names[name]) return;
+      code.classList.add('rc-type');
+      code.dataset.cls = name;
+      code.tabIndex = 0;
+      var tip = state.responsibilities[name];
+      if (tip) code.dataset.tip = name + ': ' + rcCap(tip) + '.';
+    });
+  }
+
+  var rcTipNode = null;
+  function rcTip(target) {
+    if (!rcTipNode) {
+      rcTipNode = rcEl('div', 'rc-tip');
+      rcTipNode.hidden = true;
+      document.body.appendChild(rcTipNode);
+    }
+    if (!target) { rcTipNode.hidden = true; return; }
+    rcTipNode.textContent = target.dataset.tip;
+    rcTipNode.hidden = false;
+    var box = target.getBoundingClientRect(), pane = el.pane.getBoundingClientRect();
+    var w = rcTipNode.offsetWidth, h = rcTipNode.offsetHeight;
+    var left = Math.max(pane.left + 8, Math.min(box.left, pane.right - w - 12));
+    var top = box.top - h - 8;
+    if (top < pane.top + 4) top = box.bottom + 8;
+    rcTipNode.style.left = left + 'px';
+    rcTipNode.style.top = top + 'px';
+  }
+
+  function rcShowInDiagram(name) {
+    var fig = el.doc.querySelector('.cd-live');
+    if (!fig) return toast('The class diagram is still loading');
+    fig.scrollIntoView({ block: 'center' });
+    fig.dispatchEvent(new CustomEvent('cd-show', { detail: name }));
+  }
+
+  /* Glossary terms get a dotted underline and a hover meaning: the first use
+     in each section, outside code, headings, tables and the visuals. */
+  function rcGlossaryHover(host, terms) {
+    var sorted = terms.slice().sort(function (a, b) { return b.term.length - a.term.length; });
+    var byLower = {};
+    sorted.forEach(function (t) { byLower[t.term.toLowerCase()] = t; });
+    var re = new RegExp('\\b(' + sorted.map(function (t) {
+      return t.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }).join('|') + ')(?:s|es)?\\b', 'i');
+
+    var seen = {};
+    Array.prototype.slice.call(host.children).forEach(function (block) {
+      if (block.tagName === 'H2') { seen = {}; return; }
+      if (/^H[1-4]$/.test(block.tagName) || block.classList.contains('rc') ||
+          block.classList.contains('slab') || block.classList.contains('mermaid-figure') ||
+          block.classList.contains('table-scroll')) return;
+      var walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+      var nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      nodes.forEach(function (node) {
+        if (node.parentNode.closest('code, pre, a, strong, .rc-term, figure, table')) return;
+        var m = node.nodeValue.match(re);
+        if (!m) return;
+        var t = byLower[m[1].toLowerCase()];
+        if (!t || seen[t.term]) return;
+        seen[t.term] = true;
+        var after = node.splitText(m.index);
+        after.splitText(m[0].length);
+        var span = rcEl('span', 'rc-term');
+        span.dataset.tip = t.term + ': ' + t.def;
+        span.tabIndex = 0;
+        span.textContent = after.nodeValue;
+        after.parentNode.replaceChild(span, after);
+      });
+    });
+  }
+
   /* ───────────────────────── outline + scroll spy ───────────────────────── */
 
   function buildOutline(note) {
     // h1[id]: the note's own part headings. The title h1 in .doc-head has no id.
-    var heads = Array.prototype.slice.call(el.doc.querySelectorAll('h1[id], h2, h3'));
+    var heads = Array.prototype.slice.call(el.doc.querySelectorAll('h1[id], h2, h3'))
+      .filter(function (h) { return !h.closest('.rc-text'); });
     state.headings = heads;
 
     var html = '<p class="rail-label">Contents</p>';
@@ -836,6 +1765,8 @@
     saveScroll();
     var token = ++state.token;
     state.current = note;
+    document.body.classList.remove('code-mode');
+    closeSymPop();
     store(LS.last, id);
     document.title = note.title + ' · Prep Reader';
     el.crumb.innerHTML = '<b>' + escapeHtml(note.title) + '</b><span class="crumb-sec"></span>';
@@ -859,7 +1790,9 @@
 
         mount(el.doc, nodes, token, function () {
           if (token !== state.token) return;
+          el.doc.appendChild(finishBar());
           el.doc.appendChild(pager(note));
+          paintMarkButtons();
           buildOutline(note);
           drawDiagrams();
 
@@ -897,17 +1830,464 @@
     if (!target) {
       var last = recall(LS.last, null);
       last = LEGACY_NOTE_IDS[last] || last;
-      var id = last && state.byId[last] ? last : state.order[0];
+      var id = last && (state.byId[last] || state.labById[last]) ? last : state.order[0];
       return go(id);
     }
     if (LEGACY_NOTE_IDS[target.id]) {
       return go(LEGACY_NOTE_IDS[target.id], target.anchor);
     }
+    if (state.labById[target.id]) return openLab(target.id, target.anchor);
     if (state.current && state.current.id === target.id && target.anchor) {
       var node = document.getElementById(target.anchor);
       if (node) { node.scrollIntoView({ block: 'start' }); return; }
     }
     openNote(target.id, target.anchor);
+  }
+
+  /* ───────────────────────── lab code view ─────────────────────────
+     A note that links to a folder under labs/ gets a second page: the lab's
+     code, with a file tree, line links, a symbol outline, and jump to
+     definition. Files are fetched from the repo at runtime, like notes. */
+
+  var LAB_LANG = { go: 'go', md: 'markdown', json: 'json', yaml: 'yaml', yml: 'yaml',
+                   sh: 'bash', sql: 'sql', proto: 'protobuf', py: 'python',
+                   js: 'javascript', ts: 'typescript', mod: 'go' };
+  var KIND_MARK = { type: 'T', func: 'ƒ', method: 'm', const: 'c', var: 'v' };
+
+  function labForPath(repoPath) {
+    for (var i = 0; i < state.labs.length; i++) {
+      var dir = state.labs[i].dir;
+      if (repoPath === dir || repoPath.indexOf(dir + '/') === 0) return state.labs[i];
+    }
+    return null;
+  }
+
+  // "group.go:42" → { file: 'group.go', line: 42 }; no anchor → the overview.
+  function parseLabAnchor(anchor) {
+    if (!anchor) return { file: null, line: 0 };
+    var hit = anchor.match(/^(.*?)(?::(\d+))?$/);
+    return { file: hit[1] || null, line: hit[2] ? parseInt(hit[2], 10) : 0 };
+  }
+
+  function labLang(path) {
+    var ext = path.split('.').pop().toLowerCase();
+    return LAB_LANG[ext] || null;
+  }
+
+  function openLab(id, anchor) {
+    var lab = state.labById[id];
+    var target = parseLabAnchor(anchor);
+
+    // Same lab already on screen: only switch the file or the line.
+    if (state.current === lab && el.doc.querySelector('.lab') && lab.texts) {
+      return showLabFile(lab, target);
+    }
+
+    saveScroll();
+    var token = ++state.token;
+    state.current = lab;
+    state.headings = [];
+    store(LS.last, id);
+    document.title = lab.title + ' · Prep Reader';
+    el.crumb.innerHTML = '<b>' + escapeHtml(lab.title) + '</b><span class="crumb-sec"></span>';
+    document.body.classList.add('code-mode');
+    el.doc.textContent = '';
+    el.doc.dataset.topic = lab.topic;
+    el.outline.dataset.topic = lab.topic;
+    el.outline.textContent = '';
+    markRailActive(id);
+
+    el.doc.appendChild(labHead(lab));
+    var wrap = document.createElement('div');
+    wrap.className = 'lab';
+    wrap.innerHTML = '<nav class="lab-tree" aria-label="Files"></nav>' +
+      '<section class="lab-main"><p class="lab-loading">Reading ' + lab.files.length + ' files…</p></section>';
+    el.doc.appendChild(wrap);
+    el.pane.scrollTop = 0;
+
+    Promise.all(lab.files.map(function (f) {
+      return fetch('../' + lab.dir + '/' + f.path, { cache: 'no-cache' })
+        .then(function (r) {
+          if (!r.ok) throw new Error(f.path + ': ' + r.status + ' ' + r.statusText);
+          return r.text();
+        });
+    })).then(function (texts) {
+      if (token !== state.token) return;
+      lab.texts = {};
+      lab.files.forEach(function (f, i) { lab.texts[f.path] = texts[i]; });
+      indexLab(lab);
+      paintTree(lab, wrap.querySelector('.lab-tree'));
+      wireCode(lab, wrap.querySelector('.lab-main'));
+      showLabFile(lab, target);
+    }).catch(function (err) {
+      if (token !== state.token) return;
+      wrap.querySelector('.lab-main').innerHTML = '<div class="notice"><h2>Could not read the lab</h2>' +
+        '<p>' + escapeHtml(String(err.message)) + '</p></div>';
+    });
+  }
+
+  function labHead(lab) {
+    var head = document.createElement('header');
+    head.className = 'doc-head';
+    var tests = lab.files.filter(function (f) { return f.test; }).length;
+    // Only a Go module gets a test command; other labs show none.
+    var isGo = lab.files.some(function (f) { return f.path === 'go.mod'; });
+    var run = 'cd ' + lab.dir + ' && go test -race ./...';
+    head.innerHTML =
+      '<p class="kicker">' + escapeHtml(lab.topicLabel) + ' · Lab</p>' +
+      '<h1>' + escapeHtml(lab.title) + '</h1>' +
+      '<div class="meta">' +
+        '<span class="chip">' + lab.files.length + ' files</span>' +
+        '<span class="chip">' + lab.lines.toLocaleString() + ' lines</span>' +
+        (tests ? '<span class="chip">' + tests + ' test file' + (tests > 1 ? 's' : '') + '</span>' : '') +
+        '<a class="chip link" href="#/' + lab.note + '">Read the design →</a>' +
+        (isGo ? '<button class="chip run" title="Copy the test command"><span>$</span> go test -race ./...</button>' : '') +
+      '</div>';
+    if (isGo) head.querySelector('.run').addEventListener('click', function () {
+      copyText(run).then(function () { toast('Copied · ' + run); });
+    });
+    return head;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    return Promise.resolve();
+  }
+
+  /* Definitions by name, with their doc comment and signature, for jump to
+     definition, hover cards and references. */
+  function indexLab(lab) {
+    lab.defs = {};
+    lab.symbols.forEach(function (s) {
+      var lines = lab.texts[s.file].split('\n');
+      var doc = [];
+      for (var i = s.line - 2; i >= 0 && /^\s*\/\//.test(lines[i]); i--) {
+        doc.unshift(lines[i].replace(/^\s*\/\/\s?/, ''));
+      }
+      s.doc = doc.join(' ');
+      s.sig = lines[s.line - 1].trim().replace(/\s*\{\s*$/, '');
+      (lab.defs[s.name] = lab.defs[s.name] || []).push(s);
+    });
+  }
+
+  function paintTree(lab, nav) {
+    function item(f) {
+      return '<a class="lab-file" href="#/' + lab.id + '::' + f.path + '" data-path="' + escapeHtml(f.path) + '">' +
+        '<span class="nm">' + escapeHtml(f.path) + '</span>' +
+        '<span class="n">' + f.lines + '</span></a>';
+    }
+    var source = lab.files.filter(function (f) { return !f.test; });
+    var tests = lab.files.filter(function (f) { return f.test; });
+    nav.innerHTML =
+      '<a class="lab-file overview" href="#/' + lab.id + '" data-path=""><span class="nm">Overview</span></a>' +
+      '<p class="rail-label">Source</p>' + source.map(item).join('') +
+      (tests.length ? '<p class="rail-label">Tests</p>' + tests.map(item).join('') : '');
+  }
+
+  function showLabFile(lab, target) {
+    var main = el.doc.querySelector('.lab-main');
+    if (!main) return;
+    closeSymPop();
+    var file = target.file && lab.texts[target.file] !== undefined ? target.file : null;
+
+    el.doc.querySelectorAll('.lab-file').forEach(function (a) {
+      a.classList.toggle('on', a.dataset.path === (file || ''));
+    });
+    var sec = el.crumb.querySelector('.crumb-sec');
+    if (sec) sec.textContent = file || 'Overview';
+
+    if (!file) {
+      main.dataset.file = '';
+      paintOverview(lab, main);
+      labOutline(lab, null);
+      return;
+    }
+    if (main.dataset.file !== file) {
+      main.dataset.file = file;
+      paintFile(lab, file, main);
+      labOutline(lab, file);
+    }
+    markLine(main, target.line, true);
+  }
+
+  function paintOverview(lab, main) {
+    var types = function (path) {
+      return lab.symbols.filter(function (s) { return s.file === path && s.kind === 'type'; });
+    };
+    // Go files when the lab has them; otherwise every file.
+    var goFiles = lab.files.filter(function (f) { return /\.go$/.test(f.path); });
+    var cards = (goFiles.length ? goFiles : lab.files).map(function (f) {
+      var t = types(f.path);
+      return '<a class="lab-card' + (f.test ? ' test' : '') + '" href="#/' + lab.id + '::' + f.path + '">' +
+        '<span class="top"><b>' + escapeHtml(f.path) + '</b><span>' + f.lines + ' lines</span></span>' +
+        (f.summary ? '<span class="sum">' + escapeHtml(f.summary) + '</span>' : '') +
+        (t.length ? '<span class="types">' + t.map(function (s) {
+          return '<code>' + escapeHtml(s.name) + '</code>';
+        }).join('') + '</span>' : '') +
+        '</a>';
+    }).join('');
+    main.innerHTML =
+      '<p class="lab-intro">Each card is one file: its first doc comment and the types it declares. ' +
+      'Open a file, then click a name to jump to its definition. Click a definition to list its uses.</p>' +
+      '<div class="lab-cards">' + cards + '</div>';
+  }
+
+  function paintFile(lab, path, main) {
+    var meta = lab.files.filter(function (f) { return f.path === path; })[0];
+    var text = lab.texts[path].replace(/\n$/, '');
+    var lang = labLang(path);
+    var html = lang && hljs.getLanguage(lang)
+      ? hljs.highlight(text, { language: lang, ignoreIllegals: true }).value
+      : escapeHtml(text);
+    var rows = splitHtmlLines(html).map(function (line, i) {
+      return '<span class="row" data-n="' + (i + 1) + '"><a class="ln" href="#/' + lab.id + '::' +
+        path + ':' + (i + 1) + '">' + (i + 1) + '</a><span class="lc">' + line + '</span></span>';
+    }).join('');
+
+    main.innerHTML =
+      '<div class="lab-bar"><b>' + escapeHtml(path) + '</b>' +
+        (meta.test ? '<span class="tag">test</span>' : '') +
+        '<span class="n">' + meta.lines + ' lines</span>' +
+        '<button class="tool copy-file" title="Copy the file">Copy</button>' +
+        '<a class="tool" href="../' + lab.dir + '/' + path + '" target="_blank" rel="noopener">Raw</a></div>' +
+      '<pre class="lab-pre"><code class="hljs">' + rows + '</code></pre>';
+
+    main.querySelector('.copy-file').addEventListener('click', function () {
+      copyText(lab.texts[path]).then(function () { toast('Copied ' + path); });
+    });
+    if (/\.go$/.test(path)) linkSymbols(lab, path, main.querySelector('code'));
+  }
+
+  /* hljs spans can cross line breaks (block comments, raw strings). Close the
+     open spans at each break and reopen them on the next line. */
+  function splitHtmlLines(html) {
+    var lines = [], cur = '', stack = [];
+    html.split(/(<span[^>]*>|<\/span>|\n)/).forEach(function (tok) {
+      if (tok === '\n') {
+        lines.push(cur + stack.map(function () { return '</span>'; }).join(''));
+        cur = stack.join('');
+      } else if (tok.indexOf('<span') === 0) {
+        stack.push(tok); cur += tok;
+      } else if (tok === '</span>') {
+        stack.pop(); cur += tok;
+      } else {
+        cur += tok;
+      }
+    });
+    lines.push(cur);
+    return lines;
+  }
+
+  /* Wrap every name that the package declares. A method name links only
+     after a dot, so a local `Add` variable does not. */
+  function linkSymbols(lab, path, code) {
+    var walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+    var nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (node) {
+      var parent = node.parentNode;
+      if (parent.closest('.hljs-comment, .hljs-string, .ln')) return;
+      var text = node.nodeValue, re = /[A-Za-z_]\w*/g, m, last = 0, frag = null;
+      while ((m = re.exec(text))) {
+        var defs = lab.defs[m[0]];
+        if (!defs) continue;
+        var row = parent.closest('.row');
+        var lineNo = row ? parseInt(row.dataset.n, 10) : 0;
+        var here = defs.filter(function (d) { return d.file === path && d.line === lineNo; });
+        var dotted = here.length ? here[0].kind === 'method'
+          : m.index > 0 && text.charAt(m.index - 1) === '.';
+        var pool = defs.filter(function (d) { return (d.kind === 'method') === dotted; });
+        if (!pool.length) continue;
+        var isDef = here.length > 0;
+        frag = frag || document.createDocumentFragment();
+        frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        var span = document.createElement('span');
+        span.className = 'sym' + (isDef ? ' def' : '');
+        span.dataset.name = m[0];
+        span.dataset.method = dotted ? '1' : '';
+        span.tabIndex = 0;
+        span.textContent = m[0];
+        frag.appendChild(span);
+        last = m.index + m[0].length;
+      }
+      if (!frag) return;
+      frag.appendChild(document.createTextNode(text.slice(last)));
+      parent.replaceChild(frag, node);
+    });
+  }
+
+  function symPool(lab, span) {
+    var dotted = span.dataset.method === '1';
+    return (lab.defs[span.dataset.name] || []).filter(function (d) { return (d.kind === 'method') === dotted; });
+  }
+
+  function references(lab, name, method) {
+    var re = new RegExp((method ? '\\.' : '\\b') + name + '\\b');
+    var out = [];
+    lab.files.forEach(function (f) {
+      if (!/\.go$/.test(f.path)) return;
+      lab.texts[f.path].split('\n').forEach(function (line, i) {
+        var bare = line.replace(/\/\/.*$/, '');
+        if (!re.test(bare)) return;
+        var isDef = (lab.defs[name] || []).some(function (d) { return d.file === f.path && d.line === i + 1; });
+        if (!isDef) out.push({ file: f.path, line: i + 1, text: line.trim() });
+      });
+    });
+    return out;
+  }
+
+  /* One delegated handler set per code pane: click a name to jump, click a
+     definition to list uses, hover a name to read its doc comment. */
+  function wireCode(lab, main) {
+    var hoverTimer = null;
+
+    main.addEventListener('click', function (event) {
+      var ln = event.target.closest('.ln');
+      if (ln) {
+        event.preventDefault();
+        history.replaceState(null, '', ln.getAttribute('href'));
+        markLine(main, parseInt(ln.textContent, 10), false);
+        return;
+      }
+      var span = event.target.closest('.sym');
+      if (!span) return;
+      clearTimeout(hoverTimer);
+      var pool = symPool(lab, span);
+      if (span.classList.contains('def')) {
+        var method = pool[0].kind === 'method';
+        var refs = references(lab, span.dataset.name, method);
+        // Uses are found by name, so say so when two types declare the same method.
+        var shared = pool.length > 1 ? ' (any of ' + pool.map(function (d) { return d.recv || d.file; }).join(', ') + ')' : '';
+        openSymPop(span, lab, (refs.length ? refs.length + ' use' + (refs.length > 1 ? 's' : '') : 'No uses') +
+          ' of ' + (method ? '.' : '') + span.dataset.name + shared, refs);
+      } else if (pool.length === 1) {
+        go(lab.id, pool[0].file + ':' + pool[0].line);
+      } else {
+        openSymPop(span, lab, pool.length + ' definitions of ' + span.dataset.name, pool.map(function (d) {
+          return { file: d.file, line: d.line, text: d.sig };
+        }));
+      }
+    });
+
+    main.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' && event.target.classList.contains('sym')) event.target.click();
+    });
+
+    main.addEventListener('mouseover', function (event) {
+      var span = event.target.closest('.sym');
+      if (!span || symPop.pinned) return;
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(function () { openSymCard(span, symPool(lab, span)); }, 260);
+    });
+    main.addEventListener('mouseout', function (event) {
+      if (!event.target.closest('.sym')) return;
+      clearTimeout(hoverTimer);
+      if (!symPop.pinned) closeSymPop();
+    });
+  }
+
+  function markLine(main, n, scroll) {
+    main.querySelectorAll('.row.hit').forEach(function (r) { r.classList.remove('hit'); });
+    if (!n) { if (scroll) el.pane.scrollTop = 0; return; }
+    var row = main.querySelector('.row[data-n="' + n + '"]');
+    if (!row) return;
+    row.classList.add('hit');
+    if (scroll) row.scrollIntoView({ block: 'center' });
+    el.outline.querySelectorAll('li').forEach(function (li) {
+      li.classList.toggle('on', parseInt(li.dataset.line, 10) === n);
+    });
+  }
+
+  /* The outline lists the symbols of the open file in source order, methods
+     indented under their type. On the overview it lists every type. */
+  function labOutline(lab, path) {
+    var syms = lab.symbols.filter(function (s) { return path ? s.file === path : s.kind === 'type'; });
+    var html = '<p class="rail-label">' + (path ? 'In this file' : 'Types') + '</p>';
+    if (syms.length) {
+      html += '<ol>' + syms.map(function (s) {
+        var label = s.recv && !path ? s.recv + '.' + s.name : s.name;
+        return '<li class="' + (s.kind === 'method' ? 'h3' : 'h2') + '" data-line="' + (path ? s.line : 0) + '">' +
+          '<a href="#/' + lab.id + '::' + s.file + ':' + s.line + '">' +
+          '<span><i class="kind k-' + s.kind + '">' + KIND_MARK[s.kind] + '</i>' + escapeHtml(label) + '</span>' +
+          (path ? '' : '<span class="min">' + escapeHtml(s.file) + '</span>') + '</a></li>';
+      }).join('') + '</ol>';
+    } else {
+      html += '<p class="stat" style="border:0;margin:0;padding-left:4px">No declarations.</p>';
+    }
+    var count = function (k) { return lab.symbols.filter(function (s) { return s.kind === k; }).length; };
+    html += '<div class="stat">' +
+      '<div><b>' + count('type') + '</b> types</div>' +
+      '<div><b>' + count('func') + '</b> funcs · <b>' + count('method') + '</b> methods</div>' +
+      '<div><b>' + lab.lines.toLocaleString() + '</b> lines</div></div>';
+    el.outline.innerHTML = html;
+  }
+
+  /* ── symbol popover: a hover card, or a pinned list after a click ── */
+
+  var symPop = { node: null, pinned: false };
+
+  function popNode() {
+    if (!symPop.node) {
+      symPop.node = document.createElement('div');
+      symPop.node.className = 'sym-pop';
+      symPop.node.hidden = true;
+      document.body.appendChild(symPop.node);
+      document.addEventListener('mousedown', function (event) {
+        if (symPop.pinned && !symPop.node.contains(event.target) && !event.target.closest('.sym')) closeSymPop();
+      });
+      el.pane.addEventListener('scroll', function () { if (!symPop.pinned) closeSymPop(); }, { passive: true });
+    }
+    return symPop.node;
+  }
+
+  function placePop(node, anchor) {
+    var box = anchor.getBoundingClientRect();
+    node.hidden = false;
+    var w = node.offsetWidth, h = node.offsetHeight;
+    var left = Math.max(8, Math.min(box.left, window.innerWidth - w - 8));
+    var top = box.bottom + 6;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, box.top - h - 6);
+    node.style.left = left + 'px';
+    node.style.top = top + 'px';
+  }
+
+  function openSymCard(span, pool) {
+    if (!pool.length) return;
+    var node = popNode();
+    node.classList.remove('pinned');
+    node.innerHTML = pool.slice(0, 3).map(function (d) {
+      return '<div class="card"><code class="sig">' + escapeHtml(d.sig) + '</code>' +
+        (d.doc ? '<p>' + escapeHtml(d.doc) + '</p>' : '') +
+        '<span class="where">' + escapeHtml(d.file) + ':' + d.line + '</span></div>';
+    }).join('') + (pool.length > 3 ? '<span class="where">+' + (pool.length - 3) + ' more</span>' : '');
+    placePop(node, span);
+  }
+
+  function openSymPop(span, lab, title, items) {
+    var node = popNode();
+    symPop.pinned = true;
+    node.classList.add('pinned');
+    node.innerHTML = '<p class="ttl">' + escapeHtml(title) + '</p>' + items.slice(0, 40).map(function (r) {
+      return '<a href="#/' + lab.id + '::' + r.file + ':' + r.line + '">' +
+        '<span class="where">' + escapeHtml(r.file) + ':' + r.line + '</span>' +
+        '<code>' + escapeHtml(r.text) + '</code></a>';
+    }).join('');
+    node.querySelectorAll('a').forEach(function (a) {
+      a.addEventListener('click', function () { closeSymPop(); });
+    });
+    placePop(node, span);
+  }
+
+  function closeSymPop() {
+    if (!symPop.node) return;
+    symPop.pinned = false;
+    symPop.node.hidden = true;
   }
 
   /* ───────────────────────── progress ───────────────────────── */
@@ -920,7 +2300,6 @@
 
   function sweep() {
     updateProgress();
-    markFinished();
     markSpy();
     highlightVisible();
   }
@@ -1009,6 +2388,21 @@
       });
     });
 
+    var codeHits = [];
+    state.labs.forEach(function (lab) {
+      if (lab.title.toLowerCase().indexOf(query) > -1) {
+        noteHits.push({ id: lab.id, anchor: null, ic: '{ }', title: lab.title, path: lab.topicLabel, snippet: null });
+      }
+      if (query.length < 2) return;
+      lab.symbols.forEach(function (s) {
+        if (codeHits.length > 16) return;
+        var name = (s.recv ? s.recv + '.' : '') + s.name;
+        if (name.toLowerCase().indexOf(query) < 0) return;
+        codeHits.push({ id: lab.id, anchor: s.file + ':' + s.line, ic: '{ }',
+                        title: name, path: lab.name + ' · ' + s.file, snippet: null });
+      });
+    });
+
     if (state.bodies && query.length > 2) {
       state.order.forEach(function (id) {
         if (textHits.length > 18) return;
@@ -1032,6 +2426,7 @@
     if (commandHits.length) groups.push({ label: 'Actions', hits: commandHits });
     if (noteHits.length) groups.push({ label: 'Notes', hits: noteHits.slice(0, 12) });
     if (headingHits.length) groups.push({ label: 'Sections', hits: headingHits.slice(0, 12) });
+    if (codeHits.length) groups.push({ label: 'Code', hits: codeHits });
     if (textHits.length) groups.push({ label: 'In the text', hits: textHits });
     paintResults(groups, query);
   }
@@ -1223,16 +2618,17 @@
 
   function toggleRead() {
     var note = state.current;
-    if (!note) return;
+    if (!note || note.files) return;
     var on = !readMap()[note.id];
     setRead(note.id, on);
-    state.keptUnread = on ? null : note.id;  // don't re-mark it while the pager is still in view
+    paintMarkButtons();
     readToast(note, on);
   }
 
   function stepNote(delta) {
     if (!state.current) return;
-    var i = state.order.indexOf(state.current.id) + delta;
+    var id = state.current.files ? state.current.note : state.current.id;
+    var i = state.order.indexOf(id) + delta;
     if (i >= 0 && i < state.order.length) go(state.order[i]);
   }
 
@@ -1267,7 +2663,9 @@
     { title: 'Toggle focus mode', key: 'f', words: 'rails distraction', run: function () { $('t-focus').click(); } },
     { title: 'Switch theme', key: 't', words: 'dark light auto', run: function () { $('t-theme').click(); } },
     { title: 'Change reading width', key: 'w', words: 'narrow wide measure', run: function () { $('t-width').click(); } },
-    { title: 'Mark this note read or unread', key: 'm', words: 'done finished progress', run: toggleRead },
+    { title: 'Mark this note complete, or undo', key: 'm', words: 'done finished progress read tick', run: toggleRead },
+    { title: 'Show or hide the library', key: '\\', words: 'left rail sidebar collapse panel', run: toggleRail },
+    { title: 'Show or hide the contents', key: 'o', words: 'right outline sidebar collapse panel', run: toggleOutline },
     { title: 'Next note', key: ']', words: 'forward', run: function () { stepNote(1); } },
     { title: 'Previous note', key: '[', words: 'back', run: function () { stepNote(-1); } },
     { title: 'Open a random unread note', key: '', words: 'surprise shuffle', run: randomUnread },
@@ -1303,6 +2701,8 @@
     var img = event.target.closest('.figure img');
     if (img) return openLightbox(img);
     var fig = event.target.closest('.mermaid-figure');
+    // In a live class diagram a click on a class or a pattern pins it instead.
+    if (fig && event.target.closest('.cd-bar, .cd-info, .cd-live g.node')) return;
     var svg = fig && fig.querySelector(':scope > svg');
     if (svg) openLightbox(svg);
   });
@@ -1342,9 +2742,25 @@
   }
   $('t-bigger').addEventListener('click', function () { stepFont(1); });
   $('t-smaller').addEventListener('click', function () { stepFont(-1); });
-  $('t-rail').addEventListener('click', function () {
-    document.body.classList.toggle('rail-open');
+  $('t-rail').addEventListener('click', toggleRail);
+  $('t-outline').addEventListener('click', toggleOutline);
+  el.doc.addEventListener('click', function (event) {
+    if (event.target.closest('[data-mark]')) return toggleRead();
+    var type = event.target.closest('.rc-type');
+    if (type) { rcTip(null); rcShowInDiagram(type.dataset.cls); }
   });
+  ['mouseover', 'focusin'].forEach(function (kind) {
+    el.doc.addEventListener(kind, function (event) {
+      var t = event.target.closest && event.target.closest('[data-tip]');
+      if (t) rcTip(t);
+    });
+  });
+  ['mouseout', 'focusout'].forEach(function (kind) {
+    el.doc.addEventListener(kind, function (event) {
+      if (event.target.closest && event.target.closest('[data-tip]')) rcTip(null);
+    });
+  });
+  el.pane.addEventListener('scroll', function () { rcTip(null); }, { passive: true });
 
   document.addEventListener('keydown', function (event) {
     var typing = /^(INPUT|TEXTAREA)$/.test(event.target.tagName);
@@ -1370,7 +2786,7 @@
 
     if (event.key === '?') { event.preventDefault(); return openKeys(); }
     if (event.key === '/') { event.preventDefault(); return openPalette(); }
-    if (event.key === 'Escape') return closePalette();
+    if (event.key === 'Escape') { closeSymPop(); return closePalette(); }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
 
     var key = event.key.toLowerCase();
@@ -1379,7 +2795,8 @@
     else if (key === 'w') { $('t-width').click(); }
     else if (key === 'r') { $('t-recall').click(); }
     else if (key === 'm') { toggleRead(); }
-    else if (key === '\\') { document.body.classList.toggle('rail-open'); }
+    else if (key === '\\') { toggleRail(); }
+    else if (key === 'o') { toggleOutline(); }
     else if (key === '[' || key === ']') { stepNote(key === ']' ? 1 : -1); }
   });
 
@@ -1396,7 +2813,8 @@
   applyWidth(recall(LS.width, 'normal'));
   setFocus(recall(LS.focus, '0') === '1');
   setRecall(recall(LS.recall, '0') === '1');
-  if (window.innerWidth <= 860) $('t-rail').hidden = false;
+  setPanel('rail', recall(LS.railClosed, '0') === '1');
+  setPanel('outline', recall(LS.outlineClosed, '0') === '1');
 
   fetch('data/index.json', { cache: 'no-cache' })
     .then(function (r) {
@@ -1408,6 +2826,8 @@
       state.notes = index.notes;
       index.notes.forEach(function (n) { state.byId[n.id] = n; });
       state.order = index.notes.map(function (n) { return n.id; });
+      state.labs = index.labs || [];
+      state.labs.forEach(function (l) { state.labById[l.id] = l; });
 
       el.searchLabel.textContent = 'Search ' + index.counts.notes + ' notes';
       buildRail();
