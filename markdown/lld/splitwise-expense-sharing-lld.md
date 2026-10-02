@@ -1,1421 +1,1131 @@
 # Splitwise / Expense Sharing LLD
 
-## Interview Positioning
+> Design an expense-sharing app. Members of a group add bills, choose how to split them, record payments to each other, see who owes whom, and get a short list of payments that settles everyone.
 
-Splitwise looks like a CRUD app — "add an expense, show who owes whom" — and
-that framing is a trap. A staff-level interviewer is probing five orthogonal
-axes, and a shallow answer fails on every one of them:
+## 1. Interview positioning
 
-- **Money is not a `float`.** The moment you write `amount / n` as a
-  floating-point division you have lost cents and broken the invariant that
-  every expense's splits sum *exactly* to the expense total. The right model is
-  integer minor units plus a deterministic remainder-distribution rule. This is
-  the single fastest way to separate a candidate who has shipped a payments
-  system from one who has not.
-- **Balances are a derived projection, not a stored truth.** The source of
-  truth is an append-only log of immutable **expenses** and **settlements**.
-  "Who owes whom" is a fold over that log. Candidates who put a mutable
-  `balance` field on `User` and increment it in place cannot answer "show me the
-  history", "undo expense #42", or "why is this number wrong?".
-- **Splitting is a Strategy, validated against the total.** Equal, exact,
-  percentage, and share-based splits are four implementations of one interface,
-  and each must satisfy the same contract: *the shares sum to the expense
-  amount, to the cent.* The interviewer will hand you a `33.33 / 33.33 / 33.34`
-  case to see if you know who eats the extra penny.
-- **Debt simplification is a graph problem with an NP-hard core.** Reducing
-  "everyone pays everyone" to the fewest transactions is the *minimum
-  transactions to settle debt* problem (LeetCode 465, Optimal Account
-  Balancing) — it is NP-hard. Splitwise ships a **greedy net-balance
-  heuristic** that guarantees at most `n-1` transactions but not the true
-  minimum. Knowing the difference, and why Splitwise chose the heuristic, is the
-  staff signal.
-- **Concurrency is a lost-update problem on a shared edge.** Two roommates
-  adding expenses to the same group at the same time both touch the
-  `(Alice, Bob)` balance. Naive read-modify-write loses one. The fix is to make
-  the balance pair the unit of serialization, with a canonical edge ordering to
-  avoid deadlock.
+What the interviewer grades:
 
-The shallow answer stores `float balance` on `User`, splits with `/`, settles
-pairwise, and mutates balances under a global lock. The rigorous answer models
-expenses as immutable commands, derives balances as a fold, splits in integer
-cents with largest-remainder, simplifies debt with a documented heuristic, and
-serializes writes per balance-edge.
+- Money as integer paise with a fixed rounding rule, so no paise is lost or invented.
+- Keeping what happened (expenses, payments) apart from what is owed now (balances), so any balance can be explained and any expense undone.
+- Several payers on one bill, handled through each person's paid − owed, not one debt per payer.
+- Split rules behind one interface (Strategy).
+- Debt simplification as a read-only suggestion that keeps every person's net amount. Greedy gives at most k − 1 payments and moves the least money; the true minimum is k minus the number of zero-sum groups, which is NP-hard and solved exactly by a subset DP only for small groups.
+- One lock per group, so an expense updates every affected balance together and a retried request applies once.
 
-> **The one-sentence framing:** *the expense log is the source of truth, the
-> pairwise balance map is a materialized view kept consistent by the write
-> path, and debt simplification is a separate read-side projection that never
-> mutates the ledger.*
+A strong answer can rebuild every balance from saved records and delete an expense without touching payments that already happened.
 
----
+## 2. Requirements
 
-## What Are We Designing?
+One running example is used throughout: a trip group with Alice, Bob and Carol. Alice pays ₹900 for dinner and the three split it equally. The app has to keep three separate things:
 
-An in-process expense-sharing engine that supports:
+![Dinner ₹900: paid, owed, debts](assets/splitwise-expense-sharing-lld/01-three-facts.svg)
 
-- **Users** and **groups** (roommates, trips, households).
-- Adding **expenses** with a payer (or multiple payers), an amount, and a split
-  across participants.
-- Four **split strategies**: equal, exact amounts, percentages, and shares
-  (e.g. "Alice 2 shares, Bob 1 share").
-- A **balance ledger**: the net amount any two users owe each other, queryable
-  in O(1), and a per-user net balance.
-- **Settlements** (partial or full) that record a real payment from one user to
-  another and reduce the balance.
-- **Debt simplification** ("simplify debts"): given a group's balances, produce
-  a minimal-ish set of transactions that settles everyone.
-- **Multi-currency** expenses (each expense carries its own currency; balances
-  are kept per currency).
-- **Notifications** on expense add, settle, and reminders, via pluggable
-  channels.
+Alice's own ₹300 share cancels against what she paid, so the bill leaves two debts. The app supports five actions:
 
-Not in scope: the HLD concerns — database sharding, the mobile sync protocol,
-push-notification infrastructure at scale, payment-gateway integration
-(Stripe/UPI wire formats), auth, and multi-region replication. Those belong in
-`markdown/system-design/`. This note is about the in-process domain model,
-the money math, the split/settle algorithms, and the concurrency ownership.
+| Action | What it does | Writes? |
+|---|---|---|
+| `AddExpense` | Accept a bill, split it, add its debts to the balances. | Yes |
+| `RecordPayment` | Record money one member paid another outside the app. | Yes |
+| `DeleteExpense` / `EditExpense` | Undo a bill's debts, optionally adding a corrected bill. Payments stay. | Yes |
+| `Balances` | Return who owes whom and each person's net amount. | No |
+| `SuggestPayments` | Propose a short list of payments that settles everyone. | No |
 
----
-
-## Clarifying Questions
+### Clarifying questions
 
 | Question | What it changes |
 |---|---|
-| Single process or distributed service? | Single process means in-memory repositories and `sync` primitives suffice. Distributed adds row-versioning and a transactional outbox for the ledger projection. |
-| Is the smallest unit a cent, or do we need sub-cent precision (FX, crypto)? | Cents → `int64` minor units. Sub-cent → a scaled integer (e.g. micros) or `big.Rat`. The *type of the money primitive* pivots on this. |
-| Must split shares sum *exactly* to the total, or is a rounding tolerance allowed? | Exact → we need a deterministic remainder-distribution rule (largest-remainder). Tolerance → we can drop the residual cent, which silently corrupts the ledger over time. |
-| Are balances pairwise (Alice owes Bob $5) or netted per user (Alice is −$5 overall)? | Pairwise preserves "who you owe" detail and matches the Splitwise UI. Netted loses the edge identity but is what the simplification algorithm consumes. We keep **both**: pairwise as the view, netted as a derived input to simplification. |
-| Can an expense have multiple payers? | Single payer → `payerID` is one field. Multiple payers → `paidBy map[UserID]Money`, and the split must reconcile *paid* against *owed*. We support multiple payers. |
-| Is "simplify debts" allowed to introduce a payment between two people who never transacted? | Yes — that is the entire point of simplification (A→C directly instead of A→B→C). The interviewer wants to confirm you understand this changes *who* pays whom, not just *how much*. |
-| Do we need the *true minimum* number of settle transactions, or is "good enough" fine? | True minimum is NP-hard (LeetCode 465). We use a greedy heuristic (≤ n−1 txns). An exact bitmask-DP solver is offered as an extension for small groups. |
-| Are expenses ever edited or deleted? | Yes. Because the ledger is a fold over immutable events, an edit is a *reversing event + a new event*, never an in-place mutation. This keeps history auditable. |
-| Multi-currency: do we convert at expense time or settle time? | We store each expense in its own currency and keep balances **per currency**. Conversion is a read-side concern with a pluggable FX rate, never baked into the stored balance. |
-| Notifications synchronous or async? | Async via an outbox so a slow push channel never blocks the expense-add commit. |
+| Can several people pay one bill? | `Expense` holds `Paid []Share`, and debts come from each person's paid − owed. |
+| Can the payer be outside the split? | Payers and people who owe are separate lists. Both must be group members. |
+| How is ₹10 split three ways? | Integer paise. Leftover paise go by largest remainder, ties broken by user ID. |
+| Is "simplify debts" a rewrite or a suggestion? | A suggestion computed on read. Saved debts stay as they were, so they can be explained. |
+| Must simplify find the fewest payments? | Greedy (at most k − 1) by default; an exact search for groups with up to 20 people who owe or are owed. Both sit behind a `Simplifier` interface. |
+| May simplify ask someone to pay a person they never shared a bill with? | If not, simplify is off for that group, or a simplifier that only cancels cycles in existing debts is used. |
+| Can a bill be edited after someone has paid? | Each expense keeps its own debts so it can be undone exactly. Payments are never changed. |
+| Several currencies? | Changes the balance key. Assumed one currency per group here; see Extensions. |
+| Does the app move money? | No. A payment is a record of money paid outside the app. |
+| Can two members add bills at the same time? | Yes. Changes to one group are serialized; different groups never wait on each other. |
 
-**Assumptions for this design:** single process; money is `int64` minor units
-(cents) with an explicit currency; splits must sum exactly to the total via
-largest-remainder; balances are kept **pairwise per currency** and netted on
-demand for simplification; multiple payers are supported; expenses are
-immutable (edits are reversing events); debt simplification uses a greedy
-heuristic with an exact solver as an extension; notifications are dispatched
-asynchronously via an outbox.
+**Assumptions:** members are registered; each group uses one currency (INR, stored as paise); amounts are positive integers; the client generates expense and payment IDs.
 
----
+## 3. Deriving the entities
 
-## How We Derive the Entities
-
-Start from the problem-domain nouns and filter aggressively. The filter step is
-where staff-level modeling shows: collapsing "cent" into a `Money` value type,
-or recognizing that "balance" is a *derived* edge and not an entity with a
-lifecycle, signals that we model intent rather than surface vocabulary.
-
-**Step 1 — Nouns from the problem statement:**
-
-> user, friend, group, expense, amount, payer, participant, split, equal split,
-> percentage, share, exact amount, balance, debt, settlement, payment, currency,
-> transaction, notification, reminder, simplify, who-owes-whom, ledger, history.
-
-**Step 2 — Filter the nouns.**
+Nouns from the prompt: user, group, expense, bill, amount, payer, participant, split, share, balance, debt, payment, settlement, notification.
 
 | Noun | Keep? | Reason |
-|---|---:|---|
-| User | Yes | Identity: id, name, email, preferred currency. Has no mutable balance field. |
-| Friend | Collapsed | A friendship is just an edge in the balance graph between two `User`s. Not an entity. |
-| Group | Yes (aggregate root) | Owns its member set and its expense log. The transaction/serialization boundary. |
-| Expense | Yes (immutable event) | The atomic fact: who paid, how much, in what currency, split how. Append-only. |
-| Amount | Collapsed into `Money` | A scalar with a currency. Modeled as an immutable value type, never a bare number. |
-| Payer / participant | Collapsed into `Expense` fields | `paidBy map[UserID]Money` and `splits []Split`. Roles of `User`, not entities. |
-| Split | Yes (value type) | A `(UserID, owedAmount)` pair — the *result* of applying a strategy. |
-| Equal / percent / exact / share split | Strategy implementations | `SplitStrategy` interface; each is a pluggable computation, not a stored entity. |
-| Balance / debt / who-owes-whom | Derived edge | A `(from, to, currency) -> Money` projection folded from the log. Materialized as a view, not an aggregate. |
-| Settlement | Yes (immutable event) | A real payment that reduces a balance. Lives in the same log as expenses. |
-| Payment / transaction | Collapsed | The *output* of simplification or the content of a settlement. A `(from, to, amount)` value. |
-| Currency | Value (part of `Money`) | An ISO-4217 code plus minor-unit exponent. |
-| Notification / reminder | Yes | An outbound event with a channel; reminders are notifications with a future `NotBefore`. |
-| Simplify | Operation | A read-side algorithm (`DebtSimplifier`), not an entity. |
-| Ledger / history | Collapsed into the log | The ordered list of immutable events owned by the group. |
-
-**Step 3 — One responsibility per surviving entity:**
+|---|---|---|
+| User | Yes, as `UserID` | Identity only. No balance field: a balance belongs to a group, not a person. |
+| Group | Yes, `Group` | Owns members, expenses, payments and balances. The unit that must change together, so it owns the lock. |
+| Expense, bill | Yes, `Expense` | The saved record of one bill. "Bill" is the same thing. |
+| Amount | Yes, `Money` | `int64` paise. A value with no identity. |
+| Payer, participant, share | Collapse into `Share` | Roles inside one expense: `{User, Amount}` in `Paid` or `Owed`. No lifecycle of their own. |
+| Split | Split in two | The rule is a `Splitter`; its output is `[]Share`. Saving the output means a later change to the rule cannot change an old bill. |
+| Debt | Yes, `Debt` | `{From, To, Amount}`. Each expense saves the debts it created. |
+| Balance | Derived, `Balances` | Current debt per pair. It can always be rebuilt from expenses and payments. |
+| Payment, settlement | Yes, `Payment` | Same thing. A record that money moved between two members. |
+| Notification | Collapse into `Notifier` | A side effect after a change. It never decides whether the change happened. |
 
 ```text
-ExpenseService    -> orchestrate add-expense / settle / simplify; the write entry point
-GroupRepository   -> persist groups and their event logs by id
-UserRepository    -> persist users and currency preferences
-BalanceLedger     -> materialized pairwise balances; the only mutable view, updated on the write path
-SplitStrategy     -> compute []Split from (amount, participants, params); validate sum == total
-DebtSimplifier    -> read-side: net the balances, emit a minimal-ish transaction set
-NotificationBus   -> deliver expense/settle/reminder events via channels, async, with retry
-Clock             -> single source of "now"; injectable for tests
-Group             -> aggregate: members, append-only []Event (Expense | Settlement)
-Expense           -> immutable: id, paidBy, splits, currency, createdAt
-Settlement        -> immutable: id, from, to, amount, currency, createdAt
-Money             -> immutable: (minorUnits int64, currency Currency); all arithmetic lives here
-Split             -> immutable: (userID, owed Money)
-User              -> identity: id, name, email, preferredCurrency
+Group           members, expenses, payments, balances; one lock
+Expense         a bill: who paid, who owes what share, the debts it created
+Payment         money one member paid another outside the app
+Balances        who owes whom right now; derived from expenses and payments
+Splitter        turns a total into shares (equal, exact, percent, weight)
+Simplifier      turns net amounts into suggested payments (greedy, fewest)
+ExpenseService  splits the bill, hands it to the group, notifies members
+GroupStore      finds a group by ID
+Notifier        tells members about a change
 ```
 
----
-
-## Design Patterns Used (and Why)
+## 4. Design patterns and SOLID
 
 | Pattern | Where | Why it fits |
 |---|---|---|
-| **Strategy** | `SplitStrategy` (Equal / Exact / Percent / Share) | "How is this expense divided?" has four valid policies. Each is swapped in without touching `ExpenseService`. The strategy also owns *validation* — equal can't fail, but percent must sum to 100 and exact must sum to the total. |
-| **Command** | `Expense`, `Settlement` as immutable events | Each mutation is reified as an immutable, idempotent (by id) command appended to the group log. This is what makes the ledger auditable and lets us derive balances as a fold. Prevents the in-place-mutation hazard. |
-| **Repository** | `GroupRepository`, `UserRepository` | Hides storage. Tests wire in-memory fakes; production swaps a SQL store with optimistic CAS on the group version. |
-| **Observer** | `NotificationBus` | Multiple channels (push, email, in-app) react to the same `LedgerEvent`. The publisher doesn't know how many subscribers exist, and a slow channel can't block the commit. |
-| **Memento / Event Sourcing (lite)** | `Group.events` + `BalanceLedger` projection | The event log is the source of truth; the ledger is a replayable projection. An expense edit becomes a *reversing event*, never a mutation — undo and audit fall out for free. |
-| **Factory** | `SplitStrategy.Apply(...) []Split` | Given raw params, produce validated `Split` values. Keeps the cent-distribution logic in one place. |
-| **Optimistic Concurrency (pattern)** | `Group.version`, CAS on save | Two concurrent expense adds to the same group are detected at write time without holding a lock across the user's think time. |
+| Strategy | `Splitter`: `EqualSplit`, `ExactSplit`, `PercentSplit`, `WeightSplit` | Each rule checks different input but returns the same `[]Share`. A new rule is a new type; the group code does not change. |
+| Strategy | `Simplifier`: `Greedy`, `FewestPayments` | Cheap-and-good versus exact-but-exponential is a per-group choice. The group passes its nets in and gets payments back. |
+| Aggregate | `Group` | One expense changes several balances. Without one owner, a reader could see half a bill. |
+| Repository | `GroupStore` | The service asks for a group by ID without knowing whether it lives in memory or in a database. |
+| Observer | `Notifier` | The expense code does not know about push or email, and a failed notification cannot undo an expense. |
+| Derived state | `Balances`, rebuilt by `Group.Rebuild` | Balances answer reads fast. Saved records explain them and can repair them. |
 
-### SOLID in This Design
+- **Single responsibility:** a `Splitter` changes when a split rule changes; `matchDebts` changes when we change who pays whom; `Group` changes when the rules for accepting a change do; `Notifier` changes with delivery channels.
+- **Open/closed:** splitting by item adds an `ItemSplit` type; a "keep existing pairs" simplifier adds one more `Simplifier`. `ExpenseService` and `Group` stay as they are.
+- **Liskov substitution:** every `Splitter` must return shares that are nonnegative and add up to exactly the total, or an error. `Group.check` enforces the sum again, so a buggy rule is rejected, not saved. Every `Simplifier` must return positive payments that bring every net to zero.
+- **Interface segregation:** `Splitter`, `Simplifier`, `GroupStore` and `Notifier` have one method each. If `Notifier` grows email, push and SMS methods, split it per channel.
+- **Dependency inversion:** `ExpenseService` holds `GroupStore` and `Notifier` interfaces, wired in `NewExpenseService`. Business methods never construct their dependencies.
 
-- **SRP.** Each type changes for exactly one reason. `Money` changes only when
-  the money representation changes (e.g. sub-cent precision). `SplitStrategy`
-  implementations change only when a split *rule* changes. `BalanceLedger`
-  changes only when the projection shape changes. `DebtSimplifier` changes only
-  when the settle heuristic changes. Crucially, adding a split type never
-  touches the ledger, and changing the ledger never touches simplification.
-- **OCP.** A new split type (e.g. "split by adjustment/itemized") is one new
-  struct implementing `SplitStrategy`, registered at construction. Zero changes
-  to `ExpenseService`, `Group`, or `BalanceLedger`. Same for a new notification
-  channel or a new simplification algorithm (greedy → exact DP).
-- **LSP.** Every `SplitStrategy.Apply` must satisfy: *(1) the returned splits
-  sum **exactly** to the input amount in minor units; (2) every participant
-  appears exactly once; (3) no split is negative.* Any implementation that
-  violates the sum contract corrupts the ledger — so the contract is enforced
-  by `ExpenseService` after every `Apply`, defending against a bad strategy.
-- **ISP.** `GroupRepository` is split into `GroupReader` (`Find`, `FindByUser`)
-  and `GroupWriter` (`Save`). `DebtSimplifier` and balance queries take only the
-  reader; the write path takes the writer. The query side cannot accidentally
-  call `Save`. `SplitStrategy` is deliberately minimal (one method) so it never
-  grows toward "and also notify" or "and also persist".
-- **DIP.** `ExpenseService` never constructs a clock, repository, strategy, or
-  channel. All are injected via interfaces at the composition root, which is the
-  single place that picks concrete implementations.
+## 5. Core types
 
----
-
-## Core Types
-
-### Primitives and Enums
+The full code, with a test for every example in this note, is in [labs/lld/splitwise](../../labs/lld/splitwise/). Run it with `go test -race ./...`.
 
 ```go
-type (
-    UserID       string
-    GroupID      string
-    ExpenseID    string
-    SettlementID string
-    EventID      string // idempotency key for log append
-)
+type UserID string
 
-// Currency is an ISO-4217 code plus the number of minor-unit digits.
-// USD -> ("USD", 2), JPY -> ("JPY", 0), BHD -> ("BHD", 3).
-type Currency struct {
-    Code  string
-    Scale uint8 // digits after the decimal point
+// Money is an amount in paise. ₹10.50 is 1050. Integers keep every paise exact.
+type Money int64
+
+// Share is one person's part of a bill: what they paid, or what they owe.
+type Share struct {
+	User   UserID
+	Amount Money
 }
 
-type SplitKind uint8
-
-const (
-    SplitEqual SplitKind = iota
-    SplitExact
-    SplitPercent
-    SplitShare
-)
-
-type EventKind uint8
-
-const (
-    EventExpenseAdded EventKind = iota
-    EventExpenseReversed // the "edit/delete" mechanism — never mutate in place
-    EventSettled
-)
-```
-
-### Value Types (immutable)
-
-```go
-// Money is the cornerstone value type. All arithmetic that touches currency
-// lives here so rounding and overflow are handled in exactly one place.
-// minorUnits is the amount in the currency's smallest unit (cents for USD).
-// NEVER a float anywhere in the system.
-type Money struct {
-    minorUnits int64
-    currency   Currency
+// Debt means From owes To Amount.
+type Debt struct {
+	From, To UserID
+	Amount   Money
 }
 
-func (m Money) Add(o Money) (Money, error) {
-    if m.currency != o.currency {
-        return Money{}, ErrCurrencyMismatch
-    }
-    return Money{m.minorUnits + o.minorUnits, m.currency}, nil
-}
-
-func (m Money) Neg() Money { return Money{-m.minorUnits, m.currency} }
-func (m Money) IsZero() bool { return m.minorUnits == 0 }
-
-// Split is the result of applying a strategy: what one participant owes.
-type Split struct {
-    UserID UserID
-    Owed   Money // always >= 0; sums across an expense == expense total
-}
-
-// Expense is an immutable event. paidBy supports multiple payers; the sum of
-// paidBy equals the sum of splits equals the expense amount.
 type Expense struct {
-    ID        ExpenseID
-    GroupID   GroupID
-    Desc      string
-    Currency  Currency
-    PaidBy    map[UserID]Money // who fronted the cash, and how much
-    Splits    []Split          // who owes what
-    CreatedAt time.Time
-    CreatedBy UserID
+	ID          string
+	Description string
+	Total       Money
+	Paid        []Share // who paid the bill
+	Owed        []Share // who consumed it
+	Debts       []Debt  // who owes whom because of this bill; kept so it can be undone exactly
+	Deleted     bool
 }
 
-// Settlement is an immutable event: a real payment that reduces a balance.
-type Settlement struct {
-    ID        SettlementID
-    GroupID   GroupID
-    From      UserID
-    To        UserID
-    Amount    Money
-    CreatedAt time.Time
-}
-
-// Transaction is the OUTPUT of debt simplification — a proposed payment.
-// It is not stored; it becomes a Settlement only when the user confirms it.
-type Transaction struct {
-    From   UserID
-    To     UserID
-    Amount Money
+// Payment is money that really moved between two members, outside the app.
+type Payment struct {
+	ID       string
+	From, To UserID
+	Amount   Money
 }
 ```
 
-### Interfaces
+The four interfaces, with who calls each one:
 
 ```go
-// Clock is the sole source of "now". Production wires a wall clock; tests
-// wire a deterministic fake.
-type Clock interface {
-    Now() time.Time
+// Splitter turns a bill total into what each person owes.
+// ExpenseService calls it; EqualSplit, ExactSplit, PercentSplit and WeightSplit implement it.
+type Splitter interface {
+	Split(total Money) ([]Share, error)
 }
 
-// SplitStrategy computes the per-participant splits for an expense.
-// Implemented by EqualSplit/ExactSplit/PercentSplit/ShareSplit; called only by
-// ExpenseService. Contract: returned splits sum EXACTLY to `amount`.
-type SplitStrategy interface {
-    Kind() SplitKind
-    // Apply distributes `amount` across `params` and MUST return splits whose
-    // Owed sums to amount to the minor unit. Returns ErrSplitMismatch otherwise.
-    Apply(amount Money, params SplitParams) ([]Split, error)
+// Simplifier turns net amounts into payments that settle everyone.
+// Group.SuggestPayments calls it; Greedy and FewestPayments implement it.
+type Simplifier interface {
+	Simplify(net map[UserID]Money) []Debt
 }
 
-// GroupReader is the read side of the group repository.
-// Used by balance queries and DebtSimplifier; never by the write path.
-type GroupReader interface {
-    Find(id GroupID) (*Group, error)
-    FindByUser(uid UserID) ([]*Group, error)
+// GroupStore finds a group by ID. ExpenseService calls it; MemoryStore implements it.
+type GroupStore interface {
+	Get(id string) (*Group, error)
 }
 
-// GroupWriter is the write side. Save is a CAS on (id, version).
-type GroupWriter interface {
-    Save(g *Group) error // returns ErrStaleVersion on CAS miss
-}
-
-// BalanceLedger is the materialized pairwise-balance view. It is the only
-// mutable projection and is advanced ONLY by Apply, on the write path.
-type BalanceLedger interface {
-    // Apply folds one event into the pairwise balances. Idempotent on EventID.
-    Apply(evt LedgerEvent)
-    // Balance returns what `from` owes `to` in `cur` (negative => to owes from).
-    Balance(from, to UserID, cur Currency) Money
-    // NetBalances returns each user's net position in `cur` for a group.
-    NetBalances(g GroupID, cur Currency) map[UserID]Money
-}
-
-// DebtSimplifier turns a group's net balances into a transaction set.
-// Strategy interface: greedy heuristic or exact bitmask-DP solver.
-type DebtSimplifier interface {
-    Simplify(net map[UserID]Money) []Transaction
-}
-
-// NotificationChannel is the boundary to one delivery transport.
-// Implementations must be idempotent on the event id and distinguish
-// retryable transport errors from permanent ones.
-type NotificationChannel interface {
-    Name() string
-    Deliver(evt LedgerEvent) error // ErrTransient or ErrPermanent
+// Notifier tells members about a change. ExpenseService calls it after the group lock is released.
+type Notifier interface {
+	Notify(groupID, what, id string)
 }
 ```
 
----
-
-## Entity and Communication Diagram
+## 6. Class diagram
 
 ```mermaid
 classDiagram
-    %% ── Interfaces ─
-    class Clock {
+    direction LR
+    %% ── Interfaces ──
+    class Splitter {
         <<interface>>
-        +Now() time.Time
+        +Split(total Money) ([]Share, error)
     }
-    class SplitStrategy {
+    class Simplifier {
         <<interface>>
-        +Kind() SplitKind
-        +Apply(amount Money, params SplitParams) []Split
+        +Simplify(net map) []Debt
     }
-    class GroupReader {
+    class GroupStore {
         <<interface>>
-        +Find(id GroupID) Group
-        +FindByUser(uid UserID) []Group
+        +Get(id string) (*Group, error)
     }
-    class GroupWriter {
+    class Notifier {
         <<interface>>
-        +Save(g Group) error
+        +Notify(groupID string, what string, id string) void
     }
-    class BalanceLedger {
-        <<interface>>
-        +Apply(evt LedgerEvent) void
-        +Balance(from UserID, to UserID, cur Currency) Money
-        +NetBalances(g GroupID, cur Currency) map~UserID,Money~
-    }
-    class DebtSimplifier {
-        <<interface>>
-        +Simplify(net map~UserID,Money~) []Transaction
-    }
-    class NotificationChannel {
-        <<interface>>
-        +Name() string
-        +Deliver(evt LedgerEvent) error
-    }
-
-    %% ── Concrete classes ─
+    %% ── Concrete classes ──
     class ExpenseService {
-        -reader GroupReader
-        -writer GroupWriter
-        -ledger BalanceLedger
-        -strategies map~SplitKind,SplitStrategy~
-        -bus NotificationBus
-        -clock Clock
-        +AddExpense(cmd AddExpenseCommand) (ExpenseID, error)
-        +Settle(cmd SettleCommand) (SettlementID, error)
-        +Simplify(g GroupID, cur Currency) []Transaction
-        +Balance(from UserID, to UserID, cur Currency) Money
+        -groups GroupStore
+        -notifier Notifier
+        +AddExpense(req AddExpenseRequest) error
+        +RecordPayment(groupID string, p Payment) error
+    }
+    class MemoryStore {
+        -groups map of string to Group
+        +Get(id string) (*Group, error)
+    }
+    class Group {
+        -mu sync.Mutex
+        -members map of UserID to bool
+        -expenses map of string to Expense
+        -payments map of string to Payment
+        -balances *Balances
+        +AddExpense(e Expense) (bool, error)
+        +RecordPayment(p Payment) (bool, error)
+        +EditExpense(oldID string, next Expense) (bool, error)
+        +DeleteExpense(id string) error
+        +Balances() ([]Debt, map)
+        +SuggestPayments(s Simplifier) []Debt
+        +Rebuild() []Debt
+    }
+    class Balances {
+        -owes map of UserID to map of UserID to Money
+        +Add(d Debt) void
+        +Debts() []Debt
+        +Net() map
+    }
+    class Greedy {
+        +Simplify(net map) []Debt
+    }
+    class FewestPayments {
+        +Simplify(net map) []Debt
     }
     class EqualSplit {
-        +Kind() SplitKind
-        +Apply(amount Money, params SplitParams) []Split
+        +Users []UserID
+        +Split(total Money) ([]Share, error)
     }
     class ExactSplit {
-        +Kind() SplitKind
-        +Apply(amount Money, params SplitParams) []Split
+        +Amounts map of UserID to Money
+        +Split(total Money) ([]Share, error)
     }
     class PercentSplit {
-        +Kind() SplitKind
-        +Apply(amount Money, params SplitParams) []Split
+        +Percents map of UserID to int64
+        +Split(total Money) ([]Share, error)
     }
-    class ShareSplit {
-        +Kind() SplitKind
-        +Apply(amount Money, params SplitParams) []Split
+    class WeightSplit {
+        +Weights map of UserID to int64
+        +Split(total Money) ([]Share, error)
     }
-    class GreedySimplifier {
-        +Simplify(net map~UserID,Money~) []Transaction
-    }
-    class ExactDPSimplifier {
-        +Simplify(net map~UserID,Money~) []Transaction
-    }
-    class PairwiseLedger {
-        -mu sync.RWMutex
-        -bal map~edgeKey,Money~
-        -seen map~EventID,bool~
-        +Apply(evt LedgerEvent) void
-        +Balance(from UserID, to UserID, cur Currency) Money
-        +NetBalances(g GroupID, cur Currency) map~UserID,Money~
-    }
-    class NotificationBus {
-        -outbox chan~LedgerEvent~
-        -channels []NotificationChannel
-        +Publish(evt LedgerEvent) void
-        -worker() void
-    }
-    class InMemoryGroupRepo {
-        -mu sync.RWMutex
-        -byID map~GroupID,Group~
-        +Find(id GroupID) Group
-        +Save(g Group) error
-    }
-
-    %% ── Value / immutable types ─
-    class Group {
-        +ID GroupID
-        +Members []UserID
-        +Events []LedgerEvent
-        +Version uint64
-    }
+    %% ── Value types ──
     class Expense {
-        +ID ExpenseID
-        +GroupID GroupID
-        +Currency Currency
-        +PaidBy map~UserID,Money~
-        +Splits []Split
-        +CreatedAt time.Time
+        +ID string
+        +Total Money
+        +Paid []Share
+        +Owed []Share
+        +Debts []Debt
+        +Deleted bool
     }
-    class Settlement {
-        +ID SettlementID
+    class Payment {
+        +ID string
         +From UserID
         +To UserID
         +Amount Money
     }
-    class Money {
-        -minorUnits int64
-        +currency Currency
-        +Add(o Money) Money
-        +Neg() Money
-        +IsZero() bool
+    class Share {
+        +User UserID
+        +Amount Money
     }
-    class Split {
-        +UserID UserID
-        +Owed Money
-    }
-    class Transaction {
+    class Debt {
         +From UserID
         +To UserID
         +Amount Money
     }
-    class User {
-        +ID UserID
-        +Email string
-        +PreferredCurrency Currency
-    }
-
-    %% ── Realizations ─
-    EqualSplit ..|> SplitStrategy
-    ExactSplit ..|> SplitStrategy
-    PercentSplit ..|> SplitStrategy
-    ShareSplit ..|> SplitStrategy
-    GreedySimplifier ..|> DebtSimplifier
-    ExactDPSimplifier ..|> DebtSimplifier
-    PairwiseLedger ..|> BalanceLedger
-    InMemoryGroupRepo ..|> GroupReader
-    InMemoryGroupRepo ..|> GroupWriter
-
-    %% ── Aggregations / dependencies ─
-    ExpenseService o-- "1" GroupReader
-    ExpenseService o-- "1" GroupWriter
-    ExpenseService o-- "1" BalanceLedger
-    ExpenseService o-- "*" SplitStrategy
-    ExpenseService o-- "1" NotificationBus
-    ExpenseService o-- "1" Clock
-    ExpenseService ..> DebtSimplifier
-    NotificationBus o-- "*" NotificationChannel
-    Group *-- "*" Expense
-    Group *-- "*" Settlement
-    Expense *-- "*" Split
-    Expense *-- "1" Money
-    Split *-- "1" Money
-    ExpenseService ..> Transaction
+    %% ── Realizations ──
+    EqualSplit ..|> Splitter
+    ExactSplit ..|> Splitter
+    PercentSplit ..|> Splitter
+    WeightSplit ..|> Splitter
+    MemoryStore ..|> GroupStore
+    Greedy ..|> Simplifier
+    FewestPayments ..|> Simplifier
+    %% ── Aggregations and compositions ──
+    ExpenseService o-- "1" GroupStore
+    ExpenseService o-- "1" Notifier
+    MemoryStore o-- "*" Group
+    Group "1" *-- "1" Balances
+    Group "1" *-- "*" Expense
+    Group "1" *-- "*" Payment
+    Expense "1" *-- "*" Share : paid and owed
+    Expense "1" *-- "*" Debt : debts it created
+    %% ── Dependencies ──
+    ExpenseService ..> Splitter : one per request
+    Group ..> Simplifier : passed to SuggestPayments
 ```
 
----
+The rest of the note builds this design in layers. Each layer starts from the previous one's code and changes one thing.
 
-## Conceptual Foundations Needed Before Behavior
+## 7. Layer 1: one payer, equal split
 
-### What Is "Money as Integer Minor Units" and Why It Matters
+Start with the dinner. Alice paid, so everyone else owes Alice their share:
 
-This is the single most important modeling decision and the most common
-failure. `float64` cannot represent `0.1 + 0.2` exactly — it yields
-`0.30000000000000004`. Run that through ten thousand expenses and the ledger
-drifts. Worse, the **sum invariant** breaks: a $10 bill split three ways is
-`3.333…` each, and three of those do not add back to `10.00`.
+```go
+type Expense struct {
+	ID     string
+	Total  Money
+	PaidBy UserID
+	Owed   []Share
+	Debts  []Debt
+}
 
-Three properties are load-bearing:
+func (g *Group) AddExpense(e Expense) error {
+	if err := g.check(e); err != nil { // members only; shares add up to Total
+		return err
+	}
+	for _, s := range e.Owed {
+		if s.User != e.PaidBy && s.Amount > 0 {
+			e.Debts = append(e.Debts, Debt{From: s.User, To: e.PaidBy, Amount: s.Amount})
+		}
+	}
+	g.expenses[e.ID] = &e
+	for _, d := range e.Debts {
+		g.balances.Add(d)
+	}
+	return nil
+}
+```
 
-1. **Store `int64` minor units, never a float.** `$12.34` is the integer
-   `1234`. Each currency carries its `Scale` (USD=2, JPY=0, BHD=3) so the
-   presentation layer knows where to put the decimal point. All arithmetic is
-   integer arithmetic — associative, exact, and overflow-checkable.
-2. **A `Money` is `(amount, currency)` and arithmetic across currencies is a
-   typed error.** You cannot add USD to JPY; `Money.Add` returns
-   `ErrCurrencyMismatch`. This is why balances are kept *per currency*.
-3. **Division must conserve the total.** `1000 / 3` is not "333 each". It is
-   "334, 333, 333" — the floor for everyone, then the remainder distributed one
-   minor unit at a time. The rule used below is **largest-remainder** (the same
-   method used by US payroll and stock-dividend distribution), which is
-   deterministic and order-stable.
+`Balances` is a two-level map: `owes["Bob"]["Alice"]` is what Bob owes Alice. Adding a debt is one line:
 
-### What Is a Derived Balance Ledger (Event Sourcing, Lite)
+```go
+type Balances struct {
+	owes map[UserID]map[UserID]Money
+}
 
-The naive model puts a mutable `balance` field on `User` and does
-`alice.balance -= 5; bob.balance += 5`. This cannot answer "show history", makes
-"undo expense #42" impossible without compensating math, and is the source of
-every "my balance is wrong" bug.
+func (b *Balances) Add(d Debt) {
+	if b.owes[d.From] == nil {
+		b.owes[d.From] = make(map[UserID]Money)
+	}
+	b.owes[d.From][d.To] += d.Amount
+}
+```
 
-Instead:
+After the dinner, `owes` holds Bob → Alice 30000 and Carol → Alice 30000 (paise).
 
-- The **source of truth** is `Group.events` — an append-only, ordered list of
-  immutable `Expense` and `Settlement` events.
-- The **pairwise balance** is a *projection*: `balance(from,to,cur)` is a fold
-  over the log. We **materialize** it in `PairwiseLedger` for O(1) reads, and
-  advance it on the write path with `ledger.Apply(evt)`.
-- An **edit or delete** is not a mutation. It is an `EventExpenseReversed`
-  (negate the original splits and payers) followed, for an edit, by a fresh
-  `EventExpenseAdded`. History stays complete; the projection self-corrects.
+The expense saves its `Debts` and the balances add them. Both are kept on purpose: the expense says why a debt exists, and the balances answer "who owes whom" without reading every bill. Layer 6 uses the saved debts to undo a bill.
 
-The materialized view must be derivable by replaying the log from scratch — that
-is the consistency invariant. If `Apply`-on-write and replay-from-zero ever
-disagree, the projection has a bug.
+> [!NOTE]
+> A single `balance` field on `User` cannot work. Alice and Bob can share a trip group and a flat group, and "Bob owes Alice ₹300" must say which group it belongs to. Balances live inside `Group`.
 
-### What Is the Net-Balance Graph (Foundation for Simplification)
+## 8. Layer 2: rounding to the paise
 
-"Who owes whom" is a directed weighted graph: an edge `A →$5→ B` means A owes B
-$5. With `n` people transacting freely you can have up to `O(n²)` edges. Two
-observations collapse it:
+**What we tweak:** Layer 1 assumed `total / n` divides evenly. ₹10 among three people is 1000 paise ÷ 3 = 333 each, which adds up to 999. One paise disappears. The fix rounds everyone down, then gives the leftover paise out one at a time:
 
-1. **Only the *net* per person matters for settling up.** Sum every user's
-   incoming minus outgoing: each person becomes a single number — a **creditor**
-   (positive, is owed) or a **debtor** (negative, owes). The individual edges are
-   irrelevant to the question "what is the fewest payments to get everyone to
-   zero?".
-2. **The sum of all net balances is always zero** (every cent paid was owed by
-   someone). So creditors and debtors always balance, and the settle problem is:
-   *match debtors to creditors with the fewest edges.*
+![Splitting ₹10 three ways in paise](assets/splitwise-expense-sharing-lld/02-rounding.svg)
 
-This reframing is what makes both the greedy heuristic and the exact DP
-possible. It is also why simplification is a **read-side** operation: it consumes
-the netted projection and proposes `Transaction`s, but never writes to the log
-until a user confirms one as a `Settlement`.
+```go
+func equalSplit(total Money, users []UserID) []Share { // users sorted by ID
+	n := Money(len(users))
+	each, leftover := total/n, total%n
+	shares := make([]Share, len(users))
+	for i, u := range users {
+		shares[i] = Share{u, each}
+		if Money(i) < leftover { // the first `leftover` users get one extra paise
+			shares[i].Amount++
+		}
+	}
+	return shares
+}
+```
 
----
+The leftover is always fewer paise than people, so nobody gets more than one extra. Sorting by user ID makes the same bill give the same shares every time, which matters when a test or a support engineer replays it.
 
-## External Boundaries to the System
+> [!WARNING]
+> Do not use `float64` for money. `0.1 + 0.2 != 0.3` in binary floating point, and "round at the end" still has to decide who absorbs the leftover paise. Integer paise and a fixed rule make every bill add up exactly.
 
-Every boundary is an interface so tests can substitute deterministic fakes.
+## 9. Layer 3: more split rules
 
-| Boundary | Interface | Production impl | Test impl |
+**What we tweak:** Layer 2's `equalSplit` was the only rule. Splitwise also splits by exact amounts, by percentage, and by shares ("Alice 2, Bob 1, Carol 1"). Each rule checks different input but produces the same `[]Share`, so they sit behind one interface:
+
+```go
+type EqualSplit struct{ Users []UserID }
+type ExactSplit struct{ Amounts map[UserID]Money }
+type PercentSplit struct{ Percents map[UserID]int64 } // basis points: 3333 = 33.33%
+type WeightSplit struct{ Weights map[UserID]int64 }   // "2 shares, 1 share, 1 share"
+```
+
+Equal, percent and weight are all "divide by weight": equal is every weight 1, and percent is weights that must sum to 10,000. One helper handles all three. It generalizes Layer 2: round everyone down, then hand the leftover paise to the people whose exact share was cut the most (largest remainder), ties by user ID.
+
+```go
+func splitByWeight(total Money, weights map[UserID]int64) ([]Share, error) {
+	var weightSum int64
+	for _, w := range weights {
+		if w < 0 || w > maxWeight {
+			return nil, ErrInvalid
+		}
+		weightSum += w
+	}
+	if total <= 0 || total > MaxTotal || weightSum == 0 {
+		return nil, ErrInvalid
+	}
+
+	users := sortedUsers(weights)
+	shares := make([]Share, len(users))
+	remainders := make([]int64, len(users))
+	for i, u := range users {
+		exact := int64(total) * weights[u]
+		shares[i] = Share{u, Money(exact / weightSum)}
+		remainders[i] = exact % weightSum
+	}
+
+	order := make([]int, len(users)) // indexes, largest remainder first
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool { return remainders[order[a]] > remainders[order[b]] })
+
+	leftover := total - sum(shares) // always fewer than len(users) paise
+	for i := 0; Money(i) < leftover; i++ {
+		shares[order[i]].Amount++
+	}
+	return shares, nil
+}
+```
+
+`maxWeight` is 1,000,000 and `MaxTotal` is 10¹² paise, so `total * weight` stays under 10¹⁸ and fits in `int64`.
+
+Each rule is a few lines on top of it:
+
+```go
+func (s EqualSplit) Split(total Money) ([]Share, error) {
+	weights := make(map[UserID]int64, len(s.Users))
+	for _, u := range s.Users {
+		weights[u] = 1
+	}
+	if len(weights) != len(s.Users) {
+		return nil, ErrInvalid // a user listed twice
+	}
+	return splitByWeight(total, weights)
+}
+
+func (s PercentSplit) Split(total Money) ([]Share, error) {
+	var points int64
+	for _, p := range s.Percents {
+		points += p
+	}
+	if points != 10_000 {
+		return nil, ErrInvalid
+	}
+	return splitByWeight(total, s.Percents)
+}
+
+func (s WeightSplit) Split(total Money) ([]Share, error) {
+	return splitByWeight(total, s.Weights)
+}
+```
+
+`ExactSplit` divides nothing. It checks that every amount is nonnegative and that they add up to the total, then returns them.
+
+What each rule gives for a small bill (Alice, Bob, Carol):
+
+| Rule | Input | Total | Shares |
+|---|---|---:|---|
+| Equal | everyone | 1000 | 334, 333, 333 |
+| Exact | 500, 300, 200 | 1000 | 500, 300, 200 |
+| Percent | 33.34%, 33.33%, 33.33% | 1000 | 334, 333, 333 |
+| Weight | 2 : 1 : 1 | 1001 | 501, 250, 250 |
+
+In the weight row, Alice's exact share is 500.5 and Bob's and Carol's are 250.25. Rounding down gives 500 + 250 + 250 = 1000, so 1 paise is left. Alice's remainder is the largest, so she gets it.
+
+## 10. Layer 4: several payers
+
+**What we tweak:** Layer 1's `PaidBy UserID` becomes `Paid []Share`, and the loop that made "everyone owes the payer" is replaced by two small functions.
+
+The trip's second bill is groceries for ₹600, split equally. Bob paid ₹400 and Carol paid ₹200. Work out for each person what they paid minus what they owe. Positive means they should get money back; negative means they owe:
+
+![Groceries ₹600 paid by Bob and Carol](assets/splitwise-expense-sharing-lld/03-multiple-payers.svg)
+
+```diff
+ type Expense struct {
+ 	ID     string
+ 	Total  Money
+-	PaidBy UserID
++	Paid   []Share // several people can pay one bill
+ 	Owed   []Share
+ 	Debts  []Debt
+ }
+```
+
+```diff
+-	for _, s := range e.Owed {
+-		if s.User != e.PaidBy && s.Amount > 0 {
+-			e.Debts = append(e.Debts, Debt{From: s.User, To: e.PaidBy, Amount: s.Amount})
+-		}
+-	}
++	e.Debts = matchDebts(netPositions(e.Paid, e.Owed))
+```
+
+```go
+// netPositions returns paid − owed for each person.
+// Positive: should get money back. Negative: owes money. The values sum to zero.
+func netPositions(paid, owed []Share) map[UserID]Money {
+	net := make(map[UserID]Money)
+	for _, s := range paid {
+		net[s.User] += s.Amount
+	}
+	for _, s := range owed {
+		net[s.User] -= s.Amount
+	}
+	return net
+}
+
+// matchDebts turns net positions that sum to zero into debts.
+// It pairs debtors with creditors in user-ID order. Each step settles at least
+// one person, so k people with a nonzero position need at most k−1 debts.
+func matchDebts(net map[UserID]Money) []Debt {
+	var debtors, creditors []Share // amounts still to pay / still to receive
+	for _, u := range sortedUsers(net) {
+		if net[u] < 0 {
+			debtors = append(debtors, Share{u, -net[u]})
+		}
+		if net[u] > 0 {
+			creditors = append(creditors, Share{u, net[u]})
+		}
+	}
+
+	var debts []Debt
+	i, j := 0, 0
+	for i < len(debtors) && j < len(creditors) {
+		amount := min(debtors[i].Amount, creditors[j].Amount)
+		debts = append(debts, Debt{From: debtors[i].User, To: creditors[j].User, Amount: amount})
+		debtors[i].Amount -= amount
+		creditors[j].Amount -= amount
+		if debtors[i].Amount == 0 {
+			i++
+		}
+		if creditors[j].Amount == 0 {
+			j++
+		}
+	}
+	return debts
+}
+```
+
+With one payer this gives the same debts as Layer 1: the payer is the only creditor and everyone else is a debtor. Section 12 runs `matchDebts` again, over the whole group's balances, to suggest payments.
+
+With two or more debtors and two or more creditors there can be several valid sets of debts. Sorting by user ID picks one and makes it repeatable. The expense saves that choice in `Debts`, so a later change to `matchDebts` cannot change how an old bill is undone.
+
+> [!CAUTION]
+> Splitting each payer's amount separately ("Bob's ₹400 split three ways, Carol's ₹200 split three ways") gives the same totals but four debts with fractions of a rupee: Alice → Bob ₹133.33, Carol → Bob ₹133.33, Alice → Carol ₹66.67, Bob → Carol ₹66.67. Netting first gives one debt and no rounding.
+
+### Balances must cancel opposite debts
+
+Groceries create Alice → Bob ₹200, but Bob already owes Alice ₹300 from dinner. Layer 1's `Add` would keep both entries. People expect one number per pair: Bob owes Alice ₹100.
+
+**What we tweak:** `Add` first cancels against any debt in the opposite direction, and only the rest is added:
+
+```go
+// Add records that d.From owes d.To d.Amount more.
+// If d.To already owes d.From, the two debts cancel first.
+func (b *Balances) Add(d Debt) {
+	back := b.owes[d.To][d.From] // what To already owes From
+	if back >= d.Amount {
+		b.set(d.To, d.From, back-d.Amount)
+		return
+	}
+	b.set(d.To, d.From, 0)
+	b.set(d.From, d.To, b.owes[d.From][d.To]+d.Amount-back)
+}
+```
+
+`set` writes the amount, or deletes the entry when it is zero. Each pair now holds at most one direction:
+
+| Before | Add | After |
+|---|---|---|
+| Bob → Alice 300 | Alice → Bob 200 | Bob → Alice 100 |
+| Bob → Alice 300 | Alice → Bob 300 | nothing |
+| Bob → Alice 300 | Alice → Bob 500 | Alice → Bob 200 |
+
+## 11. Layer 5: payments and reading balances
+
+**What we tweak:** nothing in `Balances`. A payment is one more call to `Add`.
+
+Bob pays Alice ₹100 in cash. After that, Alice is ₹100 "ahead" with Bob, which is the same as Alice owing Bob ₹100. `Add` cancels that against Bob's ₹100 debt:
+
+```go
+// RecordPayment saves a payment that already happened. Bob paying Alice ₹100
+// is the same as Alice now owing Bob ₹100, which cancels against Bob's debt.
+func (g *Group) RecordPayment(p Payment) error {
+	if p.ID == "" || p.Amount <= 0 || p.Amount > MaxTotal || p.From == p.To {
+		return ErrInvalid
+	}
+	if !g.members[p.From] || !g.members[p.To] {
+		return ErrNotMember
+	}
+	g.payments[p.ID] = p
+	g.balances.Add(Debt{From: p.To, To: p.From, Amount: p.Amount})
+	return nil
+}
+```
+
+The payment is saved as its own record. It does not mark dinner as paid and does not change any expense.
+
+Then Carol pays ₹300 for a taxi, split equally. Here is the whole trip so far, one record at a time:
+
+![Trip balances after each record](assets/splitwise-expense-sharing-lld/04-balance-trace.svg)
+
+Reading balances lists every entry in `owes`, plus each person's net amount: what they should receive in total, negative if they should pay.
+
+```go
+// Net returns what each person should receive overall (negative: should pay).
+func (b *Balances) Net() map[UserID]Money {
+	net := make(map[UserID]Money)
+	for _, d := range b.Debts() {
+		net[d.From] -= d.Amount
+		net[d.To] += d.Amount
+	}
+	return net
+}
+```
+
+| Person | Net | From the balances |
+|---|---:|---|
+| Alice | +₹200 | Carol owes her ₹200. |
+| Bob | −₹100 | He owes Carol ₹100. |
+| Carol | −₹100 | She owes Alice ₹200 and Bob owes her ₹100. |
+
+Net amounts always sum to zero, because every debt subtracts from one person and adds the same amount to another.
+
+## 12. Layer 6: simplifying debts
+
+The trip's balances say Carol owes Alice ₹200 and Bob owes Carol ₹100. Paying them as recorded takes two payments and moves ₹300, and Carol receives ₹100 only to pass it on. Simplifying means finding a different set of payments that leaves everyone in the same final position.
+
+### What a plan must keep
+
+Only each person's net amount matters. Alice is owed ₹200 in total; Bob and Carol each owe ₹100 in total. Any set of payments in which every person receives minus pays exactly their net settles the group, whoever pays whom. That gives two things to minimize:
+
+- **Payments.** Fewer transfers for people to make.
+- **Money moved.** Creditors must receive the sum of positive nets (₹200 here), so no plan moves less. A plan where nobody both pays and receives moves exactly that. The raw debts move ₹300 because Carol does both.
+
+### Greedy: match debtors to creditors
+
+**What we tweak:** no new algorithm. `matchDebts` from Layer 4 runs on the whole group's net amounts instead of one bill's.
+
+![Suggesting payments for the trip](assets/splitwise-expense-sharing-lld/05-simplify.svg)
+
+How to simplify is a choice, so it sits behind an interface, like splitting:
+
+```go
+// A Simplifier turns net amounts (which sum to zero) into payments that settle everyone.
+type Simplifier interface {
+	Simplify(net map[UserID]Money) []Debt
+}
+
+// Greedy pairs debtors with creditors in user-ID order.
+type Greedy struct{}
+
+func (Greedy) Simplify(net map[UserID]Money) []Debt { return matchDebts(net) }
+
+// SuggestPayments proposes payments that settle everyone. It changes nothing;
+// when a member actually pays, the app calls RecordPayment.
+func (g *Group) SuggestPayments(s Simplifier) []Debt {
+	_, net := g.Balances()
+	return s.Simplify(net)
+}
+```
+
+Greedy has two guarantees:
+
+- **At most k − 1 payments** for `k` people with a nonzero net. Each payment is the smaller of the current debtor's and creditor's amounts, so it brings at least one of them to zero. The last payment brings both to zero, because the nets sum to zero.
+- **Least money moved.** A person is only ever a debtor or a creditor, never both, so the total paid is exactly the sum of positive nets.
+
+The suggestion is computed on every read and never saved. The saved debts still say Bob owes Carol, which is what happened on the trip.
+
+When both members pay as suggested, each payment goes through `RecordPayment`. Bob → Alice ₹100 adds Alice → Bob ₹100, a pair that had no debt. Carol → Alice ₹100 cuts Carol's debt to ₹100. The balances are now a cycle: Alice → Bob 100, Bob → Carol 100, Carol → Alice 100. Every net amount is zero, so the next suggestion is empty and the group is settled. Bob paid someone he had no direct debt to, which is why `RecordPayment` checks only membership and amount. The app shows people their net amounts and the suggestions, not the raw cycle.
+
+### When greedy is not the fewest payments
+
+`k − 1` is an upper bound, not the minimum. Five people with debtors A 8, B 7, C 5 and creditors X 12, Y 8:
+
+| Step | Debtor left | Creditor left | Payment |
 |---|---|---|---|
-| Wall clock | `Clock` | `realClock` (`time.Now()`) | `fakeClock` (advances on demand) |
-| Storage | `GroupReader/Writer` | `SQLGroupRepo` (CAS on version) | `InMemoryGroupRepo` |
-| Delivery | `NotificationChannel` | `PushChannel`, `EmailChannel` | `RecordingChannel` (captures to a slice) |
-| FX rates (extension) | `RateProvider` | `LiveRateProvider` | `FixedRateProvider` |
+| 1 | A 8 | X 12 | A → X 8 |
+| 2 | B 7 | X 4 | B → X 4 |
+| 3 | B 3 | Y 8 | B → Y 3 |
+| 4 | C 5 | Y 5 | C → Y 5 |
 
-Reminders ("you owe Bob $20") are notifications with a future `NotBefore`. They
-live in the bus's delay queue and fire when `Clock.Now() >= NotBefore`. In
-tests, the fake clock's `Advance(d)` drains all due reminders deterministically.
+Four payments. But A owes exactly what Y is owed, so A → Y 8 settles both in one payment, and B → X 7, C → X 5 settle the rest: three payments. The saving came from {A, Y} summing to zero on its own. Going largest-first with two heaps does not find it either: A → X 8, B → Y 7, C → X 4, C → Y 1 is still four.
 
----
+![Greedy versus fewest payments](assets/splitwise-expense-sharing-lld/07-fewest-payments.svg)
 
-## Core State Machine: Expense and Settlement Lifecycle
+### The minimum is k minus the number of zero-sum groups
 
-An individual **expense** has a deliberately tiny lifecycle — that is the point
-of immutability. The interesting state lives in the *group ledger*, not the
-event.
+Draw a plan's payments as lines between people. People joined by lines form clusters, and money only moves inside a cluster, so each cluster's nets sum to zero. A cluster of `m` people needs at least `m − 1` lines to be connected. So a plan that splits the `k` people into `g` clusters makes at least `k − g` payments.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Validating: AddExpense(cmd)
-    Validating --> [*]: [split sum != amount]\n/ return ErrSplitMismatch
-    Validating --> Committed: [valid]\n/ append event + ledger.Apply + publish
-    Committed --> Reversed: ReverseExpense(id)\n/ append reversing event + ledger.Apply
-    Reversed --> [*]
-    Committed --> [*]: (terminal; immutable)
-```
-
-```mermaid
-stateDiagram-v2
-    [*] --> Proposed: Simplify(group, cur)
-    Proposed --> Confirmed: user accepts Transaction\n/ Settle(from,to,amount)
-    Proposed --> [*]: user ignores (no state written)
-    Confirmed --> Recorded: append Settlement + ledger.Apply + publish
-    Recorded --> [*]
-```
-
-Key invariants on these machines:
-
-- **`Validating` is transient and in-memory.** An expense whose splits do not
-  sum to the amount is rejected before any append — it never reaches the log.
-  The sum check is the LSP guard that protects the ledger from a buggy strategy.
-- **`Committed` is terminal and immutable.** There is no edit edge. Correction
-  flows through `Reversed` (a negating event) plus a new add. This is what makes
-  the log auditable and the projection rebuildable.
-- **Simplification proposes, it never commits.** `Proposed` transactions are
-  pure output. A `Settlement` is only written when a user confirms one. This
-  keeps the read-side algorithm free of side effects and idempotent.
-- **A settlement is a one-way edge.** `Settle(from,to,amount)` reduces what
-  `from` owes `to`; it can be partial (any amount ≤ the balance) or full.
-
----
-
-## Sub-Component Lifecycle: The Balance Ledger Update
-
-The `PairwiseLedger.Apply` path is the single most fault-prone surface in the
-design. Bugs here are silent (a balance is off by a cent and nobody notices for
-months) and concurrent (two expenses touching the same edge race). It earns its
-own walkthrough.
-
-```mermaid
-stateDiagram-v2
-    [*] --> CheckSeen
-    CheckSeen --> [*]: [EventID already applied]\n/ skip (idempotent)
-    CheckSeen --> Lock: [new event]
-    Lock --> MutateEdges: acquire write lock
-    MutateEdges --> Unlock: for each (payer,ower) delta\n/ bal[edge] += delta
-    Unlock --> [*]: release lock (BEFORE any I/O)
-```
-
-**Why pairwise edges, and how a single expense updates them.** An expense where
-Alice pays $30 split equally among Alice, Bob, Carol means Bob owes Alice $10
-and Carol owes Alice $10. The ledger stores **canonical edges** so that
-`balance(Bob,Alice)` and `balance(Alice,Bob)` are the same slot with opposite
-sign — preventing two half-truths from drifting apart.
+Greedy run inside each zero-sum group makes exactly `m − 1` payments for that group, reaching the bound. So:
 
 ```text
-edgeKey(a, b, cur):
-    if a < b:  return key{a, b, cur}, sign=+1   // stored as "a owes b"
-    else:      return key{b, a, cur}, sign=-1
-
-Apply(expense Alice pays $30, equal among A/B/C):
-    splits = [A:10, B:10, C:10]; payer = A
-    for each ower o in splits, o != payer:
-        delta = splits[o].Owed                 // o owes payer
-        k, s = edgeKey(o, payer, cur)
-        bal[k] += s * delta
-    # Bob:   edge{Alice,Bob}  += -10  -> "Alice owes Bob -10" == "Bob owes Alice 10"
-    # Carol: edge{Alice,Carol} += -10
+fewest payments = k − g,   g = the most disjoint groups whose nets each sum to zero
 ```
 
-**Normal-path walkthrough (single expense):**
+In the example, k = 5 and the best split is {A, Y} and {B, C, X}, so g = 2 and the minimum is 3. Finding `g` is NP-hard (it contains the subset-sum problem), so no fast exact algorithm is known. For the group sizes an expense app sees, an exact search over subsets is fine.
 
+### Fewest payments with a subset DP
+
+Line the people up in some order and keep a running sum of their nets. Each time the sum returns to zero, the people since the last zero form a zero-sum group. Panel 2 of the figure uses the order X, C, B, Y, A: the sum goes 12, 7, 0, 8, 0, so it closes two groups. The best line-up gives `g`.
+
+Trying every order is `k!`. The DP uses one fact: the running sum after a set of people is just their total, whatever order they stood in. So whether the line hits zero at its last person depends only on *which* people are in line. For a set of people `mask`, `groups[mask]` is the most zeros any line-up of exactly those people can reach. To compute it, try each person in `mask` as the last one in line: the people before them reach at most `groups[mask without them]` zeros, and the last person adds one more if the whole set sums to zero.
+
+```go
+// FewestPayments finds the minimum number of payments. Its cost doubles with
+// each person, so above MaxExact people with a nonzero net it falls back to Greedy.
+type FewestPayments struct{}
+
+const MaxExact = 20
+
+func (FewestPayments) Simplify(net map[UserID]Money) []Debt {
+	var users []UserID
+	for _, u := range sortedUsers(net) {
+		if net[u] != 0 {
+			users = append(users, u)
+		}
+	}
+	k := len(users)
+	if k > MaxExact {
+		return matchDebts(net)
+	}
+	full := 1<<k - 1
+
+	// sum[mask] = total net of the people in mask.
+	sum := make([]Money, full+1)
+	for mask := 1; mask <= full; mask++ {
+		lowest := bits.TrailingZeros(uint(mask))
+		sum[mask] = sum[mask&(mask-1)] + net[users[lowest]]
+	}
+
+	// groups[mask] = most zero-sum groups the people in mask can be cut into.
+	groups := make([]int, full+1)
+	for mask := 1; mask <= full; mask++ {
+		for i := 0; i < k; i++ {
+			if mask&(1<<i) != 0 {
+				groups[mask] = max(groups[mask], groups[mask&^(1<<i)])
+			}
+		}
+		if sum[mask] == 0 {
+			groups[mask]++
+		}
+	}
+
+	// Walk back from everyone to recover a line-up that reaches that count.
+	var order []UserID
+	for mask := full; mask != 0; {
+		closes := 0
+		if sum[mask] == 0 {
+			closes = 1
+		}
+		for i := 0; i < k; i++ {
+			rest := mask &^ (1 << i)
+			if mask&(1<<i) != 0 && groups[rest]+closes == groups[mask] {
+				order = append(order, users[i]) // users[i] is last in line for mask
+				mask = rest
+				break
+			}
+		}
+	}
+	slices.Reverse(order)
+
+	// Cut the line where the running sum hits zero and settle each group on its own.
+	var debts []Debt
+	group := make(map[UserID]Money)
+	var running Money
+	for _, u := range order {
+		group[u] = net[u]
+		running += net[u]
+		if running == 0 {
+			debts = append(debts, matchDebts(group)...)
+			group = make(map[UserID]Money)
+		}
+	}
+	return debts
+}
 ```
-[CheckSeen] event e1 not in seen-set -> proceed
-[Lock]      acquire write lock on ledger
-[Mutate]    edge{Alice,Bob}   : 0   -> -10   (Bob owes Alice 10)
-[Mutate]    edge{Alice,Carol} : 0   -> -10   (Carol owes Alice 10)
-[Unlock]    release lock
-[publish]   LedgerEvent{ExpenseAdded, e1}  (OUTSIDE the lock)
-```
 
-**Concurrent-edge walkthrough (the hazard the lock prevents):**
+`sum[mask]` reuses the sum without the lowest person: `mask&(mask-1)` clears the lowest set bit. On the example, the walk back finds the line-up X, C, B, Y, A, cuts it after B and after A, and returns B → X 7, C → X 5, A → Y 8.
 
-```
-e1: Alice pays $10 for Bob   -> edge{Alice,Bob} -= 10
-e2: Bob pays   $4  for Alice -> edge{Alice,Bob} += 4   (concurrent)
+The lab checks this against a brute force over every line-up on 400 random groups. It also checks that both simplifiers always settle everyone and move only the sum of positive nets.
 
-WITHOUT serialization (lost update):
-  T1 reads edge =  0
-  T2 reads edge =  0
-  T1 writes 0 - 10 = -10
-  T2 writes 0 +  4 =  +4   <-- T1's write lost; Bob now "owes" Alice nothing
-  correct answer: -10 + 4 = -6  (Bob owes Alice 6)
+The work is `2^k × k` steps and `2^k` entries:
 
-WITH the write lock (or per-group stripe): T1 and T2 serialize on the same
-edge; final value is -6. Correct.
-```
+| People with a nonzero net | Steps | Memory |
+|---:|---:|---:|
+| 10 | about 10 thousand | tiny |
+| 20 | about 21 million | about 16 MB |
+| 30 | about 32 billion | about 16 GB |
 
-**Idempotency walkthrough (retry after a crash):**
+That is why `MaxExact` is 20. The same problem is [LeetCode 465, Optimal Account Balancing](https://leetcode.com/problems/optimal-account-balancing/).
 
-```
-[Apply e1] seen={e1}; edge{Alice,Bob} -= 10
-   <crash + retry — the same event is replayed>
-[Apply e1] e1 in seen-set -> skip; edge unchanged
-```
+### Choosing a simplifier
 
-The `seen` set keyed by `EventID` makes `Apply` idempotent so a write retry (or
-a projection rebuild that overlaps a live append) never double-counts.
-
-Configurable knobs:
-
-| Knob | Default | Too low | Too high |
+| Option | Payments | Cost | Use when |
 |---|---|---|---|
-| Ledger lock granularity | per-group | per-edge → deadlock risk on multi-edge expense | global → all groups serialize, throughput cliff |
-| `seen` set retention | full (in-memory) | prune too early → replays double-count | unbounded growth → memory leak; bound by log compaction |
-| Replay-verification cadence | nightly | never → silent drift undetected | every write → doubles write cost |
+| `Greedy` | at most k − 1 | sort, then one pass | Default for any group; stable and cheap on every read. |
+| Exact pairs first, then greedy | fewer when some debtor owes exactly what a creditor is owed | one map lookup per person | Large groups. Fixes the A/Y example, but not zero-sum groups of three or more. |
+| `FewestPayments` | the minimum | `2^k × k` | Up to 20 people with a nonzero net; cache the result by group version. |
+| Keep existing pairs only | cancels cycles in the raw debts | graph walk | Members who refuse to pay people they never shared a bill with. |
 
----
+Product decisions the interviewer may ask about:
 
-## Why Not a Simple/Naive Approach?
+- **Opt-in.** Simplifying can ask Bob to pay Alice when Bob only ever owed Carol. Splitwise makes it a per-group setting; without it, the app suggests paying the raw debts.
+- **Read-only and recomputed.** Suggestions are a function of the current net amounts. They are never saved, so there is nothing to keep in sync. With `FewestPayments`, cache by group version so repeated reads don't redo the search.
+- **Suggestions can change.** One new ₹50 coffee changes the nets and can reshuffle every suggestion. The app presents them as "settle up" options, not promises. Sorting by user ID at least gives the same answer for the same balances.
+- **Per currency.** With several currencies, nets and suggestions are computed per currency. Converting is a separate, explicit step.
 
-### Naive 1: `float` balances mutated in place on `User`
+## 13. Layer 7: deleting and editing expenses
 
-```text
-AddExpense($10 split 3 ways among A,B,C, A paid):
-  share := 10.0 / 3          // 3.3333333...
-  B.balance += share          // float drift begins
-  C.balance += share
-  A.balance -= 2 * share
-```
+**What we tweak:** `AddExpense`'s body moves into `apply`, and a matching `undo` adds each saved debt reversed. `Expense` gets a `Deleted` flag.
 
-Two failures:
+Suppose the groceries were entered by mistake, after Bob's payment and the taxi. Deleting them must not erase Bob's payment, because that money really moved. Undo adds the reverse of the debt groceries saved (Alice → Bob ₹200 becomes Bob → Alice ₹200). The result matches a replay of the trip without groceries:
 
-```
-sum check: 3.3333 + 3.3333 + 3.3334 != 10.00 in float; the ledger never
-           exactly closes, and the error compounds over thousands of expenses.
-
-history:   there is no log. "Undo expense #42" requires reconstructing the
-           float deltas — which were lossy — so undo cannot be exact.
-```
-
-### Naive 2: settle every pairwise edge directly
-
-For a trip where everyone front-pays different meals, the pairwise graph is
-dense. Settling each edge means up to `n(n-1)/2` payments:
-
-```
-4 friends, everyone owes everyone a little:
-  A->B, A->C, A->D, B->C, B->D, C->D   = 6 payments
-
-After netting + greedy simplification:
-  net: A=-15, B=-5, C=+8, D=+12
-  D<-A 12, C<-A 3, C<-B 5              = 3 payments
-```
-
-Six payments collapse to three. The naive approach makes people send money back
-and forth (A→B→C) when A could just pay C directly. The wasted work scales
-quadratically with group size.
-
-### Naive 3: compute the *true minimum* transactions on every view
-
-The temptation after seeing Naive 2 is "then always compute the optimal minimum".
-But minimum-transactions-to-settle is **NP-hard** (LeetCode 465, Optimal Account
-Balancing — it embeds subset-sum: finding zero-sum subgroups that can settle
-internally). The exact solver is exponential (`O(2^n · n)` bitmask DP). For a
-50-person group that is `2^50` states — unusable on a hot read path.
-
-```
-exact DP feasible:    n <= ~15-18 (settle screen for a small group)
-exact DP infeasible:  n = 50 trip with split-the-house dynamics
-```
-
-The chosen approach below uses a **greedy heuristic** that is `O(n log n)` per
-step and guarantees **at most `n-1`** transactions — not always the true minimum,
-but always correct (everyone reaches zero) and always fast. This is exactly the
-trade-off Splitwise itself ships.
-
----
-
-## Chosen Algorithm — Visualised
-
-There are two algorithms: **splitting** (write path, must conserve cents) and
-**debt simplification** (read path, minimize transactions).
-
-### Splitting with Largest-Remainder (conserve every cent)
-
-Split `$100.00` (10000 minor units) by shares `A:2, B:1, C:1` (total 4 shares):
-
-```
-raw share = 10000 * shareᵢ / 4   (integer floor) + track remainder
-
-A: 10000*2/4 = 5000   rem 0
-B: 10000*1/4 = 2500   rem 0
-C: 10000*1/4 = 2500   rem 0
-sum = 10000  -> exact, no remainder to distribute. Done: A=5000 B=2500 C=2500
-```
-
-Now the hard case — split `$100.00` equally three ways:
-
-```
-floor share = 10000 / 3 = 3333   (remainder of the division = 1)
-A: 3333   B: 3333   C: 3333   sum = 9999   -> 1 minor unit short
-
-distribute the 1 leftover cent by LARGEST fractional remainder first
-(here all fractional parts are equal, so tie-break by participant order):
-
-A: 3333 + 1 = 3334   B: 3333   C: 3333   sum = 10000  ✓
-```
-
-The invariant — `Σ owed == amount` to the cent — holds by construction: we floor
-everyone, count the residual `R = amount - Σ floors`, and hand out `R` extra
-minor units one at a time to the `R` participants with the largest fractional
-remainders. `R` is always `< participantCount`, so at most one extra unit each.
-
-### Debt Simplification with the Greedy Heuristic
-
-Net balances for a group (already summed, sum to zero):
-
-```
-A = -15   (debtor)
-B = -5    (debtor)
-C = +8    (creditor)
-D = +12   (creditor)
-```
-
-Greedy: repeatedly settle the **largest debtor** against the **largest
-creditor** for the min of their magnitudes. Use two heaps (max-heap of
-creditors, max-heap of debtors).
-
-```
-step 1: largest debtor A(-15), largest creditor D(+12)
-        pay min(15,12)=12:   A -> D  $12
-        A becomes -3, D becomes 0 (settled, drop)
-        txns: [A->D 12]
-
-step 2: largest debtor A(-3), largest creditor C(+8)
-        pay min(3,8)=3:      A -> C  $3
-        A becomes 0 (drop), C becomes +5
-        txns: [A->D 12, A->C 3]
-
-step 3: largest debtor B(-5), largest creditor C(+5)
-        pay min(5,5)=5:      B -> C  $5
-        both settled
-        txns: [A->D 12, A->C 3, B->C 5]   -> 3 transactions
-```
-
-Each step zeros out at least one person, so the loop runs at most `n-1` times →
-**at most `n-1` transactions**, the guarantee. It is not always the true minimum
-(if A=-5,B=-5,C=+5,D=+5 the optimum is 2 disjoint payments and greedy also finds
-2 here, but on adversarial inputs greedy can exceed the optimum by a constant
-factor), but it is fast and correct.
-
----
-
-## Chosen Algorithm — Code
-
-### Largest-remainder splitter (the shared core of every strategy)
+![Deleting the groceries after Bob's payment](assets/splitwise-expense-sharing-lld/06-correction.svg)
 
 ```go
-// distribute splits `amount` (minor units) across weights, conserving every
-// minor unit via the largest-remainder method. weights sum need not be `amount`
-// — they are relative (shares, percents, or all-1 for equal).
-func distribute(amount Money, users []UserID, weights []int64) ([]Split, error) {
-    var totalW int64
-    for _, w := range weights {
-        if w < 0 {
-            return nil, ErrNegativeWeight
-        }
-        totalW += w
-    }
-    if totalW == 0 {
-        return nil, ErrZeroWeight
-    }
+func (d Debt) Reverse() Debt {
+	return Debt{From: d.To, To: d.From, Amount: d.Amount}
+}
 
-    splits := make([]Split, len(users))
-    var allocated int64
-    remainders := make([]struct {
-        idx int
-        rem int64 // numerator of the fractional part: (amount*w) % totalW
-    }, len(users))
+// apply and undo run with the lock held, after check has passed.
+func (g *Group) apply(e *Expense) {
+	e.Paid = append([]Share(nil), e.Paid...) // the caller can't change a saved expense
+	e.Owed = append([]Share(nil), e.Owed...)
+	e.Debts = matchDebts(netPositions(e.Paid, e.Owed))
+	g.expenses[e.ID] = e
+	for _, d := range e.Debts {
+		g.balances.Add(d)
+	}
+}
 
-    for i, w := range weights {
-        // floor of amount.minorUnits * w / totalW
-        num := amount.minorUnits * w
-        share := num / totalW
-        splits[i] = Split{UserID: users[i], Owed: Money{share, amount.currency}}
-        allocated += share
-        remainders[i] = struct {
-            idx int
-            rem int64
-        }{i, num % totalW}
-    }
-
-    // R leftover minor units go to the R largest fractional remainders.
-    leftover := amount.minorUnits - allocated // always 0 <= leftover < len(users)
-    sort.SliceStable(remainders, func(i, j int) bool {
-        return remainders[i].rem > remainders[j].rem // largest remainder first
-    })
-    for k := int64(0); k < leftover; k++ {
-        i := remainders[k].idx
-        splits[i].Owed.minorUnits++
-    }
-    return splits, nil
+func (g *Group) undo(e *Expense) {
+	for _, d := range e.Debts {
+		g.balances.Add(d.Reverse())
+	}
+	e.Deleted = true
 }
 ```
 
-Each strategy is a thin adapter over `distribute`:
+`undo` uses the debts the expense saved, not a fresh `matchDebts`. If the matching rule changed since the bill was added, recomputing could pick different pairs and leave wrong balances behind.
+
+An edit is a delete plus an add, done in one step. The new version is checked before anything changes, so a bad edit leaves the old expense in place:
 
 ```go
-func (EqualSplit) Apply(amount Money, p SplitParams) ([]Split, error) {
-    w := make([]int64, len(p.Users))
-    for i := range w {
-        w[i] = 1 // equal weight
-    }
-    return distribute(amount, p.Users, w)
-}
-
-func (ShareSplit) Apply(amount Money, p SplitParams) ([]Split, error) {
-    return distribute(amount, p.Users, p.Shares) // shares are the weights
-}
-
-func (PercentSplit) Apply(amount Money, p SplitParams) ([]Split, error) {
-    var sum int64
-    for _, pct := range p.Percents { // percents in basis points: 33.34% = 3334
-        sum += pct
-    }
-    if sum != 10000 {
-        return nil, ErrPercentsNot100
-    }
-    return distribute(amount, p.Users, p.Percents)
-}
-
-func (ExactSplit) Apply(amount Money, p SplitParams) ([]Split, error) {
-    // exact amounts are provided directly; we only validate the sum.
-    var sum int64
-    splits := make([]Split, len(p.Users))
-    for i, a := range p.Exact {
-        if a < 0 {
-            return nil, ErrNegativeSplit
-        }
-        splits[i] = Split{p.Users[i], Money{a, amount.currency}}
-        sum += a
-    }
-    if sum != amount.minorUnits {
-        return nil, ErrSplitMismatch // sum must equal the total, exactly
-    }
-    return splits, nil
+func (g *Group) EditExpense(oldID string, next Expense) error {
+	old, ok := g.expenses[oldID]
+	if !ok || old.Deleted {
+		return ErrNotFound
+	}
+	if err := g.check(next); err != nil {
+		return err // nothing has changed yet
+	}
+	g.undo(old)
+	g.apply(&next)
+	return nil
 }
 ```
 
-### The add-expense write path
+`check` is the one place an expense is validated:
 
 ```go
-func (s *ExpenseService) AddExpense(cmd AddExpenseCommand) (ExpenseID, error) {
-    // (1) validate currency + load strategy
-    strat, ok := s.strategies[cmd.Kind]
-    if !ok {
-        return "", ErrUnknownSplitKind
-    }
-
-    // (2) compute splits and ENFORCE the sum contract (defends against a
-    //     buggy strategy — LSP guard).
-    splits, err := strat.Apply(cmd.Amount, cmd.SplitParams)
-    if err != nil {
-        return "", err
-    }
-    if err := assertSumEquals(splits, cmd.Amount); err != nil {
-        return "", err
-    }
-    // payers must also sum to the amount
-    if err := assertPayersSum(cmd.PaidBy, cmd.Amount); err != nil {
-        return "", err
-    }
-
-    exp := Expense{
-        ID: newID(), GroupID: cmd.GroupID, Currency: cmd.Amount.currency,
-        PaidBy: cmd.PaidBy, Splits: splits, CreatedAt: s.clock.Now(),
-        CreatedBy: cmd.CreatedBy,
-    }
-
-    // (3) append to the group log under optimistic concurrency
-    g, err := s.reader.Find(cmd.GroupID)
-    if err != nil {
-        return "", err
-    }
-    g.Events = append(g.Events, LedgerEvent{Kind: EventExpenseAdded, Expense: &exp})
-    if err := s.writer.Save(g); err != nil { // CAS on g.Version
-        if errors.Is(err, ErrStaleVersion) {
-            return s.retryAddExpense(cmd) // re-read, re-append, single retry
-        }
-        return "", err
-    }
-
-    // (4) advance the materialized projection (idempotent on event id)
-    s.ledger.Apply(LedgerEvent{Kind: EventExpenseAdded, Expense: &exp})
-
-    // (5) publish — non-blocking; never couples commit latency to push delivery
-    s.bus.Publish(LedgerEvent{Kind: EventExpenseAdded, Expense: &exp})
-    return exp.ID, nil
+// check validates an expense against the group. It changes nothing.
+func (g *Group) check(e Expense) error {
+	if e.ID == "" || e.Total <= 0 || e.Total > MaxTotal {
+		return ErrInvalid
+	}
+	for _, shares := range [][]Share{e.Paid, e.Owed} {
+		for _, s := range shares {
+			if !g.members[s.User] {
+				return ErrNotMember
+			}
+			if s.Amount < 0 || s.Amount > e.Total {
+				return ErrInvalid
+			}
+		}
+		if sum(shares) != e.Total {
+			return ErrInvalid
+		}
+	}
+	return nil
 }
 ```
 
-### The greedy debt simplifier
+```mermaid
+stateDiagram-v2
+    [*] --> Active: AddExpense [check passes] / apply its debts
+    Active --> Deleted: DeleteExpense / add each saved debt reversed
+    Active --> Deleted: EditExpense [new version passes check] / undo old, apply new
+    Deleted --> Deleted: DeleteExpense [already deleted] / no change
+```
+
+The old expense is kept with `Deleted: true`, so the group's history still shows what was entered and when. Payments have no states: once recorded, a payment is never changed. A refund is a new payment in the other direction.
+
+Because balances are only a sum of saved debts, they can always be rebuilt. `Add` is order-independent for the final numbers, so the replay does not need the original order:
 
 ```go
-type acct struct {
-    user UserID
-    amt  int64 // net minor units; >0 creditor, <0 debtor
-}
-
-func (GreedySimplifier) Simplify(net map[UserID]Money) []Transaction {
-    var creditors, debtors []acct // max-heaps by magnitude
-    var cur Currency
-    for u, m := range net {
-        cur = m.currency
-        switch {
-        case m.minorUnits > 0:
-            creditors = append(creditors, acct{u, m.minorUnits})
-        case m.minorUnits < 0:
-            debtors = append(debtors, acct{u, -m.minorUnits}) // store magnitude
-        }
-    }
-    cMax := newMaxHeap(creditors) // by amt desc
-    dMax := newMaxHeap(debtors)
-
-    var txns []Transaction
-    for cMax.Len() > 0 && dMax.Len() > 0 {
-        c := cMax.Pop() // largest creditor
-        d := dMax.Pop() // largest debtor
-        pay := min64(c.amt, d.amt)
-
-        txns = append(txns, Transaction{
-            From: d.user, To: c.user, Amount: Money{pay, cur},
-        })
-
-        // whoever is not fully settled goes back on the heap
-        if c.amt > pay {
-            cMax.Push(acct{c.user, c.amt - pay})
-        }
-        if d.amt > pay {
-            dMax.Push(acct{d.user, d.amt - pay})
-        }
-        // at least one of c, d hit zero this round -> <= n-1 iterations total
-    }
-    return txns
+// Rebuild recomputes balances from saved expenses and payments.
+// It must equal the live balances; use it to check or repair them.
+func (g *Group) Rebuild() []Debt {
+	b := NewBalances()
+	for _, e := range g.expenses {
+		if !e.Deleted {
+			for _, d := range e.Debts {
+				b.Add(d)
+			}
+		}
+	}
+	for _, p := range g.payments {
+		b.Add(Debt{From: p.To, To: p.From, Amount: p.Amount})
+	}
+	return b.Debts()
 }
 ```
 
-The structural argument for correctness: every iteration drops at least one
-account to zero (the smaller of the two), so the loop body runs at most `n-1`
-times, producing **at most `n-1`** transactions. Since the net balances sum to
-zero, both heaps empty simultaneously and no debt is left unsettled.
+The lab's tests call `Rebuild` after every step of the trip and compare it with the live balances.
 
----
+## 14. Layer 8: concurrency, retries and notifications
 
-## Communication Protocol
+Two members can add bills to the trip at the same moment, and a phone on a bad network can send the same request twice. Three hazards follow:
 
-The service has two cross-boundary channels.
+- **Lost update:** two goroutines read `owes["Bob"]["Alice"]` and both write their own new value; one bill's debt disappears.
+- **Half an expense:** a reader sees the expense saved but only some of its debts applied.
+- **Double apply:** a retry after a lost response adds the same bill twice.
 
-### 1. Per-group write serialization
+**What we tweak:** `Group` gets a mutex that every method takes. A method first checks everything, then applies, so a reader holding the lock sees all of a change or none of it. The client creates the expense ID, and a retry sends the same ID, so `AddExpense` can tell a retry from a new bill:
 
-The correctness boundary is the **group**: every expense and settlement in a
-group touches that group's edges, so writes within a group must serialize, while
-different groups proceed in parallel. We stripe by `GroupID`.
+```diff
+ type Group struct {
++	mu       sync.Mutex
+ 	ID       string
+ 	members  map[UserID]bool
+ 	expenses map[string]*Expense
+ 	payments map[string]Payment
+ 	balances *Balances
+ }
+```
 
 ```go
-type writeReq struct {
-    cmd    AddExpenseCommand
-    replyC chan writeResp
-}
-type writeResp struct {
-    id  ExpenseID
-    err error
-}
-
-const writeChanCap = 64 // burst absorption per group
-
-func (s *ExpenseService) submitWrite(cmd AddExpenseCommand) (ExpenseID, error) {
-    req := writeReq{cmd: cmd, replyC: make(chan writeResp, 1)}
-    stripe := s.stripeFor(cmd.GroupID)
-    select {
-    case stripe.in <- req:
-    default:
-        return "", ErrWriteOverloaded // explicit backpressure; caller retries
-    }
-    resp := <-req.replyC
-    return resp.id, resp.err
-}
-
-func (st *groupStripe) run() {
-    for req := range st.in {
-        id, err := st.svc.AddExpense(req.cmd) // sole writer for this group
-        req.replyC <- writeResp{id: id, err: err}
-    }
+// AddExpense saves e and applies its debts. added is false when e.ID was
+// already saved: the caller is retrying a request that already succeeded.
+func (g *Group) AddExpense(e Expense) (added bool, err error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if _, done := g.expenses[e.ID]; done {
+		return false, nil
+	}
+	if err := g.check(e); err != nil {
+		return false, err
+	}
+	g.apply(&e)
+	return true, nil
 }
 ```
 
-The send is **non-blocking with explicit backpressure** — a stalled writer
-goroutine wedging the stripe is far worse than a rejected request the caller can
-retry. The reply channel is buffered (cap 1) so the worker never blocks on a
-slow caller.
+`RecordPayment`, `EditExpense` and `DeleteExpense` get the same lock and the same "already done?" check. `Balances` copies the debts and net amounts under the lock, so a caller never holds a map that another goroutine is changing.
 
-### 2. Notification outbox
+> [!NOTE]
+> A production retry check compares a hash of the request too. Then the same ID with different content is rejected instead of silently treated as done.
+
+One lock per group is enough. Expense apps have small groups and few writes per second per group, and the lock is held only for map updates, never for I/O. Different groups never share a lock. Per-pair locks would not help: one bill touches several pairs, so it would need several locks in a fixed order, and readers could still see half a bill.
+
+### The service: split outside the lock, notify after it
+
+`ExpenseService` does the work that needs no group state before taking the lock, and the slow work after releasing it:
 
 ```go
-func (b *NotificationBus) Publish(evt LedgerEvent) {
-    select {
-    case b.outbox <- evt:
-    default:
-        b.spill(evt) // durable spill; NEVER block the write goroutine
-    }
+func (s *ExpenseService) AddExpense(req AddExpenseRequest) error {
+	group, err := s.groups.Get(req.GroupID)
+	if err != nil {
+		return err
+	}
+	owed, err := req.Split.Split(req.Total)
+	if err != nil {
+		return err
+	}
+	added, err := group.AddExpense(Expense{ID: req.ExpenseID, Description: req.Description,
+		Total: req.Total, Paid: req.Paid, Owed: owed})
+	if err != nil {
+		return err
+	}
+	if added { // a retry does not notify twice
+		s.notifier.Notify(group.ID, "expense added", req.ExpenseID)
+	}
+	return nil
 }
-
-func (b *NotificationBus) worker() {
-    for evt := range b.outbox {
-        for _, ch := range b.channels {
-            if err := ch.Deliver(evt); err != nil {
-                if isTransient(err) {
-                    b.requeue(evt) // exponential backoff, capped
-                }
-                // permanent error -> dead-letter + log; never retried
-            }
-        }
-    }
-}
 ```
 
-**Why not a single global mutex over all balances?** Quantified: with 200
-expense-adds/sec, each holding the lock ~2ms across split computation and edge
-mutation, a global lock saturates above ~330/sec and p99 climbs into the
-hundreds of milliseconds during bursts. Striping by `GroupID` reduces contention
-to *within-group* serial — which is the true correctness boundary, since two
-different households never share an edge.
-
----
-
-## Notification / Output Flow
-
-```
-ExpenseService.AddExpense
-       │
-       ├── writer.Save (CAS commit; outbox row appended atomically in SQL case)
-       ├── ledger.Apply (advance materialized pairwise balances)
-       │
-       └── bus.Publish(LedgerEvent)
-                  │ (non-blocking enqueue)
-                  ▼
-              outbox chan
-                  │
-                  ▼
-            bus.worker  ──► PushChannel.Deliver   ──► APNS/FCM
-                  │       ──► EmailChannel.Deliver ──► SMTP
-                  │       ──► InAppChannel.Deliver ──► WebSocket
-                  ▼
-            (transient err) requeue w/ backoff   (permanent err) dead-letter
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant S as ExpenseService
+    participant P as Splitter
+    participant G as Group
+    participant N as Notifier
+    C->>S: AddExpense(req with client-made ExpenseID)
+    S->>P: Split(total)
+    P-->>S: owed []Share
+    S->>G: AddExpense(expense)
+    Note over G: lock, skip if ID seen, check, matchDebts, apply, unlock
+    G-->>S: added = true
+    S->>N: Notify("expense added")
+    S-->>C: ok
 ```
 
-Five rules govern this flow:
+A notification failure does not undo the expense. In memory, that is all we need. In a database there is a gap: the process can crash after the commit and before `Notify`. The fix is an outbox: insert a "notify" row in the same transaction as the expense, and let a worker send it and retry on failure.
 
-1. **Publish never blocks the writer.** `AddExpense` returns the moment the
-   outbox enqueue (or spill) returns.
-2. **Delivery is idempotent on the event id.** The retry loop re-delivers the
-   same event; the channel must not send a duplicate "Bob added an expense" push.
-3. **Permanent errors are dead-lettered, not retried.** An unsubscribed device
-   token is `ErrPermanent`.
-4. **Reminders are events with a future `NotBefore`.** The worker re-enqueues
-   anything not yet due — no separate timer wheel.
-5. **The bus never reads the ledger or the repo.** The `LedgerEvent` carries the
-   projected fields the notification needs, breaking any cycle that would let a
-   flaky channel become observable to the write path.
-
----
-
-## Concurrency Model
-
-```
-   Caller goroutines              Group stripe (per GroupID)
-   ─────────────────              ──────────────────────────
-   submitWrite(cmd) ──► [chan writeReq cap=64] ──► run() loop
-                                                    │
-                                                    ├─ strategy.Apply + sum check
-                                                    ├─ writer.Save (CAS on version)
-                                                    ├─ ledger.Apply (edge mutation)
-                                                    └─ bus.Publish
-                                                                 │
-                                                                 ▼
-                                                       [outbox chan cap=4096]
-                                                                 │
-                                                                 ▼
-                                                           worker goroutine
-                                                                 │
-                                                 ┌───────────────┼───────────────┐
-                                                 ▼               ▼               ▼
-                                              PushCh          EmailCh         InAppCh
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: expense committed / outbox row in the same transaction
+    Pending --> Sending: worker claims row
+    Sending --> Sent: provider accepts / mark done
+    Sending --> Pending: temporary failure [retries left] / back off
+    Sending --> Failed: permanent failure or no retries left / keep error
 ```
 
-Ownership invariants:
+A worker that crashes after the provider accepted a message will send it again. Use the provider's idempotency key where it exists.
 
-> **For every `GroupID`, exactly one stripe goroutine writes that group's event
-> log and advances its balance edges.** Concurrent adds to the same group are
-> serialized by the stripe regardless of how many caller goroutines exist.
+### The same design in a database
 
-> **`Money` and all events are immutable.** No goroutine mutates a `Money`,
-> `Expense`, or `Settlement` after creation; "changes" are new events. This
-> eliminates the partial-read race class entirely.
+| In memory | In a database |
+|---|---|
+| `Group.mu` | One transaction per change, locking the group row (`SELECT ... FOR UPDATE`) or checking a version column |
+| `expenses` map | `expenses`, `expense_shares`, `expense_debts` tables |
+| `Balances.owes` | `balances(group_id, from_user, to_user, amount)` rows, updated in the same transaction |
+| `if _, done := g.expenses[e.ID]` | Unique key on `(group_id, expense_id)` |
+| `Notify` after unlock | Outbox row in the same transaction, sent by a worker |
+| `Rebuild` | A nightly job that sums `expense_debts` and payments and compares with `balances` |
 
-> **The pairwise edge is the unit of consistency.** Canonical edge ordering
-> (`min(a,b)` first) means a multi-edge expense always locks edges in a total
-> order, so two concurrent multi-edge expenses cannot deadlock.
+## 15. Key design decisions
 
-> **The outbox channel is the sole bridge between the write path and delivery.**
-> The notification worker never holds a reference to a group, ledger, or event
-> log.
+### Balances are derived from records
 
-Rejected: a single `sync.Mutex` over the whole ledger — throughput cliff at
-~330/sec single process, p99 in hundreds of ms during bursts. Rejected:
-per-edge locking with no group stripe — a single expense touches many edges, so
-lock-ordering bugs and deadlock risk reappear; the group stripe makes the whole
-multi-edge update atomic with one lock.
+**Chosen:** save expenses and payments; keep `Balances` as a running sum that `Rebuild` can recompute.
 
----
+**Rejected: store only balances.** Fast, but nobody can explain why Bob owes ₹200, and an expense cannot be deleted because its effect is mixed into the totals.
 
-## Key Design Decisions and Rejected Alternatives
+**Rejected: recompute balances from all records on every read.** Correct, but each read scans the whole history.
 
-### Decision 1: Money is `int64` minor units, never a float.
+### Each expense saves its debts
 
-**Chosen.** `Money{minorUnits int64, currency Currency}`; all arithmetic is
-integer and lives on the type. Division uses largest-remainder so splits always
-sum to the total.
+**Chosen:** `Expense.Debts` holds the debts made when it was added; `undo` reverses exactly those.
 
-**Rejected: `float64` dollars.** `0.1+0.2 != 0.3`; the sum invariant breaks and
-the error compounds. Disqualifying for anything touching money.
+**Rejected: recompute debts at delete time.** If `matchDebts` or a split rule changed since then, the recomputed debts differ and the balances drift.
 
-**Rejected: `decimal`/`big.Rat` everywhere.** Correct but heavier and slower;
-overkill when the smallest unit is a cent. Reserve `big.Rat` for FX conversion
-where sub-cent precision genuinely matters, then round once at the boundary.
+### One lock per group
 
-### Decision 2: The event log is the source of truth; balances are a projection.
+**Chosen:** a mutex (or a row lock in a database) per group; check everything, then apply.
 
-**Chosen.** `Group.events` is append-only and immutable; `PairwiseLedger` is a
-materialized fold, advanced on write and rebuildable by replay.
+**Rejected: a global lock.** Correct, but every group in the app waits on every other.
 
-**Rejected: mutable `balance` field on `User`.** No history, no exact undo,
-no audit, and "my balance is wrong" becomes unprovable. Edits become lossy.
+**Rejected: a lock per pair.** One bill touches several pairs, which needs ordered multi-locking, and readers can still see half a bill.
 
-**Rejected: pure event sourcing with no materialized view.** Correct but every
-"who owes whom" read replays the whole log — O(events) per query. The
-materialized projection gives O(1) reads while preserving replayability as the
-consistency check.
+### Simplify is a suggestion
 
-### Decision 3: Splitting is a Strategy, with the sum contract enforced by the service.
+**Chosen:** `SuggestPayments` runs a `Simplifier` on net amounts at read time and saves nothing.
 
-**Chosen.** `SplitStrategy` per kind; `ExpenseService` re-checks
-`Σ splits == amount` after every `Apply`.
+**Rejected: rewrite saved debts into the simplified form.** The record of who owes whom from which bill is lost, and an undo would no longer match.
 
-**Rejected: a giant `switch kind` inside `AddExpense`.** Violates OCP — every
-new split type edits the service. Also scatters the cent-distribution logic.
+### Greedy by default, exact on request
 
-**Rejected: trusting the strategy's output without a sum check.** A single buggy
-strategy silently corrupts the ledger. The service-level assert is cheap
-insurance (LSP guard).
+**Chosen:** `Greedy` for every group; `FewestPayments` for groups with up to 20 people who owe or are owed, falling back to `Greedy` above that.
 
-### Decision 4: Debt simplification is a greedy heuristic, not the true minimum.
+**Rejected: always exact.** The search doubles with each person; at 30 people it needs about 16 GB.
 
-**Chosen.** Greedy max-debtor↔max-creditor netting → at most `n-1` transactions,
-`O(n log n)` per step. Read-side only; proposes, never commits.
+**Rejected: largest-first with two heaps.** Common in interviews, but it is still a heuristic: it makes four payments on the example where three suffice, and costs more than sorting once.
 
-**Rejected: exact minimum on every view.** Minimum-transactions is NP-hard
-(LeetCode 465). Exact bitmask DP is `O(2^n·n)` — fine for n≤~15, unusable for a
-50-person trip on a hot path. We offer it as an opt-in `ExactDPSimplifier` for
-small groups.
+### Integer paise
 
-**Rejected: settle every pairwise edge.** Up to `n(n-1)/2` payments and forces
-money to bounce A→B→C when A could pay C directly.
+**Chosen:** `Money` is `int64` paise, with largest-remainder rounding at split time.
 
-### Decision 5: Balances are kept pairwise per currency; netting is on demand.
+**Rejected: `float64` rupees.** Sums drift and nobody owns the leftover paise.
 
-**Chosen.** Store `(from,to,currency) -> Money` edges; net per user only when
-simplification or a net-balance view asks.
-
-**Rejected: store only net-per-user.** Loses "who you owe" detail that the
-Splitwise UI needs ("you owe Bob $5, Carol owes you $3") and can't show
-relationship history.
-
-**Rejected: a single cross-currency balance.** Adding USD to JPY is meaningless;
-`Money.Add` rightly errors. Per-currency edges keep the math sound; FX is a
-separate, explicit read-side conversion.
-
-### Decision 6: Writes serialize per group; notifications go through an outbox.
-
-**Chosen.** One stripe goroutine per `GroupID` owns the log and edges; the
-outbox decouples delivery.
-
-**Rejected: global mutex.** Throughput cliff; couples unrelated groups.
-
-**Rejected: publish inside the write goroutine.** A 200ms push timeout becomes
-200ms of add-expense latency. The outbox makes the commit independent of channel
-health.
-
----
-
-## Edge Cases the Interviewer Will Probe
+## 16. Edge cases
 
 | Scenario | Handling |
 |---|---|
-| $10 split 3 ways | Largest-remainder: 3.34 / 3.33 / 3.33. Sum is exactly 10.00. The extra cent is deterministic (first by remainder, then by participant order). |
-| Percentages that sum to 99% or 101% | `PercentSplit.Apply` returns `ErrPercentsNot100` (percents in basis points must sum to 10000). Rejected before any append. |
-| Exact splits that don't sum to the total | `ExactSplit.Apply` returns `ErrSplitMismatch`. The service's `assertSumEquals` is a second guard. |
-| Multiple payers (Alice paid $30, Bob paid $20 of a $50 dinner) | `PaidBy` map; `assertPayersSum` checks payers sum to the amount. Edges are computed as (each ower's owed) minus (what they themselves paid). |
-| Two users add expenses to the same group simultaneously | The group stripe serializes them; the ledger sees both. CAS on `Group.version` is defence-in-depth if stripes are bypassed (distributed scale-out). |
-| Concurrent expenses touching the same `(Alice,Bob)` edge | Serialized by the group stripe; the read-modify-write on the edge cannot lose an update. Final balance = sum of both deltas. |
-| User edits an expense after others have settled against it | Edit = `EventExpenseReversed` + new `EventExpenseAdded`. The reversal re-opens the balance; the prior settlement remains a real recorded payment and is netted in. |
-| Settle more than is owed | Reject if `amount > balance` (or allow overpay that flips the edge sign, per product choice — we reject by default with `ErrOverSettle`). |
-| Settle a partial amount | Allowed: any `amount ≤ balance` reduces the edge. Common real-world case ("I'll pay you $20 of the $50 now"). |
-| Cross-currency group (trip with USD and EUR expenses) | Balances kept per currency; a user can owe Bob $5 *and* €3 simultaneously. Simplification runs per currency. FX conversion is an explicit, opt-in read-side step. |
-| Debt cycle A→B→C→A all equal | Net balances are all zero → simplifier returns **no** transactions. The cycle cancels out entirely. |
-| Simplify produces a payment between two people who never transacted | Expected and correct — that is the whole point (A pays C directly instead of A→B→C). |
-| Replaying the log disagrees with the materialized ledger | Nightly verification re-folds from zero and compares; a mismatch alerts and the replayed value wins (the log is the source of truth). |
-| Floating-point creeping in via a JSON `number` field | The API layer parses money as a string/int into minor units; `Money` has no float constructor. The type makes the mistake unrepresentable. |
-| A user leaves a group with non-zero balance | Block removal until balances with that user are zero, or force-settle; never silently drop the edge (that loses real debt). |
+| ₹10 split three ways | `splitByWeight` gives 334, 333, 333; ties go to the smaller user ID. |
+| Percentages add to 99.99% | `PercentSplit` rejects: basis points must sum to exactly 10,000. |
+| Exact amounts add to more than the bill | `ExactSplit` rejects; `check` would reject it again. |
+| Paid amounts do not add up to the bill | `check` rejects before any map changes. |
+| A share names a non-member | `check` returns `ErrNotMember`; nothing changes. |
+| Retry after a lost response | Same expense ID: `AddExpense` returns `added = false`. No second debt, no second notification. |
+| Two members add bills at the same time | The group lock runs them one after the other; both apply. Tested with 50 goroutines under `-race`. |
+| Bob pays more than he owes | `Add` cancels his debt and the rest flips: Alice owes Bob the extra. |
+| Payment between two people with no direct debt | Allowed. It follows a suggestion; net amounts stay correct. |
+| Raw debts form a cycle with every net at zero | Both simplifiers suggest nothing; the group is settled. |
+| Simplify for more than 20 people with a nonzero net | `FewestPayments` falls back to `Greedy`: at most k − 1 payments. |
+| A new expense arrives while members look at suggestions | Suggestions are recomputed from the new nets; old ones were never saved. |
+| Delete a bill after someone paid part of it | Reverse the bill's saved debts; the payment stays (figure 6). |
+| Edit with an invalid new version | `check` fails before `undo`, so the old expense still counts. |
+| Delete the same expense twice | The second call sees `Deleted` and changes nothing. |
+| Balances disagree with records after a bug | `Rebuild` from expenses and payments; replace the balances. |
+| A member wants to leave with a nonzero net | Block removal until their net is zero; never delete their debts. |
+| Very large amounts | `MaxTotal` (10¹² paise) and `maxWeight` (10⁶) keep `total * weight` inside `int64`. |
 
----
-
-## Extension Points
+## 17. Extensions
 
 | Extension | What changes |
 |---|---|
-| New split type (itemized / by adjustment) | New `SplitStrategy` impl registered in the `strategies` map at construction. Zero changes to `ExpenseService`, `Group`, or the ledger. |
-| Exact-minimum settlement for small groups | Swap `GreedySimplifier` for `ExactDPSimplifier` (bitmask DP). `DebtSimplifier` interface is unchanged; pick by group size at the call site. |
-| SQL persistence | Replace `InMemoryGroupRepo` with `SQLGroupRepo` implementing `GroupReader`/`GroupWriter`; the notification outbox becomes a table written in the same transaction as the event append. |
-| Multi-currency display in one net number | Add a `RateProvider`; convert per-currency net balances to the viewer's preferred currency at read time, rounding once at the boundary with `big.Rat`. Stored balances are untouched. |
-| New notification channel (WhatsApp, Slack) | New `NotificationChannel` impl registered with the bus. Same idempotent-delivery + backoff path. Zero domain changes. |
-| Recurring expenses (monthly rent) | A scheduler emits an `AddExpenseCommand` on a cron; reuses the entire write path. The recurrence rule is a new value type, not a change to `Expense`. |
-| Payment-gateway-backed settlements | `Settle` gains an optional `PaymentRef`; a `PaymentGateway` interface is injected. The settlement event still records the ledger truth; the gateway is a side effect. |
-| Distributed scale-out | Replace the per-`GroupID` in-process stripe with a per-group lease/partition. The aggregate, ledger projection, and algorithms are unchanged; only the stripe coordinator becomes distributed. |
-| Spending analytics / reports | New read-side projections that fold the same event log. The log being the source of truth means analytics never touches the write path. |
+| Several currencies | Balances keyed by `(currency, from, to)`; `Net` and `SuggestPayments` run per currency. Converting needs an explicit FX record with both amounts and the rate. |
+| Split by item | A new `ItemSplit` type implementing `Splitter`. `Group` and `Balances` are untouched. |
+| Recurring bills | A scheduler calls `AddExpense` with a stable ID per occurrence, such as `rent-2026-10`. A retry stays safe. |
+| Simplify without new pairs | A `Simplifier` that only cancels cycles in the raw debts, for members who won't pay strangers. |
+| Cheaper near-minimum for big groups | A `Simplifier` that first pairs each debtor with a creditor owed the exact same amount, then runs greedy. |
+| Pay inside the app | A payment-gateway workflow (pending, succeeded, failed). `RecordPayment` is called only after success. |
+| Activity feed | Add a `CreatedAt` to expenses and payments, or a per-group sequence number, and list records in that order. |
+| Notifications per channel | Split `Notifier` into push, email and SMS implementations behind the same interface. |
 
----
+## 18. Summary
 
-## Staff-Level Summary
-
-```
-   Caller                 Domain                          Read-side
-   ──────                 ──────                          ─────────
-
-  AddExpenseCmd ─► ExpenseService ─► GroupRepository(CAS) ─► event log (truth)
+```text
+WRITE   Client ──► ExpenseService ──► Splitter        Strategy; pure, outside the lock
                         │
-                        ├─► SplitStrategy (Strategy)  ── largest-remainder, sum==total
-                        │
-                        ├─► BalanceLedger.Apply (projection) ─► pairwise edges (O(1) view)
-                        │                                         │
-                        │                                         ▼
-                        │                              DebtSimplifier (greedy, read-only)
-                        │                                         │
-                        │                                         └─► []Transaction (proposed)
-                        │
-                        └─► NotificationBus (Observer)
-                                   │
-                                   └─► outbox chan ─► [Push | Email | InApp]
-                                                       (idempotent, backoff)
+                        ▼
+                      Group                          Aggregate; one lock: check, then apply
+                        │  expenses + payments ──Rebuild──► Balances (one direction per pair)
+                        ▼
+                    Notifier                         Observer; after unlock, outbox in a database
+
+READ    Group.Balances ──► net amounts ──► Simplifier    Strategy; Greedy or FewestPayments
+                                                         suggestions only, never saved
 ```
 
-The non-negotiable invariants this design guarantees:
+Invariants to state in the interview:
 
-1. **Every expense's splits sum to the expense total, to the minor unit.**
-   Enforced by largest-remainder distribution and re-checked by the service
-   after every `SplitStrategy.Apply`. No cent is ever created or lost.
-2. **The event log is the single source of truth; the balance ledger is a
-   replayable projection.** Folding the log from zero must equal the
-   materialized balances — verified on a cadence. Edits are reversing events,
-   never in-place mutations.
-3. **Money is integer minor units with an explicit currency, and cross-currency
-   arithmetic is a typed error.** No `float` touches money anywhere in the
-   system; the type makes the mistake unrepresentable.
-4. **Each group's log and balance edges are written by exactly one goroutine.**
-   Concurrent adds to the same group serialize on the group stripe; CAS on the
-   group version is defence-in-depth. Lost updates on a shared edge are
-   impossible by structure.
-5. **Debt simplification is a side-effect-free read-side projection.** It
-   proposes at most `n-1` transactions via a greedy heuristic and only ever
-   produces a `Settlement` when a user confirms one — it never mutates the
-   ledger.
-6. **Commit is decoupled from notification delivery.** `AddExpense` returns the
-   moment the event is durable; delivery is at-least-once, idempotent per event
-   id, and a slow channel can never block a write.
+1. Every expense has `sum(Paid) == sum(Owed) == Total`, in integer paise.
+2. An expense's saved `Debts` reproduce each person's paid − owed for that bill.
+3. Balances always equal a replay of non-deleted expenses and all payments.
+4. Each pair holds at most one direction of debt, and net amounts sum to zero.
+5. A change to a group applies completely or not at all, and a retried ID applies once.
+6. Suggesting payments never writes, keeps every net amount, and moves only the sum of positive nets.
+7. Deleting an expense never touches a payment.
 
----
+### Sources
 
-## Sources
-
-- [Design Splitwise — AlgoMaster.io](https://algomaster.io/learn/lld/design-splitwise)
-- [Splitwise problem — ashishps1/awesome-low-level-design (GitHub)](https://github.com/ashishps1/awesome-low-level-design/blob/main/problems/splitwise.md)
-- [Splitwise / Expense Sharing System LLD — Rajendra Bisoi, Medium](https://coderraj07.medium.com/splitwise-expense-sharing-system-low-level-design-lld-e448cf770339)
-- [Deep Dive into Splitwise Application Design — Riya Gupta, Medium](https://medium.com/@riyag283/splitwise-an-lld-approach-c87e149af438)
-- [Low-Level Design of Splitwise (simplified transitive payments) — InterviewReady, Medium](https://medium.com/@interviewready/low-level-design-of-splitwise-f334c8f6ff77)
-- [System Design of Backend for Expense Sharing Apps like Splitwise — GeeksforGeeks](https://www.geeksforgeeks.org/system-design/system-design-of-backend-for-expense-sharing-apps-like-splitwise/)
-- [Algorithm Behind Splitwise's Debt Simplification Feature — Mithun Mohan K, Medium](https://medium.com/@mithunmk93/algorithm-behind-splitwises-debt-simplification-feature-8ac485e97688)
-- [Debt simplification — Terbium](https://terbium.io/2020/09/debt-simplification/)
-- [I Finally Understood Ford–Fulkerson by Solving Splitwise's "Simplify Debts" — DEV Community](https://dev.to/ayush-k-anand/i-finally-understood-ford-fulkerson-by-solving-splitwises-simplify-debts-2dnp)
-- [Minimize Cash Flow Among a Set of Friends — GeeksforGeeks](https://www.geeksforgeeks.org/dsa/minimize-cash-flow-among-given-set-friends-borrowed-money/)
-- [465. Optimal Account Balancing — In-Depth Explanation (algo.monster)](https://algo.monster/liteproblems/465)
-- [Leetcode 465. Optimal Account Balancing — Hello Interview](https://www.hellointerview.com/community/questions/optimal-account-balancing/cm5eguhab02db838o1qbyie4f)
-- [Floats Don't Work For Storing Cents — Modern Treasury](https://www.moderntreasury.com/journal/floats-dont-work-for-storing-cents)
-- [Precision Matters: Why Using Cents Instead of Floating Point — HackerOne](https://www.hackerone.com/blog/precision-matters-why-using-cents-instead-floating-point-transaction-amounts-crucial)
+- [Splitwise LLD problem statement](https://github.com/ashishps1/awesome-low-level-design/blob/main/problems/splitwise.md): the common interview requirements.
+- [Splitwise: what is "simplify debts"?](https://kb.splitwise.com/balances-and-expenses/what-is-simplify-debts): the product behavior that section 12 implements as a suggestion.
+- [LeetCode 465, Optimal Account Balancing](https://leetcode.com/problems/optimal-account-balancing/): the fewest-payments problem from section 12.

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="title desc">
+  <title id="title">Trip balances after each record</title>
+  <desc id="desc">After dinner: Bob owes Alice 300, Carol owes Alice 300. Groceries add Alice owes Bob 200, which cancels against Bob&#x27;s debt, leaving Bob owes Alice 100. Bob pays Alice 100, clearing it. The taxi adds Alice owes Carol 100 and Bob owes Carol 100; Alice&#x27;s part cancels against Carol&#x27;s debt, leaving Carol owes Alice 200 and Bob owes Carol 100.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .monos { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .wait { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 6 5; }
+      .grey { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .strike { stroke: #78716c; stroke-width: 1.5; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2.5; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 3; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 3; marker-end: url(#ahK); }
+      .flow { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#ahG); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+    <marker id="ahG" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12" fill="none" stroke="#a8a29e" stroke-width="1.5"/></marker>
+  </defs>
+
+  <text class="h" x="30" y="40" text-anchor="start">1. Dinner ₹900</text>
+  <text class="sub" x="30" y="60" text-anchor="start">Alice paid; equal split</text>
+  <text class="sub" x="30" y="100" text-anchor="start">debts added</text>
+  <text class="mono" x="30" y="125" text-anchor="start">+ Bob → Alice 300</text>
+  <text class="mono" x="30" y="147" text-anchor="start">+ Carol → Alice 300</text>
+  <text class="sub" x="30" y="205" text-anchor="start">balances after</text>
+  <rect class="kept" x="30" y="220" width="250" height="34" rx="17"/>
+  <text class="w" x="155.0" y="242.0" text-anchor="middle">Bob → Alice  300</text>
+  <rect class="kept" x="30" y="268" width="250" height="34" rx="17"/>
+  <text class="w" x="155.0" y="290.0" text-anchor="middle">Carol → Alice  300</text>
+  <line class="rule" x1="307" y1="20" x2="307" y2="330"/>
+  <text class="h" x="325" y="40" text-anchor="start">2. Groceries ₹600</text>
+  <text class="sub" x="325" y="60" text-anchor="start">Bob 400, Carol 200 paid</text>
+  <text class="sub" x="325" y="100" text-anchor="start">debts added</text>
+  <text class="mono" x="325" y="125" text-anchor="start">+ Alice → Bob 200</text>
+  <text class="monos" x="325" y="147" text-anchor="start">  cancels 200 of Bob&#x27;s debt</text>
+  <text class="sub" x="325" y="205" text-anchor="start">balances after</text>
+  <rect class="focus" x="325" y="220" width="250" height="34" rx="17"/>
+  <text class="w" x="450.0" y="242.0" text-anchor="middle">Bob → Alice  100</text>
+  <rect class="neutral" x="325" y="268" width="250" height="34" rx="17"/>
+  <text class="mono" x="450.0" y="290.0" text-anchor="middle">Carol → Alice  300</text>
+  <line class="rule" x1="602" y1="20" x2="602" y2="330"/>
+  <text class="h" x="620" y="40" text-anchor="start">3. Bob pays ₹100</text>
+  <text class="sub" x="620" y="60" text-anchor="start">a payment, not an expense</text>
+  <text class="sub" x="620" y="100" text-anchor="start">debts added</text>
+  <text class="mono" x="620" y="125" text-anchor="start">+ Alice → Bob 100</text>
+  <text class="monos" x="620" y="147" text-anchor="start">  cancels the rest</text>
+  <text class="sub" x="620" y="205" text-anchor="start">balances after</text>
+  <rect class="wait" x="620" y="220" width="250" height="34" rx="17"/>
+  <text class="monos" x="745.0" y="242.0" text-anchor="middle">Bob → Alice  0</text>
+  <rect class="neutral" x="620" y="268" width="250" height="34" rx="17"/>
+  <text class="mono" x="745.0" y="290.0" text-anchor="middle">Carol → Alice  300</text>
+  <line class="rule" x1="897" y1="20" x2="897" y2="330"/>
+  <text class="h" x="915" y="40" text-anchor="start">4. Taxi ₹300</text>
+  <text class="sub" x="915" y="60" text-anchor="start">Carol paid; equal split</text>
+  <text class="sub" x="915" y="100" text-anchor="start">debts added</text>
+  <text class="mono" x="915" y="125" text-anchor="start">+ Alice → Carol 100</text>
+  <text class="mono" x="915" y="147" text-anchor="start">+ Bob → Carol 100</text>
+  <text class="sub" x="915" y="205" text-anchor="start">balances after</text>
+  <rect class="focus" x="915" y="220" width="250" height="34" rx="17"/>
+  <text class="w" x="1040.0" y="242.0" text-anchor="middle">Carol → Alice  200</text>
+  <rect class="kept" x="915" y="268" width="250" height="34" rx="17"/>
+  <text class="w" x="1040.0" y="290.0" text-anchor="middle">Bob → Carol  100</text>
+  <text class="res" x="30" y="372" text-anchor="start">Each pair keeps one direction. A new debt the other way cancels first; only the rest flips.</text>
+</svg>

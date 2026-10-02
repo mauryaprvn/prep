@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="title desc">
+  <title id="title">Suggesting payments for the trip</title>
+  <desc id="desc">Current debts: Carol owes Alice 200 and Bob owes Carol 100. Net: Alice plus 200, Bob minus 100, Carol minus 100. Matching gives Bob pays Alice 100 and Carol pays Alice 100. Carol no longer has to collect from Bob and pay Alice.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .monos { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .wait { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 6 5; }
+      .grey { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .strike { stroke: #78716c; stroke-width: 1.5; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2.5; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 3; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 3; marker-end: url(#ahK); }
+      .flow { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#ahG); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+    <marker id="ahG" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12" fill="none" stroke="#a8a29e" stroke-width="1.5"/></marker>
+  </defs>
+
+  <text class="h" x="40" y="40" text-anchor="start">1. Debts now</text>
+  <text class="sub" x="40" y="60" text-anchor="start">what members owe each other</text>
+  <text class="h" x="440" y="40" text-anchor="start">2. Net per person</text>
+  <text class="sub" x="440" y="60" text-anchor="start">sum of arrows in − arrows out</text>
+  <text class="h" x="820" y="40" text-anchor="start">3. Suggested payments</text>
+  <text class="sub" x="820" y="60" text-anchor="start">matchDebts on the net values</text>
+  <line class="rule" x1="415" y1="20" x2="415" y2="350"/>
+  <line class="rule" x1="795" y1="20" x2="795" y2="350"/>
+  <path class="edge" d="M299 261 L223 153"/>
+  <path class="edge" d="M116 290 L280 290"/>
+  <circle class="neutral" cx="200" cy="120" r="32"/>
+  <text class="lblb" x="200" y="125" text-anchor="middle">Alice</text>
+  <circle class="neutral" cx="80" cy="290" r="32"/>
+  <text class="lblb" x="80" y="295" text-anchor="middle">Bob</text>
+  <circle class="neutral" cx="320" cy="290" r="32"/>
+  <text class="lblb" x="320" y="295" text-anchor="middle">Carol</text>
+  <text class="mono" x="290" y="195" text-anchor="middle">200</text>
+  <text class="mono" x="200" y="315" text-anchor="middle">100</text>
+  <text class="lblb" x="440" y="122" text-anchor="start">Alice</text>
+  <rect class="kept" x="540" y="100" width="120" height="34" rx="17"/>
+  <text class="w" x="600.0" y="122.0" text-anchor="middle">+200</text>
+  <text class="lblb" x="440" y="177" text-anchor="start">Bob</text>
+  <rect class="focus" x="540" y="155" width="120" height="34" rx="17"/>
+  <text class="w" x="600.0" y="177.0" text-anchor="middle">−100</text>
+  <text class="lblb" x="440" y="232" text-anchor="start">Carol</text>
+  <rect class="focus" x="540" y="210" width="120" height="34" rx="17"/>
+  <text class="w" x="600.0" y="232.0" text-anchor="middle">−100</text>
+  <text class="lbl" x="440" y="290" text-anchor="start">Carol receives 100 and pays 200:</text>
+  <text class="lbl" x="440" y="312" text-anchor="start">she only needs to pay 100.</text>
+  <path class="edgeF" d="M861 261 L937 153"/>
+  <path class="edgeF" d="M1059 261 L983 153"/>
+  <circle class="neutral" cx="960" cy="120" r="32"/>
+  <text class="lblb" x="960" y="125" text-anchor="middle">Alice</text>
+  <circle class="neutral" cx="840" cy="290" r="32"/>
+  <text class="lblb" x="840" y="295" text-anchor="middle">Bob</text>
+  <circle class="neutral" cx="1080" cy="290" r="32"/>
+  <text class="lblb" x="1080" y="295" text-anchor="middle">Carol</text>
+  <text class="res" x="872" y="210" text-anchor="middle">100</text>
+  <text class="res" x="1050" y="210" text-anchor="middle">100</text>
+  <text class="sub" x="820" y="355" text-anchor="start">Suggestions only: nothing is saved</text>
+</svg>

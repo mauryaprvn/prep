@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="330" viewBox="0 0 1200 330" role="img" aria-labelledby="title desc">
+  <title id="title">Splitting ₹10 three ways in paise</title>
+  <desc id="desc">1000 paise divided by 3 gives 333 each with 1 paise left. All remainders tie, so the smallest user ID, Alice, gets the extra paise: 334, 333, 333, which sums to exactly 1000.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .monos { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .wait { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 6 5; }
+      .grey { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .strike { stroke: #78716c; stroke-width: 1.5; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2.5; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 3; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 3; marker-end: url(#ahK); }
+      .flow { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#ahG); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+    <marker id="ahG" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12" fill="none" stroke="#a8a29e" stroke-width="1.5"/></marker>
+  </defs>
+
+  <text class="h" x="40" y="40" text-anchor="start">1. Round everyone down</text>
+  <text class="sub" x="40" y="60" text-anchor="start">1000 paise ÷ 3 people</text>
+  <text class="h" x="440" y="40" text-anchor="start">2. Count what is left</text>
+  <text class="sub" x="440" y="60" text-anchor="start">total − sum of rounded shares</text>
+  <text class="h" x="820" y="40" text-anchor="start">3. Hand out the leftover</text>
+  <text class="sub" x="820" y="60" text-anchor="start">largest remainder first, ties by user ID</text>
+  <line class="rule" x1="415" y1="20" x2="415" y2="300"/>
+  <line class="rule" x1="795" y1="20" x2="795" y2="300"/>
+  <rect class="neutral" x="40" y="100" width="220" height="34" rx="17"/>
+  <text class="mono" x="150.0" y="122.0" text-anchor="middle">Alice  333</text>
+  <text class="monos" x="275" y="122" text-anchor="start">rem 1</text>
+  <rect class="focus" x="820" y="100" width="220" height="34" rx="17"/>
+  <text class="w" x="930.0" y="122.0" text-anchor="middle">Alice  334</text>
+  <rect class="neutral" x="40" y="150" width="220" height="34" rx="17"/>
+  <text class="mono" x="150.0" y="172.0" text-anchor="middle">Bob  333</text>
+  <text class="monos" x="275" y="172" text-anchor="start">rem 1</text>
+  <rect class="neutral" x="820" y="150" width="220" height="34" rx="17"/>
+  <text class="mono" x="930.0" y="172.0" text-anchor="middle">Bob  333</text>
+  <rect class="neutral" x="40" y="200" width="220" height="34" rx="17"/>
+  <text class="mono" x="150.0" y="222.0" text-anchor="middle">Carol  333</text>
+  <text class="monos" x="275" y="222" text-anchor="start">rem 1</text>
+  <rect class="neutral" x="820" y="200" width="220" height="34" rx="17"/>
+  <text class="mono" x="930.0" y="222.0" text-anchor="middle">Carol  333</text>
+  <text class="mono" x="440" y="125" text-anchor="start">1000 − 999 = 1 paise</text>
+  <text class="lbl" x="440" y="160" text-anchor="start">Leftover is always fewer</text>
+  <text class="lbl" x="440" y="180" text-anchor="start">paise than people.</text>
+  <text class="res" x="820" y="280" text-anchor="start">334 + 333 + 333 = 1000</text>
+  <text class="grey" x="40" y="280" text-anchor="start">333 + 333 + 333 = 999</text>
+</svg>

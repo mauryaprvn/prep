@@ -1,0 +1,2123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splitwise LLD Canvas</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Interactive, diagram-first walkthrough of the Splitwise expense-sharing low-level design, written in ASD-STE100 style.">
+<!-- Source of truth: markdown/lld/splitwise-expense-sharing-lld.md · code: labs/lld/splitwise -->
+<style>
+:root {
+  --bg: #f1eee9; --dot: #d9d3cb; --paper: #ffffff; --paper-2: #faf8f6;
+  --ink: #292524; --ink-2: #57534e; --muted: #78716c; --line: #e7e2dc; --line-2: #d6d0c8;
+  --acc: #c96f4a; --acc-ink: #9a4d30; --acc-soft: #f7e8e0;
+  --sage: #6f8c75; --sage-ink: #4f6a55; --sage-soft: #e4ece5;
+  --gold: #b7862f; --gold-soft: #f6ecd8;
+  --shadow: 0 1px 2px rgba(41,37,36,.06), 0 8px 28px rgba(41,37,36,.08);
+  --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --code-bg: #faf8f6; --code-k: #9a4d30; --code-t: #4f6a55; --code-s: #8a6d1f; --code-c: #8f877f; --code-n: #7a4e9a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #171412; --dot: #2c2724; --paper: #221e1b; --paper-2: #1d1a17;
+    --ink: #f3efea; --ink-2: #d4cdc5; --muted: #a39a91; --line: #36302b; --line-2: #48403a;
+    --acc: #e0875f; --acc-ink: #f0a582; --acc-soft: #3a2519;
+    --sage: #86a88d; --sage-ink: #a9c9b0; --sage-soft: #1f2d22;
+    --gold: #d9a94e; --gold-soft: #33280f;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 28px rgba(0,0,0,.35);
+    --code-bg: #1b1815; --code-k: #f0a582; --code-t: #a9c9b0; --code-s: #e2c27a; --code-c: #8a827a; --code-n: #c9a6e6;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #171412; --dot: #2c2724; --paper: #221e1b; --paper-2: #1d1a17;
+  --ink: #f3efea; --ink-2: #d4cdc5; --muted: #a39a91; --line: #36302b; --line-2: #48403a;
+  --acc: #e0875f; --acc-ink: #f0a582; --acc-soft: #3a2519;
+  --sage: #86a88d; --sage-ink: #a9c9b0; --sage-soft: #1f2d22;
+  --gold: #d9a94e; --gold-soft: #33280f;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 28px rgba(0,0,0,.35);
+  --code-bg: #1b1815; --code-k: #f0a582; --code-t: #a9c9b0; --code-s: #e2c27a; --code-c: #8a827a; --code-n: #c9a6e6;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased; overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+a { color: var(--acc-ink); }
+
+/* ---------- top bar ---------- */
+.bar { position: fixed; inset: 0 0 auto 0; height: 58px; display: flex; align-items: center; gap: 14px; padding: 0 16px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); z-index: 20; }
+.brand { font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+.brand small { color: var(--muted); font-weight: 500; margin-left: 6px; }
+.where { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.where .label { font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.dots { display: flex; gap: 4px; }
+.dots button { width: 18px; height: 6px; border-radius: 3px; border: 0; background: var(--line-2); cursor: pointer; padding: 0; }
+.dots button.on { background: var(--acc); }
+.dots button.seen { background: color-mix(in srgb, var(--acc) 45%, var(--line-2)); }
+.tools { display: flex; gap: 6px; align-items: center; }
+.btn { border: 1px solid var(--line-2); background: var(--paper); border-radius: 9px; padding: 6px 12px; cursor: pointer; font-size: 14px; line-height: 1.2; transition: background .15s, border-color .15s, transform .1s; }
+.btn:hover { border-color: var(--muted); }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--acc); border-color: var(--acc-ink); color: #fff; font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.05); }
+.btn.sm { padding: 4px 10px; font-size: 13px; }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.btn:focus-visible, .dots button:focus-visible, .chip:focus-visible, .card:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.icon { width: 34px; padding: 6px 0; text-align: center; }
+
+/* ---------- canvas ---------- */
+.viewport { position: fixed; inset: 58px 0 0 0; overflow: hidden; cursor: grab; touch-action: none;
+  background-color: var(--bg); background-image: radial-gradient(var(--dot) 1.2px, transparent 1.3px); background-size: 26px 26px; }
+.viewport.dragging { cursor: grabbing; }
+.viewport.dragging * { user-select: none; }
+.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.links { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.links path { fill: none; stroke: var(--line-2); stroke-width: 3; stroke-dasharray: 2 10; stroke-linecap: round; }
+.links text { fill: var(--muted); font: 600 22px var(--sans); }
+
+.frame { position: absolute; width: 1120px; background: var(--paper); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); padding: 34px 40px 36px; cursor: auto; transition: box-shadow .3s, border-color .3s; }
+.frame.wide { width: 1400px; }
+.frame.current { border-color: color-mix(in srgb, var(--acc) 55%, var(--line)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--acc) 16%, transparent), var(--shadow); }
+.fhead { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 15px; background: var(--ink); color: var(--paper); flex: none; }
+.tag { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--acc-ink); background: var(--acc-soft); padding: 3px 9px; border-radius: 99px; }
+.tag.sage { color: var(--sage-ink); background: var(--sage-soft); }
+.frame h2 { margin: 6px 0 4px; font-size: 32px; line-height: 1.15; letter-spacing: -.02em; }
+.frame h3 { margin: 26px 0 8px; font-size: 19px; letter-spacing: -.01em; }
+.what { margin: 10px 0 18px; padding: 10px 14px; border-left: 4px solid var(--acc); background: var(--acc-soft); border-radius: 0 10px 10px 0; font-size: 15px; }
+.what b { color: var(--acc-ink); }
+.lead { font-size: 18px; color: var(--ink-2); max-width: 820px; margin: 4px 0 14px; }
+p { margin: 8px 0; max-width: 860px; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+:not(pre) > code { background: var(--paper-2); border: 1px solid var(--line); padding: 0 5px; border-radius: 5px; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.grid2.side-r { grid-template-columns: 1fr 300px; } .grid2.side-l { grid-template-columns: 300px 1fr; } .grid3.trip-grid { grid-template-columns: 1.15fr 1fr 1fr; }
+.grid2 > *, .grid3 > *, .versus > *, .lanes > * { min-width: 0; }
+.grid-auto { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.panel { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; background: var(--paper-2); }
+.panel h4 { margin: 0 0 8px; font-size: 13px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+
+.callout { border-radius: 12px; padding: 12px 16px; margin: 14px 0; font-size: 15px; border: 1px solid; }
+.callout.note { background: var(--sage-soft); border-color: color-mix(in srgb, var(--sage) 40%, transparent); }
+.callout.warn { background: var(--gold-soft); border-color: color-mix(in srgb, var(--gold) 40%, transparent); }
+.callout b:first-child { display: block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2px; }
+
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); background: var(--paper); border-radius: 99px; padding: 4px 12px; font-size: 14px; cursor: pointer; transition: all .2s; }
+.chip:hover { border-color: var(--muted); }
+.chip.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+.pill.w { background: var(--acc-soft); color: var(--acc-ink); }
+.pill.r { background: var(--sage-soft); color: var(--sage-ink); }
+
+table.t { border-collapse: collapse; width: 100%; font-size: 15px; }
+table.t th { text-align: left; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line-2); }
+table.t td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.t td.n, table.t th.n { text-align: right; font-family: var(--mono); }
+table.t tr.hl td { background: var(--acc-soft); }
+table.t tr.ok td { background: var(--sage-soft); }
+
+input.num-in { width: 92px; padding: 5px 8px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--paper); font-family: var(--mono); text-align: right; }
+input.name-in { width: 80px; padding: 5px 8px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--paper); }
+input[type=range] { accent-color: var(--acc); width: 100%; }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; }
+.seg button { border: 0; background: var(--paper); padding: 6px 14px; cursor: pointer; font-size: 14px; border-right: 1px solid var(--line-2); }
+.seg button:last-child { border-right: 0; }
+.seg button.on { background: var(--ink); color: var(--paper); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.err { color: var(--acc-ink); font-weight: 600; font-size: 14px; min-height: 1.4em; }
+.ok-text { color: var(--sage-ink); font-weight: 600; }
+.big { font-size: 34px; font-weight: 750; letter-spacing: -.02em; line-height: 1.1; }
+.stat { display: flex; flex-direction: column; gap: 2px; }
+.stat small { color: var(--muted); font-size: 13px; }
+
+/* code */
+details.code { margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--code-bg); }
+details.code summary { cursor: pointer; padding: 9px 14px; font-size: 14px; font-weight: 600; color: var(--ink-2); list-style: none; display: flex; align-items: center; gap: 8px; }
+details.code summary::before { content: "›"; display: inline-block; transition: transform .2s; font-size: 18px; line-height: 1; color: var(--acc); }
+details.code[open] summary::before { transform: rotate(90deg); }
+details.code pre { margin: 0; padding: 4px 18px 16px; overflow-x: auto; font: 13.5px/1.6 var(--mono); tab-size: 4; }
+.hk { color: var(--code-k); font-weight: 600; } .ht { color: var(--code-t); } .hs { color: var(--code-s); } .hc { color: var(--code-c); font-style: italic; } .hn { color: var(--code-n); }
+.hadd { background: color-mix(in srgb, var(--sage) 18%, transparent); display: inline-block; width: 100%; }
+.hdel { background: color-mix(in srgb, var(--acc) 15%, transparent); display: inline-block; width: 100%; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--acc) 50%, transparent); }
+
+/* svg diagram bits */
+svg text { font-family: var(--sans); }
+.node-c { fill: var(--paper); stroke: var(--ink-2); stroke-width: 2; }
+.node-t { fill: var(--ink); font-weight: 650; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+.edge-l { fill: var(--ink); font-family: var(--mono); font-size: 14px; font-weight: 650; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: var(--paper); stroke-width: 5px; }
+.fade-in { animation: fade .45s ease both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop { 0% { transform: scale(.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+/* flip cards */
+.card { perspective: 900px; cursor: pointer; min-height: 150px; border: 0; padding: 0; background: none; text-align: left; }
+.card .in { position: relative; width: 100%; height: 100%; min-height: 150px; transition: transform .55s cubic-bezier(.2,.7,.2,1); transform-style: preserve-3d; }
+.card.flip .in { transform: rotateY(180deg); }
+.card .face { position: absolute; inset: 0; border-radius: 14px; padding: 14px 16px; backface-visibility: hidden; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.card .front { background: var(--paper-2); }
+.card .front b { font-size: 16.5px; line-height: 1.3; }
+.card .back { background: var(--sage-soft); transform: rotateY(180deg); border-color: color-mix(in srgb, var(--sage) 40%, transparent); }
+.card .hint { margin-top: auto; font-size: 12px; color: var(--muted); }
+
+/* noun sorter */
+.nouns { display: flex; flex-wrap: wrap; gap: 8px; min-height: 44px; padding: 12px; border: 1px dashed var(--line-2); border-radius: 14px; }
+.bins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
+.bin { border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-height: 130px; background: var(--paper-2); }
+.bin h5 { margin: 0 0 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+.bin .chip { margin: 0 6px 6px 0; animation: pop .35s ease both; }
+.bin.keep h5 { color: var(--sage-ink); } .bin.fold h5 { color: var(--acc-ink); } .bin.calc h5 { color: var(--gold); }
+.reason { margin-top: 12px; min-height: 52px; padding: 10px 14px; border-radius: 12px; background: var(--paper-2); border: 1px solid var(--line); font-size: 15px; }
+
+/* class diagram */
+.cd .box rect.b { fill: var(--paper); stroke: var(--line-2); stroke-width: 1.5; }
+.cd .box.iface rect.b { fill: var(--sage-soft); stroke: var(--sage); }
+.cd .box.agg rect.b { fill: var(--acc-soft); stroke: var(--acc); }
+.cd .box text.title { font-weight: 700; font-size: 15px; fill: var(--ink); }
+.cd .box text.st { font-size: 11.5px; fill: var(--muted); font-style: italic; }
+.cd .box text.m { font-family: var(--mono); font-size: 11.5px; fill: var(--ink-2); }
+.cd .box line { stroke: var(--line-2); }
+.cd .box { cursor: pointer; transition: opacity .2s; }
+.cd .e { fill: none; stroke: var(--muted); stroke-width: 1.6; transition: opacity .2s, stroke .2s; }
+.cd .e.dash { stroke-dasharray: 6 5; }
+.cd.focus .box:not(.hot) { opacity: .22; }
+.cd.focus .e:not(.hot) { opacity: .1; }
+.cd .e.hot { stroke: var(--acc); stroke-width: 2.4; }
+.cd .elabel { font-size: 11px; fill: var(--muted); }
+.cd.focus .elabel:not(.hot) { opacity: .1; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--ink-2); align-items: center; }
+.legend svg { vertical-align: middle; }
+
+/* trip simulator */
+.timeline { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
+.tstep { border: 1px solid var(--line-2); border-radius: 12px; padding: 8px 12px; background: var(--paper); cursor: pointer; text-align: left; min-width: 150px; transition: all .2s; }
+.tstep small { display: block; color: var(--muted); font-size: 12px; }
+.tstep.done { background: var(--sage-soft); border-color: color-mix(in srgb, var(--sage) 50%, transparent); }
+.tstep.now { background: var(--acc-soft); border-color: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 15%, transparent); }
+.tstep.skip { opacity: .45; text-decoration: line-through; }
+.owes { border-collapse: separate; border-spacing: 4px; font-size: 14px; }
+.owes th { font-size: 12px; color: var(--muted); font-weight: 600; padding: 2px 6px; }
+.owes td { width: 74px; height: 40px; text-align: center; border-radius: 9px; background: var(--paper); border: 1px solid var(--line); font-family: var(--mono); transition: background .3s; }
+.owes td.self { background: repeating-linear-gradient(45deg, var(--paper-2), var(--paper-2) 4px, var(--line) 4px, var(--line) 5px); }
+.owes td.v { background: var(--sage-soft); border-color: var(--sage); font-weight: 700; }
+.owes td.chg { background: var(--acc-soft); border-color: var(--acc); font-weight: 700; }
+.netbar { display: grid; grid-template-columns: 64px 1fr 72px; align-items: center; gap: 8px; font-size: 14px; margin: 6px 0; }
+.netbar .track { position: relative; height: 16px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
+.netbar .track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }
+.netbar .fill { position: absolute; top: 2px; bottom: 2px; border-radius: 5px; transition: all .45s cubic-bezier(.2,.7,.2,1); }
+.netbar .fill.pos { background: var(--sage); left: 50%; }
+.netbar .fill.neg { background: var(--acc); right: 50%; }
+.netbar .v { font-family: var(--mono); text-align: right; }
+.log { font-family: var(--mono); font-size: 13.5px; display: flex; flex-direction: column; gap: 4px; }
+.log div { padding: 4px 8px; border-radius: 7px; background: var(--paper); border: 1px solid var(--line); animation: fade .4s ease both; }
+.log .note { color: var(--muted); font-family: var(--sans); }
+
+/* simplify playground */
+.lineup { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 10px 0; }
+.lu { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 54px; animation: pop .35s ease both; }
+.lu .face { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 14px; }
+.lu .face.pos { background: var(--sage); } .lu .face.neg { background: var(--acc); }
+.lu .val { font-family: var(--mono); font-size: 13px; color: var(--ink-2); }
+.lu .run { font-family: var(--mono); font-size: 14px; padding: 2px 8px; border-radius: 6px; background: var(--paper); border: 1px solid var(--line); }
+.lu .run.zero { background: var(--acc); color: #fff; border-color: var(--acc-ink); font-weight: 700; }
+.cut { width: 3px; align-self: stretch; background: repeating-linear-gradient(var(--acc) 0 6px, transparent 6px 11px); border-radius: 2px; }
+.netrow { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
+.versus { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.score { display: flex; gap: 24px; margin: 8px 0 4px; flex-wrap: wrap; }
+.winner { outline: 3px solid var(--sage); outline-offset: -1px; }
+
+/* concurrency */
+.lanes { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 12px; }
+.lane { border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-height: 280px; background: var(--paper-2); display: flex; flex-direction: column; gap: 6px; }
+.lane h5 { margin: 0 0 4px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ev { font-size: 14px; padding: 6px 10px; border-radius: 9px; background: var(--paper); border: 1px solid var(--line); }
+.ev.fresh { animation: pop .35s ease both; }
+.ev.bad { background: var(--acc-soft); border-color: var(--acc); }
+.ev.good { background: var(--sage-soft); border-color: var(--sage); }
+.ev.lock { background: var(--gold-soft); border-color: var(--gold); }
+.store { text-align: center; padding: 10px; border-radius: 12px; border: 2px solid var(--line-2); background: var(--paper); }
+.store.locked { border-color: var(--gold); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 18%, transparent); }
+
+/* misc */
+.cast { display: flex; gap: 16px; flex-wrap: wrap; }
+.person { display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border: 1px solid var(--line); border-radius: 99px; background: var(--paper-2); }
+.av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; }
+.strip { display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; margin: 14px 0; }
+.strip .s { padding: 12px 16px; border: 1px solid var(--line); background: var(--paper-2); min-width: 190px; }
+.strip .s:first-child { border-radius: 14px 0 0 14px; } .strip .s:last-child { border-radius: 0 14px 14px 0; }
+.strip .s + .s { border-left: 0; }
+.strip .s b { display: block; }
+.gloss { display: grid; grid-template-columns: 150px 1fr; gap: 6px 16px; font-size: 15px; }
+.gloss dt { font-weight: 700; } .gloss dd { margin: 0; color: var(--ink-2); }
+.check { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; margin: 8px 0; cursor: pointer; background: var(--paper-2); transition: all .2s; }
+.check input { width: 20px; height: 20px; accent-color: var(--sage); margin-top: 2px; flex: none; }
+.check.done { background: var(--sage-soft); border-color: color-mix(in srgb, var(--sage) 50%, transparent); }
+.kbd { font-family: var(--mono); font-size: 12px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--paper); }
+.flow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.flow .st { padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--paper); }
+.flow .ar { color: var(--muted); }
+
+/* minimap */
+.mini { position: fixed; right: 16px; bottom: 16px; width: 180px; height: 128px; opacity: .5; transition: opacity .25s; background: color-mix(in srgb, var(--paper) 92%, transparent); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); z-index: 15; overflow: hidden; }
+.mini:hover { opacity: 1; }
+.mini .mf { position: absolute; background: var(--line-2); border-radius: 2px; cursor: pointer; }
+.mini .mf.on { background: var(--acc); }
+.mini .mv { position: absolute; border: 2px solid var(--ink-2); border-radius: 3px; pointer-events: none; }
+.hint-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 9px 16px; border-radius: 99px; font-size: 14px; z-index: 30; box-shadow: var(--shadow); transition: opacity .5s; }
+
+/* list mode */
+body.list { overflow: auto; }
+body.list .viewport { position: static; overflow: visible; cursor: auto; touch-action: auto; padding: 78px 16px 40px; background-attachment: fixed; }
+body.list .world { position: static; transform: none !important; }
+body.list .links, body.list .mini, body.list .zoom-tools { display: none; }
+body.list .frame { position: relative; left: auto !important; top: auto !important; width: auto; max-width: 1120px; margin: 0 auto 28px; }
+body.list .frame.wide { max-width: 1400px; }
+@media (max-width: 860px) {
+  .frame { padding: 22px 18px 24px; border-radius: 16px; }
+  .frame h2 { font-size: 25px; }
+  .grid2, .grid3, .versus, .lanes, .bins, .grid2.side-r, .grid2.side-l, .grid3.trip-grid { grid-template-columns: 1fr; }
+  .brand small, .where .label { display: none; }
+  .bar { gap: 8px; padding: 0 10px; }
+  .gloss { grid-template-columns: 1fr; }
+  .gloss dd { margin-bottom: 8px; }
+  .strip .s { min-width: 0; flex: 1 1 140px; }
+  .tstep { min-width: 0; flex: 1 1 120px; }
+  .owes td { width: 54px; }
+  .scroll-x { overflow-x: auto; }
+}
+@media (max-width: 640px) { .where { display: none; } .bar { justify-content: space-between; } .brand { font-size: 15px; } .seg button { padding: 6px 10px; } }
+@media (max-width: 430px) { .brand { display: none; } .bar { justify-content: flex-end; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">Splitwise LLD <small>canvas</small></div>
+  <div class="where">
+    <div class="label" id="where">Start</div>
+    <div class="dots" id="dots" aria-label="Parts"></div>
+  </div>
+  <div class="tools">
+    <button class="btn icon" id="prev" title="Previous part (←)" aria-label="Previous part">←</button>
+    <button class="btn primary" id="next" title="Next part (→ or space)">Next →</button>
+    <span class="zoom-tools row" style="gap:6px">
+      <button class="btn icon" id="zout" title="Zoom out (−)" aria-label="Zoom out">−</button>
+      <button class="btn icon" id="zin" title="Zoom in (+)" aria-label="Zoom in">+</button>
+      <button class="btn" id="overview" title="See all parts (0)">All</button>
+    </span>
+    <button class="btn" id="listmode" aria-pressed="false" title="Read from top to bottom">List</button>
+    <button class="btn icon" id="theme" title="Light or dark" aria-label="Change theme">◐</button>
+  </div>
+</header>
+
+<main class="viewport" id="viewport">
+<div class="world" id="world">
+<svg class="links" id="links"></svg>
+
+<!-- 0 · start -->
+<section class="frame" data-title="Start">
+  <div class="fhead"><span class="num">0</span><span class="tag">Start here</span></div>
+  <h2>Splitwise, built one layer at a time</h2>
+  <p class="lead">This page explains the low-level design of an app that splits expenses in a group. One trip with three friends shows every idea. Each layer adds one change to the layer before it.</p>
+  <div class="cast" id="cast"></div>
+  <h3>The trip</h3>
+  <div class="strip">
+    <div class="s"><b>1 · Dinner ₹900</b><span class="muted small">Alice pays. Equal split.</span></div>
+    <div class="s"><b>2 · Groceries ₹600</b><span class="muted small">Bob pays ₹400. Carol pays ₹200.</span></div>
+    <div class="s"><b>3 · Bob pays Alice ₹100</b><span class="muted small">A payment in cash.</span></div>
+    <div class="s"><b>4 · Taxi ₹300</b><span class="muted small">Carol pays. Equal split.</span></div>
+  </div>
+  <div class="grid2">
+    <div>
+      <h3>How to use this page</h3>
+      <p>Push <b>Next</b> or <span class="kbd">→</span> to go to the next part. Push <span class="kbd">←</span> to go back.</p>
+      <p>Drag the canvas to move it. Push <b>+</b> or <b>−</b> to zoom. Push <b>All</b> to see all parts.</p>
+      <p>Push <b>List</b> to read the parts from top to bottom.</p>
+      <p>Change the values in the boxes. The diagrams change at the same time.</p>
+    </div>
+    <div>
+      <h3>Words on this page</h3>
+      <dl class="gloss">
+        <dt>Member</dt><dd>A person in a group.</dd>
+        <dt>Expense</dt><dd>The record of one bill: who paid, and who owes which share.</dd>
+        <dt>Share</dt><dd>The part of an expense for one person: an amount paid, or an amount owed.</dd>
+        <dt>Debt</dt><dd>"From owes To an amount."</dd>
+        <dt>Payment</dt><dd>Money that one member gave to a different member, outside the app.</dd>
+        <dt>Balances</dt><dd>Who owes whom now. The app calculates them from expenses and payments.</dd>
+        <dt>Net amount</dt><dd>The total that a person must get back. A negative value is the total that the person must pay.</dd>
+        <dt>Paise</dt><dd>₹1 is 100 paise. The app keeps all money as an integer number of paise.</dd>
+      </dl>
+    </div>
+  </div>
+  <p class="small muted" style="margin-top:18px">The text follows the rules of ASD-STE100 Simplified Technical English where practical: short sentences, active voice, one word for one meaning. Source note: <code>markdown/lld/splitwise-expense-sharing-lld.md</code>. Tested Go code: <code>labs/lld/splitwise</code>.</p>
+</section>
+
+<!-- 1 · three facts -->
+<section class="frame" data-title="One expense, three facts">
+  <div class="fhead"><span class="num">1</span><span class="tag">The problem</span></div>
+  <h2>One expense has three facts</h2>
+  <p class="lead">Alice pays ₹900 for dinner. The three friends share the dinner equally. The app must keep three facts apart.</p>
+  <div id="threeFacts"></div>
+  <p>Alice paid ₹900 and her share is ₹300. Thus her own share is not a debt. The dinner makes two debts only.</p>
+  <h3>The five actions of the app</h3>
+  <div class="grid-auto">
+    <div class="panel"><span class="pill w">write</span><h3 style="margin:8px 0 4px"><code>AddExpense</code></h3><p class="small">Adds an expense. Splits it. Adds its debts to the balances.</p></div>
+    <div class="panel"><span class="pill w">write</span><h3 style="margin:8px 0 4px"><code>RecordPayment</code></h3><p class="small">Records money that one member paid to a different member.</p></div>
+    <div class="panel"><span class="pill w">write</span><h3 style="margin:8px 0 4px"><code>Delete / EditExpense</code></h3><p class="small">Removes the debts of an expense. An edit then adds the correct expense. Payments do not change.</p></div>
+    <div class="panel"><span class="pill r">read</span><h3 style="margin:8px 0 4px"><code>Balances</code></h3><p class="small">Shows who owes whom, and the net amount of each person.</p></div>
+    <div class="panel"><span class="pill r">read</span><h3 style="margin:8px 0 4px"><code>SuggestPayments</code></h3><p class="small">Shows a short list of payments that settles all members.</p></div>
+  </div>
+</section>
+
+<!-- 2 · interview -->
+<section class="frame" data-title="What the interviewer checks">
+  <div class="fhead"><span class="num">2</span><span class="tag">Interview</span></div>
+  <h2>What the interviewer checks</h2>
+  <div class="grid2">
+    <ol style="margin:6px 0;padding-left:22px">
+      <li>Money is an integer number of paise. A split does not lose a paise.</li>
+      <li>The app keeps records apart from balances. Thus you can explain each balance and undo each expense.</li>
+      <li>An expense can have more than one payer. The app uses "paid − owed" for each person.</li>
+      <li>Each split rule is a Strategy behind one interface.</li>
+      <li>"Simplify debts" is a read-only suggestion. Greedy is fast. Greedy does not always find the fewest payments.</li>
+      <li>Each group has one lock. An expense changes all its balances at the same time. A retry does not add an expense two times.</li>
+    </ol>
+    <div class="callout note"><b>Strong answer</b>The app can calculate all balances again from the saved records. The app can delete an expense, and the payments do not change.</div>
+  </div>
+  <h3>Ask these questions first <span class="muted small">(click a card to see what the answer changes)</span></h3>
+  <div class="grid-auto" id="cards"></div>
+  <p class="small muted" style="margin-top:14px"><b>Assumptions:</b> members are registered. Each group has one currency (INR, kept as paise). Amounts are positive integers. The client makes the expense IDs and payment IDs.</p>
+</section>
+
+<!-- 3 · entities -->
+<section class="frame" data-title="Find the types in the nouns">
+  <div class="fhead"><span class="num">3</span><span class="tag">Entities</span></div>
+  <h2>Find the types in the nouns</h2>
+  <p class="lead">Write down the nouns from the problem. For each noun, ask one question. Does it need its own type, does it fold into a different type, or can the app calculate it?</p>
+  <div class="row" style="justify-content:space-between"><span class="small muted">Click a noun to sort it. Read the reason below.</span><span class="row"><button class="btn sm" id="sortAll">Sort all</button><button class="btn sm" id="sortReset">Reset</button></span></div>
+  <div class="nouns" id="nouns" style="margin-top:10px"></div>
+  <div class="bins">
+    <div class="bin keep"><h5>Keep as a type</h5><div id="bin-keep"></div></div>
+    <div class="bin fold"><h5>Fold into a different type</h5><div id="bin-fold"></div></div>
+    <div class="bin calc"><h5>Calculate from records</h5><div id="bin-calc"></div></div>
+  </div>
+  <div class="reason" id="reason"><span class="muted">The reason for each noun shows here.</span></div>
+</section>
+
+<!-- 4 · class diagram -->
+<section class="frame wide" data-title="Class diagram and patterns">
+  <div class="fhead"><span class="num">4</span><span class="tag">Structure</span></div>
+  <h2>Class diagram and patterns</h2>
+  <p class="lead">Put the pointer on a box to see its links and its job. Put the pointer on a pattern to see the boxes that use it.</p>
+  <div class="row" id="patterns" style="margin-bottom:10px"></div>
+  <div class="grid2 side-r">
+    <div class="scroll-x"><svg class="cd" id="cd" viewBox="0 0 1060 760" style="width:100%;min-width:760px"></svg></div>
+    <div>
+      <div class="panel" id="cdInfo" style="min-height:140px"><h4>Job</h4><p class="small muted">Put the pointer on a box.</p></div>
+      <div class="legend" style="margin-top:14px;flex-direction:column;align-items:flex-start;gap:8px" id="legend"></div>
+      <h3>SOLID, in one line each</h3>
+      <p class="small"><b>S:</b> a split rule changes only for a new rule. <code>Group</code> changes only for new rules of change.</p>
+      <p class="small"><b>O:</b> a new split rule or simplifier is a new type. <code>Group</code> does not change.</p>
+      <p class="small"><b>L:</b> each <code>Splitter</code> returns shares that add up to the total. Each <code>Simplifier</code> sets all net amounts to zero.</p>
+      <p class="small"><b>I:</b> each interface has one method.</p>
+      <p class="small"><b>D:</b> the service gets its interfaces in <code>NewExpenseService</code>. It does not make them.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · layer 1 -->
+<section class="frame" data-title="Layer 1 · One payer, equal split">
+  <div class="fhead"><span class="num">5</span><span class="tag">Layer 1</span></div>
+  <h2>One payer, equal split</h2>
+  <div class="what"><b>What changes:</b> nothing. This is the start.</div>
+  <p>Alice paid for the dinner. Thus each other person owes Alice a share. The expense keeps its debts. The balances add the debts.</p>
+  <div class="grid2">
+    <div class="panel"><h4>Balances as a graph</h4><div id="l1graph"></div></div>
+    <div class="panel"><h4>Balances as a map in a map</h4>
+      <div id="l1grid"></div>
+      <p class="small">A row is the person who owes. A column is the person who gets the money. <code>owes["Bob"]["Alice"]</code> is 300.</p>
+    </div>
+  </div>
+  <div class="callout warn"><b>Do not do this</b>Do not put a <code>balance</code> field on <code>User</code>. Alice and Bob can be in two groups. Each group has its own balances.</div>
+  <details class="code" data-code="layer1"><summary>Show the Go code</summary></details>
+</section>
+
+<!-- 6 · layer 2 -->
+<section class="frame" data-title="Layer 2 · Round to the paise">
+  <div class="fhead"><span class="num">6</span><span class="tag">Layer 2</span></div>
+  <h2>Round to the paise</h2>
+  <div class="what"><b>What changes:</b> Layer 1 used <code>total / n</code>. That can lose a paise. Now the split rounds each share down, then gives the paise that are left, one each, to the first user IDs.</div>
+  <div class="grid2">
+    <div>
+      <div class="row"><label>Total (paise) <input class="num-in" id="r-total" type="number" value="1000" min="1" max="100000000"></label>
+      <label>People <input class="num-in" id="r-n" type="number" value="3" min="1" max="8" style="width:64px"></label></div>
+      <div id="r-out" style="margin-top:12px"></div>
+    </div>
+    <div>
+      <div class="panel"><h4>Why not float64?</h4>
+        <p class="mono" style="font-size:18px">0.1 + 0.2 = <span id="floatDemo"></span></p>
+        <p class="small">A <code>float64</code> cannot keep most decimal values exactly. Thus totals drift. Use an integer number of paise.</p>
+      </div>
+      <div class="callout note"><b>Rule</b>The paise that are left is always less than the number of people. Thus no person gets more than one extra paise.</div>
+    </div>
+  </div>
+  <details class="code" data-code="layer2"><summary>Show the Go code</summary></details>
+</section>
+
+<!-- 7 · layer 3 -->
+<section class="frame" data-title="Layer 3 · More split rules">
+  <div class="fhead"><span class="num">7</span><span class="tag">Layer 3</span></div>
+  <h2>More split rules: the Strategy pattern</h2>
+  <div class="what"><b>What changes:</b> one function becomes one interface, <code>Splitter</code>, with four types. Equal, percent and weight use one helper. Equal is "weight 1 for each person". Percent is "weights that add up to 10,000".</div>
+  <div class="row"><div class="seg" id="s-rule"></div><label>Total (paise) <input class="num-in" id="s-total" type="number" value="1001"></label></div>
+  <div class="grid2" style="margin-top:14px">
+    <div id="s-inputs"></div>
+    <div><div id="s-out" class="scroll-x"></div><div class="err" id="s-err"></div></div>
+  </div>
+  <details class="code" data-code="layer3"><summary>Show the Go code</summary></details>
+</section>
+
+<!-- 8 · layer 4 -->
+<section class="frame" data-title="Layer 4 · More than one payer">
+  <div class="fhead"><span class="num">8</span><span class="tag">Layer 4</span></div>
+  <h2>More than one payer</h2>
+  <div class="what"><b>What changes:</b> <code>PaidBy UserID</code> becomes <code>Paid []Share</code>. The loop becomes <code>matchDebts(netPositions(paid, owed))</code>.</div>
+  <p>Calculate "paid − owed" for each person. A positive value means "gets money back". A negative value means "owes money". Then match each debtor to a creditor.</p>
+  <div class="grid2">
+    <div>
+      <div class="panel"><h4>Groceries · who paid? (₹)</h4><div id="mp-in"></div><div class="err" id="mp-err"></div></div>
+      <div id="mp-table" style="margin-top:12px"></div>
+    </div>
+    <div>
+      <div class="panel"><h4>Debts of this expense</h4><div id="mp-graph"></div><div id="mp-compare" class="small"></div></div>
+    </div>
+  </div>
+  <h3>Balances must cancel opposite debts</h3>
+  <p>The groceries make "Alice owes Bob ₹200". But Bob already owes Alice ₹300. The app must show one number for each pair. <code>Add</code> cancels the opposite debt first.</p>
+  <div class="grid2">
+    <div class="panel">
+      <div class="row"><span>Bob owes Alice</span><input class="num-in" id="c-a" type="number" value="300" min="0"></div>
+      <div class="row" style="margin-top:8px"><span>Add: Alice owes Bob</span><input class="num-in" id="c-b" type="number" value="200" min="1"></div>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-cb="200">200</button><button class="btn sm" data-cb="300">300</button><button class="btn sm" data-cb="500">500</button></div>
+    </div>
+    <div class="panel"><h4>Result</h4><div id="c-out" style="font-size:20px;font-weight:700"></div><p class="small muted" id="c-why"></p></div>
+  </div>
+  <details class="code" data-code="layer4"><summary>Show the Go code</summary></details>
+</section>
+
+<!-- 9 · layer 5 -->
+<section class="frame wide" data-title="Layer 5 · Payments and balances">
+  <div class="fhead"><span class="num">9</span><span class="tag">Layer 5</span></div>
+  <h2>Payments, and the full trip</h2>
+  <div class="what"><b>What changes:</b> nothing in <code>Balances</code>. A payment is one more call to <code>Add</code>. "Bob pays Alice ₹100" becomes "Alice owes Bob ₹100". <code>Add</code> cancels it against the debt of Bob.</div>
+  <div id="trip1"></div>
+  <details class="code" data-code="layer5"><summary>Show the Go code</summary></details>
+</section>
+
+<!-- 10 · layer 6a -->
+<section class="frame" data-title="Layer 6 · Simplify debts">
+  <div class="fhead"><span class="num">10</span><span class="tag">Layer 6</span></div>
+  <h2>Simplify debts</h2>
+  <div class="what"><b>What changes:</b> no new algorithm. <code>matchDebts</code> from Layer 4 runs on the net amounts of the full group.</div>
+  <p>After the taxi, Carol owes Alice ₹200 and Bob owes Carol ₹100. Carol gets ₹100 from Bob only to give it to Alice. Only the net amount of each person is important. Any set of payments that sets all net amounts to zero is correct.</p>
+  <div class="row" style="margin:10px 0"><div class="seg" id="simp-view"><button data-v="raw" class="on">Pay the raw debts</button><button data-v="greedy">Pay the suggestions</button></div></div>
+  <div class="grid2">
+    <div class="panel"><div id="simp-graph"></div></div>
+    <div>
+      <div class="score" id="simp-score"></div>
+      <div class="panel" style="margin-top:10px"><h4>Net amounts do not change</h4><div id="simp-net"></div></div>
+    </div>
+  </div>
+  <h3>Two promises of greedy</h3>
+  <div class="grid2">
+    <div class="callout note"><b>At most k − 1 payments</b>Each payment sets a debtor or a creditor to zero. The last payment sets both to zero. Thus k people need k − 1 payments or less.</div>
+    <div class="callout note"><b>The least money moves</b>A person only pays or only gets money, never both. Thus the total is the sum of the positive net amounts.</div>
+  </div>
+  <p class="small">The app calculates the suggestions each time. It does not save them. When a member pays, the app calls <code>RecordPayment</code>.</p>
+  <details class="code" data-code="layer6a"><summary>Show the Go code</summary></details>
+</section>
+
+<!-- 11 · layer 6b -->
+<section class="frame wide" data-title="Layer 6 · The fewest payments">
+  <div class="fhead"><span class="num">11</span><span class="tag">Layer 6</span><span class="tag sage">playground</span></div>
+  <h2>The fewest payments</h2>
+  <div class="what"><b>What changes:</b> a second <code>Simplifier</code>, <code>FewestPayments</code>. It finds the minimum with a DP on subsets.</div>
+  <div class="row" style="justify-content:space-between">
+    <div class="row" id="pg-presets"></div>
+    <div class="row"><button class="btn sm" id="pg-add">+ person</button><button class="btn sm" id="pg-rand">Random group</button></div>
+  </div>
+  <div class="grid2 side-l" style="margin-top:14px">
+    <div class="panel"><h4>Net amounts (₹)</h4><div id="pg-nets"></div><p class="small muted">The last person changes so that the sum stays zero.</p></div>
+    <div>
+      <div class="versus">
+        <div class="panel" id="pg-greedy-box"><h4>Greedy · user-ID order</h4><div id="pg-greedy"></div></div>
+        <div class="panel" id="pg-fewest-box"><h4>FewestPayments · subset DP</h4><div id="pg-fewest"></div></div>
+      </div>
+      <div class="panel" style="margin-top:14px"><h4>The line-up that the DP finds</h4>
+        <div id="pg-lineup"></div>
+        <p class="small">Put the people in a line. Keep a running sum of their net amounts. Each time the sum is zero, the people since the last zero make one group. Each group needs one payment less than its size. Thus: <b>fewest payments = k − (number of zero-sum groups)</b>.</p>
+      </div>
+    </div>
+  </div>
+  <div class="grid3" style="margin-top:6px">
+    <div class="panel"><h4>Why the DP works</h4><p class="small">The running sum after a set of people is their total. The order is not important. Thus <code>groups[mask]</code> depends only on the set. Try each person as the last in the line, and keep the best.</p></div>
+    <div class="panel"><h4>Cost</h4><table class="t small"><tr><th>People</th><th class="n">Steps</th><th class="n">Memory</th></tr><tr><td>10</td><td class="n">10 thousand</td><td class="n">tiny</td></tr><tr><td>20</td><td class="n">21 million</td><td class="n">16 MB</td></tr><tr><td>30</td><td class="n">32 billion</td><td class="n">16 GB</td></tr></table></div>
+    <div class="panel"><h4>Hard in general</h4><p class="small">To find the most zero-sum groups is NP-hard. Use the exact DP for 20 people or less. Use greedy for more. Same problem: <a href="https://leetcode.com/problems/optimal-account-balancing/" target="_blank" rel="noopener">LeetCode 465</a>.</p></div>
+  </div>
+  <details class="code" data-code="layer6b"><summary>Show the Go code</summary></details>
+</section>
+
+<!-- 12 · layer 6c -->
+<section class="frame" data-title="Layer 6 · Choose a simplifier">
+  <div class="fhead"><span class="num">12</span><span class="tag">Layer 6</span></div>
+  <h2>Choose a simplifier</h2>
+  <div class="scroll-x"><table class="t">
+    <tr><th>Option</th><th>Payments</th><th>Cost</th><th>Use it when</th></tr>
+    <tr><td><code>Greedy</code></td><td>k − 1 or less</td><td>one sort, one pass</td><td>Default for all groups. Fast on each read.</td></tr>
+    <tr><td>Exact pairs first, then greedy</td><td>less when a debtor owes the exact amount that a creditor gets</td><td>one map lookup for each person</td><td>Large groups. It finds groups of two only.</td></tr>
+    <tr><td><code>FewestPayments</code></td><td>the minimum</td><td>2<sup>k</sup> × k</td><td>20 people or less. Keep the result for each group version.</td></tr>
+    <tr><td>Keep the current pairs only</td><td>removes cycles in the raw debts</td><td>one walk of the graph</td><td>Members do not want to pay a person who did not share an expense with them.</td></tr>
+  </table></div>
+  <h3>Product rules</h3>
+  <div class="grid2">
+    <div class="callout note"><b>Opt-in</b>A suggestion can ask Bob to pay Alice, but Bob only owed Carol. Splitwise makes "simplify" a setting for each group.</div>
+    <div class="callout note"><b>Read-only</b>The suggestions come from the current net amounts. The app does not save them. Thus there is nothing to keep in sync.</div>
+    <div class="callout warn"><b>Suggestions change</b>One new ₹50 coffee can change all suggestions. Show them as "settle up" options, not as promises.</div>
+    <div class="callout note"><b>One currency at a time</b>With more than one currency, calculate the net amounts and the suggestions for each currency.</div>
+  </div>
+</section>
+
+<!-- 13 · layer 7 -->
+<section class="frame wide" data-title="Layer 7 · Delete and edit">
+  <div class="fhead"><span class="num">13</span><span class="tag">Layer 7</span></div>
+  <h2>Delete and edit an expense</h2>
+  <div class="what"><b>What changes:</b> the body of <code>AddExpense</code> moves into <code>apply</code>. A new <code>undo</code> adds each saved debt in reverse. <code>Expense</code> gets a <code>Deleted</code> flag.</div>
+  <p>After the taxi, the friends find a mistake: the groceries were not a trip expense. Delete the groceries. Bob paid Alice ₹100 in real life. Thus that payment must stay.</p>
+  <div class="row"><button class="btn primary" id="del-go">Delete the groceries</button><button class="btn" id="del-reset">Reset</button></div>
+  <div class="grid3" style="margin-top:14px">
+    <div class="panel"><h4>Before</h4><div id="del-before"></div></div>
+    <div class="panel"><h4>Undo: add the reverse of the saved debt</h4><div id="del-undo"></div></div>
+    <div class="panel"><h4>Check: play the trip again without the groceries</h4><div id="del-replay"></div></div>
+  </div>
+  <div class="grid2" style="margin-top:12px">
+    <div class="callout note"><b>Why save the debts on the expense?</b>If the app calculates the debts again at delete time, a newer <code>matchDebts</code> can choose different pairs. Then the balances become wrong.</div>
+    <div class="panel"><h4>Life of an expense</h4><div id="del-state"></div></div>
+  </div>
+  <details class="code" data-code="layer7"><summary>Show the Go code</summary></details>
+</section>
+
+<!-- 14 · layer 8 -->
+<section class="frame wide" data-title="Layer 8 · Concurrency and retries">
+  <div class="fhead"><span class="num">14</span><span class="tag">Layer 8</span><span class="tag sage">simulator</span></div>
+  <h2>Concurrency, retries and notifications</h2>
+  <div class="what"><b>What changes:</b> <code>Group</code> gets a mutex. Each method checks all values first, then applies the change. The client makes the expense ID, and a retry sends the same ID.</div>
+  <div class="row"><div class="seg" id="cc-scen"></div><button class="btn primary sm" id="cc-play">Play</button><button class="btn sm" id="cc-step">Step</button><button class="btn sm" id="cc-reset">Reset</button></div>
+  <p class="small muted" id="cc-desc" style="margin-top:8px"></p>
+  <div class="lanes" style="margin-top:10px">
+    <div class="lane"><h5 id="cc-a-title">Writer A</h5><div id="cc-a"></div></div>
+    <div class="lane"><h5>Group "trip"</h5><div class="store" id="cc-store"></div><div id="cc-g"></div></div>
+    <div class="lane"><h5 id="cc-b-title">Writer B</h5><div id="cc-b"></div></div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div>
+      <h3 style="margin-top:0">The same design in a database</h3>
+      <table class="t small">
+        <tr><th>In memory</th><th>In a database</th></tr>
+        <tr><td><code>Group.mu</code></td><td>One transaction for each change. Lock the group row, or check a version column.</td></tr>
+        <tr><td><code>expenses</code> map</td><td>Tables <code>expenses</code>, <code>expense_shares</code>, <code>expense_debts</code>.</td></tr>
+        <tr><td><code>Balances.owes</code></td><td>Rows in <code>balances</code>, changed in the same transaction.</td></tr>
+        <tr><td>"ID is saved: skip"</td><td>A unique key on <code>(group_id, expense_id)</code>.</td></tr>
+        <tr><td><code>Notify</code> after unlock</td><td>An outbox row in the same transaction. A worker sends it.</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Notifications: the outbox</h3>
+      <p class="small">A notification that fails does not undo the expense. In a database, the process can stop after the commit and before the message. Thus save a "notify" row in the same transaction. A worker sends it and tries again after a failure.</p>
+      <div class="flow"><span class="st">Pending</span><span class="ar">→</span><span class="st">Sending</span><span class="ar">→</span><span class="st" style="border-color:var(--sage)">Sent</span></div>
+      <div class="flow" style="margin-top:8px"><span class="st">Sending</span><span class="ar">→ temporary failure, retries left →</span><span class="st">Pending</span></div>
+      <div class="flow" style="margin-top:8px"><span class="st">Sending</span><span class="ar">→ permanent failure, or no retries left →</span><span class="st" style="border-color:var(--acc)">Failed</span></div>
+    </div>
+  </div>
+  <details class="code" data-code="layer8"><summary>Show the Go code</summary></details>
+</section>
+
+<!-- 15 · decisions -->
+<section class="frame wide" data-title="Decisions and edge cases">
+  <div class="fhead"><span class="num">15</span><span class="tag">Trade-offs</span></div>
+  <h2>Decisions and edge cases</h2>
+  <p class="lead">Click a decision to see the rejected option and its problem.</p>
+  <div class="grid-auto" id="decisions" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr))"></div>
+  <h3>Edge cases <span class="muted small">(type to filter)</span></h3>
+  <input class="name-in" id="ec-filter" placeholder="for example: retry" style="width:280px">
+  <table class="t small" style="margin-top:10px" id="ec-table"></table>
+</section>
+
+<!-- 16 · summary -->
+<section class="frame" data-title="Say these in the interview">
+  <div class="fhead"><span class="num">16</span><span class="tag">Summary</span></div>
+  <h2>Say these in the interview</h2>
+  <div id="summaryFlow"></div>
+  <h3>Invariants <span class="muted small">(tick each one when you can say it without help)</span></h3>
+  <div id="inv"></div>
+  <p class="small muted" id="inv-count"></p>
+</section>
+
+</div>
+</main>
+<div class="mini" id="mini" aria-hidden="true"></div>
+<script>
+/* ---------- Domain logic: a direct port of labs/lld/splitwise ---------- */
+const Logic = (() => {
+  const ids = (o) => Object.keys(o).sort();
+
+  // splitByWeight: round each share down, then give the leftover units,
+  // one each, to the largest remainders (ties: smaller user ID).
+  function splitByWeight(total, weights) {
+    const users = ids(weights);
+    if (!Number.isInteger(total) || total <= 0) throw new Error("The total must be more than zero.");
+    if (users.length === 0) throw new Error("Add one or more people.");
+    let sumW = 0;
+    for (const u of users) {
+      const w = weights[u];
+      if (!Number.isInteger(w) || w < 0) throw new Error("A weight must be zero or more.");
+      sumW += w;
+    }
+    if (sumW === 0) throw new Error("One or more weights must be more than zero.");
+    const rows = users.map((u) => {
+      const exact = total * weights[u];
+      return { user: u, weight: weights[u], exact: exact / sumW, base: Math.floor(exact / sumW), rem: exact % sumW, extra: 0 };
+    });
+    const left = total - rows.reduce((s, r) => s + r.base, 0);
+    const order = rows.map((_, i) => i).sort((a, b) => rows[b].rem - rows[a].rem || a - b);
+    for (let i = 0; i < left; i++) rows[order[i]].extra = 1;
+    rows.forEach((r) => (r.amount = r.base + r.extra));
+    return { rows, left, sumW };
+  }
+
+  function exactSplit(total, amounts) {
+    const users = ids(amounts);
+    let sum = 0;
+    for (const u of users) {
+      if (!Number.isInteger(amounts[u]) || amounts[u] < 0) throw new Error("An amount must be zero or more.");
+      sum += amounts[u];
+    }
+    if (sum !== total) throw new Error(`The amounts add up to ${sum}, not ${total}.`);
+    return { rows: users.map((u) => ({ user: u, amount: amounts[u], base: amounts[u], extra: 0, exact: amounts[u], rem: 0 })), left: 0 };
+  }
+
+  function netPositions(paid, owed) {
+    const net = {};
+    for (const [u, a] of Object.entries(paid)) net[u] = (net[u] || 0) + a;
+    for (const [u, a] of Object.entries(owed)) net[u] = (net[u] || 0) - a;
+    return net;
+  }
+
+  // matchDebts: pair debtors with creditors in user-ID order.
+  // Returns the debts and each step, for the step-by-step view.
+  function matchDebts(net, withSteps = false) {
+    const debtors = [], creditors = [];
+    for (const u of ids(net)) {
+      if (net[u] < 0) debtors.push({ user: u, amount: -net[u] });
+      if (net[u] > 0) creditors.push({ user: u, amount: net[u] });
+    }
+    const debts = [], steps = [];
+    let i = 0, j = 0;
+    while (i < debtors.length && j < creditors.length) {
+      const amount = Math.min(debtors[i].amount, creditors[j].amount);
+      steps.push({ debtor: debtors[i].user, debtorLeft: debtors[i].amount, creditor: creditors[j].user, creditorLeft: creditors[j].amount, amount });
+      debts.push({ from: debtors[i].user, to: creditors[j].user, amount });
+      debtors[i].amount -= amount;
+      creditors[j].amount -= amount;
+      if (debtors[i].amount === 0) i++;
+      if (creditors[j].amount === 0) j++;
+    }
+    return withSteps ? { debts, steps } : debts;
+  }
+
+  // fewestPayments: subset DP. groups[mask] = most zero-sum groups.
+  function fewestPayments(net) {
+    const users = ids(net).filter((u) => net[u] !== 0);
+    const k = users.length;
+    if (k > 16) return { debts: matchDebts(net), order: null, cuts: [], fallback: true };
+    const full = (1 << k) - 1;
+    const sum = new Array(full + 1).fill(0);
+    for (let mask = 1; mask <= full; mask++) {
+      const low = 31 - Math.clz32(mask & -mask);
+      sum[mask] = sum[mask & (mask - 1)] + net[users[low]];
+    }
+    const groups = new Array(full + 1).fill(0);
+    for (let mask = 1; mask <= full; mask++) {
+      for (let i = 0; i < k; i++) if (mask & (1 << i)) groups[mask] = Math.max(groups[mask], groups[mask & ~(1 << i)]);
+      if (sum[mask] === 0) groups[mask]++;
+    }
+    const order = [];
+    for (let mask = full; mask !== 0; ) {
+      const closes = sum[mask] === 0 ? 1 : 0;
+      for (let i = 0; i < k; i++) {
+        const rest = mask & ~(1 << i);
+        if (mask & (1 << i) && groups[rest] + closes === groups[mask]) {
+          order.push(users[i]);
+          mask = rest;
+          break;
+        }
+      }
+    }
+    order.reverse();
+    const debts = [], cuts = [], running = [];
+    let group = {}, run = 0;
+    order.forEach((u, idx) => {
+      group[u] = net[u];
+      run += net[u];
+      running.push(run);
+      if (run === 0) {
+        debts.push(...matchDebts(group));
+        cuts.push(idx);
+        group = {};
+      }
+    });
+    return { debts, order, running, cuts, groups: k === 0 ? 0 : groups[full], k, fallback: false };
+  }
+
+  class Balances {
+    constructor() { this.owes = {}; }
+    get(f, t) { return (this.owes[f] && this.owes[f][t]) || 0; }
+    set(f, t, a) {
+      if (a === 0) { if (this.owes[f]) delete this.owes[f][t]; return; }
+      (this.owes[f] = this.owes[f] || {})[t] = a;
+    }
+    // Returns what happened, for the log.
+    add(d) {
+      const back = this.get(d.to, d.from);
+      if (back >= d.amount) {
+        this.set(d.to, d.from, back - d.amount);
+        return { cancelled: d.amount, added: 0, flipped: false };
+      }
+      this.set(d.to, d.from, 0);
+      this.set(d.from, d.to, this.get(d.from, d.to) + d.amount - back);
+      return { cancelled: back, added: d.amount - back, flipped: back > 0 };
+    }
+    debts() {
+      const out = [];
+      for (const f of ids(this.owes)) for (const t of ids(this.owes[f])) out.push({ from: f, to: t, amount: this.owes[f][t] });
+      return out;
+    }
+    net() {
+      const n = {};
+      for (const d of this.debts()) {
+        n[d.from] = (n[d.from] || 0) - d.amount;
+        n[d.to] = (n[d.to] || 0) + d.amount;
+      }
+      return n;
+    }
+  }
+
+  const reverse = (d) => ({ from: d.to, to: d.from, amount: d.amount });
+  const positiveSum = (net) => Object.values(net).reduce((s, v) => s + Math.max(v, 0), 0);
+  const moved = (debts) => debts.reduce((s, d) => s + d.amount, 0);
+
+  return { splitByWeight, exactSplit, netPositions, matchDebts, fewestPayments, Balances, reverse, positiveSum, moved, ids };
+})();
+
+/* ---------- The trip: the running example ---------- */
+const PEOPLE = ["Alice", "Bob", "Carol"];
+const TRIP = [
+  { id: "dinner", kind: "expense", title: "Dinner", total: 900, paid: { Alice: 900 }, text: "Alice pays ₹900. The three friends share it equally." },
+  { id: "groceries", kind: "expense", title: "Groceries", total: 600, paid: { Bob: 400, Carol: 200 }, text: "Bob pays ₹400 and Carol pays ₹200. They share it equally." },
+  { id: "p1", kind: "payment", title: "Bob pays Alice", from: "Bob", to: "Alice", amount: 100, text: "Bob gives Alice ₹100 in cash. This is a payment, not an expense." },
+  { id: "taxi", kind: "expense", title: "Taxi", total: 300, paid: { Carol: 300 }, text: "Carol pays ₹300. The three friends share it equally." },
+];
+
+function expenseDebts(e) {
+  const weights = Object.fromEntries(PEOPLE.map((p) => [p, 1]));
+  const owed = Object.fromEntries(Logic.splitByWeight(e.total, weights).rows.map((r) => [r.user, r.amount]));
+  return Logic.matchDebts(Logic.netPositions(e.paid, owed));
+}
+
+function recordDebts(r) {
+  return r.kind === "payment" ? [{ from: r.to, to: r.from, amount: r.amount }] : expenseDebts(r);
+}
+
+// Apply the first n trip records. Optionally skip some record IDs.
+function tripState(n, skip = []) {
+  const b = new Logic.Balances();
+  const log = [];
+  TRIP.slice(0, n).forEach((r) => {
+    if (skip.includes(r.id)) return;
+    for (const d of recordDebts(r)) log.push({ record: r.id, debt: d, result: b.add(d) });
+  });
+  return { balances: b, log };
+}
+/* ---------- small helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const rs = (n) => "₹" + n.toLocaleString("en-IN");
+const rp = (paise) => "₹" + (paise % 100 === 0 ? (paise / 100).toLocaleString("en-IN") : (paise / 100).toFixed(2));
+const sgn = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toLocaleString("en-IN");
+const COLORS = { Alice: "#c96f4a", Bob: "#6f8c75", Carol: "#b7862f" };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("splitwise-canvas:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("splitwise-canvas:" + k, JSON.stringify(v)); } catch {} },
+};
+let svgId = 0;
+
+/* ---------- graph drawing ---------- */
+// nodes: {id: {x, y, label, kind}}; edges: {from, to, amount, cls, bend, label}
+function graphSVG(nodes, edges, { w = 420, h = 300, r = 30 } = {}) {
+  const id = "g" + ++svgId;
+  const colors = { ink: "var(--ink-2)", new: "var(--sage)", chg: "var(--acc)", sug: "var(--acc)", mute: "var(--line-2)" };
+  const defs = Object.entries(colors).map(([k, c]) =>
+    `<marker id="${id}-${k}" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0,0 L13,7 L0,14 z" fill="${c}"/></marker>`).join("");
+  let out = `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img"><defs>${defs}</defs>`;
+  for (const e of edges) {
+    const a = nodes[e.from], b = nodes[e.to];
+    if (!a || !b) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+    const ux = dx / d, uy = dy / d, bend = e.bend || 0;
+    const sx = a.x + ux * (r + 3), sy = a.y + uy * (r + 3), ex = b.x - ux * (r + 6), ey = b.y - uy * (r + 6);
+    const mx = (sx + ex) / 2 - uy * bend, my = (sy + ey) / 2 + ux * bend;
+    const cls = e.cls || "ink";
+    const width = e.width || (cls === "mute" ? 2 : 3);
+    const dash = cls === "sug" ? ' stroke-dasharray="9 7"' : "";
+    out += `<path class="fade-in" d="M${sx},${sy} Q${mx},${my} ${ex},${ey}" fill="none" stroke="${colors[cls]}" stroke-width="${width}"${dash} marker-end="url(#${id}-${cls})"/>`;
+    if (e.amount !== undefined || e.label) {
+      const lx = (sx + 2 * mx + ex) / 4 - uy * 14, ly = (sy + 2 * my + ey) / 4 + ux * 14;
+      out += `<text class="edge-l fade-in" x="${lx}" y="${ly}" style="fill:${cls === "ink" || cls === "mute" ? "var(--ink)" : colors[cls]}">${esc(e.label || rs(e.amount))}</text>`;
+    }
+  }
+  for (const [name, n] of Object.entries(nodes)) {
+    const fill = n.fill || COLORS[name] || "var(--paper)";
+    const solid = !!(n.fill || COLORS[name]);
+    out += `<circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${fill}" stroke="${solid ? "none" : "var(--ink-2)"}" stroke-width="2"/>`;
+    out += `<text class="node-t" x="${n.x}" y="${n.y}" style="fill:${solid ? "#fff" : "var(--ink)"};font-size:${name.length > 5 ? 12 : 14}px">${esc(n.label || name)}</text>`;
+    if (n.sub) out += `<text x="${n.x}" y="${n.y + r + 16}" text-anchor="middle" style="font-family:var(--mono);font-size:13px;fill:var(--ink-2)">${esc(n.sub)}</text>`;
+  }
+  return out + "</svg>";
+}
+
+const TRI = { Alice: { x: 210, y: 58 }, Bob: { x: 70, y: 238 }, Carol: { x: 350, y: 238 } };
+function triNodes(net) {
+  const n = {};
+  for (const p of PEOPLE) n[p] = { ...TRI[p], sub: net ? sgn(net[p] || 0) : undefined };
+  return n;
+}
+function key(d) { return d.from + ">" + d.to; }
+function diffClasses(prev, cur) {
+  const pm = Object.fromEntries(prev.map((d) => [key(d), d.amount]));
+  return cur.map((d) => ({ ...d, cls: pm[key(d)] === undefined ? "new" : pm[key(d)] !== d.amount ? "chg" : "ink" }));
+}
+
+function owesGrid(debts, people = PEOPLE, changed = {}) {
+  const m = {};
+  debts.forEach((d) => (m[key(d)] = d.amount));
+  let h = `<table class="owes"><tr><th></th>${people.map((p) => `<th>to ${p}</th>`).join("")}</tr>`;
+  for (const f of people) {
+    h += `<tr><th style="text-align:right">${f}</th>`;
+    for (const t of people) {
+      if (f === t) { h += `<td class="self"></td>`; continue; }
+      const v = m[f + ">" + t];
+      const c = changed[f + ">" + t];
+      h += `<td class="${v ? (c ? "chg" : "v") : ""}">${v ? v : "·"}</td>`;
+    }
+    h += "</tr>";
+  }
+  return h + "</table>";
+}
+
+function netBars(net, people, scale) {
+  const max = scale || Math.max(1, ...people.map((p) => Math.abs(net[p] || 0)));
+  return people.map((p) => {
+    const v = net[p] || 0, pct = (Math.abs(v) / max) * 50;
+    return `<div class="netbar"><span>${esc(p)}</span><div class="track"><div class="fill ${v >= 0 ? "pos" : "neg"}" style="width:${pct}%"></div></div><span class="v">${sgn(v)}</span></div>`;
+  }).join("");
+}
+
+/* ---------- code snippets ---------- */
+const CODE = {
+layer1: `type Expense struct {
+	ID     string
+	Total  Money
+	PaidBy UserID
+	Owed   []Share
+	Debts  []Debt
+}
+
+func (g *Group) AddExpense(e Expense) error {
+	if err := g.check(e); err != nil { // members only; shares add up to Total
+		return err
+	}
+	for _, s := range e.Owed {
+		if s.User != e.PaidBy && s.Amount > 0 {
+			e.Debts = append(e.Debts, Debt{From: s.User, To: e.PaidBy, Amount: s.Amount})
+		}
+	}
+	g.expenses[e.ID] = &e
+	for _, d := range e.Debts {
+		g.balances.Add(d)
+	}
+	return nil
+}
+
+// owes["Bob"]["Alice"] is what Bob owes Alice.
+func (b *Balances) Add(d Debt) {
+	if b.owes[d.From] == nil {
+		b.owes[d.From] = make(map[UserID]Money)
+	}
+	b.owes[d.From][d.To] += d.Amount
+}`,
+layer2: `func equalSplit(total Money, users []UserID) []Share { // users sorted by ID
+	n := Money(len(users))
+	each, leftover := total/n, total%n
+	shares := make([]Share, len(users))
+	for i, u := range users {
+		shares[i] = Share{u, each}
+		if Money(i) < leftover { // the first \`leftover\` users get one extra paise
+			shares[i].Amount++
+		}
+	}
+	return shares
+}`,
+layer3: `type Splitter interface {
+	Split(total Money) ([]Share, error)
+}
+
+type EqualSplit struct{ Users []UserID }
+type ExactSplit struct{ Amounts map[UserID]Money }
+type PercentSplit struct{ Percents map[UserID]int64 } // basis points: 3333 = 33.33%
+type WeightSplit struct{ Weights map[UserID]int64 }   // "2 shares, 1 share, 1 share"
+
+func splitByWeight(total Money, weights map[UserID]int64) ([]Share, error) {
+	// ... check weights, sum them into weightSum ...
+	users := sortedUsers(weights)
+	shares := make([]Share, len(users))
+	remainders := make([]int64, len(users))
+	for i, u := range users {
+		exact := int64(total) * weights[u]
+		shares[i] = Share{u, Money(exact / weightSum)}
+		remainders[i] = exact % weightSum
+	}
+	order := indexesByLargestRemainder(remainders) // ties: smaller user ID
+	leftover := total - sum(shares)
+	for i := 0; Money(i) < leftover; i++ {
+		shares[order[i]].Amount++
+	}
+	return shares, nil
+}`,
+layer4: ` type Expense struct {
+ 	ID     string
+ 	Total  Money
+-	PaidBy UserID
++	Paid   []Share // more than one person can pay
+ 	Owed   []Share
+ 	Debts  []Debt
+ }
+
+-	for _, s := range e.Owed { ... debts to e.PaidBy ... }
++	e.Debts = matchDebts(netPositions(e.Paid, e.Owed))
+
+// netPositions returns paid − owed for each person.
+func netPositions(paid, owed []Share) map[UserID]Money {
+	net := make(map[UserID]Money)
+	for _, s := range paid {
+		net[s.User] += s.Amount
+	}
+	for _, s := range owed {
+		net[s.User] -= s.Amount
+	}
+	return net
+}
+
+// matchDebts pairs debtors with creditors in user-ID order.
+func matchDebts(net map[UserID]Money) []Debt {
+	var debtors, creditors []Share // amounts still to pay / still to get
+	for _, u := range sortedUsers(net) {
+		if net[u] < 0 {
+			debtors = append(debtors, Share{u, -net[u]})
+		}
+		if net[u] > 0 {
+			creditors = append(creditors, Share{u, net[u]})
+		}
+	}
+	var debts []Debt
+	i, j := 0, 0
+	for i < len(debtors) && j < len(creditors) {
+		amount := min(debtors[i].Amount, creditors[j].Amount)
+		debts = append(debts, Debt{From: debtors[i].User, To: creditors[j].User, Amount: amount})
+		debtors[i].Amount -= amount
+		creditors[j].Amount -= amount
+		if debtors[i].Amount == 0 {
+			i++
+		}
+		if creditors[j].Amount == 0 {
+			j++
+		}
+	}
+	return debts
+}
+
+// Add cancels a debt in the other direction first.
+func (b *Balances) Add(d Debt) {
+	back := b.owes[d.To][d.From] // what To already owes From
+	if back >= d.Amount {
+		b.set(d.To, d.From, back-d.Amount)
+		return
+	}
+	b.set(d.To, d.From, 0)
+	b.set(d.From, d.To, b.owes[d.From][d.To]+d.Amount-back)
+}`,
+layer5: `// Bob pays Alice ₹100 = Alice now owes Bob ₹100.
+func (g *Group) RecordPayment(p Payment) error {
+	if p.ID == "" || p.Amount <= 0 || p.From == p.To {
+		return ErrInvalid
+	}
+	if !g.members[p.From] || !g.members[p.To] {
+		return ErrNotMember
+	}
+	g.payments[p.ID] = p
+	g.balances.Add(Debt{From: p.To, To: p.From, Amount: p.Amount})
+	return nil
+}
+
+// Net returns what each person must get back (negative: must pay).
+func (b *Balances) Net() map[UserID]Money {
+	net := make(map[UserID]Money)
+	for _, d := range b.Debts() {
+		net[d.From] -= d.Amount
+		net[d.To] += d.Amount
+	}
+	return net
+}`,
+layer6a: `type Simplifier interface {
+	Simplify(net map[UserID]Money) []Debt
+}
+
+type Greedy struct{}
+
+func (Greedy) Simplify(net map[UserID]Money) []Debt { return matchDebts(net) }
+
+// SuggestPayments changes nothing. A real payment goes through RecordPayment.
+func (g *Group) SuggestPayments(s Simplifier) []Debt {
+	_, net := g.Balances()
+	return s.Simplify(net)
+}`,
+layer6b: `func (FewestPayments) Simplify(net map[UserID]Money) []Debt {
+	users := nonZeroUsers(net) // sorted by ID
+	k := len(users)
+	if k > MaxExact {
+		return matchDebts(net)
+	}
+	full := 1<<k - 1
+
+	// sum[mask] = total net of the people in mask.
+	sum := make([]Money, full+1)
+	for mask := 1; mask <= full; mask++ {
+		lowest := bits.TrailingZeros(uint(mask))
+		sum[mask] = sum[mask&(mask-1)] + net[users[lowest]]
+	}
+
+	// groups[mask] = most zero-sum groups the people in mask can make.
+	groups := make([]int, full+1)
+	for mask := 1; mask <= full; mask++ {
+		for i := 0; i < k; i++ {
+			if mask&(1<<i) != 0 {
+				groups[mask] = max(groups[mask], groups[mask&^(1<<i)])
+			}
+		}
+		if sum[mask] == 0 {
+			groups[mask]++
+		}
+	}
+
+	order := lineUp(groups, sum, users) // walk back from full
+	// Cut the line where the running sum is zero; settle each group alone.
+	var debts []Debt
+	group := make(map[UserID]Money)
+	var running Money
+	for _, u := range order {
+		group[u] = net[u]
+		running += net[u]
+		if running == 0 {
+			debts = append(debts, matchDebts(group)...)
+			group = make(map[UserID]Money)
+		}
+	}
+	return debts
+}`,
+layer7: `func (d Debt) Reverse() Debt {
+	return Debt{From: d.To, To: d.From, Amount: d.Amount}
+}
+
+func (g *Group) apply(e *Expense) {
+	e.Debts = matchDebts(netPositions(e.Paid, e.Owed))
+	g.expenses[e.ID] = e
+	for _, d := range e.Debts {
+		g.balances.Add(d)
+	}
+}
+
+// undo uses the saved debts, not a new matchDebts.
+func (g *Group) undo(e *Expense) {
+	for _, d := range e.Debts {
+		g.balances.Add(d.Reverse())
+	}
+	e.Deleted = true
+}
+
+func (g *Group) EditExpense(oldID string, next Expense) error {
+	old, ok := g.expenses[oldID]
+	if !ok || old.Deleted {
+		return ErrNotFound
+	}
+	if err := g.check(next); err != nil {
+		return err // nothing has changed yet
+	}
+	g.undo(old)
+	g.apply(&next)
+	return nil
+}`,
+layer8: `func (g *Group) AddExpense(e Expense) (added bool, err error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if _, done := g.expenses[e.ID]; done {
+		return false, nil // a retry of a request that already worked
+	}
+	if err := g.check(e); err != nil {
+		return false, err
+	}
+	g.apply(&e)
+	return true, nil
+}
+
+func (s *ExpenseService) AddExpense(req AddExpenseRequest) error {
+	group, err := s.groups.Get(req.GroupID)
+	if err != nil {
+		return err
+	}
+	owed, err := req.Split.Split(req.Total) // no lock needed
+	if err != nil {
+		return err
+	}
+	added, err := group.AddExpense(Expense{ID: req.ExpenseID, Total: req.Total, Paid: req.Paid, Owed: owed})
+	if err != nil {
+		return err
+	}
+	if added { // after the unlock; a retry does not notify two times
+		s.notifier.Notify(group.ID, "expense added", req.ExpenseID)
+	}
+	return nil
+}`,
+};
+
+const KW = /\b(func|return|if|for|range|type|struct|interface|var|const|else|switch|case|defer|break|continue|nil|true|false|make|append|len|min|max)\b/;
+const TY = /\b(UserID|Money|Share|Debt|Expense|Payment|Balances|Group|Splitter|Simplifier|Greedy|FewestPayments|EqualSplit|ExactSplit|PercentSplit|WeightSplit|ExpenseService|AddExpenseRequest|int64|int|uint|bool|string|error|map)\b/;
+function highlight(src) {
+  return src.split("\n").map((line) => {
+    let pre = "";
+    if (/^[+-]\t/.test(line) || /^[+-] /.test(line)) pre = line[0];
+    let code = line, comment = "";
+    const ci = line.indexOf("//");
+    if (ci >= 0) { code = line.slice(0, ci); comment = line.slice(ci); }
+    const re = new RegExp(`("(?:[^"\\\\]|\\\\.)*")|${KW.source}|${TY.source}|\\b(\\d[\\d_]*)\\b`, "g");
+    let out = "", last = 0, m;
+    while ((m = re.exec(code))) {
+      out += esc(code.slice(last, m.index));
+      const cls = m[1] ? "hs" : m[2] ? "hk" : m[3] ? "ht" : "hn";
+      out += `<span class="${cls}">${esc(m[0])}</span>`;
+      last = re.lastIndex;
+    }
+    out += esc(code.slice(last));
+    if (comment) out += `<span class="hc">${esc(comment)}</span>`;
+    if (pre === "+") return `<span class="hadd">${out}</span>`;
+    if (pre === "-") return `<span class="hdel">${out}</span>`;
+    return out;
+  }).join("\n");
+}
+$$("details.code").forEach((d) => {
+  const pre = document.createElement("pre");
+  pre.innerHTML = highlight(CODE[d.dataset.code]);
+  d.appendChild(pre);
+});
+
+/* ---------- frame 0: cast ---------- */
+$("#cast").innerHTML = PEOPLE.map((p) => `<div class="person"><span class="av" style="background:${COLORS[p]}">${p[0]}</span><b>${p}</b></div>`).join("");
+
+/* ---------- frame 1: three facts ---------- */
+$("#threeFacts").innerHTML = `
+<div class="grid3">
+  <div class="panel"><h4>1 · Who paid</h4><div class="row"><span class="pill w" style="font-size:16px;padding:6px 14px">Alice ₹900</span></div><p class="small muted">Money that left a pocket.</p></div>
+  <div class="panel"><h4>2 · Who owes which share</h4><div class="row">${PEOPLE.map((p) => `<span class="pill" style="border:1px ${p === "Alice" ? "dashed var(--line-2);color:var(--muted)" : "solid var(--line-2)"};font-size:15px;padding:5px 12px">${p} ₹300</span>`).join("")}</div><p class="small muted">The split rule makes these.</p></div>
+  <div class="panel"><h4>3 · Who owes whom</h4><div class="row"><span class="pill r" style="font-size:15px;padding:5px 12px">Bob → Alice ₹300</span><span class="pill r" style="font-size:15px;padding:5px 12px">Carol → Alice ₹300</span></div><p class="small muted">Saved on the expense as its <code>Debts</code>.</p></div>
+</div>`;
+
+/* ---------- frame 2: question cards ---------- */
+const QUESTIONS = [
+  ["Can more than one person pay an expense?", "Yes. <code>Expense</code> keeps a list of payers. The debts come from \"paid − owed\" for each person."],
+  ["Can the payer be outside the split?", "Yes. The payers and the people who owe are two different lists. All must be members."],
+  ["How do you split ₹10 into three?", "Use paise. Each person gets 333. The 1 paise that is left goes to the first user ID: 334, 333, 333."],
+  ["Is \"simplify debts\" a change to the data?", "No. It is a suggestion. The app calculates it on each read and does not save it."],
+  ["Must simplify find the fewest payments?", "Greedy gives k − 1 payments or less. An exact search finds the minimum for 20 people or less."],
+  ["Can a member edit an expense after a payment?", "Yes. The expense keeps its debts, so the app can undo them. The payments stay."],
+  ["More than one currency?", "Not in this design. Each group has one currency. The extension adds the currency to the balance key."],
+  ["Does the app move money?", "No. A payment is a record of money that moved outside the app."],
+  ["Can two members add expenses at the same time?", "Yes. One lock for each group puts the changes in a sequence. Different groups do not wait."],
+];
+$("#cards").innerHTML = QUESTIONS.map(([q, a]) =>
+  `<button class="card" type="button"><div class="in"><div class="face front"><b>${q}</b><span class="hint">Click to see what it changes</span></div><div class="face back"><span>${a}</span><span class="hint">Click to turn back</span></div></div></button>`).join("");
+$$("#cards .card").forEach((c) => c.addEventListener("click", () => c.classList.toggle("flip")));
+
+/* ---------- frame 3: noun sorter ---------- */
+const NOUNS = [
+  ["user", "keep", "<b>User → <code>UserID</code>.</b> An ID only. A user has no balance field, because a balance belongs to a group."],
+  ["group", "keep", "<b>Group → <code>Group</code>.</b> It owns the members, expenses, payments and balances. It is the unit of change, so it owns the lock."],
+  ["expense", "keep", "<b>Expense → <code>Expense</code>.</b> The record of one bill."],
+  ["bill", "fold", "<b>Bill → <code>Expense</code>.</b> A bill and an expense are the same thing. Use one word."],
+  ["amount", "keep", "<b>Amount → <code>Money</code>.</b> An <code>int64</code> number of paise. A value with no identity."],
+  ["payer", "fold", "<b>Payer → <code>Share</code>.</b> A role in one expense: <code>{User, Amount}</code> in the <code>Paid</code> list."],
+  ["participant", "fold", "<b>Participant → <code>Share</code>.</b> A role in one expense: <code>{User, Amount}</code> in the <code>Owed</code> list."],
+  ["split", "fold", "<b>Split → <code>Splitter</code> + <code>[]Share</code>.</b> The rule is a <code>Splitter</code>. The result is a list of shares. The expense saves the result, so a new rule cannot change an old expense."],
+  ["debt", "keep", "<b>Debt → <code>Debt</code>.</b> <code>{From, To, Amount}</code>. Each expense keeps the debts that it made."],
+  ["balance", "calc", "<b>Balance → <code>Balances</code>.</b> The sum of all debts and payments. The app can calculate it again from the records."],
+  ["net amount", "calc", "<b>Net amount.</b> \"Paid − owed\" for each person. The app calculates it when it needs it."],
+  ["payment", "keep", "<b>Payment → <code>Payment</code>.</b> A record of money that moved between two members."],
+  ["settlement", "fold", "<b>Settlement → <code>Payment</code>.</b> The same thing as a payment. Use one word."],
+  ["notification", "fold", "<b>Notification → <code>Notifier</code>.</b> A result of a change. It does not decide if the change occurs."],
+];
+const sorted = new Set();
+function drawNouns() {
+  $("#nouns").innerHTML = NOUNS.filter(([n]) => !sorted.has(n)).map(([n]) => `<button class="chip" data-n="${n}">${n}</button>`).join("") || `<span class="muted small">All nouns are sorted.</span>`;
+  for (const b of ["keep", "fold", "calc"]) $("#bin-" + b).innerHTML = NOUNS.filter(([n, c]) => c === b && sorted.has(n)).map(([n]) => `<button class="chip" data-n="${n}">${n}</button>`).join("");
+}
+document.querySelector('[data-title="Find the types in the nouns"]').addEventListener("click", (e) => {
+  const c = e.target.closest(".chip[data-n]");
+  if (!c) return;
+  sorted.add(c.dataset.n);
+  $("#reason").innerHTML = NOUNS.find(([n]) => n === c.dataset.n)[2];
+  drawNouns();
+});
+$("#sortAll").onclick = () => { NOUNS.forEach(([n]) => sorted.add(n)); drawNouns(); $("#reason").innerHTML = "Click a noun in a box to read its reason again."; };
+$("#sortReset").onclick = () => { sorted.clear(); drawNouns(); $("#reason").innerHTML = '<span class="muted">The reason for each noun shows here.</span>'; };
+drawNouns();
+
+/* ---------- frame 4: class diagram ---------- */
+const CD = {
+  EqualSplit: { x: 20, y: 20, w: 150, m: ["Users []UserID"], job: "Splits equally: weight 1 for each person." },
+  ExactSplit: { x: 190, y: 20, w: 160, m: ["Amounts map"], job: "Uses the amounts that the member typed. Checks that they add up to the total." },
+  PercentSplit: { x: 370, y: 20, w: 160, m: ["Percents map"], job: "Uses basis points as weights. They must add up to 10,000." },
+  WeightSplit: { x: 550, y: 20, w: 160, m: ["Weights map"], job: "Splits by shares, for example 2 : 1 : 1." },
+  Splitter: { x: 270, y: 150, w: 200, st: "interface", m: ["Split(total) []Share"], iface: true, job: "Turns a total into shares. ExpenseService calls it. It is the Strategy for split rules." },
+  ExpenseService: { x: 20, y: 300, w: 210, m: ["groups GroupStore", "notifier Notifier", "AddExpense(req)", "RecordPayment(id, p)"], job: "Splits the expense outside the lock. Gives it to the group. Notifies members after the unlock." },
+  Notifier: { x: 20, y: 520, w: 210, st: "interface", m: ["Notify(group, what, id)"], iface: true, job: "Tells members about a change. It is the Observer. A failure does not undo the change." },
+  GroupStore: { x: 20, y: 640, w: 210, st: "interface", m: ["Get(id) *Group"], iface: true, job: "Finds a group by ID. It is the Repository." },
+  MemoryStore: { x: 280, y: 640, w: 190, m: ["groups map"], job: "Keeps groups in memory. A database store can replace it." },
+  Group: { x: 330, y: 300, w: 260, st: "aggregate", agg: true, m: ["mu sync.Mutex", "members, expenses, payments", "AddExpense / RecordPayment", "EditExpense / DeleteExpense", "Balances() / Rebuild()", "SuggestPayments(s)"], job: "Owns all data of one group and the lock. It checks a change first, then applies all of it. It is the Aggregate." },
+  Balances: { x: 680, y: 150, w: 200, m: ["owes map[from][to]", "Add(d)", "Debts() / Net()"], job: "Who owes whom now. The app can calculate it again from expenses and payments." },
+  Expense: { x: 680, y: 330, w: 200, m: ["Paid, Owed []Share", "Debts []Debt", "Deleted bool"], job: "The record of one bill. It keeps its debts, so the app can undo it exactly." },
+  Payment: { x: 680, y: 500, w: 200, m: ["From, To UserID", "Amount Money"], job: "Money that moved between two members. The app never changes it." },
+  Share: { x: 910, y: 300, w: 130, m: ["User, Amount"], job: "The part of an expense for one person." },
+  Debt: { x: 910, y: 410, w: 130, m: ["From, To, Amount"], job: "From owes To an amount." },
+  Simplifier: { x: 560, y: 610, w: 200, st: "interface", m: ["Simplify(net) []Debt"], iface: true, job: "Turns net amounts into suggested payments. It is the Strategy for simplify." },
+  Greedy: { x: 790, y: 600, w: 160, m: ["matchDebts(net)"], job: "k − 1 payments or less. Fast for any size." },
+  FewestPayments: { x: 790, y: 680, w: 160, m: ["subset DP"], job: "The minimum number of payments. For 20 people or less." },
+};
+const CDE = [
+  ["EqualSplit", "Splitter", "real"], ["ExactSplit", "Splitter", "real"], ["PercentSplit", "Splitter", "real"], ["WeightSplit", "Splitter", "real"],
+  ["ExpenseService", "Splitter", "dep", "uses"], ["ExpenseService", "GroupStore", "agg"], ["ExpenseService", "Notifier", "agg"],
+  ["MemoryStore", "GroupStore", "real"], ["MemoryStore", "Group", "agg"],
+  ["Group", "Balances", "comp"], ["Group", "Expense", "comp"], ["Group", "Payment", "comp"],
+  ["Expense", "Share", "comp"], ["Expense", "Debt", "comp"],
+  ["Group", "Simplifier", "dep", "uses"], ["Greedy", "Simplifier", "real"], ["FewestPayments", "Simplifier", "real"],
+];
+const PATTERNS = {
+  Strategy: ["Splitter", "EqualSplit", "ExactSplit", "PercentSplit", "WeightSplit", "Simplifier", "Greedy", "FewestPayments"],
+  Aggregate: ["Group", "Balances", "Expense", "Payment"],
+  Repository: ["GroupStore", "MemoryStore"],
+  Observer: ["Notifier", "ExpenseService"],
+  "Derived state": ["Balances", "Expense", "Payment"],
+};
+(function drawCD() {
+  const svg = $("#cd");
+  for (const n of Object.values(CD)) n.h = 30 + (n.st ? 14 : 0) + n.m.length * 17 + 8;
+  const center = (n) => ({ x: n.x + n.w / 2, y: n.y + n.h / 2 });
+  const border = (n, to) => {
+    const c = center(n), dx = to.x - c.x, dy = to.y - c.y;
+    const t = Math.min(Math.abs(n.w / 2 / (dx || 1e-9)), Math.abs(n.h / 2 / (dy || 1e-9)));
+    return { x: c.x + dx * t, y: c.y + dy * t };
+  };
+  let h = `<defs>
+    <marker id="cd-tri" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto"><path d="M1,1 L14,8 L1,15 z" fill="var(--paper)" stroke="var(--muted)" stroke-width="1.5"/></marker>
+    <marker id="cd-dia" markerUnits="userSpaceOnUse" markerWidth="22" markerHeight="14" refX="2" refY="7" orient="auto"><path d="M1,7 L10,1 L20,7 L10,13 z" fill="var(--paper)" stroke="var(--muted)" stroke-width="1.5"/></marker>
+    <marker id="cd-diaf" markerUnits="userSpaceOnUse" markerWidth="22" markerHeight="14" refX="2" refY="7" orient="auto"><path d="M1,7 L10,1 L20,7 L10,13 z" fill="var(--ink-2)"/></marker>
+    <marker id="cd-open" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M1,1 L12,7 L1,13" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker>
+  </defs>`;
+  CDE.forEach(([a, b, t, label], i) => {
+    const A = CD[a], B = CD[b];
+    const p = border(A, center(B)), q = border(B, center(A));
+    const mk = t === "real" ? `marker-end="url(#cd-tri)"` : t === "dep" ? `marker-end="url(#cd-open)"` : t === "agg" ? `marker-start="url(#cd-dia)"` : `marker-start="url(#cd-diaf)"`;
+    h += `<path class="e ${t === "real" || t === "dep" ? "dash" : ""}" data-a="${a}" data-b="${b}" d="M${p.x},${p.y} L${q.x},${q.y}" ${mk}/>`;
+    if (label) h += `<text class="elabel" data-a="${a}" data-b="${b}" x="${(p.x + q.x) / 2 + 6}" y="${(p.y + q.y) / 2 - 6}">${label}</text>`;
+  });
+  for (const [name, n] of Object.entries(CD)) {
+    let y = n.y + 20;
+    let inner = `<rect class="b" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8"/>`;
+    if (n.st) { inner += `<text class="st" x="${n.x + n.w / 2}" y="${y - 2}" text-anchor="middle">«${n.st}»</text>`; y += 14; }
+    inner += `<text class="title" x="${n.x + n.w / 2}" y="${y}" text-anchor="middle">${name}</text>`;
+    inner += `<line x1="${n.x}" x2="${n.x + n.w}" y1="${y + 8}" y2="${y + 8}"/>`;
+    n.m.forEach((m, i) => (inner += `<text class="m" x="${n.x + 10}" y="${y + 26 + i * 17}">${esc(m)}</text>`));
+    h += `<g class="box ${n.iface ? "iface" : ""} ${n.agg ? "agg" : ""}" data-n="${name}" tabindex="0">${inner}</g>`;
+  }
+  svg.innerHTML = h;
+  const info = $("#cdInfo");
+  const focus = (names, title, text) => {
+    svg.classList.add("focus");
+    $$(".box", svg).forEach((b) => b.classList.toggle("hot", names.includes(b.dataset.n)));
+    $$(".e, .elabel", svg).forEach((e) => e.classList.toggle("hot", names.includes(e.dataset.a) && names.includes(e.dataset.b)));
+    info.innerHTML = `<h4>${esc(title)}</h4><p class="small">${text}</p>`;
+  };
+  const clear = () => { svg.classList.remove("focus"); $$(".hot", svg).forEach((e) => e.classList.remove("hot")); };
+  $$(".box", svg).forEach((b) => {
+    const name = b.dataset.n;
+    const linked = [name, ...CDE.filter(([a, c]) => a === name || c === name).map(([a, c]) => (a === name ? c : a))];
+    const on = () => focus(linked, name, CD[name].job);
+    b.addEventListener("mouseenter", on); b.addEventListener("focus", on); b.addEventListener("click", on);
+    b.addEventListener("mouseleave", clear); b.addEventListener("blur", clear);
+  });
+  const PJOB = {
+    Strategy: "Split rules and simplifiers are swappable types behind one interface. A new rule is a new type.",
+    Aggregate: "One group owns all its data and one lock. An expense changes all its balances at the same time.",
+    Repository: "The service asks for a group by ID. It does not know if the group is in memory or in a database.",
+    Observer: "The service tells the Notifier after a change. The expense code does not know about push or email.",
+    "Derived state": "Expenses and payments are the records. Balances is a sum of them, and the app can calculate it again.",
+  };
+  $("#patterns").innerHTML = Object.keys(PATTERNS).map((p) => `<button class="chip" data-p="${p}">${p}</button>`).join("");
+  $$("#patterns .chip").forEach((c) => {
+    const on = () => { $$("#patterns .chip").forEach((x) => x.classList.toggle("on", x === c)); focus(PATTERNS[c.dataset.p], c.dataset.p + " pattern", PJOB[c.dataset.p]); };
+    c.addEventListener("mouseenter", on); c.addEventListener("click", on);
+    c.addEventListener("mouseleave", () => { c.classList.remove("on"); clear(); });
+  });
+  const lg = (d, mk, dash) => `<svg width="56" height="14"><path d="${d}" stroke="var(--muted)" stroke-width="1.6" fill="none" ${dash ? 'stroke-dasharray="5 4"' : ""} ${mk}/></svg>`;
+  $("#legend").innerHTML = [
+    [lg("M4,7 L44,7", 'marker-end="url(#cd-tri)"', true), "implements an interface"],
+    [lg("M18,7 L52,7", 'marker-start="url(#cd-diaf)"'), "owns (composition)"],
+    [lg("M18,7 L52,7", 'marker-start="url(#cd-dia)"'), "holds a shared object"],
+    [lg("M4,7 L46,7", 'marker-end="url(#cd-open)"', true), "uses as a parameter"],
+  ].map(([s, t]) => `<span>${s} ${t}</span>`).join("");
+  // The legend markers live in the class-diagram SVG; copy the defs into each legend SVG.
+  const defs = svg.querySelector("defs").outerHTML;
+  $$("#legend svg").forEach((s) => s.insertAdjacentHTML("afterbegin", defs.replace(/id="cd-/g, 'id="lg-').replace(/#cd-/g, "#lg-")));
+  $$("#legend path[marker-end], #legend path[marker-start]").forEach((p) => {
+    for (const a of ["marker-end", "marker-start"]) if (p.getAttribute(a)) p.setAttribute(a, p.getAttribute(a).replace("#cd-", "#lg-"));
+  });
+})();
+
+/* ---------- frame 5: layer 1 ---------- */
+(function () {
+  const debts = tripState(1).balances.debts();
+  $("#l1graph").innerHTML = graphSVG(triNodes(), debts.map((d) => ({ ...d, cls: "new" })));
+  $("#l1grid").innerHTML = owesGrid(debts);
+})();
+
+/* ---------- frame 6: rounding ---------- */
+const NAMES = ["Alice", "Bob", "Carol", "Dan", "Erin", "Femi", "Gita", "Hari"];
+function drawRound() {
+  const total = Math.max(1, Math.min(1e8, parseInt($("#r-total").value) || 1));
+  const n = Math.max(1, Math.min(8, parseInt($("#r-n").value) || 1));
+  const w = Object.fromEntries(NAMES.slice(0, n).map((p) => [p, 1]));
+  const { rows, left } = Logic.splitByWeight(total, w);
+  const sumBase = rows.reduce((s, r) => s + r.base, 0);
+  $("#r-out").innerHTML = `
+  <table class="t"><tr><th>Person</th><th class="n">exact</th><th class="n">round down</th><th class="n">extra</th><th class="n">share</th></tr>
+  ${rows.map((r) => `<tr class="${r.extra ? "hl" : ""}"><td>${r.user}</td><td class="n">${r.exact.toFixed(2)}</td><td class="n">${r.base}</td><td class="n">${r.extra ? "+1" : ""}</td><td class="n"><b>${r.amount}</b></td></tr>`).join("")}
+  <tr class="ok"><td><b>Sum</b></td><td></td><td class="n">${sumBase}</td><td class="n">+${left}</td><td class="n"><b>${total}</b></td></tr></table>
+  <p class="small">${total} − ${sumBase} = <b>${left} paise</b> left. ${left ? `The first ${left} ${left === 1 ? "person" : "people"} by user ID ${left === 1 ? "gets" : "get"} 1 more paise.` : "Nothing is left. All shares are equal."}</p>`;
+}
+$("#r-total").addEventListener("input", drawRound);
+$("#r-n").addEventListener("input", drawRound);
+$("#floatDemo").textContent = String(0.1 + 0.2);
+drawRound();
+
+/* ---------- frame 7: split rules ---------- */
+const S = { rule: "weight", vals: { equal: { Alice: 1, Bob: 1, Carol: 1 }, exact: { Alice: 501, Bob: 300, Carol: 200 }, percent: { Alice: 33.34, Bob: 33.33, Carol: 33.33 }, weight: { Alice: 2, Bob: 1, Carol: 1 } } };
+const RULES = { equal: "Equal", exact: "Exact", percent: "Percent", weight: "Weight" };
+$("#s-rule").innerHTML = Object.entries(RULES).map(([k, v]) => `<button data-r="${k}">${v}</button>`).join("");
+$$("#s-rule button").forEach((b) => (b.onclick = () => { S.rule = b.dataset.r; drawSplitInputs(); drawSplit(); }));
+function drawSplitInputs() {
+  $$("#s-rule button").forEach((b) => b.classList.toggle("on", b.dataset.r === S.rule));
+  const label = { equal: "In the split", exact: "Amount (paise)", percent: "Percent", weight: "Shares" }[S.rule];
+  const help = {
+    equal: "Each person in the split gets weight 1.",
+    exact: "The member types each amount. The amounts must add up to the total.",
+    percent: "The app keeps a percent as basis points: 33.33% is 3333. They must add up to 10,000.",
+    weight: "A person with 2 shares pays two times the amount of a person with 1 share.",
+  }[S.rule];
+  $("#s-inputs").innerHTML = `<div class="panel"><h4>${label}</h4>${PEOPLE.map((p) => `<div class="row" style="justify-content:space-between;margin:6px 0"><span><span class="av" style="display:inline-grid;width:26px;height:26px;font-size:12px;background:${COLORS[p]};margin-right:8px">${p[0]}</span>${p}</span>${
+    S.rule === "equal" ? `<input type="checkbox" data-p="${p}" ${S.vals.equal[p] ? "checked" : ""} style="width:20px;height:20px;accent-color:var(--acc)">` : `<input class="num-in" type="number" step="${S.rule === "percent" ? "0.01" : "1"}" data-p="${p}" value="${S.vals[S.rule][p]}">`
+  }</div>`).join("")}<p class="small muted">${help}</p></div>`;
+  $$("#s-inputs input").forEach((i) => i.addEventListener("input", () => {
+    S.vals[S.rule][i.dataset.p] = S.rule === "equal" ? (i.checked ? 1 : 0) : parseFloat(i.value);
+    drawSplit();
+  }));
+}
+function drawSplit() {
+  const total = parseInt($("#s-total").value);
+  $("#s-err").textContent = "";
+  try {
+    if (!Number.isInteger(total) || total <= 0 || total > 1e8) throw new Error("Type a total from 1 to 100,000,000 paise.");
+    let res, weights;
+    if (S.rule === "exact") {
+      const a = {};
+      for (const p of PEOPLE) { const v = S.vals.exact[p]; if (!Number.isInteger(v)) throw new Error("Type each amount as an integer number of paise."); a[p] = v; }
+      res = Logic.exactSplit(total, a);
+    } else {
+      weights = {};
+      for (const p of PEOPLE) {
+        let v = S.vals[S.rule][p];
+        if (S.rule === "percent") v = Math.round(v * 100);
+        if (!Number.isFinite(v) || !Number.isInteger(v)) throw new Error("Type each weight as an integer.");
+        if (S.rule !== "equal" || v) weights[p] = v;
+      }
+      if (S.rule === "percent") {
+        const bp = Object.values(weights).reduce((s, v) => s + v, 0);
+        if (bp !== 10000) throw new Error(`The percentages add up to ${(bp / 100).toFixed(2)}%. They must add up to 100%.`);
+      }
+      res = Logic.splitByWeight(total, weights);
+    }
+    const sumW = res.sumW;
+    $("#s-out").innerHTML = `<table class="t"><tr><th>Person</th>${weights ? `<th class="n">weight</th><th class="n">exact</th><th class="n">down</th><th class="n">rem</th>` : ""}<th class="n">share</th></tr>
+      ${res.rows.map((r) => `<tr class="${r.extra ? "hl" : ""}"><td>${r.user}</td>${weights ? `<td class="n">${r.weight}</td><td class="n">${r.exact.toFixed(2)}</td><td class="n">${r.base}</td><td class="n">${r.rem}/${sumW}</td>` : ""}<td class="n"><b>${r.amount}${r.extra ? " ↑" : ""}</b></td></tr>`).join("")}
+      <tr class="ok"><td><b>Sum</b></td>${weights ? `<td></td><td></td><td></td><td></td>` : ""}<td class="n"><b>${res.rows.reduce((s, r) => s + r.amount, 0)}</b></td></tr></table>
+      <p class="small">${res.left ? `<b>${res.left}</b> paise left after the round-down. The largest remainder gets it first (marked ↑). A tie goes to the smaller user ID.` : `<span class="ok-text">The shares add up to the total exactly.</span>`}</p>`;
+  } catch (e) {
+    $("#s-out").innerHTML = "";
+    $("#s-err").textContent = e.message;
+  }
+}
+$("#s-total").addEventListener("input", drawSplit);
+drawSplitInputs(); drawSplit();
+
+/* ---------- frame 8: more than one payer ---------- */
+const MP = { Alice: 0, Bob: 400, Carol: 200 };
+$("#mp-in").innerHTML = PEOPLE.map((p) => `<div class="row" style="justify-content:space-between;margin:6px 0"><span>${p} paid</span><input class="num-in" type="number" min="0" data-p="${p}" value="${MP[p]}"></div>`).join("");
+$$("#mp-in input").forEach((i) => i.addEventListener("input", () => { MP[i.dataset.p] = parseInt(i.value); drawMP(); }));
+function drawMP() {
+  $("#mp-err").textContent = "";
+  if (PEOPLE.some((p) => !Number.isInteger(MP[p]) || MP[p] < 0 || MP[p] > 1e6)) { $("#mp-err").textContent = "Type amounts from 0 to 1,000,000."; return; }
+  const totalP = PEOPLE.reduce((s, p) => s + MP[p], 0) * 100;
+  if (!totalP) { $("#mp-err").textContent = "One or more people must pay."; return; }
+  const owed = Object.fromEntries(Logic.splitByWeight(totalP, { Alice: 1, Bob: 1, Carol: 1 }).rows.map((r) => [r.user, r.amount]));
+  const paid = Object.fromEntries(PEOPLE.map((p) => [p, MP[p] * 100]));
+  const net = Logic.netPositions(paid, owed);
+  const debts = Logic.matchDebts(net);
+  $("#mp-table").innerHTML = `<table class="t"><tr><th>Person</th><th class="n">paid</th><th class="n">owed</th><th class="n">paid − owed</th></tr>
+    ${PEOPLE.map((p) => `<tr><td>${p}</td><td class="n">${rp(paid[p])}</td><td class="n">${rp(owed[p])}</td><td class="n"><span class="pill ${net[p] > 0 ? "r" : net[p] < 0 ? "w" : ""}">${net[p] > 0 ? "+" : net[p] < 0 ? "−" : ""}${rp(Math.abs(net[p])).slice(1)}</span></td></tr>`).join("")}
+    <tr class="ok"><td><b>Total ${rp(totalP)}</b></td><td></td><td></td><td class="n">sum = 0</td></tr></table>`;
+  $("#mp-graph").innerHTML = graphSVG(triNodes(), debts.map((d) => ({ ...d, cls: "chg", label: rp(d.amount) })));
+  // The per-payer way: each payer's amount split three ways.
+  const naive = [];
+  for (const payer of PEOPLE) for (const c of PEOPLE) if (paid[payer] && c !== payer) naive.push(`${c} → ${payer} ₹${(paid[payer] / 300).toFixed(2)}`);
+  $("#mp-compare").innerHTML = `<p><b>Net method:</b> ${debts.length} debt${debts.length === 1 ? "" : "s"}${debts.length ? ": " + debts.map((d) => `${d.from} → ${d.to} ${rp(d.amount)}`).join(", ") : ""}.</p>
+    <p class="muted"><b>Per-payer method</b> (split each payment three ways): ${naive.length} debts, with parts of a rupee: ${naive.join(", ")}. The totals are the same, but there are more debts.</p>`;
+}
+drawMP();
+function drawCancel() {
+  const a = parseInt($("#c-a").value), b = parseInt($("#c-b").value);
+  if (!(a >= 0) || !(b > 0)) { $("#c-out").textContent = "Type positive amounts."; $("#c-why").textContent = ""; return; }
+  const bal = new Logic.Balances();
+  if (a) bal.add({ from: "Bob", to: "Alice", amount: a });
+  const r = bal.add({ from: "Alice", to: "Bob", amount: b });
+  const d = bal.debts();
+  $("#c-out").innerHTML = d.length ? d.map((x) => `${x.from} owes ${x.to} ${rs(x.amount)}`).join("") : "No debt between them.";
+  $("#c-why").textContent = r.flipped ? `₹${r.cancelled} cancels all of the debt of Bob. The other ₹${r.added} flips the direction.` : r.cancelled ? `₹${r.cancelled} cancels against the debt of Bob.` : `There is no opposite debt. Add keeps ₹${b} in this direction.`;
+}
+$("#c-a").addEventListener("input", drawCancel); $("#c-b").addEventListener("input", drawCancel);
+$$("[data-cb]").forEach((b) => (b.onclick = () => { $("#c-a").value = 300; $("#c-b").value = b.dataset.cb; drawCancel(); }));
+drawCancel();
+
+/* ---------- frame 9: trip simulator ---------- */
+function createTrip(root) {
+  let step = 1, timer = null;
+  root.innerHTML = `
+    <div class="timeline">
+      <button class="tstep" data-s="0"><b>Start</b><small>no records</small></button>
+      ${TRIP.map((r, i) => `<button class="tstep" data-s="${i + 1}"><b>${i + 1} · ${r.title}</b><small>${r.kind === "payment" ? "payment" : "expense"} · ${rs(r.total || r.amount)}</small></button>`).join("")}
+      <span class="row" style="margin-left:auto"><button class="btn sm" data-a="prev">← Back</button><button class="btn primary sm" data-a="next">Add the next record →</button><button class="btn sm" data-a="play">Play all</button></span>
+    </div>
+    <p class="lead" data-o="text" style="margin:0 0 12px"></p>
+    <div class="grid3 trip-grid">
+      <div class="panel"><h4>Balances as a graph · arrow = "owes"</h4><div data-o="graph"></div></div>
+      <div class="panel"><h4>owes[from][to]</h4><div data-o="grid"></div><h4 style="margin-top:14px">Net amount of each person</h4><div data-o="net"></div></div>
+      <div class="panel"><h4>What Add did in this step</h4><div class="log" data-o="log"></div></div>
+    </div>`;
+  const o = (k) => root.querySelector(`[data-o="${k}"]`);
+  function draw() {
+    const prev = tripState(Math.max(0, step - 1)).balances.debts();
+    const st = tripState(step);
+    const cur = st.balances.debts();
+    const net = st.balances.net();
+    root.querySelectorAll(".tstep").forEach((b) => { const s = +b.dataset.s; b.classList.toggle("now", s === step); b.classList.toggle("done", s < step); });
+    o("text").textContent = step === 0 ? "No records yet. Push \"Add the next record\"." : TRIP[step - 1].text;
+    const edges = diffClasses(prev, cur);
+    o("graph").innerHTML = graphSVG(triNodes(net), edges);
+    o("grid").innerHTML = owesGrid(cur, PEOPLE, Object.fromEntries(edges.filter((e) => e.cls !== "ink").map((e) => [key(e), 1])));
+    o("net").innerHTML = netBars(net, PEOPLE, 400) + `<p class="small muted">The net amounts always add up to zero.</p>`;
+    const log = step ? st.log.filter((l) => l.record === TRIP[step - 1].id) : [];
+    o("log").innerHTML = log.length ? log.map((l) => {
+      const d = l.debt, r = l.result;
+      const note = r.cancelled && r.added ? `cancels ₹${r.cancelled}, then ₹${r.added} flips the direction` : r.cancelled ? `cancels ₹${r.cancelled} of ${d.to} → ${d.from}` : "new debt";
+      return `<div>Add(${d.from} → ${d.to} ${d.amount})<br><span class="note">${note}</span></div>`;
+    }).join("") + (TRIP[step - 1].kind === "payment" ? `<div class="note" style="background:var(--gold-soft)">"Bob pays Alice 100" is the same as "Alice owes Bob 100".</div>` : "") : `<div class="note">Nothing yet.</div>`;
+  }
+  const go = (s) => { step = Math.max(0, Math.min(TRIP.length, s)); draw(); };
+  root.addEventListener("click", (e) => {
+    const t = e.target.closest(".tstep"); if (t) { stop(); go(+t.dataset.s); }
+    const a = e.target.closest("[data-a]"); if (!a) return;
+    if (a.dataset.a === "next") { stop(); go(step + 1); }
+    if (a.dataset.a === "prev") { stop(); go(step - 1); }
+    if (a.dataset.a === "play") { stop(); go(0); timer = setInterval(() => { if (step >= TRIP.length) return stop(); go(step + 1); }, 1500); }
+  });
+  function stop() { clearInterval(timer); timer = null; }
+  draw();
+}
+createTrip($("#trip1"));
+
+/* ---------- frame 10: simplify on the trip ---------- */
+(function () {
+  const bal = tripState(4).balances;
+  const net = bal.net(), raw = bal.debts(), sug = Logic.matchDebts(net);
+  let view = "raw";
+  function draw() {
+    const showing = view === "raw" ? raw : sug;
+    const edges = view === "raw" ? raw.map((d) => ({ ...d, cls: "ink" })) : [...raw.map((d) => ({ ...d, cls: "mute", label: " " })), ...sug.map((d) => ({ ...d, cls: "sug", bend: 18 }))];
+    $("#simp-graph").innerHTML = graphSVG(triNodes(net), edges);
+    $$("#simp-view button").forEach((b) => b.classList.toggle("on", b.dataset.v === view));
+    $("#simp-score").innerHTML = `
+      <div class="stat"><small>payments</small><span class="big">${showing.length}</span></div>
+      <div class="stat"><small>money that moves</small><span class="big" style="color:${view === "raw" ? "var(--acc-ink)" : "var(--sage-ink)"}">${rs(Logic.moved(showing))}</span></div>
+      <div class="stat"><small>least possible</small><span class="big">${rs(Logic.positiveSum(net))}</span></div>`;
+  }
+  $("#simp-net").innerHTML = netBars(net, PEOPLE, 300) + `<p class="small muted">Both plans set each of these to zero.</p>`;
+  $$("#simp-view button").forEach((b) => (b.onclick = () => { view = b.dataset.v; draw(); }));
+  draw();
+})();
+
+/* ---------- frame 11: playground ---------- */
+const PG = { rows: [] };
+const PRESETS = {
+  "Trip": [["Alice", 200], ["Bob", -100], ["Carol", -100]],
+  "Greedy loses": [["A", -8], ["B", -7], ["C", -5], ["X", 12], ["Y", 8]],
+  "Hidden pair": [["A", -3], ["B", -5], ["X", 5], ["Y", 3]],
+  "Two groups of three": [["A", -5], ["B", -4], ["W", 3], ["X", 2], ["Y", 3], ["Z", 1]],
+};
+$("#pg-presets").innerHTML = Object.keys(PRESETS).map((p) => `<button class="chip" data-p="${p}">${p}</button>`).join("");
+$$("#pg-presets .chip").forEach((c) => (c.onclick = () => loadPreset(c.dataset.p)));
+function loadPreset(name) {
+  PG.rows = PRESETS[name].map(([n, v]) => ({ name: n, net: v }));
+  $$("#pg-presets .chip").forEach((c) => c.classList.toggle("on", c.dataset.p === name));
+  drawPGInputs(); drawPG();
+}
+function balanceLast() {
+  const s = PG.rows.slice(0, -1).reduce((a, r) => a + (Number.isInteger(r.net) ? r.net : 0), 0);
+  PG.rows[PG.rows.length - 1].net = -s;
+}
+function drawPGInputs() {
+  balanceLast();
+  $("#pg-nets").innerHTML = PG.rows.map((r, i) => {
+    const last = i === PG.rows.length - 1;
+    return `<div class="netrow"><input class="name-in" data-i="${i}" data-f="name" value="${esc(r.name)}" maxlength="8"><input class="num-in" data-i="${i}" data-f="net" type="number" value="${r.net}" ${last ? "disabled title=\"Set by the others\"" : ""}>${PG.rows.length > 2 ? `<button class="btn sm" data-del="${i}" aria-label="Remove">×</button>` : ""}</div>`;
+  }).join("");
+  $$("#pg-nets input").forEach((inp) => inp.addEventListener("input", () => {
+    const r = PG.rows[+inp.dataset.i];
+    if (inp.dataset.f === "name") r.name = inp.value.trim(); else r.net = parseInt(inp.value);
+    balanceLast();
+    const lastIn = $(`#pg-nets input[data-i="${PG.rows.length - 1}"][data-f="net"]`);
+    if (lastIn) lastIn.value = PG.rows[PG.rows.length - 1].net;
+    $$("#pg-presets .chip").forEach((c) => c.classList.remove("on"));
+    drawPG();
+  }));
+  $$("#pg-nets [data-del]").forEach((b) => (b.onclick = () => { PG.rows.splice(+b.dataset.del, 1); drawPGInputs(); drawPG(); }));
+}
+$("#pg-add").onclick = () => {
+  if (PG.rows.length >= 12) return;
+  const used = new Set(PG.rows.map((r) => r.name));
+  const name = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").find((c) => !used.has(c));
+  PG.rows.splice(PG.rows.length - 1, 0, { name, net: 0 });
+  drawPGInputs(); drawPG();
+};
+$("#pg-rand").onclick = () => {
+  const k = 5 + Math.floor(Math.random() * 4);
+  PG.rows = Array.from({ length: k }, (_, i) => ({ name: "ABCDEFGHIJ"[i], net: Math.floor(Math.random() * 13) - 6 }));
+  $$("#pg-presets .chip").forEach((c) => c.classList.remove("on"));
+  drawPGInputs(); drawPG();
+};
+// order: optional line-up, so that each zero-sum group sits together and no arrows cross
+function bipartite(net, debts, color, order) {
+  const all = order && order.length ? order : Logic.ids(net);
+  const debtors = all.filter((u) => net[u] < 0), creditors = all.filter((u) => net[u] > 0);
+  const rows = Math.max(debtors.length, creditors.length, 1), h = Math.max(160, rows * 72 + 30);
+  const nodes = {};
+  debtors.forEach((u, i) => (nodes[u] = { x: 60, y: 45 + i * ((h - 90) / Math.max(1, debtors.length - 1 || 1)) * (debtors.length > 1 ? 1 : 0) + (debtors.length > 1 ? 0 : (h - 90) / 2), fill: "var(--acc)", sub: sgn(net[u]) }));
+  creditors.forEach((u, i) => (nodes[u] = { x: 320, y: 45 + i * ((h - 90) / Math.max(1, creditors.length - 1 || 1)) * (creditors.length > 1 ? 1 : 0) + (creditors.length > 1 ? 0 : (h - 90) / 2), fill: "var(--sage)", sub: sgn(net[u]) }));
+  return graphSVG(nodes, debts.map((d) => ({ ...d, cls: color, label: String(d.amount) })), { w: 380, h: h + 10, r: 24 });
+}
+function drawPG() {
+  const err = (() => {
+    const names = PG.rows.map((r) => r.name);
+    if (names.some((n) => !n)) return "Each person needs a name.";
+    if (new Set(names).size !== names.length) return "Each name must be different.";
+    if (PG.rows.some((r) => !Number.isInteger(r.net) || Math.abs(r.net) > 9999)) return "Type integers from −9999 to 9999.";
+    return "";
+  })();
+  if (err) { $("#pg-greedy").innerHTML = `<p class="err">${err}</p>`; $("#pg-fewest").innerHTML = ""; $("#pg-lineup").innerHTML = ""; return; }
+  const net = Object.fromEntries(PG.rows.map((r) => [r.name, r.net]));
+  const g = Logic.matchDebts(net, true), f = Logic.fewestPayments(net);
+  const k = Object.values(net).filter((v) => v).length;
+  $("#pg-greedy").innerHTML = `<div class="score"><div class="stat"><small>payments</small><span class="big">${g.debts.length}</span></div><div class="stat"><small>bound k − 1</small><span class="big muted">${Math.max(0, k - 1)}</span></div></div>
+    ${bipartite(net, g.debts, "ink")}
+    <table class="t small"><tr><th>#</th><th>debtor left</th><th>creditor left</th><th>payment</th></tr>${g.steps.map((s, i) => `<tr><td>${i + 1}</td><td>${s.debtor} ${s.debtorLeft}</td><td>${s.creditor} ${s.creditorLeft}</td><td><b>${s.debtor} → ${s.creditor} ${s.amount}</b></td></tr>`).join("")}</table>`;
+  $("#pg-fewest").innerHTML = `<div class="score"><div class="stat"><small>payments</small><span class="big" style="color:var(--acc-ink)">${f.debts.length}</span></div><div class="stat"><small>k − g</small><span class="big muted">${k} − ${f.groups ?? "?"}</span></div></div>
+    ${bipartite(net, f.debts, "sug", f.order)}
+    <p class="small">${f.debts.length < g.debts.length ? `<span class="ok-text">${g.debts.length - f.debts.length} payment${g.debts.length - f.debts.length > 1 ? "s" : ""} less than greedy.</span>` : "Same count as greedy on this group."}</p>`;
+  $("#pg-greedy-box").classList.toggle("winner", false);
+  $("#pg-fewest-box").classList.toggle("winner", f.debts.length < g.debts.length);
+  if (!f.order || !f.order.length) { $("#pg-lineup").innerHTML = `<p class="muted small">${k ? "Too many people for the exact DP here." : "All net amounts are zero. Nobody must pay."}</p>`; return; }
+  let h = "";
+  f.order.forEach((u, i) => {
+    const v = net[u], run = f.running[i];
+    h += `<div class="lu" style="animation-delay:${i * 60}ms"><div class="face ${v > 0 ? "pos" : "neg"}">${esc(u)}</div><span class="val">${sgn(v)}</span><span class="run ${run === 0 ? "zero" : ""}">${run}</span></div>`;
+    if (run === 0 && i < f.order.length - 1) h += `<div class="cut"></div>`;
+  });
+  $("#pg-lineup").innerHTML = `<div class="lineup">${h}</div><p class="small muted">Top: the net amount. Bottom: the running sum. A dashed line is a cut: <b>${f.groups}</b> zero-sum group${f.groups === 1 ? "" : "s"}.</p>`;
+}
+loadPreset("Greedy loses");
+
+/* ---------- frame 13: delete ---------- */
+(function () {
+  const before = tripState(4).balances;
+  const net = before.net();
+  const groceries = expenseDebts(TRIP[1]);
+  const placeholder = `<p class="muted small" style="min-height:250px">Push "Delete the groceries".</p>`;
+  $("#del-before").innerHTML = graphSVG(triNodes(net), before.debts().map((d) => ({ ...d, cls: "ink" }))) + `<p class="small">Saved on the groceries: ${groceries.map((d) => `<code>${d.from} → ${d.to} ${d.amount}</code>`).join(", ")}</p>`;
+  const reset = () => { $("#del-undo").innerHTML = placeholder; $("#del-replay").innerHTML = placeholder; };
+  $("#del-go").onclick = () => {
+    const after = tripState(4).balances;
+    const logs = groceries.map((d) => ({ d: Logic.reverse(d), r: after.add(Logic.reverse(d)) }));
+    const replay = tripState(4, ["groceries"]).balances;
+    const same = JSON.stringify(after.debts()) === JSON.stringify(replay.debts());
+    $("#del-undo").innerHTML = graphSVG(triNodes(after.net()), diffClasses(before.debts(), after.debts())) +
+      `<p class="small">${logs.map((l) => `Add(<b>${l.d.from} → ${l.d.to} ${l.d.amount}</b>): ${l.r.added ? "new debt" : "cancels " + l.r.cancelled}`).join("<br>")}</p>`;
+    $("#del-replay").innerHTML = graphSVG(triNodes(replay.net()), replay.debts().map((d) => ({ ...d, cls: "new" }))) +
+      `<p class="small">Dinner, Bob's payment, taxi.<br>${same ? '<span class="ok-text">✓ Same debts. Bob\'s ₹100 payment still counts.</span>' : '<span class="err">Different!</span>'}</p>`;
+  };
+  $("#del-reset").onclick = reset;
+  reset();
+  $("#del-state").innerHTML = `<svg viewBox="0 0 520 150" width="100%">
+    <defs><marker id="st-a" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="var(--ink-2)"/></marker></defs>
+    <circle cx="20" cy="70" r="8" fill="var(--ink)"/>
+    <path d="M30,70 L118,70" stroke="var(--ink-2)" stroke-width="2" marker-end="url(#st-a)"/>
+    <text x="74" y="58" text-anchor="middle" font-size="11" fill="var(--muted)">AddExpense</text>
+    <rect x="122" y="48" width="110" height="44" rx="22" fill="var(--sage-soft)" stroke="var(--sage)" stroke-width="2"/><text x="177" y="75" text-anchor="middle" font-weight="700" fill="var(--ink)">Active</text>
+    <path d="M236,62 L362,62" stroke="var(--ink-2)" stroke-width="2" marker-end="url(#st-a)"/>
+    <text x="300" y="50" text-anchor="middle" font-size="11" fill="var(--muted)">Delete: add debts in reverse</text>
+    <path d="M236,80 L362,80" stroke="var(--ink-2)" stroke-width="2" marker-end="url(#st-a)"/>
+    <text x="300" y="98" text-anchor="middle" font-size="11" fill="var(--muted)">Edit: undo old, apply new</text>
+    <rect x="366" y="48" width="120" height="44" rx="22" fill="var(--acc-soft)" stroke="var(--acc)" stroke-width="2"/><text x="426" y="75" text-anchor="middle" font-weight="700" fill="var(--ink)">Deleted</text>
+    <path d="M410,94 C390,140 462,140 442,94" fill="none" stroke="var(--ink-2)" stroke-width="2" marker-end="url(#st-a)"/>
+    <text x="426" y="146" text-anchor="middle" font-size="11" fill="var(--muted)">Delete again: no change</text>
+  </svg><p class="small">The app keeps a deleted expense in the history. A payment has no states: the app never changes it. A refund is a new payment.</p>`;
+})();
+
+/* ---------- frame 14: concurrency simulator ---------- */
+const SCEN = {
+  nolock: {
+    label: "No lock (bug)", a: "Writer A · coffee", b: "Writer B · snacks", start: 100,
+    desc: "Two members add an expense at the same time. Each expense adds to \"Bob owes Alice\". There is no lock.",
+    ev: [
+      ["a", "Read owes[Bob][Alice] → 100", "", 100],
+      ["b", "Read owes[Bob][Alice] → 100", "", 100],
+      ["a", "Write 100 + 50 = 150", "", 150],
+      ["b", "Write 100 + 30 = 130", "bad", 130],
+      ["g", "Correct value: 180. Value now: 130. The coffee debt is lost.", "bad", 130],
+    ],
+  },
+  lock: {
+    label: "Group lock", a: "Writer A · coffee", b: "Writer B · snacks", start: 100,
+    desc: "The same two expenses. Now each method of Group takes the group lock first.",
+    ev: [
+      ["a", "Lock the group", "lock", 100, "A"],
+      ["b", "Try to lock. Wait.", "lock", 100, "A"],
+      ["a", "Check the expense. Write 100 + 50 = 150.", "", 150, "A"],
+      ["a", "Unlock", "", 150, ""],
+      ["b", "Lock the group", "lock", 150, "B"],
+      ["b", "Check the expense. Write 150 + 30 = 180.", "", 180, "B"],
+      ["b", "Unlock", "", 180, ""],
+      ["g", "Value: 180. Both expenses count.", "good", 180, ""],
+    ],
+  },
+  retry: {
+    label: "Retry after a lost reply", a: "Client", b: "Notifier", start: 100,
+    desc: "A phone sends an expense. The reply gets lost on the network. The phone sends the same request again, with the same expense ID.",
+    ev: [
+      ["a", "Send AddExpense(id = \"coffee\")", "", 100],
+      ["g", "Lock. ID \"coffee\" is new. Check. Apply. Unlock.", "good", 150],
+      ["b", "Notify: expense added \"coffee\"", "", 150],
+      ["a", "No reply (network error)", "bad", 150],
+      ["a", "Send AddExpense(id = \"coffee\") again", "", 150],
+      ["g", "Lock. ID \"coffee\" is saved: skip. added = false. Unlock.", "good", 150],
+      ["a", "Reply: OK", "good", 150],
+      ["g", "Value: 150. One expense, one notification.", "good", 150],
+    ],
+  },
+};
+const CC = { scen: "nolock", i: 0, timer: null };
+$("#cc-scen").innerHTML = Object.entries(SCEN).map(([k, s]) => `<button data-s="${k}">${s.label}</button>`).join("");
+$$("#cc-scen button").forEach((b) => (b.onclick = () => { CC.scen = b.dataset.s; ccReset(); }));
+function ccDraw() {
+  const s = SCEN[CC.scen];
+  $$("#cc-scen button").forEach((b) => b.classList.toggle("on", b.dataset.s === CC.scen));
+  $("#cc-desc").textContent = s.desc;
+  $("#cc-a-title").textContent = s.a; $("#cc-b-title").textContent = s.b;
+  const shown = s.ev.slice(0, CC.i);
+  const lane = (l) => shown.map((e, i) => (e[0] === l ? `<div class="ev ${e[2]}${i === shown.length - 1 ? " fresh" : ""}"><span class="muted small">${i + 1}.</span> ${esc(e[1])}</div>` : "")).join("");
+  $("#cc-a").innerHTML = lane("a"); $("#cc-b").innerHTML = lane("b"); $("#cc-g").innerHTML = lane("g");
+  const last = shown[shown.length - 1];
+  const val = last ? last[3] : s.start, holder = last && last[4] !== undefined ? last[4] : "";
+  $("#cc-store").className = "store" + (holder ? " locked" : "");
+  $("#cc-store").innerHTML = `<div class="small muted">owes[Bob][Alice]</div><div class="big">${val}</div><div class="small">${holder ? "🔒 locked by " + holder : CC.scen === "nolock" ? "no lock" : "unlocked"}</div>`;
+  $("#cc-step").disabled = CC.i >= s.ev.length;
+}
+function ccStep() { if (CC.i < SCEN[CC.scen].ev.length) { CC.i++; ccDraw(); } else ccStop(); }
+function ccStop() { clearInterval(CC.timer); CC.timer = null; $("#cc-play").textContent = "Play"; }
+function ccReset() { ccStop(); CC.i = 0; ccDraw(); }
+$("#cc-step").onclick = () => { ccStop(); ccStep(); };
+$("#cc-reset").onclick = ccReset;
+$("#cc-play").onclick = () => {
+  if (CC.timer) return ccStop();
+  if (CC.i >= SCEN[CC.scen].ev.length) CC.i = 0;
+  $("#cc-play").textContent = "Pause";
+  ccDraw();
+  CC.timer = setInterval(ccStep, 1100);
+};
+ccReset();
+
+/* ---------- frame 15: decisions + edge cases ---------- */
+const DECISIONS = [
+  ["Balances come from records", "Save expenses and payments. Keep Balances as a sum that the app can calculate again.", "Save only the balances", "Fast, but nobody can explain a balance. The app cannot delete an expense, because the totals do not show which part came from which expense."],
+  ["Each expense saves its debts", "Undo reverses the saved debts exactly.", "Calculate the debts again at delete time", "If a split rule or matchDebts changed, the new debts are different. The balances become wrong."],
+  ["One lock for each group", "Check all values, then apply. Different groups do not wait.", "One global lock, or one lock for each pair", "A global lock makes all groups wait. One expense touches many pairs, so locks for each pair need a fixed order, and a reader can see half of an expense."],
+  ["Simplify is a suggestion", "Calculate the suggestions on each read. Do not save them.", "Write the simple form over the saved debts", "The record of who owes whom from which expense is lost. An undo then does not match."],
+  ["Greedy by default, exact on request", "Greedy for all groups. FewestPayments for 20 people or less.", "Always exact, or largest-first heaps", "Exact needs about 16 GB at 30 people. Largest-first is still not the minimum: 4 payments where 3 are enough."],
+  ["Integer paise", "Money is int64 paise. Round at split time with the largest remainder.", "float64 rupees", "Totals drift, and no rule decides who gets the paise that is left."],
+];
+$("#decisions").innerHTML = DECISIONS.map(([t, c, r, why]) => `<button class="card" type="button" style="min-height:190px"><div class="in" style="min-height:190px"><div class="face front"><span class="pill r" style="align-self:flex-start">chosen</span><b>${t}</b><span class="small">${c}</span><span class="hint">Click to see the rejected option</span></div><div class="face back" style="background:var(--acc-soft);border-color:color-mix(in srgb,var(--acc) 40%,transparent)"><span class="pill w" style="align-self:flex-start">rejected</span><b>${r}</b><span class="small">${why}</span></div></div></button>`).join("");
+$$("#decisions .card").forEach((c) => c.addEventListener("click", () => c.classList.toggle("flip")));
+const EDGES = [
+  ["₹10 split three ways", "splitByWeight gives 334, 333, 333. A tie goes to the smaller user ID."],
+  ["Percentages add up to 99.99%", "PercentSplit rejects it. Basis points must add up to exactly 10,000."],
+  ["Exact amounts add up to more than the total", "ExactSplit rejects it. Group.check also rejects it."],
+  ["The paid amounts do not add up to the total", "Group.check rejects it before a map changes."],
+  ["A share has a person who is not a member", "Group.check returns ErrNotMember. Nothing changes."],
+  ["Retry after a lost reply", "The same expense ID: AddExpense returns added = false. No second debt and no second notification."],
+  ["Two members add expenses at the same time", "The group lock runs them one after the other. Both apply."],
+  ["Bob pays more than he owes", "Add cancels his debt. The rest flips: Alice owes Bob the extra amount."],
+  ["A payment between two people with no direct debt", "Allowed. It follows a suggestion. The net amounts stay correct."],
+  ["Raw debts make a cycle and all net amounts are zero", "Both simplifiers suggest nothing. The group is settled."],
+  ["Simplify with more than 20 people with a net amount", "FewestPayments uses Greedy: k − 1 payments or less."],
+  ["A new expense arrives while members read the suggestions", "The app calculates the suggestions again. It did not save the old ones."],
+  ["Delete an expense after a part payment", "Reverse the saved debts of the expense. The payment stays."],
+  ["Edit with a bad new version", "check fails before undo. The old expense still counts."],
+  ["Delete the same expense two times", "The second call sees Deleted and changes nothing."],
+  ["Balances do not agree with records after a bug", "Rebuild from expenses and payments. Replace the balances."],
+  ["A member wants to leave with a net amount that is not zero", "Do not let the member leave until the net amount is zero. Never delete the debts."],
+  ["Very large amounts", "MaxTotal (10¹² paise) and maxWeight (10⁶) keep total × weight inside int64."],
+];
+function drawEdges() {
+  const q = $("#ec-filter").value.toLowerCase();
+  $("#ec-table").innerHTML = `<tr><th>Case</th><th>What the app does</th></tr>` + EDGES.filter(([a, b]) => (a + " " + b).toLowerCase().includes(q)).map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join("");
+}
+$("#ec-filter").addEventListener("input", drawEdges);
+drawEdges();
+
+/* ---------- frame 16: summary ---------- */
+$("#summaryFlow").innerHTML = `
+  <div class="panel">
+    <h4>Write path</h4>
+    <div class="flow"><span class="st">Client</span><span class="ar">→</span><span class="st">ExpenseService</span><span class="ar">→</span><span class="st" style="border-color:var(--sage)">Splitter · Strategy · no lock</span><span class="ar">→</span><span class="st" style="border-color:var(--acc)">Group · Aggregate · lock: check, then apply</span><span class="ar">→</span><span class="st">Notifier · Observer · after unlock</span></div>
+    <h4 style="margin-top:14px">Read path</h4>
+    <div class="flow"><span class="st">Group.Balances</span><span class="ar">→</span><span class="st">net amounts</span><span class="ar">→</span><span class="st" style="border-color:var(--sage)">Simplifier · Strategy · Greedy or FewestPayments</span><span class="ar">→</span><span class="st">suggestions, never saved</span></div>
+  </div>`;
+const INV = [
+  "Each expense has sum(Paid) = sum(Owed) = Total, in integer paise.",
+  "The saved Debts of an expense give each person the same \"paid − owed\" for that expense.",
+  "Balances always equal a replay of all expenses that are not deleted, and all payments.",
+  "Each pair has one direction of debt or none. The net amounts add up to zero.",
+  "A change to a group applies fully or not at all. A retried ID applies one time only.",
+  "A suggestion never writes, keeps each net amount, and moves only the sum of the positive net amounts.",
+  "A delete of an expense never changes a payment.",
+];
+const invDone = new Set(store.get("inv", []));
+function drawInv() {
+  $("#inv").innerHTML = INV.map((t, i) => `<label class="check ${invDone.has(i) ? "done" : ""}"><input type="checkbox" data-i="${i}" ${invDone.has(i) ? "checked" : ""}><span><b>${i + 1}.</b> ${esc(t)}</span></label>`).join("");
+  $("#inv-count").textContent = `${invDone.size} of ${INV.length} done.` + (invDone.size === INV.length ? " You are ready for this question." : "");
+  $$("#inv input").forEach((c) => c.addEventListener("change", () => { c.checked ? invDone.add(+c.dataset.i) : invDone.delete(+c.dataset.i); store.set("inv", [...invDone]); drawInv(); }));
+}
+drawInv();
+
+/* ---------- canvas: layout, camera, tour ---------- */
+const viewport = $("#viewport"), world = $("#world"), linksSvg = $("#links");
+const frames = $$(".frame");
+const cam = { x: 0, y: 0, s: 1 };
+let current = 0, seen = new Set([0]), anim = null;
+const isList = () => document.body.classList.contains("list");
+
+function layout() {
+  if (isList()) return;
+  const cols = 3, cell = 1400, gapX = 200, gapY = 220;
+  let y = 0;
+  for (let r = 0; r * cols < frames.length; r++) {
+    const row = frames.slice(r * cols, r * cols + cols);
+    let maxH = 0;
+    row.forEach((f, i) => {
+      const col = r % 2 === 0 ? i : cols - 1 - i; // snake, so the next part is always close
+      const w = f.offsetWidth;
+      f.style.left = col * (cell + gapX) + (cell - w) / 2 + "px";
+      f.style.top = y + "px";
+      maxH = Math.max(maxH, f.offsetHeight);
+    });
+    y += maxH + gapY;
+  }
+  drawLinks();
+  drawMini();
+}
+function rectOf(f) { return { x: f.offsetLeft, y: f.offsetTop, w: f.offsetWidth, h: f.offsetHeight }; }
+function bounds() {
+  const rs_ = frames.map(rectOf);
+  const x0 = Math.min(...rs_.map((r) => r.x)), y0 = Math.min(...rs_.map((r) => r.y));
+  const x1 = Math.max(...rs_.map((r) => r.x + r.w)), y1 = Math.max(...rs_.map((r) => r.y + r.h));
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+function drawLinks() {
+  const b = bounds();
+  linksSvg.setAttribute("width", b.x + b.w + 200); linksSvg.setAttribute("height", b.y + b.h + 200);
+  let h = "";
+  for (let i = 0; i < frames.length - 1; i++) {
+    const a = rectOf(frames[i]), c = rectOf(frames[i + 1]);
+    let p, q;
+    if (Math.abs(a.y - c.y) < 10) { // same row
+      const right = c.x > a.x;
+      p = { x: right ? a.x + a.w : a.x, y: a.y + 120 }; q = { x: right ? c.x : c.x + c.w, y: c.y + 120 };
+    } else { p = { x: a.x + a.w / 2, y: a.y + a.h }; q = { x: c.x + c.w / 2, y: c.y }; }
+    const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+    h += Math.abs(a.y - c.y) < 10 ? `<path d="M${p.x},${p.y} C${mx},${p.y} ${mx},${q.y} ${q.x},${q.y}"/>` : `<path d="M${p.x},${p.y} C${p.x},${my} ${q.x},${my} ${q.x},${q.y}"/>`;
+    h += `<text x="${mx}" y="${my - 12}" text-anchor="middle">${i + 1} → ${i + 2}</text>`;
+  }
+  linksSvg.innerHTML = h;
+}
+function apply() {
+  world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.s})`;
+  drawMiniView();
+}
+function target(f) {
+  const r = rectOf(f), vw = viewport.clientWidth, vh = viewport.clientHeight, pad = 36;
+  const s = Math.min(1, (vw - pad * 2) / r.w);
+  const y = r.h * s <= vh - pad * 2 ? vh / 2 - (r.y + r.h / 2) * s : pad - r.y * s;
+  return { s, x: vw / 2 - (r.x + r.w / 2) * s, y };
+}
+function animateTo(t, ms = 700) {
+  cancelAnimationFrame(anim);
+  const from = { ...cam }, t0 = performance.now();
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const step = (now) => {
+    const k = reduce ? 1 : Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+    // zoom out a little in the middle of a long move, so the reader sees where the next part is
+    const dist = Math.hypot(t.x - from.x, t.y - from.y);
+    const dip = dist > 900 ? Math.sin(Math.PI * e) * 0.35 : 0;
+    cam.s = (from.s + (t.s - from.s) * e) * (1 - dip);
+    const cx = viewport.clientWidth / 2, cy = viewport.clientHeight / 2;
+    const wx = (cx - (from.x + (t.x - from.x) * e)) / (from.s + (t.s - from.s) * e);
+    const wy = (cy - (from.y + (t.y - from.y) * e)) / (from.s + (t.s - from.s) * e);
+    cam.x = cx - wx * cam.s; cam.y = cy - wy * cam.s;
+    apply();
+    if (k < 1) anim = requestAnimationFrame(step); else { Object.assign(cam, t); apply(); }
+  };
+  anim = requestAnimationFrame(step);
+}
+function goto(i, smooth = true) {
+  current = Math.max(0, Math.min(frames.length - 1, i));
+  seen.add(current);
+  frames.forEach((f, j) => f.classList.toggle("current", j === current));
+  updateBar();
+  if (isList()) frames[current].scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+  else smooth ? animateTo(target(frames[current])) : (Object.assign(cam, target(frames[current])), apply());
+  store.set("frame", current);
+  try { history.replaceState(null, "", "#" + current); } catch {}
+}
+function updateBar() {
+  $("#where").textContent = `${current} / ${frames.length - 1} · ${frames[current].dataset.title}`;
+  $$("#dots button").forEach((d, i) => { d.classList.toggle("on", i === current); d.classList.toggle("seen", seen.has(i) && i !== current); });
+  $("#prev").disabled = current === 0;
+  $("#next").textContent = current === frames.length - 1 ? "Start again ↺" : "Next →";
+  $$(".mini .mf").forEach((m, i) => m.classList.toggle("on", i === current));
+}
+$("#dots").innerHTML = frames.map((f, i) => `<button title="${esc(f.dataset.title)}" aria-label="${esc(f.dataset.title)}"></button>`).join("");
+$$("#dots button").forEach((d, i) => (d.onclick = () => goto(i)));
+$("#next").onclick = () => goto(current === frames.length - 1 ? 0 : current + 1);
+$("#prev").onclick = () => goto(current - 1);
+function zoomAt(f, px = viewport.clientWidth / 2, py = viewport.clientHeight / 2) {
+  const s = Math.max(0.08, Math.min(2.2, cam.s * f));
+  const wx = (px - cam.x) / cam.s, wy = (py - cam.y) / cam.s;
+  cam.s = s; cam.x = px - wx * s; cam.y = py - wy * s; apply();
+}
+$("#zin").onclick = () => zoomAt(1.25);
+$("#zout").onclick = () => zoomAt(0.8);
+$("#overview").onclick = () => {
+  const b = bounds(), vw = viewport.clientWidth, vh = viewport.clientHeight;
+  const s = Math.min((vw - 60) / b.w, (vh - 60) / b.h);
+  animateTo({ s, x: vw / 2 - (b.x + b.w / 2) * s, y: vh / 2 - (b.y + b.h / 2) * s });
+};
+function nearest() {
+  const cx = (viewport.clientWidth / 2 - cam.x) / cam.s, cy = (viewport.clientHeight / 2 - cam.y) / cam.s;
+  let best = current, bd = Infinity;
+  frames.forEach((f, i) => {
+    const r = rectOf(f);
+    const dx = Math.max(r.x - cx, 0, cx - (r.x + r.w)), dy = Math.max(r.y - cy, 0, cy - (r.y + r.h));
+    const d = Math.hypot(dx, dy);
+    if (d < bd) { bd = d; best = i; }
+  });
+  if (best !== current) { current = best; seen.add(best); frames.forEach((f, j) => f.classList.toggle("current", j === current)); updateBar(); store.set("frame", current); }
+}
+
+// pan and pinch
+const pointers = new Map();
+let drag = null, pinch = null;
+const INTERACTIVE = "input, button, select, textarea, a, summary, label, .cd, .card, pre, .chip";
+viewport.addEventListener("pointerdown", (e) => {
+  if (isList() || e.button !== 0 && e.pointerType === "mouse") return;
+  if (e.target.closest(INTERACTIVE)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  viewport.setPointerCapture(e.pointerId);
+  cancelAnimationFrame(anim);
+  if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false };
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: cam.s, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+    drag = null;
+  }
+});
+viewport.addEventListener("pointermove", (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    zoomAt((pinch.s * d) / pinch.d / cam.s, pinch.mx, pinch.my - 58);
+  } else if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) > 4) { drag.moved = true; viewport.classList.add("dragging"); }
+    if (drag.moved) { cam.x = drag.cx + dx; cam.y = drag.cy + dy; apply(); }
+  }
+});
+const endPointer = (e) => {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinch = null;
+  if (pointers.size === 0) { if (drag && drag.moved) nearest(); drag = null; viewport.classList.remove("dragging"); }
+};
+viewport.addEventListener("pointerup", endPointer);
+viewport.addEventListener("pointercancel", endPointer);
+viewport.addEventListener("wheel", (e) => {
+  if (isList()) return;
+  e.preventDefault();
+  cancelAnimationFrame(anim);
+  if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY - 58);
+  else { cam.x -= e.deltaX; cam.y -= e.deltaY; apply(); }
+  clearTimeout(viewport._t); viewport._t = setTimeout(nearest, 160);
+}, { passive: false });
+
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("input, textarea, select")) return;
+  if (e.key === "ArrowRight" || e.key === "PageDown" || (e.key === " " && !e.target.closest("button"))) { e.preventDefault(); goto(current + 1); }
+  else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); goto(current - 1); }
+  else if (e.key === "0" && !isList()) $("#overview").click();
+  else if ((e.key === "+" || e.key === "=") && !isList()) zoomAt(1.25);
+  else if (e.key === "-" && !isList()) zoomAt(0.8);
+});
+
+// minimap
+const mini = $("#mini");
+let miniScale = 1, miniB = null;
+function drawMini() {
+  miniB = bounds();
+  miniScale = Math.min((mini.clientWidth - 16) / miniB.w, (mini.clientHeight - 16) / miniB.h);
+  mini.innerHTML = frames.map((f, i) => {
+    const r = rectOf(f);
+    return `<div class="mf ${i === current ? "on" : ""}" data-i="${i}" title="${esc(f.dataset.title)}" style="left:${8 + (r.x - miniB.x) * miniScale}px;top:${8 + (r.y - miniB.y) * miniScale}px;width:${r.w * miniScale}px;height:${r.h * miniScale}px"></div>`;
+  }).join("") + `<div class="mv" id="mv"></div>`;
+  $$(".mf", mini).forEach((m) => (m.onclick = () => goto(+m.dataset.i)));
+  mini.setAttribute("aria-hidden", "false");
+  drawMiniView();
+}
+function drawMiniView() {
+  const mv = $("#mv");
+  if (!mv || !miniB) return;
+  const x = (-cam.x / cam.s - miniB.x) * miniScale + 8, y = (-cam.y / cam.s - miniB.y) * miniScale + 8;
+  const w = (viewport.clientWidth / cam.s) * miniScale, h = (viewport.clientHeight / cam.s) * miniScale;
+  Object.assign(mv.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+}
+
+// list mode
+function setList(on) {
+  document.body.classList.toggle("list", on);
+  $("#listmode").setAttribute("aria-pressed", String(on));
+  store.set("list", on);
+  if (!on) { layout(); goto(current, false); } else { requestAnimationFrame(() => frames[current].scrollIntoView({ block: "start" })); }
+}
+$("#listmode").onclick = () => setList(!isList());
+window.addEventListener("scroll", () => {
+  if (!isList()) return;
+  clearTimeout(window._lt);
+  window._lt = setTimeout(() => {
+    const y = 120;
+    let best = 0;
+    frames.forEach((f, i) => { if (f.getBoundingClientRect().top <= y) best = i; });
+    if (best !== current) { current = best; seen.add(best); updateBar(); store.set("frame", current); }
+  }, 80);
+});
+
+// theme
+$("#theme").onclick = () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+  store.set("theme", root.dataset.theme);
+};
+const savedTheme = store.get("theme", null);
+if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+
+// re-layout when a frame changes size (for example, open code)
+let relayoutTimer;
+new ResizeObserver(() => { clearTimeout(relayoutTimer); relayoutTimer = setTimeout(() => { if (!isList()) layout(); }, 120); }).observe(world);
+window.addEventListener("resize", () => { if (!isList()) { layout(); goto(current, false); } });
+
+// start
+const startList = store.get("list", window.innerWidth < 900);
+const hashFrame = parseInt(location.hash.slice(1));
+current = Math.min(Number.isInteger(hashFrame) ? hashFrame : store.get("frame", 0), frames.length - 1);
+if (startList) { document.body.classList.add("list"); $("#listmode").setAttribute("aria-pressed", "true"); }
+layout();
+goto(current, false);
+if (startList) requestAnimationFrame(() => frames[current].scrollIntoView({ block: "start" }));
+if (!store.get("hinted", false) && !startList) {
+  const t = document.createElement("div");
+  t.className = "hint-toast";
+  t.textContent = "Drag to move · ← → to go through the parts · Ctrl + scroll to zoom";
+  document.body.appendChild(t);
+  setTimeout(() => (t.style.opacity = 0), 4200);
+  setTimeout(() => t.remove(), 5000);
+  store.set("hinted", true);
+}
+</script>
+</body>
+</html>

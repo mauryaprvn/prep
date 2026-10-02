@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">Deleting the groceries after Bob&#x27;s payment</title>
+  <desc id="desc">Undoing the groceries adds the reverse of its saved debt, Bob owes Alice 200, to the current balances. Replaying dinner, Bob&#x27;s payment and the taxi without the groceries gives the same three debts.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .monos { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .wait { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 6 5; }
+      .grey { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .strike { stroke: #78716c; stroke-width: 1.5; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2.5; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 3; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 3; marker-end: url(#ahK); }
+      .flow { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#ahG); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+    <marker id="ahG" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12" fill="none" stroke="#a8a29e" stroke-width="1.5"/></marker>
+  </defs>
+
+  <text class="h" x="40" y="40" text-anchor="start">1. Undo: add the reverse of its saved debt</text>
+  <text class="sub" x="40" y="60" text-anchor="start">groceries saved Alice → Bob 200</text>
+  <text class="h" x="640" y="40" text-anchor="start">2. Check: replay without the groceries</text>
+  <text class="sub" x="640" y="60" text-anchor="start">balances after each step</text>
+  <line class="rule" x1="615" y1="20" x2="615" y2="330"/>
+  <text class="sub" x="40" y="100" text-anchor="start">balances now</text>
+  <rect class="neutral" x="40" y="112" width="230" height="34" rx="17"/>
+  <text class="mono" x="155.0" y="134.0" text-anchor="middle">Carol → Alice  200</text>
+  <rect class="neutral" x="40" y="156" width="230" height="34" rx="17"/>
+  <text class="mono" x="155.0" y="178.0" text-anchor="middle">Bob → Carol  100</text>
+  <text class="sub" x="300" y="100" text-anchor="start">add reverse</text>
+  <rect class="focus" x="300" y="112" width="230" height="34" rx="17"/>
+  <text class="w" x="415.0" y="134.0" text-anchor="middle">Bob → Alice  200</text>
+  <text class="sub" x="40" y="230" text-anchor="start">result</text>
+  <rect class="focus" x="40" y="242" width="230" height="34" rx="17"/>
+  <text class="w" x="155.0" y="264.0" text-anchor="middle">Bob → Alice  200</text>
+  <rect class="kept" x="300" y="242" width="230" height="34" rx="17"/>
+  <text class="w" x="415.0" y="264.0" text-anchor="middle">Bob → Carol  100</text>
+  <rect class="kept" x="40" y="286" width="230" height="34" rx="17"/>
+  <text class="w" x="155.0" y="308.0" text-anchor="middle">Carol → Alice  200</text>
+  <text class="lblb" x="640" y="100" text-anchor="start">dinner</text>
+  <text class="mono" x="780" y="100" text-anchor="start">Bob → Alice 300, Carol → Alice 300</text>
+  <text class="lblb" x="640" y="134" text-anchor="start">Bob pays ₹100</text>
+  <text class="mono" x="780" y="134" text-anchor="start">Bob → Alice 200, Carol → Alice 300</text>
+  <text class="lblb" x="640" y="168" text-anchor="start">taxi</text>
+  <text class="mono" x="780" y="168" text-anchor="start">Bob → Alice 200, Carol → Alice 200,</text>
+  <text class="mono" x="780" y="190" text-anchor="start">Bob → Carol 100</text>
+  <text class="sub" x="640" y="230" text-anchor="start">result</text>
+  <rect class="kept" x="640" y="242" width="230" height="34" rx="17"/>
+  <text class="w" x="755.0" y="264.0" text-anchor="middle">Bob → Alice  200</text>
+  <rect class="kept" x="900" y="242" width="230" height="34" rx="17"/>
+  <text class="w" x="1015.0" y="264.0" text-anchor="middle">Bob → Carol  100</text>
+  <rect class="kept" x="640" y="286" width="230" height="34" rx="17"/>
+  <text class="w" x="755.0" y="308.0" text-anchor="middle">Carol → Alice  200</text>
+  <text class="res" x="640" y="345" text-anchor="start">Same debts. Bob&#x27;s ₹100 payment still counts.</text>
+</svg>
