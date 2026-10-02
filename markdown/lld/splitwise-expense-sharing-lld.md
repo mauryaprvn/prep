@@ -2,7 +2,7 @@
 
 > Design an expense-sharing app. Members of a group add bills, choose how to split them, record payments to each other, see who owes whom, and get a short list of payments that settles everyone.
 
-## 1. Interview positioning
+## 1. Interview Positioning
 
 What the interviewer grades:
 
@@ -13,9 +13,9 @@ What the interviewer grades:
 - Debt simplification as a read-only suggestion that keeps every person's net amount. Greedy gives at most k − 1 payments and moves the least money; the true minimum is k minus the number of zero-sum groups, which is NP-hard and solved exactly by a subset DP only for small groups.
 - One lock per group, so an expense updates every affected balance together and a retried request applies once.
 
-A strong answer can rebuild every balance from saved records and delete an expense without touching payments that already happened.
+**Staff signal:** A strong answer rebuilds every balance from saved records, and deletes an expense without a change to any payment that already happened.
 
-## 2. Requirements
+## 2. What Are We Designing?
 
 One running example is used throughout: a trip group with Alice, Bob and Carol. Alice pays ₹900 for dinner and the three split it equally. The app has to keep three separate things:
 
@@ -31,7 +31,20 @@ Alice's own ₹300 share cancels against what she paid, so the bill leaves two d
 | `Balances` | Return who owes whom and each person's net amount. | No |
 | `SuggestPayments` | Propose a short list of payments that settles everyone. | No |
 
-### Clarifying questions
+## 3. Glossary
+
+| Term | Meaning in this design |
+|---|---|
+| Paise | The unit of `Money`. ₹1 is 100 paise, so every amount is an integer. |
+| Share | One person's part of a bill: what they paid, or what they owe. |
+| Debt | One person owes another person an amount: `From` owes `To`. |
+| Net amount | What a person paid minus what they owe, over all records. A positive net means the group owes that person. |
+| Balances | The current debts between pairs. The group updates them when a record arrives. |
+| Settle | Bring every net amount to zero with payments. |
+| Suggestion | A list of payments that settles everyone. The app computes it on read and saves nothing. |
+| Zero-sum group | A set of people whose net amounts add up to zero. Each set can settle on its own. |
+
+## 4. Clarifying Questions
 
 | Question | What it changes |
 |---|---|
@@ -42,28 +55,45 @@ Alice's own ₹300 share cancels against what she paid, so the bill leaves two d
 | Must simplify find the fewest payments? | Greedy (at most k − 1) by default; an exact search for groups with up to 20 people who owe or are owed. Both sit behind a `Simplifier` interface. |
 | May simplify ask someone to pay a person they never shared a bill with? | If not, simplify is off for that group, or a simplifier that only cancels cycles in existing debts is used. |
 | Can a bill be edited after someone has paid? | Each expense keeps its own debts so it can be undone exactly. Payments are never changed. |
-| Several currencies? | Changes the balance key. Assumed one currency per group here; see Extensions. |
+| Several currencies? | Changes the balance key. Assumed one currency per group here; see Extension Points. |
 | Does the app move money? | No. A payment is a record of money paid outside the app. |
 | Can two members add bills at the same time? | Yes. Changes to one group are serialized; different groups never wait on each other. |
 
 **Assumptions:** members are registered; each group uses one currency (INR, stored as paise); amounts are positive integers; the client generates expense and payment IDs.
 
-## 3. Deriving the entities
+## 5. Requirements and Use Cases
 
-Nouns from the prompt: user, group, expense, bill, amount, payer, participant, split, share, balance, debt, payment, settlement, notification.
-
-| Noun | Keep? | Reason |
+| Requirement | Primary use case | Observable result |
 |---|---|---|
-| User | Yes, as `UserID` | Identity only. No balance field: a balance belongs to a group, not a person. |
-| Group | Yes, `Group` | Owns members, expenses, payments and balances. The unit that must change together, so it owns the lock. |
-| Expense, bill | Yes, `Expense` | The saved record of one bill. "Bill" is the same thing. |
-| Amount | Yes, `Money` | `int64` paise. A value with no identity. |
-| Payer, participant, share | Collapse into `Share` | Roles inside one expense: `{User, Amount}` in `Paid` or `Owed`. No lifecycle of their own. |
-| Split | Split in two | The rule is a `Splitter`; its output is `[]Share`. Saving the output means a later change to the rule cannot change an old bill. |
-| Debt | Yes, `Debt` | `{From, To, Amount}`. Each expense saves the debts it created. |
-| Balance | Derived, `Balances` | Current debt per pair. It can always be rebuilt from expenses and payments. |
-| Payment, settlement | Yes, `Payment` | Same thing. A record that money moved between two members. |
-| Notification | Collapse into `Notifier` | A side effect after a change. It never decides whether the change happened. |
+| Split a bill by a rule | Alice pays ₹900 for dinner, split equally among three. | Bob and Carol each owe Alice ₹300. |
+| Several payers on one bill | Alice pays ₹600 and Bob pays ₹300 for a ₹900 hotel, split equally. | Carol owes Alice ₹300. Bob owes nothing, because he paid his own share. |
+| Exact rounding | ₹10 is split three ways. | The shares are 334, 333 and 333 paise. They add up to 1000. |
+| Record a payment | Bob pays Alice ₹300 outside the app. | Bob's debt to Alice goes to zero. |
+| Show balances | A member opens the group. | The app shows who owes whom and each net amount. The read changes nothing. |
+| Suggest payments | The group wants to settle. | A short list of payments brings every net amount to zero. The app saves nothing. |
+| Delete or edit a bill | A bill has the wrong total. | The app reverses the debts of that bill. Payments stay. |
+| Safe retry | A phone sends the same expense request two times. | The second request changes nothing. |
+
+## 6. How We Derive the Entities
+
+**Nouns:** user, group, expense, bill, amount, payer, participant, split, share, balance, debt, payment, settlement, notification.
+
+| Noun | Becomes | Reason |
+|---|---|---|
+| User | Value Object → `UserID` | Identity only. No balance field: a balance belongs to a group, not a person. |
+| Group | Entity → `Group` | Owns members, expenses, payments and balances. The unit that must change together, so it owns the lock. |
+| Expense | Entity → `Expense` | The saved record of one bill. It has an ID and can be deleted or edited. |
+| Bill | Synonym → `Expense` | The same thing as an expense. One name for one concept. |
+| Amount | Value Object → `Money` | `int64` paise. A value with no identity. |
+| Payer | Attribute → `Expense.Paid` | A role inside one expense, held as a list of `Share`. No lifecycle of its own. |
+| Participant | Attribute → `Expense.Owed` | A role inside one expense, held as a list of `Share`. No lifecycle of its own. |
+| Share | Value Object → `Share` | `{User, Amount}`. Two shares with the same fields are the same share. |
+| Split | Interface → `Splitter` | A strategy: each rule is a type. Its output, `[]Share`, is saved, so a later change to a rule cannot change an old bill. |
+| Debt | Value Object → `Debt` | `{From, To, Amount}`. Each expense saves the debts it created. |
+| Balance | Derived → `Balances` | Current debt per pair. It can always be rebuilt from expenses and payments. |
+| Payment | Entity → `Payment` | A record with an ID that money moved between two members. |
+| Settlement | Synonym → `Payment` | The same thing as a payment. |
+| Notification | Interface → `Notifier` | A port: a side effect after a change. It never decides whether the change happened. |
 
 ```text
 Group           members, expenses, payments, balances; one lock
@@ -77,33 +107,22 @@ GroupStore      finds a group by ID
 Notifier        tells members about a change
 ```
 
-## 4. Design patterns and SOLID
-
-| Pattern | Where | Why it fits |
-|---|---|---|
-| Strategy | `Splitter`: `EqualSplit`, `ExactSplit`, `PercentSplit`, `WeightSplit` | Each rule checks different input but returns the same `[]Share`. A new rule is a new type; the group code does not change. |
-| Strategy | `Simplifier`: `Greedy`, `FewestPayments` | Cheap-and-good versus exact-but-exponential is a per-group choice. The group passes its nets in and gets payments back. |
-| Aggregate | `Group` | One expense changes several balances. Without one owner, a reader could see half a bill. |
-| Repository | `GroupStore` | The service asks for a group by ID without knowing whether it lives in memory or in a database. |
-| Observer | `Notifier` | The expense code does not know about push or email, and a failed notification cannot undo an expense. |
-| Derived state | `Balances`, rebuilt by `Group.Rebuild` | Balances answer reads fast. Saved records explain them and can repair them. |
-
-- **Single responsibility:** a `Splitter` changes when a split rule changes; `matchDebts` changes when we change who pays whom; `Group` changes when the rules for accepting a change do; `Notifier` changes with delivery channels.
-- **Open/closed:** splitting by item adds an `ItemSplit` type; a "keep existing pairs" simplifier adds one more `Simplifier`. `ExpenseService` and `Group` stay as they are.
-- **Liskov substitution:** every `Splitter` must return shares that are nonnegative and add up to exactly the total, or an error. `Group.check` enforces the sum again, so a buggy rule is rejected, not saved. Every `Simplifier` must return positive payments that bring every net to zero.
-- **Interface segregation:** `Splitter`, `Simplifier`, `GroupStore` and `Notifier` have one method each. If `Notifier` grows email, push and SMS methods, split it per channel.
-- **Dependency inversion:** `ExpenseService` holds `GroupStore` and `Notifier` interfaces, wired in `NewExpenseService`. Business methods never construct their dependencies.
-
-## 5. Core types
+## 7. Core Types
 
 The full code, with a test for every example in this note, is in [labs/lld/splitwise](../../labs/lld/splitwise/). Run it with `go test -race ./...`.
+
+### Primitives and Enums
 
 ```go
 type UserID string
 
 // Money is an amount in paise. ₹10.50 is 1050. Integers keep every paise exact.
 type Money int64
+```
 
+### Value Types
+
+```go
 // Share is one person's part of a bill: what they paid, or what they owe.
 type Share struct {
 	User   UserID
@@ -115,7 +134,39 @@ type Debt struct {
 	From, To UserID
 	Amount   Money
 }
+```
 
+### Interfaces
+
+```go
+// Splitter is called by ExpenseService; implemented by EqualSplit, ExactSplit, PercentSplit and WeightSplit.
+// It turns a bill total into what each person owes.
+type Splitter interface {
+	Split(total Money) ([]Share, error)
+}
+
+// Simplifier is called by Group.SuggestPayments; implemented by Greedy and FewestPayments.
+// It turns net amounts into payments that settle everyone.
+type Simplifier interface {
+	Simplify(net map[UserID]Money) []Debt
+}
+
+// GroupStore is called by ExpenseService; implemented by MemoryStore.
+// It finds a group by ID.
+type GroupStore interface {
+	Get(id string) (*Group, error)
+}
+
+// Notifier is called by ExpenseService after the group lock is released; implemented by a push or email sender.
+// It tells members about a change.
+type Notifier interface {
+	Notify(groupID, what, id string)
+}
+```
+
+### Entities
+
+```go
 type Expense struct {
 	ID          string
 	Description string
@@ -134,33 +185,7 @@ type Payment struct {
 }
 ```
 
-The four interfaces, with who calls each one:
-
-```go
-// Splitter turns a bill total into what each person owes.
-// ExpenseService calls it; EqualSplit, ExactSplit, PercentSplit and WeightSplit implement it.
-type Splitter interface {
-	Split(total Money) ([]Share, error)
-}
-
-// Simplifier turns net amounts into payments that settle everyone.
-// Group.SuggestPayments calls it; Greedy and FewestPayments implement it.
-type Simplifier interface {
-	Simplify(net map[UserID]Money) []Debt
-}
-
-// GroupStore finds a group by ID. ExpenseService calls it; MemoryStore implements it.
-type GroupStore interface {
-	Get(id string) (*Group, error)
-}
-
-// Notifier tells members about a change. ExpenseService calls it after the group lock is released.
-type Notifier interface {
-	Notify(groupID, what, id string)
-}
-```
-
-## 6. Class diagram
+## 8. Entity and Communication Diagram
 
 ```mermaid
 classDiagram
@@ -281,9 +306,32 @@ classDiagram
     Group ..> Simplifier : passed to SuggestPayments
 ```
 
+## 9. Design Patterns Used
+
+| Pattern | Where | Why it fits |
+|---|---|---|
+| Strategy | `Splitter`: `EqualSplit`, `ExactSplit`, `PercentSplit`, `WeightSplit` | Each rule checks different input but returns the same `[]Share`. A new rule is a new type; the group code does not change. |
+| Strategy | `Simplifier`: `Greedy`, `FewestPayments` | Cheap-and-good versus exact-but-exponential is a per-group choice. The group passes its nets in and gets payments back. |
+| Aggregate | `Group` | One expense changes several balances. Without one owner, a reader could see half a bill. |
+| Repository | `GroupStore` | The service asks for a group by ID without knowing whether it lives in memory or in a database. |
+| Observer | `Notifier` | The expense code does not know about push or email, and a failed notification cannot undo an expense. |
+| Derived state | `Balances`, rebuilt by `Group.Rebuild` | Balances answer reads fast. Saved records explain them and can repair them. |
+
+### SOLID in This Design
+
+**Single Responsibility:** a `Splitter` changes when a split rule changes; `matchDebts` changes when we change who pays whom; `Group` changes when the rules for accepting a change do; `Notifier` changes with delivery channels.
+
+**Open/Closed:** splitting by item adds an `ItemSplit` type; a "keep existing pairs" simplifier adds one more `Simplifier`. `ExpenseService` and `Group` stay as they are.
+
+**Liskov Substitution:** every `Splitter` must return shares that are nonnegative and add up to exactly the total, or an error. `Group.check` enforces the sum again, so a buggy rule is rejected, not saved. Every `Simplifier` must return positive payments that bring every net to zero.
+
+**Interface Segregation:** `Splitter`, `Simplifier`, `GroupStore` and `Notifier` have one method each. If `Notifier` grows email, push and SMS methods, split it per channel.
+
+**Dependency Inversion:** `ExpenseService` holds `GroupStore` and `Notifier` interfaces, wired in `NewExpenseService`. Business methods never construct their dependencies.
+
 The rest of the note builds this design in layers. Each layer starts from the previous one's code and changes one thing.
 
-## 7. Layer 1: one payer, equal split
+## 10. Layer 1: one payer, equal split
 
 Start with the dinner. Alice paid, so everyone else owes Alice their share:
 
@@ -335,7 +383,7 @@ The expense saves its `Debts` and the balances add them. Both are kept on purpos
 > [!NOTE]
 > A single `balance` field on `User` cannot work. Alice and Bob can share a trip group and a flat group, and "Bob owes Alice ₹300" must say which group it belongs to. Balances live inside `Group`.
 
-## 8. Layer 2: rounding to the paise
+## 11. Layer 2: rounding to the paise
 
 **What we tweak:** Layer 1 assumed `total / n` divides evenly. ₹10 among three people is 1000 paise ÷ 3 = 333 each, which adds up to 999. One paise disappears. The fix rounds everyone down, then gives the leftover paise out one at a time:
 
@@ -361,7 +409,7 @@ The leftover is always fewer paise than people, so nobody gets more than one ext
 > [!WARNING]
 > Do not use `float64` for money. `0.1 + 0.2 != 0.3` in binary floating point, and "round at the end" still has to decide who absorbs the leftover paise. Integer paise and a fixed rule make every bill add up exactly.
 
-## 9. Layer 3: more split rules
+## 12. Layer 3: more split rules
 
 **What we tweak:** Layer 2's `equalSplit` was the only rule. Splitwise also splits by exact amounts, by percentage, and by shares ("Alice 2, Bob 1, Carol 1"). Each rule checks different input but produces the same `[]Share`, so they sit behind one interface:
 
@@ -455,7 +503,7 @@ What each rule gives for a small bill (Alice, Bob, Carol):
 
 In the weight row, Alice's exact share is 500.5 and Bob's and Carol's are 250.25. Rounding down gives 500 + 250 + 250 = 1000, so 1 paise is left. Alice's remainder is the largest, so she gets it.
 
-## 10. Layer 4: several payers
+## 13. Layer 4: several payers
 
 **What we tweak:** Layer 1's `PaidBy UserID` becomes `Paid []Share`, and the loop that made "everyone owes the payer" is replaced by two small functions.
 
@@ -529,7 +577,7 @@ func matchDebts(net map[UserID]Money) []Debt {
 }
 ```
 
-With one payer this gives the same debts as Layer 1: the payer is the only creditor and everyone else is a debtor. Section 12 runs `matchDebts` again, over the whole group's balances, to suggest payments.
+With one payer this gives the same debts as Layer 1: the payer is the only creditor and everyone else is a debtor. Section 15 runs `matchDebts` again, over the whole group's balances, to suggest payments.
 
 With two or more debtors and two or more creditors there can be several valid sets of debts. Sorting by user ID picks one and makes it repeatable. The expense saves that choice in `Debts`, so a later change to `matchDebts` cannot change how an old bill is undone.
 
@@ -564,7 +612,7 @@ func (b *Balances) Add(d Debt) {
 | Bob → Alice 300 | Alice → Bob 300 | nothing |
 | Bob → Alice 300 | Alice → Bob 500 | Alice → Bob 200 |
 
-## 11. Layer 5: payments and reading balances
+## 14. Layer 5: payments and reading balances
 
 **What we tweak:** nothing in `Balances`. A payment is one more call to `Add`.
 
@@ -614,7 +662,7 @@ func (b *Balances) Net() map[UserID]Money {
 
 Net amounts always sum to zero, because every debt subtracts from one person and adds the same amount to another.
 
-## 12. Layer 6: simplifying debts
+## 15. Layer 6: simplifying debts
 
 The trip's balances say Carol owes Alice ₹200 and Bob owes Carol ₹100. Paying them as recorded takes two payments and moves ₹300, and Carol receives ₹100 only to pass it on. Simplifying means finding a different set of payments that leaves everyone in the same final position.
 
@@ -798,7 +846,7 @@ Product decisions the interviewer may ask about:
 - **Suggestions can change.** One new ₹50 coffee changes the nets and can reshuffle every suggestion. The app presents them as "settle up" options, not promises. Sorting by user ID at least gives the same answer for the same balances.
 - **Per currency.** With several currencies, nets and suggestions are computed per currency. Converting is a separate, explicit step.
 
-## 13. Layer 7: deleting and editing expenses
+## 16. Layer 7: deleting and editing expenses
 
 **What we tweak:** `AddExpense`'s body moves into `apply`, and a matching `undo` adds each saved debt reversed. `Expense` gets a `Deleted` flag.
 
@@ -907,7 +955,7 @@ func (g *Group) Rebuild() []Debt {
 
 The lab's tests call `Rebuild` after every step of the trip and compare it with the live balances.
 
-## 14. Layer 8: concurrency, retries and notifications
+## 17. Layer 8: concurrency, retries and notifications
 
 Two members can add bills to the trip at the same moment, and a phone on a bad network can send the same request twice. Three hazards follow:
 
@@ -1019,7 +1067,7 @@ A worker that crashes after the provider accepted a message will send it again. 
 | `Notify` after unlock | Outbox row in the same transaction, sent by a worker |
 | `Rebuild` | A nightly job that sums `expense_debts` and payments and compares with `balances` |
 
-## 15. Key design decisions
+## 18. Key Design Decisions and Rejected Alternatives
 
 ### Balances are derived from records
 
@@ -1063,7 +1111,7 @@ A worker that crashes after the provider accepted a message will send it again. 
 
 **Rejected: `float64` rupees.** Sums drift and nobody owns the leftover paise.
 
-## 16. Edge cases
+## 19. Edge Cases the Interviewer Will Probe
 
 | Scenario | Handling |
 |---|---|
@@ -1086,7 +1134,7 @@ A worker that crashes after the provider accepted a message will send it again. 
 | A member wants to leave with a nonzero net | Block removal until their net is zero; never delete their debts. |
 | Very large amounts | `MaxTotal` (10¹² paise) and `maxWeight` (10⁶) keep `total * weight` inside `int64`. |
 
-## 17. Extensions
+## 20. Extension Points
 
 | Extension | What changes |
 |---|---|
@@ -1099,7 +1147,7 @@ A worker that crashes after the provider accepted a message will send it again. 
 | Activity feed | Add a `CreatedAt` to expenses and payments, or a per-group sequence number, and list records in that order. |
 | Notifications per channel | Split `Notifier` into push, email and SMS implementations behind the same interface. |
 
-## 18. Summary
+## 21. Staff-Level Summary
 
 ```text
 WRITE   Client ──► ExpenseService ──► Splitter        Strategy; pure, outside the lock
@@ -1114,18 +1162,18 @@ READ    Group.Balances ──► net amounts ──► Simplifier    Strategy; G
                                                          suggestions only, never saved
 ```
 
-Invariants to state in the interview:
+### Invariants
 
-1. Every expense has `sum(Paid) == sum(Owed) == Total`, in integer paise.
-2. An expense's saved `Debts` reproduce each person's paid − owed for that bill.
-3. Balances always equal a replay of non-deleted expenses and all payments.
-4. Each pair holds at most one direction of debt, and net amounts sum to zero.
-5. A change to a group applies completely or not at all, and a retried ID applies once.
-6. Suggesting payments never writes, keeps every net amount, and moves only the sum of positive nets.
-7. Deleting an expense never touches a payment.
+1. **Exact totals.** Every expense has `sum(Paid) == sum(Owed) == Total`, in integer paise.
+2. **Saved debts.** An expense's saved `Debts` reproduce each person's paid − owed for that bill.
+3. **Replayable balances.** Balances always equal a replay of non-deleted expenses and all payments.
+4. **One direction per pair.** Each pair holds at most one direction of debt, and net amounts sum to zero.
+5. **All or nothing.** A change to a group applies completely or not at all, and a retried ID applies once.
+6. **Read-only suggestions.** Suggesting payments never writes, keeps every net amount, and moves only the sum of positive nets.
+7. **Payments stay.** Deleting an expense never changes a payment.
 
 ### Sources
 
 - [Splitwise LLD problem statement](https://github.com/ashishps1/awesome-low-level-design/blob/main/problems/splitwise.md): the common interview requirements.
-- [Splitwise: what is "simplify debts"?](https://kb.splitwise.com/balances-and-expenses/what-is-simplify-debts): the product behavior that section 12 implements as a suggestion.
-- [LeetCode 465, Optimal Account Balancing](https://leetcode.com/problems/optimal-account-balancing/): the fewest-payments problem from section 12.
+- [Splitwise: what is "simplify debts"?](https://kb.splitwise.com/balances-and-expenses/what-is-simplify-debts): the product behavior that section 15 implements as a suggestion.
+- [LeetCode 465, Optimal Account Balancing](https://leetcode.com/problems/optimal-account-balancing/): the fewest-payments problem from section 15.
