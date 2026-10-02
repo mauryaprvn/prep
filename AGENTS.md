@@ -12,6 +12,12 @@ This repository is for personal preparation and leveling up as a software develo
 - Generated PDF files are ignored by Git by default.
 - Keep `markdown/` and `pdf/` as mirrored folder trees. If a note exists at `markdown/<topic>/<name>.md`, its generated PDF should belong at `pdf/<topic>/<name>.pdf`.
 - Use clear topic folders such as `lld/`, `system-design/`, `dsa/`, `golang/`, `ai/`, or another concise topic name when more appropriate.
+- Rules for writing notes live in `AGENTS.md` files, not in any one agent's private memory, so every agent and machine follows the same rules. This file holds the rules for all notes. A folder can add its own `AGENTS.md` with stricter or topic-specific rules, and those win inside that folder:
+  - `markdown/lld/AGENTS.md`: LLD section order, diagrams, code, and the ASD-STE100 writing style.
+  - `markdown/dsa/AGENTS.md`: the DSA tutorial playbook.
+  - `markdown/system-design/AGENTS.md`: HLD and curriculum rules.
+  - `markdown/ai/ai-engineering-with-labs/AGENTS.md`: the AI engineering labs track.
+- Read the `AGENTS.md` of a folder before you create or edit a note in it.
 
 ## Default Note Workflow
 
@@ -69,6 +75,39 @@ When the user asks a preparation question, asks for study material, or asks to e
 - Do not make AI agents depend on Goodnotes or iCloud Drive as the sync mechanism.
 - Goodnotes and Apple Notes should be treated as published reading/annotation targets, not as the editable source of truth.
 
+## Diagrams And SVGs
+
+- Use a hand-authored SVG or a small generated helper when it makes the mechanism clearer.
+- Keep the figure and its prose in sync. Place the figure directly above the prose that uses it, and refer only to elements visible in the figure.
+- Use portable system font stacks: `ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` for labels and `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace` for values and code. Do not depend on web fonts.
+- Choose dimensions, layout, and colour roles that suit the diagram; 1200px is a useful default for a landscape teaching figure, not a fixed requirement.
+- When deliberate alignment needs preserved spaces, add `text { white-space: pre }` and `xml:space="preserve"` on the root element.
+- Render every SVG with `rsvg-convert` and inspect the PNG before you finish. Check for clipped text and overlapping labels.
+
+## Typora Constraints
+
+Typora's live editor is a primary reading surface, and it does not give raw HTML full browser behaviour (https://support.typora.io/HTML/). Typora's HTML and PDF export do not have these limits.
+
+- In the live editor, `<script>`, `<style>` and `<meta>` are not applied, and `id`, `class` and `data-*` attributes are dropped. Do not put interactive or CSS-dependent HTML in a note. Use static SVG or plain Markdown, and keep interactive widgets for the reader site, previews, or `cheatsheets/`.
+- Write `<details><summary>...</summary>...</details>` as one block with no blank line inside it. A blank line closes the block early in Typora and in CommonMark.
+- Fences nested with four backticks around three do not survive the live editor.
+- To show alternatives side by side, use the tabs syntax: a `:: tab Title` paragraph directly before each fence. A run of such pairs becomes one tab widget in Typora (plugin `praveen.tabs`), in the reader (`buildTabWidgets` in `reader/app.js`), and in previews and PDFs (a label above each block). Example:
+
+  ````markdown
+  :: tab Template 1
+  ```go
+  // code
+  ```
+
+  :: tab Template 2
+  ```go
+  // code
+  ```
+  ````
+
+- Never put a bare `<` or `<=` in a tab title, because Typora treats it as unclosed HTML and can hide the rest of the note. Wrap comparisons in backticks: `` :: tab Template 1 · `lo < hi` ``.
+- Use tabs only when two or more already-taught approaches solve the same problem. Do not invent variants to fill tabs. If a technique does not apply, say so in one sentence.
+
 ## Content Style
 
 - Optimize for future review: concise explanations, strong structure, and examples that are easy to revisit.
@@ -78,53 +117,33 @@ When the user asks a preparation question, asks for study material, or asks to e
 - Treat user confusion as a section-quality signal. If the user asks "why this condition?", "why shrink here?", or a similar local question, add the explanation near the relevant code or diagram rather than only in a generic summary elsewhere.
 - Avoid dumping unrelated material into a note. Create separate notes when topics naturally diverge.
 
+### Prose rules
+
+Notes are reread the night before interviews. Every sentence must teach something.
+
+- Open a note with content: a list, table, schema, or the first concept. No scene-setting first paragraph, and no "not X, but Y" framing. An "Interview Positioning" section is fine as a bare list of graded signals. Keep section openers to one functional line.
+- Explain the mechanism, not the shape of the explanation. Cut framing such as "everything after this is filling two blanks" or "two independent dials", tables whose columns only restate the coming section headings, and splitting a problem's name into words as if that were insight.
+- Cut announcement and pep-talk sentences: "this is the crux", "here is the swap in full, because this is the best place to learn it", "you just saved the interview", appeals to what staff interviewers want. A bridge between sections is one or two plain sentences that state the one thing that changes.
+- Lead with the plain noun of the thing being tracked ("the farthest index reached"), and add the term ("frontier") only after the plain version has done its job.
+- No metaphors, not even single figurative words ("milestone", "ambush", "costume"). Write plain, concrete technical English.
+- Treat words as costly. Cut each sentence to the fewest, simplest words that keep the idea. Prefer a formula, a diff, or a one-line statement over a paragraph that walks up to the same point. Do not restate what a code block or table already shows.
+- Headings and figure titles name what the section or figure covers: the problem, the operation, or the input ("Removing the lowest set bit", "Subsets of [1, 2, 3]"). Never a slogan or a claim. Put the insight in the body.
+- Use GitHub alerts for real callouts, chosen by what the sentence already is: `[!IMPORTANT]` for a core rule the section depends on, `[!WARNING]` for a silent failure or infinite-loop trap, `[!CAUTION]` for an action with a real cost (wrong answer, slow path), `[!NOTE]` for a skimmable aside, `[!TIP]` for an optional technique. Turn a bold-lead sentence ("**Rule.**") into the matching alert. Keep the alert as short as the sentence it replaced, and do not wrap numbered lists or problem blocks in alerts.
+- Before you finish, audit the prose for AI-writing patterns and remove them: em dashes, bold scattered through sentences, bullet lists with bold inline headers, groups of three for rhythm, "-ing" tails that add fake depth, "not X, it's Y" parallelism, authority phrases ("at its core", "the real question is"), signposting ("let's dive in"), and upbeat closing lines. Do not add a manufactured voice in their place.
+
 ## Interview Tutorial Pattern
 
-For interview-prep tutorials, especially DSA, Go, LLD, and system design notes:
+For interview-prep tutorials:
 
 - Write for long-lived review, not for a one-time blog-style read.
 - Aim for medium-to-hard and staff-level preparedness when the topic supports it.
 - Start from intuition and problem shape before naming the pattern or presenting code.
 - Explain why the technique works, what invariant is maintained, and what each state transition means.
-- Make the common interview questions concrete: include the problem statement, the pattern fit, the key trick, and related variants.
 - Prefer visual explanations whenever they reduce cognitive load. Use SVGs, diagrams, timelines, arrays, stacks, queues, state transitions, or small tables where a picture is clearer than another paragraph.
 - Avoid filler sections such as generic cheat sheets, recognition drills, scripts, or broad motivational text unless they directly improve recall.
-- Use implementation details only after the mental model is clear. For Go-heavy notes, include idiomatic Go code with meaningful variable names and concise comments.
-- Show code diffs only when the next idea truly builds from the previous one. If a problem changes conceptually, first explain the new state, invariant, or boundary behavior instead of forcing a fake diff.
-- Call out subtle interview choices explicitly, for example why indexes are stored instead of values, what a pop proves, how circular traversal changes the search space, or why prefix sums turn a problem into an ordering problem.
+- Introduce implementation details only after the mental model is clear.
 - Keep examples memorable and reusable: each example should teach a reusable move, not just solve one instance.
 - For polished/tutorial-heavy notes, maintain both the Markdown source and an HTML preview when the visual layout matters.
-
-## Staff-Level HLD Pattern
-
-For system design HLD notes:
-
-- Separate the system-specific HLD from dependency deep dives. For example, keep a rate limiter HLD focused on rate limiting and extract Redis internals into a separate Redis HLD.
-- Explain not only what component is used, but how it satisfies non-functional requirements such as latency, availability, consistency, durability, scaling, memory, and operability.
-- When introducing terms such as descriptor, slot, quorum, shard, key shape, lease, or partition, immediately give a definition, example, why it exists, and how it maps to implementation.
-- Distinguish logical concepts from physical storage, such as rule vs descriptor vs Redis key, cluster membership vs failover quorum, slot ownership vs replication, and cache vs source of truth.
-- Make tradeoffs explicit. Staff-level answers should name what is approximate, what is exact, what can fail open, and what must fail closed.
-- Add "what this does not solve" sections for major mechanisms such as Redis Cluster, replication, local limiting, leases, or sharding.
-- Treat production failure modes as first-class content, not an afterthought.
-- Include organization or engineering-blog lessons only when they teach reusable design patterns, not as trivia.
-
-## Staff System Design Curriculum
-
-For staff-level system design curriculum work, use `markdown/system-design/adr.md`
-as the source of truth for the learning DAG and curriculum decisions.
-
-- Keep curriculum notes organized under:
-  - `markdown/system-design/foundations/`
-  - `markdown/system-design/buckets/`
-  - `markdown/system-design/drills/`
-- Keep note-scoped assets inside the matching area, for example `markdown/system-design/foundations/assets/<note-name>/` or `markdown/system-design/buckets/assets/<note-name>/`.
-- Do not create a `markdown/system-design/calibration/` folder.
-- Link external engineering posts, papers, talks, and blogs inline from the relevant foundation, bucket, or drill note instead of managing a separate calibration track.
-- Learn foundations to interview-ready depth first, then study buckets by dominant invariant.
-- Create topic notes one node at a time; do not create empty notes for every DAG node upfront.
-- Use `markdown/system-design/rubric.md` for exit criteria, drill standards, and staff signals.
-- Every bucket note should include the 13 writing beats from the ADR and the S1-S5 staff signals from the rubric.
-- Treat drills as gates. If a drill fails, update the prerequisite foundation or bucket notes before moving forward.
 
 ## Suggested Structure
 
@@ -135,16 +154,6 @@ markdown/
   golang/
   lld/
   system-design/
-    adr.md
-    rubric.md
-    foundations/
-      index.md
-      assets/
-    buckets/
-      index.md
-      assets/
-    drills/
-      index.md
 
 pdf/
   ai/
