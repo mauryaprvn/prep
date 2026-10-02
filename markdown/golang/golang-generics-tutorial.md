@@ -226,6 +226,20 @@ type UserID int64
 
 `Celsius` is a new type. Its underlying type is `float64`, so it is stored the same way and supports the same operators. But Go treats `Celsius` and `float64` as different types. You cannot pass a `Celsius` where a `float64` is expected without converting it first.
 
+> [!NOTE]
+> This is not operator overloading. Go has none. Operators come from the underlying type, so `Celsius` gets the built-in `float64` `+`, and you cannot change what it does. Both operands must have the same type:
+>
+> ```go
+> var a, b Celsius = 20, 1.5
+> var x float64 = 1.5
+> _ = a + b          // OK: Celsius + Celsius
+> _ = a + 1.5        // OK: the untyped constant becomes Celsius
+> _ = a + x          // error: mismatched types Celsius and float64
+> _ = a + Celsius(x) // OK after a conversion
+> ```
+>
+> A struct type has no arithmetic underlying type, so `+` on it does not compile. Write a method such as `func (a Money) Add(b Money) Money` instead.
+
 Types like this are common. `time.Duration` is defined as `int64`, and many programs define their IDs the same way. The `Number` constraint rejects all of them:
 
 ```go

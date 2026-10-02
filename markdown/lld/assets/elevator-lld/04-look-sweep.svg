@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">One LOOK sweep with direction-tagged stops</title>
+  <desc id="desc">A car at floor 0 has a car call to 8, a hall call Up at 6 and a hall call Down at 4. Going up it passes 4 because that passenger wants to go down and stops lie ahead. It opens at 6 and 8. Nothing lies above 8, so it turns and opens at 4 on the way down.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .super { fill: #fafaf9; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 8 6; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .wait { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 6 5; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#ahK); }
+      .edgeD { fill: none; stroke: #73907a; stroke-width: 2; stroke-dasharray: 6 4; marker-end: url(#ahK); }
+      .axis { stroke: #a8a29e; stroke-width: 1.5; }
+      .tick { stroke: #d6d3d1; stroke-width: 1; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="470" fill="#fff"/>
+  <text class="lblb" x="40" y="40" text-anchor="start">Car at floor 0.  Stops: car call at 8,  hall Up at 6,  hall Down at 4.</text>
+  <text class="lblb" x="40" y="155" text-anchor="start">Up</text>
+  <text class="lblb" x="40" y="295" text-anchor="start">Down</text>
+  <path class="axis" d="M130 400 L1070 400"/>
+  <path class="axis" d="M150 394 L150 406"/>
+  <text class="mono" x="150" y="426" text-anchor="middle">0</text>
+  <path class="tick" d="M150 70 L150 390"/>
+  <path class="axis" d="M250 394 L250 406"/>
+  <text class="mono" x="250" y="426" text-anchor="middle">1</text>
+  <path class="tick" d="M250 70 L250 390"/>
+  <path class="axis" d="M350 394 L350 406"/>
+  <text class="mono" x="350" y="426" text-anchor="middle">2</text>
+  <path class="tick" d="M350 70 L350 390"/>
+  <path class="axis" d="M450 394 L450 406"/>
+  <text class="mono" x="450" y="426" text-anchor="middle">3</text>
+  <path class="tick" d="M450 70 L450 390"/>
+  <path class="axis" d="M550 394 L550 406"/>
+  <text class="mono" x="550" y="426" text-anchor="middle">4</text>
+  <path class="tick" d="M550 70 L550 390"/>
+  <path class="axis" d="M650 394 L650 406"/>
+  <text class="mono" x="650" y="426" text-anchor="middle">5</text>
+  <path class="tick" d="M650 70 L650 390"/>
+  <path class="axis" d="M750 394 L750 406"/>
+  <text class="mono" x="750" y="426" text-anchor="middle">6</text>
+  <path class="tick" d="M750 70 L750 390"/>
+  <path class="axis" d="M850 394 L850 406"/>
+  <text class="mono" x="850" y="426" text-anchor="middle">7</text>
+  <path class="tick" d="M850 70 L850 390"/>
+  <path class="axis" d="M950 394 L950 406"/>
+  <text class="mono" x="950" y="426" text-anchor="middle">8</text>
+  <path class="tick" d="M950 70 L950 390"/>
+  <path class="axis" d="M1050 394 L1050 406"/>
+  <text class="mono" x="1050" y="426" text-anchor="middle">9</text>
+  <path class="tick" d="M1050 70 L1050 390"/>
+  <text class="sub" x="1080" y="426" text-anchor="start">floor</text>
+  <rect class="neutral" x="132" y="132" width="36" height="36" rx="6"/>
+  <text class="lblb" x="150" y="155" text-anchor="middle">A</text>
+  <path class="edgeF" d="M170 150 L936 150"/>
+  <path class="edgeK" d="M964 150 C1020 150, 1020 290, 950 290 L566 290"/>
+  <circle cx="550" cy="150" r="12" fill="#fff" stroke="#a8a29e" stroke-width="2" stroke-dasharray="4 3"/>
+  <text class="monos" x="550" y="155" text-anchor="middle">▼</text>
+  <text class="sub" x="550" y="186" text-anchor="middle">passes 4: Down call,</text>
+  <text class="sub" x="550" y="201" text-anchor="middle">stops lie ahead (Rule 2)</text>
+  <circle cx="750" cy="150" r="13" class="focus"/>
+  <text class="w" x="750" y="155" text-anchor="middle">▲</text>
+  <text class="sub" x="750" y="186" text-anchor="middle">1. opens at 6:</text>
+  <text class="sub" x="750" y="201" text-anchor="middle">Up call, same way (Rule 1)</text>
+  <circle cx="950" cy="150" r="13" class="focus"/>
+  <text class="w" x="950" y="155" text-anchor="middle">●</text>
+  <text class="sub" x="950" y="108" text-anchor="middle">2. opens at 8: car call (Rule 1)</text>
+  <text class="sub" x="950" y="123" text-anchor="middle">nothing above: turn (Rule 4)</text>
+  <circle cx="550" cy="290" r="13" class="kept"/>
+  <text class="w" x="550" y="295" text-anchor="middle">▼</text>
+  <text class="sub" x="550" y="326" text-anchor="middle">3. opens at 4:</text>
+  <text class="sub" x="550" y="341" text-anchor="middle">Down call, same way (Rule 1)</text>
+  <text class="res" x="750" y="272" text-anchor="middle">serve order: 6, 8, 4</text>
+</svg>

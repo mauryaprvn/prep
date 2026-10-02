@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+  <title id="title">State machine: Car</title>
+  <desc id="desc">Three states are in service: Idle, Moving and Stopped. AddStop moves an idle car or opens its doors. FloorReached stops a moving car when ShouldStop is true. DoorFullyClosed sends a stopped car on, or back to Idle. HardwareFault or DoorTimeout leads to Fault, StartFireRecall to FireRecall, and SetMaintenance to Maintenance. Reset and SetMaintenance off return the car to Idle.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .super { fill: #fafaf9; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 8 6; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .wait { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 6 5; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#ahK); }
+      .edgeD { fill: none; stroke: #73907a; stroke-width: 2; stroke-dasharray: 6 4; marker-end: url(#ahK); }
+      .axis { stroke: #a8a29e; stroke-width: 1.5; }
+      .tick { stroke: #d6d3d1; stroke-width: 1; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="600" fill="#fff"/>
+  <rect class="super" x="30" y="30" width="1140" height="290" rx="18"/>
+  <text class="sub" x="50" y="56" text-anchor="start">Normal operation: no Fault, Maintenance or FireRecall</text>
+  <rect class="neutral" x="90.0" y="162.0" width="200" height="56" rx="28.0"/>
+  <text class="lblb" x="190" y="195" text-anchor="middle">Idle</text>
+  <rect class="focus" x="500.0" y="162.0" width="200" height="56" rx="28.0"/>
+  <text class="w" x="600" y="195" text-anchor="middle">Moving</text>
+  <rect class="kept" x="910.0" y="162.0" width="200" height="56" rx="28.0"/>
+  <text class="w" x="1010" y="195" text-anchor="middle">Stopped</text>
+  <circle cx="55" cy="190" r="8" fill="#44403c"/>
+  <path class="edge" d="M63 190 L88 190"/>
+  <path class="edge" d="M290 178 L498 178"/>
+  <text class="monos" x="394" y="150" text-anchor="middle">AddStop [another floor]</text>
+  <text class="monos" x="394" y="166" text-anchor="middle">/ Move(dir)</text>
+  <path class="edge" d="M700 178 L908 178"/>
+  <text class="monos" x="804" y="150" text-anchor="middle">FloorReached [ShouldStop]</text>
+  <text class="monos" x="804" y="166" text-anchor="middle">/ StopAt, open doors</text>
+  <path class="edge" d="M910 202 L702 202"/>
+  <text class="monos" x="806" y="226" text-anchor="middle">DoorFullyClosed</text>
+  <text class="monos" x="806" y="242" text-anchor="middle">[stops remain] / Move(dir)</text>
+  <path class="edge" d="M190 162 L190 90 L940 90 L940 160"/>
+  <text class="monos" x="565" y="82" text-anchor="middle">AddStop [this floor] / open doors</text>
+  <path class="edge" d="M1050 162 C1050 120, 1100 120, 1090 160"/>
+  <text class="monos" x="1046" y="68" text-anchor="start">AddStop here</text>
+  <text class="monos" x="1046" y="83" text-anchor="start">/ hold doors</text>
+  <text class="monos" x="1046" y="98" text-anchor="start">DoorFullyClosed</text>
+  <text class="monos" x="1046" y="113" text-anchor="start">[turn] / reopen</text>
+  <path class="edge" d="M560 218 C545 260, 610 265, 615 220"/>
+  <text class="monos" x="548" y="252" text-anchor="end">FloorReached [no stop]</text>
+  <path class="edge" d="M1010 218 L1010 295 L255 295 L255 220"/>
+  <text class="monos" x="625" y="288" text-anchor="middle">DoorFullyClosed [no stops left]</text>
+  <rect class="neutral" x="90.0" y="472.0" width="200" height="56" rx="28.0"/>
+  <text class="lblb" x="190" y="505" text-anchor="middle">Maintenance</text>
+  <rect class="warn" x="500.0" y="472.0" width="200" height="56" rx="28.0"/>
+  <text class="lblb" x="600" y="505" text-anchor="middle">Fault</text>
+  <rect class="warn" x="910.0" y="472.0" width="200" height="56" rx="28.0"/>
+  <text class="lblb" x="1010" y="505" text-anchor="middle">FireRecall</text>
+  <path class="edge" d="M150 218 L150 470"/>
+  <text class="monos" x="140" y="360" text-anchor="end">SetMaintenance(on)</text>
+  <text class="monos" x="140" y="376" text-anchor="end">[no car calls left]</text>
+  <path class="edge" d="M205 472 L205 220"/>
+  <text class="monos" x="215" y="360" text-anchor="start">SetMaintenance(off)</text>
+  <text class="monos" x="215" y="376" text-anchor="start">/ Available</text>
+  <path class="edge" d="M560 322 L560 470"/>
+  <text class="monos" x="550" y="380" text-anchor="end">HardwareFault</text>
+  <text class="monos" x="550" y="396" text-anchor="end">or DoorTimeout</text>
+  <text class="monos" x="550" y="412" text-anchor="end">/ release hall calls</text>
+  <path class="edge" d="M640 472 L640 324"/>
+  <text class="monos" x="650" y="380" text-anchor="start">Reset</text>
+  <text class="monos" x="650" y="396" text-anchor="start">/ Available</text>
+  <path class="edge" d="M970 322 L970 470"/>
+  <text class="monos" x="960" y="380" text-anchor="end">StartFireRecall</text>
+  <text class="monos" x="960" y="396" text-anchor="end">/ release hall calls,</text>
+  <text class="monos" x="960" y="412" text-anchor="end">  close doors</text>
+  <path class="edge" d="M1050 472 L1050 324"/>
+  <text class="monos" x="1060" y="380" text-anchor="start">Reset</text>
+  <text class="monos" x="1060" y="396" text-anchor="start">/ Available</text>
+  <path class="edge" d="M1110 490 C1160 490, 1160 520, 1112 518"/>
+  <text class="monos" x="1010" y="550" text-anchor="middle">FloorReached [recall floor]</text>
+  <text class="monos" x="1010" y="566" text-anchor="middle">/ open doors, hold</text>
+  <text class="sub" x="600" y="550" text-anchor="middle">out of the pool until Reset</text>
+</svg>

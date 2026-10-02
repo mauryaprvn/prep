@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">Sub-component lifecycle: Door</title>
+  <desc id="desc">The door goes Closed, Opening, Open, Closing, Closed. DoorBlocked during Closing reopens the door and counts one reopen. After MaxReopens the next close is a nudge that ignores the light curtain. AddStop at the open door restarts the dwell. A door move that takes longer than DoorLimit puts the car in Fault.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .super { fill: #fafaf9; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 8 6; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .wait { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 6 5; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#ahK); }
+      .edgeD { fill: none; stroke: #73907a; stroke-width: 2; stroke-dasharray: 6 4; marker-end: url(#ahK); }
+      .axis { stroke: #a8a29e; stroke-width: 1.5; }
+      .tick { stroke: #d6d3d1; stroke-width: 1; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="560" fill="#fff"/>
+  <rect class="neutral" x="60.0" y="242.0" width="200" height="56" rx="28.0"/>
+  <text class="lblb" x="160" y="275" text-anchor="middle">Closed</text>
+  <rect class="neutral" x="420.0" y="82.0" width="200" height="56" rx="28.0"/>
+  <text class="lblb" x="520" y="115" text-anchor="middle">Opening</text>
+  <rect class="kept" x="820.0" y="82.0" width="200" height="56" rx="28.0"/>
+  <text class="w" x="920" y="115" text-anchor="middle">Open</text>
+  <rect class="focus" x="420.0" y="372.0" width="200" height="56" rx="28.0"/>
+  <text class="w" x="520" y="405" text-anchor="middle">Closing</text>
+  <rect class="warn" x="820.0" y="372.0" width="200" height="56" rx="28.0"/>
+  <text class="lblb" x="920" y="405" text-anchor="middle">Nudging</text>
+  <text class="sub" x="920" y="440" text-anchor="middle">slow close, buzzer, light curtain off</text>
+  <circle cx="40" cy="270" r="8" fill="#44403c"/>
+  <path class="edge" d="M48 270 L58 270"/>
+  <path class="edge" d="M200 242 L420 128"/>
+  <text class="monos" x="372" y="132" text-anchor="end">car stops at a floor</text>
+  <text class="monos" x="372" y="148" text-anchor="end">/ OpenDoor, start DoorLimit</text>
+  <path class="edge" d="M620 110 L818 110"/>
+  <text class="monos" x="720" y="80" text-anchor="middle">DoorFullyOpen</text>
+  <text class="monos" x="720" y="96" text-anchor="middle">/ start Dwell</text>
+  <path class="edge" d="M900 82 C890 30, 960 30, 945 80"/>
+  <text class="monos" x="965" y="24" text-anchor="start">AddStop here</text>
+  <text class="monos" x="965" y="39" text-anchor="start">or DwellExpired</text>
+  <text class="monos" x="965" y="54" text-anchor="start">[load &gt; OverLoad]</text>
+  <text class="monos" x="965" y="69" text-anchor="start">/ restart Dwell</text>
+  <path class="edge" d="M860 138 L600 372"/>
+  <text class="monos" x="742" y="222" text-anchor="start">DwellExpired</text>
+  <text class="monos" x="742" y="238" text-anchor="start">[reopens &lt; MaxReopens]</text>
+  <text class="monos" x="742" y="254" text-anchor="start">/ CloseDoor</text>
+  <path class="edge" d="M960 138 L960 370"/>
+  <text class="monos" x="972" y="240" text-anchor="start">DwellExpired</text>
+  <text class="monos" x="972" y="256" text-anchor="start">[reopens ≥ MaxReopens]</text>
+  <text class="monos" x="972" y="272" text-anchor="start">/ CloseDoor(nudge)</text>
+  <path class="edge" d="M500 372 L500 140"/>
+  <text class="monos" x="490" y="232" text-anchor="end">DoorBlocked / reopens++, OpenDoor</text>
+  <text class="monos" x="490" y="248" text-anchor="end">AddStop here / OpenDoor</text>
+  <path class="edge" d="M420 392 L210 300"/>
+  <text class="monos" x="145" y="412" text-anchor="start">DoorFullyClosed</text>
+  <text class="monos" x="145" y="428" text-anchor="start">/ reopens = 0, decide()</text>
+  <path class="edge" d="M920 428 L920 500 L130 500 L130 300"/>
+  <text class="monos" x="525" y="492" text-anchor="middle">DoorFullyClosed / reopens = 0, decide()</text>
+  <rect class="warn" x="990" y="470" width="195" height="76" rx="10"/>
+  <text class="monof" x="1000" y="492" text-anchor="start">DoorTimeout in Opening,</text>
+  <text class="monof" x="1000" y="509" text-anchor="start">Closing or Nudging</text>
+  <text class="monof" x="1000" y="526" text-anchor="start">→ car Fault</text>
+</svg>

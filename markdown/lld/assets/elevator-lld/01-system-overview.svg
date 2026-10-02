@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">Who sends what to whom</title>
+  <desc id="desc">Hall buttons go to the dispatcher. The dispatcher reads car snapshots, picks a car, and sends AddStop to its inbox. Car buttons, sensors and timers send events straight to the car. Each car runs in one goroutine and sends intent to the hardware. Cars report Served and Released back to the dispatcher, which drives the hall lamps.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .super { fill: #fafaf9; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 8 6; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .wait { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 6 5; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#ahK); }
+      .edgeD { fill: none; stroke: #73907a; stroke-width: 2; stroke-dasharray: 6 4; marker-end: url(#ahK); }
+      .axis { stroke: #a8a29e; stroke-width: 1.5; }
+      .tick { stroke: #d6d3d1; stroke-width: 1; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="470" fill="#fff"/>
+  <rect class="neutral" x="30" y="70" width="200" height="70" rx="12"/>
+  <text class="lblb" x="130" y="100" text-anchor="middle">Hall buttons</text>
+  <text class="sub" x="130" y="120" text-anchor="middle">Up / Down on each floor</text>
+  <rect class="neutral" x="300" y="40" width="250" height="240" rx="12"/>
+  <text class="h" x="425" y="72" text-anchor="middle">Dispatcher</text>
+  <text class="sub" x="425" y="92" text-anchor="middle">one mutex</text>
+  <rect class="wait" x="320" y="110" width="210" height="50" rx="8"/>
+  <text class="mono" x="425" y="132" text-anchor="middle">hall-call table</text>
+  <text class="sub" x="425" y="150" text-anchor="middle">every call until Served</text>
+  <rect class="wait" x="320" y="175" width="210" height="50" rx="8"/>
+  <text class="mono" x="425" y="197" text-anchor="middle">CostFunc</text>
+  <text class="sub" x="425" y="215" text-anchor="middle">LOOKCost: floors to the call</text>
+  <text class="res" x="425" y="258" text-anchor="middle">picks which car</text>
+  <path class="edge" d="M230 105 L298 105"/>
+  <text class="monos" x="264" y="95" text-anchor="middle">Press</text>
+  <rect class="neutral" x="300" y="360" width="250" height="70" rx="12"/>
+  <text class="lblb" x="425" y="390" text-anchor="middle">Hall panel</text>
+  <text class="sub" x="425" y="410" text-anchor="middle">button lamps, arrival lanterns</text>
+  <path class="edge" d="M425 280 L425 358"/>
+  <text class="monos" x="435" y="325" text-anchor="start">Lamp, Lantern</text>
+  <rect class="neutral" x="760" y="40" width="230" height="110" rx="12"/>
+  <text class="lblb" x="875" y="68" text-anchor="middle">Car A · one goroutine</text>
+  <rect class="focus" x="780" y="82" width="190" height="26" rx="6"/>
+  <text class="w" x="875" y="100" text-anchor="middle">inbox: chan Event</text>
+  <rect class="kept" x="780" y="116" width="190" height="26" rx="6"/>
+  <text class="w" x="875" y="134" text-anchor="middle">atomic Snapshot</text>
+  <path class="edgeF" d="M552 95 L776 95"/>
+  <path class="edgeD" d="M778 129 L554 129"/>
+  <text class="monof" x="665" y="87" text-anchor="middle">TrySend(AddStop)</text>
+  <text class="monok" x="665" y="148" text-anchor="middle">Snapshot() read</text>
+  <text class="monok" x="665" y="164" text-anchor="middle">Served, Released</text>
+  <rect class="neutral" x="760" y="180" width="230" height="110" rx="12"/>
+  <text class="lblb" x="875" y="208" text-anchor="middle">Car B · one goroutine</text>
+  <rect class="focus" x="780" y="222" width="190" height="26" rx="6"/>
+  <text class="w" x="875" y="240" text-anchor="middle">inbox: chan Event</text>
+  <rect class="kept" x="780" y="256" width="190" height="26" rx="6"/>
+  <text class="w" x="875" y="274" text-anchor="middle">atomic Snapshot</text>
+  <path class="edgeF" d="M552 235 L776 235"/>
+  <path class="edgeD" d="M778 269 L554 269"/>
+  <text class="res" x="770" y="314" text-anchor="start">orders its stops (LOOK)</text>
+  <rect class="neutral" x="760" y="360" width="230" height="70" rx="12"/>
+  <text class="lblb" x="875" y="390" text-anchor="middle">Car buttons, sensors, timers</text>
+  <text class="sub" x="875" y="410" text-anchor="middle">never through the dispatcher</text>
+  <path class="edge" d="M965 358 L965 292"/>
+  <text class="monos" x="955" y="345" text-anchor="end">Send(event)</text>
+  <rect class="neutral" x="1040" y="40" width="140" height="250" rx="12"/>
+  <text class="lblb" x="1110" y="72" text-anchor="middle">Hardware</text>
+  <text class="sub" x="1110" y="90" text-anchor="middle">controller</text>
+  <text class="monos" x="1055" y="128" text-anchor="start">Move</text>
+  <text class="monos" x="1055" y="146" text-anchor="start">StopAt</text>
+  <text class="monos" x="1055" y="164" text-anchor="start">OpenDoor</text>
+  <text class="monos" x="1055" y="182" text-anchor="start">CloseDoor</text>
+  <text class="sub" x="1055" y="222" text-anchor="start">enforces the</text>
+  <text class="sub" x="1055" y="238" text-anchor="start">interlocks</text>
+  <path class="edge" d="M992 95 L1038 95"/>
+  <path class="edge" d="M992 235 L1038 235"/>
+</svg>
