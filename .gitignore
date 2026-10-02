@@ -12,3 +12,17 @@ markdown/**/assets/*/mermaid/
 
 # reader index is generated from markdown/
 reader/data/
+
+# local git worktrees
+.worktrees/
+
+# editor and work-tool config
+.idea/
+.oca/
+
+# stray output from a Windows-style "> nul" redirect
+nul
+
+# go build output inside note labs
+markdown/**/lab/main
+markdown/**/lab/first-model-call
