@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">Two Next presses and a late event on one lock</title>
+  <desc id="desc">Three lanes: the phone, the session lock and the laptop. Both devices show B as play-1. The phone sends Next(play-1) and the laptop sends Next(play-1) at almost the same time. The phone's call takes the lock first: play-1 is current, so B moves to C as play-2, version 8, one skip. The laptop's call waits, then finds play-2 current and gets ErrStale with no change and no skip. A TrackEnded(play-1) that the phone sent before it read the push also gets ErrStale. Without play IDs, the second Next would skip C and the late TrackEnded would skip D, so Maya would hear B and then E.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13.5px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monoB { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .wb { fill: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 700; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .lane { stroke: #d6d3d1; stroke-width: 1.5; }
+      .band { fill: #f5f5f4; stroke: #d6d3d1; stroke-width: 1.5; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 1.5; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 1.5; }
+      .bad { fill: #fff; stroke: #9a4d30; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .wait { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 4 4; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="520" fill="#fff"/>
+
+  <text class="h" x="40" y="40">Two Next presses and a late event on one lock</text>
+  <text class="sub" x="40" y="62">Both devices show B as play-1. Each call names the play that its device showed. Time goes left to right.</text>
+
+  <!-- lanes -->
+  <text class="lblb" x="40" y="126">phone</text>
+  <text class="sub" x="40" y="144">active</text>
+  <line class="lane" x1="150" y1="130" x2="1160" y2="130"/>
+  <rect class="band" x="150" y="196" width="1010" height="96" rx="6"/>
+  <text class="lblb" x="40" y="240">session</text>
+  <text class="sub" x="40" y="258">one lock</text>
+  <text class="lblb" x="40" y="356">laptop</text>
+  <text class="sub" x="40" y="374">online</text>
+  <line class="lane" x1="150" y1="360" x2="1160" y2="360"/>
+
+  <!-- calls -->
+  <path class="edge" d="M190 130 L232 202"/>
+  <text class="monos" x="160" y="114">Next(play-1)</text>
+  <path class="edge" d="M240 360 L268 290"/>
+  <text class="monos" x="208" y="390">Next(play-1)</text>
+  <path class="wait" d="M268 300 L482 300"/>
+  <text class="sub" x="300" y="318">waits for the lock</text>
+  <path class="edge" d="M650 130 L716 202"/>
+  <text class="monos" x="560" y="98">TrackEnded(play-1), sent before</text>
+  <text class="monos" x="560" y="114">the phone read the push</text>
+
+  <!-- lock holds -->
+  <rect class="kept" x="234" y="206" width="236" height="76" rx="6"/>
+  <text class="wb" x="246" y="228">Next(play-1), phone</text>
+  <text class="w" x="246" y="248">play-1 is current: ok</text>
+  <text class="w" x="246" y="268">B to C, play-2, v8, 1 skip</text>
+
+  <rect class="warn" x="482" y="206" width="226" height="76" rx="6"/>
+  <text class="monoB" x="494" y="228">Next(play-1), laptop</text>
+  <text class="monos" x="494" y="248">play-2 is current</text>
+  <text class="monos" x="494" y="268">ErrStale; no change, no skip</text>
+
+  <rect class="warn" x="720" y="206" width="236" height="76" rx="6"/>
+  <text class="monoB" x="732" y="228">TrackEnded(play-1), phone</text>
+  <text class="monos" x="732" y="248">play-2 is current</text>
+  <text class="monos" x="732" y="268">ErrStale; no change</text>
+
+  <text class="res" x="976" y="236">C plays once.</text>
+  <text class="lbl" x="976" y="258">One skip is used.</text>
+
+  <!-- pushes after unlock -->
+  <path class="edge" d="M470 206 L512 136"/>
+  <path class="edge" d="M470 282 L512 354"/>
+  <text class="monos" x="520" y="160">after unlock: push v8</text>
+  <text class="monos" x="520" y="344">after unlock: push v8</text>
+
+  <!-- without play IDs -->
+  <rect class="bad" x="150" y="418" width="1010" height="70" rx="8"/>
+  <text class="res" x="170" y="446">Without play IDs, "Next" means "skip the current track":</text>
+  <text class="lbl" x="170" y="470">the laptop's Next skips C, and the late TrackEnded skips D. Maya hears B, then E, and uses two skips.</text>
+</svg>

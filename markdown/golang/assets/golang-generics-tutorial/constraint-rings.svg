@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="480" viewBox="0 0 1000 480" role="img" aria-labelledby="t d" xml:space="preserve">
+  <title id="t">Type sets of the built-in constraints and the operations each allows</title>
+  <desc id="d">Four nested type sets. any contains every type; types such as []int, map[string]int and func() are only in any, and the body may only declare, assign, pass, return and store such values. comparable is inside any and adds == and != and use as a map key; bool, pointers, comparable structs and interface types are in it. cmp.Ordered is inside comparable and adds less-than, less-or-equal, greater-than, greater-or-equal and +; string is in it. Number, a union you write as ~int | ~int64 | ~float64, is inside cmp.Ordered and adds minus, times and divide; int, int64, float64, Celsius and time.Duration are in it. A union of only integer types also allows modulo and the bit operators.</desc>
+  <defs>
+    <style>
+      text{white-space:pre}
+      .t{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}
+      .colh{font-size:12px;fill:#64748b;font-weight:600;letter-spacing:0.3px}
+      .lab{font-size:13px;fill:#526077}
+      .ops{font-size:13.5px;fill:#15803d;font-weight:600}
+      .name{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:15px;font-weight:700;fill:#172033}
+      .code{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13.5px;fill:#172033}
+      .r1{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.4}
+      .r2{fill:#f1f5fb;stroke:#7b93bd;stroke-width:1.4}
+      .r3{fill:#e8effa;stroke:#5f84c2;stroke-width:1.5}
+      .r4{fill:#dbe7fb;stroke:#3f6fbf;stroke-width:1.6}
+    </style>
+  </defs>
+  <rect width="1000" height="480" fill="#ffffff"/>
+  <text class="t title" x="28" y="28">Type sets of the built-in constraints</text>
+
+  <text class="t colh" x="46" y="52">CONSTRAINT</text>
+  <text class="t colh" x="400" y="52">TYPES IN THIS RING ONLY</text>
+  <text class="t colh" x="710" y="52">OPERATIONS THE BODY GAINS</text>
+
+  <rect class="r1" x="28" y="62" width="944" height="372" rx="16"/>
+  <rect class="r2" x="56" y="132" width="888" height="282" rx="14"/>
+  <rect class="r3" x="84" y="202" width="832" height="192" rx="12"/>
+  <rect class="r4" x="112" y="272" width="776" height="102" rx="10"/>
+
+  <!-- any -->
+  <text class="name" x="46" y="92">any</text>
+  <text class="t lab" x="46" y="114">every type</text>
+  <text class="code" x="400" y="92">[]int   map[string]int   func()</text>
+  <text class="t ops" x="710" y="92">declare, assign, pass, return</text>
+  <text class="t ops" x="710" y="114">store in slices, maps, channels</text>
+
+  <!-- comparable -->
+  <text class="name" x="74" y="162">comparable</text>
+  <text class="t lab" x="74" y="184">supports == and !=</text>
+  <text class="code" x="400" y="162">bool   *User   struct{ ID int }</text>
+  <text class="code" x="400" y="184">any   error</text>
+  <text class="t lab" x="500" y="184">(== may panic)</text>
+  <text class="t ops" x="710" y="162">adds == and !=</text>
+  <text class="t ops" x="710" y="184">usable as a map key</text>
+
+  <!-- cmp.Ordered -->
+  <text class="name" x="102" y="232">cmp.Ordered</text>
+  <text class="t lab" x="102" y="254">integers, floats, strings</text>
+  <text class="code" x="400" y="232">string   uint8   float32</text>
+  <text class="t ops" x="710" y="232">adds &lt;  &lt;=  &gt;  &gt;=</text>
+  <text class="t ops" x="710" y="254">and + (strings join)</text>
+
+  <!-- Number -->
+  <text class="name" x="130" y="302">Number</text>
+  <text class="t lab" x="130" y="324">a union you write:</text>
+  <text class="code" x="130" y="346">~int | ~int64 | ~float64</text>
+  <text class="code" x="400" y="302">int   int64   float64</text>
+  <text class="code" x="400" y="324">Celsius   time.Duration</text>
+  <text class="t ops" x="710" y="302">adds -  *  /</text>
+
+  <text class="t lab" x="28" y="464">Narrower set, more operations. A union of integer types only, such as ~int | ~uint8, also allows %  &amp;  |  ^  &lt;&lt;  &gt;&gt;.</text>
+</svg>

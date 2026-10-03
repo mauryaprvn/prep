@@ -87,6 +87,8 @@ that you model software responsibilities rather than physical objects blindly.
 
 **Step 3 - One responsibility per surviving entity:**
 
+**Responsibilities:** each type that the design keeps, with its one responsibility.
+
 ```text
 ParkingService  -> orchestrate entry, payment, exit, and admin commands
 SpotInventory   -> own spot states and enforce one-ticket-per-spot
@@ -107,13 +109,11 @@ Receipt         -> immutable result of a successful payment
 
 | Pattern | Where | Why it fits |
 |---|---|---|
-| State Machine | `Spot`, `Ticket`, `GateController` | These objects have legal transitions. An FSM prevents bugs such as releasing an occupied spot immediately after payment. |
 | Strategy | `AllocationPolicy`, `PricingPolicy` | Nearest-spot, first-available, reserved-tenant, event pricing, and lost-ticket pricing vary independently. |
 | Repository | `TicketRepository`, `SpotInventory` | Separates business orchestration from storage and locking details. |
 | Adapter | `PaymentGateway`, `GateController`, `SpotSensorAdapter` | Hardware and payment providers are external systems; tests replace them with fakes. |
 | Facade | `ParkingService` | Entry gates, exit gates, kiosks, and admin tools use one coherent API instead of touching internals. |
-| Snapshot / Value Object | `AvailabilitySnapshot`, `Ticket`, `Receipt` | Allocation can score a stable view without holding locks across slow work. |
-| Idempotency Key | entry and payment requests | Gate terminals retry; duplicate requests should return the same ticket or receipt, not allocate twice or charge twice. |
+| Value Object | `AvailabilitySnapshot`, `Ticket`, `Receipt` | Allocation can score a stable view without holding locks across slow work. |
 
 ### SOLID in This Design
 

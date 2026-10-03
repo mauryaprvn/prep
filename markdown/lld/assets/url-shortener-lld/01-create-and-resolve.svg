@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="660" viewBox="0 0 1200 660" role="img" aria-labelledby="title desc">
+  <title id="title">Create and Resolve for the running example</title>
+  <desc id="desc">Four creates. Alice gets the generated code ZiKOg2Q from id 1,000,000. Bob takes the alias go-tips. Carol asks for go-tips, Insert finds it taken and she gets 409. Carol then gets BCtC8qL from id 1,000,001 with a 7-day TTL. The store holds three links. Three resolves: ZiKOg2Q gets a 302 and one click in memory; BCtC8qL on 10 October is Expired and gets 410; an unknown code gets 404.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .monow { fill: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: #fafaf9; stroke: #a8a29e; stroke-width: 2; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .softK { fill: #eef3ef; stroke: #73907a; stroke-width: 1.5; }
+      .softF { fill: #f5e6df; stroke: #9a4d30; stroke-width: 1.5; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 1.5; marker-end: url(#ah); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2; marker-end: url(#ahK); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#73907a"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="660" fill="#fff"/>
+  <text class="h" x="40" y="40">Create and Resolve for the running example</text>
+  <text class="sub" x="40" y="62">One instance, block [1,000,000, 1,001,000). Created on 2 Oct 09:00. Base URL https://s.example/</text>
+
+  <!-- ── Create lane ── -->
+  <text class="lblb" x="40" y="100">Create</text>
+  <text class="sub" x="380" y="100">pick a code</text>
+  <text class="sub" x="670" y="100">LinkStore.Insert</text>
+
+  <!-- row 1: Alice -->
+  <rect class="neutral" x="40" y="114" width="310" height="40" rx="8"/>
+  <text class="mono" x="54" y="139">Alice: Create(post)</text>
+  <path class="edge" d="M350 134 L368 134"/>
+  <rect class="neutral" x="370" y="114" width="270" height="40" rx="8"/>
+  <text class="mono" x="384" y="139">Next: id 1,000,000 → ZiKOg2Q</text>
+  <path class="edge" d="M640 134 L658 134"/>
+  <rect class="softK" x="660" y="114" width="130" height="40" rx="8"/>
+  <text class="monok" x="676" y="139">ok</text>
+  <path class="edgeK" d="M790 134 L838 168"/>
+
+  <!-- row 2: Bob -->
+  <rect class="neutral" x="40" y="170" width="310" height="40" rx="8"/>
+  <text class="mono" x="54" y="195">Bob: Create(flyer, go-tips)</text>
+  <path class="edge" d="M350 190 L368 190"/>
+  <rect class="neutral" x="370" y="170" width="270" height="40" rx="8"/>
+  <text class="mono" x="384" y="195">alias: checkAlias ok</text>
+  <path class="edge" d="M640 190 L658 190"/>
+  <rect class="softK" x="660" y="170" width="130" height="40" rx="8"/>
+  <text class="monok" x="676" y="195">ok</text>
+  <path class="edgeK" d="M790 190 L838 222"/>
+
+  <!-- row 3: Carol, alias taken -->
+  <rect class="neutral" x="40" y="226" width="310" height="40" rx="8"/>
+  <text class="mono" x="54" y="251">Carol: Create(launch, go-tips)</text>
+  <path class="edge" d="M350 246 L368 246"/>
+  <rect class="neutral" x="370" y="226" width="270" height="40" rx="8"/>
+  <text class="mono" x="384" y="251">alias: checkAlias ok</text>
+  <path class="edge" d="M640 246 L658 246"/>
+  <rect class="softF" x="660" y="226" width="130" height="40" rx="8"/>
+  <text class="monof" x="676" y="251">taken → 409</text>
+
+  <!-- row 4: Carol, generated -->
+  <rect class="neutral" x="40" y="282" width="310" height="40" rx="8"/>
+  <text class="mono" x="54" y="307">Carol: Create(launch, TTL 7d)</text>
+  <path class="edge" d="M350 302 L368 302"/>
+  <rect class="neutral" x="370" y="282" width="270" height="40" rx="8"/>
+  <text class="mono" x="384" y="307">Next: id 1,000,001 → BCtC8qL</text>
+  <path class="edge" d="M640 302 L658 302"/>
+  <rect class="softK" x="660" y="282" width="130" height="40" rx="8"/>
+  <text class="monok" x="676" y="307">ok</text>
+  <path class="edgeK" d="M790 302 L838 280"/>
+
+  <!-- store -->
+  <rect class="panel" x="840" y="114" width="320" height="208" rx="10"/>
+  <text class="lblb" x="856" y="140">LinkStore: three rows</text>
+  <line class="rule" x1="856" y1="150" x2="1144" y2="150"/>
+  <text class="mono" x="856" y="172">ZiKOg2Q  alice  Active</text>
+  <text class="monos" x="856" y="190">  → blog.example/posts/go-generics…</text>
+  <text class="mono" x="856" y="224">go-tips  bob    Active</text>
+  <text class="monos" x="856" y="242">  → meetup.example/go/2026-10</text>
+  <text class="mono" x="856" y="276">BCtC8qL  carol  Active to 9 Oct</text>
+  <text class="monos" x="856" y="294">  → shop.example/launch</text>
+
+  <!-- ── Resolve lane ── -->
+  <line class="rule" x1="40" y1="352" x2="1160" y2="352"/>
+  <text class="lblb" x="40" y="388">Resolve</text>
+  <text class="sub" x="380" y="388">LinkStore.Get, then StatusAt(now)</text>
+  <text class="sub" x="670" y="388">HTTP response</text>
+
+  <!-- resolve 1 -->
+  <rect class="neutral" x="40" y="402" width="310" height="40" rx="8"/>
+  <text class="mono" x="54" y="427">GET /ZiKOg2Q</text>
+  <path class="edge" d="M350 422 L368 422"/>
+  <rect class="neutral" x="370" y="402" width="270" height="40" rx="8"/>
+  <text class="mono" x="384" y="427">Active</text>
+  <path class="edge" d="M640 422 L658 422"/>
+  <rect class="kept" x="660" y="402" width="260" height="40" rx="8"/>
+  <text class="monow" x="676" y="427">302 → blog.example/…</text>
+  <text class="monos" x="936" y="419">+ Record(ZiKOg2Q):</text>
+  <text class="monos" x="936" y="436">  one map update, no I/O</text>
+
+  <!-- resolve 2 -->
+  <rect class="neutral" x="40" y="458" width="310" height="40" rx="8"/>
+  <text class="mono" x="54" y="483">GET /BCtC8qL on 10 Oct</text>
+  <path class="edge" d="M350 478 L368 478"/>
+  <rect class="neutral" x="370" y="458" width="270" height="40" rx="8"/>
+  <text class="mono" x="384" y="483">now ≥ ExpiresAt: Expired</text>
+  <path class="edge" d="M640 478 L658 478"/>
+  <rect class="focus" x="660" y="458" width="260" height="40" rx="8"/>
+  <text class="monow" x="676" y="483">410 Gone</text>
+  <text class="monos" x="936" y="483">nothing writes to the row</text>
+
+  <!-- resolve 3 -->
+  <rect class="neutral" x="40" y="514" width="310" height="40" rx="8"/>
+  <text class="mono" x="54" y="539">GET /nope123</text>
+  <path class="edge" d="M350 534 L368 534"/>
+  <rect class="neutral" x="370" y="514" width="270" height="40" rx="8"/>
+  <text class="mono" x="384" y="539">ErrNotFound</text>
+  <path class="edge" d="M640 534 L658 534"/>
+  <rect class="neutral" x="660" y="514" width="260" height="40" rx="8"/>
+  <text class="mono" x="676" y="539">404 Not Found</text>
+
+  <!-- note -->
+  <rect class="warn" x="40" y="578" width="1120" height="58" rx="10"/>
+  <text class="lbl" x="60" y="602">Insert checks and writes in one step, so Carol's request for go-tips changes nothing.</text>
+  <text class="lbl" x="60" y="622">Resolve reads one row and writes nothing to the store. The click waits in memory for the next flush.</text>
+</svg>

@@ -42,7 +42,9 @@ shallow answer from a rigorous one.
 **Render shape**
 - A bullet list. One graded signal in each bullet.
 - Then one paragraph that starts with `**Staff signal:**`, in one sentence.
-- Renders as signal tiles and a banner.
+- Renders as a strip of short signal labels, the selected signal in full, and a
+  staff-signal banner. A label is the bullet's text up to its first colon, full stop
+  or comma, so start each bullet with a short phrase.
 
 ### What Are We Designing?
 
@@ -52,7 +54,8 @@ leaves out.
 **Render shape**
 - One short paragraph.
 - Optional table: `Action | What it does | Writes?`. `Writes?` is `Yes` or `No`.
-- Renders as action chips with read and write badges.
+- Renders as one bar split into writes and reads, each part as wide as its share of
+  the actions. Pointing at an action shows what it does.
 
 ### Glossary
 
@@ -61,7 +64,9 @@ ambiguous terms, in one plain sentence each. Use the exact term after that.
 
 **Render shape**
 - Table: `Term | Meaning in this design`.
-- Renders as hover definitions on each use of the term in the note.
+- Renders as a word cloud. The size of a term shows how often the note uses it.
+  Pointing at a term shows its meaning.
+- Each use of the term in the note also gets a hover definition.
 
 ### Clarifying Questions
 
@@ -72,7 +77,8 @@ knows exactly what the rest of the note assumes.
 **Render shape**
 - Table: `Question | What it changes`.
 - Then one paragraph that starts with `**Assumptions:**`.
-- Renders as flip cards and an assumption strip.
+- Renders as numbered stops on a line, one card for the selected question, and an
+  assumption strip.
 
 ### Requirements and Use Cases
 
@@ -82,7 +88,8 @@ introduce types, interfaces, or patterns here.
 
 **Render shape**
 - Table: `Requirement | Primary use case | Observable result`.
-- Renders as use-case cards.
+- Renders as a list of requirements. The selected requirement shows its use case and
+  its observable result beside the list.
 
 ### How We Derive the Entities
 
@@ -117,11 +124,14 @@ candidate models software intent, not physical reality.
   - `Event`: an immutable record that something happened, such as a hardware
     signal (DDD domain event). Example: `` Event → `HallCall` ``.
 - Give each noun its own row, so each row has one answer.
-- Then a ```` ```text ```` block, one line for each kept type: the type name, two or
-  more spaces, and one sentence of responsibility.
+- Then the line `**Responsibilities:** each type that the design keeps, with its one
+  responsibility.`, and a ```` ```text ```` block, one line for each kept type: the
+  type name, two or more spaces, and one sentence of responsibility.
 - Renders as a noun sorter. The first five terms are always shown as bins;
-  `Synonym` and `Event` appear only when the table uses them. The responsibility line also shows when the reader
-  points at that class in the class diagram.
+  `Synonym` and `Event` appear only when the table uses them. A click on a sorted
+  noun puts it back in the pool. The responsibility block renders as a labelled
+  list, and each line also shows when the reader points at that class in the class
+  diagram.
 
 ### Core Types
 
@@ -190,6 +200,20 @@ from this design — no generic statements:
 **Render shape**
 - Table: `Pattern | Where | Why it fits`. The `Where` cell lists backticked type
   names. One pattern can have more than one row.
+- The `Pattern` cell names a pattern from
+  [Design Patterns in Go](../golang/design-patterns.md), in the Go form that note
+  teaches: functional options are Builder, and a `func` can be a Strategy. That
+  note is the source of truth for pattern names and recognition rules. These names
+  are also allowed: Factory, Repository, Value Object, Aggregate, Null Object,
+  Specification, Registry and Optimistic concurrency.
+- Use `State` only when it matches that note's recognition rule: each state is its
+  own type, and its methods return the next state. An enum with a `switch` is a
+  state machine, and the State Machine section covers it.
+- Put the other concurrency patterns (Producer-consumer, Active Object, Actor, Lock
+  striping, Copy-on-write) in the Concurrency Model section.
+- Do not list techniques, data-structure tricks or design decisions, such as a
+  sentinel node, a tombstone or an idempotency key. Explain them where the note
+  uses them.
 - Then `### SOLID in This Design` with five paragraphs. Start them with exactly
   `**Single Responsibility:**`, `**Open/Closed:**`, `**Liskov Substitution:**`,
   `**Interface Segregation:**`, and `**Dependency Inversion:**`.
@@ -239,8 +263,8 @@ machine in its own section rather than cramming it into the main diagram.
 - Then the table `From | Event | Guard | To | Effect`. Write `[*]` in `From` for the
   start state. Leave `Guard` or `Effect` empty when there is none. Include every
   failure transition. The table and the SVG show the same transitions.
-- Renders as a state walker: the current state, one button for each legal event,
-  and the guard and effect of each step.
+- Renders the SVG, with the transitions table folded under it. A click opens the
+  table.
 
 ### Sub-Component Lifecycle
 
@@ -281,7 +305,8 @@ The chosen algorithm then inherits its motivation from the rejections.
 - One `### Naive N: <title>` subsection for each rejected approach.
 - Each holds a ```` ```text ```` block with the input and the steps, then one
   paragraph that starts with `**Fails because:**`.
-- Renders as rejected-approach cards.
+- Renders one approach at a time: the trace, the reason under it as a red margin
+  note, and arrows to step through the approaches.
 
 ### Chosen Algorithm: Visualised
 
@@ -297,7 +322,8 @@ structure (like LOOK's four cost cases), draw each case separately:
 - One `### Case N: <title>` subsection for each case.
 - Each holds a ```` ```text ```` block, then one paragraph that starts with
   `**Result:**`.
-- Renders as a case stepper.
+- Renders as a row of every case title, with one case open at a time. A click on a
+  title opens that case.
 
 ### Chosen Algorithm: Code
 
@@ -353,6 +379,8 @@ goroutine per car."
 **Render shape**
 - A ```` ```text ```` block for the goroutine and channel boundary.
 - Then one paragraph that starts with `**Ownership invariant:**`.
+- Optional: a `**Concurrency patterns:**` line, then one bullet for each pattern:
+  `- <Pattern>, in <types>: <why it fits>`.
 - Renders with the invariant as a banner.
 
 ### Key Design Decisions and Rejected Alternatives

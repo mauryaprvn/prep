@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-labelledby="title desc">
+  <title id="title">Lock scope in ClickCounter</title>
+  <desc id="desc">A timeline of 60 ms. HTTP goroutines call Record all the time; each call holds click.mu for one map update. At 8 ms the flusher takes the lock only to swap map 1 for an empty map 2, then calls ClickStore.AddClicks with map 1 and no lock held, for 46 ms. Record calls keep going into map 2. At 54 ms AddClicks fails; the flusher takes the lock again only to add the map 1 counts back into the current map.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 600; }
+      .rec { fill: #6f8c75; }
+      .mapA { fill: #eef3ef; stroke: #73907a; stroke-width: 1.5; }
+      .mapB { fill: #dfe9e1; stroke: #506b56; stroke-width: 1.5; }
+      .io { fill: #fafaf9; stroke: #78716c; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .lock { fill: #c96f4a; stroke: #9a4d30; stroke-width: 1.5; }
+      .band { fill: #c96f4a; opacity: 0.12; }
+      .axis { stroke: #78716c; stroke-width: 1.5; }
+      .tick { stroke: #78716c; stroke-width: 1.5; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: #fafaf9; stroke: #a8a29e; stroke-width: 1.5; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 1.5; marker-end: url(#ah); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="640" fill="#fff"/>
+  <text class="h" x="40" y="40">Lock scope in ClickCounter</text>
+  <text class="sub" x="40" y="62">One flush with a slow store that fails. Shaded bands: the flusher holds click.mu. Green ticks: one Record each, holding click.mu for one map update.</text>
+
+  <!-- lock bands across all rows -->
+  <rect class="band" x="297.0" y="104" width="12" height="262"/>
+  <rect class="band" x="987.0" y="104" width="12" height="262"/>
+
+  <!-- row labels -->
+  <text class="lblb" x="40" y="142">HTTP</text>
+  <text class="monos" x="40" y="158">Record calls</text>
+  <text class="lblb" x="40" y="212">pending</text>
+  <text class="monos" x="40" y="228">the current map</text>
+  <text class="lblb" x="40" y="292">Flusher</text>
+  <text class="monos" x="40" y="308">goroutine</text>
+
+  <!-- Record ticks -->
+  <rect class="rec" x="189.0" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="216.8" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="237.0" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="257.2" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="285.0" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="305.2" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="325.5" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="353.2" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="373.5" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="393.8" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="421.5" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="441.8" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="462.0" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="489.8" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="510.0" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="530.2" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="558.0" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="578.3" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="598.5" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="626.3" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="646.5" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="666.8" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="694.5" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="714.8" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="735.0" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="762.8" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="783.0" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="803.3" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="831.0" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="851.3" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="871.5" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="899.3" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="919.5" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="939.8" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="967.5" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="987.8" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="1008.0" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="1035.8" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="1056.0" y="122" width="4" height="30" rx="1"/>
+  <rect class="rec" x="1076.3" y="122" width="4" height="30" rx="1"/>
+
+  <!-- pending map row -->
+  <rect class="mapA" x="180.0" y="190" width="120.0" height="40" rx="6"/>
+  <text class="mono" x="188.0" y="215">map 1</text>
+  <rect class="mapA" x="306.0" y="190" width="684.0" height="40" rx="6"/>
+  <text class="mono" x="320.0" y="215">map 2: clicks that arrive during the store write</text>
+  <rect class="mapB" x="996.0" y="190" width="84.0" height="40" rx="6"/>
+  <text class="mono" x="1002.0" y="215">map 2 + 1</text>
+
+  <!-- flusher row -->
+  <rect class="lock" x="298.0" y="270" width="10" height="40" rx="2"/>
+  <rect class="io" x="314.0" y="270" width="668.0" height="40" rx="6"/>
+  <text class="mono" x="328.0" y="295">ClickStore.AddClicks(map 1): store I/O, no lock held</text>
+  <text class="monof" x="840.0" y="335">error after 46 ms</text>
+  <rect class="lock" x="988.0" y="270" width="10" height="40" rx="2"/>
+
+  <!-- callouts for the two lock holds -->
+  <text class="monof" x="290.0" y="96" text-anchor="middle">swap</text>
+  <text class="monof" x="994.0" y="96" text-anchor="middle">merge back</text>
+
+  <!-- axis -->
+  <line class="axis" x1="180" y1="378" x2="1080" y2="378"/>
+  <line class="tick" x1="180" y1="374" x2="180" y2="382"/>
+  <text class="monos" x="180" y="400" text-anchor="middle">0 ms</text>
+  <line class="tick" x1="330" y1="374" x2="330" y2="382"/>
+  <text class="monos" x="330" y="400" text-anchor="middle">10 ms</text>
+  <line class="tick" x1="480" y1="374" x2="480" y2="382"/>
+  <text class="monos" x="480" y="400" text-anchor="middle">20 ms</text>
+  <line class="tick" x1="630" y1="374" x2="630" y2="382"/>
+  <text class="monos" x="630" y="400" text-anchor="middle">30 ms</text>
+  <line class="tick" x1="780" y1="374" x2="780" y2="382"/>
+  <text class="monos" x="780" y="400" text-anchor="middle">40 ms</text>
+  <line class="tick" x1="930" y1="374" x2="930" y2="382"/>
+  <text class="monos" x="930" y="400" text-anchor="middle">50 ms</text>
+  <line class="tick" x1="1080" y1="374" x2="1080" y2="382"/>
+  <text class="monos" x="1080" y="400" text-anchor="middle">60 ms</text>
+
+  <!-- three panels -->
+  <rect class="panel" x="40" y="428" width="360" height="110" rx="10"/>
+  <text class="lblb" x="56" y="454">Record</text>
+  <text class="lbl" x="56" y="478">lock, pending[code]++, unlock.</text>
+  <text class="lbl" x="56" y="500">About 21 ns on one goroutine</text>
+  <text class="lbl" x="56" y="522">(BenchmarkRecord, Apple M1 Pro).</text>
+
+  <rect class="panel" x="420" y="428" width="360" height="110" rx="10"/>
+  <text class="lblb" x="436" y="454">Flush</text>
+  <text class="lbl" x="436" y="478">Lock only to swap map 1 for an empty map.</text>
+  <text class="lbl" x="436" y="500">AddClicks runs with no lock held,</text>
+  <text class="lbl" x="436" y="522">so Record never waits for the store.</text>
+
+  <rect class="panel" x="800" y="428" width="360" height="110" rx="10"/>
+  <text class="lblb" x="816" y="454">AddClicks fails</text>
+  <text class="lbl" x="816" y="478">Lock, add the map 1 counts back, unlock.</text>
+  <text class="lbl" x="816" y="500">The next tick writes them with map 2.</text>
+  <text class="lbl" x="816" y="522">A full map drops and counts the loss.</text>
+
+  <rect class="warn" x="40" y="560" width="1120" height="56" rx="10"/>
+  <text class="res" x="60" y="594">The lock never covers I/O. During the 46 ms store write, Record calls fill map 2 and never wait.</text>
+</svg>

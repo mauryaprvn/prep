@@ -20,7 +20,9 @@
     closed: 'prep.closedgroups',
     scroll: 'prep.scroll.',
     railClosed: 'prep.railclosed',
-    outlineClosed: 'prep.outlineclosed'
+    outlineClosed: 'prep.outlineclosed',
+    members: 'prep.classmembers',
+    folds: 'prep.folds.'
   };
 
   // Keep links saved before the AI engineering lessons gained reading-order prefixes.
@@ -744,7 +746,7 @@
     if (loadMermaid._p) return loadMermaid._p;
     loadMermaid._p = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
-      s.src = 'vendor/mermaid.min.js';
+      s.src = 'vendor/mermaid.min.js?v=11.16.0';
       s.onload = function () { state.mermaidReady = true; resolve(); };
       s.onerror = reject;
       document.head.appendChild(s);
@@ -762,20 +764,117 @@
         startOnLoad: false,
         theme: dark ? 'dark' : 'neutral',
         securityLevel: 'loose',
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace'
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+        class: { hideEmptyMembersBox: true },
+        // Wrap long messages and pack the lifelines closer, so a sequence fits the column.
+        sequence: { wrap: true, width: 120, actorMargin: 24, boxMargin: 6, noteMargin: 6, messageMargin: 28, mirrorActors: false }
       });
+      var stamp = Date.now();
       figures.forEach(function (fig, n) {
         var source = fig.dataset.mermaid;
-        var id = 'mmd-' + Date.now() + '-' + n;
-        mermaid.render(id, source).then(function (out) {
-          fig.innerHTML = out.svg;
-          delete fig.dataset.mermaid;
-          if (/^\s*classDiagram/.test(source)) liveClassDiagram(fig, state.patterns || []);
-        }).catch(function () {
-          // leave the source block visible — a broken diagram is still readable text
+        var id = 'mmd-' + stamp + '-' + n;
+        var job = /^\s*classDiagram/.test(source) ? drawClassDiagram(fig, source, id)
+          : mermaid.render(id, source).then(function (out) { fig.innerHTML = out.svg; });
+        job.then(function () { delete fig.dataset.mermaid; }).catch(function () {
+          // Leave the source block visible. A broken diagram is still readable text.
+          // Mermaid can leave its error drawing in the body.
+          document.querySelectorAll('[id^="d' + id + '"]').forEach(function (x) { x.remove(); });
         });
       });
     }).catch(function () { toast('Could not load the diagram renderer'); });
+  }
+
+  function svgSize(svg) {
+    var m = svg.match(/viewBox="[-\d.e]+ [-\d.e]+ ([\d.e]+) ([\d.e]+)"/);
+    return m ? { w: +m[1], h: +m[2] } : { w: 1, h: 1 };
+  }
+
+  // The class diagram without members: class names, annotations and links.
+  // The members make most diagrams too wide to read in the column.
+  function classOverview(source, direction) {
+    var out = [], body = null;
+    source.split('\n').forEach(function (line) {
+      var s = line.trim();
+      if (body) {
+        if (s === '}') {
+          out.push(body.annots.length ? body.head + ' {\n' + body.annots.join('\n') + '\n}' : body.head);
+          body = null;
+        } else if (/^<<.*>>$/.test(s)) body.annots.push(line);
+        return;
+      }
+      if (/^class\s.*\{$/.test(s)) { body = { head: line.replace(/\s*\{$/, ''), annots: [] }; return; }
+      if (/^direction\s/.test(s)) return;
+      // "Name : +member" adds a member. A link label has an arrow before its colon.
+      if (/^[\w~,]+\s*:/.test(s)) return;
+      out.push(line);
+    });
+    return out.join('\n').replace(/^(\s*classDiagram[^\n]*)/, '$1\n    direction ' + direction);
+  }
+
+  // Inline, the overview in the direction that fits the column better.
+  // "Members" swaps in the full diagram; the picture viewer always shows it.
+  function drawClassDiagram(fig, source, id) {
+    var col = fig.clientWidth - 34;
+    return Promise.all([
+      mermaid.render(id + '-tb', classOverview(source, 'TB')),
+      mermaid.render(id + '-lr', classOverview(source, 'LR')),
+      mermaid.render(id + '-full', source)
+    ]).then(function (outs) {
+      var fit = outs.slice(0, 2).map(function (out) {
+        var size = svgSize(out.svg);
+        return { svg: out.svg, scale: Math.min(1, col / size.w), h: size.h };
+      });
+      // The larger scale wins. When both fit, the shorter one wins.
+      var best = fit[0].scale !== fit[1].scale
+        ? (fit[0].scale > fit[1].scale ? fit[0] : fit[1])
+        : (fit[0].h <= fit[1].h ? fit[0] : fit[1]);
+      fig._views = { overview: best.svg, full: outs[2].svg, col: col };
+      showClassView(fig, recall(LS.members, 'off') === 'on');
+    });
+  }
+
+  function showClassView(fig, full) {
+    var tools = fig.querySelector('.mmd-tools');
+    fig.textContent = '';
+    var scroll = document.createElement('div');
+    scroll.className = 'mmd-scroll';
+    scroll.innerHTML = full ? fig._views.full : fig._views.overview;
+    fig.appendChild(scroll);
+    fig.classList.toggle('mmd-full', full);
+    if (full) {
+      // Keep the members at least half size. Scroll sideways for the rest.
+      var svg = scroll.querySelector('svg'), w = svgSize(fig._views.full).w;
+      svg.style.maxWidth = 'none';
+      svg.style.width = Math.min(w, Math.max(fig._views.col, w * 0.5)) + 'px';
+      scroll.scrollLeft = (scroll.scrollWidth - scroll.clientWidth) / 2;
+    }
+
+    if (!tools) {
+      tools = document.createElement('div');
+      tools.className = 'mmd-tools';
+      tools.innerHTML = '<button type="button" class="cd-chip mmd-members">Members</button>';
+      tools.firstChild.addEventListener('click', function () {
+        var on = !fig.classList.contains('mmd-full');
+        store(LS.members, on ? 'on' : 'off');
+        showClassView(fig, on);
+      });
+    }
+    fig.insertBefore(tools, fig.firstChild);
+    var btn = tools.firstChild;
+    btn.classList.toggle('on', full);
+    btn.setAttribute('aria-pressed', String(full));
+    btn.title = full ? 'Show class names and links only' : 'Show fields and methods';
+
+    liveClassDiagram(fig, state.patterns || []);
+    // One row: the Members button sits at the end of the pattern chips.
+    var bar = fig.querySelector(':scope > .cd-bar');
+    if (bar) { bar.hidden = false; bar.appendChild(tools); }
+  }
+
+  function fullDiagram(fig) {
+    var box = document.createElement('div');
+    box.innerHTML = fig._views.full;
+    return box.querySelector('svg');
   }
 
   /* ───────────────────── class diagrams: links + patterns ───────────────────── */
@@ -811,12 +910,17 @@
   // part in. Hover a pattern to light up its classes. Works for any Mermaid
   // classDiagram; patterns appear only when the note has a pattern table.
   function liveClassDiagram(fig, patterns) {
-    var svg = fig.querySelector(':scope > svg');
+    var svg = fig.querySelector(':scope > svg, :scope > .mmd-scroll > svg');
     if (!svg) return;
+    var anchor = svg.parentNode === fig ? svg : svg.parentNode;
+
+    // Mermaid 11 puts the render id in front of each element id.
+    var prefix = svg.id + '-';
+    function localId(x) { return x.id.indexOf(prefix) === 0 ? x.id.slice(prefix.length) : x.id; }
 
     var nodes = {};
     svg.querySelectorAll('g.node').forEach(function (g) {
-      var m = g.id.match(/^classId-(.+)-\d+$/);
+      var m = localId(g).match(/^classId-(.+)-\d+$/);
       if (m) { nodes[m[1]] = g; g.dataset.cls = m[1]; g.setAttribute('tabindex', '0'); }
     });
     var names = Object.keys(nodes);
@@ -825,7 +929,7 @@
     // Edge ids look like id_From_To_7. Names can hold "_", so try each split.
     var edges = [];
     svg.querySelectorAll('path.relation').forEach(function (path) {
-      var m = path.id.match(/^id_(.+)_\d+$/);
+      var m = localId(path).match(/^id_(.+)_\d+$/);
       if (!m) return;
       var parts = m[1].split('_');
       for (var i = 1; i < parts.length; i++) {
@@ -868,7 +972,7 @@
     info.className = 'cd-info';
     info.innerHTML = hint;
     info.setAttribute('aria-live', 'polite');
-    fig.insertBefore(info, svg);
+    fig.insertBefore(info, anchor);
     fig.insertBefore(bar, info);
     fig.classList.add('cd-live');
 
@@ -967,12 +1071,15 @@
       g.addEventListener('click', function () { pin('c:' + n, function () { showClass(n); }); });
     });
     // A type elsewhere in the note asks to be shown: pin it.
-    fig.addEventListener('cd-show', function (event) {
+    // The Members button draws the diagram again, so drop the old listener.
+    if (fig._cdShow) fig.removeEventListener('cd-show', fig._cdShow);
+    fig._cdShow = function (event) {
       var n = event.detail;
       if (!nodes[n]) return;
       pinned = 'c:' + n;
       showClass(n);
-    });
+    };
+    fig.addEventListener('cd-show', fig._cdShow);
     bar.querySelectorAll('.cd-chip').forEach(function (c) {
       var i = +c.dataset.p;
       c.addEventListener('mouseenter', function () { if (!pinned) showPattern(i); });
@@ -1146,88 +1253,271 @@
 
   /* ── one renderer per section ── */
 
+  // The opening phrase of a bullet: its text up to the first colon, full stop,
+  // comma or semicolon that ends a word. Punctuation inside code does not count.
+  function rcOpening(li) {
+    var out = rcEl('span'), done = false;
+    Array.prototype.forEach.call(li.childNodes, function (node) {
+      if (done) return;
+      if (node.nodeType === 3) {
+        var m = node.nodeValue.match(/[:.,;](\s|$)/);
+        if (m) { out.appendChild(document.createTextNode(node.nodeValue.slice(0, m.index))); done = true; return; }
+      }
+      out.appendChild(node.cloneNode(true));
+    });
+    return out.innerHTML.trim();
+  }
+
   function rcPositioning(sec) {
     var ul = sec.nodes.filter(function (n) { return n.tagName === 'UL'; })[0];
     if (!ul) return;
     var staff = rcFindLead(sec.nodes, 'staff signal');
-    var items = Array.prototype.map.call(ul.children, function (li) { return li.innerHTML; });
-    var v = rcEl('div', 'rc-signals',
-      '<ol class="rc-tiles">' + items.map(function (html, i) {
-        return '<li><span class="n">' + (i + 1) + '</span><div>' + html + '</div></li>';
-      }).join('') + '</ol>' +
-      (staff ? '<div class="rc-banner"><span class="k">Staff signal</span><p>' + rcCap(staff.html) + '</p></div>' : ''));
-    rcMount(ul, [ul, staff && staff.node], v, 'Graded signals · ' + items.length);
+    var lead = ul.previousElementSibling;  // "What the interviewer grades:"
+    if (!lead || lead.tagName !== 'P' || !/:\s*$/.test(lead.textContent)) lead = null;
+    var items = Array.prototype.map.call(ul.children, function (li) {
+      return { label: rcOpening(li), html: li.innerHTML };
+    });
+
+    var row = rcEl('div', 'rc-sig-row', '<span class="k">Graded</span>');
+    items.forEach(function (it, i) {
+      var b = rcEl('button', 'rc-sig-b', '<span class="n">' + (i + 1) + '</span>' + it.label);
+      b.type = 'button';
+      ['mouseenter', 'focus', 'click'].forEach(function (ev) { b.addEventListener(ev, function () { pick(i); }); });
+      row.appendChild(b);
+    });
+    var detail = rcEl('p', 'rc-sig-d');
+    var v = rcEl('div', 'rc-sig');
+    v.appendChild(row);
+    v.appendChild(detail);
+    if (staff) v.appendChild(rcEl('div', 'rc-banner', '<span class="k">Staff signal</span><p>' + rcCap(staff.html) + '</p>'));
+
+    function pick(i) {
+      Array.prototype.forEach.call(row.querySelectorAll('.rc-sig-b'), function (b, k) { b.classList.toggle('on', k === i); });
+      detail.innerHTML = rcCap(items[i].html);
+    }
+    rcMount(lead || ul, [lead, ul, staff && staff.node], v, 'Graded signals · ' + items.length);
+    pick(0);
   }
 
+  // One bar split into writes and reads; each part is as wide as its share of the actions.
   function rcDesigning(sec) {
     var t = rcTable(sec.nodes, ['Action', 'What it does', 'Writes?']);
     if (!t) return;
-    function lane(write) {
-      var rows = t.rows.filter(function (r) { return /^yes/i.test(r[2].text) === write; });
-      if (!rows.length) return '';
-      return '<div class="rc-lane ' + (write ? 'w' : 'r') + '"><p class="rc-lane-h">' +
-        (write ? 'Writes · change state' : 'Reads · change nothing') + '</p>' +
-        rows.map(function (r) {
-          return '<div class="rc-action"><b>' + r[0].html + '</b><p>' + r[1].html + '</p></div>';
-        }).join('') + '</div>';
+    var rows = t.rows.map(function (r) { return { name: r[0].html, what: r[1].html, write: /^yes/i.test(r[2].text) }; });
+    var bar = rcEl('div', 'rc-split');
+    var toks = [];
+    [true, false].forEach(function (write) {
+      var part = rows.filter(function (r) { return r.write === write; });
+      if (!part.length) return;
+      var seg = rcEl('div', 'rc-split-seg ' + (write ? 'w' : 'r'),
+        '<span class="k">' + (write ? 'Writes · change state' : 'Reads · change nothing') + '</span><div class="toks"></div>');
+      seg.style.flexGrow = part.length;
+      part.forEach(function (r) {
+        var b = rcEl('button', 'rc-tok', r.name);
+        b.type = 'button';
+        b._row = r;
+        ['mouseenter', 'focus', 'click'].forEach(function (ev) { b.addEventListener(ev, function () { pick(b); }); });
+        seg.querySelector('.toks').appendChild(b);
+        toks.push(b);
+      });
+      bar.appendChild(seg);
+    });
+    var detail = rcEl('p', 'rc-split-d');
+    var v = rcEl('div', 'rc-split-wrap');
+    v.appendChild(bar);
+    v.appendChild(detail);
+
+    function pick(b) {
+      toks.forEach(function (x) { x.classList.toggle('on', x === b); });
+      detail.innerHTML = '<b>' + b._row.name + '</b>' + b._row.what;
     }
-    var v = rcEl('div', 'rc-lanes', lane(true) + lane(false));
-    rcMount(t.node, [t.node], v, 'Actions · ' + t.rows.length);
+    rcMount(t.node, [t.node], v, 'Actions · ' + rows.length);
+    pick(toks[0]);
+  }
+
+  /* A count in a block's bar of the items the reader has opened. */
+  function rcSeen(slot, n) {
+    var box = rcEl('span', 'rc-seen', '<span class="bar"><i></i></span><span class="ct">0/' + n + ' seen</span>');
+    slot.appendChild(box);
+    var seen = {};
+    return function (i) {
+      seen[i] = true;
+      var k = Object.keys(seen).length;
+      box.querySelector('.ct').textContent = k + '/' + n + ' seen';
+      box.querySelector('i').style.width = Math.round(100 * k / n) + '%';
+      box.classList.toggle('done', k === n);
+    };
+  }
+
+  // The note's text without `skip`. A block that is already drawn counts once, by its source text.
+  function rcNoteText(host, skip) {
+    var parts = [];
+    Array.prototype.forEach.call(host.children, function (n) {
+      if (skip.indexOf(n) > -1) return;
+      var src = n.classList.contains('rc') ? n.querySelector('.rc-text') : n;
+      if (src) parts.push(src.textContent);
+    });
+    return parts.join(' ');
+  }
+
+  // Uses of a term, with any suffix: "evict" also counts "evicted" and "evicts".
+  function rcCount(text, term) {
+    var re = new RegExp('(^|[^\\w])' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\w*', 'gi');
+    return (text.match(re) || []).length;
   }
 
   function rcGlossary(sec, ctx) {
     var t = rcTable(sec.nodes, ['Term', 'Meaning in this design']);
     if (!t) return;
     t.rows.forEach(function (r) { ctx.terms.push({ term: r[0].text, def: r[1].text }); });
-    var v = rcEl('div', 'rc-gloss', t.rows.map(function (r) {
-      return '<div><dt>' + r[0].html + '</dt><dd>' + r[1].html + '</dd></div>';
-    }).join(''));
-    rcMount(t.node, [t.node], v, 'Terms · ' + t.rows.length + ' · hover a dotted term in the note to see its meaning');
+
+    // Word size follows how often the rest of the note uses the term.
+    var text = rcNoteText(sec.h.parentNode, [sec.h].concat(sec.nodes));
+    var uses = t.rows.map(function (r) { return rcCount(text, r[0].text); });
+    var lo = Math.sqrt(Math.min.apply(null, uses)), hi = Math.sqrt(Math.max.apply(null, uses));
+    var cloud = rcEl('div', 'rc-cloud-words');
+    t.rows.forEach(function (r, i) {
+      var f = hi > lo ? (Math.sqrt(uses[i]) - lo) / (hi - lo) : 0.5;
+      var w = rcEl('button', 'rc-word' + (f > 0.6 ? ' big' : ''), r[0].html);
+      w.type = 'button';
+      w.style.fontSize = (13 + Math.round(f * 13)) + 'px';
+      ['mouseenter', 'focus', 'click'].forEach(function (ev) { w.addEventListener(ev, function () { pick(i); }); });
+      cloud.appendChild(w);
+    });
+    var def = rcEl('p', 'rc-cloud-def');
+    var v = rcEl('div', 'rc-cloud');
+    v.appendChild(cloud);
+    v.appendChild(def);
+
+    var cur = -1;
+    function pick(i) {
+      if (i === cur) return;
+      cur = i;
+      Array.prototype.forEach.call(cloud.children, function (w, k) { w.classList.toggle('on', k === i); });
+      def.innerHTML = '<b>' + t.rows[i][0].html + '</b>' + t.rows[i][1].html;
+    }
+    rcMount(t.node, [t.node], v, 'Terms · ' + t.rows.length + ' · bigger means used more');
+    pick(uses.indexOf(Math.max.apply(null, uses)));
   }
 
   function rcClarifying(sec) {
     var t = rcTable(sec.nodes, ['Question', 'What it changes']);
     if (!t) return;
     var assume = rcFindLead(sec.nodes, 'assumptions');
+    var n = t.rows.length;
     var v = rcEl('div', 'rc-clarify');
-    var grid = rcEl('div', 'rc-flips');
+    var track = rcEl('div', 'rc-track');
     t.rows.forEach(function (r, i) {
-      grid.appendChild(rcFlip(
-        '<span class="k">Q' + (i + 1) + '</span><p>' + r[0].html + '</p><span class="hint">What does it change?</span>',
-        '<span class="k">Changes</span><p>' + r[1].html + '</p>'));
+      var b = rcEl('button', 'rc-stop', String(i + 1));
+      b.type = 'button';
+      b.title = r[0].text;
+      b.setAttribute('aria-label', 'Question ' + (i + 1));
+      b.addEventListener('click', function () { pick(i); });
+      b.addEventListener('mouseenter', function () { pick(i); });
+      track.appendChild(b);
     });
-    v.appendChild(grid);
+    track.addEventListener('keydown', function (event) {
+      var d = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      event.preventDefault();
+      pick((cur + d + n) % n);
+      track.children[cur].focus();
+    });
+    var card = rcEl('div', 'rc-stop-card');
+    v.appendChild(track);
+    v.appendChild(card);
     if (assume) {
       v.appendChild(rcEl('div', 'rc-strip', '<span class="k">Assumptions</span>' +
         assume.html.split(/;\s*/).filter(Boolean).map(function (a) {
           return '<span class="rc-pill">' + rcCap(a.replace(/\.\s*$/, '')) + '</span>';
         }).join('')));
     }
-    var tools = rcMount(t.node, [t.node, assume && assume.node], v, 'Clarifying questions · ' + t.rows.length);
-    rcFlipAll(tools, grid);
+
+    // In recall mode the answer waits for a click.
+    var cur = -1, shown = {}, mark = function () {};
+    function draw() {
+      var hide = document.body.classList.contains('recall') && !shown[cur];
+      card.innerHTML = '<span class="k">Question ' + (cur + 1) + ' of ' + n + '</span>' +
+        '<p class="q">' + t.rows[cur][0].html + '</p>' +
+        (hide ? '<button type="button" class="rc-reveal">What does it change?</button>'
+              : '<span class="k ok">What it changes</span><p>' + t.rows[cur][1].html + '</p>');
+      var btn = card.querySelector('.rc-reveal');
+      if (btn) btn.addEventListener('click', function () { shown[cur] = true; draw(); });
+      else mark(cur);
+    }
+    function pick(i) {
+      if (i === cur) return;
+      cur = i;
+      Array.prototype.forEach.call(track.children, function (b, k) { b.classList.toggle('on', k === i); });
+      track.children[i].classList.add('seen');
+      draw();
+    }
+    var tools = rcMount(t.node, [t.node, assume && assume.node], v, 'Clarifying questions · ' + n);
+    mark = rcSeen(tools, n);
+    pick(0);
   }
 
   function rcRequirements(sec) {
     var t = rcTable(sec.nodes, ['Requirement', 'Primary use case', 'Observable result']);
     if (!t) return;
-    var v = rcEl('div', 'rc-reqs', t.rows.map(function (r) {
-      return '<div class="rc-req"><b>' + r[0].html + '</b>' +
-        '<p class="uc"><span class="k">Use case</span>' + r[1].html + '</p>' +
-        '<p class="ob"><span class="k">You can see</span>' + r[2].html + '</p></div>';
-    }).join(''));
-    rcMount(t.node, [t.node], v, 'Requirements · ' + t.rows.length);
+    var n = t.rows.length;
+    var list = rcEl('div', 'rc-req-list');
+    t.rows.forEach(function (r, i) {
+      var b = rcEl('button', 'rc-req-item', '<span class="n">R' + (i + 1) + '</span><span class="t">' + r[0].html + '</span>');
+      b.type = 'button';
+      b.addEventListener('click', function () { pick(i); });
+      list.appendChild(b);
+    });
+    list.addEventListener('keydown', function (event) {
+      var d = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+      if (!d) return;
+      event.preventDefault();
+      pick((cur + d + n) % n);
+      list.children[cur].focus();
+    });
+    var detail = rcEl('div', 'rc-req-detail');
+    var v = rcEl('div', 'rc-reqs');
+    v.appendChild(list);
+    v.appendChild(detail);
+
+    var cur = -1, mark = function () {};
+    function pick(i) {
+      cur = i;
+      Array.prototype.forEach.call(list.children, function (b, k) { b.classList.toggle('on', k === i); });
+      list.children[i].classList.add('seen');
+      var r = t.rows[i];
+      detail.innerHTML = '<span class="k">R' + (i + 1) + '</span><p class="ttl">' + r[0].html + '</p>' +
+        '<span class="k">Use case</span><p>' + r[1].html + '</p>' +
+        '<span class="k ok">You can see</span><p>' + r[2].html + '</p>';
+      mark(i);
+    }
+    var tools = rcMount(t.node, [t.node], v, 'Requirements · ' + n);
+    mark = rcSeen(tools, n);
+    pick(0);
   }
 
   function rcEntities(sec) {
     var t = rcTable(sec.nodes, ['Noun', 'Becomes', 'Reason']);
-    // The responsibility block feeds the class diagram's hover panel.
-    sec.nodes.forEach(function (n) {
-      if (!n.classList || !n.classList.contains('slab')) return;
-      n.textContent.split('\n').forEach(function (line) {
-        var m = line.match(/^\s*([A-Z]\w*)\s{2,}(\S.*)$/);
-        if (m) state.responsibilities[m[1]] = m[2].trim();
+    // The responsibility block feeds the class diagram's hover panel, and
+    // shows as a labelled list in place of the code block.
+    var slab = sec.nodes.filter(function (n) { return n.classList && n.classList.contains('slab'); })[0];
+    if (slab) {
+      var duties = [];
+      (slab.querySelector('pre') || slab).textContent.split('\n').forEach(function (line) {
+        var m = line.match(/^\s*(\w+)\s{2,}(\S.*)$/);
+        if (!m) return;
+        state.responsibilities[m[1]] = m[2].trim();
+        duties.push(m);
       });
-    });
+      if (duties.length) {
+        var dutyLead = rcFindLead(sec.nodes, 'responsibilities');
+        var list = rcEl('dl', 'rc-duties', duties.map(function (m) {
+          return '<dt><code>' + escapeHtml(m[1]) + '</code></dt><dd>' + escapeHtml(m[2].trim()).replace(/^[a-z](?=[a-z]*\s)/, function (c) { return c.toUpperCase(); }) + '</dd>';
+        }).join(''));
+        rcMount(slab, [dutyLead && dutyLead.node, slab], list,
+          'Responsibilities · ' + duties.length + ' types the design keeps, one job each');
+      }
+    }
     if (!t) return;
     var nouns = rcFindLead(sec.nodes, 'nouns');
 
@@ -1250,7 +1540,7 @@
     var pool = v.querySelector('.rc-pool');
     var picked = null, misses = 0;
 
-    items.forEach(function (it) {
+    function chipFor(it) {
       var chip = rcEl('button', 'rc-noun', it.noun);
       chip.type = 'button';
       chip.dataset.i = it.i;
@@ -1260,22 +1550,39 @@
         if (picked) chip.classList.add('sel');
         v.classList.toggle('picking', !!picked);
       });
-      pool.appendChild(chip);
-    });
+      return chip;
+    }
+    items.forEach(function (it) { pool.appendChild(chipFor(it)); });
 
     function place(it) {
       var chip = pool.querySelector('.rc-noun[data-i="' + it.i + '"]');
       if (chip) chip.remove();
       var bin = v.querySelector('.rc-bin[data-bin="' + it.bin + '"] .rc-bin-items');
       if (!bin) return;
-      bin.appendChild(rcEl('div', 'rc-sorted',
+      var card = rcEl('div', 'rc-sorted',
         '<b>' + it.noun + '</b>' + (it.type ? ' → <code>' + escapeHtml(it.type) + '</code>' : '') +
-        '<p>' + it.reason + '</p>'));
+        '<p>' + it.reason + '</p>');
+      card.title = 'Click to put it back';
+      card.addEventListener('click', function (event) {
+        event.stopPropagation();  // a click here must not drop a picked noun into the bin
+        unplace(it, card);
+      });
+      bin.appendChild(card);
+      score();
+    }
+
+    // Back to the pool, in its table position.
+    function unplace(it, card) {
+      card.remove();
+      var done = pool.querySelector('.rc-done');
+      if (done) done.remove();
+      var next = Array.prototype.filter.call(pool.querySelectorAll('.rc-noun'), function (c) { return +c.dataset.i > it.i; })[0];
+      pool.insertBefore(chipFor(it), next || null);
       score();
     }
 
     function score() {
-      var left = pool.children.length;
+      var left = pool.querySelectorAll('.rc-noun').length;
       status.textContent = (items.length - left) + '/' + items.length + ' sorted' +
         (misses ? ' · ' + misses + ' miss' + (misses > 1 ? 'es' : '') : '');
       if (!left) pool.innerHTML = '<p class="rc-done">All sorted.</p>';
@@ -1526,12 +1833,114 @@
     count();
   }
 
+  /* Rejected approaches, one at a time: the trace, with the reason beside it as a
+     red margin note. Each `### Naive N` must hold one trace block and one
+     **Fails because:** line; otherwise the section stays as Markdown. */
+  function rcNaive(sec) {
+    var items = [];
+    var ok = rcSubsections(sec.nodes).every(function (s) {
+      var slab = s.nodes.filter(function (n) { return n.classList && n.classList.contains('slab'); })[0];
+      var fails = rcFindLead(s.nodes, 'fails because');
+      if (!slab || !fails) return false;
+      items.push({
+        title: escapeHtml(headingText(s.h).replace(/^\s*naive\s+\d+\s*[:.]\s*/i, '')),
+        trace: escapeHtml((slab.querySelector('pre') || slab).textContent.replace(/\s+$/, '')),
+        why: rcCap(fails.html),
+        nodes: [s.h].concat(s.nodes)
+      });
+      return true;
+    });
+    if (!ok || !items.length) return;
+
+    var n = items.length, cur = 0;
+    var v = rcEl('div', 'rc-pen');
+    v.tabIndex = 0;
+    function draw() {
+      var it = items[cur];
+      v.innerHTML =
+        '<div class="rc-pen-top"><span class="k">Naive ' + (cur + 1) + ' of ' + n + '</span>' +
+        '<span class="rc-pen-nav"><button type="button" class="rc-tool" data-d="-1" aria-label="Previous approach">‹</button>' +
+        '<button type="button" class="rc-tool" data-d="1" aria-label="Next approach">›</button></span></div>' +
+        '<p class="rc-pen-title"><span class="rc-pen-x" aria-hidden="true">✕</span><span>' + it.title + '</span></p>' +
+        '<div class="rc-pen-body"><pre class="rc-pen-trace">' + it.trace + '</pre>' +
+        '<div class="rc-pen-note"><span class="k">Fails because</span><p>' + it.why + '</p></div></div>';
+      v.querySelectorAll('[data-d]').forEach(function (b) {
+        b.addEventListener('click', function () { step(+b.dataset.d); });
+      });
+    }
+    function step(d) { cur = (cur + d + n) % n; draw(); }
+    v.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        step(event.key === 'ArrowRight' ? 1 : -1);
+      }
+    });
+    draw();
+    var first = items[0].nodes[0];
+    rcMount(first, [].concat.apply([], items.map(function (it) { return it.nodes; })), v, 'Rejected approaches · ' + n);
+  }
+
+  /* Chosen algorithm: every case title is visible at once, and one case is open.
+     The original nodes move into the panels, so code blocks and pictures keep
+     their tools. reveal() opens the panel of a linked case. */
+  function rcCases(sec) {
+    var subs = rcSubsections(sec.nodes).filter(function (s) { return /^\s*case\s+\d+/i.test(headingText(s.h)); });
+    if (subs.length < 2) return;
+    var wrap = rcEl('div', 'rc-cases');
+    var bar = rcEl('div', 'rc-bar', '<span class="rc-label">Cases · ' + subs.length + '</span>');
+    var nav = rcEl('div', 'rc-case-nav');
+    wrap.appendChild(bar);
+    wrap.appendChild(nav);
+    subs[0].h.parentNode.insertBefore(wrap, subs[0].h);
+    var buttons = [], panels = [];
+    subs.forEach(function (s, i) {
+      var title = headingText(s.h).replace(/^\s*case\s+\d+\s*[:.]\s*/i, '');
+      var b = rcEl('button', 'rc-case-btn', '<span class="n">' + (i + 1) + '</span>' + escapeHtml(title));
+      b.type = 'button';
+      b.addEventListener('click', function () { show(i); });
+      nav.appendChild(b);
+      var panel = rcEl('div', 'rc-case-panel');
+      panel.dataset.i = i;
+      panel.appendChild(s.h);
+      s.nodes.forEach(function (n) { panel.appendChild(n); });
+      wrap.appendChild(panel);
+      buttons.push(b);
+      panels.push(panel);
+    });
+    function show(i) {
+      buttons.forEach(function (b, k) { b.classList.toggle('on', k === i); });
+      panels.forEach(function (p, k) { p.hidden = k !== i; });
+    }
+    wrap._showCase = show;
+    show(0);
+  }
+
+  // A state machine's transition table starts folded under its diagram.
+  function rcFoldTransitions(host) {
+    rcSections(host).forEach(function (sec) {
+      if (!/state machine|lifecycle/.test(sec.key)) return;
+      sec.nodes.forEach(function (n) {
+        var table = n.tagName === 'TABLE' ? n : n.querySelector && n.querySelector(':scope > table');
+        if (!table) return;
+        var ths = table.querySelectorAll('thead th');
+        if (ths.length < 2 || ths[0].textContent.trim().toLowerCase() !== 'from' ||
+            ths[1].textContent.trim().toLowerCase() !== 'event') return;
+        var box = rcEl('details', 'rc-transitions');
+        box.appendChild(rcEl('summary', '', 'Transitions table · ' + table.querySelectorAll('tbody tr').length + ' rows'));
+        n.parentNode.insertBefore(box, n);
+        box.appendChild(n);
+      });
+    });
+  }
+
   var RC_RENDERERS = {
     'interview positioning': rcPositioning,
     'what are we designing?': rcDesigning,
     'glossary': rcGlossary,
     'clarifying questions': rcClarifying,
     'requirements and use cases': rcRequirements,
+    'why not the naive approach?': rcNaive,
+    'chosen algorithm: visualised': rcCases,
     'how we derive the entities': rcEntities,
     'core types': rcCoreTypes,
     'design patterns used': rcPatterns,
@@ -1561,6 +1970,7 @@
       if (!fn) return;
       try { fn(sec, ctx, note); } catch (e) { console.warn('render contract: ' + sec.key, e); }
     });
+    rcFoldTransitions(host);
     rcLinkTypes(host);
     if (ctx.terms.length) rcGlossaryHover(host, ctx.terms);
   }
@@ -1604,7 +2014,7 @@
   function rcShowInDiagram(name) {
     var fig = el.doc.querySelector('.cd-live');
     if (!fig) return toast('The class diagram is still loading');
-    fig.scrollIntoView({ block: 'center' });
+    reveal(fig, 'center');
     fig.dispatchEvent(new CustomEvent('cd-show', { detail: name }));
   }
 
@@ -1628,7 +2038,7 @@
       var nodes = [];
       while (walker.nextNode()) nodes.push(walker.currentNode);
       nodes.forEach(function (node) {
-        if (node.parentNode.closest('code, pre, a, strong, .rc-term, figure, table')) return;
+        if (node.parentNode.closest('code, pre, a, strong, button, .rc-term, figure, table')) return;
         var m = node.nodeValue.match(re);
         if (!m) return;
         var t = byLower[m[1].toLowerCase()];
@@ -1650,7 +2060,7 @@
   function buildOutline(note) {
     // h1[id]: the note's own part headings. The title h1 in .doc-head has no id.
     var heads = Array.prototype.slice.call(el.doc.querySelectorAll('h1[id], h2, h3'))
-      .filter(function (h) { return !h.closest('.rc-text'); });
+      .filter(function (h) { return !h.closest('.rc-text, .rc-case-panel'); });
     state.headings = heads;
 
     var html = '<p class="rail-label">Contents</p>';
@@ -1680,12 +2090,95 @@
       a.addEventListener('click', function (event) {
         event.preventDefault();
         var target = document.getElementById(a.parentNode.dataset.target);
-        if (target) target.scrollIntoView({ block: 'start' });
+        if (target) reveal(target);
         history.replaceState(null, '', a.getAttribute('href'));
       });
     });
 
     markSpy();
+  }
+
+  /* Each h2 folds: a click on the heading hides its nodes up to the next h2
+     or h1. Folds are remembered per note. */
+  function setupFolds(note) {
+    var saved = {};
+    recall(LS.folds + note.id, '').split(',').forEach(function (id) { if (id) saved[id] = true; });
+    var cur = null;
+    Array.prototype.forEach.call(el.doc.children, function (node) {
+      if (node.tagName === 'H1') { cur = null; return; }
+      if (node.tagName === 'H2' && node.id) {
+        cur = node;
+        cur._fold = [];
+        cur.classList.add('foldable');
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'fold-btn';
+        btn.setAttribute('aria-label', 'Fold or unfold this section');
+        cur.appendChild(btn);
+        return;
+      }
+      if (cur && !node.classList.contains('doc-head')) { cur._fold.push(node); node._foldOwner = cur; }
+    });
+    foldHeads().forEach(function (h) {
+      var words = h._fold.reduce(function (sum, n) { return sum + (n.textContent.match(/\S+/g) || []).length; }, 0);
+      h.dataset.foldInfo = Math.max(1, Math.round(words / 230)) + ' min';
+      setFold(h, !!saved[h.id]);
+    });
+  }
+
+  function foldHeads() {
+    return Array.prototype.slice.call(el.doc.querySelectorAll(':scope > h2.foldable'));
+  }
+
+  function setFold(h, on) {
+    h.classList.toggle('folded', on);
+    h.querySelector('.fold-btn').setAttribute('aria-expanded', on ? 'false' : 'true');
+    h._fold.forEach(function (n) { n.classList.toggle('fold-hidden', on); });
+  }
+
+  function saveFolds() {
+    if (!state.current) return;
+    store(LS.folds + state.current.id, foldHeads()
+      .filter(function (h) { return h.classList.contains('folded'); })
+      .map(function (h) { return h.id; }).join(','));
+  }
+
+  function toggleFold(h) {
+    setFold(h, !h.classList.contains('folded'));
+    saveFolds();
+    markSpy.last = null;
+    markSpy();
+  }
+
+  // Fold every section, or unfold them all when every one is already folded.
+  function toggleAllFolds() {
+    var heads = foldHeads();
+    if (!heads.length) return;
+    var fold = heads.some(function (h) { return !h.classList.contains('folded'); });
+    heads.forEach(function (h) { setFold(h, fold); });
+    saveFolds();
+    markSpy.last = null;
+    markSpy();
+    toast(fold ? 'All sections folded' : 'All sections unfolded');
+  }
+
+  // Unfold the section that holds a node, then scroll to the node.
+  function reveal(node, block) {
+    var top = node;
+    while (top.parentNode && top.parentNode !== el.doc) top = top.parentNode;
+    if (top._foldOwner && top._foldOwner.classList.contains('folded')) {
+      setFold(top._foldOwner, false);
+      saveFolds();
+    }
+    // A case in a closed panel: open the panel, and show its case list.
+    var panel = node.closest && node.closest('.rc-case-panel');
+    if (panel) {
+      if (panel.hidden) panel.parentNode._showCase(+panel.dataset.i);
+      if (node.parentNode === panel && node.tagName === 'H3') node = panel.parentNode;
+    }
+    var box = node.closest && node.closest('details.rc-transitions');
+    if (box) box.open = true;
+    node.scrollIntoView({ block: block || 'start' });
   }
 
   // Reading time per h2 section, from the words between one h2 and the next.
@@ -1709,6 +2202,7 @@
     var line = 150;  // the heading you are reading, not the one you just passed
     var active = null;
     for (var i = 0; i < heads.length; i++) {
+      if (heads[i].closest('.fold-hidden')) continue;
       if (heads[i].getBoundingClientRect().top <= line) active = heads[i];
       else break;
     }
@@ -1790,6 +2284,7 @@
 
         mount(el.doc, nodes, token, function () {
           if (token !== state.token) return;
+          setupFolds(note);
           el.doc.appendChild(finishBar());
           el.doc.appendChild(pager(note));
           paintMarkButtons();
@@ -1798,7 +2293,7 @@
 
           if (anchor) {
             var target = document.getElementById(anchor);
-            if (target) target.scrollIntoView({ block: 'start' });
+            if (target) reveal(target);
           } else {
             var saved = parseInt(recall(LS.scroll + id, '0'), 10);
             if (saved > 0) el.pane.scrollTo({ top: saved, behavior: 'instant' });
@@ -1839,7 +2334,7 @@
     if (state.labById[target.id]) return openLab(target.id, target.anchor);
     if (state.current && state.current.id === target.id && target.anchor) {
       var node = document.getElementById(target.anchor);
-      if (node) { node.scrollIntoView({ block: 'start' }); return; }
+      if (node) { reveal(node); return; }
     }
     openNote(target.id, target.anchor);
   }
@@ -2523,9 +3018,11 @@
     var node = source.cloneNode(true);
     var isImg = node.tagName === 'IMG';
 
+    // A full class diagram is not on the page, so it has no box. Use its viewBox.
+    var vb = !isImg && source.viewBox && source.viewBox.baseVal;
     lb.ratio = isImg && source.naturalWidth
       ? source.naturalWidth / source.naturalHeight
-      : box.width / box.height || 1;
+      : vb && vb.width ? vb.width / vb.height : box.width / box.height || 1;
     lb.base = Math.min(window.innerWidth * 0.92, (window.innerHeight - 90) * lb.ratio);
     if (isImg && source.naturalWidth) lb.base = Math.min(lb.base, source.naturalWidth * 2);
 
@@ -2666,6 +3163,7 @@
     { title: 'Mark this note complete, or undo', key: 'm', words: 'done finished progress read tick', run: toggleRead },
     { title: 'Show or hide the library', key: '\\', words: 'left rail sidebar collapse panel', run: toggleRail },
     { title: 'Show or hide the contents', key: 'o', words: 'right outline sidebar collapse panel', run: toggleOutline },
+    { title: 'Fold or unfold all sections', key: 'c', words: 'collapse expand headings', run: toggleAllFolds },
     { title: 'Next note', key: ']', words: 'forward', run: function () { stepNote(1); } },
     { title: 'Previous note', key: '[', words: 'back', run: function () { stepNote(-1); } },
     { title: 'Open a random unread note', key: '', words: 'surprise shuffle', run: randomUnread },
@@ -2690,6 +3188,8 @@
       h.scrollIntoView({ block: 'start' });
       return copyText(noteUrl(state.current.id, h.id), 'Link to “' + headingText(h) + '” copied');
     }
+    var fold = event.target.closest('h2.foldable');
+    if (fold && !event.target.closest('a') && !String(window.getSelection())) return toggleFold(fold);
     if (document.body.classList.contains('recall')) {
       var hidden = event.target.closest('.slab:not(.revealed), tbody tr:not(.revealed), .callout-answer:not(.revealed)');
       if (hidden && !hidden.closest('.mermaid-figure')) {
@@ -2702,8 +3202,8 @@
     if (img) return openLightbox(img);
     var fig = event.target.closest('.mermaid-figure');
     // In a live class diagram a click on a class or a pattern pins it instead.
-    if (fig && event.target.closest('.cd-bar, .cd-info, .cd-live g.node')) return;
-    var svg = fig && fig.querySelector(':scope > svg');
+    if (fig && event.target.closest('.cd-bar, .cd-info, .mmd-tools, .cd-live g.node')) return;
+    var svg = fig && (fig._views ? fullDiagram(fig) : fig.querySelector(':scope > svg'));
     if (svg) openLightbox(svg);
   });
 
@@ -2797,6 +3297,7 @@
     else if (key === 'm') { toggleRead(); }
     else if (key === '\\') { toggleRail(); }
     else if (key === 'o') { toggleOutline(); }
+    else if (key === 'c') { toggleAllFolds(); }
     else if (key === '[' || key === ']') { stepNote(key === ']' ? 1 : -1); }
   });
 

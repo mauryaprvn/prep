@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">State machine: AsyncSink</title>
+  <desc id="desc">Running accepts writes and flushes. Close moves to Closing, where the writer drains the queue and new writes get ErrClosed. When the queue is empty the sink syncs and closes its output and moves to Closed.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .super { fill: #fafaf9; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 8 6; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .wait { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 6 5; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#ahK); }
+      .edgeD { fill: none; stroke: #73907a; stroke-width: 2; stroke-dasharray: 6 4; marker-end: url(#ahK); }
+      .axis { stroke: #a8a29e; stroke-width: 1.5; }
+      .tick { stroke: #d6d3d1; stroke-width: 1; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="560" fill="#fff"/>
+  <text class="h" x="40" y="40">State machine: AsyncSink</text>
+
+  <!-- start -->
+  <circle cx="60" cy="350" r="9" fill="#44403c"/>
+  <path class="edge" d="M69 350 L108 350"/>
+  <text class="monos" x="40" y="390">NewAsyncSink</text>
+  <text class="monos" x="40" y="406">/ start writer</text>
+
+  <!-- states -->
+  <rect class="kept" x="110" y="315" width="240" height="70" rx="35"/>
+  <text class="w" x="230" y="356" text-anchor="middle">Running</text>
+  <rect class="focus" x="500" y="315" width="240" height="70" rx="35"/>
+  <text class="w" x="620" y="356" text-anchor="middle">Closing</text>
+  <rect class="neutral" x="890" y="315" width="240" height="70" rx="35"/>
+  <text class="lblb" x="1010" y="356" text-anchor="middle">Closed</text>
+
+  <!-- Running self loop -->
+  <path class="edge" d="M190 315 C170 250, 290 250, 270 313"/>
+  <rect class="panel" x="40" y="80" width="420" height="160" rx="10"/>
+  <text class="lblb" x="56" y="106">Running: Write and Flush</text>
+  <text class="mono" x="56" y="134">Write [room] / enqueue</text>
+  <text class="mono" x="56" y="158">Write [full, Block] / wait, enqueue</text>
+  <text class="mono" x="56" y="182">Write [full, lv ≥ Error] / wait, enqueue</text>
+  <text class="monof" x="56" y="206">Write [full, Drop, lv &lt; Error] / dropped++</text>
+  <text class="mono" x="56" y="230">Flush / enqueue marker, wait for Sync</text>
+
+  <!-- Running to Closing -->
+  <path class="edgeF" d="M350 350 L498 350"/>
+  <text class="monof" x="424" y="336" text-anchor="middle">Close</text>
+  <text class="monos" x="424" y="376" text-anchor="middle">/ closed = true,</text>
+  <text class="monos" x="424" y="392" text-anchor="middle">close(queue)</text>
+
+  <!-- Closing self loop -->
+  <path class="edge" d="M580 315 C560 250, 680 250, 660 313"/>
+  <rect class="panel" x="490" y="120" width="380" height="110" rx="10"/>
+  <text class="lblb" x="506" y="146">Closing: the writer drains</text>
+  <text class="mono" x="506" y="172">[queue not empty] / write next</text>
+  <text class="mono" x="506" y="196">Write, Flush / ErrClosed</text>
+  <text class="mono" x="506" y="220">Close / wait for done</text>
+
+  <!-- Closing to Closed -->
+  <path class="edge" d="M740 350 L888 350"/>
+  <text class="mono" x="814" y="336" text-anchor="middle">[queue empty]</text>
+  <text class="monos" x="814" y="376" text-anchor="middle">/ report drops, Sync,</text>
+  <text class="monos" x="814" y="392" text-anchor="middle">Close out, close(done)</text>
+
+  <!-- Closed self loop -->
+  <path class="edge" d="M970 315 C950 250, 1070 250, 1050 313"/>
+  <rect class="panel" x="900" y="140" width="270" height="90" rx="10"/>
+  <text class="lblb" x="916" y="166">Closed</text>
+  <text class="mono" x="916" y="192">Write, Flush / ErrClosed</text>
+  <text class="mono" x="916" y="216">Close / return nil</text>
+
+  <!-- invariant -->
+  <rect class="warn" x="40" y="450" width="1120" height="76" rx="10"/>
+  <text class="lbl" x="60" y="480">Senders hold the read lock while they send. Close takes the write lock, so no send is in progress</text>
+  <text class="lbl" x="60" y="506">when the queue closes. A send on a closed channel cannot happen, and no record lands after the drain.</text>
+</svg>

@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="570" viewBox="0 0 1200 570" role="img" aria-labelledby="title desc">
+  <title id="title">Ring search for k = 2 Sedans</title>
+  <desc id="desc">Three panels show the grid around the pickup after ring 0, ring 1 and ring 2. After ring 0 the search found Ravi at 671 m. After ring 1 it also found Meena at 2062 m, but every unscanned cell is only at least 1000 m away, so a nearer driver can still exist. After ring 2 it found Farid at 1500 m. The second nearest is now 1500 m, which is not more than 2000 m, so the search stops and returns Ravi and Farid. A stop after ring 1 would return Meena and miss Farid.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .ok { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+      .gridline { stroke: #e7e5e4; stroke-width: 1.5; }
+      .scanned { fill: #f5e6df; }
+      .bound { fill: none; stroke: #9a4d30; stroke-width: 1.8; stroke-dasharray: 6 5; }
+      .found { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .unseen { fill: #fff; stroke: #a8a29e; stroke-width: 2; }
+      .kept { fill: none; stroke: #506b56; stroke-width: 2; }
+      .pick { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+    </style>
+    <g id="lines">
+      <line class="gridline" x1="0" y1="0" x2="0" y2="320"/>
+      <line class="gridline" x1="64" y1="0" x2="64" y2="320"/>
+      <line class="gridline" x1="128" y1="0" x2="128" y2="320"/>
+      <line class="gridline" x1="192" y1="0" x2="192" y2="320"/>
+      <line class="gridline" x1="256" y1="0" x2="256" y2="320"/>
+      <line class="gridline" x1="320" y1="0" x2="320" y2="320"/>
+      <line class="gridline" x1="0" y1="0" x2="320" y2="0"/>
+      <line class="gridline" x1="0" y1="64" x2="320" y2="64"/>
+      <line class="gridline" x1="0" y1="128" x2="320" y2="128"/>
+      <line class="gridline" x1="0" y1="192" x2="320" y2="192"/>
+      <line class="gridline" x1="0" y1="256" x2="320" y2="256"/>
+      <line class="gridline" x1="0" y1="320" x2="320" y2="320"/>
+    </g>
+    <rect id="pickup" class="pick" x="-7" y="-7" width="14" height="14" rx="2" transform="rotate(45)"/>
+  </defs>
+  <rect x="0" y="0" width="1200" height="570" fill="#fff"/>
+
+  <!-- legend -->
+  <use href="#pickup" x="48" y="26"/>
+  <text class="sub" x="62" y="30">pickup</text>
+  <circle class="found" cx="130" cy="26" r="6"/>
+  <text class="sub" x="142" y="30">found (free Sedan)</text>
+  <circle class="unseen" cx="268" cy="26" r="6"/>
+  <text class="sub" x="280" y="30">in a cell not scanned yet</text>
+  <rect class="scanned" x="440" y="19" width="14" height="14"/>
+  <text class="sub" x="460" y="30">scanned cells</text>
+  <circle class="bound" cx="566" cy="26" r="7"/>
+  <text class="sub" x="580" y="30">every unscanned cell is outside this circle (r × 1000 m)</text>
+
+  <!-- panel 1: after ring 0 -->
+  <text class="h" x="40" y="68">After ring 0</text>
+  <g transform="translate(40 80)">
+    <rect class="scanned" x="128" y="128" width="64" height="64"/>
+    <use href="#lines"/>
+    <circle class="found" cx="147" cy="134" r="7"/>
+    <text class="monos halo" x="139" y="130" text-anchor="end">Ravi 671</text>
+    <circle class="unseen" cx="250" cy="70" r="7"/>
+    <text class="monos halo" x="240" y="66" text-anchor="end">Meena</text>
+    <circle class="unseen" cx="262" cy="173" r="7"/>
+    <text class="monos halo" x="262" y="196" text-anchor="middle">Farid</text>
+    <use href="#pickup" x="166" y="173"/>
+  </g>
+  <text class="mono" x="40" y="428">found: Ravi 671</text>
+  <text class="sub" x="40" y="450">unscanned cells: at least 0 m away</text>
+  <text class="lbl" x="40" y="474">1 found, k = 2: scan ring 1</text>
+
+  <!-- panel 2: after ring 1 -->
+  <text class="h" x="430" y="68">After ring 1</text>
+  <g transform="translate(430 80)">
+    <rect class="scanned" x="64" y="64" width="192" height="192"/>
+    <use href="#lines"/>
+    <circle class="bound" cx="166" cy="173" r="64"/>
+    <text class="monos halo" x="166" y="104" text-anchor="middle">1000 m</text>
+    <circle class="found" cx="147" cy="134" r="7"/>
+    <text class="monos halo" x="139" y="130" text-anchor="end">Ravi 671</text>
+    <circle class="found" cx="250" cy="70" r="7"/>
+    <text class="monos halo" x="240" y="56" text-anchor="end">Meena 2062</text>
+    <circle class="unseen" cx="262" cy="173" r="7"/>
+    <text class="monos halo" x="262" y="196" text-anchor="middle">Farid</text>
+    <use href="#pickup" x="166" y="173"/>
+  </g>
+  <text class="mono" x="430" y="428">found: Ravi 671, Meena 2062</text>
+  <text class="sub" x="430" y="450">unscanned cells: at least 1000 m away</text>
+  <text class="res" x="430" y="474">2nd is 2062 m &gt; 1000 m: scan ring 2</text>
+  <text class="sub" x="430" y="494">Case 2: a nearer driver can wait in ring 2</text>
+
+  <!-- panel 3: after ring 2 -->
+  <text class="h" x="820" y="68">After ring 2</text>
+  <g transform="translate(820 80)">
+    <rect class="scanned" x="0" y="0" width="320" height="320"/>
+    <use href="#lines"/>
+    <circle class="bound" cx="166" cy="173" r="128"/>
+    <text class="monos halo" x="166" y="40" text-anchor="middle">2000 m</text>
+    <circle class="kept" cx="147" cy="134" r="12"/>
+    <circle class="found" cx="147" cy="134" r="7"/>
+    <text class="monos halo" x="131" y="130" text-anchor="end">Ravi 671</text>
+    <circle class="found" cx="250" cy="70" r="7"/>
+    <text class="monos halo" x="240" y="66" text-anchor="end">Meena 2062</text>
+    <circle class="kept" cx="262" cy="173" r="12"/>
+    <circle class="found" cx="262" cy="173" r="7"/>
+    <text class="monos halo" x="262" y="200" text-anchor="middle">Farid 1500</text>
+    <use href="#pickup" x="166" y="173"/>
+  </g>
+  <text class="mono" x="820" y="428">found: Ravi 671, Farid 1500, Meena 2062</text>
+  <text class="sub" x="820" y="450">unscanned cells: at least 2000 m away</text>
+  <text class="ok" x="820" y="474">2nd is 1500 m ≤ 2000 m: stop</text>
+  <text class="sub" x="820" y="494">Case 1: return Ravi and Farid</text>
+
+  <text class="res" x="40" y="544">A stop at the first ring that holds k drivers returns Meena and misses Farid, who is 562 m nearer.</text>
+</svg>

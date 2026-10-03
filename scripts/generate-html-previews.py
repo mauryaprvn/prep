@@ -183,6 +183,14 @@ def esc(value: str) -> str:
 
 def inline(text: str) -> str:
     text = html.escape(text)
+    # Set code spans aside first, so `Sum[int](xs)` is not read as a link.
+    codes: list[str] = []
+
+    def stash(m: re.Match) -> str:
+        codes.append(f"<code>{m.group(1)}</code>")
+        return f"\x00{len(codes) - 1}\x00"
+
+    text = re.sub(r"`([^`]+)`", stash, text)
     text = re.sub(
         r"!\[([^\]]*)\]\(([^)]+)\)",
         lambda m: f'<img src="{esc(m.group(2))}" alt="{esc(m.group(1))}">',
@@ -193,9 +201,8 @@ def inline(text: str) -> str:
         lambda m: f'<a href="{esc(m.group(2))}">{m.group(1)}</a>',
         text,
     )
-    text = re.sub(r"`([^`]+)`", lambda m: f"<code>{m.group(1)}</code>", text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
-    return text
+    return re.sub(r"\x00(\d+)\x00", lambda m: codes[int(m.group(1))], text)
 
 
 GO_KEYWORDS = {

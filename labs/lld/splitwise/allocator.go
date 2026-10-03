@@ -13,9 +13,9 @@ func netPositions(paid, owed []Share) map[UserID]Money {
 	return net
 }
 
-// matchDebts turns net positions that sum to zero into debts.
+// matchDebts turns net amounts that sum to zero into debts.
 // It pairs debtors with creditors in user-ID order. Each step settles at least
-// one person, so k people with a nonzero position need at most k−1 debts.
+// one person, so k people with a nonzero net need at most k−1 debts.
 func matchDebts(net map[UserID]Money) []Debt {
 	var debtors, creditors []Share // amounts still to pay / still to receive
 	for _, u := range sortedUsers(net) {

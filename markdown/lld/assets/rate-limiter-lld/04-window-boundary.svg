@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+  <title id="title">The boundary burst under three window algorithms</title>
+  <desc id="desc">Limit 5 per minute. One IP sends 5 requests at 09:00:59 and 5 at 09:01:00. FixedWindow counts them in two windows and lets all 10 pass. SlidingLog sees 5 entries in the last minute at 09:01:00 and denies the second burst until 09:01:59. SlidingWindow estimates 5 at 09:01:00 and denies, but at 09:01:30 it estimates 2.5 and lets 2 pass, because it assumes the previous minute's requests were spread evenly.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13.5px; }
+      .lblb { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 700; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13.5px; font-weight: 700; }
+      .resk { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13.5px; font-weight: 700; }
+      .ax { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .win { fill: #fafaf9; stroke: #a8a29e; stroke-width: 1.5; }
+      .winF { fill: #f5e6df; stroke: #c96f4a; stroke-width: 1.5; }
+      .axis { stroke: #a8a29e; stroke-width: 1.5; }
+      .grid { stroke: #e7e5e4; stroke-width: 1; stroke-dasharray: 4 4; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .ok { fill: #6f8c75; stroke: #506b56; stroke-width: 1.5; }
+      .no { stroke: #c96f4a; stroke-width: 2.5; stroke-linecap: round; }
+      .brace { fill: none; stroke: #506b56; stroke-width: 2; }
+      .retry { stroke: #506b56; stroke-width: 2; stroke-dasharray: 6 4; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="620" fill="#fff"/>
+  <text class="h" x="40" y="40">The boundary burst under three window algorithms</text>
+  <text class="sub" x="40" y="62">Limit 5 per minute. One IP sends 5 requests at 09:00:59 and 5 more at 09:01:00. Time runs left to right, 09:00:00 to 09:02:00.</text>
+
+  <!-- vertical guides: x(s) = 170 + 7.5 s -->
+  <line class="grid" x1="620" y1="86" x2="620" y2="570"/>
+
+  <!-- Row 1: FixedWindow -->
+  <text class="lblb" x="40" y="130">FixedWindow</text>
+  <text class="res" x="40" y="154">10 pass in 1 s</text>
+  <rect class="win" x="170" y="100" width="450" height="110" rx="6"/>
+  <rect class="win" x="620" y="100" width="450" height="110" rx="6"/>
+  <text class="mono" x="184" y="124">window 09:00   count 5</text>
+  <text class="mono" x="634" y="124">window 09:01   count 5</text>
+  <g>
+    <circle class="ok" cx="604" cy="140" r="6"/><circle class="ok" cx="604" cy="156" r="6"/><circle class="ok" cx="604" cy="172" r="6"/><circle class="ok" cx="604" cy="188" r="6"/><circle class="ok" cx="604" cy="204" r="6"/>
+    <circle class="ok" cx="636" cy="140" r="6"/><circle class="ok" cx="636" cy="156" r="6"/><circle class="ok" cx="636" cy="172" r="6"/><circle class="ok" cx="636" cy="188" r="6"/><circle class="ok" cx="636" cy="204" r="6"/>
+  </g>
+  <text class="monof" x="656" y="176">each window starts its count at 0</text>
+  <text class="monof" x="656" y="196">so both bursts pass: 2 × limit</text>
+  <line class="sep" x1="40" y1="236" x2="1160" y2="236"/>
+
+  <!-- Row 2: SlidingLog -->
+  <text class="lblb" x="40" y="276">SlidingLog</text>
+  <text class="resk" x="40" y="300">5 pass</text>
+  <text class="lbl" x="40" y="320">next at 09:01:59</text>
+  <path class="brace" d="M170 262 L170 252 L620 252 L620 262"/>
+  <text class="monok" x="395" y="246" text-anchor="middle">the last minute, seen at 09:01:00</text>
+  <g>
+    <circle class="ok" cx="604" cy="282" r="6"/><circle class="ok" cx="604" cy="298" r="6"/><circle class="ok" cx="604" cy="314" r="6"/><circle class="ok" cx="604" cy="330" r="6"/><circle class="ok" cx="604" cy="346" r="6"/>
+  </g>
+  <g>
+    <line class="no" x1="631" y1="277" x2="641" y2="287"/><line class="no" x1="641" y1="277" x2="631" y2="287"/>
+    <line class="no" x1="631" y1="293" x2="641" y2="303"/><line class="no" x1="641" y1="293" x2="631" y2="303"/>
+    <line class="no" x1="631" y1="309" x2="641" y2="319"/><line class="no" x1="641" y1="309" x2="631" y2="319"/>
+    <line class="no" x1="631" y1="325" x2="641" y2="335"/><line class="no" x1="641" y1="325" x2="631" y2="335"/>
+    <line class="no" x1="631" y1="341" x2="641" y2="351"/><line class="no" x1="641" y1="341" x2="631" y2="351"/>
+  </g>
+  <text class="mono" x="656" y="300">the log holds 5 entries at :59</text>
+  <text class="mono" x="656" y="320">the first leaves at 09:01:59</text>
+  <line class="retry" x1="1062" y1="262" x2="1062" y2="360"/>
+  <text class="monok" x="1054" y="356" text-anchor="end">09:01:59</text>
+  <line class="sep" x1="40" y1="384" x2="1160" y2="384"/>
+
+  <!-- Row 3: SlidingWindow -->
+  <text class="lblb" x="40" y="424">SlidingWindow</text>
+  <text class="resk" x="40" y="448">5 pass</text>
+  <text class="res" x="40" y="468">then 2 more</text>
+  <text class="lbl" x="40" y="488">at 09:01:30</text>
+  <rect class="win" x="170" y="400" width="450" height="140" rx="6"/>
+  <rect class="win" x="620" y="400" width="450" height="140" rx="6"/>
+  <text class="mono" x="184" y="424">previous: 5</text>
+  <text class="mono" x="634" y="424">current: 0 at 09:01:00, 2 at 09:01:30</text>
+  <g>
+    <circle class="ok" cx="604" cy="446" r="6"/><circle class="ok" cx="604" cy="462" r="6"/><circle class="ok" cx="604" cy="478" r="6"/><circle class="ok" cx="604" cy="494" r="6"/><circle class="ok" cx="604" cy="510" r="6"/>
+  </g>
+  <g>
+    <line class="no" x1="631" y1="441" x2="641" y2="451"/><line class="no" x1="641" y1="441" x2="631" y2="451"/>
+    <line class="no" x1="631" y1="457" x2="641" y2="467"/><line class="no" x1="641" y1="457" x2="631" y2="467"/>
+    <line class="no" x1="631" y1="473" x2="641" y2="483"/><line class="no" x1="641" y1="473" x2="631" y2="483"/>
+    <line class="no" x1="631" y1="489" x2="641" y2="499"/><line class="no" x1="641" y1="489" x2="631" y2="499"/>
+    <line class="no" x1="631" y1="505" x2="641" y2="515"/><line class="no" x1="641" y1="505" x2="631" y2="515"/>
+  </g>
+  <text class="mono" x="656" y="456">09:01:00  0 + 5 × (1 − 0/60)  = 5    deny</text>
+  <circle class="ok" cx="845" cy="490" r="6"/><circle class="ok" cx="845" cy="506" r="6"/>
+  <text class="monof" x="862" y="496">09:01:30  5 × 0.5 = 2.5</text>
+  <text class="monof" x="862" y="514">2 pass; the log denies</text>
+  <text class="lbl" x="184" y="528">the estimate assumes these 5 were spread over the minute</text>
+
+  <!-- axis -->
+  <line class="axis" x1="170" y1="570" x2="1070" y2="570"/>
+  <g class="ax" text-anchor="middle">
+    <text x="170" y="592">09:00:00</text>
+    <text x="395" y="592">09:00:30</text>
+    <text x="620" y="592">09:01:00</text>
+    <text x="845" y="592">09:01:30</text>
+    <text x="1070" y="592">09:02:00</text>
+  </g>
+</svg>

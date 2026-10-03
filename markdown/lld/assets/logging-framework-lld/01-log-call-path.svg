@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="680" viewBox="0 0 1200 680" role="img" aria-labelledby="title desc">
+  <title id="title">One log call, from Logger.Info to the file</title>
+  <desc id="desc">The caller checks the level with one atomic load and returns if the record is below the threshold. Otherwise it builds a Record and hands it to each sink. SyncSink encodes and writes on the caller goroutine. AsyncSink encodes on the caller goroutine and puts the bytes on a queue. One writer goroutine takes entries from the queue and writes them to a RotatingFile.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .super { fill: #fafaf9; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 8 6; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .wait { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 6 5; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#ahK); }
+      .edgeD { fill: none; stroke: #73907a; stroke-width: 2; stroke-dasharray: 6 4; marker-end: url(#ahK); }
+      .axis { stroke: #a8a29e; stroke-width: 1.5; }
+      .tick { stroke: #d6d3d1; stroke-width: 1; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="680" fill="#fff"/>
+  <text class="h" x="40" y="40">One log call, from Logger.Info to the file</text>
+
+  <!-- row 1: caller goroutine -->
+  <rect class="neutral" x="40" y="70" width="230" height="64" rx="12"/>
+  <text class="mono" x="155" y="98" text-anchor="middle">log.Info(msg, f...)</text>
+  <text class="sub" x="155" y="119" text-anchor="middle">any goroutine</text>
+
+  <rect class="neutral" x="330" y="70" width="250" height="64" rx="12"/>
+  <text class="lblb" x="455" y="98" text-anchor="middle">Enabled(lv)?</text>
+  <text class="sub" x="455" y="119" text-anchor="middle">one atomic load of the level</text>
+
+  <rect class="neutral" x="640" y="70" width="260" height="64" rx="12"/>
+  <text class="lblb" x="770" y="98" text-anchor="middle">Build Record</text>
+  <text class="sub" x="770" y="119" text-anchor="middle">copy With fields + call fields</text>
+
+  <rect class="neutral" x="960" y="70" width="200" height="64" rx="12"/>
+  <text class="lblb" x="1060" y="98" text-anchor="middle">For each Sink</text>
+  <text class="sub" x="1060" y="119" text-anchor="middle">the Registry's sinks</text>
+
+  <path class="edge" d="M270 102 L328 102"/>
+  <path class="edgeK" d="M580 102 L638 102"/>
+  <text class="monok" x="609" y="92" text-anchor="middle">yes</text>
+  <path class="edge" d="M900 102 L958 102"/>
+
+  <path class="edgeF" d="M455 134 L455 178"/>
+  <text class="monof" x="465" y="160">no</text>
+  <rect class="warn" x="330" y="180" width="250" height="56" rx="12"/>
+  <text class="lblb" x="455" y="204" text-anchor="middle">Return</text>
+  <text class="sub" x="455" y="224" text-anchor="middle">no Record, no encode, 0 allocs</text>
+
+  <!-- row 2: sinks -->
+  <path class="edge" d="M1060 134 L1060 250 L570 250 L570 288"/>
+  <path class="edge" d="M1060 250 L1060 288"/>
+
+  <rect class="neutral" x="420" y="290" width="300" height="70" rx="12"/>
+  <text class="lblb" x="570" y="318" text-anchor="middle">SyncSink.Write</text>
+  <text class="sub" x="570" y="341" text-anchor="middle">lock · encode into reused buf · Write · unlock</text>
+  <path class="edge" d="M570 360 L570 398"/>
+  <rect class="neutral" x="420" y="400" width="300" height="56" rx="12"/>
+  <text class="mono" x="570" y="424" text-anchor="middle">Stream{os.Stderr}</text>
+  <text class="sub" x="570" y="444" text-anchor="middle">written on the caller goroutine</text>
+
+  <rect class="focus" x="800" y="290" width="360" height="70" rx="12"/>
+  <text class="w" x="980" y="318" text-anchor="middle">AsyncSink.Write</text>
+  <text class="w" x="980" y="341" text-anchor="middle" style="font-size:12.5px;font-weight:400">encode into a pooled buf: a snapshot now</text>
+
+  <!-- queue -->
+  <path class="edge" d="M980 360 L980 376"/>
+  <rect class="kept" x="830" y="380" width="50" height="34"/>
+  <rect class="kept" x="880" y="380" width="50" height="34"/>
+  <rect class="kept" x="930" y="380" width="50" height="34"/>
+  <rect class="kept" x="980" y="380" width="50" height="34"/>
+  <rect class="neutral" x="1030" y="380" width="50" height="34"/>
+  <rect class="neutral" x="1080" y="380" width="50" height="34"/>
+  <text class="monos" x="980" y="433" text-anchor="middle">queue: chan entry, cap 1024 (FIFO)</text>
+
+  <!-- goroutine boundary -->
+  <line x1="780" y1="462" x2="1180" y2="462" class="wait"/>
+  <text class="sub" x="1180" y="456" text-anchor="end">caller goroutines above</text>
+  <text class="sub" x="1180" y="480" text-anchor="end">one writer goroutine below</text>
+
+  <path class="edge" d="M980 414 L980 498"/>
+  <rect class="kept" x="800" y="500" width="360" height="64" rx="12"/>
+  <text class="w" x="980" y="526" text-anchor="middle">run: for e := range queue</text>
+  <text class="w" x="980" y="547" text-anchor="middle" style="font-size:12.5px;font-weight:400">out.Write(buf) · return buf to pool · report drops</text>
+
+  <path class="edge" d="M980 564 L980 598"/>
+  <rect class="neutral" x="800" y="600" width="360" height="60" rx="12"/>
+  <text class="lblb" x="980" y="624" text-anchor="middle">RotatingFile</text>
+  <text class="sub" x="980" y="646" text-anchor="middle">Open: app.log, then app.log.1..N · Broken: stderr</text>
+
+  <!-- cost note -->
+  <rect class="panel" x="40" y="520" width="680" height="140" rx="12"/>
+  <text class="lblb" x="64" y="550">What the caller pays</text>
+  <text class="lbl" x="64" y="580">Level below threshold: one atomic load, then return.</text>
+  <text class="lbl" x="64" y="606">Async sink: encode and one channel send. The disk write runs later.</text>
+  <text class="lbl" x="64" y="632">Sync sink: encode and the write, under the sink's lock.</text>
+</svg>

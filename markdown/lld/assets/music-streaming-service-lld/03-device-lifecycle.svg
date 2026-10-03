@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">Sub-component lifecycle: Device</title>
+  <desc id="desc">Three states: Offline, Online and Active. Connect puts a new or offline device Online and pushes the state to it. Transfer to the device, or Play, Resume, Next or Previous when no device is active, makes it Active. Transfer to another device moves it back to Online and stops the play clock. Disconnect, or a sweep after 30 seconds with no heartbeat, makes an Online device Offline. The same events make an Active device Offline, and the session pauses at the time of the last heartbeat with reason DeviceLost. A heartbeat from an Offline device gets ErrUnknownDevice.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monoF { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .ws { fill: #fbe9e1; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 11.5px; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.2; marker-end: url(#ahF); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="470" fill="#fff"/>
+
+  <text class="h" x="40" y="40">Sub-component lifecycle: Device</text>
+  <text class="sub" x="40" y="62">One device of one user. Heartbeat every 10 s; SweepDevices runs every 5 s.</text>
+
+  <!-- start -->
+  <circle cx="600" cy="104" r="8" fill="#44403c"/>
+  <path class="edge" d="M600 112 L600 198"/>
+  <text class="monos" x="612" y="150">Connect / push the state</text>
+
+  <!-- states -->
+  <rect class="warn" x="60" y="200" width="200" height="56" rx="28"/>
+  <text class="lblb" x="160" y="233" text-anchor="middle">Offline</text>
+  <rect class="neutral" x="500" y="200" width="200" height="56" rx="28"/>
+  <text class="lblb" x="600" y="233" text-anchor="middle">Online</text>
+  <rect class="focus" x="940" y="200" width="200" height="56" rx="28"/>
+  <text class="w" x="1040" y="226" text-anchor="middle">Active</text>
+  <text class="ws" x="1040" y="244" text-anchor="middle">plays the audio</text>
+
+  <!-- Offline self-loop -->
+  <path class="edge" d="M115 200 C115 148, 175 148, 175 198"/>
+  <text class="monos" x="186" y="160">Heartbeat / ErrUnknownDevice</text>
+
+  <!-- Offline to Online -->
+  <path class="edge" d="M260 214 L498 214"/>
+  <text class="monos" x="379" y="204" text-anchor="middle">Connect / push the state</text>
+
+  <!-- Online to Offline -->
+  <path class="edge" d="M500 242 L262 242"/>
+  <text class="monos" x="381" y="266" text-anchor="middle">Disconnect, or sweep</text>
+  <text class="monos" x="381" y="282" text-anchor="middle">[no heartbeat for 30 s]</text>
+
+  <!-- Online to Active -->
+  <path class="edge" d="M700 214 L938 214"/>
+  <text class="monos" x="819" y="186" text-anchor="middle">Transfer to it, or Play, Resume,</text>
+  <text class="monos" x="819" y="202" text-anchor="middle">Next, Previous [no active device]</text>
+
+  <!-- Active to Online -->
+  <path class="edge" d="M940 242 L702 242"/>
+  <text class="monos" x="821" y="266" text-anchor="middle">Transfer to another device</text>
+  <text class="monos" x="821" y="282" text-anchor="middle">/ stop the play clock</text>
+
+  <!-- Active to Offline -->
+  <path class="edgeF" d="M1040 256 L1040 360 L160 360 L160 258"/>
+  <text class="monoF" x="600" y="350" text-anchor="middle">Disconnect, or sweep [no heartbeat for 30 s]</text>
+  <text class="monoF" x="600" y="382" text-anchor="middle">/ session Paused at the last heartbeat, reason DeviceLost</text>
+
+  <text class="sub" x="40" y="428">Active is not a stored field. A device is Active when it is online and Session.active holds its ID.</text>
+  <text class="sub" x="40" y="446">Report from an Online device, or about an old play, gets ErrStale and changes nothing.</text>
+</svg>

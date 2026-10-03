@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">Cache and LRU after PUT a 1, PUT b 2, PUT c 3, GET a</title>
+  <desc id="desc">Capacity 3. Cache.items maps each key to its value. The LRU policy keeps a map from key to node and a doubly linked list between a head sentinel and a tail sentinel. The order from head is a, c, b: a is the most recent key and b, at tail.prev, is the next victim. Cache calls the policy with keys only.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .monow { fill: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: #fafaf9; stroke: #a8a29e; stroke-width: 2; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .sentinel { fill: #f5f5f4; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 3; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .softK { fill: #eef3ef; stroke: #73907a; stroke-width: 1.5; }
+      .softF { fill: #f5e6df; stroke: #9a4d30; stroke-width: 1.5; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 1.5; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #9a4d30; stroke-width: 2.2; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2; marker-end: url(#ahK); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#73907a"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="470" fill="#fff"/>
+  <text class="h" x="40" y="40">Cache and LRU after PUT a 1, PUT b 2, PUT c 3, GET a</text>
+  <text class="sub" x="40" y="62">Capacity 3. Cache stores the values. The LRU policy stores keys and their order, and never sees a value.</text>
+
+  <!-- ── Cache ── -->
+  <rect class="panel" x="40" y="96" width="240" height="250" rx="10"/>
+  <text class="lblb" x="60" y="126">Cache.items</text>
+  <text class="monos" x="60" y="146">map[K]V</text>
+  <rect class="neutral" x="60" y="166" width="200" height="40" rx="8"/>
+  <text class="mono" x="80" y="191">a  →  1</text>
+  <rect class="neutral" x="60" y="218" width="200" height="40" rx="8"/>
+  <text class="mono" x="80" y="243">b  →  2</text>
+  <rect class="neutral" x="60" y="270" width="200" height="40" rx="8"/>
+  <text class="mono" x="80" y="295">c  →  3</text>
+
+  <!-- ── Calls from Cache to the policy ── -->
+  <text class="monos" x="350" y="172" text-anchor="middle">Add(k)</text>
+  <text class="monos" x="350" y="192" text-anchor="middle">Access(k)</text>
+  <text class="monos" x="350" y="212" text-anchor="middle">Remove(k)</text>
+  <text class="monos" x="350" y="232" text-anchor="middle">Evict() → k</text>
+  <line class="edge" x1="284" y1="250" x2="416" y2="250"/>
+  <text class="sub" x="350" y="274" text-anchor="middle">keys only</text>
+
+  <!-- ── LRU policy ── -->
+  <rect class="panel" x="420" y="96" width="740" height="250" rx="10"/>
+  <text class="lblb" x="440" y="126">LRU</text>
+  <text class="sub" x="476" y="126">the EvictionPolicy</text>
+  <text class="mono" x="440" y="182">LRU.nodes</text>
+  <text class="monos" x="440" y="200">map[K]*node</text>
+  <rect class="neutral" x="580" y="166" width="90" height="40" rx="8"/>
+  <text class="mono" x="602" y="191">a  •</text>
+  <line class="edge" x1="640" y1="206" x2="625" y2="246"/>
+  <rect class="neutral" x="720" y="166" width="90" height="40" rx="8"/>
+  <text class="mono" x="742" y="191">c  •</text>
+  <line class="edge" x1="780" y1="206" x2="765" y2="246"/>
+  <rect class="neutral" x="860" y="166" width="90" height="40" rx="8"/>
+  <text class="mono" x="882" y="191">b  •</text>
+  <line class="edge" x1="920" y1="206" x2="905" y2="246"/>
+  <rect class="sentinel" x="440" y="250" width="90" height="40" rx="8"/>
+  <text class="mono" x="485.0" y="274.5" text-anchor="middle">head</text>
+  <rect class="softK" x="580" y="250" width="90" height="40" rx="8"/>
+  <text class="monok" x="625.0" y="274.5" text-anchor="middle">a</text>
+  <rect class="neutral" x="720" y="250" width="90" height="40" rx="8"/>
+  <text class="mono" x="765.0" y="274.5" text-anchor="middle">c</text>
+  <rect class="softF" x="860" y="250" width="90" height="40" rx="8"/>
+  <text class="monof" x="905.0" y="274.5" text-anchor="middle">b</text>
+  <rect class="sentinel" x="1000" y="250" width="90" height="40" rx="8"/>
+  <text class="mono" x="1045.0" y="274.5" text-anchor="middle">tail</text>
+  <line class="edge" x1="532" y1="263" x2="578" y2="263"/>
+  <line class="edge" x1="578" y1="277" x2="532" y2="277"/>
+  <line class="edge" x1="672" y1="263" x2="718" y2="263"/>
+  <line class="edge" x1="718" y1="277" x2="672" y2="277"/>
+  <line class="edge" x1="812" y1="263" x2="858" y2="263"/>
+  <line class="edge" x1="858" y1="277" x2="812" y2="277"/>
+  <line class="edge" x1="952" y1="263" x2="998" y2="263"/>
+  <line class="edge" x1="998" y1="277" x2="952" y2="277"/>
+  <text class="monos" x="625" y="312" text-anchor="middle">head.next</text>
+  <text class="sub" x="625" y="330" text-anchor="middle">most recent</text>
+  <text class="monos" x="905" y="312" text-anchor="middle">tail.prev</text>
+  <text class="sub" x="905" y="330" text-anchor="middle">least recent: next victim</text>
+  <text class="sub" x="1045" y="312" text-anchor="middle">next above,</text>
+  <text class="sub" x="1045" y="330" text-anchor="middle">prev below</text>
+
+  <!-- ── Note ── -->
+  <rect class="softK" x="40" y="370" width="1120" height="72" rx="10"/>
+  <text class="lbl" x="60" y="398">Get(a): one lookup in Cache.items, one in LRU.nodes, then unlink and push after head. Every step is O(1).</text>
+  <text class="lbl" x="60" y="422">The prev pointer lets a node unlink itself without a search. The sentinels mean no step checks for nil.</text>
+</svg>

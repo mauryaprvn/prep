@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">Id 1,000,000 as a base62 code</title>
+  <desc id="desc">Left: repeated division of 1,000,000 by 62 gives the remainders 2, 9, 12 and 4. Read from the bottom, they are the digits 4, c, 9, 2, so the plain code is 0004c92 after padding to 7 characters. Right: the ids 1,000,000 to 1,000,003 give plain codes that differ only in the last character, and scrambled codes ZiKOg2Q, BCtC8qL, dWcq0OG and QfVdTcB that do not look related.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 700; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 700; }
+      .big { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 22px; font-weight: 700; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .ok { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .digit { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .digitF { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .pad { fill: #fafaf9; stroke: #d6d3d1; stroke-width: 1.5; stroke-dasharray: 4 3; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 1.5; marker-end: url(#ah); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="560" fill="#fff"/>
+  <text class="h" x="40" y="40">Id 1,000,000 as a base62 code</text>
+  <text class="sub" x="40" y="62">Digits: 0-9 are 0 to 9, a-z are 10 to 35, A-Z are 36 to 61.</text>
+
+  <!-- ── left: repeated division ── -->
+  <rect class="panel" x="40" y="84" width="540" height="340" rx="10"/>
+  <text class="lblb" x="60" y="112">Divide by 62 until the quotient is 0</text>
+
+  <text class="mono" x="60" y="152">1,000,000 ÷ 62 = 16,129  r  2   →  2</text>
+  <text class="mono" x="60" y="182">   16,129 ÷ 62 =    260  r  9   →  9</text>
+  <text class="mono" x="60" y="212">      260 ÷ 62 =      4  r 12   →  c</text>
+  <text class="mono" x="60" y="242">        4 ÷ 62 =      0  r  4   →  4</text>
+  <path class="edge" d="M440 246 L440 140"/>
+  <text class="sub" x="452" y="198">read up</text>
+
+  <line class="rule" x1="60" y1="266" x2="560" y2="266"/>
+  <text class="lbl" x="60" y="292">Remainders from the bottom up, padded to 7 characters:</text>
+
+  <!-- 7 digit boxes -->
+  <rect class="pad" x="60" y="310" width="52" height="56" rx="6"/>
+  <rect class="pad" x="118" y="310" width="52" height="56" rx="6"/>
+  <rect class="pad" x="176" y="310" width="52" height="56" rx="6"/>
+  <rect class="digit" x="234" y="310" width="52" height="56" rx="6"/>
+  <rect class="digit" x="292" y="310" width="52" height="56" rx="6"/>
+  <rect class="digit" x="350" y="310" width="52" height="56" rx="6"/>
+  <rect class="digit" x="408" y="310" width="52" height="56" rx="6"/>
+  <text class="big" x="86" y="346" text-anchor="middle" style="fill:#a8a29e">0</text>
+  <text class="big" x="144" y="346" text-anchor="middle" style="fill:#a8a29e">0</text>
+  <text class="big" x="202" y="346" text-anchor="middle" style="fill:#a8a29e">0</text>
+  <text class="big" x="260" y="346" text-anchor="middle">4</text>
+  <text class="big" x="318" y="346" text-anchor="middle">c</text>
+  <text class="big" x="376" y="346" text-anchor="middle">9</text>
+  <text class="big" x="434" y="346" text-anchor="middle">2</text>
+  <text class="monos" x="260" y="386" text-anchor="middle">4×62³</text>
+  <text class="monos" x="318" y="386" text-anchor="middle">12×62²</text>
+  <text class="monos" x="376" y="386" text-anchor="middle">9×62</text>
+  <text class="monos" x="434" y="386" text-anchor="middle">2</text>
+  <text class="sub" x="60" y="410">953,312 + 46,128 + 558 + 2 = 1,000,000</text>
+  <text class="sub" x="144" y="386" text-anchor="middle">pad</text>
+
+  <!-- ── right: plain vs scrambled ── -->
+  <rect class="panel" x="620" y="84" width="540" height="340" rx="10"/>
+  <text class="lblb" x="640" y="112">Neighbour ids, plain and scrambled</text>
+
+  <text class="sub" x="640" y="146">id</text>
+  <text class="sub" x="800" y="146">plain: encode(id)</text>
+  <text class="sub" x="980" y="146">encode(id × mul mod 62⁷)</text>
+  <line class="rule" x1="640" y1="156" x2="1140" y2="156"/>
+
+  <text class="mono" x="640" y="186">1,000,000</text>
+  <text class="mono" x="800" y="186">0004c9<tspan class="monof">2</tspan></text>
+  <text class="monok" x="980" y="186">ZiKOg2Q</text>
+
+  <text class="mono" x="640" y="218">1,000,001</text>
+  <text class="mono" x="800" y="218">0004c9<tspan class="monof">3</tspan></text>
+  <text class="monok" x="980" y="218">BCtC8qL</text>
+
+  <text class="mono" x="640" y="250">1,000,002</text>
+  <text class="mono" x="800" y="250">0004c9<tspan class="monof">4</tspan></text>
+  <text class="monok" x="980" y="250">dWcq0OG</text>
+
+  <text class="mono" x="640" y="282">1,000,003</text>
+  <text class="mono" x="800" y="282">0004c9<tspan class="monof">5</tspan></text>
+  <text class="monok" x="980" y="282">QfVdTcB</text>
+
+  <line class="rule" x1="640" y1="300" x2="1140" y2="300"/>
+  <text class="res" x="640" y="328">Plain: only the last character changes.</text>
+  <text class="lbl" x="640" y="350">A reader can walk to other people's links.</text>
+  <text class="ok" x="640" y="384">Scrambled: one-to-one on 62⁷, so still unique.</text>
+  <text class="lbl" x="640" y="406">Neighbours land far apart. Not a secret.</text>
+
+  <!-- note -->
+  <rect class="warn" x="40" y="452" width="1120" height="76" rx="10"/>
+  <text class="lbl" x="60" y="482">62⁷ = 3,521,614,606,208 codes. mul = 2,176,477,521,915 is odd and not a multiple of 31,</text>
+  <text class="lbl" x="60" y="506">and 62⁷ = 2⁷ × 31⁷, so mul and 62⁷ share no factor and the map has no two ids with one code.</text>
+</svg>

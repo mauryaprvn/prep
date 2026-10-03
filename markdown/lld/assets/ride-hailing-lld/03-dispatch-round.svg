@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">Sub-component lifecycle: Dispatch round</title>
+  <desc id="desc">The dispatch round runs while the ride is in Matching. Searching ranks drivers without the lock. If the match deadline passed, the round ends as Exhausted. If a free driver is in the list, the round reserves the driver and goes to Offered with a 15 second timer. If nobody is free, it goes to Waiting with a 5 second retry timer. The retry timer goes back to Searching. In Offered, AcceptOffer before ExpiresAt ends the round as Accepted. DeclineOffer, GoOffline or the offer timer free the driver, mark the driver as skipped, and go back to Searching. CancelByRider from any state ends the round as Withdrawn.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .super { fill: #fafaf9; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 8 6; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.2; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#ahK); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="520" fill="#fff"/>
+
+  <rect class="super" x="120" y="150" width="710" height="340" rx="18"/>
+  <text class="sub" x="140" y="176">Ride state: Matching</text>
+  <text class="sub" x="812" y="474" text-anchor="end">a cancel leaves from any state in this box</text>
+
+  <!-- start -->
+  <circle cx="350" cy="60" r="8" fill="#44403c"/>
+  <path class="edge" d="M350 68 L350 220"/>
+  <text class="monos" x="338" y="84" text-anchor="end">RequestRide, CancelByDriver</text>
+
+  <!-- states -->
+  <rect class="focus" x="260" y="222" width="180" height="56" rx="28"/>
+  <text class="w" x="350" y="255" text-anchor="middle">Searching</text>
+  <rect class="neutral" x="620" y="222" width="170" height="56" rx="28"/>
+  <text class="lblb" x="705" y="255" text-anchor="middle">Offered</text>
+  <rect class="neutral" x="260" y="392" width="180" height="56" rx="28"/>
+  <text class="lblb" x="350" y="425" text-anchor="middle">Waiting</text>
+
+  <!-- exits -->
+  <rect class="warn" x="940" y="62" width="220" height="56" rx="28"/>
+  <text class="lblb" x="1050" y="95" text-anchor="middle">Exhausted</text>
+  <text class="sub" x="1050" y="138" text-anchor="middle">ride: NoDriverFound</text>
+  <rect class="kept" x="940" y="222" width="220" height="56" rx="28"/>
+  <text class="w" x="1050" y="255" text-anchor="middle">Accepted</text>
+  <text class="sub" x="1050" y="298" text-anchor="middle">ride: Assigned</text>
+  <rect class="warn" x="940" y="392" width="220" height="56" rx="28"/>
+  <text class="lblb" x="1050" y="425" text-anchor="middle">Withdrawn</text>
+  <text class="sub" x="1050" y="468" text-anchor="middle">ride: Cancelled</text>
+
+  <!-- Searching -> Exhausted -->
+  <path class="edgeF" d="M420 222 L420 90 L938 90"/>
+  <text class="monos" x="680" y="80" text-anchor="middle">search done [deadline passed] / tell rider</text>
+
+  <!-- Searching -> Offered -->
+  <path class="edge" d="M440 240 L618 240"/>
+  <text class="monos" x="529" y="186" text-anchor="middle">search done</text>
+  <text class="monos" x="529" y="201" text-anchor="middle">[a free driver]</text>
+  <text class="monos" x="529" y="216" text-anchor="middle">/ reserve, 15 s timer</text>
+
+  <!-- Offered -> Searching -->
+  <path class="edge" d="M620 264 L442 264"/>
+  <text class="monos" x="540" y="292" text-anchor="middle">DeclineOffer, GoOffline,</text>
+  <text class="monos" x="540" y="307" text-anchor="middle">offer timer [offer open]</text>
+  <text class="monos" x="540" y="322" text-anchor="middle">/ free driver, skip it</text>
+
+  <!-- Searching <-> Waiting -->
+  <path class="edge" d="M300 278 L300 390"/>
+  <text class="monos" x="292" y="320" text-anchor="end">search done</text>
+  <text class="monos" x="292" y="335" text-anchor="end">[nobody free]</text>
+  <text class="monos" x="292" y="350" text-anchor="end">/ 5 s retry timer</text>
+  <path class="edge" d="M400 392 L400 280"/>
+  <text class="monos" x="408" y="356">retry timer</text>
+
+  <!-- Offered -> Accepted -->
+  <path class="edgeK" d="M790 250 L938 250"/>
+  <text class="monos" x="885" y="240" text-anchor="middle">AcceptOffer</text>
+  <text class="monos" x="885" y="270" text-anchor="middle">[before</text>
+  <text class="monos" x="885" y="285" text-anchor="middle">ExpiresAt]</text>
+
+  <!-- box -> Withdrawn -->
+  <path class="edgeF" d="M830 420 L938 420"/>
+  <text class="monos" x="885" y="410" text-anchor="middle">CancelByRider</text>
+  <text class="monos" x="885" y="440" text-anchor="middle">/ free driver</text>
+</svg>

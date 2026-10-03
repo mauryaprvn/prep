@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="592" viewBox="0 0 1200 592" role="img" aria-labelledby="title desc">
+  <title id="title">DemoScript with capacity 2 under LRU and under LFU</title>
+  <desc id="desc">Eight commands of the static script. LRU keeps keys in recency order; LFU keeps a frequency for each key. Before PUT c, LRU order is b then a, and LFU has a at 3 and b at 2. PUT c evicts a under LRU, the least recent key, and b under LFU, the key with the lowest frequency. GET a then misses under LRU and hits under LFU; GET b does the opposite.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .monow { fill: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: #fafaf9; stroke: #a8a29e; stroke-width: 2; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .sentinel { fill: #f5f5f4; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 3; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .softK { fill: #eef3ef; stroke: #73907a; stroke-width: 1.5; }
+      .softF { fill: #f5e6df; stroke: #9a4d30; stroke-width: 1.5; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 1.5; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #9a4d30; stroke-width: 2.2; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2; marker-end: url(#ahK); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#73907a"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="592" fill="#fff"/>
+  <text class="h" x="40" y="40">DemoScript with capacity 2 under LRU and under LFU</text>
+  <text class="sub" x="40" y="62">Same input, same Cache, same Runner. Only the -policy flag differs, and it changes the victim of PUT c.</text>
+  <text class="lblb" x="40" y="108">Command</text>
+  <text class="lblb" x="220" y="100">LRU keys</text>
+  <text class="sub" x="220" y="116">newest first</text>
+  <text class="lblb" x="520" y="100">LFU keys</text>
+  <text class="sub" x="520" y="116">key:frequency</text>
+  <text class="lblb" x="840" y="108">LRU prints</text>
+  <text class="lblb" x="1010" y="108">LFU prints</text>
+  <text class="mono" x="40" y="152">PUT a 1</text>
+  <rect class="neutral" x="220" y="132" width="50" height="32" rx="6"/>
+  <text class="mono" x="245.0" y="152.5" text-anchor="middle">a</text>
+  <rect class="neutral" x="520" y="132" width="70" height="32" rx="6"/>
+  <text class="mono" x="555.0" y="152.5" text-anchor="middle">a:1</text>
+  <text class="mono" x="840" y="152">OK</text>
+  <text class="mono" x="1010" y="152">OK</text>
+  <line class="rule" x1="30" y1="170" x2="1170" y2="170"/>
+  <text class="mono" x="40" y="198">PUT b 2</text>
+  <rect class="neutral" x="220" y="178" width="50" height="32" rx="6"/>
+  <text class="mono" x="245.0" y="198.5" text-anchor="middle">b</text>
+  <rect class="neutral" x="284" y="178" width="50" height="32" rx="6"/>
+  <text class="mono" x="309.0" y="198.5" text-anchor="middle">a</text>
+  <rect class="neutral" x="520" y="178" width="70" height="32" rx="6"/>
+  <text class="mono" x="555.0" y="198.5" text-anchor="middle">a:1</text>
+  <rect class="neutral" x="604" y="178" width="70" height="32" rx="6"/>
+  <text class="mono" x="639.0" y="198.5" text-anchor="middle">b:1</text>
+  <text class="mono" x="840" y="198">OK</text>
+  <text class="mono" x="1010" y="198">OK</text>
+  <line class="rule" x1="30" y1="216" x2="1170" y2="216"/>
+  <text class="mono" x="40" y="244">GET a</text>
+  <rect class="neutral" x="220" y="224" width="50" height="32" rx="6"/>
+  <text class="mono" x="245.0" y="244.5" text-anchor="middle">a</text>
+  <rect class="neutral" x="284" y="224" width="50" height="32" rx="6"/>
+  <text class="mono" x="309.0" y="244.5" text-anchor="middle">b</text>
+  <rect class="neutral" x="520" y="224" width="70" height="32" rx="6"/>
+  <text class="mono" x="555.0" y="244.5" text-anchor="middle">a:2</text>
+  <rect class="neutral" x="604" y="224" width="70" height="32" rx="6"/>
+  <text class="mono" x="639.0" y="244.5" text-anchor="middle">b:1</text>
+  <text class="mono" x="840" y="244">1</text>
+  <text class="mono" x="1010" y="244">1</text>
+  <line class="rule" x1="30" y1="262" x2="1170" y2="262"/>
+  <text class="mono" x="40" y="290">GET a</text>
+  <rect class="neutral" x="220" y="270" width="50" height="32" rx="6"/>
+  <text class="mono" x="245.0" y="290.5" text-anchor="middle">a</text>
+  <rect class="neutral" x="284" y="270" width="50" height="32" rx="6"/>
+  <text class="mono" x="309.0" y="290.5" text-anchor="middle">b</text>
+  <rect class="neutral" x="520" y="270" width="70" height="32" rx="6"/>
+  <text class="mono" x="555.0" y="290.5" text-anchor="middle">a:3</text>
+  <rect class="neutral" x="604" y="270" width="70" height="32" rx="6"/>
+  <text class="mono" x="639.0" y="290.5" text-anchor="middle">b:1</text>
+  <text class="mono" x="840" y="290">1</text>
+  <text class="mono" x="1010" y="290">1</text>
+  <line class="rule" x1="30" y1="308" x2="1170" y2="308"/>
+  <text class="mono" x="40" y="336">GET b</text>
+  <rect class="neutral" x="220" y="316" width="50" height="32" rx="6"/>
+  <text class="mono" x="245.0" y="336.5" text-anchor="middle">b</text>
+  <rect class="neutral" x="284" y="316" width="50" height="32" rx="6"/>
+  <text class="mono" x="309.0" y="336.5" text-anchor="middle">a</text>
+  <rect class="neutral" x="520" y="316" width="70" height="32" rx="6"/>
+  <text class="mono" x="555.0" y="336.5" text-anchor="middle">a:3</text>
+  <rect class="neutral" x="604" y="316" width="70" height="32" rx="6"/>
+  <text class="mono" x="639.0" y="336.5" text-anchor="middle">b:2</text>
+  <text class="mono" x="840" y="336">2</text>
+  <text class="mono" x="1010" y="336">2</text>
+  <rect class="softF" x="30" y="356" width="1140" height="42" rx="8"/>
+  <line class="rule" x1="30" y1="354" x2="1170" y2="354"/>
+  <text class="monof" x="40" y="382">PUT c 3</text>
+  <rect class="neutral" x="220" y="362" width="50" height="32" rx="6"/>
+  <text class="mono" x="245.0" y="382.5" text-anchor="middle">c</text>
+  <rect class="neutral" x="284" y="362" width="50" height="32" rx="6"/>
+  <text class="mono" x="309.0" y="382.5" text-anchor="middle">b</text>
+  <rect class="focus" x="358" y="362" width="100" height="32" rx="6"/>
+  <text class="monow" x="408.0" y="382.5" text-anchor="middle">a evicted</text>
+  <rect class="neutral" x="520" y="362" width="70" height="32" rx="6"/>
+  <text class="mono" x="555.0" y="382.5" text-anchor="middle">a:3</text>
+  <rect class="neutral" x="604" y="362" width="70" height="32" rx="6"/>
+  <text class="mono" x="639.0" y="382.5" text-anchor="middle">c:1</text>
+  <rect class="focus" x="698" y="362" width="100" height="32" rx="6"/>
+  <text class="monow" x="748.0" y="382.5" text-anchor="middle">b evicted</text>
+  <text class="monof" x="840" y="382">OK, evicted a</text>
+  <text class="monof" x="1010" y="382">OK, evicted b</text>
+  <line class="rule" x1="30" y1="400" x2="1170" y2="400"/>
+  <text class="mono" x="40" y="428">GET a</text>
+  <rect class="neutral" x="220" y="408" width="50" height="32" rx="6"/>
+  <text class="mono" x="245.0" y="428.5" text-anchor="middle">c</text>
+  <rect class="neutral" x="284" y="408" width="50" height="32" rx="6"/>
+  <text class="mono" x="309.0" y="428.5" text-anchor="middle">b</text>
+  <rect class="neutral" x="520" y="408" width="70" height="32" rx="6"/>
+  <text class="mono" x="555.0" y="428.5" text-anchor="middle">a:4</text>
+  <rect class="neutral" x="604" y="408" width="70" height="32" rx="6"/>
+  <text class="mono" x="639.0" y="428.5" text-anchor="middle">c:1</text>
+  <text class="monof" x="840" y="428">NOT FOUND</text>
+  <text class="monof" x="1010" y="428">1</text>
+  <line class="rule" x1="30" y1="446" x2="1170" y2="446"/>
+  <text class="mono" x="40" y="474">GET b</text>
+  <rect class="neutral" x="220" y="454" width="50" height="32" rx="6"/>
+  <text class="mono" x="245.0" y="474.5" text-anchor="middle">b</text>
+  <rect class="neutral" x="284" y="454" width="50" height="32" rx="6"/>
+  <text class="mono" x="309.0" y="474.5" text-anchor="middle">c</text>
+  <rect class="neutral" x="520" y="454" width="70" height="32" rx="6"/>
+  <text class="mono" x="555.0" y="474.5" text-anchor="middle">a:4</text>
+  <rect class="neutral" x="604" y="454" width="70" height="32" rx="6"/>
+  <text class="mono" x="639.0" y="474.5" text-anchor="middle">c:1</text>
+  <text class="monof" x="840" y="474">2</text>
+  <text class="monof" x="1010" y="474">NOT FOUND</text>
+  <rect class="softK" x="40" y="508" width="1120" height="66" rx="10"/>
+  <text class="lbl" x="60" y="536">Before PUT c: LRU order is b, a, so a is the least recent. LFU has a:3 and b:2, so b has the lowest frequency.</text>
+  <text class="lbl" x="60" y="558">a was used often but not lately. LRU drops it; LFU keeps it.</text>
+</svg>

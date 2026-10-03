@@ -1,46 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="316" viewBox="0 0 720 316" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="380" viewBox="0 0 760 380" role="img" aria-labelledby="t d">
   <title id="t">Parts of a generic function declaration and call</title>
-  <desc id="d">The declaration func Sum[T int | float64](xs []T) T. The square brackets hold the type parameter list. Inside it, T is the type parameter and int | float64 is its constraint. xs []T is an ordinary value parameter whose type uses T, and the final T is the result type. Below, the call Sum[int](cents): int is the type argument that replaces T, and cents is the ordinary value argument.</desc>
+  <desc id="d">The declaration func Sum[T int | float64](xs []T) T. The square brackets hold the type parameter list. Inside it, T is the type parameter and int | float64 is its constraint. xs []T is an ordinary value parameter whose type uses T, and the final T is the result type. Below, two calls. In Sum[int](cents), int is the type argument written out and cents is the value argument. In Sum(cents), the compiler infers T = int by matching the type of cents, []int, against []T.</desc>
   <defs>
     <style>
-      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
+      .t{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;fill:#172033}
       .title{font-size:15px;font-weight:700}
-      .lab{font-size:12px;fill:#526077}
-      .labk{font-size:12px;font-weight:700;fill:#1d4ed8}
-      .code{font-family:ui-monospace,Menlo,monospace;font-size:18px;fill:#172033}
+      .lab{font-size:12.5px;fill:#526077}
+      .labk{font-size:12.5px;font-weight:700;fill:#1d4ed8}
+      .code{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:20px;fill:#172033}
       .brace{fill:none;stroke:#4f78b8;stroke-width:1.6}
       .tick{stroke:#94a3b8;stroke-width:1.2}
       .hl{fill:#dbeafe}
+      .hl2{fill:#fde68a}
       .mid{text-anchor:middle}
     </style>
   </defs>
-  <rect width="720" height="316" fill="#ffffff"/>
+  <rect width="760" height="380" fill="#ffffff"/>
   <text class="t title" x="28" y="28">Declaration</text>
 
-  <!-- highlight the type parameter list: chars 8..24 at 10.8px each, origin x=60 -->
-  <rect class="hl" x="146.4" y="112" width="183.6" height="26" rx="4"/>
-  <text class="code" x="60" y="131" textLength="378" lengthAdjust="spacingAndGlyphs">func Sum[T int | float64](xs []T) T</text>
+  <!-- code origin x=60, 12px per character, 35 characters -->
+  <rect class="hl" x="156" y="113" width="204" height="28" rx="4"/>
+  <text class="code" x="60" y="133" textLength="420" lengthAdjust="spacingAndGlyphs">func Sum[T int | float64](xs []T) T</text>
 
-  <!-- brace above type parameter list -->
-  <path class="brace" d="M147,100 v-8 h182 v8"/>
-  <text class="t labk mid" x="238" y="80">type parameter list</text>
+  <!-- above the code: type parameter list brace and result type -->
+  <path class="brace" d="M157,104 v-8 h202 v8"/>
+  <text class="t labk mid" x="258" y="84">type parameter list</text>
+  <line class="tick" x1="474" y1="110" x2="474" y2="90"/>
+  <text class="t lab mid" x="474" y="82">result type</text>
 
-  <!-- ticks below tokens -->
-  <line class="tick" x1="162.6" y1="142" x2="162.6" y2="166"/>
-  <text class="t lab mid" x="162.6" y="180">type parameter</text>
+  <!-- below the code -->
+  <line class="tick" x1="174" y1="146" x2="174" y2="168"/>
+  <text class="t lab mid" x="174" y="184">type parameter</text>
+  <line class="tick" x1="270" y1="146" x2="270" y2="204"/>
+  <text class="t lab mid" x="270" y="220">constraint: the types T may be</text>
+  <line class="tick" x1="408" y1="146" x2="408" y2="168"/>
+  <text class="t lab mid" x="408" y="184">value parameter of type []T</text>
 
-  <line class="tick" x1="249" y1="142" x2="249" y2="198"/>
-  <text class="t lab mid" x="249" y="212">constraint: the types T may be</text>
+  <text class="t title" x="28" y="262">Calls</text>
 
-  <line class="tick" x1="373.2" y1="142" x2="373.2" y2="166"/>
-  <text class="t lab mid" x="373.2" y="180">value parameter of type []T</text>
+  <rect class="hl" x="108" y="278" width="36" height="28" rx="4"/>
+  <text class="code" x="60" y="298" textLength="180" lengthAdjust="spacingAndGlyphs">Sum[int](cents)</text>
+  <text class="t lab" x="290" y="290"><tspan class="labk">int</tspan> is the type argument, written out. It replaces T.</text>
+  <text class="t lab" x="290" y="308"><tspan class="labk">cents</tspan> is the value argument, a []int.</text>
 
-  <line class="tick" x1="432.6" y1="142" x2="432.6" y2="198"/>
-  <text class="t lab" x="424" y="212">result type</text>
-
-  <text class="t title" x="28" y="250">Call</text>
-  <rect class="hl" x="102.2" y="264" width="34.4" height="26" rx="4"/>
-  <text class="code" x="60" y="283" textLength="162" lengthAdjust="spacingAndGlyphs">Sum[int](cents)</text>
-  <text class="t lab" x="260" y="276"><tspan class="labk">int</tspan> is the type argument. The compiler puts it in place of T.</text>
-  <text class="t lab" x="260" y="296"><tspan class="labk">cents</tspan> is the ordinary value argument, a []int.</text>
+  <rect class="hl2" x="108" y="324" width="60" height="28" rx="4"/>
+  <text class="code" x="60" y="344" textLength="120" lengthAdjust="spacingAndGlyphs">Sum(cents)</text>
+  <text class="t lab" x="290" y="336">No type argument written. The compiler matches []int against []T</text>
+  <text class="t lab" x="290" y="354">and infers T = int, then compiles the call as Sum[int](cents).</text>
 </svg>

@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+  <title id="title">attacked(e4, Black): probes outward from e4</title>
+  <desc id="desc">A board with a white king on e4. The attack test reads the eight knight squares, the eight neighbours, the two pawn squares d5 and f5, and eight rays from e4. The up-left ray reaches a black bishop on b7, so e4 is attacked. The up ray stops at a black pawn on e5 and the right ray stops at a white knight on f4, which blocks a black rook on h4.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lbls { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .coord { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monob { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .resk { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .pw { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-weight: 700; }
+      .pb { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-weight: 700; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 1.5; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .keptbg { fill: #e3ebe4; stroke: #506b56; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #6f8c75; stroke-width: 2.5; marker-end: url(#ahK); }
+      .dash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 5; }
+      .dashF { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 6 4; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#6f8c75"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="600" fill="#fff"/>
+  <text class="h" x="40" y="44" text-anchor="start">attacked(e4, Black): probes outward from e4</text>
+  <text class="sub" x="40" y="68" text-anchor="start">The test visits the squares around e4, not the black pieces</text>
+  <rect x="56" y="470" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="110" y="470" width="54" height="54" fill="#fafaf9"/>
+  <rect x="164" y="470" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="218" y="470" width="54" height="54" fill="#fafaf9"/>
+  <rect x="272" y="470" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="326" y="470" width="54" height="54" fill="#fafaf9"/>
+  <rect x="380" y="470" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="434" y="470" width="54" height="54" fill="#fafaf9"/>
+  <rect x="56" y="416" width="54" height="54" fill="#fafaf9"/>
+  <rect x="110" y="416" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="164" y="416" width="54" height="54" fill="#fafaf9"/>
+  <rect x="218" y="416" width="54" height="54" fill="#e3ebe4"/>
+  <rect x="272" y="416" width="54" height="54" fill="#fafaf9"/>
+  <rect x="326" y="416" width="54" height="54" fill="#e3ebe4"/>
+  <rect x="380" y="416" width="54" height="54" fill="#fafaf9"/>
+  <rect x="434" y="416" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="56" y="362" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="110" y="362" width="54" height="54" fill="#fafaf9"/>
+  <rect x="164" y="362" width="54" height="54" fill="#e3ebe4"/>
+  <rect x="218" y="362" width="54" height="54" fill="#fafaf9"/>
+  <rect x="272" y="362" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="326" y="362" width="54" height="54" fill="#fafaf9"/>
+  <rect x="380" y="362" width="54" height="54" fill="#e3ebe4"/>
+  <rect x="434" y="362" width="54" height="54" fill="#fafaf9"/>
+  <rect x="56" y="308" width="54" height="54" fill="#fafaf9"/>
+  <rect x="110" y="308" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="164" y="308" width="54" height="54" fill="#fafaf9"/>
+  <rect x="218" y="308" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="272" y="308" width="54" height="54" fill="#fafaf9"/>
+  <rect x="326" y="308" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="380" y="308" width="54" height="54" fill="#fafaf9"/>
+  <rect x="434" y="308" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="56" y="254" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="110" y="254" width="54" height="54" fill="#fafaf9"/>
+  <rect x="164" y="254" width="54" height="54" fill="#e3ebe4"/>
+  <rect x="218" y="254" width="54" height="54" fill="#f5e6df"/>
+  <rect x="272" y="254" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="326" y="254" width="54" height="54" fill="#fafaf9"/>
+  <rect x="380" y="254" width="54" height="54" fill="#e3ebe4"/>
+  <rect x="434" y="254" width="54" height="54" fill="#fafaf9"/>
+  <rect x="56" y="200" width="54" height="54" fill="#fafaf9"/>
+  <rect x="110" y="200" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="164" y="200" width="54" height="54" fill="#f5e6df"/>
+  <rect x="218" y="200" width="54" height="54" fill="#e3ebe4"/>
+  <rect x="272" y="200" width="54" height="54" fill="#fafaf9"/>
+  <rect x="326" y="200" width="54" height="54" fill="#e3ebe4"/>
+  <rect x="380" y="200" width="54" height="54" fill="#fafaf9"/>
+  <rect x="434" y="200" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="56" y="146" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="110" y="146" width="54" height="54" fill="#f5e6df"/>
+  <rect x="164" y="146" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="218" y="146" width="54" height="54" fill="#fafaf9"/>
+  <rect x="272" y="146" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="326" y="146" width="54" height="54" fill="#fafaf9"/>
+  <rect x="380" y="146" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="434" y="146" width="54" height="54" fill="#fafaf9"/>
+  <rect x="56" y="92" width="54" height="54" fill="#fafaf9"/>
+  <rect x="110" y="92" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="164" y="92" width="54" height="54" fill="#fafaf9"/>
+  <rect x="218" y="92" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="272" y="92" width="54" height="54" fill="#fafaf9"/>
+  <rect x="326" y="92" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="380" y="92" width="54" height="54" fill="#fafaf9"/>
+  <rect x="434" y="92" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="56" y="92" width="432" height="432" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+  <rect x="274" y="310" width="50" height="50" fill="none" stroke="#44403c" stroke-width="3"/>
+  <text class="coord" x="83.0" y="541" text-anchor="middle">a</text>
+  <text class="coord" x="137.0" y="541" text-anchor="middle">b</text>
+  <text class="coord" x="191.0" y="541" text-anchor="middle">c</text>
+  <text class="coord" x="245.0" y="541" text-anchor="middle">d</text>
+  <text class="coord" x="299.0" y="541" text-anchor="middle">e</text>
+  <text class="coord" x="353.0" y="541" text-anchor="middle">f</text>
+  <text class="coord" x="407.0" y="541" text-anchor="middle">g</text>
+  <text class="coord" x="461.0" y="541" text-anchor="middle">h</text>
+  <text class="coord" x="46" y="501.0" text-anchor="middle">1</text>
+  <text class="coord" x="46" y="447.0" text-anchor="middle">2</text>
+  <text class="coord" x="46" y="393.0" text-anchor="middle">3</text>
+  <text class="coord" x="46" y="339.0" text-anchor="middle">4</text>
+  <text class="coord" x="46" y="285.0" text-anchor="middle">5</text>
+  <text class="coord" x="46" y="231.0" text-anchor="middle">6</text>
+  <text class="coord" x="46" y="177.0" text-anchor="middle">7</text>
+  <text class="coord" x="46" y="123.0" text-anchor="middle">8</text>
+  <circle cx="299.0" cy="335.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="299.0" y="343.2" text-anchor="middle" style="font-size: 22.7px">K</text>
+  <circle cx="137.0" cy="173.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="137.0" y="181.2" text-anchor="middle" style="font-size: 22.7px">B</text>
+  <circle cx="299.0" cy="281.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="299.0" y="289.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="353.0" cy="335.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="353.0" y="343.2" text-anchor="middle" style="font-size: 22.7px">N</text>
+  <circle cx="461.0" cy="335.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="461.0" y="343.2" text-anchor="middle" style="font-size: 22.7px">R</text>
+  <circle cx="407.0" cy="173.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="407.0" y="181.2" text-anchor="middle" style="font-size: 22.7px">N</text>
+  <circle cx="299.0" cy="119.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="299.0" y="127.2" text-anchor="middle" style="font-size: 22.7px">K</text>
+  <path d="M299.0 313.0 L299.0 302.0" fill="none" stroke="#a8a29e" stroke-width="2" stroke-dasharray="5 4"/>
+  <path d="M321.0 335.0 L332.0 335.0" fill="none" stroke="#a8a29e" stroke-width="2" stroke-dasharray="5 4"/>
+  <path d="M277.0 335.0 L89.0 335.0" fill="none" stroke="#a8a29e" stroke-width="2" stroke-dasharray="5 4"/>
+  <path d="M299.0 357.0 L299.0 491.0" fill="none" stroke="#a8a29e" stroke-width="2" stroke-dasharray="5 4"/>
+  <path d="M314.6 350.6 L456.8 492.8" fill="none" stroke="#a8a29e" stroke-width="2" stroke-dasharray="5 4"/>
+  <path d="M314.6 319.4 L456.8 177.2" fill="none" stroke="#a8a29e" stroke-width="2" stroke-dasharray="5 4"/>
+  <path d="M283.4 350.6 L141.2 492.8" fill="none" stroke="#a8a29e" stroke-width="2" stroke-dasharray="5 4"/>
+  <path class="edgeF" d="M152.6 188.6 L283.4 319.4"/>
+  <rect x="224" y="260" width="42" height="42" fill="none" stroke="#78716c" stroke-width="2" stroke-dasharray="4 3"/>
+  <rect x="332" y="260" width="42" height="42" fill="none" stroke="#78716c" stroke-width="2" stroke-dasharray="4 3"/>
+  <text class="sub" x="540" y="120" text-anchor="start">Probe</text>
+  <text class="sub" x="670" y="120" text-anchor="start">Squares read from e4</text>
+  <text class="sub" x="1010" y="120" text-anchor="start">Black piece found</text>
+  <line class="rule" x1="540" y1="130" x2="1170" y2="130"/>
+  <text class="monob" x="540" y="160" text-anchor="start">knight</text>
+  <text class="lbls" x="670" y="160" text-anchor="start">d6 f6 c5 g5 c3 g3 d2 f2</text>
+  <text class="lbls" x="1010" y="160" text-anchor="start">none</text>
+  <text class="monob" x="540" y="188" text-anchor="start">king</text>
+  <text class="lbls" x="670" y="188" text-anchor="start">the 8 neighbours</text>
+  <text class="lbls" x="1010" y="188" text-anchor="start">none</text>
+  <text class="monob" x="540" y="216" text-anchor="start">pawn</text>
+  <text class="lbls" x="670" y="216" text-anchor="start">d5 f5: a black pawn there</text>
+  <text class="lbls" x="1010" y="216" text-anchor="start">none</text>
+  <text class="lbls" x="670" y="244" text-anchor="start">would capture on e4</text>
+  <text class="monob" x="540" y="272" text-anchor="start">rook rays</text>
+  <text class="lbls" x="670" y="272" text-anchor="start">up: stops at e5, a pawn</text>
+  <text class="lbls" x="1010" y="272" text-anchor="start">none</text>
+  <text class="lbls" x="670" y="300" text-anchor="start">right: stops at f4, a white piece</text>
+  <text class="lbls" x="670" y="328" text-anchor="start">left and down: the edge</text>
+  <text class="monob" x="540" y="356" text-anchor="start">bishop rays</text>
+  <text class="lbls" x="670" y="356" text-anchor="start">up-left: d5, c6, then b7</text>
+  <text class="res" x="1010" y="356" text-anchor="start">bishop</text>
+  <text class="lbls" x="670" y="384" text-anchor="start">the other three: the edge</text>
+  <rect class="warn" x="540" y="440" width="630" height="70" rx="10"/>
+  <text class="lbl" x="560" y="468" text-anchor="start">Result: true. The first piece on the b7–e4 diagonal is a black bishop.</text>
+  <text class="lbls" x="560" y="490" text-anchor="start">The pawn on e5 stands in front of e4, so it does not attack it.</text>
+  <text class="lbls" x="540" y="545" text-anchor="start">A ray stops at the first piece of either colour. The rook on h4 is behind</text>
+  <text class="lbls" x="540" y="565" text-anchor="start">the white knight on f4, and the knight on g7 is not a knight step from e4.</text>
+</svg>

@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">Shuffle on and off during B</title>
+  <desc id="desc">Three frames. 1: shuffle off, the play order is A B C D E with the cursor on B, the user queue holds X, and up next is X C D E. 2: after SetShuffle(true) with draws 1, 2 and 0, the order is B E A D C with the cursor on B at the front; B is still play-1; up next is X E A D C. 3: after SetShuffle(false), the order is A B C D E again with the cursor on B, at context position 1; up next is X C D E, and A waits for the next cycle. The user queue does not change in any frame.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13.5px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .big { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .bigw { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 700; }
+      .monos { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; }
+      .monow { fill: #fbe9e1; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 700; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .behind { fill: #e7e5e4; stroke: #a8a29e; stroke-width: 1.5; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 1.5; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 1.5; }
+      .panel { fill: #fafaf9; stroke: #a8a29e; stroke-width: 1.5; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1200" height="500" fill="#fff"/>
+
+  <text class="h" x="40" y="40">Shuffle on and off during B</text>
+  <text class="sub" x="40" y="62">Context positions: 0 A, 1 B, 2 C, 3 D, 4 E. The current track, its play and the user queue never change.</text>
+
+  <!-- 1. Shuffle off -->
+  <rect class="panel" x="40" y="86" width="350" height="330" rx="10"/>
+  <text class="lblb" x="58" y="112">1. Shuffle off</text>
+  <text class="monos" x="58" y="132">Play(Road Trip, start = 1), AddToQueue(X)</text>
+  <text class="sub" x="58" y="162">play order: context position and track</text>
+  <rect class="behind" x="58" y="172" width="56" height="50" rx="6"/>
+  <text class="monos" x="64" y="186">0</text>
+  <text class="big" x="86" y="207" text-anchor="middle">A</text>
+  <rect class="focus" x="122" y="172" width="56" height="50" rx="6"/>
+  <text class="monow" x="128" y="186">1</text>
+  <text class="bigw" x="150" y="207" text-anchor="middle">B</text>
+  <rect class="neutral" x="186" y="172" width="56" height="50" rx="6"/>
+  <text class="monos" x="192" y="186">2</text>
+  <text class="big" x="214" y="207" text-anchor="middle">C</text>
+  <rect class="neutral" x="250" y="172" width="56" height="50" rx="6"/>
+  <text class="monos" x="256" y="186">3</text>
+  <text class="big" x="278" y="207" text-anchor="middle">D</text>
+  <rect class="neutral" x="314" y="172" width="56" height="50" rx="6"/>
+  <text class="monos" x="320" y="186">4</text>
+  <text class="big" x="342" y="207" text-anchor="middle">E</text>
+  <path d="M150 228 L142 242 L158 242 Z" fill="#9a4d30"/>
+  <text class="res" x="150" y="260" text-anchor="middle">cursor</text>
+  <text class="sub" x="58" y="288">user queue</text>
+  <rect class="kept" x="58" y="296" width="56" height="40" rx="6"/>
+  <text class="bigw" x="86" y="322" text-anchor="middle">X</text>
+  <text class="sub" x="58" y="360">up next</text>
+  <rect class="kept" x="58" y="368" width="56" height="36" rx="6"/>
+  <text class="bigw" x="86" y="392" text-anchor="middle">X</text>
+  <rect class="neutral" x="122" y="368" width="56" height="36" rx="6"/>
+  <text class="big" x="150" y="392" text-anchor="middle">C</text>
+  <rect class="neutral" x="186" y="368" width="56" height="36" rx="6"/>
+  <text class="big" x="214" y="392" text-anchor="middle">D</text>
+  <rect class="neutral" x="250" y="368" width="56" height="36" rx="6"/>
+  <text class="big" x="278" y="392" text-anchor="middle">E</text>
+  <text class="lbl" x="44" y="442">B is play-1. A is behind the cursor.</text>
+  <!-- 2. SetShuffle(true) -->
+  <rect class="panel" x="430" y="86" width="350" height="330" rx="10"/>
+  <text class="lblb" x="448" y="112">2. SetShuffle(true)</text>
+  <text class="monos" x="448" y="132">draws IntN(4)=1, IntN(3)=2, IntN(2)=0</text>
+  <text class="sub" x="448" y="162">play order: context position and track</text>
+  <rect class="focus" x="448" y="172" width="56" height="50" rx="6"/>
+  <text class="monow" x="454" y="186">1</text>
+  <text class="bigw" x="476" y="207" text-anchor="middle">B</text>
+  <rect class="neutral" x="512" y="172" width="56" height="50" rx="6"/>
+  <text class="monos" x="518" y="186">4</text>
+  <text class="big" x="540" y="207" text-anchor="middle">E</text>
+  <rect class="neutral" x="576" y="172" width="56" height="50" rx="6"/>
+  <text class="monos" x="582" y="186">0</text>
+  <text class="big" x="604" y="207" text-anchor="middle">A</text>
+  <rect class="neutral" x="640" y="172" width="56" height="50" rx="6"/>
+  <text class="monos" x="646" y="186">3</text>
+  <text class="big" x="668" y="207" text-anchor="middle">D</text>
+  <rect class="neutral" x="704" y="172" width="56" height="50" rx="6"/>
+  <text class="monos" x="710" y="186">2</text>
+  <text class="big" x="732" y="207" text-anchor="middle">C</text>
+  <path d="M476 228 L468 242 L484 242 Z" fill="#9a4d30"/>
+  <text class="res" x="476" y="260" text-anchor="middle">cursor</text>
+  <text class="sub" x="448" y="288">user queue</text>
+  <rect class="kept" x="448" y="296" width="56" height="40" rx="6"/>
+  <text class="bigw" x="476" y="322" text-anchor="middle">X</text>
+  <text class="sub" x="448" y="360">up next</text>
+  <rect class="kept" x="448" y="368" width="56" height="36" rx="6"/>
+  <text class="bigw" x="476" y="392" text-anchor="middle">X</text>
+  <rect class="neutral" x="512" y="368" width="56" height="36" rx="6"/>
+  <text class="big" x="540" y="392" text-anchor="middle">E</text>
+  <rect class="neutral" x="576" y="368" width="56" height="36" rx="6"/>
+  <text class="big" x="604" y="392" text-anchor="middle">A</text>
+  <rect class="neutral" x="640" y="368" width="56" height="36" rx="6"/>
+  <text class="big" x="668" y="392" text-anchor="middle">D</text>
+  <rect class="neutral" x="704" y="368" width="56" height="36" rx="6"/>
+  <text class="big" x="732" y="392" text-anchor="middle">C</text>
+  <text class="lbl" x="434" y="442">B moves to the front and is still play-1.</text>
+  <text class="lbl" x="434" y="462">Fisher-Yates orders the other four, A too.</text>
+  <!-- 3. SetShuffle(false) -->
+  <rect class="panel" x="820" y="86" width="350" height="330" rx="10"/>
+  <text class="lblb" x="838" y="112">3. SetShuffle(false)</text>
+  <text class="monos" x="838" y="132">cursor = the context position of B</text>
+  <text class="sub" x="838" y="162">play order: context position and track</text>
+  <rect class="behind" x="838" y="172" width="56" height="50" rx="6"/>
+  <text class="monos" x="844" y="186">0</text>
+  <text class="big" x="866" y="207" text-anchor="middle">A</text>
+  <rect class="focus" x="902" y="172" width="56" height="50" rx="6"/>
+  <text class="monow" x="908" y="186">1</text>
+  <text class="bigw" x="930" y="207" text-anchor="middle">B</text>
+  <rect class="neutral" x="966" y="172" width="56" height="50" rx="6"/>
+  <text class="monos" x="972" y="186">2</text>
+  <text class="big" x="994" y="207" text-anchor="middle">C</text>
+  <rect class="neutral" x="1030" y="172" width="56" height="50" rx="6"/>
+  <text class="monos" x="1036" y="186">3</text>
+  <text class="big" x="1058" y="207" text-anchor="middle">D</text>
+  <rect class="neutral" x="1094" y="172" width="56" height="50" rx="6"/>
+  <text class="monos" x="1100" y="186">4</text>
+  <text class="big" x="1122" y="207" text-anchor="middle">E</text>
+  <path d="M930 228 L922 242 L938 242 Z" fill="#9a4d30"/>
+  <text class="res" x="930" y="260" text-anchor="middle">cursor</text>
+  <text class="sub" x="838" y="288">user queue</text>
+  <rect class="kept" x="838" y="296" width="56" height="40" rx="6"/>
+  <text class="bigw" x="866" y="322" text-anchor="middle">X</text>
+  <text class="sub" x="838" y="360">up next</text>
+  <rect class="kept" x="838" y="368" width="56" height="36" rx="6"/>
+  <text class="bigw" x="866" y="392" text-anchor="middle">X</text>
+  <rect class="neutral" x="902" y="368" width="56" height="36" rx="6"/>
+  <text class="big" x="930" y="392" text-anchor="middle">C</text>
+  <rect class="neutral" x="966" y="368" width="56" height="36" rx="6"/>
+  <text class="big" x="994" y="392" text-anchor="middle">D</text>
+  <rect class="neutral" x="1030" y="368" width="56" height="36" rx="6"/>
+  <text class="big" x="1058" y="392" text-anchor="middle">E</text>
+  <text class="lbl" x="824" y="442">The context order goes on after B.</text>
+  <text class="lbl" x="824" y="462">A waits for the next cycle.</text>
+</svg>

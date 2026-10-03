@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="490" viewBox="0 0 1200 490" role="img" aria-labelledby="title desc">
+  <title id="title">heap.Push(h, 1) and heap.Pop(h) on a min-heap</title>
+  <desc id="desc">heap.Push calls your Push, which appends 1, then sifts it up to the root. heap.Pop swaps the root with the last element, sifts the new root down over the first n-1 cells, then calls your Pop, which removes and returns the last element.</desc>
+  <defs>
+    <style>
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .cap { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .pkg { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .you { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .cell { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .hot { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .val { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 18px; text-anchor: middle; dominant-baseline: central; }
+      .valHot { fill: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 18px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+      .idx { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; text-anchor: middle; }
+      .out { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .result { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .note { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .arrow { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="490" fill="#ffffff"/>
+  <text class="h" x="40" y="40">heap.Push(h, 1) on [2 5 8]</text>
+  <text class="cap" x="40" y="90">start</text>
+  <rect class="cell" x="40" y="126" width="50" height="50" rx="8"/>
+  <text class="val" x="65.0" y="151.0">2</text>
+  <text class="idx" x="65.0" y="193">0</text>
+  <rect class="cell" x="98" y="126" width="50" height="50" rx="8"/>
+  <text class="val" x="123.0" y="151.0">5</text>
+  <text class="idx" x="123.0" y="193">1</text>
+  <rect class="cell" x="156" y="126" width="50" height="50" rx="8"/>
+  <text class="val" x="181.0" y="151.0">8</text>
+  <text class="idx" x="181.0" y="193">2</text>
+  <path class="arrow" d="M282,151 L316,151"/>
+  <text class="cap" x="330" y="90">1. your Push appends 1</text>
+  <text class="you" x="330" y="109">your method</text>
+  <rect class="cell" x="330" y="126" width="50" height="50" rx="8"/>
+  <text class="val" x="355.0" y="151.0">2</text>
+  <text class="idx" x="355.0" y="193">0</text>
+  <rect class="cell" x="388" y="126" width="50" height="50" rx="8"/>
+  <text class="val" x="413.0" y="151.0">5</text>
+  <text class="idx" x="413.0" y="193">1</text>
+  <rect class="cell" x="446" y="126" width="50" height="50" rx="8"/>
+  <text class="val" x="471.0" y="151.0">8</text>
+  <text class="idx" x="471.0" y="193">2</text>
+  <rect class="hot" x="504" y="126" width="50" height="50" rx="8"/>
+  <text class="valHot" x="529.0" y="151.0">1</text>
+  <text class="idx" x="529.0" y="193">3</text>
+  <path class="arrow" d="M572,151 L606,151"/>
+  <text class="cap" x="620" y="90">2. up(3): 1 swaps past 5, then 2</text>
+  <text class="pkg" x="620" y="109">container/heap</text>
+  <rect class="hot" x="620" y="126" width="50" height="50" rx="8"/>
+  <text class="valHot" x="645.0" y="151.0">1</text>
+  <text class="idx" x="645.0" y="193">0</text>
+  <rect class="cell" x="678" y="126" width="50" height="50" rx="8"/>
+  <text class="val" x="703.0" y="151.0">2</text>
+  <text class="idx" x="703.0" y="193">1</text>
+  <rect class="cell" x="736" y="126" width="50" height="50" rx="8"/>
+  <text class="val" x="761.0" y="151.0">8</text>
+  <text class="idx" x="761.0" y="193">2</text>
+  <rect class="cell" x="794" y="126" width="50" height="50" rx="8"/>
+  <text class="val" x="819.0" y="151.0">5</text>
+  <text class="idx" x="819.0" y="193">3</text>
+  <text class="note" x="910" y="118">Calling h.Push(1) yourself</text>
+  <text class="note" x="910" y="138">stops after step 1: the slice</text>
+  <text class="note" x="910" y="158">is no longer a heap.</text>
+  <line class="rule" x1="40" y1="240" x2="1160" y2="240"/>
+  <text class="h" x="40" y="282">heap.Pop(h) on [1 2 8 5]</text>
+  <text class="cap" x="40" y="332">start</text>
+  <rect class="hot" x="40" y="368" width="50" height="50" rx="8"/>
+  <text class="valHot" x="65.0" y="393.0">1</text>
+  <text class="idx" x="65.0" y="435">0</text>
+  <rect class="cell" x="98" y="368" width="50" height="50" rx="8"/>
+  <text class="val" x="123.0" y="393.0">2</text>
+  <text class="idx" x="123.0" y="435">1</text>
+  <rect class="cell" x="156" y="368" width="50" height="50" rx="8"/>
+  <text class="val" x="181.0" y="393.0">8</text>
+  <text class="idx" x="181.0" y="435">2</text>
+  <rect class="cell" x="214" y="368" width="50" height="50" rx="8"/>
+  <text class="val" x="239.0" y="393.0">5</text>
+  <text class="idx" x="239.0" y="435">3</text>
+  <path class="arrow" d="M282,393 L316,393"/>
+  <text class="cap" x="330" y="332">1. Swap(0, 3): min goes last</text>
+  <text class="pkg" x="330" y="351">container/heap</text>
+  <rect class="cell" x="330" y="368" width="50" height="50" rx="8"/>
+  <text class="val" x="355.0" y="393.0">5</text>
+  <text class="idx" x="355.0" y="435">0</text>
+  <rect class="cell" x="388" y="368" width="50" height="50" rx="8"/>
+  <text class="val" x="413.0" y="393.0">2</text>
+  <text class="idx" x="413.0" y="435">1</text>
+  <rect class="cell" x="446" y="368" width="50" height="50" rx="8"/>
+  <text class="val" x="471.0" y="393.0">8</text>
+  <text class="idx" x="471.0" y="435">2</text>
+  <rect class="hot" x="504" y="368" width="50" height="50" rx="8"/>
+  <text class="valHot" x="529.0" y="393.0">1</text>
+  <text class="idx" x="529.0" y="435">3</text>
+  <rect class="out" x="500" y="364" width="58" height="58" rx="10"/>
+  <text class="sub" x="529.0" y="454" text-anchor="middle">outside heap</text>
+  <path class="arrow" d="M572,393 L606,393"/>
+  <text class="cap" x="620" y="332">2. down(0) over cells 0..2</text>
+  <text class="pkg" x="620" y="351">container/heap</text>
+  <rect class="cell" x="620" y="368" width="50" height="50" rx="8"/>
+  <text class="val" x="645.0" y="393.0">2</text>
+  <text class="idx" x="645.0" y="435">0</text>
+  <rect class="cell" x="678" y="368" width="50" height="50" rx="8"/>
+  <text class="val" x="703.0" y="393.0">5</text>
+  <text class="idx" x="703.0" y="435">1</text>
+  <rect class="cell" x="736" y="368" width="50" height="50" rx="8"/>
+  <text class="val" x="761.0" y="393.0">8</text>
+  <text class="idx" x="761.0" y="435">2</text>
+  <rect class="hot" x="794" y="368" width="50" height="50" rx="8"/>
+  <text class="valHot" x="819.0" y="393.0">1</text>
+  <text class="idx" x="819.0" y="435">3</text>
+  <rect class="out" x="790" y="364" width="58" height="58" rx="10"/>
+  <text class="sub" x="819.0" y="454" text-anchor="middle">outside heap</text>
+  <path class="arrow" d="M862,393 L896,393"/>
+  <text class="cap" x="910" y="332">3. your Pop removes the last</text>
+  <text class="you" x="910" y="351">your method</text>
+  <rect class="cell" x="910" y="368" width="50" height="50" rx="8"/>
+  <text class="val" x="935.0" y="393.0">2</text>
+  <text class="idx" x="935.0" y="435">0</text>
+  <rect class="cell" x="968" y="368" width="50" height="50" rx="8"/>
+  <text class="val" x="993.0" y="393.0">5</text>
+  <text class="idx" x="993.0" y="435">1</text>
+  <rect class="cell" x="1026" y="368" width="50" height="50" rx="8"/>
+  <text class="val" x="1051.0" y="393.0">8</text>
+  <text class="idx" x="1051.0" y="435">2</text>
+  <text class="result" x="910" y="465">returns 1</text>
+</svg>

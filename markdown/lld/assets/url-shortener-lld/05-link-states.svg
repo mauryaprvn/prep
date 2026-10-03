@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="730" viewBox="0 0 1200 730" role="img" aria-labelledby="title desc">
+  <title id="title">State machine: Link</title>
+  <desc id="desc">Create on a free code starts a link in Active. Time past ExpiresAt makes it Expired, which is computed on read and never stored. Disable moves Active or Expired to Disabled. Restore moves Disabled to Active, or to Expired when the time is past ExpiresAt. Delete by the owner moves Active, Expired or Disabled to Deleted, which is final and keeps the row. Self-loops: Active resolves with 302; Expired, Disabled and Deleted resolve with 410; Deleted rejects Disable, Restore and a Create of the same code.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 16px; font-weight: 600; }
+      .st { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 16px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 600; }
+      .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .computed { fill: #fff; stroke: #78716c; stroke-width: 2; stroke-dasharray: 8 5; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .panel { fill: #fafaf9; stroke: #a8a29e; stroke-width: 1.5; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeD { fill: none; stroke: #78716c; stroke-width: 2; stroke-dasharray: 7 5; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="730" fill="#fff"/>
+  <text class="h" x="40" y="40">State machine: Link</text>
+  <text class="sub" x="40" y="62">Dashed state: computed on read by StatusAt, never stored. Every change runs inside LinkStore.Update.</text>
+
+  <!-- start -->
+  <circle cx="58" cy="205" r="9" fill="#44403c"/>
+  <path class="edge" d="M67 205 L108 205"/>
+  <text class="monos" x="40" y="262">Create [code free]</text>
+  <text class="monos" x="40" y="278">/ insert the row</text>
+
+  <!-- states -->
+  <rect class="kept" x="110" y="170" width="240" height="70" rx="35"/>
+  <text class="w" x="230" y="211" text-anchor="middle">Active</text>
+  <rect class="computed" x="600" y="170" width="240" height="70" rx="35"/>
+  <text class="st" x="720" y="211" text-anchor="middle">Expired</text>
+  <rect class="neutral" x="355" y="440" width="240" height="70" rx="35"/>
+  <text class="st" x="475" y="481" text-anchor="middle">Disabled</text>
+  <rect class="focus" x="930" y="300" width="220" height="70" rx="35"/>
+  <text class="w" x="1040" y="341" text-anchor="middle">Deleted</text>
+
+  <!-- Active to Expired -->
+  <path class="edgeD" d="M350 205 L596 205"/>
+  <text class="mono" x="474" y="194" text-anchor="middle">time passes [now ≥ ExpiresAt]</text>
+  <text class="monos" x="474" y="226" text-anchor="middle">/ none: computed on read</text>
+
+  <!-- Active to Disabled, Disabled to Active -->
+  <path class="edge" d="M290 242 L418 436"/>
+  <text class="mono" x="368" y="350">Disable</text>
+  <path class="edge" d="M380 440 L252 246"/>
+  <text class="mono" x="294" y="318" text-anchor="end">Restore</text>
+  <text class="mono" x="294" y="335" text-anchor="end">[now &lt; ExpiresAt or none]</text>
+
+  <!-- Disabled to Expired, Expired to Disabled -->
+  <path class="edge" d="M530 440 L648 246"/>
+  <text class="mono" x="600" y="296" text-anchor="end">Restore</text>
+  <text class="mono" x="600" y="313" text-anchor="end">[now ≥ ExpiresAt]</text>
+  <path class="edge" d="M690 242 L572 436"/>
+  <text class="mono" x="650" y="350">Disable</text>
+
+  <!-- to Deleted -->
+  <path class="edgeF" d="M230 170 L230 112 L1040 112 L1040 296"/>
+  <text class="mono halo" x="640" y="104" text-anchor="middle">Delete [owner] / keep the row as a tombstone</text>
+  <text class="monos" x="720" y="154" text-anchor="middle">no row write at expiry</text>
+  <path class="edgeF" d="M840 222 L926 312"/>
+  <text class="mono" x="894" y="258">Delete [owner]</text>
+  <path class="edgeF" d="M595 475 L1040 475 L1040 374"/>
+  <text class="mono" x="800" y="466" text-anchor="middle">Delete [owner]</text>
+
+  <!-- self-loop panels -->
+  <rect class="panel" x="40" y="556" width="265" height="144" rx="10"/>
+  <text class="lblb" x="56" y="582">Active, stays Active</text>
+  <text class="mono" x="56" y="606">Resolve / 302, record click</text>
+  <text class="mono" x="56" y="626">Delete [not owner]</text>
+  <text class="mono" x="56" y="644">  / ErrForbidden</text>
+
+  <rect class="panel" x="325" y="556" width="265" height="144" rx="10"/>
+  <text class="lblb" x="341" y="582">Expired, stays Expired</text>
+  <text class="mono" x="341" y="606">Resolve / 410</text>
+
+  <rect class="panel" x="610" y="556" width="265" height="144" rx="10"/>
+  <text class="lblb" x="626" y="582">Disabled, stays Disabled</text>
+  <text class="mono" x="626" y="606">Resolve / 410</text>
+
+  <rect class="panel" x="895" y="556" width="265" height="144" rx="10"/>
+  <text class="lblb" x="911" y="582">Deleted, final</text>
+  <text class="mono" x="911" y="606">Resolve / 410</text>
+  <text class="mono" x="911" y="626">Delete [owner] / no change</text>
+  <text class="monof" x="911" y="646">Disable, Restore / ErrGone</text>
+  <text class="monof" x="911" y="666">Create [same code]</text>
+  <text class="monof" x="911" y="684">  / ErrCodeTaken</text>
+</svg>

@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="450" viewBox="0 0 1200 450" role="img" aria-labelledby="title desc">
+  <title id="title">Castling: squares that must be empty and squares that must be safe</title>
+  <desc id="desc">The first and eighth ranks with kings on e1 and e8 and rooks in the corners. For kingside castling, f and g must be empty, and e and f must not be attacked. For queenside castling, b, c and d must be empty, and e and d must not be attacked. The legality filter checks the destinations g and c. b1 and b8 may be attacked.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lbls { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .coord { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monob { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .resk { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .pw { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-weight: 700; }
+      .pb { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-weight: 700; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 1.5; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .keptbg { fill: #e3ebe4; stroke: #506b56; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #6f8c75; stroke-width: 2.5; marker-end: url(#ahK); }
+      .dash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 5; }
+      .dashF { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 6 4; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#6f8c75"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="450" fill="#fff"/>
+  <text class="h" x="40" y="44" text-anchor="start">Castling: squares that must be empty and squares that must be safe</text>
+  <text class="sub" x="40" y="68" text-anchor="start">The back ranks only. Black mirrors White on rank 8.</text>
+  <rect x="90" y="110" width="84" height="84" fill="#fafaf9"/>
+  <text class="coord" x="132.0" y="212" text-anchor="middle">a8</text>
+  <rect x="174" y="110" width="84" height="84" fill="#e7e5e4"/>
+  <text class="coord" x="216.0" y="212" text-anchor="middle">b8</text>
+  <rect x="258" y="110" width="84" height="84" fill="#fafaf9"/>
+  <text class="coord" x="300.0" y="212" text-anchor="middle">c8</text>
+  <rect x="342" y="110" width="84" height="84" fill="#e7e5e4"/>
+  <text class="coord" x="384.0" y="212" text-anchor="middle">d8</text>
+  <rect x="426" y="110" width="84" height="84" fill="#fafaf9"/>
+  <text class="coord" x="468.0" y="212" text-anchor="middle">e8</text>
+  <rect x="510" y="110" width="84" height="84" fill="#e7e5e4"/>
+  <text class="coord" x="552.0" y="212" text-anchor="middle">f8</text>
+  <rect x="594" y="110" width="84" height="84" fill="#fafaf9"/>
+  <text class="coord" x="636.0" y="212" text-anchor="middle">g8</text>
+  <rect x="678" y="110" width="84" height="84" fill="#e7e5e4"/>
+  <text class="coord" x="720.0" y="212" text-anchor="middle">h8</text>
+  <rect x="90" y="110" width="672" height="84" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+  <circle cx="132.0" cy="144.0" r="22" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="132.0" y="151.0" text-anchor="middle" style="font-size: 20px">R</text>
+  <circle cx="468.0" cy="144.0" r="22" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="468.0" y="151.0" text-anchor="middle" style="font-size: 20px">K</text>
+  <circle cx="720.0" cy="144.0" r="22" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="720.0" y="151.0" text-anchor="middle" style="font-size: 20px">R</text>
+  <rect x="201.0" y="168" width="30" height="18" rx="4" fill="#fff" stroke="#78716c" stroke-width="1.5"/>
+  <text class="monos" x="216.0" y="181" text-anchor="middle" style="fill: #57534e; font-size: 11px">E</text>
+  <rect x="260.0" y="168" width="30" height="18" rx="4" fill="#fff" stroke="#78716c" stroke-width="1.5"/>
+  <text class="monos" x="275.0" y="181" text-anchor="middle" style="fill: #57534e; font-size: 11px">E</text>
+  <rect x="294.0" y="168" width="46" height="18" rx="4" fill="#f5e6df" stroke="#9a4d30" stroke-width="1.5"/>
+  <text class="monos" x="317.0" y="181" text-anchor="middle" style="fill: #9a4d30; font-size: 11px">filter</text>
+  <rect x="352.0" y="168" width="30" height="18" rx="4" fill="#fff" stroke="#78716c" stroke-width="1.5"/>
+  <text class="monos" x="367.0" y="181" text-anchor="middle" style="fill: #57534e; font-size: 11px">E</text>
+  <rect x="386.0" y="168" width="30" height="18" rx="4" fill="#e3ebe4" stroke="#506b56" stroke-width="1.5"/>
+  <text class="monos" x="401.0" y="181" text-anchor="middle" style="fill: #506b56; font-size: 11px">S</text>
+  <rect x="453.0" y="168" width="30" height="18" rx="4" fill="#e3ebe4" stroke="#506b56" stroke-width="1.5"/>
+  <text class="monos" x="468.0" y="181" text-anchor="middle" style="fill: #506b56; font-size: 11px">S</text>
+  <rect x="520.0" y="168" width="30" height="18" rx="4" fill="#fff" stroke="#78716c" stroke-width="1.5"/>
+  <text class="monos" x="535.0" y="181" text-anchor="middle" style="fill: #57534e; font-size: 11px">E</text>
+  <rect x="554.0" y="168" width="30" height="18" rx="4" fill="#e3ebe4" stroke="#506b56" stroke-width="1.5"/>
+  <text class="monos" x="569.0" y="181" text-anchor="middle" style="fill: #506b56; font-size: 11px">S</text>
+  <rect x="596.0" y="168" width="30" height="18" rx="4" fill="#fff" stroke="#78716c" stroke-width="1.5"/>
+  <text class="monos" x="611.0" y="181" text-anchor="middle" style="fill: #57534e; font-size: 11px">E</text>
+  <rect x="630.0" y="168" width="46" height="18" rx="4" fill="#f5e6df" stroke="#9a4d30" stroke-width="1.5"/>
+  <text class="monos" x="653.0" y="181" text-anchor="middle" style="fill: #9a4d30; font-size: 11px">filter</text>
+  <rect x="90" y="300" width="84" height="84" fill="#e7e5e4"/>
+  <text class="coord" x="132.0" y="402" text-anchor="middle">a1</text>
+  <rect x="174" y="300" width="84" height="84" fill="#fafaf9"/>
+  <text class="coord" x="216.0" y="402" text-anchor="middle">b1</text>
+  <rect x="258" y="300" width="84" height="84" fill="#e7e5e4"/>
+  <text class="coord" x="300.0" y="402" text-anchor="middle">c1</text>
+  <rect x="342" y="300" width="84" height="84" fill="#fafaf9"/>
+  <text class="coord" x="384.0" y="402" text-anchor="middle">d1</text>
+  <rect x="426" y="300" width="84" height="84" fill="#e7e5e4"/>
+  <text class="coord" x="468.0" y="402" text-anchor="middle">e1</text>
+  <rect x="510" y="300" width="84" height="84" fill="#fafaf9"/>
+  <text class="coord" x="552.0" y="402" text-anchor="middle">f1</text>
+  <rect x="594" y="300" width="84" height="84" fill="#e7e5e4"/>
+  <text class="coord" x="636.0" y="402" text-anchor="middle">g1</text>
+  <rect x="678" y="300" width="84" height="84" fill="#fafaf9"/>
+  <text class="coord" x="720.0" y="402" text-anchor="middle">h1</text>
+  <rect x="90" y="300" width="672" height="84" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+  <circle cx="132.0" cy="334.0" r="22" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="132.0" y="341.0" text-anchor="middle" style="font-size: 20px">R</text>
+  <circle cx="468.0" cy="334.0" r="22" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="468.0" y="341.0" text-anchor="middle" style="font-size: 20px">K</text>
+  <circle cx="720.0" cy="334.0" r="22" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="720.0" y="341.0" text-anchor="middle" style="font-size: 20px">R</text>
+  <rect x="201.0" y="358" width="30" height="18" rx="4" fill="#fff" stroke="#78716c" stroke-width="1.5"/>
+  <text class="monos" x="216.0" y="371" text-anchor="middle" style="fill: #57534e; font-size: 11px">E</text>
+  <rect x="260.0" y="358" width="30" height="18" rx="4" fill="#fff" stroke="#78716c" stroke-width="1.5"/>
+  <text class="monos" x="275.0" y="371" text-anchor="middle" style="fill: #57534e; font-size: 11px">E</text>
+  <rect x="294.0" y="358" width="46" height="18" rx="4" fill="#f5e6df" stroke="#9a4d30" stroke-width="1.5"/>
+  <text class="monos" x="317.0" y="371" text-anchor="middle" style="fill: #9a4d30; font-size: 11px">filter</text>
+  <rect x="352.0" y="358" width="30" height="18" rx="4" fill="#fff" stroke="#78716c" stroke-width="1.5"/>
+  <text class="monos" x="367.0" y="371" text-anchor="middle" style="fill: #57534e; font-size: 11px">E</text>
+  <rect x="386.0" y="358" width="30" height="18" rx="4" fill="#e3ebe4" stroke="#506b56" stroke-width="1.5"/>
+  <text class="monos" x="401.0" y="371" text-anchor="middle" style="fill: #506b56; font-size: 11px">S</text>
+  <rect x="453.0" y="358" width="30" height="18" rx="4" fill="#e3ebe4" stroke="#506b56" stroke-width="1.5"/>
+  <text class="monos" x="468.0" y="371" text-anchor="middle" style="fill: #506b56; font-size: 11px">S</text>
+  <rect x="520.0" y="358" width="30" height="18" rx="4" fill="#fff" stroke="#78716c" stroke-width="1.5"/>
+  <text class="monos" x="535.0" y="371" text-anchor="middle" style="fill: #57534e; font-size: 11px">E</text>
+  <rect x="554.0" y="358" width="30" height="18" rx="4" fill="#e3ebe4" stroke="#506b56" stroke-width="1.5"/>
+  <text class="monos" x="569.0" y="371" text-anchor="middle" style="fill: #506b56; font-size: 11px">S</text>
+  <rect x="596.0" y="358" width="30" height="18" rx="4" fill="#fff" stroke="#78716c" stroke-width="1.5"/>
+  <text class="monos" x="611.0" y="371" text-anchor="middle" style="fill: #57534e; font-size: 11px">E</text>
+  <rect x="630.0" y="358" width="46" height="18" rx="4" fill="#f5e6df" stroke="#9a4d30" stroke-width="1.5"/>
+  <text class="monos" x="653.0" y="371" text-anchor="middle" style="fill: #9a4d30; font-size: 11px">filter</text>
+  <path class="edgeK" d="M468.0 298 C468.0 228, 636.0 228, 636.0 294"/>
+  <path class="edgeK" d="M468.0 298 C468.0 228, 300.0 228, 300.0 294"/>
+  <path class="edge" d="M720.0 298 C720.0 264, 552.0 264, 552.0 294"/>
+  <path class="edge" d="M132.0 298 C132.0 264, 384.0 264, 384.0 294"/>
+  <text class="lbls" x="90" y="425" text-anchor="start">Green arrows: the king. Grey arrows: the rook. e1-g1 moves the rook h1-f1; e1-c1 moves the rook a1-d1.</text>
+  <text class="lblb" x="820" y="128" text-anchor="start">Chips on each square</text>
+  <rect x="820" y="146" width="30" height="18" rx="4" fill="#fff" stroke="#78716c" stroke-width="1.5"/>
+  <text class="monos" x="835.0" y="159" text-anchor="middle" style="fill: #57534e; font-size: 11px">E</text>
+  <text class="lbls" x="878" y="160" text-anchor="start">must be empty: rule.empty</text>
+  <rect x="820" y="170" width="30" height="18" rx="4" fill="#e3ebe4" stroke="#506b56" stroke-width="1.5"/>
+  <text class="monos" x="835.0" y="183" text-anchor="middle" style="fill: #506b56; font-size: 11px">S</text>
+  <text class="lbls" x="878" y="184" text-anchor="start">no enemy attack: rule.safe</text>
+  <rect x="820" y="194" width="46" height="18" rx="4" fill="#f5e6df" stroke="#9a4d30" stroke-width="1.5"/>
+  <text class="monos" x="843.0" y="207" text-anchor="middle" style="fill: #9a4d30; font-size: 11px">filter</text>
+  <text class="lbls" x="878" y="208" text-anchor="start">destination: the legality filter</text>
+  <text class="lbls" x="878" y="232" text-anchor="start">checks it, as for any king move</text>
+  <rect class="panel" x="820" y="300" width="340" height="86" rx="8"/>
+  <text class="lbl" x="836" y="326" text-anchor="start">b1 and b8 are empty-only.</text>
+  <text class="lbls" x="836" y="348" text-anchor="start">The rook crosses them; the king does not.</text>
+  <text class="lbls" x="836" y="368" text-anchor="start">An attack on b1 does not stop e1-c1.</text>
+</svg>

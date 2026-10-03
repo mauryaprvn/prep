@@ -145,6 +145,8 @@ software intent, not surface vocabulary.
 
 **Step 3 — One responsibility per surviving entity:**
 
+**Responsibilities:** each type that the design keeps, with its one responsibility.
+
 ```text
 ChatService        -> entry point: route inbound frames to the right conversation actor
 Conversation       -> MEDIATOR + aggregate: ordering (seq), append-only log,
@@ -170,13 +172,11 @@ Receipt            -> (convID, userID, deviceID, kind, upToSeq, at) value
 | Pattern | Where | Why it fits |
 |---|---|---|
 | **Mediator** | `Conversation` | The canonical GoF example *is* a chat room. Participants never message each other directly — they send to the conversation, which encapsulates routing, ordering, and membership. This collapses an N×N coupling between sessions into N→1 + 1→N through one coordinator. |
-| **State** | `MessageStatus` lifecycle | `Sending → Sent → Delivered → Read` (+ `Failed`) is a finite state machine with guarded transitions. Modeling it as a `State` removes a thicket of boolean flags (`isSent`, `isDelivered`, `isRead`) that can encode impossible states. |
 | **Observer** | `PresenceTracker`, delivery/typing fan-out | Multiple sessions subscribe to presence and message events for conversations they're in. The publisher does not know how many subscribers exist. Presence changes notify watchers without coupling. |
 | **Command** | `SendMessage`, `Ack`, `MarkRead`, `Join`, `Leave`, `Typing` | Each inbound action is reified as an immutable command, enqueued to the conversation actor, and made idempotent by `ClientMessageID`. Retries replay the same command safely. |
 | **Strategy** | `Transport`, `FanoutPolicy`, message rendering | Transport (WebSocket/XMPP/MQTT) and fan-out policy (per-member vs. read-only for huge groups) are swappable without touching the conversation logic. |
 | **Factory** | `MessageFactory.New(type, ...)` | Producing the right `Message` subtype (text/image/system) from a typed request keeps construction logic out of the conversation. |
 | **Repository** | `MessageLog`, `CursorStore` | Hides storage. Tests wire in-memory maps; production swaps a partitioned log store without touching the aggregate. |
-| **Active Object / Actor** | per-`Conversation` goroutine + mailbox | Serializes all state mutation for one conversation onto a single goroutine. Ordering and seq assignment become race-free *by construction* — no lock around the counter. |
 
 ### SOLID in This Design
 
@@ -1243,6 +1243,10 @@ across 50k conversations it serializes unrelated work, caps throughput on one
 core, and does not even guarantee per-conversation FIFO (Go mutex acquisition is
 not ordered). Rejected: a lock per message — too fine-grained to provide
 ordering, which is inherently a per-conversation property.
+
+**Concurrency patterns:**
+
+- Active Object, in the per-`Conversation` goroutine and its mailbox: serializes all state mutation for one conversation onto a single goroutine. Ordering and seq assignment become race-free *by construction*, with no lock around the counter.
 
 ---
 

@@ -105,6 +105,8 @@ from becoming a pile of physical objects with no software ownership.
 
 **Step 3 - One responsibility per surviving entity:**
 
+**Responsibilities:** each type that the design keeps, with its one responsibility.
+
 ```text
 MachineController -> orchestrate the transaction FSM and own active transaction state
 InventoryStore    -> own slot quantity, reservation, commit, release, and restock rules
@@ -126,13 +128,12 @@ TransactionSnapshot -> immutable read model for UI, tests, and monitoring
 
 | Pattern | Where | Why it fits |
 |---|---|---|
-| State Machine | `MachineController` transaction lifecycle | Selection, payment, dispense, change return, refund, fault, and service mode have legal transitions. Flags such as `hasPaid` and `isDispensing` are too easy to combine illegally. |
 | Strategy | `PaymentProcessor`, `ChangeBank` implementation, optional `PricingPolicy` | Cash and card differ. Bounded DP and exact-change-only policies differ. Pricing can later add promos without rewriting transaction flow. |
 | Adapter | `Dispenser`, `Display`, `CardReader`, `CashValidator` | Hardware devices are external systems. The core FSM should see typed events and commands, not vendor APIs. |
-| Repository / Journal | `TransactionJournal`, `InventoryStore` | The controller can recover an active transaction after restart and can test business logic without a real database. |
+| Repository | `TransactionJournal`, `InventoryStore` | The controller can recover an active transaction after restart and can test business logic without a real database. |
 | Command | `MachineCommand` channel | UI and admin inputs are serialized into one controller event loop instead of racing on shared state. |
 | Observer | event publisher to display and telemetry | Display and metrics react to state changes without owning the transaction. |
-| Snapshot / Value Object | `TransactionSnapshot`, `SlotSnapshot`, `PriceQuote` | External readers get immutable copies. They never hold locks or mutate live state. |
+| Value Object | `TransactionSnapshot`, `SlotSnapshot`, `PriceQuote` | External readers get immutable copies. They never hold locks or mutate live state. |
 | Facade | `VendingService` | Touchscreen UI, button panel, admin panel, and tests call one coherent API. |
 
 ### SOLID in This Design

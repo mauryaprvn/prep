@@ -1,0 +1,352 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="706" viewBox="0 0 1200 706" role="img" aria-labelledby="title desc">
+  <title id="title">Legal move filter: copy, apply, test the king</title>
+  <desc id="desc">A pipeline: pseudoMoves of the position, apply each move to a copy, then test whether the mover's king is attacked. Three boards show the result after the move: the pinned knight Nd2-f3 lets the bishop on b4 attack the king, so it is dropped. The en passant capture exd6 removes two pawns from rank 5 and lets the rook on h5 attack the king on a5, so it is dropped. The king step Ke1-f1 leaves no attack on f1, so it is kept.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lbls { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .coord { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monob { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .resk { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .pw { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-weight: 700; }
+      .pb { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-weight: 700; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 1.5; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .keptbg { fill: #e3ebe4; stroke: #506b56; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #6f8c75; stroke-width: 2.5; marker-end: url(#ahK); }
+      .dash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 5; }
+      .dashF { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 6 4; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#6f8c75"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="706" fill="#fff"/>
+  <text class="h" x="40" y="44" text-anchor="start">Legal move filter: copy, apply, test the king</text>
+  <text class="sub" x="40" y="68" text-anchor="start">Each pseudo-legal move is applied to a copy. The original position never changes.</text>
+  <rect class="neutral" x="40" y="100" width="190" height="56" rx="10"/>
+  <text class="monob" x="135.0" y="125" text-anchor="middle">Position p</text>
+  <text class="lbls" x="135.0" y="144" text-anchor="middle">the input value</text>
+  <rect class="neutral" x="290" y="100" width="220" height="56" rx="10"/>
+  <text class="monob" x="400.0" y="125" text-anchor="middle">pseudoMoves(p)</text>
+  <text class="lbls" x="400.0" y="144" text-anchor="middle">piece patterns only</text>
+  <rect class="neutral" x="570" y="100" width="250" height="56" rx="10"/>
+  <text class="monob" x="695.0" y="125" text-anchor="middle">next := apply(p, m)</text>
+  <text class="lbls" x="695.0" y="144" text-anchor="middle">a copy for each m</text>
+  <rect class="neutral" x="880" y="100" width="280" height="56" rx="10"/>
+  <text class="monob" x="1020.0" y="125" text-anchor="middle">attacked(next, own king, enemy)?</text>
+  <text class="lbls" x="1020.0" y="144" text-anchor="middle">outward from the king square</text>
+  <path class="edge" d="M230.0 128.0 L288.0 128.0"/>
+  <path class="edge" d="M510.0 128.0 L568.0 128.0"/>
+  <path class="edge" d="M820.0 128.0 L878.0 128.0"/>
+  <path class="edgeF" d="M950.0 156.0 L950.0 196.0"/>
+  <text class="res" x="950" y="216" text-anchor="middle">true: drop m</text>
+  <path class="edgeK" d="M1090.0 156.0 L1090.0 196.0"/>
+  <text class="resk" x="1090" y="216" text-anchor="middle">false: keep m</text>
+  <text class="lblb" x="60" y="258" text-anchor="start">Nd2-f3: the knight leaves a pin</text>
+  <rect x="70" y="504" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="102" y="504" width="32" height="32" fill="#fafaf9"/>
+  <rect x="134" y="504" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="166" y="504" width="32" height="32" fill="#fafaf9"/>
+  <rect x="198" y="504" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="230" y="504" width="32" height="32" fill="#fafaf9"/>
+  <rect x="262" y="504" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="294" y="504" width="32" height="32" fill="#fafaf9"/>
+  <rect x="70" y="472" width="32" height="32" fill="#fafaf9"/>
+  <rect x="102" y="472" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="134" y="472" width="32" height="32" fill="#fafaf9"/>
+  <rect x="166" y="472" width="32" height="32" fill="#f5e6df"/>
+  <rect x="198" y="472" width="32" height="32" fill="#fafaf9"/>
+  <rect x="230" y="472" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="262" y="472" width="32" height="32" fill="#fafaf9"/>
+  <rect x="294" y="472" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="70" y="440" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="102" y="440" width="32" height="32" fill="#fafaf9"/>
+  <rect x="134" y="440" width="32" height="32" fill="#f5e6df"/>
+  <rect x="166" y="440" width="32" height="32" fill="#fafaf9"/>
+  <rect x="198" y="440" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="230" y="440" width="32" height="32" fill="#fafaf9"/>
+  <rect x="262" y="440" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="294" y="440" width="32" height="32" fill="#fafaf9"/>
+  <rect x="70" y="408" width="32" height="32" fill="#fafaf9"/>
+  <rect x="102" y="408" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="134" y="408" width="32" height="32" fill="#fafaf9"/>
+  <rect x="166" y="408" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="198" y="408" width="32" height="32" fill="#fafaf9"/>
+  <rect x="230" y="408" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="262" y="408" width="32" height="32" fill="#fafaf9"/>
+  <rect x="294" y="408" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="70" y="376" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="102" y="376" width="32" height="32" fill="#fafaf9"/>
+  <rect x="134" y="376" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="166" y="376" width="32" height="32" fill="#fafaf9"/>
+  <rect x="198" y="376" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="230" y="376" width="32" height="32" fill="#fafaf9"/>
+  <rect x="262" y="376" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="294" y="376" width="32" height="32" fill="#fafaf9"/>
+  <rect x="70" y="344" width="32" height="32" fill="#fafaf9"/>
+  <rect x="102" y="344" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="134" y="344" width="32" height="32" fill="#fafaf9"/>
+  <rect x="166" y="344" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="198" y="344" width="32" height="32" fill="#fafaf9"/>
+  <rect x="230" y="344" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="262" y="344" width="32" height="32" fill="#fafaf9"/>
+  <rect x="294" y="344" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="70" y="312" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="102" y="312" width="32" height="32" fill="#fafaf9"/>
+  <rect x="134" y="312" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="166" y="312" width="32" height="32" fill="#fafaf9"/>
+  <rect x="198" y="312" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="230" y="312" width="32" height="32" fill="#fafaf9"/>
+  <rect x="262" y="312" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="294" y="312" width="32" height="32" fill="#fafaf9"/>
+  <rect x="70" y="280" width="32" height="32" fill="#fafaf9"/>
+  <rect x="102" y="280" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="134" y="280" width="32" height="32" fill="#fafaf9"/>
+  <rect x="166" y="280" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="198" y="280" width="32" height="32" fill="#fafaf9"/>
+  <rect x="230" y="280" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="262" y="280" width="32" height="32" fill="#fafaf9"/>
+  <rect x="294" y="280" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="70" y="280" width="256" height="256" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="86.0" y="553" text-anchor="middle">a</text>
+  <text class="coord" x="118.0" y="553" text-anchor="middle">b</text>
+  <text class="coord" x="150.0" y="553" text-anchor="middle">c</text>
+  <text class="coord" x="182.0" y="553" text-anchor="middle">d</text>
+  <text class="coord" x="214.0" y="553" text-anchor="middle">e</text>
+  <text class="coord" x="246.0" y="553" text-anchor="middle">f</text>
+  <text class="coord" x="278.0" y="553" text-anchor="middle">g</text>
+  <text class="coord" x="310.0" y="553" text-anchor="middle">h</text>
+  <text class="coord" x="60" y="524.0" text-anchor="middle">1</text>
+  <text class="coord" x="60" y="492.0" text-anchor="middle">2</text>
+  <text class="coord" x="60" y="460.0" text-anchor="middle">3</text>
+  <text class="coord" x="60" y="428.0" text-anchor="middle">4</text>
+  <text class="coord" x="60" y="396.0" text-anchor="middle">5</text>
+  <text class="coord" x="60" y="364.0" text-anchor="middle">6</text>
+  <text class="coord" x="60" y="332.0" text-anchor="middle">7</text>
+  <text class="coord" x="60" y="300.0" text-anchor="middle">8</text>
+  <circle cx="182.0" cy="488.0" r="10.9" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text class="sub" x="182.0" y="493.0" text-anchor="middle">N</text>
+  <circle cx="214.0" cy="520.0" r="11.5" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="214.0" y="524.8" text-anchor="middle" style="font-size: 13.4px">K</text>
+  <circle cx="246.0" cy="456.0" r="11.5" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="246.0" y="460.8" text-anchor="middle" style="font-size: 13.4px">N</text>
+  <circle cx="118.0" cy="424.0" r="11.5" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="118.0" y="428.8" text-anchor="middle" style="font-size: 13.4px">B</text>
+  <circle cx="214.0" cy="296.0" r="11.5" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="214.0" y="300.8" text-anchor="middle" style="font-size: 13.4px">K</text>
+  <path class="edgeF" d="M127.2 433.2 L204.8 510.8"/>
+  <text class="lbls" x="60" y="578" text-anchor="start">b4 → c3 → d2 → e1 is clear</text>
+  <text class="lbls" x="60" y="598" text-anchor="start">the bishop attacks the king</text>
+  <text class="res" x="60" y="624" text-anchor="start">dropped</text>
+  <text class="lblb" x="455" y="258" text-anchor="start">exd6 en passant: the rank opens</text>
+  <rect x="465" y="504" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="497" y="504" width="32" height="32" fill="#fafaf9"/>
+  <rect x="529" y="504" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="561" y="504" width="32" height="32" fill="#fafaf9"/>
+  <rect x="593" y="504" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="625" y="504" width="32" height="32" fill="#fafaf9"/>
+  <rect x="657" y="504" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="689" y="504" width="32" height="32" fill="#fafaf9"/>
+  <rect x="465" y="472" width="32" height="32" fill="#fafaf9"/>
+  <rect x="497" y="472" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="529" y="472" width="32" height="32" fill="#fafaf9"/>
+  <rect x="561" y="472" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="593" y="472" width="32" height="32" fill="#fafaf9"/>
+  <rect x="625" y="472" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="657" y="472" width="32" height="32" fill="#fafaf9"/>
+  <rect x="689" y="472" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="465" y="440" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="497" y="440" width="32" height="32" fill="#fafaf9"/>
+  <rect x="529" y="440" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="561" y="440" width="32" height="32" fill="#fafaf9"/>
+  <rect x="593" y="440" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="625" y="440" width="32" height="32" fill="#fafaf9"/>
+  <rect x="657" y="440" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="689" y="440" width="32" height="32" fill="#fafaf9"/>
+  <rect x="465" y="408" width="32" height="32" fill="#fafaf9"/>
+  <rect x="497" y="408" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="529" y="408" width="32" height="32" fill="#fafaf9"/>
+  <rect x="561" y="408" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="593" y="408" width="32" height="32" fill="#fafaf9"/>
+  <rect x="625" y="408" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="657" y="408" width="32" height="32" fill="#fafaf9"/>
+  <rect x="689" y="408" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="465" y="376" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="497" y="376" width="32" height="32" fill="#f5e6df"/>
+  <rect x="529" y="376" width="32" height="32" fill="#f5e6df"/>
+  <rect x="561" y="376" width="32" height="32" fill="#f5e6df"/>
+  <rect x="593" y="376" width="32" height="32" fill="#f5e6df"/>
+  <rect x="625" y="376" width="32" height="32" fill="#f5e6df"/>
+  <rect x="657" y="376" width="32" height="32" fill="#f5e6df"/>
+  <rect x="689" y="376" width="32" height="32" fill="#fafaf9"/>
+  <rect x="465" y="344" width="32" height="32" fill="#fafaf9"/>
+  <rect x="497" y="344" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="529" y="344" width="32" height="32" fill="#fafaf9"/>
+  <rect x="561" y="344" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="593" y="344" width="32" height="32" fill="#fafaf9"/>
+  <rect x="625" y="344" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="657" y="344" width="32" height="32" fill="#fafaf9"/>
+  <rect x="689" y="344" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="465" y="312" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="497" y="312" width="32" height="32" fill="#fafaf9"/>
+  <rect x="529" y="312" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="561" y="312" width="32" height="32" fill="#fafaf9"/>
+  <rect x="593" y="312" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="625" y="312" width="32" height="32" fill="#fafaf9"/>
+  <rect x="657" y="312" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="689" y="312" width="32" height="32" fill="#fafaf9"/>
+  <rect x="465" y="280" width="32" height="32" fill="#fafaf9"/>
+  <rect x="497" y="280" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="529" y="280" width="32" height="32" fill="#fafaf9"/>
+  <rect x="561" y="280" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="593" y="280" width="32" height="32" fill="#fafaf9"/>
+  <rect x="625" y="280" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="657" y="280" width="32" height="32" fill="#fafaf9"/>
+  <rect x="689" y="280" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="465" y="280" width="256" height="256" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="481.0" y="553" text-anchor="middle">a</text>
+  <text class="coord" x="513.0" y="553" text-anchor="middle">b</text>
+  <text class="coord" x="545.0" y="553" text-anchor="middle">c</text>
+  <text class="coord" x="577.0" y="553" text-anchor="middle">d</text>
+  <text class="coord" x="609.0" y="553" text-anchor="middle">e</text>
+  <text class="coord" x="641.0" y="553" text-anchor="middle">f</text>
+  <text class="coord" x="673.0" y="553" text-anchor="middle">g</text>
+  <text class="coord" x="705.0" y="553" text-anchor="middle">h</text>
+  <text class="coord" x="455" y="524.0" text-anchor="middle">1</text>
+  <text class="coord" x="455" y="492.0" text-anchor="middle">2</text>
+  <text class="coord" x="455" y="460.0" text-anchor="middle">3</text>
+  <text class="coord" x="455" y="428.0" text-anchor="middle">4</text>
+  <text class="coord" x="455" y="396.0" text-anchor="middle">5</text>
+  <text class="coord" x="455" y="364.0" text-anchor="middle">6</text>
+  <text class="coord" x="455" y="332.0" text-anchor="middle">7</text>
+  <text class="coord" x="455" y="300.0" text-anchor="middle">8</text>
+  <circle cx="609.0" cy="392.0" r="10.9" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text class="sub" x="609.0" y="397.0" text-anchor="middle">P</text>
+  <circle cx="577.0" cy="392.0" r="10.9" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text class="sub" x="577.0" y="397.0" text-anchor="middle">P</text>
+  <circle cx="481.0" cy="392.0" r="11.5" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="481.0" y="396.8" text-anchor="middle" style="font-size: 13.4px">K</text>
+  <circle cx="577.0" cy="360.0" r="11.5" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="577.0" y="364.8" text-anchor="middle" style="font-size: 13.4px">P</text>
+  <circle cx="705.0" cy="392.0" r="11.5" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="705.0" y="396.8" text-anchor="middle" style="font-size: 13.4px">R</text>
+  <circle cx="705.0" cy="520.0" r="11.5" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="705.0" y="524.8" text-anchor="middle" style="font-size: 13.4px">K</text>
+  <path class="edgeF" d="M692.0 392.0 L494.0 392.0"/>
+  <text class="lbls" x="455" y="578" text-anchor="start">d5 and e5 leave rank 5 together</text>
+  <text class="lbls" x="455" y="598" text-anchor="start">the rook attacks the king</text>
+  <text class="res" x="455" y="624" text-anchor="start">dropped</text>
+  <text class="lblb" x="850" y="258" text-anchor="start">Ke1-f1: a king step</text>
+  <rect x="860" y="504" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="892" y="504" width="32" height="32" fill="#fafaf9"/>
+  <rect x="924" y="504" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="956" y="504" width="32" height="32" fill="#fafaf9"/>
+  <rect x="988" y="504" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="1020" y="504" width="32" height="32" fill="#e3ebe4"/>
+  <rect x="1052" y="504" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="1084" y="504" width="32" height="32" fill="#fafaf9"/>
+  <rect x="860" y="472" width="32" height="32" fill="#fafaf9"/>
+  <rect x="892" y="472" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="924" y="472" width="32" height="32" fill="#fafaf9"/>
+  <rect x="956" y="472" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="988" y="472" width="32" height="32" fill="#fafaf9"/>
+  <rect x="1020" y="472" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="1052" y="472" width="32" height="32" fill="#fafaf9"/>
+  <rect x="1084" y="472" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="860" y="440" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="892" y="440" width="32" height="32" fill="#fafaf9"/>
+  <rect x="924" y="440" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="956" y="440" width="32" height="32" fill="#fafaf9"/>
+  <rect x="988" y="440" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="1020" y="440" width="32" height="32" fill="#fafaf9"/>
+  <rect x="1052" y="440" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="1084" y="440" width="32" height="32" fill="#fafaf9"/>
+  <rect x="860" y="408" width="32" height="32" fill="#fafaf9"/>
+  <rect x="892" y="408" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="924" y="408" width="32" height="32" fill="#fafaf9"/>
+  <rect x="956" y="408" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="988" y="408" width="32" height="32" fill="#fafaf9"/>
+  <rect x="1020" y="408" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="1052" y="408" width="32" height="32" fill="#fafaf9"/>
+  <rect x="1084" y="408" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="860" y="376" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="892" y="376" width="32" height="32" fill="#fafaf9"/>
+  <rect x="924" y="376" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="956" y="376" width="32" height="32" fill="#fafaf9"/>
+  <rect x="988" y="376" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="1020" y="376" width="32" height="32" fill="#fafaf9"/>
+  <rect x="1052" y="376" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="1084" y="376" width="32" height="32" fill="#fafaf9"/>
+  <rect x="860" y="344" width="32" height="32" fill="#fafaf9"/>
+  <rect x="892" y="344" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="924" y="344" width="32" height="32" fill="#fafaf9"/>
+  <rect x="956" y="344" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="988" y="344" width="32" height="32" fill="#fafaf9"/>
+  <rect x="1020" y="344" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="1052" y="344" width="32" height="32" fill="#fafaf9"/>
+  <rect x="1084" y="344" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="860" y="312" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="892" y="312" width="32" height="32" fill="#fafaf9"/>
+  <rect x="924" y="312" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="956" y="312" width="32" height="32" fill="#fafaf9"/>
+  <rect x="988" y="312" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="1020" y="312" width="32" height="32" fill="#fafaf9"/>
+  <rect x="1052" y="312" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="1084" y="312" width="32" height="32" fill="#fafaf9"/>
+  <rect x="860" y="280" width="32" height="32" fill="#fafaf9"/>
+  <rect x="892" y="280" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="924" y="280" width="32" height="32" fill="#fafaf9"/>
+  <rect x="956" y="280" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="988" y="280" width="32" height="32" fill="#fafaf9"/>
+  <rect x="1020" y="280" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="1052" y="280" width="32" height="32" fill="#fafaf9"/>
+  <rect x="1084" y="280" width="32" height="32" fill="#e7e5e4"/>
+  <rect x="860" y="280" width="256" height="256" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="876.0" y="553" text-anchor="middle">a</text>
+  <text class="coord" x="908.0" y="553" text-anchor="middle">b</text>
+  <text class="coord" x="940.0" y="553" text-anchor="middle">c</text>
+  <text class="coord" x="972.0" y="553" text-anchor="middle">d</text>
+  <text class="coord" x="1004.0" y="553" text-anchor="middle">e</text>
+  <text class="coord" x="1036.0" y="553" text-anchor="middle">f</text>
+  <text class="coord" x="1068.0" y="553" text-anchor="middle">g</text>
+  <text class="coord" x="1100.0" y="553" text-anchor="middle">h</text>
+  <text class="coord" x="850" y="524.0" text-anchor="middle">1</text>
+  <text class="coord" x="850" y="492.0" text-anchor="middle">2</text>
+  <text class="coord" x="850" y="460.0" text-anchor="middle">3</text>
+  <text class="coord" x="850" y="428.0" text-anchor="middle">4</text>
+  <text class="coord" x="850" y="396.0" text-anchor="middle">5</text>
+  <text class="coord" x="850" y="364.0" text-anchor="middle">6</text>
+  <text class="coord" x="850" y="332.0" text-anchor="middle">7</text>
+  <text class="coord" x="850" y="300.0" text-anchor="middle">8</text>
+  <circle cx="1004.0" cy="520.0" r="10.9" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text class="sub" x="1004.0" y="525.0" text-anchor="middle">K</text>
+  <circle cx="1036.0" cy="520.0" r="11.5" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="1036.0" y="524.8" text-anchor="middle" style="font-size: 13.4px">K</text>
+  <circle cx="972.0" cy="488.0" r="11.5" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="972.0" y="492.8" text-anchor="middle" style="font-size: 13.4px">N</text>
+  <circle cx="908.0" cy="424.0" r="11.5" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="908.0" y="428.8" text-anchor="middle" style="font-size: 13.4px">B</text>
+  <circle cx="1004.0" cy="296.0" r="11.5" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="1004.0" y="300.8" text-anchor="middle" style="font-size: 13.4px">K</text>
+  <text class="lbls" x="850" y="578" text-anchor="start">the knight on d2 still blocks b4</text>
+  <text class="lbls" x="850" y="598" text-anchor="start">nothing attacks f1</text>
+  <text class="resk" x="850" y="624" text-anchor="start">kept</text>
+  <text class="sub" x="40" y="688" text-anchor="start">Dashed circles show where the moved or captured pieces stood before the move.</text>
+</svg>

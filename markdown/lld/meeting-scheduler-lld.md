@@ -121,6 +121,8 @@ software intent and not surface vocabulary.
 
 **Step 3 — One responsibility per surviving entity:**
 
+**Responsibilities:** each type that the design keeps, with its one responsibility.
+
 ```text
 SchedulerService      -> orchestrate book/update/cancel and route queries
 MeetingRepository     -> persist and load meeting aggregates by id
@@ -150,10 +152,10 @@ Notification          -> (channel, recipient, payload, attempt) value
 | **Observer** | `NotificationDispatcher` | Multiple delivery channels (email, push, in-app, calendar sync) react to the same `MeetingEvent`. The publisher does not know how many or which subscribers exist. |
 | **Command** | `Booking`, `Cancel`, `Reschedule`, `Reminder` | Each booking operation is reified as an immutable command, enqueued to the per-room or per-user worker, and made idempotent by a `commandId`. Reminders are commands scheduled into a delay queue. |
 | **Factory** | `OccurrenceGenerator.NextOccurrences(rule, from, to)` | Producing concrete occurrences from an RRULE is the canonical factory: rule in, materialised meetings out. Keeps the recurrence engine isolated from storage. |
-| **Specification / Composite** | `Recurrence = RRULE - EXDATE + RDATE` | Composes a base rule with positive and negative date sets. Each piece is independently testable and serialisable. |
+| **Composite** | `Recurrence = RRULE - EXDATE + RDATE` | Composes a base rule with positive and negative date sets. Each piece is independently testable and serialisable. |
 | **Template Method** | `BookingPipeline.Run` | The booking flow has a fixed skeleton: validate → detect conflict → allocate → persist → publish. Subclasses (e.g. `TentativeBookingPipeline`) override individual steps. |
 | **Repository** | `MeetingRepository`, `RoomRepository`, `UserRepository` | Hides the storage choice from the domain. In tests we wire in-memory fakes; in production we swap a SQL store without touching the aggregate. |
-| **Optimistic Concurrency (Pattern)** | `Meeting.version`, CAS on save | Conflict between two organizers editing the same series is detected at write time without holding a lock across the user's think time. |
+| **Optimistic Concurrency** | `Meeting.version`, CAS on save | Conflict between two organizers editing the same series is detected at write time without holding a lock across the user's think time. |
 
 ### SOLID in This Design
 

@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="650" viewBox="0 0 1200 650" role="img" aria-labelledby="title desc">
+  <title id="title">Maya plays Road Trip from B</title>
+  <desc id="desc">The library holds the live playlist Road Trip with entries e-1 to e-5 for tracks A to E. Play copies the playable tracks into the session's context, positions 0 to 4. The play order is 0 1 2 3 4 with the cursor on position 1, track B. The user queue holds X. The session shows B, play-1, Playing, on the phone, version 5. Up next is X, C, D, E: the user queue first, then the order after the cursor. The phone is the active device and plays the audio; the laptop is online and shows and controls the playback. Each change pushes a StateView to both devices.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .big { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .bigw { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 700; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; }
+      .monow { fill: #fbe9e1; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .ws { fill: #fbe9e1; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 700; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 1.5; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 1.5; }
+      .panel { fill: #fafaf9; stroke: #a8a29e; stroke-width: 1.5; }
+      .live { fill: #fafaf9; stroke: #78716c; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .box { fill: #fff; stroke: #44403c; stroke-width: 2; }
+      .tie { stroke: #d6d3d1; stroke-width: 1.5; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2; marker-end: url(#ahF); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="650" fill="#fff"/>
+
+  <text class="h" x="40" y="40">Maya plays Road Trip from B</text>
+  <text class="sub" x="40" y="62">State after Play(Road Trip, start = 1) on the phone and AddToQueue(X). Each track is 3:00 long.</text>
+
+  <!-- library: the live playlist -->
+  <rect class="live" x="40" y="86" width="560" height="120" rx="10"/>
+  <text class="lblb" x="60" y="112">Library: playlist Road Trip, version 5</text>
+  <text class="sub" x="330" y="112">live: Maya and Ravi edit it</text>
+  <g>
+    <rect class="neutral" x="60"  y="126" width="90" height="62" rx="6"/>
+    <rect class="neutral" x="166" y="126" width="90" height="62" rx="6"/>
+    <rect class="neutral" x="272" y="126" width="90" height="62" rx="6"/>
+    <rect class="neutral" x="378" y="126" width="90" height="62" rx="6"/>
+    <rect class="neutral" x="484" y="126" width="90" height="62" rx="6"/>
+    <text class="big" x="105" y="157" text-anchor="middle">A</text>
+    <text class="big" x="211" y="157" text-anchor="middle">B</text>
+    <text class="big" x="317" y="157" text-anchor="middle">C</text>
+    <text class="big" x="423" y="157" text-anchor="middle">D</text>
+    <text class="big" x="529" y="157" text-anchor="middle">E</text>
+    <text class="monos" x="105" y="178" text-anchor="middle">entry e-1</text>
+    <text class="monos" x="211" y="178" text-anchor="middle">entry e-2</text>
+    <text class="monos" x="317" y="178" text-anchor="middle">entry e-3</text>
+    <text class="monos" x="423" y="178" text-anchor="middle">entry e-4</text>
+    <text class="monos" x="529" y="178" text-anchor="middle">entry e-5</text>
+  </g>
+  <text class="lbl" x="640" y="130">An edit names an entry, because one track</text>
+  <text class="lbl" x="640" y="150">can be in a playlist two times.</text>
+  <text class="lbl" x="640" y="178">If Ravi removes C now, the copy below</text>
+  <text class="lbl" x="640" y="198">does not change. The next Play leaves C out.</text>
+
+
+
+  <!-- session -->
+  <rect class="box" x="40" y="266" width="800" height="360" rx="12"/>
+  <text class="lblb" x="60" y="292">Session: maya</text>
+
+  <!-- context row -->
+  <text class="lblb" x="60" y="362">context</text>
+  <text class="sub" x="60" y="380">a copy; never changes</text>
+  <g>
+    <rect class="neutral" x="210" y="338" width="64" height="48" rx="6"/>
+    <rect class="neutral" x="286" y="338" width="64" height="48" rx="6"/>
+    <rect class="neutral" x="362" y="338" width="64" height="48" rx="6"/>
+    <rect class="neutral" x="438" y="338" width="64" height="48" rx="6"/>
+    <rect class="neutral" x="514" y="338" width="64" height="48" rx="6"/>
+    <text class="monos" x="218" y="352">0</text>
+    <text class="monos" x="294" y="352">1</text>
+    <text class="monos" x="370" y="352">2</text>
+    <text class="monos" x="446" y="352">3</text>
+    <text class="monos" x="522" y="352">4</text>
+    <text class="big" x="242" y="372" text-anchor="middle">A</text>
+    <text class="big" x="318" y="372" text-anchor="middle">B</text>
+    <text class="big" x="394" y="372" text-anchor="middle">C</text>
+    <text class="big" x="470" y="372" text-anchor="middle">D</text>
+    <text class="big" x="546" y="372" text-anchor="middle">E</text>
+  </g>
+
+  <!-- ties from order to context -->
+  <line class="tie" x1="242" y1="386" x2="242" y2="428"/>
+  <line class="tie" x1="318" y1="386" x2="318" y2="428"/>
+  <line class="tie" x1="394" y1="386" x2="394" y2="428"/>
+  <line class="tie" x1="470" y1="386" x2="470" y2="428"/>
+  <line class="tie" x1="546" y1="386" x2="546" y2="428"/>
+
+  <!-- play order row -->
+  <text class="lblb" x="60" y="452">play order</text>
+  <text class="sub" x="60" y="470">positions in the context</text>
+  <g>
+    <rect class="neutral" x="210" y="428" width="64" height="44" rx="6"/>
+    <rect class="focus"   x="286" y="428" width="64" height="44" rx="6"/>
+    <rect class="neutral" x="362" y="428" width="64" height="44" rx="6"/>
+    <rect class="neutral" x="438" y="428" width="64" height="44" rx="6"/>
+    <rect class="neutral" x="514" y="428" width="64" height="44" rx="6"/>
+    <text class="big"  x="242" y="456" text-anchor="middle">0</text>
+    <text class="bigw" x="318" y="456" text-anchor="middle">1</text>
+    <text class="big"  x="394" y="456" text-anchor="middle">2</text>
+    <text class="big"  x="470" y="456" text-anchor="middle">3</text>
+    <text class="big"  x="546" y="456" text-anchor="middle">4</text>
+  </g>
+  <path d="M318 480 L310 494 L326 494 Z" fill="#9a4d30"/>
+  <text class="res" x="318" y="512" text-anchor="middle">cursor = 1</text>
+
+  <!-- user queue row -->
+  <text class="lblb" x="60" y="570">user queue</text>
+  <text class="sub" x="60" y="588">plays before the order goes on</text>
+  <rect class="kept" x="286" y="546" width="64" height="44" rx="6"/>
+  <text class="bigw" x="318" y="574" text-anchor="middle">X</text>
+  <text class="sub" x="362" y="574">added by AddToQueue(X)</text>
+
+  <!-- current play panel -->
+  <rect class="panel" x="610" y="306" width="210" height="196" rx="8"/>
+  <text class="lblb" x="626" y="332">current play</text>
+  <text class="mono" x="626" y="360">track     B</text>
+  <text class="mono" x="626" y="384">play      play-1</text>
+  <text class="mono" x="626" y="408">state     Playing</text>
+  <text class="mono" x="626" y="432">position  0:42</text>
+  <text class="mono" x="626" y="456">active    phone</text>
+  <text class="mono" x="626" y="480">version   5</text>
+
+  <!-- up next -->
+  <rect class="panel" x="870" y="266" width="290" height="160" rx="10"/>
+  <text class="lblb" x="890" y="292">Up next</text>
+  <text class="sub" x="890" y="312">the user queue, then the play order</text>
+  <text class="sub" x="890" y="330">after the cursor; calculated on each push</text>
+  <rect class="kept"    x="890"  y="350" width="54" height="48" rx="6"/>
+  <rect class="neutral" x="956"  y="350" width="54" height="48" rx="6"/>
+  <rect class="neutral" x="1022" y="350" width="54" height="48" rx="6"/>
+  <rect class="neutral" x="1088" y="350" width="54" height="48" rx="6"/>
+  <text class="bigw" x="917"  y="380" text-anchor="middle">X</text>
+  <text class="big"  x="983"  y="380" text-anchor="middle">C</text>
+  <text class="big"  x="1049" y="380" text-anchor="middle">D</text>
+  <text class="big"  x="1115" y="380" text-anchor="middle">E</text>
+
+  <!-- devices -->
+  <text class="sub" x="870" y="450">each change pushes a StateView</text>
+  <text class="sub" x="870" y="466">with the new version to both devices</text>
+  <path class="edgeF" d="M840 510 L888 510"/>
+  <path class="edge" d="M840 592 L888 592"/>
+  <rect class="focus" x="890" y="482" width="270" height="56" rx="10"/>
+  <text class="w" x="908" y="507">phone</text>
+  <text class="ws" x="908" y="525">Active: plays the audio</text>
+  <rect class="neutral" x="890" y="564" width="270" height="56" rx="10"/>
+  <text class="lblb" x="908" y="589">laptop</text>
+  <text class="sub" x="908" y="607">Online: shows and controls the playback</text>
+
+  <!-- copy arrow, drawn over the session box -->
+  <path class="edge" d="M320 206 L320 336"/>
+  <text class="lbl" x="334" y="230">Play copies the tracks that Maya may play</text>
+  <text class="sub" x="334" y="248">one time, outside the session lock</text>
+</svg>

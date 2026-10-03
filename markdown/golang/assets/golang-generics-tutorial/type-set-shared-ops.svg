@@ -3,12 +3,12 @@
   <desc id="d">Constraint int | float64 | string. int supports + - * / % less-than and ==. float64 supports + - * / less-than and ==. string supports + less-than and ==. Only +, less-than, and == are supported by all three, so only those are allowed on T. Minus, times, and divide are not allowed because string lacks them; modulo is not allowed because float64 and string lack it.</desc>
   <defs>
     <style>
-      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
+      .t{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;fill:#172033}
       .title{font-size:15px;font-weight:700}
       .sub{font-size:12px;fill:#526077}
       .lab{font-size:12px;fill:#526077}
-      .code{font-family:ui-monospace,Menlo,monospace;font-size:14px;fill:#172033}
-      .name{font-family:ui-monospace,Menlo,monospace;font-size:15px;font-weight:700;fill:#172033}
+      .code{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;fill:#172033}
+      .name{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:15px;font-weight:700;fill:#172033}
       .box{fill:#eff6ff;stroke:#4f78b8;stroke-width:1.5}
       .okbar{fill:#ecfdf5;stroke:#15803d;stroke-width:1.5}
       .bad{fill:#b91c1c}

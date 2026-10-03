@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+  <title id="title">State machine: RotatingFile</title>
+  <desc id="desc">Open writes to the file and rotates when it is full. A failed write or rotation moves to Broken, where writes go to the fallback until a reopen after a growing wait works. Close moves either state to Closed.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+      .super { fill: #fafaf9; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 8 6; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .wait { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 6 5; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#ahK); }
+      .edgeD { fill: none; stroke: #73907a; stroke-width: 2; stroke-dasharray: 6 4; marker-end: url(#ahK); }
+      .axis { stroke: #a8a29e; stroke-width: 1.5; }
+      .tick { stroke: #d6d3d1; stroke-width: 1; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="600" fill="#fff"/>
+  <text class="h" x="40" y="40">State machine: RotatingFile</text>
+
+  <circle cx="60" cy="330" r="9" fill="#44403c"/>
+  <path class="edge" d="M69 330 L118 330"/>
+  <text class="monos" x="40" y="398">OpenRotatingFile</text>
+  <text class="monos" x="40" y="414">[open ok]</text>
+
+  <rect class="kept" x="120" y="295" width="240" height="70" rx="35"/>
+  <text class="w" x="240" y="336" text-anchor="middle">Open</text>
+  <rect class="focus" x="820" y="295" width="240" height="70" rx="35"/>
+  <text class="w" x="940" y="336" text-anchor="middle">Broken</text>
+  <rect class="neutral" x="470" y="480" width="240" height="70" rx="35"/>
+  <text class="lblb" x="590" y="521" text-anchor="middle">Closed</text>
+
+  <!-- Open self loop -->
+  <path class="edge" d="M200 295 C180 230, 300 230, 280 293"/>
+  <rect class="panel" x="40" y="70" width="400" height="140" rx="10"/>
+  <text class="lblb" x="56" y="96">Open</text>
+  <text class="mono" x="56" y="124">Write [fits] / write, size += n</text>
+  <text class="mono" x="56" y="148">Write [full] / rotate, then write</text>
+  <text class="mono" x="56" y="172">Reopen [open ok] / close, open path</text>
+  <text class="monos" x="56" y="196">rotate: app.log.1 → .2, app.log → .1, open new</text>
+
+  <!-- Open to Broken -->
+  <path class="edgeF" d="M360 315 L818 315"/>
+  <text class="monof" x="590" y="290" text-anchor="middle">Write [rotate or write fails]</text>
+  <text class="monos" x="590" y="306" text-anchor="middle">/ close f, fallback, retry = min(max(2·retry, Min), Max)</text>
+
+  <!-- Broken to Open -->
+  <path class="edgeK" d="M820 348 L362 348"/>
+  <text class="monok" x="590" y="370" text-anchor="middle">Write [now ≥ retryAt, open ok] / retry = 0, write</text>
+  <text class="monok" x="590" y="388" text-anchor="middle">Reopen [open ok]</text>
+
+  <!-- Broken self loop -->
+  <path class="edge" d="M900 295 C880 230, 1000 230, 980 293"/>
+  <rect class="panel" x="700" y="70" width="460" height="120" rx="10"/>
+  <text class="lblb" x="716" y="96">Broken</text>
+  <text class="mono" x="716" y="124">Write [now &lt; retryAt] / fallback, lost++</text>
+  <text class="mono" x="716" y="148">Write [now ≥ retryAt, open fails]</text>
+  <text class="mono" x="716" y="172">  / fallback, lost++, retry doubles</text>
+
+  <!-- to Closed -->
+  <path class="edge" d="M240 365 L240 515 L468 515"/>
+  <text class="mono" x="254" y="500">Close / close f</text>
+  <path class="edge" d="M940 365 L940 515 L712 515"/>
+  <text class="mono" x="926" y="500" text-anchor="end">Close</text>
+  <text class="monos" x="590" y="580" text-anchor="middle">Closed: Write and Reopen return ErrClosed</text>
+</svg>

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">Sub-component lifecycle: GameClock</title>
+  <desc id="desc">Four states: ClockReady, ClockRunning, ClockFlagged and ClockStopped. Start moves Ready to Running. Press keeps the clock Running, charges the time used, adds the increment and runs the other side. Flag with time left changes nothing; Flag with no time left moves Running to Flagged. Stop moves Running or Ready to Stopped, and leaves Flagged as it is.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lbls { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .coord { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monob { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .resk { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .pw { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-weight: 700; }
+      .pb { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-weight: 700; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 1.5; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .keptbg { fill: #e3ebe4; stroke: #506b56; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #6f8c75; stroke-width: 2.5; marker-end: url(#ahK); }
+      .dash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 5; }
+      .dashF { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 6 4; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#6f8c75"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="520" fill="#fff"/>
+  <text class="h" x="40" y="44" text-anchor="start">Sub-component lifecycle: GameClock</text>
+  <text class="sub" x="40" y="68" text-anchor="start">Game passes one now to every call. GameClock reads no time and starts no timer.</text>
+  <circle cx="44" cy="280" r="8" fill="#44403c"/>
+  <path class="edge" d="M52.0 280.0 L168.0 280.0"/>
+  <text class="monos" x="108" y="250" text-anchor="middle">NewGameClock</text>
+  <text class="monos" x="108" y="265" text-anchor="middle">/ both get Base</text>
+  <rect class="neutral" x="170.0" y="252.0" width="200" height="56" rx="28.0"/>
+  <text class="lblb" x="270" y="285" text-anchor="middle">ClockReady</text>
+  <rect class="kept" x="520.0" y="252.0" width="200" height="56" rx="28.0"/>
+  <text class="w" x="620" y="285" text-anchor="middle">ClockRunning</text>
+  <rect class="warn" x="910.0" y="142.0" width="200" height="56" rx="28.0"/>
+  <text class="lblb" x="1010" y="175" text-anchor="middle">ClockFlagged</text>
+  <rect class="neutral" x="910.0" y="372.0" width="200" height="56" rx="28.0"/>
+  <text class="lblb" x="1010" y="405" text-anchor="middle">ClockStopped</text>
+  <path class="edge" d="M370.0 280.0 L518.0 280.0"/>
+  <text class="monos" x="445.0" y="254" text-anchor="middle">Start(side, now)</text>
+  <text class="monos" x="445.0" y="269" text-anchor="middle">/ turnStart = now</text>
+  <path class="edge" d="M560 252 C540 160, 700 160, 680 250"/>
+  <text class="monos" x="620" y="100" text-anchor="middle">Press(now)</text>
+  <text class="monos" x="620" y="115" text-anchor="middle">/ left[running] += Increment − used;</text>
+  <text class="monos" x="620" y="130" text-anchor="middle">  the other side runs</text>
+  <text class="monos" x="620" y="145" text-anchor="middle">Flag(now) [time left] / no change</text>
+  <path class="edgeF" d="M720 268 L906 180"/>
+  <text class="monof" x="836" y="252" text-anchor="start">Flag(now) [no time left]</text>
+  <text class="monof" x="836" y="267" text-anchor="start">/ left[running] = 0</text>
+  <path class="edge" d="M720 292 L906 390"/>
+  <text class="monos" x="760" y="372" text-anchor="middle">Stop(now)</text>
+  <text class="monos" x="760" y="387" text-anchor="middle">/ freeze both times</text>
+  <path class="edge" d="M270 308 L270 470 L1010 470 L1010 430"/>
+  <text class="monos" x="640.0" y="462" text-anchor="middle">Stop(now) / the game was aborted before Start</text>
+  <path class="edge" d="M1080 142 C1100 70, 1160 110, 1112 162"/>
+  <text class="monos" x="1050" y="88" text-anchor="end">Stop(now)</text>
+  <text class="monos" x="1050" y="103" text-anchor="end">/ stays flagged</text>
+</svg>

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="570" viewBox="0 0 1200 570" role="img" aria-labelledby="title desc">
+  <title id="title">State machine: Game</title>
+  <desc id="desc">Three states: Waiting, Active and Over. Start moves Waiting to Active, and Abort moves Waiting to Over. Active loops on a legal move that does not end the game, on a draw offer, and on a rejected move. Submit with checkmate, stalemate, a dead position, a fifth occurrence or 150 halfmoves, Flag with no time left, Resign, an accepted draw offer and a valid draw claim move Active to Over. Over is final.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lbls { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .coord { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monob { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .resk { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .pw { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-weight: 700; }
+      .pb { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-weight: 700; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 1.5; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .keptbg { fill: #e3ebe4; stroke: #506b56; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #6f8c75; stroke-width: 2.5; marker-end: url(#ahK); }
+      .dash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 5; }
+      .dashF { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 6 4; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#6f8c75"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="570" fill="#fff"/>
+  <text class="h" x="40" y="44" text-anchor="start">State machine: Game</text>
+  <text class="sub" x="40" y="68" text-anchor="start">Labels are Event [guard] / effect. Over is final: every later action returns ErrNotActive.</text>
+  <circle cx="44" cy="300" r="8" fill="#44403c"/>
+  <path class="edge" d="M52.0 300.0 L108.0 300.0"/>
+  <text class="monos" x="78" y="286" text-anchor="middle">NewGame</text>
+  <rect class="neutral" x="110.0" y="272.0" width="200" height="56" rx="28.0"/>
+  <text class="lblb" x="210" y="305" text-anchor="middle">Waiting</text>
+  <rect class="kept" x="490.0" y="272.0" width="200" height="56" rx="28.0"/>
+  <text class="w" x="590" y="305" text-anchor="middle">Active</text>
+  <rect class="warn" x="960.0" y="272.0" width="200" height="56" rx="28.0"/>
+  <text class="lblb" x="1060" y="305" text-anchor="middle">Over</text>
+  <rect x="956" y="268" width="208" height="64" rx="32" fill="none" stroke="#9a4d30" stroke-width="1.5"/>
+  <path class="edge" d="M310.0 300.0 L488.0 300.0"/>
+  <text class="monos" x="400.0" y="289" text-anchor="middle">Start</text>
+  <text class="monos" x="400.0" y="322" text-anchor="middle">/ start clock,</text>
+  <text class="monos" x="400.0" y="337" text-anchor="middle">arm flag timer</text>
+  <path class="edge" d="M210 328 L210 540 L1120 540 L1120 336"/>
+  <text class="monos" x="635.0" y="532" text-anchor="middle">Abort / reason Aborted, no result</text>
+  <path class="edge" d="M530 272 C510 190, 670 190, 650 270"/>
+  <text class="monos" x="590" y="92" text-anchor="middle">Submit [legal; the game goes on]</text>
+  <text class="monos" x="590" y="107" text-anchor="middle">/ apply, Press, clear the other offer,</text>
+  <text class="monos" x="590" y="122" text-anchor="middle">  arm flag timer</text>
+  <text class="monos" x="590" y="137" text-anchor="middle">OfferDraw [no open offer from the other side]</text>
+  <text class="monos" x="590" y="152" text-anchor="middle">/ record the offer</text>
+  <text class="monos" x="590" y="167" text-anchor="middle">Submit [illegal | stale ply | not your turn]</text>
+  <text class="monos" x="590" y="182" text-anchor="middle">/ error, no change</text>
+  <path class="edgeF" d="M690.0 300.0 L954.0 300.0"/>
+  <rect class="panel" x="658" y="332" width="400" height="174" rx="8"/>
+  <text class="monof" x="670" y="350" text-anchor="start">Submit</text>
+  <text class="monos" x="752" y="350" text-anchor="start">[checkmate] / the mover wins</text>
+  <text class="monos" x="752" y="366" text-anchor="start">[stalemate | dead position |</text>
+  <text class="monos" x="752" y="382" text-anchor="start"> 5th occurrence | halfmove 150] / draw</text>
+  <text class="monof" x="670" y="398" text-anchor="start">Flag</text>
+  <text class="monos" x="752" y="398" text-anchor="start">[no time left] / Timeout; a draw</text>
+  <text class="monos" x="752" y="414" text-anchor="start"> if the other side has a lone king</text>
+  <text class="monof" x="670" y="430" text-anchor="start">Resign</text>
+  <text class="monos" x="752" y="430" text-anchor="start">/ the other side wins</text>
+  <text class="monof" x="670" y="446" text-anchor="start">AcceptDraw</text>
+  <text class="monos" x="752" y="446" text-anchor="start">[offer open from the other side]</text>
+  <text class="monof" x="670" y="462" text-anchor="start">OfferDraw</text>
+  <text class="monos" x="752" y="462" text-anchor="start">[offer open from the other side]</text>
+  <text class="monos" x="752" y="478" text-anchor="start">/ draw by Agreement</text>
+  <text class="monof" x="670" y="494" text-anchor="start">ClaimDraw</text>
+  <text class="monos" x="752" y="494" text-anchor="start">[3rd occurrence | halfmove ≥ 100] / draw</text>
+</svg>

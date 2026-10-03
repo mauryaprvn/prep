@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+  <title id="title">Keys hashed to 64 shards</title>
+  <desc id="desc">The per-key Table has 64 shards, picked by a seeded hash of the key. Goroutine 1 holds shard 17 for key k1, and goroutine 2 holds shard 40 for key acme at the same time. Goroutine 3 waits because k7 also hashes to shard 17. The sweeper holds shard 0 for one scan. Shard 63 is full, so the new key 6.6.6.6 uses the shard's overflow entry.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monob { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; font-weight: 700; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .monog { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .w { fill: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 700; }
+      .caller { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .callerW { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .shard { fill: #fafaf9; stroke: #a8a29e; stroke-width: 2; }
+      .lockK { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .lockG { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .lockN { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .ovf { fill: #fff; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 6 4; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#ahK); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; stroke-dasharray: 7 5; marker-end: url(#ahF); }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="600" fill="#fff"/>
+  <text class="h" x="40" y="40">Keys hashed to 64 shards</text>
+  <text class="sub" x="40" y="62">The per-key Table. shard = maphash.String(seed, key) % 64, with a seed that is random for each process.</text>
+
+  <!-- callers -->
+  <rect class="caller" x="40" y="100" width="260" height="60" rx="8"/>
+  <text class="lblb" x="56" y="124">sweeper goroutine</text>
+  <text class="monog" x="56" y="146">Sweep: one shard at a time</text>
+
+  <rect class="caller" x="40" y="196" width="260" height="52" rx="8"/>
+  <text class="lblb" x="56" y="218">goroutine 1</text>
+  <text class="mono" x="56" y="238">Take("k1", 5)</text>
+
+  <rect class="callerW" x="40" y="258" width="260" height="52" rx="8"/>
+  <text class="lblb" x="56" y="280">goroutine 3</text>
+  <text class="mono" x="56" y="300">Take("k7", 1)</text>
+
+  <rect class="caller" x="40" y="330" width="260" height="52" rx="8"/>
+  <text class="lblb" x="56" y="352">goroutine 2</text>
+  <text class="mono" x="56" y="372">Take("acme", 5)</text>
+
+  <rect class="caller" x="40" y="446" width="260" height="52" rx="8"/>
+  <text class="lblb" x="56" y="468">goroutine 4, a new key</text>
+  <text class="mono" x="56" y="488">Take("6.6.6.6", 1)</text>
+
+  <!-- shards -->
+  <rect class="shard" x="520" y="96" width="640" height="68" rx="8"/>
+  <text class="monob" x="536" y="120">shard 0</text>
+  <rect class="lockG" x="536" y="130" width="130" height="24" rx="12"/>
+  <text class="w" x="601" y="147" text-anchor="middle">mu: sweeper</text>
+  <text class="mono" x="690" y="147">scan, delete entries unseen for the idle time</text>
+
+  <text class="monog" x="830" y="184">⋮</text>
+
+  <rect class="shard" x="520" y="194" width="640" height="118" rx="8"/>
+  <text class="monob" x="536" y="218">shard 17</text>
+  <rect class="lockK" x="536" y="228" width="130" height="24" rx="12"/>
+  <text class="w" x="601" y="245" text-anchor="middle">mu: goroutine 1</text>
+  <text class="mono" x="690" y="230">k1   → tokens 10 → 5, last .000</text>
+  <text class="mono" x="690" y="254">k7   → tokens 10, last .000</text>
+  <text class="monof" x="690" y="292">goroutine 3 waits: k7 hashes to shard 17 too</text>
+
+  <rect class="shard" x="520" y="324" width="640" height="68" rx="8"/>
+  <text class="monob" x="536" y="348">shard 40</text>
+  <rect class="lockK" x="536" y="358" width="130" height="24" rx="12"/>
+  <text class="w" x="601" y="375" text-anchor="middle">mu: goroutine 2</text>
+  <text class="mono" x="690" y="360">acme → tokens 20 → 15, last .000</text>
+  <text class="monok" x="690" y="380">runs at the same time as goroutine 1</text>
+
+  <text class="monog" x="830" y="412">⋮</text>
+
+  <rect class="shard" x="520" y="422" width="640" height="104" rx="8"/>
+  <text class="monob" x="536" y="446">shard 63</text>
+  <rect class="lockN" x="536" y="456" width="130" height="24" rx="12"/>
+  <text class="mono" x="601" y="473" text-anchor="middle">mu</text>
+  <text class="mono" x="690" y="452">keys: 1,563 of 1,563, the cap for each shard</text>
+  <rect class="ovf" x="684" y="466" width="460" height="48" rx="6"/>
+  <text class="monof" x="698" y="486">overflow → one entry for every new key</text>
+  <text class="monof" x="698" y="504">no new memory; never more than the cap allows</text>
+
+  <!-- edges -->
+  <path class="edge" d="M300 130 L518 130"/>
+  <path class="edgeK" d="M300 222 L518 222"/>
+  <path class="edgeF" d="M300 284 C410 284, 410 262, 518 262"/>
+  <path class="edgeK" d="M300 356 L518 356"/>
+  <path class="edge" d="M300 472 C420 472, 560 490, 682 490"/>
+
+  <line class="rule" x1="40" y1="548" x2="1160" y2="548"/>
+  <text class="lbl" x="40" y="576">Two keys wait on each other only when they share a shard. No goroutine holds two shard locks at the same time.</text>
+</svg>

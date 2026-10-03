@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+  <title id="title">State machine: Playback</title>
+  <desc id="desc">Four states: Idle, Buffering, Playing and Paused. Play moves Idle to Buffering with a new play. BufferReady moves Buffering to Playing and starts the play clock. BufferEmpty and Transfer move Playing back to Buffering and stop the clock; TrackEnded, Next and Previous within 3 seconds also go to Buffering with a new play. Previous after 3 seconds stays in Playing at position 0. LoadFailed with fewer than 3 failures in a row stays in Buffering with the next track. Pause or a lost device moves Playing or Buffering to Paused; the third LoadFailed in a row also goes to Paused. Resume, Next, Play, or Previous within 3 seconds moves Paused to Buffering. TrackEnded, Next or LoadFailed at the end of the order with RepeatOff go to Idle.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monoF { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .ws { fill: #eef3ef; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 11.5px; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .line { fill: none; stroke: #78716c; stroke-width: 2; }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.2; marker-end: url(#ahF); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="600" fill="#fff"/>
+
+  <text class="h" x="40" y="40">State machine: Playback</text>
+  <text class="sub" x="40" y="62">One Session for each user. The play clock runs only in Playing.</text>
+
+  <!-- end of the order: bus to Idle -->
+  <path class="line" d="M470 200 L470 120"/>
+  <circle cx="470" cy="120" r="4" fill="#78716c"/>
+  <path class="edge" d="M930 200 L930 120 L110 120 L110 198"/>
+  <text class="monos" x="520" y="108" text-anchor="middle">TrackEnded, Next, LoadFailed [end of the order, RepeatOff] / clear the context</text>
+
+  <!-- states -->
+  <rect class="neutral" x="60" y="200" width="160" height="56" rx="28"/>
+  <text class="lblb" x="140" y="233" text-anchor="middle">Idle</text>
+  <rect class="neutral" x="420" y="200" width="180" height="56" rx="28"/>
+  <text class="lblb" x="510" y="233" text-anchor="middle">Buffering</text>
+  <rect class="kept" x="900" y="200" width="180" height="56" rx="28"/>
+  <text class="w" x="990" y="226" text-anchor="middle">Playing</text>
+  <text class="ws" x="990" y="244" text-anchor="middle">the play clock runs</text>
+  <rect class="warn" x="660" y="470" width="180" height="56" rx="28"/>
+  <text class="lblb" x="750" y="503" text-anchor="middle">Paused</text>
+
+  <!-- start -->
+  <circle cx="140" cy="336" r="8" fill="#44403c"/>
+  <path class="edge" d="M140 328 L140 258"/>
+  <text class="monos" x="152" y="300">AddUser</text>
+
+  <!-- Idle to Buffering -->
+  <path class="edge" d="M220 228 L418 228"/>
+  <text class="monos" x="319" y="218" text-anchor="middle">Play</text>
+  <text class="monos" x="319" y="246" text-anchor="middle">/ new play</text>
+
+  <!-- Buffering self-loop -->
+  <path class="edge" d="M535 200 C535 150, 585 150, 585 198"/>
+  <text class="monos" x="596" y="162">LoadFailed [under 3 in a row]</text>
+  <text class="monos" x="596" y="178">/ next track as a new play</text>
+
+  <!-- Buffering to Playing -->
+  <path class="edge" d="M600 214 L898 214"/>
+  <text class="monos" x="750" y="205" text-anchor="middle">BufferReady / start the clock</text>
+
+  <!-- Playing to Buffering -->
+  <path class="edge" d="M900 242 L602 242"/>
+  <text class="monos" x="760" y="272" text-anchor="middle">BufferEmpty, Transfer / stop the clock</text>
+  <text class="monos" x="760" y="290" text-anchor="middle">TrackEnded, Next / next track as a new play</text>
+  <text class="monos" x="760" y="308" text-anchor="middle">Previous [3 s or less] / track before, new play</text>
+
+  <!-- Playing self-loop -->
+  <path class="edge" d="M1080 216 C1130 216, 1130 240, 1082 240"/>
+  <text class="monos" x="1098" y="282">Previous</text>
+  <text class="monos" x="1098" y="298">[over 3 s]</text>
+  <text class="monos" x="1098" y="314">/ position 0</text>
+
+  <!-- Playing to Paused -->
+  <path class="edgeF" d="M1000 256 L1000 498 L842 498"/>
+  <text class="monoF" x="1012" y="388">Pause, device lost</text>
+  <text class="monoF" x="1012" y="404">/ stop the clock</text>
+
+  <!-- Buffering to Paused -->
+  <path class="edgeF" d="M480 256 L668 474"/>
+  <text class="monoF" x="618" y="380">Pause, device lost,</text>
+  <text class="monoF" x="618" y="396">LoadFailed [3rd in a row]</text>
+
+  <!-- Paused to Buffering -->
+  <path class="edge" d="M660 510 L440 510 L440 258"/>
+  <text class="monos" x="428" y="392" text-anchor="end">Resume, Next, Play,</text>
+  <text class="monos" x="428" y="408" text-anchor="end">Previous [3 s or less]</text>
+  <text class="monos" x="428" y="424" text-anchor="end">/ sender becomes active</text>
+  <text class="monos" x="428" y="440" text-anchor="end">if none is</text>
+
+  <text class="sub" x="40" y="572">Seek, SetShuffle, SetRepeat and AddToQueue keep the state. A device event counts only from the active device, for the current play.</text>
+</svg>

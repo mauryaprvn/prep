@@ -76,11 +76,12 @@ Alice's own ₹300 share cancels against what she paid, so the bill leaves two d
 
 ## 6. How We Derive the Entities
 
-**Nouns:** user, group, expense, bill, amount, payer, participant, split, share, balance, debt, payment, settlement, notification.
+**Nouns:** user, member, group, expense, bill, amount, payer, participant, split, share, balance, debt, payment, settlement, notification.
 
 | Noun | Becomes | Reason |
 |---|---|---|
 | User | Value Object → `UserID` | Identity only. No balance field: a balance belongs to a group, not a person. |
+| Member | Attribute → `Group.members` | A user inside one group. `check` rejects a share that names a non-member. |
 | Group | Entity → `Group` | Owns members, expenses, payments and balances. The unit that must change together, so it owns the lock. |
 | Expense | Entity → `Expense` | The saved record of one bill. It has an ID and can be deleted or edited. |
 | Bill | Synonym → `Expense` | The same thing as an expense. One name for one concept. |
@@ -95,7 +96,13 @@ Alice's own ₹300 share cancels against what she paid, so the bill leaves two d
 | Settlement | Synonym → `Payment` | The same thing as a payment. |
 | Notification | Interface → `Notifier` | A port: a side effect after a change. It never decides whether the change happened. |
 
+**Responsibilities:** each type that the design keeps, with its one responsibility.
+
 ```text
+UserID          names one user; a user has no balance outside a group
+Money           holds an amount in integer paise
+Share           holds one person's part of a bill: paid or owed
+Debt            records that one person owes another an amount
 Group           members, expenses, payments, balances; one lock
 Expense         a bill: who paid, who owes what share, the debts it created
 Payment         money one member paid another outside the app
@@ -134,6 +141,16 @@ type Debt struct {
 	From, To UserID
 	Amount   Money
 }
+
+// AddExpenseRequest is what a client sends to ExpenseService.
+type AddExpenseRequest struct {
+	GroupID     string
+	ExpenseID   string // made by the client; a retry sends the same ID
+	Description string
+	Total       Money
+	Paid        []Share
+	Split       Splitter
+}
 ```
 
 ### Interfaces
@@ -167,6 +184,28 @@ type Notifier interface {
 ### Entities
 
 ```go
+// Group is the aggregate root. Every change to a group's records and balances
+// goes through its methods, under its one lock.
+type Group struct {
+	mu       sync.Mutex
+	ID       string
+	members  map[UserID]bool
+	expenses map[string]*Expense
+	payments map[string]Payment
+	balances *Balances
+}
+
+// Balances holds who owes whom right now. Group rebuilds it from expenses and payments.
+type Balances struct {
+	owes map[UserID]map[UserID]Money // owes["Bob"]["Alice"] = what Bob owes Alice
+}
+
+// ExpenseService is the entry point: it splits a bill, hands it to the group, and notifies members.
+type ExpenseService struct {
+	groups   GroupStore
+	notifier Notifier
+}
+
 type Expense struct {
 	ID          string
 	Description string
@@ -220,6 +259,7 @@ classDiagram
     }
     class Group {
         -mu sync.Mutex
+        +ID string
         -members map of UserID to bool
         -expenses map of string to Expense
         -payments map of string to Payment
@@ -260,9 +300,10 @@ classDiagram
         +Weights map of UserID to int64
         +Split(total Money) ([]Share, error)
     }
-    %% ── Value types ──
+    %% ── Entities with all-public fields ──
     class Expense {
         +ID string
+        +Description string
         +Total Money
         +Paid []Share
         +Owed []Share
@@ -274,6 +315,15 @@ classDiagram
         +From UserID
         +To UserID
         +Amount Money
+    }
+    %% ── Value types ──
+    class AddExpenseRequest {
+        +GroupID string
+        +ExpenseID string
+        +Description string
+        +Total Money
+        +Paid []Share
+        +Split Splitter
     }
     class Share {
         +User UserID
@@ -301,7 +351,10 @@ classDiagram
     Group "1" *-- "*" Payment
     Expense "1" *-- "*" Share : paid and owed
     Expense "1" *-- "*" Debt : debts it created
+    %% ── Associations ──
+    AddExpenseRequest --> "1" Splitter
     %% ── Dependencies ──
+    ExpenseService ..> AddExpenseRequest : AddExpense input
     ExpenseService ..> Splitter : one per request
     Group ..> Simplifier : passed to SuggestPayments
 ```
@@ -315,7 +368,6 @@ classDiagram
 | Aggregate | `Group` | One expense changes several balances. Without one owner, a reader could see half a bill. |
 | Repository | `GroupStore` | The service asks for a group by ID without knowing whether it lives in memory or in a database. |
 | Observer | `Notifier` | The expense code does not know about push or email, and a failed notification cannot undo an expense. |
-| Derived state | `Balances`, rebuilt by `Group.Rebuild` | Balances answer reads fast. Saved records explain them and can repair them. |
 
 ### SOLID in This Design
 
@@ -378,7 +430,7 @@ func (b *Balances) Add(d Debt) {
 
 After the dinner, `owes` holds Bob → Alice 30000 and Carol → Alice 30000 (paise).
 
-The expense saves its `Debts` and the balances add them. Both are kept on purpose: the expense says why a debt exists, and the balances answer "who owes whom" without reading every bill. Layer 6 uses the saved debts to undo a bill.
+The expense saves its `Debts` and the balances add them. Both are kept on purpose: the expense says why a debt exists, and the balances answer "who owes whom" without reading every bill. Layer 7 uses the saved debts to undo a bill.
 
 > [!NOTE]
 > A single `balance` field on `User` cannot work. Alice and Bob can share a trip group and a flat group, and "Bob owes Alice ₹300" must say which group it belongs to. Balances live inside `Group`.
@@ -545,9 +597,9 @@ func netPositions(paid, owed []Share) map[UserID]Money {
 	return net
 }
 
-// matchDebts turns net positions that sum to zero into debts.
+// matchDebts turns net amounts that sum to zero into debts.
 // It pairs debtors with creditors in user-ID order. Each step settles at least
-// one person, so k people with a nonzero position need at most k−1 debts.
+// one person, so k people with a nonzero net need at most k−1 debts.
 func matchDebts(net map[UserID]Money) []Debt {
 	var debtors, creditors []Share // amounts still to pay / still to receive
 	for _, u := range sortedUsers(net) {
@@ -720,9 +772,20 @@ When both members pay as suggested, each payment goes through `RecordPayment`. B
 | 3 | B 3 | Y 8 | B → Y 3 |
 | 4 | C 5 | Y 5 | C → Y 5 |
 
-Four payments. But A owes exactly what Y is owed, so A → Y 8 settles both in one payment, and B → X 7, C → X 5 settle the rest: three payments. The saving came from {A, Y} summing to zero on its own. Going largest-first with two heaps does not find it either: A → X 8, B → Y 7, C → X 4, C → Y 1 is still four.
+Four payments. But A owes exactly what Y is owed, so A → Y 8 settles both in one payment, and B → X 7, C → X 5 settle the rest: three payments. The saving came from {A, Y} summing to zero on its own.
 
-![Greedy versus fewest payments](assets/splitwise-expense-sharing-lld/07-fewest-payments.svg)
+A common interview version keeps two max-heaps, one of debtors and one of creditors. Each step pops the largest of each, pays the smaller amount, and pushes back the remainder. It does not find the saving either:
+
+| Step | Largest debtor | Largest creditor | Payment | Pushed back |
+|---|---|---|---|---|
+| 1 | A 8 | X 12 | A → X 8 | X 4 |
+| 2 | B 7 | Y 8 | B → Y 7 | Y 1 |
+| 3 | C 5 | X 4 | C → X 4 | C 1 |
+| 4 | C 1 | Y 1 | C → Y 1 | none |
+
+Still four payments. The heap changes which pairs pay, not the count. So this design uses no heap: `Greedy` sorts once, and only `FewestPayments` lowers the count.
+
+![Greedy versus fewest payments](assets/splitwise-expense-sharing-lld/06-fewest-payments.svg)
 
 ### The minimum is k minus the number of zero-sum groups
 
@@ -836,13 +899,13 @@ That is why `MaxExact` is 20. The same problem is [LeetCode 465, Optimal Account
 |---|---|---|---|
 | `Greedy` | at most k − 1 | sort, then one pass | Default for any group; stable and cheap on every read. |
 | Exact pairs first, then greedy | fewer when some debtor owes exactly what a creditor is owed | one map lookup per person | Large groups. Fixes the A/Y example, but not zero-sum groups of three or more. |
-| `FewestPayments` | the minimum | `2^k × k` | Up to 20 people with a nonzero net; cache the result by group version. |
+| `FewestPayments` | the minimum | `2^k × k` | Up to 20 people with a nonzero net; cache the result until the group changes. |
 | Keep existing pairs only | cancels cycles in the raw debts | graph walk | Members who refuse to pay people they never shared a bill with. |
 
 Product decisions the interviewer may ask about:
 
 - **Opt-in.** Simplifying can ask Bob to pay Alice when Bob only ever owed Carol. Splitwise makes it a per-group setting; without it, the app suggests paying the raw debts.
-- **Read-only and recomputed.** Suggestions are a function of the current net amounts. They are never saved, so there is nothing to keep in sync. With `FewestPayments`, cache by group version so repeated reads don't redo the search.
+- **Read-only and recomputed.** Suggestions are a function of the current net amounts. They are never saved, so there is nothing to keep in sync. With `FewestPayments`, cache the result until the group changes, so repeated reads don't redo the search.
 - **Suggestions can change.** One new ₹50 coffee changes the nets and can reshuffle every suggestion. The app presents them as "settle up" options, not promises. Sorting by user ID at least gives the same answer for the same balances.
 - **Per currency.** With several currencies, nets and suggestions are computed per currency. Converting is a separate, explicit step.
 
@@ -852,7 +915,7 @@ Product decisions the interviewer may ask about:
 
 Suppose the groceries were entered by mistake, after Bob's payment and the taxi. Deleting them must not erase Bob's payment, because that money really moved. Undo adds the reverse of the debt groceries saved (Alice → Bob ₹200 becomes Bob → Alice ₹200). The result matches a replay of the trip without groceries:
 
-![Deleting the groceries after Bob's payment](assets/splitwise-expense-sharing-lld/06-correction.svg)
+![Deleting the groceries after Bob's payment](assets/splitwise-expense-sharing-lld/07-correction.svg)
 
 ```go
 func (d Debt) Reverse() Debt {
@@ -930,7 +993,7 @@ stateDiagram-v2
     Deleted --> Deleted: DeleteExpense [already deleted] / no change
 ```
 
-The old expense is kept with `Deleted: true`, so the group's history still shows what was entered and when. Payments have no states: once recorded, a payment is never changed. A refund is a new payment in the other direction.
+The old expense is kept with `Deleted: true`, so the group's history still shows what was entered. There is no timestamp; see Activity feed in Extension Points. Payments have no states: once recorded, a payment is never changed. A refund is a new payment in the other direction.
 
 Because balances are only a sum of saved debts, they can always be rebuilt. `Add` is order-independent for the final numbers, so the replay does not need the original order:
 
@@ -1103,7 +1166,7 @@ A worker that crashes after the provider accepted a message will send it again. 
 
 **Rejected: always exact.** The search doubles with each person; at 30 people it needs about 16 GB.
 
-**Rejected: largest-first with two heaps.** Common in interviews, but it is still a heuristic: it makes four payments on the example where three suffice, and costs more than sorting once.
+**Rejected: largest-first with two heaps.** Common in interviews, but it is still a heuristic: it makes four payments on the example where three suffice. The sort-once greedy has the same k − 1 bound with no push back.
 
 ### Integer paise
 
@@ -1127,7 +1190,7 @@ A worker that crashes after the provider accepted a message will send it again. 
 | Raw debts form a cycle with every net at zero | Both simplifiers suggest nothing; the group is settled. |
 | Simplify for more than 20 people with a nonzero net | `FewestPayments` falls back to `Greedy`: at most k − 1 payments. |
 | A new expense arrives while members look at suggestions | Suggestions are recomputed from the new nets; old ones were never saved. |
-| Delete a bill after someone paid part of it | Reverse the bill's saved debts; the payment stays (figure 6). |
+| Delete a bill after someone paid part of it | Reverse the bill's saved debts; the payment stays (figure in section 16). |
 | Edit with an invalid new version | `check` fails before `undo`, so the old expense still counts. |
 | Delete the same expense twice | The second call sees `Deleted` and changes nothing. |
 | Balances disagree with records after a bug | `Rebuild` from expenses and payments; replace the balances. |

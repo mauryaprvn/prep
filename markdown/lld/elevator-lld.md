@@ -109,6 +109,8 @@ Out of scope: motor control and safety interlocks (the hardware controller does 
 | Maintenance | Attribute → `Car.state` | The state `Maintenance`, reached after the car finishes its car calls. |
 | Fire alarm | Event → `Event` | An `Event` of kind `StartFireRecall`, sent to each car. |
 
+**Responsibilities:** each type that the design keeps, with its one responsibility.
+
 ```text
 Car         own one car's state; run its state machine and LOOK sweep in one goroutine
 Stops       hold the stops of one car by floor; decide stop, turn and serve
@@ -495,13 +497,10 @@ classDiagram
 
 | Pattern | Where | Why it fits |
 |---|---|---|
-| State | `Car`, `State`, `DoorState` | Each event is legal only in some states. Boolean flags allow "motor on with the door open"; one state value does not. |
 | Strategy | `CostFunc`, `LOOKCost` | The car-selection rule changes per building and per hour. The dispatcher loop and its tests do not change. |
-| Actor | `Car` | Sensors, timers and the dispatcher all change one car. One goroutine applies their events in arrival order, so no data race can occur. |
 | Command | `Event` | Commands, sensor signals and timers are values in one inbox. The sender does not wait while the car is busy. |
-| Immutable snapshot | `Snapshot` | The dispatcher scores every car without a lock on any car. It can never read half a change. |
 | Observer | `Listener`, `Dispatcher` | The car reports `Served` and `Released` without knowledge of the dispatcher. A test records the same calls. |
-| Adapter (port) | `Hardware`, `HallPanel`, `Clock` | Production wraps the controller and real time. Tests use fakes, so every scenario in this note runs without hardware. |
+| Adapter | `Hardware`, `HallPanel`, `Clock` | Production wraps the controller and real time. Tests use fakes, so every scenario in this note runs without hardware. |
 
 ### SOLID in This Design
 
@@ -1267,6 +1266,10 @@ The dispatcher uses a mutex, not an actor. Its critical section is short and has
 The two goroutine types call each other, so the lock order matters. A car goroutine calls `Released`, which takes the dispatcher lock. Under that lock, the dispatcher calls only `Snapshot` and `TrySend`, and neither waits on any car. So no cycle of waits can form.
 
 **Ownership invariant:** The state of a car is written by exactly one goroutine, its `Run` loop. Every other goroutine reads it only through the last published `Snapshot`, and changes it only through an `Event` on the inbox.
+
+**Concurrency patterns:**
+
+- Actor, in `Car`: sensors, timers and the dispatcher all change one car. One goroutine applies their events in arrival order, so no data race can occur.
 
 ## 20. Key Design Decisions and Rejected Alternatives
 

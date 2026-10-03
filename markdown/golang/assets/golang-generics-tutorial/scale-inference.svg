@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="480" viewBox="0 0 1000 480" role="img" aria-labelledby="t d" xml:space="preserve">
+  <title id="t">Inferring S and E for Scale(p, 2)</title>
+  <desc id="d">Scale is declared as func Scale[S ~[]E, E Number](s S, factor E) S, and p is a Prices value where type Prices []float64. Step 1 matches typed arguments: p has type Prices and the parameter is s S, so S = Prices; the untyped constant 2 is set aside. Step 2 uses constraints: S must satisfy ~[]E, the underlying type of Prices is []float64, matched against []E, so E = float64. Step 3 handles untyped constants: 2 becomes float64(2). The call is Scale[Prices, float64] and returns Prices, so .Total() compiles. Without S, the declaration func Scale[E Number](s []E, factor E) []E matches Prices against []E through its underlying type, gives E = float64 and returns []float64, losing Prices and its Total method.</desc>
+  <defs>
+    <style>
+      text{white-space:pre}
+      .t{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;fill:#172033}
+      .title{font-size:16px;font-weight:700}
+      .colh{font-size:12px;fill:#64748b;font-weight:600;letter-spacing:0.3px}
+      .step{font-size:13.5px;font-weight:700}
+      .lab{font-size:13px;fill:#526077}
+      .code{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;fill:#172033}
+      .res{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14.5px;font-weight:700;fill:#1d4ed8}
+      .row{fill:#f8fafc}
+      .good{fill:#ecfdf5;stroke:#15803d;stroke-width:1.4}
+      .warn{fill:#fff8e6;stroke:#b45309;stroke-width:1.4}
+      .arrow{stroke:#94a3b8;stroke-width:1.4;fill:none}
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="480" fill="#ffffff"/>
+  <text class="t title" x="28" y="28">Inferring S and E for Scale(p, 2)</text>
+  <text class="code" x="28" y="60">func Scale[S ~[]E, E Number](s S, factor E) S</text>
+  <text class="code" x="28" y="82">type Prices []float64;  p := Prices{10, 20}</text>
+
+  <text class="t colh" x="28" y="116">STEP</text>
+  <text class="t colh" x="220" y="116">MATCH</text>
+  <text class="t colh" x="770" y="116">RESULT</text>
+
+  <!-- step 1 -->
+  <rect class="row" x="20" y="126" width="960" height="64" rx="8"/>
+  <text class="t step" x="28" y="152">1  typed arguments</text>
+  <text class="code" x="220" y="152">p : Prices</text>
+  <path class="arrow" d="M330,147 H396" marker-end="url(#ah)"/>
+  <text class="code" x="404" y="152">s S</text>
+  <text class="res" x="770" y="152">S = Prices</text>
+  <text class="code" x="220" y="178">2 : untyped constant</text>
+  <text class="t lab" x="404" y="178">set aside until step 3</text>
+
+  <!-- step 2 -->
+  <rect class="row" x="20" y="200" width="960" height="64" rx="8"/>
+  <text class="t step" x="28" y="226">2  constraints</text>
+  <text class="code" x="220" y="226">S ~[]E</text>
+  <text class="t lab" x="290" y="226">the underlying type of Prices is []float64</text>
+  <text class="code" x="220" y="252">[]float64</text>
+  <path class="arrow" d="M310,247 H396" marker-end="url(#ah)"/>
+  <text class="code" x="404" y="252">[]E</text>
+  <text class="res" x="770" y="252">E = float64</text>
+
+  <!-- step 3 -->
+  <rect class="row" x="20" y="274" width="960" height="44" rx="8"/>
+  <text class="t step" x="28" y="301">3  untyped constants</text>
+  <text class="code" x="220" y="301">2</text>
+  <path class="arrow" d="M240,296 H396" marker-end="url(#ah)"/>
+  <text class="code" x="404" y="301">factor E</text>
+  <text class="res" x="770" y="301">2 is float64(2)</text>
+
+  <!-- result -->
+  <rect class="good" x="20" y="334" width="960" height="44" rx="8"/>
+  <text class="code" x="36" y="361">Scale[Prices, float64]</text>
+  <text class="t lab" x="250" y="361">returns S, which is Prices, so Scale(p, 2).Total() compiles</text>
+
+  <!-- contrast -->
+  <rect class="warn" x="20" y="394" width="960" height="66" rx="8"/>
+  <text class="t step" x="36" y="418">Without S:</text>
+  <text class="code" x="130" y="418">func Scale[E Number](s []E, factor E) []E</text>
+  <text class="t lab" x="36" y="444">Prices is matched against []E through its underlying type: E = float64, and the result is plain []float64. Total is gone.</text>
+</svg>

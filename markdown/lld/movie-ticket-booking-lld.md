@@ -131,6 +131,8 @@ rather than the surface vocabulary.
 
 **Step 3 — One responsibility per surviving entity:**
 
+**Responsibilities:** each type that the design keeps, with its one responsibility.
+
 ```text
 BookingService     -> orchestrate select → hold → price → pay → confirm
 ShowRepository     -> load shows and their ShowSeat inventory
@@ -157,14 +159,12 @@ User               -> identity: id, name, email, phone
 
 | Pattern | Where | Why it fits |
 |---|---|---|
-| **State** | `Booking` (Created→…→Confirmed) and `ShowSeat` (Available→Held→Booked) | Each entity has illegal transitions (a Confirmed booking can't go back to SeatsHeld; a Booked seat can't expire). Encoding transitions as a machine makes illegal moves unrepresentable — a boolean flag cannot. |
 | **Strategy** | `PricingStrategy`, `PaymentGateway` | "What does this seat cost" and "how do we charge" each have many valid implementations (flat / weekend-surge / demand; Stripe / Razorpay / wallet). Swapping one must not touch the booking engine. |
 | **Repository** | `ShowRepository`, `BookingRepository` | Hides storage. Tests wire in-memory fakes; production swaps SQL/Redis. The domain never sees a query language. |
-| **Adapter (Lock)** | `SeatLockManager` | The same interface fronts an in-process mutex+map *and* a Redis `SET NX PX`. The concurrency *contract* is fixed; the *mechanism* is swappable for scale-out. This is the single most important seam. |
+| **Strategy** | `SeatLockManager` | The same interface fronts an in-process mutex+map *and* a Redis `SET NX PX`. The concurrency *contract* is fixed; the *mechanism* is swappable for scale-out. This is the single most important seam. |
 | **Observer** | `NotificationDispatcher` | Confirmation, expiry, and cancel events fan out to email/SMS/push without the booking engine knowing how many channels exist. |
 | **Command** | hold-expiry as a scheduled `ReleaseHold` | The TTL reaper enqueues a release command keyed by `holdId`; idempotent so a late manual release and the reaper can't double-free. |
 | **Optimistic Concurrency** | `ShowSeat.version`, `Booking.version`, CAS on save | Defence-in-depth: even if two requests bypass the per-show stripe (distributed scale-out), the CAS on `ShowSeat.version` aborts the loser. |
-| **Singleton (composition root)** | wiring of repos, lock manager, dispatcher | One place constructs concrete implementations and injects them. Not a global; a single composition root. |
 
 ### SOLID in This Design
 

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">Accept and offer timer on one lock</title>
+  <desc id="desc">An offer expires at 15.0 s. In case A the driver accepts at 14.9 s; the lock runs the accept first, the ride is Assigned, and the timer at 15.0 s finds no open offer and changes nothing. In case B the timer goroutine is late. The accept at 15.2 s finds the offer open, but the time is past ExpiresAt, so it returns ErrOfferGone. The timer runs at 15.4 s, finds the offer open, frees the driver and starts a new search.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 16px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lane { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .badge { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .laneline { stroke: #e7e5e4; stroke-width: 2; }
+      .deadline { stroke: #9a4d30; stroke-width: 1.8; stroke-dasharray: 6 5; }
+      .tick { stroke: #a8a29e; stroke-width: 1.5; }
+      .call { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .held { fill: #e7e5e4; stroke: #78716c; stroke-width: 1.5; }
+      .heldK { fill: #6f8c75; stroke: #506b56; stroke-width: 1.5; }
+      .heldF { fill: #c96f4a; stroke: #9a4d30; stroke-width: 1.5; }
+      .dot { fill: #44403c; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L9,5 L0,10 z" fill="#78716c"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="470" fill="#fff"/>
+
+  <!-- deadline -->
+  <line class="deadline" x1="412" y1="62" x2="412" y2="392"/>
+  <text class="monos" x="420" y="58">ExpiresAt = 15.0 s</text>
+
+  <!-- case A -->
+  <text class="h" x="20" y="40">A. The accept arrives first</text>
+  <text class="lane" x="20" y="99">Driver app</text>
+  <text class="lane" x="20" y="139">RideService lock</text>
+  <text class="lane" x="20" y="179">Timer goroutine</text>
+  <line class="laneline" x1="180" y1="95" x2="760" y2="95"/>
+  <line class="laneline" x1="180" y1="135" x2="760" y2="135"/>
+  <line class="laneline" x1="180" y1="175" x2="760" y2="175"/>
+  <path class="call" d="M354 95 L354 121"/>
+  <rect class="heldK" x="346" y="123" width="16" height="24" rx="2"/>
+  <circle class="dot" cx="336" cy="111" r="9"/><text class="badge" x="336" y="115" text-anchor="middle">1</text>
+  <path class="call" d="M418 175 L418 149"/>
+  <rect class="held" x="410" y="123" width="16" height="24" rx="2"/>
+  <circle class="dot" cx="438" cy="163" r="9"/><text class="badge" x="438" y="167" text-anchor="middle">2</text>
+
+  <circle class="dot" cx="812" cy="96" r="9"/><text class="badge" x="812" y="100" text-anchor="middle">1</text>
+  <text class="lbl" x="830" y="100">AcceptOffer at 14.9 s. The offer is open</text>
+  <text class="lbl" x="830" y="120">and 14.9 &lt; 15.0, so the ride is Assigned.</text>
+  <circle class="dot" cx="812" cy="152" r="9"/><text class="badge" x="812" y="156" text-anchor="middle">2</text>
+  <text class="lbl" x="830" y="156">Timer at 15.0 s. The ride has no open offer</text>
+  <text class="lbl" x="830" y="176">with this ID. Nothing changes.</text>
+
+  <!-- case B -->
+  <text class="h" x="20" y="240">B. The timer goroutine runs late</text>
+  <text class="lane" x="20" y="289">Driver app</text>
+  <text class="lane" x="20" y="329">RideService lock</text>
+  <text class="lane" x="20" y="369">Timer goroutine</text>
+  <line class="laneline" x1="180" y1="285" x2="760" y2="285"/>
+  <line class="laneline" x1="180" y1="325" x2="760" y2="325"/>
+  <line class="laneline" x1="180" y1="365" x2="760" y2="365"/>
+  <path class="call" d="M528 285 L528 311"/>
+  <rect class="heldF" x="520" y="313" width="16" height="24" rx="2"/>
+  <circle class="dot" cx="510" cy="301" r="9"/><text class="badge" x="510" y="305" text-anchor="middle">3</text>
+  <path class="call" d="M644 365 L644 339"/>
+  <rect class="held" x="636" y="313" width="16" height="24" rx="2"/>
+  <circle class="dot" cx="664" cy="353" r="9"/><text class="badge" x="664" y="357" text-anchor="middle">4</text>
+  <text class="monos" x="420" y="384">timer due here, runs at 15.4 s</text>
+
+  <circle class="dot" cx="812" cy="286" r="9"/><text class="badge" x="812" y="290" text-anchor="middle">3</text>
+  <text class="lbl" x="830" y="290">AcceptOffer at 15.2 s. The offer is still open,</text>
+  <text class="lbl" x="830" y="310">but 15.2 ≥ ExpiresAt: ErrOfferGone.</text>
+  <circle class="dot" cx="812" cy="342" r="9"/><text class="badge" x="812" y="346" text-anchor="middle">4</text>
+  <text class="lbl" x="830" y="346">Timer at 15.4 s. The offer is still open:</text>
+  <text class="lbl" x="830" y="366">free the driver and search again.</text>
+
+  <!-- axis -->
+  <line class="tick" x1="180" y1="400" x2="760" y2="400"/>
+  <line class="tick" x1="180" y1="396" x2="180" y2="404"/><text class="monos" x="180" y="420" text-anchor="middle">14.6 s</text>
+  <line class="tick" x1="296" y1="396" x2="296" y2="404"/><text class="monos" x="296" y="420" text-anchor="middle">14.8</text>
+  <line class="tick" x1="412" y1="396" x2="412" y2="404"/><text class="monos" x="412" y="420" text-anchor="middle">15.0</text>
+  <line class="tick" x1="528" y1="396" x2="528" y2="404"/><text class="monos" x="528" y="420" text-anchor="middle">15.2</text>
+  <line class="tick" x1="644" y1="396" x2="644" y2="404"/><text class="monos" x="644" y="420" text-anchor="middle">15.4</text>
+  <line class="tick" x1="760" y1="396" x2="760" y2="404"/><text class="monos" x="760" y="420" text-anchor="middle">15.6</text>
+
+  <text class="res" x="20" y="456">The lock puts the calls in order. ExpiresAt decides whether an accept is in time; the timer only cleans up.</text>
+</svg>

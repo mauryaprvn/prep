@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="530" viewBox="0 0 1200 530" role="img" aria-labelledby="title desc">
+  <title id="title">A move and the flag timer race for the lock</title>
+  <desc id="desc">Two timelines in microseconds around Bob's deadline. Move first: Bob's Submit holds the lock from 2 microseconds before the deadline to 2 after. The ply-1 timer fires at the deadline and waits; Stop returns false. When the timer gets the lock, the ply is 2 and Alice has time, so nothing changes. Deadline first: the timer is late. Bob's Submit takes the lock 3 microseconds after the deadline, Flag finds no time left, and the game ends on time. The timer then finds the game over.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lbls { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .coord { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monob { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .resk { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .pw { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-weight: 700; }
+      .pb { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-weight: 700; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 1.5; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .keptbg { fill: #e3ebe4; stroke: #506b56; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #6f8c75; stroke-width: 2.5; marker-end: url(#ahK); }
+      .dash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 5; }
+      .dashF { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 6 4; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#6f8c75"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="530" fill="#fff"/>
+  <text class="h" x="40" y="44" text-anchor="start">A move and the flag timer race for the lock</text>
+  <text class="sub" x="40" y="68" text-anchor="start">Time in microseconds from Bob's deadline. Solid bars hold Game.mu. Dashed bars wait. The time read under the lock decides.</text>
+  <text class="lblb" x="40" y="112" text-anchor="start">Move first: the timer fires while Submit holds the lock</text>
+  <text class="resk" x="1160" y="112" text-anchor="end">Bob's move counts.</text>
+  <text class="lbls" x="40" y="151" text-anchor="start">Bob's Submit</text>
+  <rect class="kept" x="360.0" y="134" width="320.0" height="24" rx="3"/>
+  <text class="lbls" x="690.0" y="151" text-anchor="start">Flag: time left · apply · armFlag: Stop() returns false</text>
+  <text class="lbls" x="40" y="195" text-anchor="start">ply-1 timer</text>
+  <rect x="520.0" y="178" width="160.0" height="24" rx="3" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <rect class="neutral" x="680.0" y="178" width="80.0" height="24" rx="3"/>
+  <text class="lbls" x="770.0" y="195" text-anchor="start">onTimer(1): ply is 2 · Flag: Alice has time · no change</text>
+  <line x1="200" y1="228" x2="1160" y2="228" stroke="#a8a29e" stroke-width="1.5"/>
+  <line x1="200.0" y1="224" x2="200.0" y2="232" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="200.0" y="248" text-anchor="middle">−4 µs</text>
+  <line x1="360.0" y1="224" x2="360.0" y2="232" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="360.0" y="248" text-anchor="middle">−2 µs</text>
+  <line x1="520.0" y1="224" x2="520.0" y2="232" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="monof" x="520.0" y="248" text-anchor="middle">deadline</text>
+  <line x1="680.0" y1="224" x2="680.0" y2="232" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="680.0" y="248" text-anchor="middle">+2 µs</text>
+  <line x1="840.0" y1="224" x2="840.0" y2="232" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="840.0" y="248" text-anchor="middle">+4 µs</text>
+  <line x1="1000.0" y1="224" x2="1000.0" y2="232" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="1000.0" y="248" text-anchor="middle">+6 µs</text>
+  <line x1="1160.0" y1="224" x2="1160.0" y2="232" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="1160.0" y="248" text-anchor="middle">+8 µs</text>
+  <line class="dashF" x1="520.0" y1="128" x2="520.0" y2="228"/>
+  <text class="lblb" x="40" y="340" text-anchor="start">Deadline first: the runtime runs the timer late</text>
+  <text class="res" x="1160" y="340" text-anchor="end">Bob loses on time.</text>
+  <text class="lbls" x="40" y="379" text-anchor="start">Bob's Submit</text>
+  <rect class="focus" x="760.0" y="362" width="80.0" height="24" rx="3"/>
+  <text class="lbls" x="850.0" y="379" text-anchor="start">Flag: no time left · endOnTime · ErrNotActive</text>
+  <text class="lbls" x="40" y="423" text-anchor="start">ply-1 timer</text>
+  <rect x="520.0" y="406" width="480.0" height="24" rx="3" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <rect class="neutral" x="1000.0" y="406" width="80.0" height="24" rx="3"/>
+  <text class="lbls" x="530.0" y="423" text-anchor="start">waits for the runtime, then: status is Over · no change</text>
+  <line x1="200" y1="456" x2="1160" y2="456" stroke="#a8a29e" stroke-width="1.5"/>
+  <line x1="200.0" y1="452" x2="200.0" y2="460" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="200.0" y="476" text-anchor="middle">−4 µs</text>
+  <line x1="360.0" y1="452" x2="360.0" y2="460" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="360.0" y="476" text-anchor="middle">−2 µs</text>
+  <line x1="520.0" y1="452" x2="520.0" y2="460" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="monof" x="520.0" y="476" text-anchor="middle">deadline</text>
+  <line x1="680.0" y1="452" x2="680.0" y2="460" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="680.0" y="476" text-anchor="middle">+2 µs</text>
+  <line x1="840.0" y1="452" x2="840.0" y2="460" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="840.0" y="476" text-anchor="middle">+4 µs</text>
+  <line x1="1000.0" y1="452" x2="1000.0" y2="460" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="1000.0" y="476" text-anchor="middle">+6 µs</text>
+  <line x1="1160.0" y1="452" x2="1160.0" y2="460" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="coord" x="1160.0" y="476" text-anchor="middle">+8 µs</text>
+  <line class="dashF" x1="520.0" y1="356" x2="520.0" y2="456"/>
+</svg>

@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">Two creates race for alias launch</title>
+  <desc id="desc">Left, rejected: Bob and Carol both call Get, both see the alias free, both call Put, and Carol's Put overwrites Bob's row. Both get 201. Right, chosen: each calls Insert, which checks and writes in one step under the store lock. Bob's Insert writes the row; Carol's Insert finds it taken and returns ErrCodeTaken, so Carol gets 409 and Bob's row never changes.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .col { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 700; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 700; }
+      .t { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .ok { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panelF { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .panelK { fill: none; stroke: #73907a; stroke-width: 2; }
+      .cell { fill: #fff; stroke: #a8a29e; stroke-width: 1.5; }
+      .cellF { fill: #f5e6df; stroke: #9a4d30; stroke-width: 1.5; }
+      .cellK { fill: #eef3ef; stroke: #73907a; stroke-width: 1.5; }
+      .lock { fill: none; stroke: #506b56; stroke-width: 2; stroke-dasharray: 6 4; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .good { fill: #eef3ef; stroke: #506b56; stroke-width: 2; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="560" fill="#fff"/>
+  <text class="h" x="40" y="40">Two creates race for alias launch</text>
+  <text class="sub" x="40" y="62">Bob and Carol send their requests at the same moment. Time goes down.</text>
+
+  <!-- ── left panel: check, then insert ── -->
+  <rect class="panelF" x="40" y="84" width="545" height="440" rx="10"/>
+  <text class="lblb" x="60" y="112">Check, then insert (rejected)</text>
+  <text class="col" x="100" y="146">Bob</text>
+  <text class="col" x="270" y="146">Carol</text>
+  <text class="col" x="440" y="146">row "launch"</text>
+  <line class="rule" x1="60" y1="156" x2="565" y2="156"/>
+
+  <text class="t" x="60" y="190">t1</text>
+  <rect class="cell" x="96" y="168" width="160" height="36" rx="6"/>
+  <text class="mono" x="106" y="191">Get → not found</text>
+  <text class="mono" x="440" y="191">(none)</text>
+
+  <text class="t" x="60" y="240">t2</text>
+  <rect class="cell" x="266" y="218" width="160" height="36" rx="6"/>
+  <text class="mono" x="276" y="241">Get → not found</text>
+  <text class="mono" x="440" y="241">(none)</text>
+
+  <text class="t" x="60" y="290">t3</text>
+  <rect class="cell" x="96" y="268" width="160" height="36" rx="6"/>
+  <text class="mono" x="106" y="291">Put → 201</text>
+  <rect class="cellK" x="436" y="268" width="134" height="36" rx="6"/>
+  <text class="mono" x="446" y="291">→ meetup…</text>
+
+  <text class="t" x="60" y="340">t4</text>
+  <rect class="cell" x="266" y="318" width="160" height="36" rx="6"/>
+  <text class="mono" x="276" y="341">Put → 201</text>
+  <rect class="cellF" x="436" y="318" width="134" height="36" rx="6"/>
+  <text class="monof" x="446" y="341">→ shop…</text>
+
+  <rect class="warn" x="60" y="380" width="505" height="124" rx="8"/>
+  <text class="res" x="76" y="408">Both requests got 201.</text>
+  <text class="lbl" x="76" y="432">Carol's Put replaced Bob's row at t4.</text>
+  <text class="lbl" x="76" y="456">Bob's printed flyer now opens Carol's page.</text>
+  <text class="lbl" x="76" y="480">A lock in one process does not help a second instance.</text>
+
+  <!-- ── right panel: insert if absent ── -->
+  <rect class="panelK" x="615" y="84" width="545" height="440" rx="10"/>
+  <text class="lblb" x="635" y="112">Insert if absent (chosen)</text>
+  <text class="col" x="675" y="146">Bob</text>
+  <text class="col" x="845" y="146">Carol</text>
+  <text class="col" x="1015" y="146">row "launch"</text>
+  <line class="rule" x1="635" y1="156" x2="1140" y2="156"/>
+
+  <text class="t" x="635" y="190">t1</text>
+  <rect class="lock" x="665" y="164" width="335" height="98" rx="8"/>
+  <rect class="cell" x="671" y="168" width="160" height="36" rx="6"/>
+  <text class="mono" x="681" y="191">Insert</text>
+  <rect class="cell" x="841" y="168" width="150" height="36" rx="6"/>
+  <text class="mono" x="851" y="191">waits for lock</text>
+  <text class="mono" x="681" y="226">lock: absent,</text>
+  <text class="mono" x="681" y="246">write, unlock</text>
+  <rect class="cellK" x="1011" y="168" width="134" height="36" rx="6"/>
+  <text class="mono" x="1021" y="191">→ meetup…</text>
+  <text class="monok" x="851" y="246">store lock</text>
+
+  <text class="t" x="635" y="300">t2</text>
+  <rect class="cell" x="671" y="278" width="160" height="36" rx="6"/>
+  <text class="monok" x="681" y="301">201</text>
+  <rect class="cell" x="841" y="278" width="150" height="36" rx="6"/>
+  <text class="mono" x="851" y="301">Insert</text>
+  <text class="mono" x="851" y="334">lock: present,</text>
+  <text class="monof" x="851" y="354">ErrCodeTaken</text>
+  <rect class="cellK" x="1011" y="278" width="134" height="36" rx="6"/>
+  <text class="mono" x="1021" y="301">→ meetup…</text>
+  <text class="mono" x="1021" y="334">unchanged</text>
+
+  <rect class="good" x="635" y="380" width="505" height="124" rx="8"/>
+  <text class="ok" x="651" y="408">One atomic step decides.</text>
+  <text class="lbl" x="651" y="432">Bob gets 201. Carol gets 409. Bob's row never changes.</text>
+  <text class="lbl" x="651" y="456">In SQL the primary key on code orders the two inserts,</text>
+  <text class="lbl" x="651" y="480">so the rule holds across every instance.</text>
+</svg>

@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="540" viewBox="0 0 1200 540" role="img" aria-labelledby="title desc">
+  <title id="title">State machine: Ride</title>
+  <desc id="desc">RequestRide opens a ride in Matching. AcceptOffer moves it to Assigned, Arrive to Arrived, StartTrip to OnTrip, and EndTrip to Completed. The match deadline ends Matching as NoDriverFound. CancelByRider from Matching, Assigned or Arrived ends the ride as Cancelled, with a fee after 2 minutes from assignment. CancelByDriver from Assigned or Arrived sends the ride back to Matching, except after the no-show wait at the pickup, where it ends as Cancelled with a fee.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .ws { fill: #fbe9e1; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 11.5px; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeB { fill: none; stroke: #78716c; stroke-width: 2; stroke-dasharray: 7 5; }
+      .edgeBA { fill: none; stroke: #78716c; stroke-width: 2; stroke-dasharray: 7 5; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.2; marker-end: url(#ahF); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="540" fill="#fff"/>
+
+  <!-- start -->
+  <circle cx="60" cy="52" r="8" fill="#44403c"/>
+  <path class="edge" d="M60 60 L60 170"/>
+  <text class="monos" x="76" y="48">RequestRide [quote valid, rider has no open ride]</text>
+  <text class="monos" x="76" y="64">/ start the dispatch round</text>
+
+  <!-- driver backs out: back to Matching -->
+  <path class="edgeB" d="M347 172 L347 118"/>
+  <path class="edgeBA" d="M599 172 L599 118 L130 118 L130 170"/>
+  <text class="monos" x="365" y="108" text-anchor="middle">CancelByDriver [no-show wait not over] / skip this driver, search again</text>
+
+  <!-- row 1 -->
+  <rect class="focus" x="30" y="172" width="130" height="56" rx="28"/>
+  <text class="w" x="95" y="198" text-anchor="middle">Matching</text>
+  <text class="ws" x="95" y="215" text-anchor="middle">dispatch round</text>
+  <rect class="neutral" x="282" y="172" width="130" height="56" rx="28"/>
+  <text class="lblb" x="347" y="205" text-anchor="middle">Assigned</text>
+  <rect class="neutral" x="534" y="172" width="130" height="56" rx="28"/>
+  <text class="lblb" x="599" y="205" text-anchor="middle">Arrived</text>
+  <rect class="neutral" x="786" y="172" width="130" height="56" rx="28"/>
+  <text class="lblb" x="851" y="205" text-anchor="middle">OnTrip</text>
+  <rect class="kept" x="1038" y="172" width="130" height="56" rx="28"/>
+  <text class="w" x="1103" y="205" text-anchor="middle">Completed</text>
+
+  <path class="edge" d="M160 200 L280 200"/>
+  <text class="monos" x="221" y="190" text-anchor="middle">AcceptOffer</text>
+  <text class="monos" x="221" y="218" text-anchor="middle">[offer open]</text>
+  <text class="monos" x="221" y="233" text-anchor="middle">/ driver OnRide</text>
+
+  <path class="edge" d="M412 200 L532 200"/>
+  <text class="monos" x="473" y="190" text-anchor="middle">Arrive</text>
+  <text class="monos" x="473" y="218" text-anchor="middle">[within 200 m]</text>
+
+  <path class="edge" d="M664 200 L784 200"/>
+  <text class="monos" x="725" y="190" text-anchor="middle">StartTrip</text>
+  <text class="monos" x="725" y="218" text-anchor="middle">/ meter on</text>
+
+  <path class="edge" d="M916 200 L1036 200"/>
+  <text class="monos" x="977" y="190" text-anchor="middle">EndTrip</text>
+  <text class="monos" x="977" y="218" text-anchor="middle">/ fare, charge</text>
+
+  <!-- row 2: terminal failures -->
+  <rect class="warn" x="10" y="452" width="190" height="56" rx="28"/>
+  <text class="lblb" x="105" y="485" text-anchor="middle">NoDriverFound</text>
+  <rect class="warn" x="330" y="452" width="290" height="56" rx="28"/>
+  <text class="lblb" x="475" y="485" text-anchor="middle">Cancelled</text>
+
+  <path class="edgeF" d="M60 228 L60 450"/>
+  <text class="monos" x="70" y="318">deadline passed</text>
+  <text class="monos" x="70" y="334">/ tell rider</text>
+
+  <path class="edgeF" d="M140 228 L328 466"/>
+  <text class="monos" x="275" y="416" text-anchor="end">CancelByRider</text>
+  <text class="monos" x="288" y="432" text-anchor="end">/ withdraw offer</text>
+
+  <path class="edgeF" d="M370 228 L370 450"/>
+  <text class="monos" x="380" y="300">CancelByRider</text>
+  <text class="monos" x="380" y="316">/ fee after 2 min</text>
+
+  <path class="edgeF" d="M600 228 L600 450"/>
+  <text class="monos" x="610" y="300">CancelByRider / fee after 2 min</text>
+  <text class="monos" x="610" y="330">CancelByDriver [waited 5 min]</text>
+  <text class="monos" x="610" y="346">/ no-show fee</text>
+
+  <text class="sub" x="1168" y="485" text-anchor="end">An end state frees the rider and any driver.</text>
+</svg>

@@ -1,965 +1,1095 @@
 # LRU Cache LLD
 
-## Interview Positioning
+> Design an in-memory cache with a fixed capacity. `get(key)` returns the value and `put(key, value)` stores it, both in O(1). When the cache is full, `put` evicts the least recently used key. A driver reads commands from a static script and from the console (dynamic input), and prints a result for each. Follow-up: change the eviction to least frequently used (LFU) with the fewest changes.
 
-The interviewer is not testing whether you can recite "HashMap plus doubly linked
-list". That answer is the floor — leetcode-grade. At staff level the test is:
+## 1. Interview Positioning
 
-- Can you turn a vague "design an LRU cache" prompt into a **typed public API**
-  that a library consumer would happily import?
-- Do you understand why **two data structures must be mutated together as one
-  atomic step**, and what that implies for locking?
-- Can you make the eviction policy **pluggable** without leaking list internals
-  through the interface (Strategy, OCP)?
-- Do you know when a single `sync.Mutex` stops scaling, and what the next
-  defensible step is (sharded cache) — quantified, not hand-waved?
-- Can you cleanly compose **TTL, stats, eviction listeners, and loading**
-  without bloating the core type? (Decorator + Observer.)
+What the interviewer grades:
 
-A shallow answer ships one struct with a mutex. A staff-level answer ships an
-interface, a default implementation, and a clear extension story for TTL,
-sharding, eviction callbacks, and alternative policies — with the **lock-scope
-invariant** stated explicitly.
+- O(1) `Get` and `Put`: a hash map finds a key, and a doubly linked list with sentinels keeps the recency order.
+- The eviction rule behind one interface, `EvictionPolicy`, that sees keys only. `Cache` stores the values and never knows the rule.
+- One input path. Static and dynamic input are both an `io.Reader`, so one parser and one runner serve both, and a test of one tests the other.
+- A bad input line prints an error, and the run goes on. A typo must not end an interactive session.
+- LFU as one new type and one factory case. Each LFU frequency bucket is an `LRU`, so LFU has no list code of its own.
+- The order inside `Put`: evict, then add. LRU works with either order; with add-then-evict, LFU evicts the key it just added.
 
----
+**Staff signal:** A strong answer adds LFU as one new file with no edit to `Cache`, and one script shows a different victim under each policy.
 
-## What Are We Designing?
+## 2. What Are We Designing?
 
-A bounded, in-process key-value cache with **O(1) Get and Put** that evicts the
-least recently used entry when full. It must be safe for concurrent use, support
-generics over key and value types, allow alternative eviction policies, and
-compose cleanly with TTL, statistics, and eviction callbacks.
+An in-process cache library and a small command-line driver. The library holds the cache and two eviction policies. The driver reads commands, runs them on the cache, and prints one result line for each command. A distributed cache, persistence and TTL are out of scope; see Extension Points.
 
-Out of scope: distributed cache coherence, persistence, replication, RPC
-surface. Those are HLD concerns and belong in `../system-design/`.
+| Action | What it does | Writes? |
+|---|---|---|
+| `Get` | Return the value of a key. A hit is an access, so it changes the recency order. | Yes |
+| `Put` | Store a value. If the key is new and the cache is full, evict the victim first. | Yes |
+| `Delete` | Remove a key from the cache and from the policy. | Yes |
+| `Len` | Return the number of keys. | No |
+| `Runner.Run` | Read commands from static or dynamic input until EOF or `EXIT`, and print a result line for each. | Yes |
 
----
+## 3. Glossary
 
-## Clarifying Questions
+| Term | Meaning in this design |
+|---|---|
+| Capacity | The most keys the cache holds. `New` fixes it, and it is at least 1. |
+| Access | A `Get` that finds its key, or a `Put` on a key that is already in the cache. |
+| Recency order | The keys sorted by their last access, newest first. |
+| Policy | The `EvictionPolicy` value that tracks keys and chooses the victim. |
+| Victim | The key that the policy chooses to leave a full cache. |
+| Evict | Remove the victim, so that a new key fits. |
+| Sentinel | A list node with no key: `head` at the front, `tail` at the back. |
+| Frequency | The number of accesses to a key since it entered the cache. `Add` counts as 1. |
+| Bucket | The keys with one frequency, held in one `LRU`. |
+| `minFreq` | The lowest frequency that has a bucket. 0 means unknown. |
+| Static input | Commands fixed before the run: `DemoScript`, a constant in the binary. |
+| Dynamic input | Commands that arrive while the program runs, on standard input: a person who types, a pipe, or a file. |
+| Command | One parsed input line: an `Op`, a key and a value. |
+| Result line | The one line of output that the driver prints for each command. |
+
+## 4. Clarifying Questions
 
 | Question | What it changes |
-| --- | --- |
-| Capacity bound: item count or bytes? | Bytes-based requires a `Weigher[V]` function and changes the eviction loop from "if len > cap" to "while bytes > cap". |
-| Single-process only, or sharded for high QPS? | Single mutex is fine to ~1M ops/sec; beyond that we need a sharded cache (N independent shards, hashed by key). |
-| TTL required? | Adds an `expiresAt` field on `Entry` and a lazy-expiry check in `Get`; optionally a background janitor goroutine. |
-| Pluggable eviction policy (LFU, ARC, LRU-K)? | Drives Strategy pattern: `Policy` interface with `OnAccess` / `OnInsert` / `Evict` hooks; default impl is LRU. |
-| Need eviction callback (write-back, metrics)? | Adds an `EvictionListener[K,V]` invoked **outside the lock** to avoid deadlocks and slow callbacks holding the cache. |
-| `Get` on miss: error or `(zero, false)`? | Idiomatic Go: `(V, bool)`. Errors are reserved for system failures, not control flow. |
-| Does `Put` on an existing key refresh recency? | Yes — `Put` semantically counts as access. State this in the contract; reviewers always probe it. |
-| Does `Peek` (read without affecting recency) need to exist? | If yes, add a separate method; do not overload `Get` with a flag — that violates ISP. |
+|---|---|
+| Is capacity a count of keys or of bytes? | Keys: `Put` evicts one key when `len(items) == capacity`. Bytes need a size function and a loop that evicts until the new value fits. |
+| What does `Get` return for a key that is not in the cache? | `(zero value, false)`; the driver prints `NOT FOUND`. LeetCode's -1 fails when -1 is a real value. |
+| Is `Put` on a key in the cache an access? | Yes: LRU moves the key to the front, and LFU adds 1 to its frequency. The size does not change, so nothing is evicted. |
+| Is `Delete` needed? | Yes. The policy then needs `Remove`, and in LFU a delete can leave `minFreq` at an empty bucket (section 15). |
+| Do several goroutines use one cache? | Yes. One mutex in `Cache` covers the map and the policy together. |
+| Where does static input come from? | `DemoScript`, a constant in the binary. The flag `-demo` runs it. |
+| What is dynamic input? | Lines on standard input: typed at the terminal, or sent through a pipe or a file. The run ends at `EXIT` or EOF. |
+| What is the command format? | One command on each line: `PUT key value`, `GET key`, `DELETE key`, `SIZE`, `EXIT`. A `#` starts a comment. |
+| What happens on a bad line? | The driver prints `ERROR: <reason>` and reads the next line. |
+| How does the user choose the policy? | The flag `-policy lru` or `-policy lfu`. `NewPolicy` turns the name into a policy. |
+| LFU: which key leaves on a tie? | The least recently used key among those with the lowest frequency, as in LeetCode 460. |
+| LFU: does a key keep its frequency after it leaves? | No. A key that comes back starts at 1, and frequencies never decay. |
 
-**Assumptions for the rest of this note**: count-bounded capacity, generic
-`Cache[K comparable, V any]`, single-process with a configurable shard count
-(default 1 = simple mutex), optional TTL, pluggable policy with LRU as default,
-optional eviction listener, `Get` returns `(V, bool)`, `Put` refreshes recency,
-`Peek` is a separate read-only method.
+**Assumptions:** capacity counts keys; one process; keys are `comparable` and values are any type; the driver uses string keys and values, each one word; the defaults are `-policy lru` and `-capacity 2`.
 
----
+## 5. Requirements and Use Cases
 
-## How We Derive the Entities
+| Requirement | Primary use case | Observable result |
+|---|---|---|
+| O(1) get and put | A cache with one million keys gets a `Get` hit. | Two map lookups and six pointer writes. No step scans the keys. |
+| Evict the least recent key | Capacity 2: `PUT a 1`, `PUT b 2`, `GET a`, `PUT c 3`. | `OK, evicted b`. The `GET` made `a` recent, so `a` stays. |
+| Replace without eviction | Capacity 2 and full. `PUT a 9` on a key in the cache. | `OK`. The size stays 2, and `GET a` prints `9`. |
+| Delete | `DELETE a`, then `DELETE a` again. | `DELETED`, then `NOT FOUND`. |
+| Static input | `lrucache -demo` | The 11 commands of `DemoScript` run. Each line is echoed above its result. |
+| Dynamic input | A person types `PUT x 1`, then `GET x`. | `OK`, then `1`. The program waits for the next line until `EXIT` or Ctrl-D. |
+| Bad input line | A person types `FETCH x`, then `PUT y`. | `ERROR: unknown command "FETCH"`, then `ERROR: PUT takes 2 argument(s), got 1`. The session goes on. |
+| LFU follow-up | `lrucache -demo -policy lfu` | `PUT c 3` prints `OK, evicted b`, not `evicted a`. Only `lfu.go` and one line of `policy.go` are new. |
+| LFU tie | Capacity 2: `PUT a 1`, `PUT b 2`, `GET b`, `GET a`, `PUT c 3`. | Both keys are at frequency 2. `b` reached 2 first, so `b` is evicted. |
+| Concurrent use | 8 goroutines run 5,000 random `Put`, `Get` and `Delete` calls each. | No data race under `-race`. The map and the policy hold the same keys at the end. |
 
-Nouns from the problem: *cache, key, value, entry, capacity, eviction,
-recency, access order, hash map, linked list, node, policy, expiry, listener,
-stats*.
+## 6. How We Derive the Entities
 
-| Noun | Keep? | Reason |
-| --- | --- | --- |
-| Cache | ✅ | The public facade — implements `Cache[K,V]`. |
-| Key, Value | ✅ as type parameters | Generic; not entities of their own. |
-| Entry | ✅ | The unit of storage — pairs `(key, value, metadata)` and embeds the recency-list node. Single owning struct so the map and list point to the same memory. |
-| Capacity | ❌ → field | A scalar configuration value, not an entity. Lives on `Cache`. |
-| Eviction | ❌ → operation | A verb performed by the `Policy`. |
-| Recency / Access order | ✅ → DoublyLinkedList | A data structure with its own invariants (head = most recent, tail = least). Encapsulated inside `lruPolicy`, not exposed. |
-| Hash map | ❌ → field | Standard `map[K]*Entry`; no need to wrap it. |
-| Node | ❌ → merged into Entry | Two heap allocations per insert is wasteful. Embed list pointers directly in `Entry`. Staff-level optimisation. |
-| Policy | ✅ | Strategy interface. Default impl owns the DLL. Swappable for LFU, ARC, LRU-K. |
-| Expiry / TTL | ✅ → decorator + field | `expiresAt` on `Entry`; lazy check on `Get`. A janitor goroutine is optional and added as a decorator. |
-| Listener | ✅ | Observer for evictions. Called outside the lock. |
-| Stats | ✅ → decorator | Hits, misses, evictions. Wrapped as a `Cache` decorator so the core stays single-purpose. |
-| Clock | ✅ | Injectable for deterministic TTL tests — same pattern as the rate-limiter note. |
+**Nouns:** cache, capacity, key, value, least recently used key, eviction, driver, static script, console, command, result, least frequently used key.
 
-Surviving entities and their **single-sentence responsibilities**:
+| Noun | Becomes | Reason |
+|---|---|---|
+| Cache | Entity → `Cache` | Holds the values and the capacity, and owns the lock. Callers see only this type. |
+| Capacity | Attribute → `Cache.capacity` | A number that `New` fixes. |
+| Key | Attribute → `Cache.items` | The map key, with the type parameter `K comparable`. The policy stores keys too. |
+| Value | Attribute → `Cache.items` | The map value, with the type parameter `V`. Only `Cache` stores values. |
+| Eviction | Interface → `EvictionPolicy` | A strategy: it chooses the victim. LRU and LFU are two rules behind one interface. |
+| Least recently used key | Entity → `LRU` | The recency order: a map from key to node, and a doubly linked list. Every access changes it. |
+| Least frequently used key | Entity → `LFU` | The follow-up: one `LRU` bucket for each frequency, and `minFreq`. |
+| Driver | Entity → `Runner` | Reads lines, turns each into a `Command`, runs it on the cache, and writes the result line. |
+| Static script | Interface → `Reader` | A port. `strings.NewReader(DemoScript)` is one `io.Reader`. |
+| Console | Interface → `Reader` | A port. `os.Stdin` is the other `io.Reader`; a pipe or a file arrives the same way. |
+| Command | Value Object → `Command` | One parsed line. Two commands with equal fields are the same command, and nothing changes one after `Parse`. |
+| Result | Attribute → `Runner.out` | One line for each command, written to an `io.Writer`. Tests pass a buffer. |
 
-- `Cache[K,V]` — public facade; coordinates lookup, policy callbacks, and listener notification under the correct lock scope.
-- `Entry[K,V]` — the in-cache record holding key, value, optional `expiresAt`, and embedded prev/next pointers for the recency list.
-- `Policy[K,V]` — strategy that decides which entry to evict and how access reorders state.
-- `lruPolicy[K,V]` — default `Policy`; owns a sentinel-bounded doubly linked list and provides O(1) move-to-head / pop-tail.
-- `EvictionListener[K,V]` — observer called outside the lock when an entry is removed.
-- `Clock` — `Now() time.Time`; production wraps `time.Now`, tests use a frozen clock.
-- `StatsCache[K,V]` — decorator that records hits / misses / evictions.
-- `ShardedCache[K,V]` — decorator that hashes the key into N independent caches.
+**Responsibilities:** each type that the design keeps, with its one responsibility.
 
----
-
-## Design Patterns Used (and Why)
-
-| Pattern | Where | Why it fits |
-| --- | --- | --- |
-| Strategy | `Policy[K,V]` interface | Eviction is the one thing most likely to change (LRU → LFU → ARC → LRU-K). Isolating it keeps `Cache` closed for modification, open for extension. |
-| Composite struct (Entry holds list pointers) | `Entry[K,V]` | Avoids the two-allocation, two-indirection cost of a separate `Node` struct. The map and the list both point to the same heap object, so the move-to-head step is O(1) without a second lookup. |
-| Decorator | `StatsCache`, `LoadingCache`, `ShardedCache`, `TTLCache` | Cross-cutting concerns wrap the core. The core stays single-purpose; users compose only what they need. |
-| Observer | `EvictionListener` | Eviction is an event the cache emits; listeners (metrics, write-back, audit) subscribe without coupling. |
-| Facade | `Cache[K,V]` interface | Users see `Get / Put / Peek / Delete / Len` — never `Policy`, `Entry`, or list internals. |
-| Builder | `NewCache[K,V](opts ...Option)` | Many optional knobs (capacity, TTL, policy, listener, shards, clock). A variadic functional-options builder beats a constructor with eight parameters. |
-| Sentinel nodes | inside `lruPolicy` | Head and tail sentinels eliminate every `if head == nil` / `if tail == nil` branch in insert/remove. Code shrinks ~40%. |
-
-### SOLID in This Design
-
-- **SRP** — Each type has one reason to change:
-  - `Cache[K,V]` only changes if the public contract changes.
-  - `lruPolicy` only changes if the recency-tracking algorithm changes.
-  - `StatsCache` only changes if the metric set changes.
-  - `ShardedCache` only changes if the sharding function changes.
-- **OCP** — Adding LFU requires writing one new `Policy` implementation; zero
-  lines change in `Cache`, `Entry`, or any decorator. Same for adding a Redis
-  backend (new `Cache` implementation, same interface).
-- **LSP** — Every `Policy` implementation must guarantee: `OnAccess` and
-  `OnInsert` complete in O(1) amortised; `Evict` returns the entry the policy
-  selects for removal **without** removing it from the map (the cache owns the
-  map). Substituting LRU for LFU must not change correctness of `Cache`'s
-  callers, only their hit ratio.
-- **ISP** — `Policy` is deliberately split from `Cache`. Resist the urge to add
-  `Policy.Get` / `Policy.Put` — that pushes the map into the policy and forces
-  every alternative policy to re-implement map operations. The policy only
-  observes; the cache stores.
-- **DIP** — `Cache` depends on the `Policy` and `Clock` **interfaces**, not on
-  `lruPolicy` or `time.Now`. Wiring happens in `NewCache`; no `new(lruPolicy)`
-  appears inside business logic.
-
----
-
-## Core Types
-
-### Primitives and Configuration
-
-```go
-// Option configures a Cache at construction. Functional options keep
-// NewCache's signature stable as new knobs are added.
-type Option[K comparable, V any] func(*config[K, V])
-
-type config[K comparable, V any] struct {
-    capacity int
-    policy   Policy[K, V]
-    ttl      time.Duration         // 0 == disabled
-    clock    Clock
-    listener EvictionListener[K, V]
-    shards   int                   // 1 == unsharded
-}
-
-func WithCapacity[K comparable, V any](n int) Option[K, V] { /* ... */ }
-func WithTTL[K comparable, V any](d time.Duration) Option[K, V] { /* ... */ }
-func WithPolicy[K comparable, V any](p Policy[K, V]) Option[K, V] { /* ... */ }
-func WithListener[K comparable, V any](l EvictionListener[K, V]) Option[K, V] { /* ... */ }
-func WithShards[K comparable, V any](n int) Option[K, V] { /* ... */ }
-func WithClock[K comparable, V any](c Clock) Option[K, V] { /* ... */ }
+```text
+Cache           holds values up to the capacity; asks the policy for a victim when full; one lock
+EvictionPolicy  tracks keys and chooses the victim; never sees a value
+LRU             keeps keys in recency order; evicts the least recent key
+node            one key in the LRU list, with prev and next pointers
+LFU             one LRU bucket for each frequency, and minFreq; evicts the oldest key of the lowest bucket
+Command         one parsed input line: an Op, a key and a value
+Runner          reads lines from an io.Reader, runs each command, writes one result line
+Reader          io.Reader: the static script and the console look the same to the Runner
 ```
 
-### Value Types (immutable to the outside)
+## 7. Core Types
+
+The full code, with a test for each example in this note, is in [labs/lld/lru-cache](../../labs/lld/lru-cache/). Run the tests with `go test -race ./...` and the driver with `go run ./cmd/lrucache -demo`.
+
+### Primitives and Enums
 
 ```go
-// Entry is the in-cache record. Fields are unexported because the list
-// pointers are an implementation detail of lruPolicy. Callers never see Entry.
-type Entry[K comparable, V any] struct {
-    key       K
-    value     V
-    expiresAt time.Time     // zero == no expiry
-    prev      *Entry[K, V]
-    next      *Entry[K, V]
-}
-
-// EvictionReason tells listeners why an entry left the cache.
-// A typed enum, not a string, because callers branch on it.
-type EvictionReason int
+// Op is the operation of one input line.
+type Op int
 
 const (
-    ReasonCapacity EvictionReason = iota // cache was full; LRU evicted
-    ReasonExpired                        // TTL elapsed
-    ReasonExplicit                       // caller invoked Delete
-    ReasonReplaced                       // Put overwrote an existing key
+	OpPut Op = iota + 1
+	OpGet
+	OpDelete
+	OpSize
+	OpExit
 )
+
+var (
+	ErrCapacity      = errors.New("capacity must be at least 1")
+	ErrNoPolicy      = errors.New("policy must not be nil")
+	ErrUnknownPolicy = errors.New("unknown policy")
+)
+```
+
+### Value Types
+
+```go
+// Command is one parsed input line. It is a value: nothing changes it after Parse.
+type Command struct {
+	Op    Op
+	Key   string
+	Value string
+}
 ```
 
 ### Interfaces
 
 ```go
-// Cache is the public facade. Implemented by lruCache, StatsCache,
-// ShardedCache, LoadingCache. Callers depend only on this interface.
-type Cache[K comparable, V any] interface {
-    Get(key K) (V, bool)         // updates recency
-    Peek(key K) (V, bool)        // does not update recency
-    Put(key K, value V)          // refreshes recency; may evict
-    Delete(key K) bool           // returns whether key was present
-    Len() int
-    Purge()
-}
-
-// Policy decides eviction order. Implemented by lruPolicy (default),
-// lfuPolicy, arcPolicy. Called by lruCache while holding the cache lock.
-//
-// Contract: every method MUST be O(1) amortised. Implementations must not
-// touch the map — the cache owns it. Implementations must not call back
-// into Cache — that would invert the dependency.
-type Policy[K comparable, V any] interface {
-    OnInsert(e *Entry[K, V])              // entry just added
-    OnAccess(e *Entry[K, V])              // entry was Get'd
-    OnRemove(e *Entry[K, V])              // entry being deleted; unhook it
-    Evict() *Entry[K, V]                  // pick a victim and unhook it
-    Len() int
-}
-
-// Clock is the time source. Production: realClock{} (wraps time.Now).
-// Tests: a frozen clock advanced explicitly.
-type Clock interface {
-    Now() time.Time
-}
-
-// EvictionListener is the observer hook. Invoked OUTSIDE the cache lock so a
-// slow listener cannot block other callers and so a listener that re-enters
-// the cache (e.g. write-back to a slower store) cannot deadlock.
-type EvictionListener[K comparable, V any] interface {
-    OnEvict(key K, value V, reason EvictionReason)
+// EvictionPolicy is called by Cache; implemented by LRU and LFU.
+// It tracks keys only, never values, and chooses the key that leaves a full cache.
+// Cache calls Add only for a new key, and Access and Remove only for a key it holds.
+type EvictionPolicy[K comparable] interface {
+	Add(key K)        // a new key entered the cache
+	Access(key K)     // Get found the key, or Put replaced its value
+	Remove(key K)     // Delete took the key out
+	Evict() (K, bool) // choose a victim, forget it, return it; false when empty
 }
 ```
 
----
+### Entities
 
-## Entity and Communication Diagram
+```go
+// Cache holds up to capacity key-value pairs. When it is full, the policy
+// chooses the key that leaves. Cache is safe for concurrent use.
+type Cache[K comparable, V any] struct {
+	mu       sync.Mutex
+	capacity int
+	items    map[K]V
+	policy   EvictionPolicy[K]
+}
 
-![Facade + Strategy + Decorators — every cross-cutting concern is a wrapper](assets/lru-cache/05-class-design.svg)
+// LRU orders keys by their last access and evicts the key with the oldest one.
+// The map finds a key's node in O(1); the doubly linked list keeps the order.
+type LRU[K comparable] struct {
+	nodes map[K]*node[K]
+	head  node[K] // sentinel: head.next is the most recent key
+	tail  node[K] // sentinel: tail.prev is the least recent key
+}
+
+// node is one key in the recency list.
+type node[K comparable] struct {
+	key        K
+	prev, next *node[K]
+}
+
+// LFU is the follow-up (section 15) and the only new type it adds.
+type LFU[K comparable] struct {
+	freq    map[K]int       // accesses of each key since it entered; Add counts as 1
+	buckets map[int]*LRU[K] // frequency -> the keys with that frequency
+	minFreq int             // lowest frequency in buckets; 0 means unknown
+}
+
+// Runner reads commands from any io.Reader, runs each one on the cache, and
+// writes one result line for each. Static and dynamic input use the same Runner.
+type Runner struct {
+	cache *Cache[string, string]
+	out   io.Writer
+	Echo  bool // write "> line" before each result, for a script or a pipe
+}
+```
+
+## 8. Entity and Communication Diagram
 
 ```mermaid
 classDiagram
-    %% ── Interfaces ─
+    direction TB
+    %% ── Interfaces ──
+    class EvictionPolicy~K~ {
+        <<interface>>
+        +Add(key K) void
+        +Access(key K) void
+        +Remove(key K) void
+        +Evict() (K, bool)
+    }
+    class Reader["io.Reader"] {
+        <<interface>>
+        +Read(p []byte) (int, error)
+    }
+    %% ── Concrete classes ──
     class Cache~K,V~ {
-      <<interface>>
-      +Get(K) (V, bool)
-      +Peek(K) (V, bool)
-      +Put(K, V) void
-      +Delete(K) bool
-      +Len() int
-      +Purge() void
+        -mu sync.Mutex
+        -capacity int
+        -items map of K to V
+        -policy EvictionPolicy
+        +Get(key K) (V, bool)
+        +Put(key K, value V) (K, bool)
+        +Delete(key K) bool
+        +Len() int
     }
-    class Policy~K,V~ {
-      <<interface>>
-      +OnInsert(Entry) void
-      +OnAccess(Entry) void
-      +OnRemove(Entry) void
-      +Evict() Entry
-      +Len() int
+    class LRU~K~ {
+        -nodes map of K to node
+        -head node
+        -tail node
+        +Add(key K) void
+        +Access(key K) void
+        +Remove(key K) void
+        +Evict() (K, bool)
+        +Oldest() (K, bool)
+        +Len() int
     }
-    class Clock {
-      <<interface>>
-      +Now() time.Time
+    class node~K~ {
+        -key K
+        -prev node
+        -next node
     }
-    class EvictionListener~K,V~ {
-      <<interface>>
-      +OnEvict(K, V, EvictionReason) void
+    class LFU~K~ {
+        -freq map of K to int
+        -buckets map of int to LRU
+        -minFreq int
+        +Add(key K) void
+        +Access(key K) void
+        +Remove(key K) void
+        +Evict() (K, bool)
     }
-
-    %% ── Core concrete ─
-    class lruCache~K,V~ {
-      -mu sync.Mutex
-      -items map~K~Entry
-      -capacity int
-      -ttl time.Duration
-      -policy Policy
-      -clock Clock
-      -listener EvictionListener
-      +Get(K) (V, bool)
-      +Peek(K) (V, bool)
-      +Put(K, V) void
-      +Delete(K) bool
-      +Len() int
-      +Purge() void
+    class Runner {
+        -cache Cache
+        -out io.Writer
+        +Echo bool
+        +Run(in io.Reader) error
     }
-    class lruPolicy~K,V~ {
-      -head Entry
-      -tail Entry
-      -size int
-      +OnInsert(Entry) void
-      +OnAccess(Entry) void
-      +OnRemove(Entry) void
-      +Evict() Entry
-      +Len() int
+    %% ── Value types ──
+    class Command {
+        +Op Op
+        +Key string
+        +Value string
     }
-
-    %% ── Decorators ─
-    class StatsCache~K,V~ {
-      -inner Cache
-      -hits atomic.Uint64
-      -misses atomic.Uint64
-      -evictions atomic.Uint64
-      +Get(K) (V, bool)
-      +Put(K, V) void
-      +Stats() Stats
-    }
-    class ShardedCache~K,V~ {
-      -shards Cache
-      -hash func(K) uint64
-      +Get(K) (V, bool)
-      +Put(K, V) void
-    }
-    class LoadingCache~K,V~ {
-      -inner Cache
-      -loader func(K) (V, error)
-      -inflight singleflight.Group
-      +Get(K) (V, error)
-    }
-
-    %% ── Value types ─
-    class Entry~K,V~ {
-      +key K
-      +value V
-      +expiresAt time.Time
-      +prev Entry
-      +next Entry
-    }
-
-    %% ── Realizations ─
-    Cache <|.. lruCache
-    Cache <|.. StatsCache
-    Cache <|.. ShardedCache
-    Cache <|.. LoadingCache
-    Policy <|.. lruPolicy
-
-    %% ── Aggregations / dependencies ─
-    lruCache o-- "1" Policy : injected
-    lruCache o-- "1" Clock : injected
-    lruCache o-- "0..1" EvictionListener : optional
-    lruCache *-- "*" Entry : owns
-    lruPolicy --> "*" Entry : threads via prev/next
-    StatsCache o-- "1" Cache : wraps
-    ShardedCache *-- "*" Cache : owns shards
-    LoadingCache o-- "1" Cache : wraps
+    %% ── Realizations ──
+    EvictionPolicy <|.. LRU
+    EvictionPolicy <|.. LFU
+    %% ── Aggregations and compositions ──
+    Runner o-- "1" Cache : injected by NewRunner
+    Cache o-- "1" EvictionPolicy : injected by New
+    LFU "1" *-- "*" LRU : one bucket for each frequency
+    LRU "1" *-- "*" node : list between sentinels
+    %% ── Dependencies ──
+    Runner ..> Reader : Run reads lines
+    Runner ..> Command : Parse makes one for each line
 ```
 
-The diagram captures three layers: the facade (`Cache`), the strategy
-(`Policy`), and the cross-cutting decorators. Note that `Entry` is **composed**
-by `lruCache` (the cache owns its lifetime) and merely **referenced** by
-`lruPolicy` through prev/next pointers — the policy never allocates or frees
-entries.
+## 9. Design Patterns Used
 
----
+| Pattern | Where | Why it fits |
+|---|---|---|
+| Strategy | `EvictionPolicy`, `LRU`, `LFU` | `Cache` asks one question, "which key leaves?", and never knows the rule. LFU is a new strategy, and `Cache` does not change. |
+| Factory | `NewPolicy`, `EvictionPolicy` | The input names a policy as text. One switch turns the name into a policy, so the follow-up adds one case. |
+| Value Object | `Command` | Each line becomes a typed value before it runs. A parse error stops at the input edge, so `Cache` never sees text. |
+| Adapter | `Reader`, `Runner` | `strings.NewReader` turns the script into an `io.Reader`, and `os.Stdin` already is one. The runner cannot tell the two sources apart. |
 
-## Conceptual Foundation: Why a HashMap *and* a Doubly Linked List?
+### SOLID in This Design
 
-![Two indexes, one record — the central LRU insight](assets/lru-cache/01-shared-entry-two-views.svg)
+**Single Responsibility:** `Cache` changes when the storage or lock rules change. `LRU` and `LFU` change when an order rule changes. `Parse` changes with the command format, and `Runner` with the result format.
 
-The core insight is that LRU needs **two access paths to the same record**:
+**Open/Closed:** the LFU follow-up adds `lfu.go` and one `case` in `NewPolicy`. `Cache`, `LRU`, `Parse`, `Runner` and `main` stay as they are. A FIFO policy is the same: one new type and one case.
 
-1. **By key** — for `Get(key)` and `Put(key, ...)`. Requires O(1) lookup → hash map.
-2. **By recency order** — for `Evict()` to find the least recent entry. Requires
-   O(1) insertion, O(1) removal from the middle, and O(1) access to both ends →
-   doubly linked list with sentinels.
+**Liskov Substitution:** every `EvictionPolicy` holds exactly the keys that `Cache` gave it through `Add`, minus those that left through `Remove` and `Evict`. `Evict` returns one of those keys, and false only when it holds none. A policy changes which key leaves, never whether `Get` and `Put` give correct results.
 
-Three properties make this combination work:
+**Interface Segregation:** `EvictionPolicy` has four methods, and `Cache` calls all four. A `PRINT` command needs the order as a list. Put `Keys()` on a separate interface, so that a random-eviction policy, which has no order, does not have to fake one.
 
-- **Shared identity.** The map's value type is `*Entry`, not `V`. The list
-  threads the same `*Entry` instances. One heap object, two indexes — no
-  synchronisation between them is needed because they point at the same memory.
-- **O(1) unlink.** Because every map hit hands the cache a pointer to the
-  entry, the cache can splice it out of the list in constant time without
-  walking. A singly linked list would require an O(n) scan to find the
-  predecessor.
-- **O(1) tail access.** The tail sentinel makes "the LRU entry" a single
-  pointer dereference (`tail.prev`). No traversal, no extra bookkeeping.
+**Dependency Inversion:** `Cache` gets its `EvictionPolicy` from `New`. `Runner` gets its cache and writer from `NewRunner`, and its input from `Run`. Only `main` chooses the concrete policy and the input source.
 
-The alternative — a balanced BST keyed by last-access time — gives O(log n) for
-both lookup and eviction. That's worse on every operation and harder to write
-correctly. We reject it.
+## 10. Conceptual Foundations
 
----
+### A map and a doubly linked list
 
-## Why Not a Simple/Naive Approach?
+![Cache and LRU after PUT a 1, PUT b 2, PUT c 3, GET a](assets/lru-cache-lld/01-cache-and-lru.svg)
 
-![Why the three naive alternatives all fail on one hot operation](assets/lru-cache/04-why-not-naive.svg)
+LRU needs two steps in O(1): find a key, and find the least recent key. A map does the first. A doubly linked list in recency order does the second: the front holds the most recent key, and the back holds the least recent key. Three properties keep every step O(1):
 
-### Naive: Just a HashMap with a `lastAccess` timestamp
+1. `LRU.nodes` maps each key to its node, so no step searches the list.
+2. Each node has a `prev` pointer, so a node can unlink itself. In a singly linked list, only a scan finds the node before it.
+3. `tail.prev` is the victim, so `Evict` reads one pointer.
 
-```
-ops: Put(A,1), Put(B,2), Put(C,3), Get(A), Put(D,4)  // cap=3, must evict B
-```
+### Sentinels
 
-Eviction step requires finding the minimum `lastAccess` across all entries —
-**O(n)**. With 1M entries that's 1M comparisons per eviction. On a hot cache,
-evictions can run at insert frequency. Unacceptable.
+`head` and `tail` are nodes with no key. Every real node has a node on each side, so `pushFront` and `unlink` have no `if n.prev == nil` branch. An empty list is `head.next == &tail`, and a list with one key needs no special code.
 
-### Naive: HashMap + slice/array ordered by recency
+### Values in the cache, keys in the policy
 
-```
-ops: Get(B)  // B is at index 7
-move-to-head: shift indices 0..6 down by one, write B at 0
-              → O(n) memcpy
-```
+`Cache.items` stores the values, and the policy stores keys only. The cost is a second map, so a `Get` hit does two hash lookups instead of one. The gain is that a policy has no value type and no storage code, which is why LFU needs no change to `Cache` (section 15).
 
-Move-to-front on a slice is **O(n)**. A 1M-entry cache moves up to 1M pointers
-on every `Get` hit. The whole point of an LRU is that `Get` is hot, so this is
-the worst possible place for an O(n) cost.
+> [!NOTE]
+> LeetCode 146 puts the value in the list node and keeps one map. That saves one lookup and one map entry for each key. The order rule and the storage are then one type, and the LFU follow-up becomes a rewrite.
 
-### Naive: HashMap + singly linked list
+## 11. External Inputs
 
-```
-list:  HEAD → A → B → C → D → NIL
-                     ^
-                  remove C
-```
+Commands reach the cache as text lines from two sources. Static input is fixed before the run. Dynamic input arrives while the program runs.
 
-To unlink C in a singly linked list you need the predecessor (B). With only a
-forward pointer you scan from HEAD until `node.next == C` — **O(n)**.
+![Static and dynamic input through one Runner](assets/lru-cache-lld/02-input-flow.svg)
 
-### Chosen: HashMap + Doubly Linked List with Sentinels
+| Input line | Command | Result line |
+|---|---|---|
+| `PUT a 1` | `Command{OpPut, "a", "1"}` | `OK`, or `OK, evicted <key>` when the cache was full |
+| `GET a` | `Command{OpGet, "a", ""}` | the value, or `NOT FOUND` |
+| `DELETE a` | `Command{OpDelete, "a", ""}` | `DELETED`, or `NOT FOUND` |
+| `SIZE` | `Command{Op: OpSize}` | the number of keys |
+| `EXIT` | `Command{Op: OpExit}` | none; `Run` returns |
+| `FETCH a` | none | `ERROR: unknown command "FETCH"` |
+| `PUT a` | none | `ERROR: PUT takes 2 argument(s), got 1` |
+| a blank line, or `# a note` | none | none |
 
-Every operation — lookup, move-to-head, evict-tail, insert-at-head, delete — is
-**O(1)**. The sentinels eliminate null-checks. The map and list share `*Entry`,
-so we never search twice.
-
----
-
-## Chosen Algorithm — Visualised
-
-![Get hit — unlink and insert-after-head in 6 pointer writes](assets/lru-cache/02-get-move-to-head.svg)
-
-![Put at capacity — evict tail.prev, then insert at head](assets/lru-cache/03-put-eviction.svg)
-
-```
-Initial cache (capacity 3, currently 2 entries):
-
-      MRU                   LRU
-  HEAD ⇄ [A] ⇄ [B] ⇄ TAIL
-  map:   { A:•, B:• }
-```
-
-### Case 1: `Get(A)` — hit, move to head
-
-```
-Before:  HEAD ⇄ [A] ⇄ [B] ⇄ TAIL          (A already at head)
-After:   HEAD ⇄ [A] ⇄ [B] ⇄ TAIL          (no-op, but still O(1) safe)
-
-Before:  HEAD ⇄ [B] ⇄ [A] ⇄ TAIL          (A in middle)
-Step:    unlink A:   B.next = TAIL,  TAIL.prev = B
-         insert A:   A.prev = HEAD, A.next = B, HEAD.next = A, B.prev = A
-After:   HEAD ⇄ [A] ⇄ [B] ⇄ TAIL
-```
-
-### Case 2: `Get(X)` — miss
-
-```
-Return zero value and false. No structural change.
-```
-
-### Case 3: `Put(C, 3)` with spare capacity
-
-```
-Before:  HEAD ⇄ [A] ⇄ [B] ⇄ TAIL          (size 2, cap 3)
-Step:    allocate Entry{C, 3}
-         insert at head:  HEAD ⇄ [C] ⇄ [A] ⇄ [B] ⇄ TAIL
-         map: { A:•, B:•, C:• }
-After:   size = 3
-```
-
-### Case 4: `Put(D, 4)` at full capacity — evict tail
-
-```
-Before:  HEAD ⇄ [C] ⇄ [A] ⇄ [B] ⇄ TAIL    (size 3, cap 3)
-Step 1:  victim = TAIL.prev = B
-Step 2:  unlink victim:  A.next = TAIL, TAIL.prev = A
-Step 3:  delete map[B.key]
-Step 4:  insert D at head
-After:   HEAD ⇄ [D] ⇄ [C] ⇄ [A] ⇄ TAIL    (B evicted)
-         listener.OnEvict(B.key, B.value, ReasonCapacity)   // OUTSIDE lock
-```
-
-### Case 5: `Put(A, 99)` — existing key
-
-```
-Before:  HEAD ⇄ [B] ⇄ [A] ⇄ TAIL
-Step 1:  found in map → update A.value = 99
-Step 2:  move A to head
-After:   HEAD ⇄ [A] ⇄ [B] ⇄ TAIL
-         listener.OnEvict(A.key, oldValue, ReasonReplaced)  // OUTSIDE lock
-```
-
-### Case 6: `Get(E)` where E has expired
-
-```
-TTL check happens at the start of Get:
-   if now.After(entry.expiresAt) {
-       removeLocked(entry)                                // unlink + map delete
-       deferListener(ReasonExpired, entry.key, entry.value)
-       return zero, false
-   }
-```
-
-Expiry is **lazy**: a TTL'd entry that nobody reads sits in the cache until it
-is the LRU victim. That's intentional — it avoids a background goroutine for
-the common case. A janitor decorator is offered for cases where memory pressure
-matters more than simplicity.
-
----
-
-## Chosen Algorithm — Code
-
-The Policy implementation. Sentinels collapse all edge cases.
+### Parse: one line to one Command
 
 ```go
-type lruPolicy[K comparable, V any] struct {
-    head Entry[K, V]   // sentinel; head.next is the MRU entry
-    tail Entry[K, V]   // sentinel; tail.prev is the LRU entry
-    size int
+// grammar holds each command word and its number of arguments.
+var grammar = map[string]struct {
+	op   Op
+	args int
+}{
+	"PUT":    {OpPut, 2},
+	"GET":    {OpGet, 1},
+	"DELETE": {OpDelete, 1},
+	"SIZE":   {OpSize, 0},
+	"EXIT":   {OpExit, 0},
 }
 
-func newLRUPolicy[K comparable, V any]() *lruPolicy[K, V] {
-    p := &lruPolicy[K, V]{}
-    p.head.next = &p.tail
-    p.tail.prev = &p.head
-    return p
-}
-
-func (p *lruPolicy[K, V]) OnInsert(e *Entry[K, V]) {
-    p.insertAfterHead(e)
-    p.size++
-}
-
-func (p *lruPolicy[K, V]) OnAccess(e *Entry[K, V]) {
-    p.unlink(e)
-    p.insertAfterHead(e)
-}
-
-func (p *lruPolicy[K, V]) OnRemove(e *Entry[K, V]) {
-    p.unlink(e)
-    p.size--
-}
-
-func (p *lruPolicy[K, V]) Evict() *Entry[K, V] {
-    if p.size == 0 {
-        return nil
-    }
-    victim := p.tail.prev
-    p.unlink(victim)
-    p.size--
-    return victim
-}
-
-func (p *lruPolicy[K, V]) Len() int { return p.size }
-
-// insertAfterHead and unlink are the only two routines that touch list
-// pointers. Concentrating pointer arithmetic in two places is the single
-// biggest correctness lever in this design.
-
-func (p *lruPolicy[K, V]) insertAfterHead(e *Entry[K, V]) {
-    e.prev = &p.head
-    e.next = p.head.next
-    p.head.next.prev = e
-    p.head.next = e
-}
-
-func (p *lruPolicy[K, V]) unlink(e *Entry[K, V]) {
-    e.prev.next = e.next
-    e.next.prev = e.prev
-    e.prev = nil // help GC and catch double-unlink bugs
-    e.next = nil
+// Parse turns one line into a Command. The command word is case-insensitive;
+// keys and values are single tokens and keep their case.
+func Parse(line string) (Command, error) {
+	f := strings.Fields(line)
+	if len(f) == 0 {
+		return Command{}, fmt.Errorf("empty line")
+	}
+	word := strings.ToUpper(f[0])
+	g, ok := grammar[word]
+	if !ok {
+		return Command{}, fmt.Errorf("unknown command %q", f[0])
+	}
+	if got := len(f) - 1; got != g.args {
+		return Command{}, fmt.Errorf("%s takes %d argument(s), got %d", word, g.args, got)
+	}
+	c := Command{Op: g.op}
+	if g.args >= 1 {
+		c.Key = f[1]
+	}
+	if g.args == 2 {
+		c.Value = f[2]
+	}
+	return c, nil
 }
 ```
 
-The cache. Lock scope is the staff-level signal — narrow, and explicit.
+`grammar` holds the number of arguments of each command, so `Parse` checks every command in the same way. A new command adds one `Op`, one row here, and one case in `exec`.
+
+### Runner.Run: one loop for both inputs
 
 ```go
-type lruCache[K comparable, V any] struct {
-    mu       sync.Mutex
-    items    map[K]*Entry[K, V]
-    capacity int
-    ttl      time.Duration
-    policy   Policy[K, V]
-    clock    Clock
-    listener EvictionListener[K, V]   // may be nil
+// Run reads lines until EOF or EXIT. A bad line writes an ERROR result and
+// the run goes on. Run returns only a read error.
+func (r *Runner) Run(in io.Reader) error {
+	sc := bufio.NewScanner(in)
+	for sc.Scan() {
+		line := sc.Text()
+		if i := strings.IndexByte(line, '#'); i >= 0 {
+			line = line[:i] // a comment runs to the end of the line
+		}
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if r.Echo {
+			fmt.Fprintf(r.out, "> %s\n", line)
+		}
+		cmd, err := Parse(line)
+		if err != nil {
+			fmt.Fprintf(r.out, "ERROR: %v\n", err)
+			continue
+		}
+		if cmd.Op == OpExit {
+			return nil
+		}
+		fmt.Fprintln(r.out, r.exec(cmd))
+	}
+	return sc.Err()
 }
 
-func (c *lruCache[K, V]) Get(key K) (V, bool) {
-    var zero V
-
-    c.mu.Lock()
-    e, ok := c.items[key]
-    if !ok {
-        c.mu.Unlock()
-        return zero, false
-    }
-    if c.expired(e) {
-        c.removeLocked(e)
-        k, v := e.key, e.value
-        c.mu.Unlock()
-        c.notify(k, v, ReasonExpired)        // OUTSIDE the lock
-        return zero, false
-    }
-    c.policy.OnAccess(e)
-    v := e.value
-    c.mu.Unlock()
-    return v, true
-}
-
-func (c *lruCache[K, V]) Put(key K, value V) {
-    var (
-        evictedKey   K
-        evictedValue V
-        evictedReason EvictionReason
-        notify       bool
-    )
-
-    c.mu.Lock()
-    if e, ok := c.items[key]; ok {
-        evictedKey, evictedValue, evictedReason, notify = e.key, e.value, ReasonReplaced, c.listener != nil
-        e.value = value
-        if c.ttl > 0 {
-            e.expiresAt = c.clock.Now().Add(c.ttl)
-        }
-        c.policy.OnAccess(e)
-        c.mu.Unlock()
-        if notify {
-            c.listener.OnEvict(evictedKey, evictedValue, evictedReason)
-        }
-        return
-    }
-
-    if c.policy.Len() >= c.capacity {
-        victim := c.policy.Evict()
-        delete(c.items, victim.key)
-        evictedKey, evictedValue, evictedReason, notify = victim.key, victim.value, ReasonCapacity, c.listener != nil
-    }
-
-    e := &Entry[K, V]{key: key, value: value}
-    if c.ttl > 0 {
-        e.expiresAt = c.clock.Now().Add(c.ttl)
-    }
-    c.items[key] = e
-    c.policy.OnInsert(e)
-    c.mu.Unlock()
-
-    if notify {
-        c.listener.OnEvict(evictedKey, evictedValue, evictedReason)
-    }
-}
-
-func (c *lruCache[K, V]) Peek(key K) (V, bool) {
-    var zero V
-    c.mu.Lock()
-    defer c.mu.Unlock()
-    e, ok := c.items[key]
-    if !ok || c.expired(e) {
-        return zero, false
-    }
-    return e.value, true
-}
-
-func (c *lruCache[K, V]) Delete(key K) bool {
-    c.mu.Lock()
-    e, ok := c.items[key]
-    if !ok {
-        c.mu.Unlock()
-        return false
-    }
-    c.removeLocked(e)
-    k, v := e.key, e.value
-    notify := c.listener != nil
-    c.mu.Unlock()
-    if notify {
-        c.listener.OnEvict(k, v, ReasonExplicit)
-    }
-    return true
-}
-
-func (c *lruCache[K, V]) removeLocked(e *Entry[K, V]) {
-    delete(c.items, e.key)
-    c.policy.OnRemove(e)
-}
-
-func (c *lruCache[K, V]) expired(e *Entry[K, V]) bool {
-    return c.ttl > 0 && c.clock.Now().After(e.expiresAt)
-}
-
-func (c *lruCache[K, V]) notify(k K, v V, r EvictionReason) {
-    if c.listener != nil {
-        c.listener.OnEvict(k, v, r)
-    }
+func (r *Runner) exec(c Command) string {
+	switch c.Op {
+	case OpPut:
+		if k, evicted := r.cache.Put(c.Key, c.Value); evicted {
+			return "OK, evicted " + k
+		}
+		return "OK"
+	case OpGet:
+		if v, ok := r.cache.Get(c.Key); ok {
+			return v
+		}
+		return "NOT FOUND"
+	case OpDelete:
+		if r.cache.Delete(c.Key) {
+			return "DELETED"
+		}
+		return "NOT FOUND"
+	case OpSize:
+		return strconv.Itoa(r.cache.Len())
+	}
+	return fmt.Sprintf("ERROR: no handler for op %d", c.Op) // Parse returns only the ops above
 }
 ```
 
-**Why is `Get` under a write-equivalent lock and not an `RWMutex.RLock`?**
-Because `Get` mutates the recency list. A read-write mutex would be a
-correctness bug: two concurrent `Get`s would race on `policy.OnAccess`.
-`RWMutex` only helps when reads are genuinely read-only — they aren't here.
+A bad line writes an error and the loop continues, because a person at a terminal makes typos. `Run` returns an error only when the read fails, for example on a line longer than 64 KB (`bufio.ErrTooLong`).
 
----
-
-## Concurrency Model
-
-![Lock scope timeline — capture (k, v, reason), unlock, then notify](assets/lru-cache/06-lock-scope-timeline.svg)
-
-```
-            ┌──────────────────────────────────────────────────────┐
-            │  caller goroutines (N)                               │
-            │     Get / Put / Delete                               │
-            └──────────────┬───────────────────────────────────────┘
-                           │
-                           ▼ acquire mu (Lock)
-            ┌──────────────────────────────────────────────────────┐
-            │  critical section — sole writer of map + DLL         │
-            │     map lookup / insert / delete                     │
-            │     policy.OnAccess / OnInsert / OnRemove / Evict    │
-            │     capture (k, v, reason) into local variables      │
-            └──────────────┬───────────────────────────────────────┘
-                           │
-                           ▼ release mu (Unlock)
-            ┌──────────────────────────────────────────────────────┐
-            │  post-lock side effects                              │
-            │     listener.OnEvict(k, v, reason)                   │
-            └──────────────────────────────────────────────────────┘
-```
-
-The single ownership invariant: **the cache's `map[K]*Entry` and the policy's
-linked list are written by exactly one goroutine at a time — the one holding
-`c.mu`.**
-
-### Why not RWMutex?
-
-Every `Get` calls `policy.OnAccess`, which is a write to the linked list. Two
-parallel `RLock`-protected `Get`s would race on `unlink`/`insertAfterHead`.
-Using `RWMutex` would either be incorrect (data race) or require dropping the
-recency update on read, which makes it not-LRU. Reject.
-
-### Why not a per-key lock?
-
-Per-key locks don't help: every operation also writes the **global** recency
-list. There is no per-key data structure to protect — the recency order is
-inherently global.
-
-### When the single mutex stops scaling: sharding
-
-![ShardedCache — N independent caches, hashed by key, no shared mutex](assets/lru-cache/07-sharded-cache.svg)
-
-At ~1M ops/sec on a single core's mutex, we hit contention. The fix is **N
-independent caches, hashed by key**.
-
-```
-                  ┌─────────── ShardedCache ───────────┐
-                  │   hash(key) % N                    │
-                  │     ├── shard[0]: lruCache(cap/N)  │
-                  │     ├── shard[1]: lruCache(cap/N)  │
-                  │     │      ...                     │
-                  │     └── shard[N-1]: lruCache(cap/N)│
-                  └────────────────────────────────────┘
-```
+### Static input: DemoScript
 
 ```go
-type ShardedCache[K comparable, V any] struct {
-    shards []Cache[K, V]
-    hash   func(K) uint64
-}
-
-func (s *ShardedCache[K, V]) shardFor(k K) Cache[K, V] {
-    return s.shards[s.hash(k)%uint64(len(s.shards))]
-}
-
-func (s *ShardedCache[K, V]) Get(k K) (V, bool)   { return s.shardFor(k).Get(k) }
-func (s *ShardedCache[K, V]) Put(k K, v V)        { s.shardFor(k).Put(k, v) }
-func (s *ShardedCache[K, V]) Delete(k K) bool     { return s.shardFor(k).Delete(k) }
-func (s *ShardedCache[K, V]) Len() int {
-    n := 0
-    for _, sh := range s.shards { n += sh.Len() }
-    return n
-}
+// DemoScript is the static input. It is compiled into the binary, so a run
+// with -demo needs no console. With capacity 2, LRU and LFU evict different
+// keys at PUT c.
+const DemoScript = `
+# run with capacity 2
+PUT a 1
+PUT b 2
+GET a
+GET a
+GET b
+PUT c 3    # full: LRU evicts a (least recent), LFU evicts b (lowest frequency)
+GET a
+GET b
+GET c
+DELETE c
+SIZE
+`
 ```
 
-Sharding cost: `Len()` is now O(N) shards and is not a snapshot — it can be
-stale if writes happen during iteration. Document this. The hit-ratio cost of
-sharding is typically <1% even at N=64 because each shard sees a roughly
-uniform key sample.
+`go run ./cmd/lrucache -demo` prints each command after `>` and its result line below it:
 
-Tuning: shards = `runtime.NumCPU()` is a good default; doubling to 2× NumCPU
-helps under bursty contention.
+```text
+> PUT a 1
+OK
+> PUT b 2
+OK
+> GET a
+1
+> GET a
+1
+> GET b
+2
+> PUT c 3
+OK, evicted a
+> GET a
+NOT FOUND
+> GET b
+2
+> GET c
+3
+> DELETE c
+DELETED
+> SIZE
+1
+```
 
----
+### Dynamic input: standard input
 
-## Communication Protocol — Eviction Listener
-
-The listener is the only interaction across the lock boundary. The protocol:
-
-- The listener interface is **synchronous from the cache's perspective**, but
-  invoked **outside the critical section**. The cache captures the
-  `(key, value, reason)` triple into stack locals while holding the lock,
-  unlocks, then calls `listener.OnEvict`.
-- The cache **never** calls the listener while holding the lock. Two reasons:
-  - **Deadlock**: a listener that writes through to a backing store and then
-    re-reads the cache (`cache.Get`) would deadlock on `c.mu`.
-  - **Latency**: a slow listener (network write-back) would block every other
-    cache op for the duration of the I/O. Holding a lock across I/O is a
-    well-known anti-pattern.
-- A listener that needs to be asynchronous wraps itself: it pushes the event
-  onto a buffered channel and returns immediately. The cache stays oblivious.
+`main` chooses the reader. The rest of the program is the same for both inputs:
 
 ```go
-type AsyncListener[K comparable, V any] struct {
-    events chan evictEvent[K, V]
-}
+func main() {
+	capacity := flag.Int("capacity", 2, "the most keys the cache holds")
+	policyName := flag.String("policy", "lru", "eviction policy: lru or lfu")
+	demo := flag.Bool("demo", false, "run the built-in script instead of standard input")
+	flag.Parse()
 
-func (a *AsyncListener[K, V]) OnEvict(k K, v V, r EvictionReason) {
-    select {
-    case a.events <- evictEvent[K, V]{k, v, r}:
-    default: // drop on overflow; metrics count drops
-    }
+	policy, err := lrucache.NewPolicy[string](*policyName)
+	if err != nil {
+		fail(err)
+	}
+	cache, err := lrucache.New[string, string](*capacity, policy)
+	if err != nil {
+		fail(err)
+	}
+
+	var in io.Reader = os.Stdin
+	if *demo {
+		in = strings.NewReader(lrucache.DemoScript)
+	}
+	interactive := !*demo && isTerminal(os.Stdin)
+	if interactive {
+		fmt.Fprintln(os.Stderr, "commands: PUT key value | GET key | DELETE key | SIZE | EXIT")
+	}
+
+	runner := lrucache.NewRunner(cache, os.Stdout)
+	runner.Echo = !interactive // a person at a terminal already sees each line
+	if err := runner.Run(in); err != nil {
+		fail(err)
+	}
 }
 ```
 
----
+A session at the terminal. The person types the command lines, and the program prints the other lines:
 
-## Key Design Decisions and Rejected Alternatives
+```text
+$ go run ./cmd/lrucache -capacity 2
+commands: PUT key value | GET key | DELETE key | SIZE | EXIT
+PUT x 1
+OK
+FETCH x
+ERROR: unknown command "FETCH"
+GET x
+1
+EXIT
+```
 
-### Decision: Single combined struct (`Entry`) holding list pointers
+A file or a pipe is also dynamic input: `go run ./cmd/lrucache -policy lfu < commands.txt`. Standard input is not a terminal then, so `Echo` is on and the output reads like the static transcript.
 
-**Chosen:** Embed `prev`/`next` directly in `Entry`. The map and list share one
-heap allocation per cache entry.
+`TestTypedInputMatchesScript` writes `DemoScript` into an `io.Pipe` one line at a time, like a person who types. The transcript must equal the static run.
 
-**Rejected: separate `Node` struct wrapping `Entry`.** Doubles allocations,
-doubles pointer-chasing on every `Get`. Costs ~24 bytes per entry and an extra
-cache miss. Indefensible at scale.
+> [!IMPORTANT]
+> Static input goes through `Parse` too. If `main` called `cache.Put` directly for the demo, the parser and the result format would get no test. The two modes could then print different results for one command.
 
-**Rejected: `container/list` from the standard library.** It allocates a `list.Element`
-per insert, hides pointers behind an opaque type, and forces an `interface{}`
-boxing of the value (pre-generics) or an extra indirection (post-generics).
-Hand-rolling the DLL is ~30 lines and erases all three costs.
+## 12. Why Not the Naive Approach?
 
-### Decision: Lazy TTL expiry by default
+### Naive 1: A map with a last-access time
 
-![TTL flow — lazy expiry on Get/Peek; rejected alternatives side-by-side](assets/lru-cache/08-ttl-lazy-expiry.svg)
+```text
+items: a{t=1} b{t=5} c{t=3} ... one million keys
+Put(new key) when full: read every t to find the smallest → one million reads
+```
 
-**Chosen:** Check `expiresAt` on `Get` and `Peek`. No background goroutine.
+**Fails because:** each eviction is O(n). A full cache evicts on every new key, so `Put` becomes O(n).
 
-**Rejected: eager expiry via janitor goroutine.** Adds a goroutine per cache
-plus a wakeup interval to tune. For caches with high churn, lazy expiry is free
-because LRU will evict expired entries quickly anyway. Offer the janitor as an
-opt-in decorator for memory-pressure-sensitive use cases.
+### Naive 2: A map and a slice in recency order
 
-**Rejected: per-entry timer (`time.AfterFunc`).** One timer per entry is
-catastrophic — 1M timers shred the runtime timer heap. Not viable.
+```text
+order: [c, b, a, ... 999,997 more keys]
+Get(a) at index 2:        move c and b right one place, write a at index 0
+Get(z) at index 999,999:  move 999,999 keys
+```
 
-### Decision: Listener invoked outside the lock
+**Fails because:** a move to the front copies O(n) elements, and every `Get` hit moves a key.
 
-**Chosen:** Capture the eviction tuple under lock; release; then call listener.
+### Naive 3: A map and a singly linked list
 
-**Rejected: listener inside lock.** Deadlock if the listener calls back into
-the cache; tail-latency disaster if the listener does I/O. Both are realistic
-listener behaviours (write-back, metrics export).
+```text
+head → c → b → a → nil      Get(a): the map gives node a
+unlink a: b.next must change, but a has no pointer back to b
+walk from head until node.next == a → O(n)
+```
 
-### Decision: `RWMutex` rejected in favour of `Mutex`
+**Fails because:** an unlink needs the node before, and only a scan finds it.
 
-**Chosen:** Plain `sync.Mutex`.
+### Naive 4: The LRU order inside Cache
 
-**Rejected: `sync.RWMutex` with `Get` taking RLock.** Incorrect — `Get`
-mutates the recency list. Using `RWMutex` either races on the list or silently
-drops recency updates on reads, which defeats the cache.
+```text
+type Cache struct { items map[K]*node; head, tail node }   // the LeetCode 146 shape
+Get:  find the node, move it to the front
+Put:  replace, or evict tail.prev and push a new node
+follow-up "now LFU": Get, Put and Delete all change, and the list code is copied or rewritten
+```
 
-### Decision: Sharded cache as a decorator, not a builtin mode
+**Fails because:** the order rule and the storage are one type. Each new rule edits `Get`, `Put` and `Delete`, and the LRU tests no longer cover the code that changed.
 
-**Chosen:** `ShardedCache[K,V]` wraps N `Cache[K,V]` instances behind the same
-interface. Default deployment is one shard (no decorator).
+## 13. Chosen Algorithm: Visualised
 
-**Rejected: shards baked into `lruCache`.** Bloats the core type, forces every
-test through sharding logic, complicates `Peek`/`Delete` semantics. The
-decorator approach keeps `lruCache` minimal and lets callers opt into
-contention reduction only when measured.
+The cases use capacity 2 and the keys from `DemoScript`. A list shows `head ⇄ newest ... oldest ⇄ tail`.
 
-### Decision: Stats as a decorator, not a built-in field
+### Case 1: Put a new key, with room
 
-**Chosen:** `StatsCache[K,V]` wraps a `Cache[K,V]` and increments
-`atomic.Uint64` counters around delegated calls.
+```text
+PUT a 1     items {a:1}         list  head ⇄ a ⇄ tail          LRU.Add(a): pushFront
+PUT b 2     items {a:1, b:2}    list  head ⇄ b ⇄ a ⇄ tail      LRU.Add(b): pushFront
+            prints OK, then OK
+```
 
-**Rejected: stats fields on `lruCache`.** Forces every consumer to pay the
-atomic-increment cost (which is non-trivial under heavy contention). Adds
-fields that 80% of users don't need. Pure SRP violation.
+**Result:** one write to each map and four pointer writes. Nothing is evicted.
 
----
+### Case 2: Get a key in the cache
 
-## Edge Cases the Interviewer Will Probe
+![LRU.Access(b): unlink b, then push it after head](assets/lru-cache-lld/03-access-pointer-walk.svg)
+
+```text
+GET a       list before   head ⇄ b ⇄ a ⇄ tail
+            unlink(a)     b.next = tail       tail.prev = b
+            pushFront(a)  a.prev = head       a.next = b     b.prev = a     head.next = a
+            list after    head ⇄ a ⇄ b ⇄ tail
+            prints 1
+```
+
+**Result:** six pointer writes and no search. The figure shows the same walk on three keys.
+
+### Case 3: Get a key that is not in the cache
+
+```text
+GET z       items has no z → prints NOT FOUND
+            Cache does not call the policy; the list does not change
+```
+
+**Result:** a miss is not an access. Only a hit changes the recency order.
+
+### Case 4: Put a key that is in the cache
+
+```text
+full:       items {a:1, b:2}    list  head ⇄ a ⇄ b ⇄ tail
+PUT b 9     items {a:1, b:9}    Cache replaces the value
+                                list  head ⇄ b ⇄ a ⇄ tail      LRU.Access(b)
+            prints OK
+```
+
+**Result:** the size does not change, so `Put` evicts nothing. A `len == capacity` check before the presence check would evict `a` for no reason.
+
+### Case 5: Put a new key when full
+
+```text
+full:       list  head ⇄ b ⇄ a ⇄ tail      (DemoScript after GET b)
+PUT c 3     1. LRU.Evict: victim = tail.prev = a; unlink(a); delete nodes[a]
+            2. Cache: delete items[a]
+            3. Cache: items[c] = 3; LRU.Add(c): pushFront(c)
+            list  head ⇄ c ⇄ b ⇄ tail
+            prints OK, evicted a
+```
+
+**Result:** evict first, then add. The map never holds more than `capacity` keys. Section 15 shows why LFU needs this order.
+
+### Case 6: Delete a key
+
+```text
+            list  head ⇄ c ⇄ b ⇄ tail
+DELETE c    Cache: delete items[c];  LRU.Remove(c): unlink(c), delete nodes[c]
+            list  head ⇄ b ⇄ tail
+            prints DELETED;  a second DELETE c prints NOT FOUND
+```
+
+**Result:** both maps lose the key in one call, under one lock.
+
+## 14. Chosen Algorithm: Code
+
+`LRU`. `pushFront` and `unlink` are the only code that writes list pointers:
+
+```go
+func NewLRU[K comparable]() *LRU[K] {
+	l := &LRU[K]{nodes: make(map[K]*node[K])}
+	l.head.next = &l.tail
+	l.tail.prev = &l.head
+	return l
+}
+
+// Add puts a new key at the front. Case 1.
+func (l *LRU[K]) Add(key K) {
+	n := &node[K]{key: key}
+	l.nodes[key] = n
+	l.pushFront(n)
+}
+
+// Access moves a key to the front. Cases 2 and 4.
+func (l *LRU[K]) Access(key K) {
+	n := l.nodes[key]
+	l.unlink(n)
+	l.pushFront(n)
+}
+
+// Remove takes a key out of the list and the map. Case 6.
+func (l *LRU[K]) Remove(key K) {
+	l.unlink(l.nodes[key])
+	delete(l.nodes, key)
+}
+
+// Evict removes and returns the least recent key. Case 5.
+func (l *LRU[K]) Evict() (K, bool) {
+	key, ok := l.Oldest()
+	if ok {
+		l.Remove(key)
+	}
+	return key, ok
+}
+
+// Oldest returns the least recent key and changes nothing.
+func (l *LRU[K]) Oldest() (K, bool) {
+	if len(l.nodes) == 0 {
+		var zero K
+		return zero, false
+	}
+	return l.tail.prev.key, true
+}
+
+func (l *LRU[K]) Len() int { return len(l.nodes) }
+
+func (l *LRU[K]) pushFront(n *node[K]) {
+	n.prev = &l.head
+	n.next = l.head.next
+	l.head.next.prev = n
+	l.head.next = n
+}
+
+func (l *LRU[K]) unlink(n *node[K]) {
+	n.prev.next = n.next
+	n.next.prev = n.prev
+}
+```
+
+`Cache`. It calls the four `EvictionPolicy` methods and never reads the order:
+
+```go
+func New[K comparable, V any](capacity int, policy EvictionPolicy[K]) (*Cache[K, V], error) {
+	if capacity < 1 {
+		return nil, ErrCapacity
+	}
+	if policy == nil {
+		return nil, ErrNoPolicy
+	}
+	return &Cache[K, V]{capacity: capacity, items: make(map[K]V, capacity), policy: policy}, nil
+}
+
+// Get returns the value of key and records an access.
+func (c *Cache[K, V]) Get(key K) (V, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	v, ok := c.items[key]
+	if ok { // Case 2: a hit is an access. Case 3: a miss changes nothing.
+		c.policy.Access(key)
+	}
+	return v, ok
+}
+
+// Put stores value under key. When the cache was full, it returns the evicted key and true.
+func (c *Cache[K, V]) Put(key K, value V) (evicted K, ok bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, found := c.items[key]; found { // Case 4: replace; the size does not change
+		c.items[key] = value
+		c.policy.Access(key)
+		return evicted, false
+	}
+	if len(c.items) == c.capacity { // Case 5: evict first, then add (LFU needs this order)
+		if evicted, ok = c.policy.Evict(); ok {
+			delete(c.items, evicted)
+		}
+	}
+	c.items[key] = value // Case 1
+	c.policy.Add(key)
+	return evicted, ok
+}
+
+// Delete removes key and reports whether it was there. Case 6.
+func (c *Cache[K, V]) Delete(key K) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, found := c.items[key]; !found {
+		return false
+	}
+	delete(c.items, key)
+	c.policy.Remove(key)
+	return true
+}
+```
+
+## 15. Follow-up: LFU with the Fewest Changes
+
+LFU evicts the key with the lowest frequency. On a tie, it evicts the least recently used key among them. The change touches two files:
+
+```text
+labs/lld/lru-cache
+  lfu.go        new          LFU: buckets of LRU and minFreq, no list pointers
+  policy.go     2 lines      case "lfu" in NewPolicy
+  cache.go      no change
+  lru.go        no change
+  command.go    no change
+  runner.go     no change
+  main.go       no change    -policy lfu already reaches NewPolicy
+```
+
+```diff
+ 	case "lru":
+ 		return NewLRU[K](), nil
++	case "lfu":
++		return NewLFU[K](), nil
+ 	}
+```
+
+### What the LRU design already gives LFU
+
+1. `EvictionPolicy` takes keys only, so LFU needs no value type and no storage code.
+2. `Put` on a key in the cache calls `Access`, so LFU counts a replace as a use with no change to `Cache`.
+3. `Put` evicts before it adds.
+
+> [!WARNING]
+> With add-then-evict, LFU evicts the key it just added. LRU hides the bug, because the new key is at the front and the victim is still `tail.prev`.
+
+```text
+capacity 2, full: a:2, b:2                  PUT c 3
+add, then evict:  add c:1, minFreq = 1      Evict → c, the only key at frequency 1
+                  c leaves at once; the program prints "OK, evicted c"
+evict, then add:  Evict → a, the oldest at frequency 2;  then add c:1
+```
+
+`TestPutEvictsBeforeItAdds` catches the wrong order. With add-then-evict, the LFU checks fail in three tests, and every LRU check passes.
+
+### LFU structure: a bucket for each frequency
+
+![LFU buckets: PUT a b c d, GET a a b, then GET c and GET d](assets/lru-cache-lld/04-lfu-buckets.svg)
+
+`freq` maps a key to its frequency. `buckets` maps a frequency to an `LRU` of the keys with that frequency. That `LRU` breaks a tie: its oldest key is the least recent among keys with one frequency. `minFreq` is the lowest frequency with a bucket, so `Evict` goes straight to the right bucket.
+
+| Operation | Steps | Cost |
+|---|---|---|
+| `Add(k)` | `freq[k] = 1`; add `k` to bucket 1; `minFreq = 1`. | O(1) |
+| `Access(k)` | Take `k` from bucket `f` and add it to bucket `f+1`. If bucket `f` was `minFreq` and is now empty, `minFreq = f+1`. | O(1) |
+| `Remove(k)` | Take `k` from bucket `f`. If bucket `f` was `minFreq` and is now empty, `minFreq = 0` (unknown). | O(1) |
+| `Evict()` | In bucket `minFreq`, take `Oldest()` and `Remove` it. | O(1) when `Cache` calls it |
+
+`minFreq = f+1` in `Access` is exact. No key is below `f`, because `f` was the minimum, and the key that moved now has `f+1`.
+
+### LFU code
+
+```go
+func NewLFU[K comparable]() *LFU[K] {
+	return &LFU[K]{freq: make(map[K]int), buckets: make(map[int]*LRU[K])}
+}
+
+func (f *LFU[K]) Add(key K) {
+	f.freq[key] = 1
+	f.bucket(1).Add(key)
+	f.minFreq = 1 // a new key always has the lowest frequency
+}
+
+func (f *LFU[K]) Access(key K) {
+	n := f.freq[key]
+	f.take(key, n)
+	if f.minFreq == n && f.buckets[n] == nil {
+		f.minFreq = n + 1 // no key is below n, and this key is now at n+1
+	}
+	f.freq[key] = n + 1
+	f.bucket(n + 1).Add(key)
+}
+
+func (f *LFU[K]) Remove(key K) {
+	n := f.freq[key]
+	delete(f.freq, key)
+	f.take(key, n)
+	if f.minFreq == n && f.buckets[n] == nil {
+		f.minFreq = 0 // the next lowest frequency can be anything above n
+	}
+}
+
+func (f *LFU[K]) Evict() (K, bool) {
+	if f.minFreq == 0 {
+		f.minFreq = f.lowest()
+	}
+	b, ok := f.buckets[f.minFreq]
+	if !ok {
+		var zero K
+		return zero, false
+	}
+	key, _ := b.Oldest() // the least recent key among the least frequent
+	f.Remove(key)
+	return key, true
+}
+
+// take removes key from the bucket for frequency n and drops the bucket when it is empty.
+func (f *LFU[K]) take(key K, n int) {
+	b := f.buckets[n]
+	b.Remove(key)
+	if b.Len() == 0 {
+		delete(f.buckets, n)
+	}
+}
+
+func (f *LFU[K]) bucket(n int) *LRU[K] {
+	b, ok := f.buckets[n]
+	if !ok {
+		b = NewLRU[K]()
+		f.buckets[n] = b
+	}
+	return b
+}
+
+// lowest scans the buckets in O(number of buckets). Cache.Put never reaches
+// it: Put calls Evict only when the cache is full, and an Add, which sets
+// minFreq to 1, always runs between a Remove or an Evict and the next Evict.
+// A caller that evicts twice in a row, such as a shrink, pays for the scan.
+func (f *LFU[K]) lowest() int {
+	low := 0
+	for n := range f.buckets {
+		if low == 0 || n < low {
+			low = n
+		}
+	}
+	return low
+}
+```
+
+### Delete and an unknown minFreq
+
+LeetCode 460 has no delete. With `Delete`, `Remove` can empty the `minFreq` bucket, and the next lowest frequency can be any number above it. Take one key at frequency 1 and one at 1,000,000: delete the first, and the minimum is 1,000,000. A walk up from 2 takes a million steps.
+
+`Remove` sets `minFreq = 0` instead, which means unknown. `Cache` never calls `Evict` while it is 0:
+
+```text
+Remove, or Evict inside Put   → the cache now holds capacity - 1 keys or fewer
+the next Evict                → needs a full cache, so an Add runs first
+Add                           → minFreq = 1, which is exact: the new key has frequency 1
+```
+
+`lowest()` covers any other caller, for example a shrink that evicts several keys with no `Add` between. `TestLFURemoveLastKeyAtMinFreq` calls `Evict` right after `Remove` to test it.
+
+> [!NOTE]
+> The O(1) LFU paper by Shah, Mitra and Matani keeps the buckets in a doubly linked list sorted by frequency. The next minimum is then always one pointer away. That is O(1) for any call order, at the cost of a second list type with its own pointer code.
+
+### Same script, two policies
+
+![DemoScript with capacity 2 under LRU and under LFU](assets/lru-cache-lld/05-same-script-two-policies.svg)
+
+```bash
+go run ./cmd/lrucache -demo -policy lfu
+```
+
+Only the result of `PUT c 3` and of the two `GET` commands after it differ from the LRU transcript in section 11. `TestDemoScript` checks both transcripts.
+
+> [!CAUTION]
+> Plain LFU keeps an old hot key for ever, and each new key starts at frequency 1, so it is the first victim. Right after `PUT c 3`, `c` is the next victim, although it is the newest key. Production caches decay the counts with age, or use a frequency sketch such as W-TinyLFU in Caffeine.
+
+## 16. Concurrency Model
+
+```text
+ caller goroutines (any number)             Runner (one goroutine)
+   Get / Put / Delete / Len                   reads a line, calls the cache
+              │                                         │
+              └───────────────────┬─────────────────────┘
+                                  ▼
+             Cache.mu.Lock()  ── one sync.Mutex for every method
+             ┌──────────────────────────────────────────────┐
+             │ items map[K]V          values                │
+             │ policy (LRU or LFU)    keys and their order  │
+             └──────────────────────────────────────────────┘
+             Cache.mu.Unlock() by defer; return the value or the evicted key
+```
+
+`Get` changes the recency order, so every method takes the same exclusive lock. The lock covers the map and the policy together, so no caller sees a key in one and not in the other. `LRU` and `LFU` have no lock of their own: only `Cache` calls them, and always under `Cache.mu`. `TestConcurrentUseKeepsMapAndPolicyInStep` runs 8 goroutines under `-race` and then checks that both hold the same keys.
+
+> [!WARNING]
+> `sync.RWMutex` with `RLock` in `Get` is a data race. Two `Get` hits run `Access` at the same time, and both write `head.next`. The race detector reports it; without `-race`, the list can lose a node.
+
+When one mutex limits throughput, split the keys into N shards by a hash, each shard a `Cache` with capacity / N. Each shard evicts on its own, so the whole cache is close to LRU but not exact.
+
+**Ownership invariant:** only the goroutine that holds `Cache.mu` writes `Cache.items` or the policy, and each method changes both or neither before it unlocks.
+
+## 17. Key Design Decisions and Rejected Alternatives
+
+### The policy tracks keys, and the cache stores values
+
+**Chosen:** `EvictionPolicy[K]` keeps its own map from key to node and never sees a value.
+
+**Rejected: one map to a shared node that holds the value and the list pointers.** It needs one lookup instead of two. But every policy must use that node type, so LFU adds a `freq` field to a type that LRU owns.
+
+**Rejected: the policy stores the values too.** Each policy then repeats the storage code and the capacity check.
+
+### Evict before add
+
+**Chosen:** `Put` calls `Evict`, then `Add`.
+
+**Rejected: add, then evict.** LRU still works, because the new key is at the front. LFU evicts the new key, because it is the only key at frequency 1.
+
+### Each LFU bucket is an LRU
+
+**Chosen:** `buckets map[int]*LRU[K]`. The LFU code writes no list pointers.
+
+**Rejected: a node type with a `freq` field and hand-written bucket lists.** This is the usual LeetCode 460 answer. It saves one map entry for each key, but it repeats the list code, a second place for a pointer bug.
+
+**Rejected: a min-heap ordered by frequency, then last access.** Each access costs O(log n).
+
+### One parser for static and dynamic input
+
+**Chosen:** both inputs are an `io.Reader`, and `Runner.Run` reads it.
+
+**Rejected: static input as direct method calls in `main`.** The demo then tests neither the parser nor the result format. The two modes can also print different results for one command.
+
+**Rejected: an input-reader interface with a static and a console implementation.** `io.Reader` already is that interface, and `strings.Reader` and `os.Stdin` already implement it.
+
+### A bad line prints an error, and the run goes on
+
+**Chosen:** `Run` writes `ERROR: <reason>` and reads the next line.
+
+**Rejected: stop at the first bad line.** One typo ends an interactive session and loses the cache contents.
+
+**Rejected: skip a bad line with no output.** The person gets no answer and cannot tell a typo from a slow program.
+
+### One exclusive mutex
+
+**Chosen:** one `sync.Mutex` in `Cache` for every method.
+
+**Rejected: `sync.RWMutex` with `RLock` in `Get`.** `Get` writes the recency order, so two readers race on the list.
+
+**Rejected: a lock inside each policy.** The map and the order would change under two locks. A reader could then see a key in one and not in the other.
+
+## 18. Edge Cases the Interviewer Will Probe
 
 | Scenario | Handling |
-| --- | --- |
-| `capacity == 0` at construction | Reject in `NewCache`; return an error. A zero-capacity LRU is a no-op cache and almost always a config bug. |
-| `Put` of an existing key when cache is at capacity | Update in place and move to head; **no eviction**. The size doesn't change. Common interview gotcha — candidates often evict needlessly. |
-| Two goroutines `Get` the same key concurrently | Serialised by `c.mu`. Both see the same value; one of them ends up with the entry at head, the other is a no-op move. No race. |
-| Listener panics | The cache must not deadlock or leak the mutex. Because the listener runs **after** `Unlock`, a panic propagates up without holding the lock. A `defer recover()` wrapper around `OnEvict` is a sensible default for production listeners; the cache itself stays panic-transparent. |
-| TTL hit at the moment of `Get` | Lazy-removed inside `Get` under the lock; listener fires with `ReasonExpired` after unlock; caller sees `(zero, false)`. |
-| `Delete` of an absent key | Returns `false`, no listener fire. Idempotent. |
-| `Purge` while concurrent ops in flight | `Purge` acquires `c.mu`, walks the list, fires listeners after unlock. Concurrent ops queue. Document that `Purge` is O(n) and serialised. |
-| Iteration / snapshot for tests | Provide `Keys()` and `Snapshot()` methods that copy under the lock. Iterating live data is unsafe — never expose the internal map. |
-| Generic key type that is a pointer (e.g. `*User`) | Allowed (it is `comparable`). Document that the cache compares pointer identity, not deep equality — usually footgun territory. |
-| Eviction listener that re-enters the cache | Safe by construction — listener runs after `Unlock`. The re-entrant `Get` acquires the lock fresh. |
-| Sharded cache `Len` during writes | Reports a non-snapshot sum. Acceptable; document as eventually consistent across shards. |
+|---|---|
+| Capacity 0 or negative | `New` returns `ErrCapacity`. A cache that holds nothing is a configuration bug. |
+| Nil policy | `New` returns `ErrNoPolicy`, so `Put` never calls a nil interface. |
+| Unknown policy name | `NewPolicy` returns `ErrUnknownPolicy`; `main` prints it and exits with status 1. |
+| `Put` on a key in a full cache | `Put` finds the key first, replaces the value, and calls `Access`. Nothing is evicted. |
+| `Get` on a key that is not in the cache | `Get` returns `(zero, false)` and does not call the policy. The driver prints `NOT FOUND`. |
+| Capacity 1 | Each new key evicts the only key. With the sentinels, a list of one key needs no special code. |
+| LFU: the new key is the only key at frequency 1 | `Put` evicts before it adds, so the victim always comes from the keys that were there. |
+| LFU: two keys share the lowest frequency | The bucket is an `LRU`, so `Oldest` returns the key that reached that frequency first. |
+| LFU: `Delete` empties the `minFreq` bucket | `Remove` sets `minFreq = 0`. The next `Add` sets it to 1 before any `Evict`, and `lowest()` covers other callers. |
+| LFU: a key comes back after it left | It starts at frequency 1, because `Remove` deletes it from `freq`. |
+| Unknown command, or a wrong number of arguments | `Parse` returns an error. `Run` prints `ERROR: ...` and reads the next line. |
+| Lower-case command | `Parse` upper-cases only the command word. `put a 1` works, and the key stays `a`. |
+| Blank line or `#` comment | `Run` skips it and prints nothing. |
+| A value with a space or a `#` | Not supported: `PUT k hello world` is an error, and `#` starts a comment. Quotes are an extension. |
+| `EXIT` in the middle of a script | `Run` returns at once, and the later lines do not run. |
+| Ctrl-D, or the end of a pipe | The scanner reaches EOF, and `Run` returns nil. |
+| A line longer than 64 KB | The scanner stops with `bufio.ErrTooLong`, and `Run` returns it. `sc.Buffer` raises the limit. |
+| Two goroutines `Get` the same key | `Cache.mu` runs them one after the other. Both get the value. |
 
----
-
-## Extension Points
+## 19. Extension Points
 
 | Extension | What changes |
-| --- | --- |
-| Add **LFU** policy | New `lfuPolicy` implementing `Policy[K,V]`. Internally a frequency map + doubly linked list of frequency buckets (the O(1) LFU paper). Zero changes to `Cache`, `Entry`, `Stats`, `Sharded`. |
-| Add **ARC** (Adaptive Replacement Cache) | Same — new `Policy` implementation. ARC needs two ghost lists; they live entirely inside the policy. |
-| Add **bytes-based capacity** | Add `WithWeigher[V](func(V) int64)` option; `Put` evicts in a loop `for totalBytes > cap { evict }`. Affects `lruCache` only. |
-| Add **loading cache** | `LoadingCache[K,V]` decorator with a `loader func(K) (V, error)` and a `singleflight.Group` to coalesce concurrent misses for the same key. |
-| Add **write-back** semantics | An `EvictionListener` that pushes evicted (key, value) into a write queue draining to a backing store. Listener-only change; cache untouched. |
-| Add **persistence** (snapshot on shutdown) | A `Snapshotter` that calls `cache.Keys()` and serialises. New file; no cache code change. |
-| Add **eager TTL janitor** | A `TTLJanitor` decorator that runs `time.Ticker` calling `Peek` on a sample of keys. Composed externally; not in core. |
-| Add **distributed cache** (Redis-backed) | New `redisCache[K,V]` implementing `Cache[K,V]`. Same public interface; callers swap one constructor. (This crosses into HLD; the LLD contract is what makes the swap clean.) |
+|---|---|
+| FIFO or random eviction | A new `EvictionPolicy` type and one case in `NewPolicy`. FIFO's `Access` does nothing. |
+| LFU with aging, or W-TinyLFU | A new `EvictionPolicy`. Aging halves every frequency after N accesses, so an old hot key can leave. |
+| TTL for each key | `Cache` keeps an expiry time next to each value and treats an expired key as a miss. The policies do not change. |
+| Capacity in bytes | `Cache` takes a size function and calls `Evict` in a loop until the new value fits. LFU then uses `lowest()`, because two `Evict` calls run with no `Add` between. |
+| `RESIZE n` command | One `Op`, one `grammar` row, one `exec` case, and `Cache.Resize`, which evicts in a loop. The `lowest()` note above applies. |
+| `PRINT` command for the order | A separate interface with `Keys()`, which `LRU` and `LFU` implement. `EvictionPolicy` does not change. |
+| Eviction callback | `Cache` keeps an `OnEvict` function and calls it after `mu.Unlock`, so a slow callback cannot block other callers. |
+| Sharded cache | A wrapper around N `Cache` values; a hash of the key picks one. Each shard evicts on its own. |
+| Commands from a file by name | `main` opens the file and passes it to `Run` as an `io.Reader`. `Runner` does not change. |
 
-Every extension above is a **strict addition** — no existing type changes. That
-is the OCP test, and this design passes it.
+## 20. Staff-Level Summary
 
----
-
-## Staff-Level Summary
-
-```
-   ┌───────────────────────────────────────────────────────────────┐
-   │ Public facade:   Cache[K,V] interface       (Facade)          │
-   │                                                                │
-   │   ┌─────────────────────┐    ┌───────────────────────────┐    │
-   │   │ Decorators (opt-in) │ →  │ Core: lruCache            │    │
-   │   │  StatsCache         │    │  ├── map[K]*Entry         │    │
-   │   │  ShardedCache       │    │  ├── policy: Policy       │    │
-   │   │  LoadingCache       │    │  │     (Strategy)         │    │
-   │   │  TTLJanitor         │    │  ├── clock: Clock         │    │
-   │   └─────────────────────┘    │  └── listener (Observer)  │    │
-   │                              └────────────┬──────────────┘    │
-   │                                           │                    │
-   │                              ┌────────────▼──────────────┐    │
-   │                              │ lruPolicy: sentinel DLL   │    │
-   │                              │  head ⇄ ... ⇄ tail        │    │
-   │                              └───────────────────────────┘    │
-   └───────────────────────────────────────────────────────────────┘
-
-       Lock scope: c.mu held only across map + policy mutation.
-       Listener and I/O always run after Unlock.
+```text
+INPUT    DemoScript ── strings.NewReader ──┐
+         os.Stdin: person, pipe or file ───┴──► io.Reader       Adapter: the Runner cannot tell them apart
+                                                   │
+DRIVER   Runner.Run ──► Parse ──► Command ──► exec              Command; a bad line → ERROR, next line
+                                                   │
+CACHE    Cache: one sync.Mutex, items map[K]V                   values; evict first, then add
+                       │
+POLICY   EvictionPolicy[K]: keys only                           Strategy, chosen by NewPolicy (Factory)
+           ├── LRU: map + list between sentinels                pushFront, unlink, tail.prev: all O(1)
+           └── LFU: freq + an LRU for each frequency + minFreq  follow-up: one new file, one factory case
 ```
 
-### Invariants the interviewer will check
+### Invariants
 
-1. **Single ownership of state.** `c.items` (the map) and `c.policy`'s linked
-   list are mutated only by the goroutine currently holding `c.mu`. No
-   other code path writes them.
-2. **Map and list agree.** For every key `k` in `c.items`, the entry
-   `c.items[k]` is exactly one node in the policy's linked list. There are no
-   orphan entries and no orphan list nodes.
-3. **Bounded size.** `len(c.items) == c.policy.Len() <= c.capacity` after every
-   public operation returns.
-4. **O(1) per public op.** `Get`, `Peek`, `Put`, `Delete` are O(1) amortised
-   under the default `lruPolicy`. Sharded variant is O(1) plus one hash.
-5. **No I/O under lock.** The `EvictionListener` is never invoked while `c.mu`
-   is held. Any blocking work the listener does cannot stall the cache.
-6. **Recency on access.** `Get` (and `Put` of an existing key) moves the entry
-   to the MRU position before returning. `Peek` does not.
-7. **Lazy correctness of TTL.** An entry past its `expiresAt` is never returned
-   by `Get` or `Peek`; the first access after expiry removes it and notifies
-   listeners with `ReasonExpired`.
+1. **Same keys.** After every public call, `Cache.items` and the policy hold exactly the same keys.
+2. **Bounded size.** `len(items)` is never above `capacity`, not even inside `Put`, because `Put` evicts before it adds.
+3. **A hit is an access.** A `Get` hit and a `Put` on a key in the cache call `Access`; a miss calls nothing.
+4. **O(1) calls.** Under both policies, `Get`, `Put` and `Delete` do a fixed number of map and pointer operations and never scan the keys.
+5. **One lock.** Only the goroutine that holds `Cache.mu` writes the map or the policy.
+6. **A cache that does not know the rule.** `Cache` never reads the order; it only calls the four `EvictionPolicy` methods.
+7. **One input path.** Static and dynamic input go through the same `Parse` and `Run`, and a bad line never ends the run.
 
-The signal a staff-level interviewer is looking for, in one line: **"the map
-and list are two views of the same `*Entry`, held under one mutex, with the
-listener always invoked after Unlock — and the policy is an interface so we
-can swap in LFU tomorrow."** If you can say that and defend the lock scope,
-the rest follows.
+### Sources
+
+- [LeetCode 146, LRU Cache](https://leetcode.com/problems/lru-cache/): the base problem and the example in `TestLRUCacheLeetCode146`.
+- [LeetCode 460, LFU Cache](https://leetcode.com/problems/lfu-cache/): the tie rule and the example in `TestLFUCacheLeetCode460`.
+- [Shah, Mitra and Matani, "An O(1) algorithm for implementing the LFU cache eviction scheme"](https://arxiv.org/abs/2110.11602): buckets in a list sorted by frequency.
+- [Go `bufio.Scanner`](https://pkg.go.dev/bufio#Scanner): the 64 KB line limit and `Buffer`.
+- [Caffeine: Efficiency](https://github.com/ben-manes/caffeine/wiki/Efficiency): W-TinyLFU, an LFU that ages its counts.

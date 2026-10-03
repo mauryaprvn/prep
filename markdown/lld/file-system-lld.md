@@ -133,10 +133,10 @@ Surviving entities and their **single-sentence responsibilities**:
 | **Composite** | `Node` ← `File`, `Directory`, `Symlink` | The defining pattern. A directory contains nodes that may themselves be directories. Modelling leaf and container under one interface means `stat`, traversal, and recursive delete are written once, not branched per type. |
 | **Facade** | `FileSystem` | Callers say `fs.Create("/a/b.txt")`, never "resolve the parent, assert it's a directory, insert into its map". The tree, the resolver, and the locks stay hidden. |
 | **Strategy** | `Storage` interface | File bytes are the thing most likely to change backend (RAM → disk → S3 → chunked). Isolating them behind an interface keeps `File` and the tree closed for modification. |
-| **Iterator / Visitor** | recursive walk for `search`, `du`, recursive `rm` | A `Visitor` decouples "what to do at each node" (size accumulation, name match, deletion) from "how to traverse the tree", so new tree-wide operations need zero changes to `Node`. |
-| **Builder (functional options)** | `New(opts ...Option)` | Optional knobs — clock, default storage factory, case sensitivity, symlink hop budget — without an eight-argument constructor. |
+| **Visitor** | recursive walk for `search`, `du`, recursive `rm` | A `Visitor` decouples "what to do at each node" (size accumulation, name match, deletion) from "how to traverse the tree", so new tree-wide operations need zero changes to `Node`. |
 | **Decorator** | permission checks, metrics, read-only mounts | Cross-cutting policy wraps the `FileSystem` interface; the core stays single-purpose. |
 | **Observer** | `Watch(path)` → channel of `FileEvent` | The inotify analogue. Mutations emit events to subscribers without the tree knowing who is listening. |
+| **Builder (functional options)** | `New(opts ...Option)` | Optional knobs — clock, default storage factory, case sensitivity, symlink hop budget — without an eight-argument constructor. |
 
 ### SOLID in This Design
 

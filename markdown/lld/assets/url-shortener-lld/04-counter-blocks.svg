@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+  <title id="title">Two instances reserve blocks of 1000 ids</title>
+  <desc id="desc">An id line from 1,000,000 to 1,004,000 in four blocks of 1000. Instance A reserves the first block and gives ZiKOg2Q and BCtC8qL. Instance B reserves the second block, gives 1pphrQc and 399 more codes, then crashes; ids 1,001,400 to 1,001,999 are never used. Instance A reserves the third block, and B after its restart reserves the fourth. The sequence row moves from 1,000,000 to 1,004,000 in four updates.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .axis { stroke: #78716c; stroke-width: 1.5; }
+      .tick { stroke: #78716c; stroke-width: 1.5; }
+      .blkA { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .blkB { fill: #8c8580; stroke: #57534e; stroke-width: 2; }
+      .lost { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; stroke-dasharray: 6 4; }
+      .panel { fill: #fafaf9; stroke: #a8a29e; stroke-width: 2; }
+      .seq { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 1.5; marker-end: url(#ah); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="600" fill="#fff"/>
+  <text class="h" x="40" y="40">Two instances reserve blocks of 1000 ids</text>
+  <text class="sub" x="40" y="62">Each Reserve is one UPDATE on one row. Each block is a range [first, first + 1000).</text>
+
+  <!-- ── id line: x = 80 + (id - 1,000,000) × 0.26 ── -->
+  <text class="lblb" x="40" y="104">Ids</text>
+  <rect class="blkA" x="80" y="118" width="260" height="56" rx="6"/>
+  <text class="w" x="210" y="151" text-anchor="middle">A, block 1</text>
+
+  <rect class="blkB" x="340" y="118" width="104" height="56" rx="6"/>
+  <text class="w" x="392" y="151" text-anchor="middle">B, 400 used</text>
+  <rect class="lost" x="444" y="118" width="156" height="56" rx="6"/>
+  <text class="monof" x="522" y="143" text-anchor="middle">never used</text>
+  <text class="monof" x="522" y="161" text-anchor="middle">B crashed</text>
+
+  <rect class="blkA" x="600" y="118" width="260" height="56" rx="6"/>
+  <text class="w" x="730" y="151" text-anchor="middle">A, block 2</text>
+
+  <rect class="blkB" x="860" y="118" width="260" height="56" rx="6"/>
+  <text class="w" x="990" y="151" text-anchor="middle">B after restart</text>
+
+  <line class="axis" x1="80" y1="190" x2="1120" y2="190"/>
+  <line class="tick" x1="80" y1="184" x2="80" y2="196"/>
+  <line class="tick" x1="340" y1="184" x2="340" y2="196"/>
+  <line class="tick" x1="600" y1="184" x2="600" y2="196"/>
+  <line class="tick" x1="860" y1="184" x2="860" y2="196"/>
+  <line class="tick" x1="1120" y1="184" x2="1120" y2="196"/>
+  <text class="monos" x="80" y="214" text-anchor="middle">1,000,000</text>
+  <text class="monos" x="340" y="214" text-anchor="middle">1,001,000</text>
+  <text class="monos" x="600" y="214" text-anchor="middle">1,002,000</text>
+  <text class="monos" x="860" y="214" text-anchor="middle">1,003,000</text>
+  <text class="monos" x="1120" y="214" text-anchor="middle">1,004,000</text>
+  <text class="monos" x="444" y="232" text-anchor="middle">1,001,400</text>
+  <line class="tick" x1="444" y1="186" x2="444" y2="220"/>
+
+  <!-- example codes -->
+  <text class="mono" x="88" y="256">ZiKOg2Q (Alice)</text>
+  <text class="mono" x="88" y="276">BCtC8qL (Carol)</text>
+  <text class="mono" x="88" y="296">… 998 more</text>
+  <text class="mono" x="348" y="256">1pphrQc</text>
+  <text class="mono" x="348" y="276">… 399 more</text>
+
+  <!-- ── sequence row ── -->
+  <line class="rule" x1="40" y1="322" x2="1160" y2="322"/>
+  <text class="lblb" x="40" y="352">The sequence row in the store: sequences.next</text>
+
+  <rect class="seq" x="40" y="370" width="150" height="40" rx="8"/>
+  <text class="mono" x="115" y="395" text-anchor="middle">1,000,000</text>
+  <path class="edge" d="M190 390 L292 390"/>
+  <text class="monos" x="241" y="380" text-anchor="middle">A</text>
+  <rect class="seq" x="294" y="370" width="150" height="40" rx="8"/>
+  <text class="mono" x="369" y="395" text-anchor="middle">1,001,000</text>
+  <path class="edge" d="M444 390 L546 390"/>
+  <text class="monos" x="495" y="380" text-anchor="middle">B</text>
+  <rect class="seq" x="548" y="370" width="150" height="40" rx="8"/>
+  <text class="mono" x="623" y="395" text-anchor="middle">1,002,000</text>
+  <path class="edge" d="M698 390 L800 390"/>
+  <text class="monos" x="749" y="380" text-anchor="middle">A</text>
+  <rect class="seq" x="802" y="370" width="150" height="40" rx="8"/>
+  <text class="mono" x="877" y="395" text-anchor="middle">1,003,000</text>
+  <path class="edge" d="M952 390 L1054 390"/>
+  <text class="monos" x="1003" y="380" text-anchor="middle">B</text>
+  <text class="mono" x="1060" y="395">1,004,000</text>
+  <text class="sub" x="40" y="436">Each arrow is one Reserve(1000): UPDATE sequences SET next = next + 1000 RETURNING next - 1000.</text>
+
+  <!-- note -->
+  <rect class="warn" x="40" y="462" width="1120" height="104" rx="10"/>
+  <text class="lbl" x="60" y="492">The store hands out each range once, so A and B never get the same id, and a restart never repeats one.</text>
+  <text class="lbl" x="60" y="516">A crash leaves a gap: ids 1,001,400 to 1,001,999 are never used. A gap costs nothing.</text>
+  <text class="res" x="60" y="540">A repeated id would give two links one code. The design allows gaps and never allows repeats.</text>
+</svg>

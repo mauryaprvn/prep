@@ -3,12 +3,12 @@
   <desc id="d">Left: the type set of float64 contains only float64. The defined types Celsius and Fahrenheit are outside it. Right: the type set of ~float64 contains float64, Celsius, Fahrenheit, and any other type whose underlying type is float64.</desc>
   <defs>
     <style>
-      .t{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#172033}
+      .t{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;fill:#172033}
       .title{font-size:15px;font-weight:700}
       .sub{font-size:12px;fill:#526077}
       .lab{font-size:12px;fill:#526077}
-      .code{font-family:ui-monospace,Menlo,monospace;font-size:13px;fill:#172033}
-      .name{font-family:ui-monospace,Menlo,monospace;font-size:14px;font-weight:700;fill:#172033}
+      .code{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;fill:#172033}
+      .name{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;font-weight:700;fill:#172033}
       .set{fill:#ffffff;stroke:#64748b;stroke-width:2}
       .box{fill:#eff6ff;stroke:#4f78b8;stroke-width:1.5}
       .out{fill:#f8fafc;stroke:#a7b0bf;stroke-width:1.4;stroke-dasharray:4 3}

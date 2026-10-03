@@ -1,0 +1,249 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+  <title id="title">Position after 1. e4 a6 2. e5 d5</title>
+  <desc id="desc">A chess board after 1. e4 a6 2. e5 d5 next to its FEN string. The six FEN fields map to the Position fields Board, Side, Castle, EP, HalfMove and FullMove. The en passant square d6 is legal for this move only.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lbls { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .coord { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monob { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .resk { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .pw { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-weight: 700; }
+      .pb { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-weight: 700; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .panel { fill: none; stroke: #a8a29e; stroke-width: 1.5; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .keptbg { fill: #e3ebe4; stroke: #506b56; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #6f8c75; stroke-width: 2.5; marker-end: url(#ahK); }
+      .dash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 5; }
+      .dashF { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 6 4; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#6f8c75"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="600" fill="#fff"/>
+  <text class="h" x="40" y="44" text-anchor="start">Position after 1. e4 a6 2. e5 d5</text>
+  <text class="sub" x="40" y="68" text-anchor="start">The board, plus five fields the board cannot show</text>
+  <rect x="56" y="470" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="110" y="470" width="54" height="54" fill="#fafaf9"/>
+  <rect x="164" y="470" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="218" y="470" width="54" height="54" fill="#fafaf9"/>
+  <rect x="272" y="470" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="326" y="470" width="54" height="54" fill="#fafaf9"/>
+  <rect x="380" y="470" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="434" y="470" width="54" height="54" fill="#fafaf9"/>
+  <rect x="56" y="416" width="54" height="54" fill="#fafaf9"/>
+  <rect x="110" y="416" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="164" y="416" width="54" height="54" fill="#fafaf9"/>
+  <rect x="218" y="416" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="272" y="416" width="54" height="54" fill="#fafaf9"/>
+  <rect x="326" y="416" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="380" y="416" width="54" height="54" fill="#fafaf9"/>
+  <rect x="434" y="416" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="56" y="362" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="110" y="362" width="54" height="54" fill="#fafaf9"/>
+  <rect x="164" y="362" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="218" y="362" width="54" height="54" fill="#fafaf9"/>
+  <rect x="272" y="362" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="326" y="362" width="54" height="54" fill="#fafaf9"/>
+  <rect x="380" y="362" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="434" y="362" width="54" height="54" fill="#fafaf9"/>
+  <rect x="56" y="308" width="54" height="54" fill="#fafaf9"/>
+  <rect x="110" y="308" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="164" y="308" width="54" height="54" fill="#fafaf9"/>
+  <rect x="218" y="308" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="272" y="308" width="54" height="54" fill="#fafaf9"/>
+  <rect x="326" y="308" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="380" y="308" width="54" height="54" fill="#fafaf9"/>
+  <rect x="434" y="308" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="56" y="254" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="110" y="254" width="54" height="54" fill="#fafaf9"/>
+  <rect x="164" y="254" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="218" y="254" width="54" height="54" fill="#fafaf9"/>
+  <rect x="272" y="254" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="326" y="254" width="54" height="54" fill="#fafaf9"/>
+  <rect x="380" y="254" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="434" y="254" width="54" height="54" fill="#fafaf9"/>
+  <rect x="56" y="200" width="54" height="54" fill="#fafaf9"/>
+  <rect x="110" y="200" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="164" y="200" width="54" height="54" fill="#fafaf9"/>
+  <rect x="218" y="200" width="54" height="54" fill="#f5e6df"/>
+  <rect x="272" y="200" width="54" height="54" fill="#fafaf9"/>
+  <rect x="326" y="200" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="380" y="200" width="54" height="54" fill="#fafaf9"/>
+  <rect x="434" y="200" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="56" y="146" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="110" y="146" width="54" height="54" fill="#fafaf9"/>
+  <rect x="164" y="146" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="218" y="146" width="54" height="54" fill="#fafaf9"/>
+  <rect x="272" y="146" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="326" y="146" width="54" height="54" fill="#fafaf9"/>
+  <rect x="380" y="146" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="434" y="146" width="54" height="54" fill="#fafaf9"/>
+  <rect x="56" y="92" width="54" height="54" fill="#fafaf9"/>
+  <rect x="110" y="92" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="164" y="92" width="54" height="54" fill="#fafaf9"/>
+  <rect x="218" y="92" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="272" y="92" width="54" height="54" fill="#fafaf9"/>
+  <rect x="326" y="92" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="380" y="92" width="54" height="54" fill="#fafaf9"/>
+  <rect x="434" y="92" width="54" height="54" fill="#e7e5e4"/>
+  <rect x="56" y="92" width="432" height="432" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+  <rect x="220" y="202" width="50" height="50" fill="none" stroke="#c96f4a" stroke-width="3"/>
+  <rect x="220" y="256" width="50" height="50" fill="none" stroke="#9a4d30" stroke-width="3"/>
+  <text class="coord" x="83.0" y="541" text-anchor="middle">a</text>
+  <text class="coord" x="137.0" y="541" text-anchor="middle">b</text>
+  <text class="coord" x="191.0" y="541" text-anchor="middle">c</text>
+  <text class="coord" x="245.0" y="541" text-anchor="middle">d</text>
+  <text class="coord" x="299.0" y="541" text-anchor="middle">e</text>
+  <text class="coord" x="353.0" y="541" text-anchor="middle">f</text>
+  <text class="coord" x="407.0" y="541" text-anchor="middle">g</text>
+  <text class="coord" x="461.0" y="541" text-anchor="middle">h</text>
+  <text class="coord" x="46" y="501.0" text-anchor="middle">1</text>
+  <text class="coord" x="46" y="447.0" text-anchor="middle">2</text>
+  <text class="coord" x="46" y="393.0" text-anchor="middle">3</text>
+  <text class="coord" x="46" y="339.0" text-anchor="middle">4</text>
+  <text class="coord" x="46" y="285.0" text-anchor="middle">5</text>
+  <text class="coord" x="46" y="231.0" text-anchor="middle">6</text>
+  <text class="coord" x="46" y="177.0" text-anchor="middle">7</text>
+  <text class="coord" x="46" y="123.0" text-anchor="middle">8</text>
+  <circle cx="83.0" cy="119.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="83.0" y="127.2" text-anchor="middle" style="font-size: 22.7px">R</text>
+  <circle cx="137.0" cy="119.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="137.0" y="127.2" text-anchor="middle" style="font-size: 22.7px">N</text>
+  <circle cx="191.0" cy="119.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="191.0" y="127.2" text-anchor="middle" style="font-size: 22.7px">B</text>
+  <circle cx="245.0" cy="119.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="245.0" y="127.2" text-anchor="middle" style="font-size: 22.7px">Q</text>
+  <circle cx="299.0" cy="119.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="299.0" y="127.2" text-anchor="middle" style="font-size: 22.7px">K</text>
+  <circle cx="353.0" cy="119.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="353.0" y="127.2" text-anchor="middle" style="font-size: 22.7px">B</text>
+  <circle cx="407.0" cy="119.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="407.0" y="127.2" text-anchor="middle" style="font-size: 22.7px">N</text>
+  <circle cx="461.0" cy="119.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="461.0" y="127.2" text-anchor="middle" style="font-size: 22.7px">R</text>
+  <circle cx="137.0" cy="173.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="137.0" y="181.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="191.0" cy="173.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="191.0" y="181.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="299.0" cy="173.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="299.0" y="181.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="353.0" cy="173.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="353.0" y="181.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="407.0" cy="173.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="407.0" y="181.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="461.0" cy="173.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="461.0" y="181.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="83.0" cy="227.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="83.0" y="235.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="245.0" cy="281.0" r="19.4" fill="#44403c" stroke="#44403c" stroke-width="2"/>
+  <text class="pb" x="245.0" y="289.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="299.0" cy="281.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="299.0" y="289.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="83.0" cy="443.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="83.0" y="451.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="137.0" cy="443.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="137.0" y="451.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="191.0" cy="443.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="191.0" y="451.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="245.0" cy="443.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="245.0" y="451.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="353.0" cy="443.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="353.0" y="451.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="407.0" cy="443.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="407.0" y="451.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="461.0" cy="443.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="461.0" y="451.2" text-anchor="middle" style="font-size: 22.7px">P</text>
+  <circle cx="83.0" cy="497.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="83.0" y="505.2" text-anchor="middle" style="font-size: 22.7px">R</text>
+  <circle cx="137.0" cy="497.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="137.0" y="505.2" text-anchor="middle" style="font-size: 22.7px">N</text>
+  <circle cx="191.0" cy="497.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="191.0" y="505.2" text-anchor="middle" style="font-size: 22.7px">B</text>
+  <circle cx="245.0" cy="497.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="245.0" y="505.2" text-anchor="middle" style="font-size: 22.7px">Q</text>
+  <circle cx="299.0" cy="497.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="299.0" y="505.2" text-anchor="middle" style="font-size: 22.7px">K</text>
+  <circle cx="353.0" cy="497.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="353.0" y="505.2" text-anchor="middle" style="font-size: 22.7px">B</text>
+  <circle cx="407.0" cy="497.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="407.0" y="505.2" text-anchor="middle" style="font-size: 22.7px">N</text>
+  <circle cx="461.0" cy="497.0" r="19.4" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="pw" x="461.0" y="505.2" text-anchor="middle" style="font-size: 22.7px">R</text>
+  <path class="dashF" d="M229.0 173.0 L229.0 271.0" marker-end="url(#ahF)"/>
+  <text class="monof" x="247.0" y="247.0" text-anchor="middle">EP</text>
+  <text class="mono" x="530.0" y="120" style="fill: #44403c; font-weight: 700">rnbqkbnr/1pp1pppp/p7/3pP3/8/8/PPPP1PPP/RNBQKBNR</text>
+  <line x1="530.0" y1="128" x2="898.0" y2="128" stroke="#44403c" stroke-width="2"/>
+  <text class="coord" x="714.005" y="100" text-anchor="middle">1</text>
+  <text class="mono" x="905.8" y="120" style="fill: #506b56; font-weight: 700">w</text>
+  <line x1="905.8" y1="128" x2="913.7" y2="128" stroke="#506b56" stroke-width="2"/>
+  <text class="coord" x="909.7549999999999" y="100" text-anchor="middle">2</text>
+  <text class="mono" x="921.5" y="120" style="fill: #506b56; font-weight: 700">KQkq</text>
+  <line x1="921.5" y1="128" x2="952.8" y2="128" stroke="#506b56" stroke-width="2"/>
+  <text class="coord" x="937.1599999999999" y="100" text-anchor="middle">3</text>
+  <text class="mono" x="960.6" y="120" style="fill: #9a4d30; font-weight: 700">d6</text>
+  <line x1="960.6" y1="128" x2="976.3" y2="128" stroke="#9a4d30" stroke-width="2"/>
+  <text class="coord" x="968.4799999999999" y="100" text-anchor="middle">4</text>
+  <text class="mono" x="984.1" y="120" style="fill: #57534e; font-weight: 700">0</text>
+  <line x1="984.1" y1="128" x2="992.0" y2="128" stroke="#57534e" stroke-width="2"/>
+  <text class="coord" x="988.0549999999998" y="100" text-anchor="middle">5</text>
+  <text class="mono" x="999.8" y="120" style="fill: #57534e; font-weight: 700">3</text>
+  <line x1="999.8" y1="128" x2="1007.6" y2="128" stroke="#57534e" stroke-width="2"/>
+  <text class="coord" x="1003.7149999999998" y="100" text-anchor="middle">6</text>
+  <text class="lbls" x="530" y="76" text-anchor="start">FEN: six fields, separated by spaces</text>
+  <text class="sub" x="560" y="190" text-anchor="start">FEN text</text>
+  <text class="sub" x="760" y="190" text-anchor="start">Position field</text>
+  <text class="sub" x="905" y="190" text-anchor="start">Meaning</text>
+  <line class="rule" x1="530" y1="200" x2="1170" y2="200"/>
+  <circle cx="542" cy="225" r="11" fill="#fff" stroke="#44403c" stroke-width="2"/>
+  <text class="coord" x="542" y="230" text-anchor="middle">1</text>
+  <text class="mono" x="560" y="230" style="fill: #44403c">rnbqkbnr/.../RNBQKBNR</text>
+  <text class="monob" x="760" y="230" text-anchor="start">Board [64]Piece</text>
+  <text class="lbls" x="905" y="230" text-anchor="start">pieces; the text starts at rank 8</text>
+  <circle cx="542" cy="265" r="11" fill="#fff" stroke="#506b56" stroke-width="2"/>
+  <text class="coord" x="542" y="270" text-anchor="middle">2</text>
+  <text class="mono" x="560" y="270" style="fill: #506b56">w</text>
+  <text class="monob" x="760" y="270" text-anchor="start">Side</text>
+  <text class="lbls" x="905" y="270" text-anchor="start">the side to move</text>
+  <circle cx="542" cy="305" r="11" fill="#fff" stroke="#506b56" stroke-width="2"/>
+  <text class="coord" x="542" y="310" text-anchor="middle">3</text>
+  <text class="mono" x="560" y="310" style="fill: #506b56">KQkq</text>
+  <text class="monob" x="760" y="310" text-anchor="start">Castle</text>
+  <text class="lbls" x="905" y="310" text-anchor="start">permission to castle, one bit each</text>
+  <circle cx="542" cy="345" r="11" fill="#fff" stroke="#9a4d30" stroke-width="2"/>
+  <text class="coord" x="542" y="350" text-anchor="middle">4</text>
+  <text class="mono" x="560" y="350" style="fill: #9a4d30">d6</text>
+  <text class="monob" x="760" y="350" text-anchor="start">EP</text>
+  <text class="lbls" x="905" y="350" text-anchor="start">d5 passed over d6: exd6 is legal</text>
+  <text class="lbls" x="905" y="370" text-anchor="start">now, and never after this move</text>
+  <circle cx="542" cy="389" r="11" fill="#fff" stroke="#57534e" stroke-width="2"/>
+  <text class="coord" x="542" y="394" text-anchor="middle">5</text>
+  <text class="mono" x="560" y="394" style="fill: #57534e">0</text>
+  <text class="monob" x="760" y="394" text-anchor="start">HalfMove</text>
+  <text class="lbls" x="905" y="394" text-anchor="start">moves since a pawn move or capture</text>
+  <circle cx="542" cy="429" r="11" fill="#fff" stroke="#57534e" stroke-width="2"/>
+  <text class="coord" x="542" y="434" text-anchor="middle">6</text>
+  <text class="mono" x="560" y="434" style="fill: #57534e">3</text>
+  <text class="monob" x="760" y="434" text-anchor="start">FullMove</text>
+  <text class="lbls" x="905" y="434" text-anchor="start">goes up after each Black move</text>
+  <rect class="keptbg" x="530" y="505" width="640" height="54" rx="10"/>
+  <text class="lbl" x="550" y="530" text-anchor="start">Repeats compares fields 1 to 4. The two counters do not count.</text>
+  <text class="lbls" x="550" y="549" text-anchor="start">EP is set only when a legal en passant capture exists.</text>
+</svg>

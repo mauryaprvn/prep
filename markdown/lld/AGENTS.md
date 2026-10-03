@@ -52,6 +52,10 @@ stores, queues, capacity, and availability. Put HLD work in `markdown/system-des
   machine for one component's lifecycle, and sequence diagram for time-ordered
   interactions.
 - Keep code consistent with the stated ownership, interface, and concurrency model.
+- Name design patterns the way [Design Patterns in Go](../golang/design-patterns.md)
+  names them. That note is the source of truth for pattern names and recognition
+  rules. The playbook's Design Patterns Used section lists the few extra names an
+  LLD note may use.
 - Put a note's runnable code in `labs/lld/<name>/`, and link the folder once from the
   note, for example `[labs/lld/splitwise](../../labs/lld/splitwise/)`. The reader
   pairs the note and the lab from that link and shows the lab as `<Name> (Code)`.

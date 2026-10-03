@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">Tokens of key k1 over three seconds</title>
+  <desc id="desc">Bucket with capacity 10 and one token every 200 ms. At 0 s a burst of 10 requests empties it. From 0.1 s to 1.0 s the client sends one request every 100 ms: the five at 0.2, 0.4, 0.6, 0.8 and 1.0 s pass, the five between are denied. After 1.0 s no requests arrive and the bucket refills one token each 200 ms until it is full at 3.0 s, then stays at 10.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .ax { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .axis { stroke: #a8a29e; stroke-width: 1.5; }
+      .grid { stroke: #e7e5e4; stroke-width: 1; }
+      .line { fill: none; stroke: #44403c; stroke-width: 3; stroke-linejoin: round; }
+      .cap { stroke: #9a4d30; stroke-width: 1.5; stroke-dasharray: 6 5; }
+      .ok { fill: #6f8c75; stroke: #506b56; stroke-width: 1.5; }
+      .no { stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .tok { fill: #fff; stroke: #506b56; stroke-width: 2; }
+      .panel { fill: #fafaf9; stroke: #a8a29e; stroke-width: 1.5; }
+      .band { fill: #f5e6df; }
+      .bandk { fill: #eef2ee; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="560" fill="#fff"/>
+  <text class="h" x="40" y="40">Tokens of key k1 over three seconds</text>
+  <text class="sub" x="40" y="62">per-key: capacity 10, one token every 200 ms.</text>
+
+  <!-- phase bands -->
+  <rect class="band" x="110" y="122" width="250" height="258"/>
+  <rect class="bandk" x="360" y="122" width="500" height="258"/>
+  <text class="lblb" x="120" y="94">Over the rate</text>
+  <text class="sub" x="120" y="112">10 requests/s offered, 5/s pass</text>
+  <text class="lblb" x="370" y="94">Idle: the bucket refills</text>
+  <text class="sub" x="370" y="112">one token every 200 ms</text>
+
+  <!-- grid and axes -->
+  <line class="grid" x1="110" y1="255" x2="985" y2="255"/>
+  <line class="cap" x1="110" y1="130" x2="985" y2="130"/>
+  <line class="axis" x1="110" y1="380" x2="985" y2="380"/>
+  <line class="axis" x1="110" y1="122" x2="110" y2="380"/>
+  <text class="ax" x="100" y="384" text-anchor="end">0</text>
+  <text class="ax" x="100" y="259" text-anchor="end">5</text>
+  <text class="ax" x="100" y="134" text-anchor="end">10</text>
+  <text class="lbl" x="40" y="250">tokens</text>
+  <text class="monof" x="990" y="134">capacity 10</text>
+
+  <!-- x ticks -->
+  <g class="ax" text-anchor="middle">
+    <text x="110" y="400">0 s</text>
+    <text x="235" y="400">0.5</text>
+    <text x="360" y="400">1.0</text>
+    <text x="485" y="400">1.5</text>
+    <text x="610" y="400">2.0</text>
+    <text x="735" y="400">2.5</text>
+    <text x="860" y="400">3.0</text>
+    <text x="985" y="400">3.5</text>
+  </g>
+
+  <!-- token line: 10 → 0 at t=0, flat at 0 until 1.0, staircase to 10 at 3.0, flat to 3.5 -->
+  <path class="line" d="M110 130 L110 380 L360 380 L410 380 L410 355 L460 355 L460 330 L510 330 L510 305 L560 305 L560 280 L610 280 L610 255 L660 255 L660 230 L710 230 L710 205 L760 205 L760 180 L810 180 L810 155 L860 155 L860 130 L985 130"/>
+
+  <!-- token arrivals that are taken at once, 0.2 .. 1.0 -->
+  <circle class="tok" cx="160" cy="380" r="5"/>
+  <circle class="tok" cx="210" cy="380" r="5"/>
+  <circle class="tok" cx="260" cy="380" r="5"/>
+  <circle class="tok" cx="310" cy="380" r="5"/>
+  <circle class="tok" cx="360" cy="380" r="5"/>
+  <text class="monok" x="160" y="368">each new token is taken at once</text>
+
+  <!-- annotations on the line -->
+  <text class="mono" x="122" y="200">burst: 10 requests</text>
+  <text class="mono" x="122" y="218">at 09:00:00 empty it</text>
+  <text class="mono" x="870" y="160">full at 3.0 s</text>
+  <text class="mono" x="870" y="178">time while full</text>
+  <text class="mono" x="870" y="196">earns nothing</text>
+
+  <!-- request lane -->
+  <line class="axis" x1="110" y1="450" x2="985" y2="450"/>
+  <text class="lbl" x="40" y="440">requests</text>
+  <rect class="ok" x="100" y="430" width="20" height="40" rx="4"/>
+  <text class="monok" x="128" y="478">×10</text>
+  <g>
+    <line class="no" x1="129" y1="444" x2="141" y2="456"/><line class="no" x1="141" y1="444" x2="129" y2="456"/>
+    <line class="no" x1="179" y1="444" x2="191" y2="456"/><line class="no" x1="191" y1="444" x2="179" y2="456"/>
+    <line class="no" x1="229" y1="444" x2="241" y2="456"/><line class="no" x1="241" y1="444" x2="229" y2="456"/>
+    <line class="no" x1="279" y1="444" x2="291" y2="456"/><line class="no" x1="291" y1="444" x2="279" y2="456"/>
+    <line class="no" x1="329" y1="444" x2="341" y2="456"/><line class="no" x1="341" y1="444" x2="329" y2="456"/>
+  </g>
+  <circle class="ok" cx="160" cy="450" r="7"/>
+  <circle class="ok" cx="210" cy="450" r="7"/>
+  <circle class="ok" cx="260" cy="450" r="7"/>
+  <circle class="ok" cx="310" cy="450" r="7"/>
+  <circle class="ok" cx="360" cy="450" r="7"/>
+  <text class="sub" x="390" y="440">no requests after 1.0 s</text>
+
+  <!-- legend -->
+  <circle class="ok" cx="120" cy="510" r="7"/>
+  <text class="lbl" x="134" y="515">allowed</text>
+  <line class="no" x1="214" y1="504" x2="226" y2="516"/><line class="no" x1="226" y1="504" x2="214" y2="516"/>
+  <text class="lbl" x="236" y="515">denied, charged nothing</text>
+
+  <!-- bound panel -->
+  <rect class="panel" x="560" y="486" width="600" height="56" rx="8"/>
+  <text class="lblb" x="576" y="508">In any time T, a key gets at most capacity + T / interval.</text>
+  <text class="mono" x="576" y="530">first 1.0 s: 10 + 1.0 s / 200 ms = 15 passed</text>
+</svg>

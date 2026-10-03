@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">Allow for a search from key k1</title>
+  <desc id="desc">A search request from key k1 of tenant acme with cost 5 goes through four rules. login-ip does not apply. per-key, per-tenant and daily-quota each charge 5 tokens. The decision is allowed, with per-key as the tightest rule: limit 10, 5 left. The response is 200 with rate limit headers.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monob { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 700; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .monog { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 700; }
+      .monow { fill: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .skip { fill: #fafaf9; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 7 5; }
+      .tight { fill: #fff; stroke: #506b56; stroke-width: 3; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .pillg { fill: #e7e5e4; stroke: #a8a29e; stroke-width: 1.5; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeD { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 6 5; }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#ahK); }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="560" fill="#fff"/>
+  <text class="h" x="40" y="40">Allow for a search from key k1</text>
+  <text class="sub" x="40" y="62">Check pass: find the rules that apply. Charge pass: Take on each rule, in order.</text>
+
+  <!-- Request -->
+  <rect class="neutral" x="40" y="150" width="220" height="230" rx="10"/>
+  <text class="lblb" x="60" y="180">Request</text>
+  <line class="rule" x1="56" y1="194" x2="244" y2="194"/>
+  <text class="mono" x="60" y="222">Route  /v1/search</text>
+  <text class="mono" x="60" y="250">APIKey k1</text>
+  <text class="mono" x="60" y="278">Tenant acme</text>
+  <text class="mono" x="60" y="306">IP     203.0.113.7</text>
+  <text class="mono" x="60" y="334">Cost   5</text>
+  <text class="sub" x="60" y="362">built once by Middleware</text>
+
+  <!-- fan-out edges -->
+  <path class="edgeD" d="M260 265 C290 265, 290 138, 318 138"/>
+  <path class="edge" d="M260 265 C290 265, 290 228, 318 228"/>
+  <path class="edge" d="M260 265 C290 265, 290 318, 318 318"/>
+  <path class="edge" d="M260 265 C290 265, 290 408, 318 408"/>
+
+  <!-- rule rows -->
+  <rect class="skip" x="320" y="100" width="580" height="76" rx="10"/>
+  <text class="monog" x="340" y="130" font-weight="700">login-ip</text>
+  <text class="monog" x="520" y="130">SlidingLog   5 in any minute</text>
+  <text class="monog" x="340" y="156">Match: route is not /login</text>
+  <rect class="pillg" x="800" y="122" width="84" height="30" rx="15"/>
+  <text class="lbl" x="842" y="142" text-anchor="middle">skip</text>
+
+  <rect class="tight" x="320" y="190" width="580" height="76" rx="10"/>
+  <text class="monob" x="340" y="220">per-key</text>
+  <text class="mono" x="520" y="220">TokenBucket  cap 10, 1 per 200 ms</text>
+  <text class="monos" x="340" y="246">key k1</text>
+  <text class="monok" x="520" y="246">charge 5: 10 → 5 left</text>
+  <rect class="kept" x="800" y="212" width="84" height="30" rx="15"/>
+  <text class="w" x="842" y="232" text-anchor="middle">allowed</text>
+
+  <rect class="neutral" x="320" y="280" width="580" height="76" rx="10"/>
+  <text class="monob" x="340" y="310">per-tenant</text>
+  <text class="mono" x="520" y="310">TokenBucket  cap 20, 1 per 100 ms</text>
+  <text class="monos" x="340" y="336">key acme</text>
+  <text class="monok" x="520" y="336">charge 5: 20 → 15 left</text>
+  <rect class="kept" x="800" y="302" width="84" height="30" rx="15"/>
+  <text class="w" x="842" y="322" text-anchor="middle">allowed</text>
+
+  <rect class="neutral" x="320" y="370" width="580" height="76" rx="10"/>
+  <text class="monob" x="340" y="400">daily-quota</text>
+  <text class="mono" x="520" y="400">FixedWindow  10,000 per UTC day</text>
+  <text class="monos" x="340" y="426">key k1</text>
+  <text class="monok" x="520" y="426">charge 5: 10,000 → 9,995 left</text>
+  <rect class="kept" x="800" y="392" width="84" height="30" rx="15"/>
+  <text class="w" x="842" y="412" text-anchor="middle">allowed</text>
+
+  <!-- fan-in edges -->
+  <path class="edgeK" d="M900 228 C920 228, 920 225, 938 225"/>
+  <path class="edge" d="M900 318 C920 318, 920 240, 938 240"/>
+  <path class="edge" d="M900 408 C920 408, 920 255, 938 255"/>
+
+  <!-- Decision -->
+  <rect class="neutral" x="940" y="150" width="225" height="160" rx="10"/>
+  <text class="lblb" x="960" y="180">Decision</text>
+  <line class="rule" x1="956" y1="194" x2="1149" y2="194"/>
+  <text class="mono" x="960" y="222">Allowed   true</text>
+  <text class="mono" x="960" y="246">RuleID    per-key</text>
+  <text class="mono" x="960" y="270">Limit     10</text>
+  <text class="mono" x="960" y="294">Remaining 5</text>
+
+  <path class="edge" d="M1052 310 L1052 338"/>
+  <rect class="kept" x="940" y="340" width="225" height="106" rx="10"/>
+  <text class="w" x="960" y="368" font-size="15">HTTP 200</text>
+  <text class="monow" x="960" y="394">X-RateLimit-Limit: 10</text>
+  <text class="monow" x="960" y="418">X-RateLimit-Remaining: 5</text>
+
+  <!-- footnote -->
+  <line class="rule" x1="40" y1="480" x2="1160" y2="480"/>
+  <text class="lbl" x="40" y="510">The decision reports the rule with the fewest tokens left: per-key, 5 of 10.</text>
+  <text class="lbl" x="40" y="534">If any enforced rule denied, the rules charged before it would get their tokens back.</text>
+</svg>

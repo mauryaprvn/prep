@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+  <title id="title">Asha asks for a Sedan</title>
+  <desc id="desc">A map with 1 km cells. The pickup is in cell (2, 2). Dev is a Mini 283 m away. Kabir is a Sedan 381 m away on another ride. Ravi is a Sedan 671 m away, but across the river; the road goes over the bridge, so the drive time for Ravi is 9 minutes. Farid is a Sedan 1500 m away on the same side, 4 minutes. Meena is a Sedan 2062 m away, 7 minutes. The offer order is Farid, Meena, Ravi.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .ok { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .grey { fill: #a8a29e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .gridline { stroke: #e7e5e4; stroke-width: 1.5; }
+      .cell { fill: #f5e6df; }
+      .river { fill: none; stroke: #b9cfdc; stroke-width: 16; stroke-linecap: round; }
+      .bridge { fill: #e7e5e4; stroke: #78716c; stroke-width: 1.5; }
+      .free { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .busy { fill: #a8a29e; stroke: #78716c; stroke-width: 2; }
+      .other { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .pick { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .road { fill: none; stroke: #c96f4a; stroke-width: 2.5; stroke-dasharray: 7 5; marker-end: url(#ahF); }
+      .roadK { fill: none; stroke: #73907a; stroke-width: 3; marker-end: url(#ahK); }
+      .line { fill: none; stroke: #78716c; stroke-width: 1.5; stroke-dasharray: 2 4; }
+    </style>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#73907a"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="600" fill="#fff"/>
+
+  <text class="h" x="40" y="40">Asha asks for a Sedan</text>
+  <text class="sub" x="40" y="62">1 km cells. The shaded cell holds the pickup. The river has one bridge.</text>
+
+  <!-- map: X 1000..6000 m, Y 1000..5000 m, 120 px per km -->
+  <rect class="cell" x="160" y="320" width="120" height="120"/>
+  <line class="gridline" x1="40" y1="80" x2="40" y2="560"/>
+  <line class="gridline" x1="160" y1="80" x2="160" y2="560"/>
+  <line class="gridline" x1="280" y1="80" x2="280" y2="560"/>
+  <line class="gridline" x1="400" y1="80" x2="400" y2="560"/>
+  <line class="gridline" x1="520" y1="80" x2="520" y2="560"/>
+  <line class="gridline" x1="640" y1="80" x2="640" y2="560"/>
+  <line class="gridline" x1="40" y1="80" x2="640" y2="80"/>
+  <line class="gridline" x1="40" y1="200" x2="640" y2="200"/>
+  <line class="gridline" x1="40" y1="320" x2="640" y2="320"/>
+  <line class="gridline" x1="40" y1="440" x2="640" y2="440"/>
+  <line class="gridline" x1="40" y1="560" x2="640" y2="560"/>
+  <text class="sub" x="40" y="580" text-anchor="middle">1 km</text>
+  <text class="sub" x="160" y="580" text-anchor="middle">2</text>
+  <text class="sub" x="280" y="580" text-anchor="middle">3</text>
+  <text class="sub" x="400" y="580" text-anchor="middle">4</text>
+  <text class="sub" x="520" y="580" text-anchor="middle">5</text>
+  <text class="sub" x="640" y="580" text-anchor="middle">6</text>
+
+  <path class="river" d="M40 368 C120 352, 200 380, 290 362 S 470 348, 640 360"/>
+  <rect class="bridge" x="452" y="336" width="16" height="44" rx="2"/>
+  <text class="sub" x="474" y="332">bridge</text>
+  <text class="sub halo" x="590" y="388" text-anchor="middle">river</text>
+
+  <!-- Ravi's road: east to the bridge, over it, back west -->
+  <path class="road" d="M204 334 L448 334 L460 340 L460 420 L250 420 L238 412"/>
+  <text class="monos halo" x="330" y="320" text-anchor="middle">Ravi: 9 min by road</text>
+  <!-- Farid's road -->
+  <path class="roadK" d="M404 404 L244 404"/>
+  <text class="monos halo" x="372" y="398" text-anchor="middle">4 min</text>
+  <!-- straight line, Ravi to pickup -->
+  <path class="line" d="M198 338 L229 398"/>
+  <text class="monos halo" x="202" y="376" text-anchor="end">671 m</text>
+
+  <rect class="pick" x="224" y="396" width="16" height="16" rx="2" transform="rotate(45 232 404)"/>
+  <text class="lblb halo" x="216" y="398" text-anchor="end">pickup</text>
+  <circle class="free" cx="196" cy="332" r="7"/>
+  <text class="lblb halo" x="196" y="316" text-anchor="middle">Ravi</text>
+  <circle class="free" cx="388" cy="212" r="7"/>
+  <text class="lblb halo" x="400" y="217">Meena</text>
+  <circle class="free" cx="412" cy="404" r="7"/>
+  <text class="lblb halo" x="424" y="409">Farid</text>
+  <circle class="busy" cx="274" cy="386" r="7"/>
+  <text class="lbl halo" x="286" y="391">Kabir</text>
+  <circle class="other" cx="208" cy="428" r="7"/>
+  <text class="lbl halo" x="208" y="452" text-anchor="middle">Dev</text>
+
+  <!-- table -->
+  <text class="sub" x="700" y="116">Driver</text>
+  <text class="sub" x="780" y="116">Car</text>
+  <text class="sub" x="845" y="116">State</text>
+  <text class="sub" x="1015" y="116" text-anchor="end">Line</text>
+  <text class="sub" x="1085" y="116" text-anchor="end">Drive</text>
+  <text class="sub" x="1110" y="116">Offer</text>
+  <line class="rule" x1="700" y1="126" x2="1170" y2="126"/>
+
+  <circle class="other" cx="688" cy="160" r="6"/>
+  <text class="lblb" x="700" y="165">Dev</text>
+  <text class="lbl" x="780" y="165">Mini</text>
+  <text class="lbl" x="845" y="165">free</text>
+  <text class="mono" x="1015" y="165" text-anchor="end">283 m</text>
+  <text class="mono" x="1085" y="165" text-anchor="end">1 min</text>
+  <text class="grey" x="1110" y="165">skip</text>
+  <text class="sub" x="700" y="184">wrong car type</text>
+
+  <circle class="busy" cx="688" cy="216" r="6"/>
+  <text class="lblb" x="700" y="221">Kabir</text>
+  <text class="lbl" x="780" y="221">Sedan</text>
+  <text class="lbl" x="845" y="221">on a ride</text>
+  <text class="mono" x="1015" y="221" text-anchor="end">381 m</text>
+  <text class="mono" x="1085" y="221" text-anchor="end">-</text>
+  <text class="grey" x="1110" y="221">skip</text>
+  <text class="sub" x="700" y="240">not Available, so not in the search</text>
+
+  <circle class="free" cx="688" cy="272" r="6"/>
+  <text class="lblb" x="700" y="277">Ravi</text>
+  <text class="lbl" x="780" y="277">Sedan</text>
+  <text class="lbl" x="845" y="277">free</text>
+  <text class="mono" x="1015" y="277" text-anchor="end">671 m</text>
+  <text class="mono" x="1085" y="277" text-anchor="end">9 min</text>
+  <text class="res" x="1110" y="277">3rd</text>
+  <text class="sub" x="700" y="296">nearest in a straight line, but across the river</text>
+
+  <circle class="free" cx="688" cy="328" r="6"/>
+  <text class="lblb" x="700" y="333">Farid</text>
+  <text class="lbl" x="780" y="333">Sedan</text>
+  <text class="lbl" x="845" y="333">free</text>
+  <text class="mono" x="1015" y="333" text-anchor="end">1500 m</text>
+  <text class="mono" x="1085" y="333" text-anchor="end">4 min</text>
+  <text class="ok" x="1110" y="333">1st</text>
+  <text class="sub" x="700" y="352">same side of the river</text>
+
+  <circle class="free" cx="688" cy="384" r="6"/>
+  <text class="lblb" x="700" y="389">Meena</text>
+  <text class="lbl" x="780" y="389">Sedan</text>
+  <text class="lbl" x="845" y="389">free</text>
+  <text class="mono" x="1015" y="389" text-anchor="end">2062 m</text>
+  <text class="mono" x="1085" y="389" text-anchor="end">7 min</text>
+  <text class="res" x="1110" y="389">2nd</text>
+  <text class="sub" x="700" y="408">close to the bridge</text>
+
+  <line class="rule" x1="700" y1="430" x2="1170" y2="430"/>
+  <text class="lbl" x="700" y="462">Offers go one at a time, by drive time:</text>
+  <text class="mono" x="700" y="486">Farid, then Meena, then Ravi.</text>
+  <text class="lbl" x="700" y="522">Each offer holds the driver for 15 s.</text>
+  <text class="lbl" x="700" y="544">A decline or a timeout moves to the next driver.</text>
+</svg>

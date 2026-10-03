@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">Refill and wait for a search at 09:00:00.730</title>
+  <desc id="desc">Key k1 is empty at .000 with last at .000. A search with cost 5 arrives at .730. Three whole intervals passed, so the bucket adds 3 tokens and moves last to .600, not to .730. The 130 ms after .600 stay. The search is 2 tokens short. Token 4 arrives at .800 and token 5 at 1.000, so the wait is 270 ms.</desc>
+
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .ax { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; }
+      .monog { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .axis { stroke: #a8a29e; stroke-width: 1.5; }
+      .tick { stroke: #a8a29e; stroke-width: 1.5; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .part { fill: #dfe7e0; stroke: #506b56; stroke-width: 2; stroke-dasharray: 6 4; }
+      .todo { fill: #fff; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 6 4; }
+      .markK { stroke: #506b56; stroke-width: 2.5; }
+      .markF { stroke: #c96f4a; stroke-width: 3; }
+      .markN { stroke: #78716c; stroke-width: 2; stroke-dasharray: 4 4; }
+      .brace { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .panel { fill: #fafaf9; stroke: #a8a29e; stroke-width: 1.5; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="500" fill="#fff"/>
+  <text class="h" x="40" y="40">Refill and wait for a search at 09:00:00.730</text>
+  <text class="sub" x="40" y="62">per-key: capacity 10, one token every 200 ms. k1 is empty at .000, with last = .000. A search costs 5.</text>
+
+  <!-- now marker label -->
+  <text class="monof" x="777" y="112" text-anchor="middle">now .730</text>
+  <text class="monog" x="777" y="130" text-anchor="middle">Take(k1, 5)</text>
+  <line class="markF" x1="777" y1="140" x2="777" y2="244"/>
+
+  <!-- interval bars: x(t) = 120 + 0.9 t -->
+  <rect class="kept" x="120" y="170" width="180" height="46" rx="4"/>
+  <text class="w" x="210" y="198" text-anchor="middle">token 1</text>
+  <rect class="kept" x="300" y="170" width="180" height="46" rx="4"/>
+  <text class="w" x="390" y="198" text-anchor="middle">token 2</text>
+  <rect class="kept" x="480" y="170" width="180" height="46" rx="4"/>
+  <text class="w" x="570" y="198" text-anchor="middle">token 3</text>
+  <rect class="part" x="660" y="170" width="117" height="46" rx="4"/>
+  <text class="monok" x="718" y="198" text-anchor="middle">130 ms</text>
+  <rect class="todo" x="777" y="170" width="63" height="46" rx="4"/>
+  <rect class="todo" x="840" y="170" width="180" height="46" rx="4"/>
+  <text class="monof" x="809" y="198" text-anchor="middle" font-size="12">token 4</text>
+  <text class="monof" x="930" y="198" text-anchor="middle">token 5</text>
+  <text class="lbl" x="420" y="152" text-anchor="middle">earned: n = 3 whole intervals</text>
+
+  <!-- axis -->
+  <line class="axis" x1="100" y1="230" x2="1060" y2="230"/>
+  <line class="tick" x1="120" y1="224" x2="120" y2="236"/>
+  <line class="tick" x1="300" y1="224" x2="300" y2="236"/>
+  <line class="tick" x1="480" y1="224" x2="480" y2="236"/>
+  <line class="tick" x1="660" y1="224" x2="660" y2="236"/>
+  <line class="tick" x1="840" y1="224" x2="840" y2="236"/>
+  <line class="tick" x1="1020" y1="224" x2="1020" y2="236"/>
+  <g class="ax" text-anchor="middle">
+    <text x="120" y="254">.000</text>
+    <text x="300" y="254">.200</text>
+    <text x="480" y="254">.400</text>
+    <text x="660" y="254">.600</text>
+    <text x="840" y="254">.800</text>
+    <text x="1020" y="254">1.000</text>
+  </g>
+
+  <!-- last markers -->
+  <line class="markN" x1="120" y1="262" x2="120" y2="292"/>
+  <text class="monog" x="128" y="288">last before</text>
+  <line class="markK" x1="660" y1="262" x2="660" y2="292"/>
+  <text class="monok" x="652" y="288" text-anchor="end">last after: .600, not .730</text>
+
+  <!-- retry brace -->
+  <path class="brace" d="M777 300 L777 312 L1020 312 L1020 300"/>
+  <text class="monof" x="898" y="334" text-anchor="middle">RetryAfter = 270 ms</text>
+
+  <!-- formula panel -->
+  <rect class="panel" x="40" y="356" width="1120" height="124" rx="10"/>
+  <text class="mono" x="64" y="388">n     = ⌊(730 − 0) / 200⌋ = 3       tokens 0 → 3</text>
+  <text class="mono" x="64" y="414">last  = 0 + 3 × 200       = .600</text>
+  <text class="mono" x="620" y="388">short = 5 − 3 = 2 tokens</text>
+  <text class="mono" x="620" y="414">wait  = 2 × 200 − (730 − 600) = 270 ms</text>
+  <text class="lbl" x="64" y="456">If last moved to .730, the 130 ms would be lost: token 4 would come at .930, not .800.</text>
+</svg>

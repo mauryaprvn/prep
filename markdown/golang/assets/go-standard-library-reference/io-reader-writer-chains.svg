@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">Reader and writer chains</title>
+  <desc id="desc">A file reader is wrapped by gzip.NewReader and bufio.NewScanner to read lines. Writes go through bufio.NewWriter, which must be flushed, into io.MultiWriter, which copies each write to stdout and a file. io.Copy connects any reader to any writer.</desc>
+  <defs>
+    <style>
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .end { fill: #fff; stroke: #6f8c75; stroke-width: 2; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; }
+      .type { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; text-anchor: middle; }
+      .warn { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; text-anchor: middle; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+      .arrow { fill: none; stroke: #a8a29e; stroke-width: 2; marker-end: url(#arrowhead); }
+      .copy { fill: none; stroke: #c96f4a; stroke-width: 2.5; marker-end: url(#arrowheadHot); }
+      .copyText { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 700; text-anchor: middle; }
+    </style>
+    <marker id="arrowhead" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#a8a29e" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrowheadHot" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#c96f4a" stroke-width="1.5"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="560" fill="#ffffff"/>
+  <text class="h" x="40" y="40">Reading a gzipped log line by line</text>
+  <text class="sub" x="40" y="60">Bytes move right; each wrapper calls Read on the one to its left when it needs more.</text>
+  <rect class="box" x="40" y="85" width="250" height="70" rx="10"/>
+  <text class="code" x="165.0" y="115">os.Open("app.log.gz")</text>
+  <text class="type" x="165.0" y="137">*os.File · io.Reader</text>
+  <path class="arrow" d="M296,120 L324,120"/>
+  <rect class="box" x="330" y="85" width="250" height="70" rx="10"/>
+  <text class="code" x="455.0" y="115">gzip.NewReader(f)</text>
+  <text class="type" x="455.0" y="137">*gzip.Reader · io.Reader</text>
+  <path class="arrow" d="M586,120 L614,120"/>
+  <rect class="box" x="620" y="85" width="250" height="70" rx="10"/>
+  <text class="code" x="745.0" y="115">bufio.NewScanner(gz)</text>
+  <text class="type" x="745.0" y="137">splits the stream into lines</text>
+  <path class="arrow" d="M876,120 L904,120"/>
+  <rect class="end" x="910" y="85" width="250" height="70" rx="10"/>
+  <text class="code" x="1035.0" y="115">for sc.Scan() { sc.Text() }</text>
+  <text class="type" x="1035.0" y="137">one line per call</text>
+  <line class="rule" x1="40" y1="190" x2="1160" y2="190"/>
+  <text class="h" x="40" y="228">Writing to stdout and a file through one buffer</text>
+  <text class="sub" x="40" y="248">Bytes move right; nothing reaches the screen or the file until the buffer fills or Flush runs.</text>
+  <rect class="box" x="40" y="290" width="250" height="70" rx="10"/>
+  <text class="code" x="165.0" y="320">fmt.Fprintln(w, ...)</text>
+  <text class="type" x="165.0" y="342">your code writes</text>
+  <path class="arrow" d="M296,325 L324,325"/>
+  <rect class="box" x="330" y="290" width="250" height="70" rx="10"/>
+  <text class="code" x="455.0" y="320">w := bufio.NewWriter(mw)</text>
+  <text class="type" x="455.0" y="342">holds 4 KiB of writes</text>
+  <text class="warn" x="455.0" y="380">defer w.Flush() or lose the tail</text>
+  <path class="arrow" d="M586,325 L614,325"/>
+  <rect class="box" x="620" y="290" width="250" height="70" rx="10"/>
+  <text class="code" x="745.0" y="320">io.MultiWriter(os.Stdout, f)</text>
+  <text class="type" x="745.0" y="342">copies each write to both</text>
+  <path class="arrow" d="M876,315 L904,283"/>
+  <path class="arrow" d="M876,335 L904,367"/>
+  <rect class="end" x="910" y="262" width="250" height="58" rx="10"/>
+  <text class="code" x="1035.0" y="292">os.Stdout</text>
+  <text class="type" x="1035.0" y="314">io.Writer</text>
+  <rect class="end" x="910" y="352" width="250" height="58" rx="10"/>
+  <text class="code" x="1035.0" y="382">f (*os.File)</text>
+  <text class="type" x="1035.0" y="404">io.Writer</text>
+  <line class="rule" x1="40" y1="430" x2="1160" y2="430"/>
+  <text class="h" x="40" y="468">Saving an HTTP response body to a file</text>
+  <rect class="box" x="40" y="488" width="250" height="58" rx="10"/>
+  <text class="code" x="165.0" y="518">resp.Body</text>
+  <text class="type" x="165.0" y="540">io.Reader</text>
+  <path class="copy" d="M296,517 L904,517"/>
+  <text class="copyText" x="600" y="507">io.Copy(f, resp.Body)</text>
+  <text class="type" x="600" y="538">pumps any Reader into any Writer, 32 KiB at a time</text>
+  <rect class="end" x="910" y="488" width="250" height="58" rx="10"/>
+  <text class="code" x="1035.0" y="518">f (*os.File)</text>
+  <text class="type" x="1035.0" y="540">io.Writer</text>
+</svg>
