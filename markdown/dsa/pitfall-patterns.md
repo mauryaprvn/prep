@@ -597,6 +597,70 @@ This catalog is shared across every tutorial's decision-archaeology note. A patt
 **Seen in:** minimum insertions + deletions to turn `A` into `B` (`decision-archaeology-dynamic-programming-strings.md`, Beat 2) — `A="a"`, `B="b"`: full Edit Distance reports `1` (one replace); the true insert/delete-only answer, `n + m - 2·LCS(A,B) = 1 + 1 - 2·0 = 2`, is double the reused number, not merely close to it.
 **The tell:** before reusing a solved neighbor's numeric answer for a variant of the same problem, name exactly which operations the variant allows and compare that set — not just the two problems' English descriptions — against the solved neighbor's operation set. If the neighbor's set is a strict superset, its answer is a lower bound at best; rederive the narrower recurrence (or its known reduction) instead of reusing the number. (One instance so far; general enough — any pair of "same problem, different legal-operation set" siblings is a candidate — to expect a second sighting rather than fold it into an existing entry.)
 
+### P60 — A cursor advance rule copied from plain traversal moves the cursor when the node under it is not yet settled
+
+**The instinct:** every list loop ends with `cur = cur.Next`, so the step goes at the bottom of the body, after the delete or the relink.
+**Why it fails:** an unlink puts a node the loop has not tested at the cursor's next slot. Stepping onto it hides it. The mirror error is a cursor that never moves because the code that should move it (`before` after a k-group) was left out.
+**Seen in:**
+- Remove Linked List Elements (`decision-archaeology-linked-list.md`, Beat 1) — `[1,2,2,3]`, `val = 2` returns `[1,2,3]` instead of `[1,3]`.
+- Remove Duplicates from Sorted List II (same note) — `prev` stepped onto the node after a cut run: `[1,2,2,3,3,4]` returns `[1,3,3,4]` instead of `[1,4]`.
+- Reverse Nodes in k-Group (same note) — `before` left at the dummy: `[1,2,3,4]`, `k = 2` re-reverses the first pair every round and never ends.
+**The tell:** for each branch of the loop body, ask whether the cursor's neighbours changed. If a node the loop has not examined now sits next to the cursor, the cursor stays.
+
+### P61 — Splitting a list without cutting it leaves the old `Next` in place
+
+**The instinct:** after finding the middle (or the end of one output list), treat the two parts as separate.
+**Why it fails:** the last node of the first part still points into the second part, so any loop that runs "to `nil`" runs into the other half, and a recursion on the first half receives the whole list again.
+**Seen in:**
+- Reorder List — no `slow.Next = nil` on `[1,2,3,4,5]` gives a cycle `1 → 5 → 2 → 4 → 3 → 4 → 3 ...`.
+- Sort List — no cut on `[4,2,1,3]` recurses without end. `fast = head` on `[2,1]` has an empty second half and the same effect.
+- Partition List — no `more.Next = nil` on `[1,4,3,2,5,2]`, `x = 3` gives a cycle.
+- Palindrome Linked List — first middle with `reverse(slow)` leaves the first half uncut and panics on `[0,0]` (30 of 510 binary lists up to length 8).
+**The tell:** after every split, name the last node of each part and say what its `Next` is.
+
+### P62 — A link is overwritten before its old value is saved
+
+**The instinct:** write the new link first because it is the point of the step.
+**Why it fails:** the old `Next` was the only way to reach the rest of the list, or the second write reads through the link that the first write replaced.
+**Seen in:**
+- Reverse Linked List — `cur.Next = prev; cur = cur.Next` returns `[1]` for `[1,2,3]`.
+- Reverse Linked List II — fix-ups in the order `before.Next = prev`, `before.Next.Next = cur` return `[1,4,5]` for `[1,2,3,4,5]`, window `2..4`.
+- Reorder List — `first.Next = second` before saving `first.Next` gives `1 → 5 → 5 → 5 ...`.
+- Partition List — `cur.Next = nil` before the loop step returns `[1]`.
+**The tell:** for each assignment `x.Next = ...`, list what is reachable only through the old `x.Next`, and check it is already in a variable.
+
+### P63 — A loop condition that is false at the start, or true past the real end
+
+**The instinct:** write the condition that names the goal ("until they meet", "while either list has nodes").
+**Why it fails:** the starting state may already satisfy the goal, so the body never runs; or the condition ends before leftover state (a list tail, a carry, a short block) is placed; or a state needed for termination (`nil` as a common end) is never visited.
+**Seen in:**
+- Linked List Cycle — `for slow != fast` with both at `head` never enters the loop and reports a cycle on `[1,2,3]`.
+- Merge Two Sorted Lists, Add Two Numbers — a leftover list or a final carry is dropped: `[5]` + `[5]` gives `[0]` instead of `[0,1]`.
+- Reverse Nodes in k-Group — no look-ahead reverses a short last block: `[1,2,3,4,5]`, `k = 3` gives `[3,2,1,5,4]`.
+- Intersection of Two Linked Lists — switching heads when `Next == nil` never visits `nil`, so disjoint lists never terminate.
+**The tell:** run the loop by hand on the smallest input where the answer is "nothing" (acyclic, disjoint, empty second list) and on the input that leaves one value pending.
+
+### P64 — A coupled knob is changed alone
+
+**The instinct:** one of two linked parameters looks like a free choice, so change it to fit the new problem.
+**Why it fails:** each pair was derived together: the gap and the stop condition, the middle and the half to reverse, the fast speed and the proof of the reset step.
+**Seen in:**
+- Remove Nth Node From End — gap `n + 1` with the old stop condition removes the third node from the end instead of the second.
+- Palindrome Linked List — second middle with `reverse(slow.Next)` returns `true` for `[1,2,3,1]`.
+- Linked List Cycle II — speed 3 in phase 1 with the phase-2 reset: 24 of 77 shapes (2 to 12 nodes, every start) fail.
+- Sort List — `fast = head` is right for LC 876 but gives endless recursion on `[2,1]`.
+**The tell:** write down which other line was derived from the line being changed.
+
+### P65 — Equality of values stands in for identity of nodes
+
+**The instinct:** the value is on the node and is easy to compare or to use as a map key.
+**Why it fails:** distinct nodes can hold equal values, so a value comparison finds the wrong node and a value-keyed map merges nodes.
+**Seen in:**
+- Intersection of Two Linked Lists — `[4,1,8,4,5]` and `[5,6,1,8,4,5]`: comparing values after aligning lengths returns the node valued `1`; the intersection is the node valued `8`.
+- Copy List with Random Pointer — a map keyed by value on `7 → 13 → 7` points the third clone's `Random` at itself.
+**The tell:** if the problem says "the same node", the comparison and the map key are the node pointer.
+
+
 ---
 
-More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, `stack-queue-decision-archaeology.md`, `decision-archaeology-dynamic-programming-lis.md`, `decision-archaeology-dynamic-programming-subsequences.md`, `decision-archaeology-dynamic-programming-stocks.md`, `decision-archaeology-priority-queue.md`, `decision-archaeology-dynamic-programming-partition.md`, `decision-archaeology-dynamic-programming-grids.md`, `decision-archaeology-trie.md`, `decision-archaeology-hashing.md`, `decision-archaeology-dynamic-programming-tree.md`, `decision-archaeology-binary-tree.md`, `decision-archaeology-dynamic-programming-strings.md`, and companion decision-audit notes (e.g. `interval-scheduling-decision-audit.md`, `binary-search-decision-audit.md`) grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P60`.
+More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, `stack-queue-decision-archaeology.md`, `decision-archaeology-dynamic-programming-lis.md`, `decision-archaeology-dynamic-programming-subsequences.md`, `decision-archaeology-dynamic-programming-stocks.md`, `decision-archaeology-priority-queue.md`, `decision-archaeology-dynamic-programming-partition.md`, `decision-archaeology-dynamic-programming-grids.md`, `decision-archaeology-trie.md`, `decision-archaeology-hashing.md`, `decision-archaeology-dynamic-programming-tree.md`, `decision-archaeology-binary-tree.md`, `decision-archaeology-dynamic-programming-strings.md`, `decision-archaeology-linked-list.md`, and companion decision-audit notes (e.g. `interval-scheduling-decision-audit.md`, `binary-search-decision-audit.md`) grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P66`.
