@@ -621,6 +621,34 @@ This catalog is shared across every tutorial's decision-archaeology note. A patt
 - Copy List with Random Pointer (Beat 6) — three flavors: copying `Random` by reference (the copy points at original nodes, not a deep copy); keying the old-to-new map by value (`[1 1 1]` collapses to a one-node cycle); extracting the copies from the interleaved list without restoring the originals (the caller's list is left as `[7 7 13 11 10 1]` with shifted `Random` links).
 **The tell:** after the operation, walk from the returned head *and* from the original head. Does either revisit a node, or contain a node it shouldn't? Then ask what identifies a node here: its address, or something two nodes can share.
 
+### P62 — Two kinds of thing mapped into one index space need separate ranges, and the mapping must use the right dimension
+
+**The instinct:** rows and columns are both small integers, and a 2D cell is `row, col`, so reuse the numbers directly or flatten with whichever of `m`, `n` is nearest.
+**Why it fails:** distinct objects that receive the same number become one node. The structure then reports a relationship nobody stated. A flatten with the wrong dimension agrees on square inputs and collides on rectangular ones, so square samples pass.
+**Seen in:**
+- Most Stones Removed (`decision-archaeology-union-find.md`, Beat 8): rows and columns share IDs, so `[[0,1],[1,0]]` returns 1 instead of 0.
+- Number of Islands II (Beat 6): `row*m + col` on `m=2, n=3` sends `(0,2)` and `(1,0)` to the same cell, giving `[1,1]` instead of `[1,2]`.
+- Connecting Cities (Beat 10): labels `1..n` into an `n`-slot DSU panic at label `n`.
+**The tell:** write the map from domain object to index as a function, then ask for two different objects with the same image. Test on a non-square input and on the largest label.
+
+### P63 — A success signal is the only proof the structure changed; counting, paying, or accepting must read it
+
+**The instinct:** each input item "does its job", so count it, pay for it, or decrement for it.
+**Why it fails:** an item whose operation was a no-op (a repeated edge, a cycle edge, a second path to one island) changes nothing. Counting it overcounts cost, undercounts components, or ends a loop early.
+**Seen in:**
+- Count components (`decision-archaeology-union-find.md`, Beat 4): decrement per edge gives 1 instead of 2 on `[[0,1],[0,1]]`.
+- Number of Islands II (Beat 6): decrement per land neighbor gives `[1,1,1,0]` on a filled `2x2`.
+- Connecting Cities (Beat 10): a failed union still added to the cost and edge count returns 3 instead of 4.
+**The tell:** for each counter or accumulator, name the line that proves the operation had an effect. If there is none, read the return value.
+
+### P64 — A constraint that forbids is judged against the final closure, not the state at arrival
+
+**The instinct:** process constraints in the order given and check each as it appears.
+**Why it fails:** merges only grow equivalence classes. A pair that is separate when a `!=` is read can be joined by a later `==`. Only the finished classes can reject.
+**Seen in:**
+- Satisfiability of Equality Equations (`decision-archaeology-union-find.md`, Beat 7): `["b!=d","d==b"]` returns true instead of false.
+**The tell:** ask whether any later input can make a currently true check false. If it can, defer the check until all merges are done.
+
 ---
 
-More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, `stack-queue-decision-archaeology.md`, `decision-archaeology-dynamic-programming-lis.md`, `decision-archaeology-dynamic-programming-subsequences.md`, `decision-archaeology-dynamic-programming-stocks.md`, `decision-archaeology-priority-queue.md`, `decision-archaeology-dynamic-programming-partition.md`, `decision-archaeology-dynamic-programming-grids.md`, `decision-archaeology-trie.md`, `decision-archaeology-hashing.md`, `decision-archaeology-dynamic-programming-tree.md`, `decision-archaeology-binary-tree.md`, `decision-archaeology-dynamic-programming-strings.md`, `decision-archaeology-linked-list.md`, and companion decision-audit notes (e.g. `interval-scheduling-decision-audit.md`, `binary-search-decision-audit.md`) grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P62`.
+More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, `stack-queue-decision-archaeology.md`, `decision-archaeology-dynamic-programming-lis.md`, `decision-archaeology-dynamic-programming-subsequences.md`, `decision-archaeology-dynamic-programming-stocks.md`, `decision-archaeology-priority-queue.md`, `decision-archaeology-dynamic-programming-partition.md`, `decision-archaeology-dynamic-programming-grids.md`, `decision-archaeology-trie.md`, `decision-archaeology-union-find.md`, `decision-archaeology-hashing.md`, `decision-archaeology-dynamic-programming-tree.md`, `decision-archaeology-binary-tree.md`, `decision-archaeology-dynamic-programming-strings.md`, `decision-archaeology-linked-list.md`, and companion decision-audit notes (e.g. `interval-scheduling-decision-audit.md`, `binary-search-decision-audit.md`) grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P62`.
