@@ -754,13 +754,14 @@ Common problems:
 
 Problem statement: given a BST and a numeric target, return the value in the BST closest to the target.
 
-Closest value follows one search path while keeping the best value seen so far.
+Closest value follows one search path while keeping the best value seen so far. LC 270 asks for the smaller value on a tie, so the update also accepts an equal distance with a smaller value. On `[7,3]` with target `5`, the root `7` is seen first and `3` ties it.
 
 ```go
 func closestValue(root *TreeNode, target float64) int {
 	best := root.Val
 	for root != nil {
-		if math.Abs(float64(root.Val)-target) < math.Abs(float64(best)-target) {
+		d, bestD := math.Abs(float64(root.Val)-target), math.Abs(float64(best)-target)
+		if d < bestD || (d == bestD && root.Val < best) {
 			best = root.Val
 		}
 		if target < float64(root.Val) {
