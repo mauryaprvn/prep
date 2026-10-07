@@ -314,6 +314,7 @@ This catalog is shared across every tutorial's decision-archaeology note. A patt
 **The instinct:** treat every index combination the scan reaches as a distinct answer, because that's how the loop naturally advances.
 **Why it fails:** when the objective asks for unique *value* combinations, not index tuples, two different index paths that land on the same multiset of values are the same answer and have to be collapsed. Sorting groups equal values adjacently, which is why a simple adjacent-equality check is enough, but that check has to run at every level of the scan that walks across duplicates, not just one.
 **Seen in:** 3Sum (`decision-archaeology-two-pointers.md`, Beat 2) — two separate instances of the same shape: skipping duplicates on the inner pointers but not the outer fixed index (`nums=[-1,-1,0,1,2]`, fixing `i=0` and `i=1` both independently rediscover the triplet `(-1,0,1)`), and skipping duplicates on the outer index but not the inner pointers after a match (`nums=[-2,0,0,2,2]`, the converging scan under a single `i=0` reports `(-2,0,2)` twice).
+- Subsets II and Combination Sum II (`decision-archaeology-backtracking.md`, Beat 4) — the skip must be `i > start`, not `i > 0`: `[1,1]` returns `[] [1]` and loses `[1 1]`; and on an unsorted input `[1,2,1]` the adjacent test never fires and `[1]` is emitted twice.
 **The tell:** ask "does the objective care about which indices I used, or only about the multiset of values?" If only values matter, sort first and skip every adjacent duplicate at every level that iterates across a sorted run — the fixed outer index and both inner pointers alike.
 
 ### P23 — A value swapped into place still needs classifying unless the swap's source was already known
@@ -621,6 +622,32 @@ This catalog is shared across every tutorial's decision-archaeology note. A patt
 - Copy List with Random Pointer (Beat 6) — three flavors: copying `Random` by reference (the copy points at original nodes, not a deep copy); keying the old-to-new map by value (`[1 1 1]` collapses to a one-node cycle); extracting the copies from the interleaved list without restoring the originals (the caller's list is left as `[7 7 13 11 10 1]` with shifted `Random` links).
 **The tell:** after the operation, walk from the returned head *and* from the original head. Does either revisit a node, or contain a node it shouldn't? Then ask what identifies a node here: its address, or something two nodes can share.
 
+### P62 — A snapshot of shared state must be copied at the moment it is recorded
+
+**The instinct:** the buffer holds the solution right now, so record the buffer. Passing slices down as arguments feels like it removes the sharing.
+**Why it fails:** a slice header points at storage the walker keeps editing, so every recorded entry changes when the buffer does. `append` reuses the backing array while capacity remains, so even a fresh-looking argument can share storage with a sibling. Tiny inputs have no spare capacity and pass.
+**Seen in:**
+- Subsets (`decision-archaeology-backtracking.md`, Beat 1) — `res = append(res, cur)`: `[1,2]` returns `[[] [1] [1] [1 2]]` instead of `[[] [2] [1] [1 2]]`.
+- Subsets, argument form (Beat 1) — `dfs(i+1, append(cur, x))` with no copy at emit matches the oracle for `n = 1..4` and fails at `n = 5`, where `[1 2 3 4]` appears twice.
+**The tell:** at every emit, ask whether the recorded value shares storage with anything that changes later. Test with `n >= 5`.
+
+### P63 — The argument to the recursive call encodes a rule; copying it between variations copies the wrong rule
+
+**The instinct:** `dfs(i+1)`, `dfs(j+1)`, `dfs(start+1)`, `dfs(j)` all look like "move on", so reuse whichever the last problem used.
+**Why it fails:** each form states a different rule about what the next frame may pick: strictly later than this pick, later than where this loop began, this pick again, or anything. The wrong form usually matches the right one on the first branch and diverges on the second sibling, so a short hand trace passes.
+**Seen in:**
+- Combinations (`decision-archaeology-backtracking.md`, Beat 2) — `dfs(start+1)` on `n=3, k=2` returns `[1 2] [1 3] [2 2] [2 3] [3 2] [3 3]`; `dfs(j)` returns `[1 1] ...`; a loop from 1 with no start returns all 9 ordered pairs.
+- Combination Sum (Beat 3) — `dfs(i+1)` copied from Combinations returns `[[7]]` and loses `[2 2 3]`; resetting to 0 returns 4 orderings.
+- Palindrome Partitioning (Beat 8) — the same loop with the loop bound or base case copied from a one-element-per-step problem loses the last piece.
+**The tell:** write the rule in words (what may the next frame choose?) before choosing the argument, and check it on the second sibling, not the first.
+
+### P64 — A dedupe rule written for a sorted input is silently invalid once the input is mutated
+
+**The instinct:** the sorted skip (`nums[i] == nums[i-1]`) removed duplicates in the last problem, so keep it when the algorithm changes to in-place swaps.
+**Why it fails:** the rule compares neighbours, which only means "same value" while equal values are adjacent. A swap moves a value into the middle of the suffix and breaks adjacency. Short arrays have too few swaps to expose it.
+**Seen in:** Permutations II, swap form (`decision-archaeology-backtracking.md`, Beat 5) — every array of length 2 and 3 over values 1 to 3 passes; `[1,1,2,3]` returns 14 permutations instead of 12. A per-frame set of placed values does not depend on order.
+**The tell:** list every precondition the skip relies on (sorted, adjacent, unchanged) and check that the new algorithm keeps each one at the moment the skip runs.
+
 ---
 
-More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, `stack-queue-decision-archaeology.md`, `decision-archaeology-dynamic-programming-lis.md`, `decision-archaeology-dynamic-programming-subsequences.md`, `decision-archaeology-dynamic-programming-stocks.md`, `decision-archaeology-priority-queue.md`, `decision-archaeology-dynamic-programming-partition.md`, `decision-archaeology-dynamic-programming-grids.md`, `decision-archaeology-trie.md`, `decision-archaeology-hashing.md`, `decision-archaeology-dynamic-programming-tree.md`, `decision-archaeology-binary-tree.md`, `decision-archaeology-dynamic-programming-strings.md`, `decision-archaeology-linked-list.md`, and companion decision-audit notes (e.g. `interval-scheduling-decision-audit.md`, `binary-search-decision-audit.md`) grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P62`.
+More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, `stack-queue-decision-archaeology.md`, `decision-archaeology-dynamic-programming-lis.md`, `decision-archaeology-dynamic-programming-subsequences.md`, `decision-archaeology-dynamic-programming-stocks.md`, `decision-archaeology-priority-queue.md`, `decision-archaeology-dynamic-programming-partition.md`, `decision-archaeology-dynamic-programming-grids.md`, `decision-archaeology-trie.md`, `decision-archaeology-hashing.md`, `decision-archaeology-dynamic-programming-tree.md`, `decision-archaeology-binary-tree.md`, `decision-archaeology-dynamic-programming-strings.md`, `decision-archaeology-linked-list.md`, `decision-archaeology-backtracking.md`, and companion decision-audit notes (e.g. `interval-scheduling-decision-audit.md`, `binary-search-decision-audit.md`) grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P65`.
