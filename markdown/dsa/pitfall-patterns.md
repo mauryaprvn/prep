@@ -621,6 +621,35 @@ This catalog is shared across every tutorial's decision-archaeology note. A patt
 - Copy List with Random Pointer (Beat 6) — three flavors: copying `Random` by reference (the copy points at original nodes, not a deep copy); keying the old-to-new map by value (`[1 1 1]` collapses to a one-node cycle); extracting the copies from the interleaved list without restoring the originals (the caller's list is left as `[7 7 13 11 10 1]` with shifted `Random` links).
 **The tell:** after the operation, walk from the returned head *and* from the original head. Does either revisit a node, or contain a node it shouldn't? Then ask what identifies a node here: its address, or something two nodes can share.
 
+### P62 — An operation meant for a group is applied to one member of it
+
+**The instinct:** write `parent[a] = b`, `size[a] += size[b]`, or `parent[i]` as the group key, because `a`, `b` and `i` are the values in hand.
+**Why it fails:** a group's identity, size and name live on its root. A non-root is only one step toward the root, and overwriting its link detaches everything that reached the root through it. The stored value also goes stale: a map written before later unions points at a node that is no longer a root.
+**Seen in:**
+- Union-Find core (`decision-archaeology-union-find.md`, Beat 1) — `Union` linking raw nodes: edges `(0,1)`, `(0,2)` leave `0` and `1` disconnected.
+- Accounts Merge (Beat 4) — emitting by `firstOwner[email]` instead of `Find(firstOwner[email])`: `[A e1] [A e2] [A e1 e2]` returns two accounts instead of one.
+- Smallest String With Swaps (Beat 8) — grouping by raw `parent[i]`: `cba`, pairs `(1,2) (0,1)` returns `bca` instead of `abc`.
+**The tell:** for each read of `parent[x]` or `size[x]`, ask whether `x` is a root at that moment, and whether a union can run between the write and the read.
+
+### P63 — Bookkeeping updated per attempted event, not per state change that happened
+
+**The instinct:** adjust a counter where the operation is called: once per edge, once per neighbor, once per hit.
+**Why it fails:** the call can be a no-op (an edge inside one component, a repeated position, a hit on empty space), and one call can cause several state changes or none. The counter must move on the change the operation reports.
+**Seen in:**
+- Union-Find core (`decision-archaeology-union-find.md`, Beat 1) — `count--` on every `Union`: `n=3`, edges `(0,1) (0,1)` gives 1 instead of 2.
+- Number of Islands II (Beat 5) — no `land` check (`[[0,0],[0,0]]` gives `[1,2]`), and one decrement per land neighbor (a 2x2 fill ends at 0 instead of 1).
+- Bricks Falling When Hit (Beat 11) — restoring a hit that removed nothing: hits `(1,0) (1,0)` give `[0,2]` instead of `[2,0]`.
+**The tell:** write the event that changes the quantity ("two components became one", "water became land") and attach the update to the code path that detects exactly that.
+
+### P64 — The id is not unique to the identity
+
+**The instinct:** use the field in hand (a name, a row number, a column number) as the node id.
+**Why it fails:** two different things can share the id (two people named John, row 1 and column 1), and the structure merges them for good. A DSU has no operation that splits them.
+**Seen in:**
+- Accounts Merge (`decision-archaeology-union-find.md`, Beat 4) — keying by name merges two Johns with disjoint emails.
+- Most Stones Removed (Beat 7) — row `i` and column `i` share node `i`: stones `(0,1) (1,0)` report 1 removal instead of 0.
+**The tell:** list every kind of thing that gets an id, and check that two kinds cannot produce the same id and that one kind cannot produce one id for two different identities.
+
 ---
 
-More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, `stack-queue-decision-archaeology.md`, `decision-archaeology-dynamic-programming-lis.md`, `decision-archaeology-dynamic-programming-subsequences.md`, `decision-archaeology-dynamic-programming-stocks.md`, `decision-archaeology-priority-queue.md`, `decision-archaeology-dynamic-programming-partition.md`, `decision-archaeology-dynamic-programming-grids.md`, `decision-archaeology-trie.md`, `decision-archaeology-hashing.md`, `decision-archaeology-dynamic-programming-tree.md`, `decision-archaeology-binary-tree.md`, `decision-archaeology-dynamic-programming-strings.md`, `decision-archaeology-linked-list.md`, and companion decision-audit notes (e.g. `interval-scheduling-decision-audit.md`, `binary-search-decision-audit.md`) grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P62`.
+More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, `stack-queue-decision-archaeology.md`, `decision-archaeology-dynamic-programming-lis.md`, `decision-archaeology-dynamic-programming-subsequences.md`, `decision-archaeology-dynamic-programming-stocks.md`, `decision-archaeology-priority-queue.md`, `decision-archaeology-dynamic-programming-partition.md`, `decision-archaeology-dynamic-programming-grids.md`, `decision-archaeology-trie.md`, `decision-archaeology-hashing.md`, `decision-archaeology-dynamic-programming-tree.md`, `decision-archaeology-binary-tree.md`, `decision-archaeology-dynamic-programming-strings.md`, `decision-archaeology-linked-list.md`, `decision-archaeology-union-find.md`, and companion decision-audit notes (e.g. `interval-scheduling-decision-audit.md`, `binary-search-decision-audit.md`) grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P65`.
