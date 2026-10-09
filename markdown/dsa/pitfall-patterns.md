@@ -621,6 +621,17 @@ This catalog is shared across every tutorial's decision-archaeology note. A patt
 - Copy List with Random Pointer (Beat 6) — three flavors: copying `Random` by reference (the copy points at original nodes, not a deep copy); keying the old-to-new map by value (`[1 1 1]` collapses to a one-node cycle); extracting the copies from the interleaved list without restoring the originals (the caller's list is left as `[7 7 13 11 10 1]` with shifted `Random` links).
 **The tell:** after the operation, walk from the returned head *and* from the original head. Does either revisit a node, or contain a node it shouldn't? Then ask what identifies a node here: its address, or something two nodes can share.
 
+### P62 — Language semantics (operator precedence, shift width, integer size) that a small positive sample cannot show
+
+**The instinct:** write the bit expression the way it reads in maths or in C, and trust a sample whose numbers are small and positive.
+**Why it fails:** in Go, `&` and `<<` share one precedence level and associate left, so `mask&1<<j` is `(mask&1)<<j`. A shift count of 64 or more gives `0` on an `int`. A result built in `int` has no sign bit at position 31. None of these changes the answer on small positive inputs, so the sample passes.
+**Seen in:**
+- Subsets (`decision-archaeology-bitmask.md`, Beat 9) — `mask&1<<j != 0` tests only bit 0 of `mask`: `[1,2,3]` returns `[1 2 3]` four times.
+- Maximum Product of Word Lengths (Beat 10) — `1 << c` without `- 'a'` shifts by 97, every mask is `0`, and `["a","aa"]` returns `2` instead of `0`.
+- Single Number II (Beat 7) — the result built in a 64-bit `int`: `[-2,-2,-2,-1]` returns `4294967295` instead of `-1`.
+- Number of 1 Bits and Power of Two (Beats 1, 2) — the sign bit: `for n > 0` returns `0` for `int(-1)`, and `n&(n-1) == 0` accepts `-2147483648`.
+**The tell:** parenthesise every shift next to an AND. Run `-1`, `MinInt`, and a letter or index at the top of its range before trusting the sample.
+
 ---
 
 More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, `stack-queue-decision-archaeology.md`, `decision-archaeology-dynamic-programming-lis.md`, `decision-archaeology-dynamic-programming-subsequences.md`, `decision-archaeology-dynamic-programming-stocks.md`, `decision-archaeology-priority-queue.md`, `decision-archaeology-dynamic-programming-partition.md`, `decision-archaeology-dynamic-programming-grids.md`, `decision-archaeology-trie.md`, `decision-archaeology-hashing.md`, `decision-archaeology-dynamic-programming-tree.md`, `decision-archaeology-binary-tree.md`, `decision-archaeology-dynamic-programming-strings.md`, `decision-archaeology-linked-list.md`, and companion decision-audit notes (e.g. `interval-scheduling-decision-audit.md`, `binary-search-decision-audit.md`) grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P62`.
