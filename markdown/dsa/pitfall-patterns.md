@@ -621,6 +621,60 @@ This catalog is shared across every tutorial's decision-archaeology note. A patt
 - Copy List with Random Pointer (Beat 6) — three flavors: copying `Random` by reference (the copy points at original nodes, not a deep copy); keying the old-to-new map by value (`[1 1 1]` collapses to a one-node cycle); extracting the copies from the interleaved list without restoring the originals (the caller's list is left as `[7 7 13 11 10 1]` with shifted `Random` links).
 **The tell:** after the operation, walk from the returned head *and* from the original head. Does either revisit a node, or contain a node it shouldn't? Then ask what identifies a node here: its address, or something two nodes can share.
 
+### P62 — Link the roots, not the arguments
+
+**The instinct:** `parent[a] = b` is the shortest union, so write that.
+**Why it fails:** only a root stands for its set. Overwriting a non-root's parent drops every merge that went through the old link, and comparing raw `parent` values misses connections.
+**Seen in:** Redundant Connection (`decision-archaeology-union-find.md`, Beat 1): on `[[1,2],[1,3],[2,3]]` the raw link version reports no redundant edge; the answer is `[2,3]`.
+**The tell:** every union starts with `Find` on both arguments, and the link is between the two roots.
+
+### P63 — Gate every count change on a real state change
+
+**The instinct:** each input item "adds" or "removes" one unit, so adjust the counter once per item.
+**Why it fails:** the count changes only when the structure changes. A repeated item, a connection inside one set, or a non-active neighbour changes nothing.
+**Seen in:**
+- Number of Connected Components (`decision-archaeology-union-find.md`, Beat 2): decrementing per edge on `[[0,1],[1,2],[0,2]]`, `n=3` gives `0`; true `1`.
+- Number of Islands II (Beat 3): a repeated position counted twice (`[1,1,2,3,4]` against `[1,1,2,2,3]`); unioning with water drives the count negative (`[-1,-2]`).
+**The tell:** write what the counter measures, then ask which operation's return value proves it moved.
+
+### P64 — Two key spaces share one index space
+
+**The instinct:** reuse the integer range for any label, and flatten a grid with `r*n + c` and `id ± 1`.
+**Why it fails:** different kinds of label collide on equal integers, and a flat neighbour at a row end is the first cell of the next row.
+**Seen in:**
+- Most Stones Removed (`decision-archaeology-union-find.md`, Beat 4): row `1` and column `1` share a node; `[[0,1],[1,0]]` returns `1`, true `0`.
+- Number of Islands II (Beat 3): `(0,2)` and `(1,0)` in a `2 × 3` grid merge as flat ids `2` and `3`.
+- Redundant Connection (Beat 1): labels `1..n` in an array of size `n` panic.
+**The tell:** for each id, name the entity it stands for, and check that no two entities can produce the same integer.
+
+### P65 — Grouping by a key that is not the equivalence relation
+
+**The instinct:** group results by a visible attribute (name, whole string).
+**Why it fails:** the equivalence is what the evidence connects, not what looks alike. The visible attribute is a hint for output, not for grouping.
+**Seen in:** Accounts Merge by name (two unrelated `John` rows become one); Smallest String With Swaps sorted as one string (`"dcab"` gives `"abcd"`, true `"bacd"`) (`decision-archaeology-union-find.md`, Beat 5).
+**The tell:** state which fact permits a merge, and group only by the set that fact builds.
+
+### P66 — One sweep of local operations is not the closure of those operations
+
+**The instinct:** apply each allowed swap once when it improves the result.
+**Why it fails:** operations compose through shared elements. The reachable set is the whole connected component, and order of pairs changes a one-sweep result.
+**Seen in:** Smallest String With Swaps (Beat 5): `"cba"` with `[[0,1],[1,2]]` gives `"bac"`; true `"abc"`.
+**The tell:** if the operation may repeat without limit, compute the set it can reach, then optimise inside it.
+
+### P67 — A check against a growing relation waits until the relation is complete
+
+**The instinct:** process mixed constraints in input order.
+**Why it fails:** a unions-only structure only adds facts. A negative constraint checked early passes against a relation that later grows to contradict it.
+**Seen in:** Equality Equations (`decision-archaeology-union-find.md`, Beat 6): `["a!=b","b==c","a==c"]` returns `true`; true `false`.
+**The tell:** split constraints into those that build the relation and those that test it. Build first, test second.
+
+### P68 — A cached shortcut must carry the data of the path it skips
+
+**The instinct:** path compression is a speedup only, so reuse the plain `Find`.
+**Why it fails:** when nodes store data relative to their parent, re-pointing a node to a different parent changes what that data means.
+**Seen in:** Evaluate Division (`decision-archaeology-union-find.md`, Beat 7): compression without updating weights returns `2.0` for `a/c` where the answer is `6.0`.
+**The tell:** list what each node stores relative to its parent, and update it in the same step that changes the parent.
+
 ---
 
-More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, `stack-queue-decision-archaeology.md`, `decision-archaeology-dynamic-programming-lis.md`, `decision-archaeology-dynamic-programming-subsequences.md`, `decision-archaeology-dynamic-programming-stocks.md`, `decision-archaeology-priority-queue.md`, `decision-archaeology-dynamic-programming-partition.md`, `decision-archaeology-dynamic-programming-grids.md`, `decision-archaeology-trie.md`, `decision-archaeology-hashing.md`, `decision-archaeology-dynamic-programming-tree.md`, `decision-archaeology-binary-tree.md`, `decision-archaeology-dynamic-programming-strings.md`, `decision-archaeology-linked-list.md`, and companion decision-audit notes (e.g. `interval-scheduling-decision-audit.md`, `binary-search-decision-audit.md`) grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P62`.
+More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, `stack-queue-decision-archaeology.md`, `decision-archaeology-dynamic-programming-lis.md`, `decision-archaeology-dynamic-programming-subsequences.md`, `decision-archaeology-dynamic-programming-stocks.md`, `decision-archaeology-priority-queue.md`, `decision-archaeology-dynamic-programming-partition.md`, `decision-archaeology-dynamic-programming-grids.md`, `decision-archaeology-trie.md`, `decision-archaeology-hashing.md`, `decision-archaeology-dynamic-programming-tree.md`, `decision-archaeology-binary-tree.md`, `decision-archaeology-dynamic-programming-strings.md`, `decision-archaeology-linked-list.md`, `decision-archaeology-union-find.md`, and companion decision-audit notes (e.g. `interval-scheduling-decision-audit.md`, `binary-search-decision-audit.md`) grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P69`.
