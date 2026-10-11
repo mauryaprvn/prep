@@ -621,6 +621,32 @@ This catalog is shared across every tutorial's decision-archaeology note. A patt
 - Copy List with Random Pointer (Beat 6) — three flavors: copying `Random` by reference (the copy points at original nodes, not a deep copy); keying the old-to-new map by value (`[1 1 1]` collapses to a one-node cycle); extracting the copies from the interleaved list without restoring the originals (the caller's list is left as `[7 7 13 11 10 1]` with shifted `Random` links).
 **The tell:** after the operation, walk from the returned head *and* from the original head. Does either revisit a node, or contain a node it shouldn't? Then ask what identifies a node here: its address, or something two nodes can share.
 
+### P62 — Shared mutable state needs a snapshot where it leaves and a restore where the walker returns
+
+**The instinct:** treat `out = append(out, cur)` as "record the current answer" and the pop or flag reset after the recursive call as cleanup that the return already did.
+**Why it fails:** the buffer is one object for every frame. A stored slice header keeps pointing at it and shows whatever the walker writes later. A missing restore leaves the buffer (or a `used[]` flag, or a swapped array) describing a node the walker has left. Both failures give plausible output of the right size.
+**Seen in:**
+- Subsets (`decision-archaeology-backtracking.md`, Beat 1) — emit without a copy: `[1,2,3]` returns `[] [1] [1 2] [3 3 3] [3 3] [3] [3 3] [3]`. No pop: `[1,2]` returns `[] [1] [1 2] [1 2 2]`.
+- Permutations (Beat 5) — `used[i]` never reset returns `[[1 2 3]]`; swap without swap-back returns `[1 2 3]` and `[1 3 2]` twice.
+- Palindrome Partitioning (Beat 7) — `dfs(start+1)` instead of `dfs(end)`: the argument passed down must say what is already consumed; `"aab"` returns `[aa a b]`.
+**The tell:** list every structure the loop body mutates and find its undo. At each emit, ask whether the stored value shares memory with the buffer.
+
+### P63 — A pruning bound is derived from the count of remaining slots, and the answer must survive deleting it
+
+**The instinct:** write the loop bound from memory (`n-(k-len)`) because it looks like "leave room for the rest".
+**Why it fails:** off by one low, the last element can never be picked. Off by one high, a value outside the range enters a result, because the leaf check looks only at length. The unpruned loop is still correct, so the bound exists only for cost.
+**Seen in:** Combinations (`decision-archaeology-backtracking.md`, Beat 2) — `n=1, k=1`: bound one low returns `[]`, bound one high returns `[[1] [2]]`; with no bound the frames for `n=20, k=18` are 1,048,555 against 1,330.
+**The tell:** run the bound at `n = k` and `k = 1`. Then delete it in your head: the output must not change.
+
+### P64 — A duplicate-skip rule compares siblings, not neighbours, and needs the order that makes equals adjacent
+
+**The instinct:** `i > 0 && v[i] == v[i-1]` reads as "skip repeats".
+**Why it fails:** that test also skips the first pick of a child frame, which is not a repeat of anything in its own loop. Without sorting, equal values are not adjacent and the test misses repeats. In a `used[]` loop, the test with no `used[i-1]` condition skips the second copy of a pair for good.
+**Seen in:**
+- Subsets II and Combination Sum II (`decision-archaeology-backtracking.md`, Beat 4) — `i > 0` on `[1,1]` returns `[] [1]` and loses `[1 1]`; unsorted `[4,4,4,1,4]` returns 16 subsets for 10 distinct.
+- Permutations II (Beat 6) — no `used` test: `[1,1,2]` returns nothing; unsorted `[1,2,1]` returns each permutation twice.
+**The tell:** write the equal values with labels (`1a 1b`) and ask which one is the first sibling of its loop. The skip must fire for `1b` only when `1a` was an earlier sibling in the same loop.
+
 ---
 
-More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, `stack-queue-decision-archaeology.md`, `decision-archaeology-dynamic-programming-lis.md`, `decision-archaeology-dynamic-programming-subsequences.md`, `decision-archaeology-dynamic-programming-stocks.md`, `decision-archaeology-priority-queue.md`, `decision-archaeology-dynamic-programming-partition.md`, `decision-archaeology-dynamic-programming-grids.md`, `decision-archaeology-trie.md`, `decision-archaeology-hashing.md`, `decision-archaeology-dynamic-programming-tree.md`, `decision-archaeology-binary-tree.md`, `decision-archaeology-dynamic-programming-strings.md`, `decision-archaeology-linked-list.md`, and companion decision-audit notes (e.g. `interval-scheduling-decision-audit.md`, `binary-search-decision-audit.md`) grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P62`.
+More patterns get added here as `decision-archaeology.md`, `decision-archaeology-monotonic-stack-queue.md`, `decision-archaeology-binary-search.md`, `decision-archaeology-sliding-window.md`, `decision-archaeology-dynamic-programming-1d.md`, `decision-archaeology-two-pointers.md`, `decision-archaeology-graphs.md`, `stack-queue-decision-archaeology.md`, `decision-archaeology-dynamic-programming-lis.md`, `decision-archaeology-dynamic-programming-subsequences.md`, `decision-archaeology-dynamic-programming-stocks.md`, `decision-archaeology-priority-queue.md`, `decision-archaeology-dynamic-programming-partition.md`, `decision-archaeology-dynamic-programming-grids.md`, `decision-archaeology-trie.md`, `decision-archaeology-hashing.md`, `decision-archaeology-dynamic-programming-tree.md`, `decision-archaeology-binary-tree.md`, `decision-archaeology-dynamic-programming-strings.md`, `decision-archaeology-linked-list.md`, `decision-archaeology-backtracking.md`, and companion decision-audit notes (e.g. `interval-scheduling-decision-audit.md`, `binary-search-decision-audit.md`) grow to cover more of the tutorial notes. When a new problem's wrong turn doesn't fit any entry above, that's the signal to write `P65`.
