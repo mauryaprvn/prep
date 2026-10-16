@@ -2,7 +2,7 @@ package splitwise
 
 import "sort"
 
-// Splitter turns a bill total into what each person owes.
+// Splitter turns an expense total into what each person owes.
 type Splitter interface {
 	Split(total Money) ([]Share, error)
 }

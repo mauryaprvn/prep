@@ -1,10 +1,10 @@
-// Command lrucache runs cache commands from the built-in script (static input)
-// or from standard input (dynamic input).
+// Command lrucache runs cache commands from the static script (DemoScript)
+// or from the console (standard input).
 //
-//	go run ./cmd/lrucache -demo                # static input, LRU
-//	go run ./cmd/lrucache -demo -policy lfu    # static input, LFU
-//	go run ./cmd/lrucache                      # dynamic input: type commands, EXIT or Ctrl-D to stop
-//	go run ./cmd/lrucache < commands.txt       # dynamic input from a file
+//	go run ./cmd/lrucache -demo                # static script, LRU
+//	go run ./cmd/lrucache -demo -policy lfu    # static script, LFU
+//	go run ./cmd/lrucache                      # console: type commands, EXIT or Ctrl-D to stop
+//	go run ./cmd/lrucache < commands.txt       # console, from a file
 package main
 
 import (
@@ -32,9 +32,9 @@ func main() {
 		fail(err)
 	}
 
-	var in io.Reader = os.Stdin
+	var in io.Reader = os.Stdin // Console
 	if *demo {
-		in = strings.NewReader(lrucache.DemoScript)
+		in = strings.NewReader(lrucache.DemoScript) // StaticScript
 	}
 	interactive := !*demo && isTerminal(os.Stdin)
 	if interactive {

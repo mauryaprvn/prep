@@ -130,6 +130,8 @@ Notes are reread the night before interviews. Every sentence must teach somethin
 - Headings and figure titles name what the section or figure covers: the problem, the operation, or the input ("Removing the lowest set bit", "Subsets of [1, 2, 3]"). Never a slogan or a claim. Put the insight in the body.
 - Use GitHub alerts for real callouts, chosen by what the sentence already is: `[!IMPORTANT]` for a core rule the section depends on, `[!WARNING]` for a silent failure or infinite-loop trap, `[!CAUTION]` for an action with a real cost (wrong answer, slow path), `[!NOTE]` for a skimmable aside, `[!TIP]` for an optional technique. Turn a bold-lead sentence ("**Rule.**") into the matching alert. Keep the alert as short as the sentence it replaced, and do not wrap numbered lists or problem blocks in alerts.
 - Before you finish, audit the prose for AI-writing patterns and remove them: em dashes, bold scattered through sentences, bullet lists with bold inline headers, groups of three for rhythm, "-ing" tails that add fake depth, "not X, it's Y" parallelism, authority phrases ("at its core", "the real question is"), signposting ("let's dive in"), and upbeat closing lines. Do not add a manufactured voice in their place.
+- Run the audit with the `anthropic-skills:humanizer` skill when it is available. Use its pattern list only: do not add the "voice" or "personality" it suggests, because the rules above win.
+- After an edit, reread the whole section, not only the changed lines. Check that no sentence repeats another, contradicts another, or refers to something you removed, and that the prose still matches the code it describes.
 
 ## Interview Tutorial Pattern
 

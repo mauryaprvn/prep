@@ -19,10 +19,12 @@
     open: 'prep.opentopics',
     closed: 'prep.closedgroups',
     scroll: 'prep.scroll.',
+    spot: 'prep.spot.',
     railClosed: 'prep.railclosed',
     outlineClosed: 'prep.outlineclosed',
     members: 'prep.classmembers',
-    folds: 'prep.folds.'
+    folds: 'prep.folds.',
+    skin: 'prep.skin'
   };
 
   // Keep links saved before the AI engineering lessons gained reading-order prefixes.
@@ -39,6 +41,17 @@
   };
 
   var FONT_SIZES = [16, 17, 18, 19, 21];
+  // Motion turns off when the system asks for reduced motion.
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function motionOK() { return !reduceMotion.matches; }
+
+  // Switching an example uses a short fade without moving the text.
+  function rcEnter(node) {
+    if (!node || !motionOK() || !node.animate) return;
+    node.animate([{ opacity: .65 }, { opacity: 1 }],
+      { duration: 140, easing: 'ease-out' });
+  }
+
   var WIDTHS = [{ id: 'narrow', measure: '72ch' },
                 { id: 'normal', measure: '88ch' },
                 { id: 'wide',   measure: '104ch' }];
@@ -65,7 +78,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var el = {
-    shell: $('shell'), crumb: $('crumb'), rail: $('rail'), topics: $('topics'),
+    shell: $('shell'), topbar: document.querySelector('.topbar'), crumb: $('crumb'), rail: $('rail'), topics: $('topics'),
     pane: $('pane'), doc: $('doc'), outline: $('outline'), progress: $('progress-bar'),
     veil: $('palette-veil'), input: $('palette-input'), results: $('palette-results'),
     scope: $('palette-scope'), toast: $('toast'), searchLabel: $('search-label'),
@@ -163,13 +176,6 @@
       panel.className = 'tab-widget-panel' + (i === 0 ? ' active' : '');
       panel.appendChild(pair.block);
 
-      btn.addEventListener('click', function () {
-        nav.querySelectorAll('.tab-widget-btn').forEach(function (b) { b.classList.remove('active'); });
-        panels.querySelectorAll('.tab-widget-panel').forEach(function (p) { p.classList.remove('active'); });
-        btn.classList.add('active');
-        panel.classList.add('active');
-      });
-
       pair.marker.remove();
       nav.appendChild(btn);
       panels.appendChild(panel);
@@ -177,6 +183,26 @@
 
     wrap.appendChild(nav);
     wrap.appendChild(panels);
+    wireTabWidget(wrap);
+  }
+
+  /* Bind a tab widget's buttons to its own panels, by position. A copy made with
+     cloneNode has no listeners, so a renderer that copies a section's nodes (Core
+     Types) calls this again on each copied widget. */
+  function wireTabWidget(wrap) {
+    var nav = wrap.querySelector(':scope > .tab-widget-nav');
+    var panels = wrap.querySelector(':scope > .tab-widget-panels');
+    if (!nav || !panels) return;
+    var btns = Array.prototype.slice.call(nav.children);
+    var pans = Array.prototype.slice.call(panels.children);
+    btns.forEach(function (btn, i) {
+      btn.addEventListener('click', function () {
+        btns.forEach(function (b) { b.classList.remove('active'); });
+        pans.forEach(function (p) { p.classList.remove('active'); });
+        btn.classList.add('active');
+        if (pans[i]) pans[i].classList.add('active');
+      });
+    });
   }
 
   function toast(message) {
@@ -207,7 +233,8 @@
     var w = WIDTHS.filter(function (x) { return x.id === id; })[0] || WIDTHS[1];
     document.documentElement.style.setProperty('--measure', w.measure);
     store(LS.width, w.id);
-    $('t-width').textContent = w.id.charAt(0).toUpperCase() + w.id.slice(1);
+    $('t-width').setAttribute('aria-label', 'Reading width: ' + w.id);
+    $('t-width').title = 'Reading width: ' + w.id + ' (w)';
   }
 
   function applyTheme(mode) {
@@ -216,7 +243,9 @@
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.documentElement.dataset.themeMode = mode;
     store(LS.theme, mode);
-    $('t-theme').textContent = mode.charAt(0).toUpperCase() + mode.slice(1);
+    $('t-theme').textContent = { auto: '◐', light: '☀', dark: '☾' }[mode] || '◐';
+    $('t-theme').setAttribute('aria-label', 'Appearance: ' + mode);
+    $('t-theme').title = 'Appearance: ' + mode + ' (t)';
   }
 
   /* The library (left) and the contents (right) each collapse on their own.
@@ -241,6 +270,58 @@
     $('t-focus').setAttribute('aria-pressed', on ? 'true' : 'false');
     store(LS.focus, on ? '1' : '0');
   }
+
+  /* Themes change colours, type and small details; the content stays the same.
+     Each theme is one file in reader/themes/ with a light and a dark palette,
+     linked from index.html. To add one, add a file, a <link>, and a row here. */
+  var SKINS = [
+    { id: 'classic', name: 'Paper', blurb: 'Clean neutrals, soft green, clear everyday reading' },
+    { id: 'nordic', name: 'Slate', blurb: 'Airy cool neutrals with a restrained blue accent' },
+    { id: 'tokyo', name: 'Dusk', blurb: 'Quiet indigo surfaces with crisp syntax colours' },
+    { id: 'sepia', name: 'Sand', blurb: 'Soft warm paper with a relaxed serif body' },
+    { id: 'swiss', name: 'Studio', blurb: 'Neutral surfaces, clean type, a muted red accent' },
+    { id: 'pastel', name: 'Lilac', blurb: 'Subtle violet neutrals with readable colour accents' },
+    { id: 'ink', name: 'Ink and paper', blurb: 'Black and white only, high contrast, like an e-reader' },
+    { id: 'minimal', name: 'Minimal', blurb: 'Soft paper, one muted accent, and almost no framing' }
+  ];
+
+  function applySkin(id) {
+    if (!SKINS.some(function (k) { return k.id === id; })) id = 'classic';
+    document.documentElement.dataset.skin = id;
+    store(LS.skin, id);
+    if (!$('skins-veil').hidden) paintSkins();
+  }
+
+  function paintSkins() {
+    var mode = document.documentElement.dataset.themeMode;
+    var shade = document.documentElement.dataset.theme;
+    var current = document.documentElement.dataset.skin;
+    $('skins-mode').querySelectorAll('button').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.mode === mode ? 'true' : 'false');
+    });
+    $('skins-grid').innerHTML = SKINS.map(function (k) {
+      return '<button type="button" class="skin-card" data-id="' + k.id + '" aria-pressed="' + (k.id === current) + '">' +
+        '<span class="skin-prev" data-skin="' + k.id + '" data-theme="' + shade + '" aria-hidden="true">' +
+          '<span class="sp-top"><i></i><i></i><i class="on"></i></span>' +
+          '<span class="sp-rail"><i></i><i></i><i class="on"></i><i></i><i></i></span>' +
+          '<span class="sp-page"><span class="sp-kick">LLD · Design</span><span class="sp-h">LRU Cache</span>' +
+            '<span class="sp-p">A map finds the node, and a doubly linked list keeps the recency order.</span>' +
+            '<span class="sp-code"><span class="k">func</span> (c *Cache) <span class="f">Get</span>(k <span class="s">string</span>) <span class="c">// O(1)</span></span>' +
+            '<span class="sp-chips"><span class="on">◉</span><span>⌗</span></span></span>' +
+        '</span>' +
+        '<span class="skin-name">' + k.name + '</span><span class="skin-blurb">' + k.blurb + '</span></button>';
+    }).join('');
+  }
+
+  function openSkins() {
+    closePalette();
+    closeKeys();
+    paintSkins();
+    $('skins-veil').hidden = false;
+    var on = $('skins-grid').querySelector('[aria-pressed="true"]');
+    if (on) on.focus();
+  }
+  function closeSkins() { $('skins-veil').hidden = true; }
 
   /* Recall mode blurs code and the answer columns of tables, so the reader can
      try to produce them before looking. A click reveals one block or row. */
@@ -425,6 +506,15 @@
 
   /* ───────────────────────── rendering ───────────────────────── */
 
+  var COPY_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1"/><path d="M3 10H2V3a1 1 0 0 1 1-1h7v1"/></svg>';
+  var CHECK_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7"/></svg>';
+  var TEXT_VIEW_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h7"/></svg>';
+  var VISUAL_VIEW_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4" rx=".5"/><rect x="9.5" y="2.5" width="4" height="4" rx=".5"/><rect x="2.5" y="9.5" width="4" height="4" rx=".5"/><rect x="9.5" y="9.5" width="4" height="4" rx=".5"/></svg>';
+  var EXPAND_ALL_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 4 4 4-4M4 9l4 4 4-4"/></svg>';
+  var COLLAPSE_ALL_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 7 4-4 4 4m-8 5 4-4 4 4"/></svg>';
+  var FLIP_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5h8m0 0-2.5-2.5M11 5 8.5 7.5M13 11H5m0 0 2.5-2.5M5 11l2.5 2.5"/></svg>';
+  var SORT_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h7M3 12h4"/></svg>';
+
   function renderMarkdown(text, note) {
     marked.setOptions({ gfm: true, breaks: false, headerIds: false, mangle: false });
     var host = document.createElement('div');
@@ -470,10 +560,23 @@
 
       var copy = document.createElement('button');
       copy.className = 'copy';
-      copy.textContent = 'copy';
+      copy.innerHTML = COPY_ICON;
+      copy.setAttribute('aria-label', 'Copy code');
+      copy.title = 'Copy code';
       copy.addEventListener('click', function () {
         navigator.clipboard.writeText(code.textContent).then(function () {
-          toast('Copied ' + (lang || 'code') + ' block');
+          copy.innerHTML = CHECK_ICON;
+          copy.setAttribute('aria-label', 'Code copied');
+          copy.title = 'Code copied';
+          copy.classList.add('done');
+          clearTimeout(copy._t);
+          copy._t = setTimeout(function () { copy.innerHTML = COPY_ICON; copy.setAttribute('aria-label', 'Copy code'); copy.title = 'Copy code'; copy.classList.remove('done'); }, 1500);
+        }, function () {
+          copy.textContent = '!';
+          copy.setAttribute('aria-label', 'Copy failed');
+          copy.title = 'Copy failed';
+          clearTimeout(copy._t);
+          copy._t = setTimeout(function () { copy.innerHTML = COPY_ICON; copy.setAttribute('aria-label', 'Copy code'); copy.title = 'Copy code'; }, 1500);
         });
       });
       slab.appendChild(copy);
@@ -483,7 +586,9 @@
         slab.classList.add('long');
         var more = document.createElement('button');
         more.className = 'slab-more';
-        more.textContent = 'Show all ' + lines + ' lines';
+        more.textContent = '⌄  ' + lines + ' lines';
+        more.setAttribute('aria-label', 'Show all ' + lines + ' lines of code');
+        more.title = 'Show all ' + lines + ' lines';
         slab.appendChild(more);
       }
     });
@@ -679,12 +784,16 @@
     wrap.className = 'pager';
     wrap.dataset.id = note.id;
 
-    [['Previous', prev, ''], ['Next', next, 'next']].forEach(function (spec) {
+    [['Previous', prev, ''], ['Up next', next, 'next']].forEach(function (spec) {
       var b = document.createElement('button');
       b.className = spec[2];
       if (spec[1]) {
-        b.innerHTML = '<span>' + spec[0] + '</span><b>' + escapeHtml(spec[1].title) + '</b>';
-        b.addEventListener('click', function () { go(spec[1].id); });
+        b.innerHTML = '<span>' + spec[0] + '</span><b>' + escapeHtml(spec[1].title) +
+          (spec[2] ? ' <i aria-hidden="true">→</i>' : '') + '</b>' +
+          (spec[2] ? '<em>' + spec[1].minutes + ' min read · ' + escapeHtml(spec[1].topicLabel || '') + '</em>' : '');
+        b.addEventListener('click', function () {
+          go(spec[1].id);
+        });
       } else {
         b.innerHTML = '<span>' + spec[0] + '</span><b>—</b>';
         b.disabled = true;
@@ -813,12 +922,16 @@
 
   // Inline, the overview in the direction that fits the column better.
   // "Members" swaps in the full diagram; the picture viewer always shows it.
+  // SVG text labels: an HTML label is wrapped at Mermaid's estimated width, and
+  // when the real font is wider the box hides the end of the line.
+  var SVG_LABELS = '%%{init: {"htmlLabels": false}}%%\n';
+
   function drawClassDiagram(fig, source, id) {
     var col = fig.clientWidth - 34;
     return Promise.all([
-      mermaid.render(id + '-tb', classOverview(source, 'TB')),
-      mermaid.render(id + '-lr', classOverview(source, 'LR')),
-      mermaid.render(id + '-full', source)
+      mermaid.render(id + '-tb', SVG_LABELS + classOverview(source, 'TB')),
+      mermaid.render(id + '-lr', SVG_LABELS + classOverview(source, 'LR')),
+      mermaid.render(id + '-full', SVG_LABELS + source)
     ]).then(function (outs) {
       var fit = outs.slice(0, 2).map(function (out) {
         var size = svgSize(out.svg);
@@ -852,7 +965,7 @@
     if (!tools) {
       tools = document.createElement('div');
       tools.className = 'mmd-tools';
-      tools.innerHTML = '<button type="button" class="cd-chip mmd-members">Members</button>';
+      tools.innerHTML = '<button type="button" class="cd-chip mmd-members">⊞</button>';
       tools.firstChild.addEventListener('click', function () {
         var on = !fig.classList.contains('mmd-full');
         store(LS.members, on ? 'on' : 'off');
@@ -863,6 +976,8 @@
     var btn = tools.firstChild;
     btn.classList.toggle('on', full);
     btn.setAttribute('aria-pressed', String(full));
+    btn.setAttribute('aria-label', full ? 'Hide class members' : 'Show class members');
+    btn.textContent = full ? '⊟' : '⊞';
     btn.title = full ? 'Show class names and links only' : 'Show fields and methods';
 
     liveClassDiagram(fig, state.patterns || []);
@@ -1104,8 +1219,8 @@
     { id: 'interface',    name: 'Interface',    def: 'Behaviour behind an interface: a port or a strategy.' },
     { id: 'attribute',    name: 'Attribute',    def: 'A field or a role inside another type.' },
     { id: 'derived',      name: 'Derived',      def: 'Calculated from other data. Not a source of truth.' },
-    { id: 'synonym',      name: 'Synonym',      def: 'The same thing as another noun.', optional: true },
-    { id: 'event',        name: 'Event',        def: 'An immutable record that something happened.', optional: true }
+    { id: 'event',        name: 'Event',        def: 'An immutable record that something happened.', optional: true },
+    { id: 'implementation', name: 'Implementation', def: 'A concrete type behind an interface.', optional: true }
   ];
 
   function sectionKey(h) {
@@ -1188,13 +1303,12 @@
     return n;
   }
 
-  /* Put `visual` where `anchor` was, and move `textNodes` into a hidden
-     container behind a Text / Visual switch. Returns the bar's tool slot. */
+  /* Put `visual` where `anchor` was, with the source text one click away. */
   function rcMount(anchor, textNodes, visual, label) {
     var wrap = rcEl('div', 'rc');
     var bar = rcEl('div', 'rc-bar',
       '<span class="rc-label">' + escapeHtml(label) + '</span><span class="rc-tools"></span>' +
-      '<button type="button" class="rc-swap" title="Show the Markdown this view is drawn from">Text</button>');
+      '<button type="button" class="rc-swap" title="Show source text" aria-label="Show source text" aria-pressed="false">' + TEXT_VIEW_ICON + '</button>');
     var text = rcEl('div', 'rc-text');
     text.hidden = true;
     anchor.parentNode.insertBefore(wrap, anchor);
@@ -1206,7 +1320,10 @@
       var showText = text.hidden;
       text.hidden = !showText;
       visual.hidden = showText;
-      event.currentTarget.textContent = showText ? 'Visual' : 'Text';
+      event.currentTarget.innerHTML = showText ? VISUAL_VIEW_ICON : TEXT_VIEW_ICON;
+      event.currentTarget.setAttribute('aria-pressed', String(showText));
+      event.currentTarget.setAttribute('aria-label', showText ? 'Show visual' : 'Show source text');
+      event.currentTarget.title = showText ? 'Show visual' : 'Show source text';
     });
     return bar.querySelector('.rc-tools');
   }
@@ -1214,6 +1331,16 @@
   function rcTool(slot, label, onClick) {
     var b = rcEl('button', 'rc-tool', escapeHtml(label));
     b.type = 'button';
+    b.addEventListener('click', onClick);
+    slot.appendChild(b);
+    return b;
+  }
+
+  function rcIconTool(slot, label, icon, onClick) {
+    var b = rcEl('button', 'rc-tool rc-icon-tool', icon);
+    b.type = 'button';
+    b.title = label;
+    b.setAttribute('aria-label', label);
     b.addEventListener('click', onClick);
     slot.appendChild(b);
     return b;
@@ -1240,14 +1367,16 @@
   }
 
   function rcFlipAll(slot, grid) {
-    var b = rcTool(slot, 'Flip all', function () {
+    var b = rcIconTool(slot, 'Flip all cards', FLIP_ICON, function () {
       var cards = grid.querySelectorAll('.rc-flip');
       var anyFront = Array.prototype.some.call(cards, function (c) { return !c.classList.contains('flipped'); });
       cards.forEach(function (c) {
         c.classList.toggle('flipped', anyFront);
         c.setAttribute('aria-pressed', anyFront ? 'true' : 'false');
       });
-      b.textContent = anyFront ? 'Turn back' : 'Flip all';
+      b.innerHTML = anyFront ? COLLAPSE_ALL_ICON : FLIP_ICON;
+      b.title = anyFront ? 'Show card fronts' : 'Flip all cards';
+      b.setAttribute('aria-label', b.title);
     });
   }
 
@@ -1291,9 +1420,14 @@
     v.appendChild(detail);
     if (staff) v.appendChild(rcEl('div', 'rc-banner', '<span class="k">Staff signal</span><p>' + rcCap(staff.html) + '</p>'));
 
+    var cur = -1;
     function pick(i) {
+      if (i === cur) return;
+      var first = cur < 0;
+      cur = i;
       Array.prototype.forEach.call(row.querySelectorAll('.rc-sig-b'), function (b, k) { b.classList.toggle('on', k === i); });
       detail.innerHTML = rcCap(items[i].html);
+      if (!first) rcEnter(detail, 0);
     }
     rcMount(lead || ul, [lead, ul, staff && staff.node], v, 'Graded signals · ' + items.length);
     pick(0);
@@ -1327,9 +1461,14 @@
     v.appendChild(bar);
     v.appendChild(detail);
 
+    var curTok = null;
     function pick(b) {
+      if (b === curTok) return;
+      var first = !curTok;
+      curTok = b;
       toks.forEach(function (x) { x.classList.toggle('on', x === b); });
       detail.innerHTML = '<b>' + b._row.name + '</b>' + b._row.what;
+      if (!first) rcEnter(detail, 0);
     }
     rcMount(t.node, [t.node], v, 'Actions · ' + rows.length);
     pick(toks[0]);
@@ -1392,9 +1531,11 @@
     var cur = -1;
     function pick(i) {
       if (i === cur) return;
+      var first = cur < 0;
       cur = i;
       Array.prototype.forEach.call(cloud.children, function (w, k) { w.classList.toggle('on', k === i); });
       def.innerHTML = '<b>' + t.rows[i][0].html + '</b>' + t.rows[i][1].html;
+      if (!first) rcEnter(def, 0);
     }
     rcMount(t.node, [t.node], v, 'Terms · ' + t.rows.length + ' · bigger means used more');
     pick(uses.indexOf(Math.max.apply(null, uses)));
@@ -1447,10 +1588,12 @@
     }
     function pick(i) {
       if (i === cur) return;
+      var dir = cur < 0 ? 0 : i > cur ? 1 : -1;
       cur = i;
       Array.prototype.forEach.call(track.children, function (b, k) { b.classList.toggle('on', k === i); });
       track.children[i].classList.add('seen');
       draw();
+      if (dir) rcEnter(card, dir * 18);
     }
     var tools = rcMount(t.node, [t.node, assume && assume.node], v, 'Clarifying questions · ' + n);
     mark = rcSeen(tools, n);
@@ -1482,6 +1625,8 @@
 
     var cur = -1, mark = function () {};
     function pick(i) {
+      if (i === cur) return;
+      var first = cur < 0;
       cur = i;
       Array.prototype.forEach.call(list.children, function (b, k) { b.classList.toggle('on', k === i); });
       list.children[i].classList.add('seen');
@@ -1489,6 +1634,7 @@
       detail.innerHTML = '<span class="k">R' + (i + 1) + '</span><p class="ttl">' + r[0].html + '</p>' +
         '<span class="k">Use case</span><p>' + r[1].html + '</p>' +
         '<span class="k ok">You can see</span><p>' + r[2].html + '</p>';
+      if (!first) rcEnter(detail, 0);
       mark(i);
     }
     var tools = rcMount(t.node, [t.node], v, 'Requirements · ' + n);
@@ -1514,8 +1660,19 @@
         var list = rcEl('dl', 'rc-duties', duties.map(function (m) {
           return '<dt><code>' + escapeHtml(m[1]) + '</code></dt><dd>' + escapeHtml(m[2].trim()).replace(/^[a-z](?=[a-z]*\s)/, function (c) { return c.toUpperCase(); }) + '</dd>';
         }).join(''));
-        rcMount(slab, [dutyLead && dutyLead.node, slab], list,
+        // The list starts folded; the wrapper keeps the fold when the reader
+        // swaps to the source text and back.
+        var fold = rcEl('div', 'rc-duties-fold');
+        fold.appendChild(list);
+        list.hidden = true;
+        var dutyTools = rcMount(slab, [dutyLead && dutyLead.node, slab], fold,
           'Responsibilities · ' + duties.length + ' types the design keeps, one job each');
+        var dutyToggle = rcTool(dutyTools, 'Show', function () {
+          list.hidden = !list.hidden;
+          dutyToggle.textContent = list.hidden ? 'Show' : 'Hide';
+          dutyToggle.setAttribute('aria-expanded', String(!list.hidden));
+        });
+        dutyToggle.setAttribute('aria-expanded', 'false');
       }
     }
     if (!t) return;
@@ -1540,10 +1697,21 @@
     var pool = v.querySelector('.rc-pool');
     var picked = null, misses = 0;
 
+    // Hover on a noun shows the responsibility line of the type it becomes.
+    // A field such as Session.play shows the line of its owner.
+    function dutyTip(it) {
+      var base = it.type.split('.')[0], duty = state.responsibilities[base];
+      if (!duty) return '';
+      var line = base + ': ' + rcCap(duty) + '.';
+      return base === it.type ? line : it.type + ' is a field of ' + base + '. ' + line;
+    }
+
     function chipFor(it) {
       var chip = rcEl('button', 'rc-noun', it.noun);
       chip.type = 'button';
       chip.dataset.i = it.i;
+      var tip = dutyTip(it);
+      if (tip) chip.dataset.tip = tip;
       chip.addEventListener('click', function () {
         pool.querySelectorAll('.rc-noun.sel').forEach(function (c) { c.classList.remove('sel'); });
         picked = picked === it ? null : it;
@@ -1614,7 +1782,7 @@
     var tools = rcMount(t.node, [nouns && nouns.node, t.node], v, 'Noun sorter · ' + items.length + ' nouns');
     var status = rcEl('span', 'rc-status');
     tools.appendChild(status);
-    rcTool(tools, 'Sort all', function () {
+    rcIconTool(tools, 'Sort all nouns', SORT_ICON, function () {
       items.forEach(function (it) { if (pool.querySelector('.rc-noun[data-i="' + it.i + '"]')) place(it); });
     });
     score();
@@ -1635,9 +1803,12 @@
       btn.type = 'button';
       var panel = rcEl('div', 'tab-widget-panel' + (i ? '' : ' active'));
       s.nodes.forEach(function (n) { panel.appendChild(n.cloneNode(true)); });
+      // A subsection can hold its own code tabs (Generic, Non-generic).
+      panel.querySelectorAll('.tab-widget').forEach(wireTabWidget);
       btn.addEventListener('click', function () {
-        nav.querySelectorAll('.active').forEach(function (b) { b.classList.remove('active'); });
-        panels.querySelectorAll('.active').forEach(function (p) { p.classList.remove('active'); });
+        // Direct children only, so a switch here leaves the inner code tabs alone.
+        Array.prototype.forEach.call(nav.children, function (b) { b.classList.remove('active'); });
+        Array.prototype.forEach.call(panels.children, function (p) { p.classList.remove('active'); });
         btn.classList.add('active');
         panel.classList.add('active');
       });
@@ -1771,9 +1942,12 @@
     function count() {
       status.textContent = list.querySelectorAll('.rc-q.open').length + '/' + t.rows.length + ' open';
     }
-    rcTool(tools, 'Open all', function () {
+    var openAll = rcIconTool(tools, 'Open all edge cases', EXPAND_ALL_ICON, function () {
       var anyClosed = list.querySelector('.rc-q:not(.open)');
       list.querySelectorAll('.rc-q').forEach(function (it) { it.classList.toggle('open', !!anyClosed); });
+      openAll.innerHTML = anyClosed ? COLLAPSE_ALL_ICON : EXPAND_ALL_ICON;
+      openAll.title = anyClosed ? 'Close all edge cases' : 'Open all edge cases';
+      openAll.setAttribute('aria-label', openAll.title);
       count();
     });
     count();
@@ -1826,9 +2000,12 @@
     function count() {
       status.textContent = Object.keys(known).length + '/' + items.length + ' known';
     }
-    rcTool(tools, 'Show all', function () {
+    var showAll = rcIconTool(tools, 'Show all invariants', EXPAND_ALL_ICON, function () {
       var anyClosed = v.querySelector('li:not(.open)');
       v.querySelectorAll('li').forEach(function (li) { li.classList.toggle('open', !!anyClosed); });
+      showAll.innerHTML = anyClosed ? COLLAPSE_ALL_ICON : EXPAND_ALL_ICON;
+      showAll.title = anyClosed ? 'Hide all invariants' : 'Show all invariants';
+      showAll.setAttribute('aria-label', showAll.title);
     });
     count();
   }
@@ -1868,7 +2045,12 @@
         b.addEventListener('click', function () { step(+b.dataset.d); });
       });
     }
-    function step(d) { cur = (cur + d + n) % n; draw(); }
+    function step(d) {
+      cur = (cur + d + n) % n;
+      draw();
+      rcEnter(v.querySelector('.rc-pen-title'), d * 20);
+      rcEnter(v.querySelector('.rc-pen-body'), d * 20);
+    }
     v.addEventListener('keydown', function (event) {
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault();
@@ -1907,9 +2089,12 @@
       buttons.push(b);
       panels.push(panel);
     });
+    var shown = -1;
     function show(i) {
       buttons.forEach(function (b, k) { b.classList.toggle('on', k === i); });
       panels.forEach(function (p, k) { p.hidden = k !== i; });
+      if (shown >= 0 && shown !== i) rcEnter(panels[i], i > shown ? 18 : -18);
+      shown = i;
     }
     wrap._showCase = show;
     show(0);
@@ -1929,6 +2114,7 @@
         box.appendChild(rcEl('summary', '', 'Transitions table · ' + table.querySelectorAll('tbody tr').length + ' rows'));
         n.parentNode.insertBefore(box, n);
         box.appendChild(n);
+        box.addEventListener('toggle', function () { if (box.open) rcEnter(n, 0); });
       });
     });
   }
@@ -2062,40 +2248,101 @@
     var heads = Array.prototype.slice.call(el.doc.querySelectorAll('h1[id], h2, h3'))
       .filter(function (h) { return !h.closest('.rc-text, .rc-case-panel'); });
     state.headings = heads;
+    el.outline.classList.add('note-outline');
 
-    var html = '<p class="rail-label">Contents</p>';
-    if (heads.length) {
-      var minutes = sectionMinutes();
-      html += '<ol>';
-      heads.forEach(function (h) {
-        var m = h.tagName === 'H2' && minutes[h.id] >= 2 && minutes[h.id];  // skip the 1-minute noise
-        html += '<li class="' + h.tagName.toLowerCase() + '" data-target="' + h.id + '">' +
-          '<a href="#/' + note.id + '::' + h.id + '"><span>' + escapeHtml(headingText(h)) + '</span>' +
-          (m ? '<span class="min">' + m + 'm</span>' : '') + '</a></li>';
-      });
-      html += '</ol>';
-    } else {
-      html += '<p class="stat" style="border:0;margin:0;padding-left:4px">No sections in this note.</p>';
-    }
+    var topLevel = heads.filter(function (h) { return h.tagName !== 'H3'; });
+    el.outline.innerHTML =
+      '<div class="outline-compact"></div>' +
+      '<div class="outline-full" hidden><div class="outline-full-head"><span>All sections</span>' +
+        '<button type="button" class="outline-close" title="Close all sections" aria-label="Close all sections">' +
+          '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg></button></div>' +
+        '<div class="outline-full-list">' + topLevel.map(function (h) { return outlineLink(note, h, 'outline-full-item'); }).join('') + '</div></div>';
 
-    html += '<div class="stat">' +
-      '<div><b>' + note.minutes + '</b> min read</div>' +
-      '<div><b>' + note.words.toLocaleString() + '</b> words</div>' +
-      (note.images ? '<div><b>' + note.images + '</b> diagram' + (note.images > 1 ? 's' : '') + '</div>' : '') +
-      '</div>';
-
-    el.outline.innerHTML = html;
-
-    el.outline.querySelectorAll('li a').forEach(function (a) {
-      a.addEventListener('click', function (event) {
-        event.preventDefault();
-        var target = document.getElementById(a.parentNode.dataset.target);
+    el.outline.querySelectorAll('[data-outline-target]').forEach(function (a) {
+      a.addEventListener('click', function () {
+        var target = document.getElementById(a.dataset.outlineTarget);
         if (target) reveal(target);
-        history.replaceState(null, '', a.getAttribute('href'));
+        history.replaceState(null, '', '#/' + note.id + '::' + a.dataset.outlineTarget);
+        closeOutlineAll();
       });
     });
+    el.outline.querySelector('.outline-close').addEventListener('click', closeOutlineAll);
 
     markSpy();
+  }
+
+  function outlineLink(note, h, className) {
+    var number = (headingText(h).match(/^\d+\.?/) || [''])[0];
+    var text = headingText(h).replace(/^\d+\.\s*/, '');
+    return '<button type="button" class="' + className + '" data-outline-target="' + h.id + '">' +
+      (number ? '<span class="outline-num">' + escapeHtml(number.replace('.', '')) + '</span>' : '') +
+      '<span>' + escapeHtml(text) + '</span></button>';
+  }
+
+  function outlineParent(active) {
+    if (active.tagName !== 'H3') return active;
+    for (var i = state.headings.indexOf(active) - 1; i >= 0; i--) {
+      if (state.headings[i].tagName !== 'H3') return state.headings[i];
+    }
+    return active;
+  }
+
+  function updateOutlineCompact(active) {
+    var compact = el.outline.querySelector('.outline-compact');
+    if (!compact || !active || !state.current) return;
+    var parent = outlineParent(active);
+    var sections = state.headings.filter(function (h) { return h.tagName !== 'H3'; });
+    var center = sections.indexOf(parent);
+    var nearby = sections.slice(Math.max(0, center - 2), Math.min(sections.length, center + 3));
+    compact.innerHTML = '<div class="outline-wheel" aria-label="Nearby sections">' + nearby.map(function (h) {
+      var distance = sections.indexOf(h) - center;
+      var depth = Math.abs(distance) === 2 ? 'far' : 'near';
+      var direction = distance < 0 ? 'before' : 'after';
+      if (!distance) {
+        var sub = active === parent ? '' : '<span class="outline-wheel-sub">' + escapeHtml(headingText(active)) + '</span>';
+        return '<button type="button" class="outline-wheel-item current" title="Open all sections" aria-label="Open all sections">' +
+          '<span class="outline-wheel-kicker">On this page</span>' +
+          '<span class="outline-wheel-title">' + escapeHtml(headingText(parent)) + '</span>' + sub +
+          '<span class="outline-progress"><i></i><span></span></span></button>';
+      }
+      return outlineLink(state.current, h, 'outline-wheel-item ' + direction + ' ' + depth);
+    }).join('') + '</div>';
+    compact.querySelector('.outline-wheel-item.current').addEventListener('click', openOutlineAll);
+    compact.querySelectorAll('[data-outline-target]').forEach(function (item) {
+      item.addEventListener('click', function () {
+        var target = document.getElementById(item.dataset.outlineTarget);
+        if (target) reveal(target);
+        history.replaceState(null, '', '#/' + state.current.id + '::' + item.dataset.outlineTarget);
+      });
+    });
+    el.outline.querySelectorAll('.outline-full-item').forEach(function (item) {
+      item.classList.toggle('on', item.dataset.outlineTarget === parent.id || item.dataset.outlineTarget === active.id);
+    });
+    updateOutlineProgress();
+  }
+
+  function updateOutlineProgress() {
+    var progress = el.outline.querySelector('.outline-progress > span');
+    if (!progress) return;
+    var max = Math.max(1, el.pane.scrollHeight - el.pane.clientHeight);
+    progress.textContent = Math.round(el.pane.scrollTop / max * 100) + '% read';
+  }
+
+  function openOutlineAll() {
+    var full = el.outline.querySelector('.outline-full');
+    if (!full) return;
+    full.hidden = false;
+    el.outline.classList.add('all-open');
+    full.querySelector('.outline-close').focus();
+  }
+
+  function closeOutlineAll() {
+    var full = el.outline.querySelector('.outline-full');
+    if (!full || full.hidden) return;
+    full.hidden = true;
+    el.outline.classList.remove('all-open');
+    var trigger = el.outline.querySelector('.outline-wheel-item.current');
+    if (trigger) trigger.focus();
   }
 
   /* Each h2 folds: a click on the heading hides its nodes up to the next h2
@@ -2143,6 +2390,7 @@
       .map(function (h) { return h.id; }).join(','));
   }
 
+  // Section content appears immediately so reading position stays predictable.
   function toggleFold(h) {
     setFold(h, !h.classList.contains('folded'));
     saveFolds();
@@ -2162,8 +2410,28 @@
     toast(fold ? 'All sections folded' : 'All sections unfolded');
   }
 
+  // A contents jump lands directly at its heading. A brief tint confirms it.
+  function glideTo(node, block) {
+    var pane = el.pane, pr = pane.getBoundingClientRect(), r = node.getBoundingClientRect();
+    var margin = parseFloat(getComputedStyle(node).scrollMarginTop) || 0;
+    var target = block === 'center'
+      ? pane.scrollTop + r.top - pr.top - (pr.height - r.height) / 2
+      : pane.scrollTop + r.top - pr.top - margin;
+    target = Math.max(0, Math.min(target, pane.scrollHeight - pane.clientHeight));
+    pane.scrollTo({ top: target, behavior: 'instant' });
+    arrive(node);
+  }
+
+  function arrive(node) {
+    if (!/^H[1-4]$/.test(node.tagName) || !motionOK()) return;
+    node.classList.remove('arrive');
+    void node.offsetWidth;
+    node.classList.add('arrive');
+    setTimeout(function () { node.classList.remove('arrive'); }, 750);
+  }
+
   // Unfold the section that holds a node, then scroll to the node.
-  function reveal(node, block) {
+  function reveal(node, block, instant) {
     var top = node;
     while (top.parentNode && top.parentNode !== el.doc) top = top.parentNode;
     if (top._foldOwner && top._foldOwner.classList.contains('folded')) {
@@ -2178,7 +2446,7 @@
     }
     var box = node.closest && node.closest('details.rc-transitions');
     if (box) box.open = true;
-    node.scrollIntoView({ block: block || 'start' });
+    glideTo(node, block, instant);
   }
 
   // Reading time per h2 section, from the words between one h2 and the next.
@@ -2199,7 +2467,7 @@
     var heads = state.headings;
     if (!heads.length) return;
 
-    var line = 150;  // the heading you are reading, not the one you just passed
+    var line = Math.max(150, window.innerHeight * 0.3);  // the heading you are reading, not the one you just passed
     var active = null;
     for (var i = 0; i < heads.length; i++) {
       if (heads[i].closest('.fold-hidden')) continue;
@@ -2215,19 +2483,7 @@
     var crumbSec = el.crumb.querySelector('.crumb-sec');
     if (crumbSec) crumbSec.textContent = started ? headingText(active) : '';
 
-    var li = el.outline.querySelector('li[data-target="' + CSS.escape(active.id) + '"]');
-    if (!li) return;
-    var passed = true;
-    el.outline.querySelectorAll('li').forEach(function (n) {
-      if (n === li) passed = false;
-      n.classList.toggle('past', passed);
-      n.classList.toggle('on', n === li);
-    });
-
-    var top = li.offsetTop;
-    if (top < el.outline.scrollTop || top > el.outline.scrollTop + el.outline.clientHeight - 50) {
-      el.outline.scrollTop = top - el.outline.clientHeight / 2;
-    }
+    updateOutlineCompact(active);
   }
 
   /* ───────────────────────── routing ───────────────────────── */
@@ -2243,9 +2499,52 @@
     return { id: decodeURIComponent(bits[0]), anchor: bits[1] ? decodeURIComponent(bits[1]) : null };
   }
 
+  /* The reading position is the first block in view and the pixels scrolled
+     into it. A plain scrollTop drifts on reload, because diagrams draw after
+     the restore and change the height above it. */
+  function readingSpot() {
+    var top = el.pane.getBoundingClientRect().top;
+    var kids = el.doc.children;
+    for (var i = 0; i < kids.length; i++) {
+      var r = kids[i].getBoundingClientRect();
+      if (r.height && r.bottom > top) return i + ':' + Math.round(top - r.top);
+    }
+    return '';
+  }
+
+  /* Scroll back to the saved block, and hold it there while diagrams and
+     images change the layout. The first scroll, click, or key by the reader
+     releases it. */
+  function restoreSpot(id) {
+    var spot = recall(LS.spot + id, '').split(':');
+    var node = spot[0] !== '' ? el.doc.children[+spot[0]] : null;
+    var offset = +spot[1] || 0;
+    function pin() {
+      if (node && node.getBoundingClientRect().height) {
+        el.pane.scrollTop += node.getBoundingClientRect().top - el.pane.getBoundingClientRect().top + offset;
+      } else {
+        var saved = parseInt(recall(LS.scroll + id, '0'), 10);
+        if (saved > 0) el.pane.scrollTo({ top: saved, behavior: 'instant' });
+      }
+    }
+    pin();
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    var token = state.token;
+    var watch = new ResizeObserver(function () { if (token === state.token) pin(); else release(); });
+    var events = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    function release() {
+      watch.disconnect();
+      events.forEach(function (type) { window.removeEventListener(type, release, true); });
+    }
+    watch.observe(el.doc);
+    events.forEach(function (type) { window.addEventListener(type, release, true); });
+    setTimeout(release, 5000);
+  }
+
   function saveScroll() {
     if (!state.current) return;
     store(LS.scroll + state.current.id, String(Math.round(el.pane.scrollTop)));
+    store(LS.spot + state.current.id, readingSpot());
     var span = el.pane.scrollHeight - el.pane.clientHeight;
     if (span > 40) {
       store(LS.progress + state.current.id, String(Math.round(Math.min(1, el.pane.scrollTop / span) * 100)));
@@ -2267,7 +2566,7 @@
     el.outline.dataset.topic = note.topic;
     markRailActive(id);
 
-    fetch('../' + note.path, { cache: 'no-cache' })
+    return fetch('../' + note.path, { cache: 'no-cache' })
       .then(function (r) {
         if (!r.ok) throw new Error(r.status + ' ' + r.statusText);
         return r.text();
@@ -2282,8 +2581,8 @@
         el.doc.appendChild(articleHead(note));
         el.pane.scrollTop = 0;
 
-        mount(el.doc, nodes, token, function () {
-          if (token !== state.token) return;
+        return new Promise(function (resolve) { mount(el.doc, nodes, token, function () {
+          if (token !== state.token) return resolve();
           setupFolds(note);
           el.doc.appendChild(finishBar());
           el.doc.appendChild(pager(note));
@@ -2291,16 +2590,18 @@
           buildOutline(note);
           drawDiagrams();
 
-          if (anchor) {
-            var target = document.getElementById(anchor);
-            if (target) reveal(target);
-          } else {
-            var saved = parseInt(recall(LS.scroll + id, '0'), 10);
-            if (saved > 0) el.pane.scrollTo({ top: saved, behavior: 'instant' });
-          }
+          // A reload returns to the reading position, not to the section an
+          // outline click left in the hash.
+          var reloaded = state.reloadPending && recall(LS.spot + id, '');
+          state.reloadPending = false;
+          var target = anchor && !reloaded && document.getElementById(anchor);
+          if (target) reveal(target, 'start', true);
+          else restoreSpot(id);
           markSpy.last = null;
           sweep();
-        });
+          collapseTitle();
+          resolve();
+        }); });
       })
       .catch(function (err) {
         if (token !== state.token) return;
@@ -2336,7 +2637,7 @@
       var node = document.getElementById(target.anchor);
       if (node) { reveal(node); return; }
     }
-    openNote(target.id, target.anchor);
+    transition(function () { return openNote(target.id, target.anchor); });
   }
 
   /* ───────────────────────── lab code view ─────────────────────────
@@ -2369,6 +2670,41 @@
     return LAB_LANG[ext] || null;
   }
 
+  /* Versions of one file, declared in the lab's .reader.json (build-reader.py).
+     cache.go and nongeneric/cache.go become one entry in the file list, with a
+     tab for each version in the file bar. */
+  function variantDir(lab, path) {
+    var hit = (lab.variants || []).filter(function (v) { return v.dir && path.indexOf(v.dir + '/') === 0; })[0];
+    return hit ? hit.dir : '';
+  }
+
+  function indexVariants(lab) {
+    lab.versions = {};  // path → [{ label, path }], for a file with more than one version
+    lab.primary = {};   // path → the version that the file list shows
+    if (!lab.variants || lab.variants.length < 2) return;
+    var groups = {};
+    lab.files.forEach(function (f) {
+      var d = variantDir(lab, f.path);
+      var key = d ? f.path.slice(d.length + 1) : f.path;
+      (groups[key] = groups[key] || {})[d] = f.path;
+    });
+    Object.keys(groups).forEach(function (key) {
+      var tabs = lab.variants
+        .filter(function (v) { return groups[key][v.dir] !== undefined; })
+        .map(function (v) { return { label: v.label, path: groups[key][v.dir] }; });
+      if (tabs.length < 2) return;
+      tabs.forEach(function (t) { lab.versions[t.path] = tabs; lab.primary[t.path] = tabs[0].path; });
+    });
+  }
+
+  // Both versions declare the same names. Prefer definitions in the open file's version.
+  function sameVersion(lab, pool, path) {
+    if (!lab.variants || !lab.variants.length || !path) return pool;
+    var d = variantDir(lab, path);
+    var near = pool.filter(function (s) { return variantDir(lab, s.file) === d; });
+    return near.length ? near : pool;
+  }
+
   function openLab(id, anchor) {
     var lab = state.labById[id];
     var target = parseLabAnchor(anchor);
@@ -2386,6 +2722,7 @@
     document.title = lab.title + ' · Prep Reader';
     el.crumb.innerHTML = '<b>' + escapeHtml(lab.title) + '</b><span class="crumb-sec"></span>';
     document.body.classList.add('code-mode');
+    el.outline.classList.remove('note-outline');
     el.doc.textContent = '';
     el.doc.dataset.topic = lab.topic;
     el.outline.dataset.topic = lab.topic;
@@ -2411,6 +2748,7 @@
       lab.texts = {};
       lab.files.forEach(function (f, i) { lab.texts[f.path] = texts[i]; });
       indexLab(lab);
+      indexVariants(lab);
       paintTree(lab, wrap.querySelector('.lab-tree'));
       wireCode(lab, wrap.querySelector('.lab-main'));
       showLabFile(lab, target);
@@ -2424,23 +2762,11 @@
   function labHead(lab) {
     var head = document.createElement('header');
     head.className = 'doc-head';
-    var tests = lab.files.filter(function (f) { return f.test; }).length;
-    // Only a Go module gets a test command; other labs show none.
-    var isGo = lab.files.some(function (f) { return f.path === 'go.mod'; });
-    var run = 'cd ' + lab.dir + ' && go test -race ./...';
+    var note = state.byId[lab.note];
     head.innerHTML =
+      '<a class="back" href="#/' + lab.note + '">← ' + escapeHtml(note ? (note.railTitle || note.title) : 'Design') + '</a>' +
       '<p class="kicker">' + escapeHtml(lab.topicLabel) + ' · Lab</p>' +
-      '<h1>' + escapeHtml(lab.title) + '</h1>' +
-      '<div class="meta">' +
-        '<span class="chip">' + lab.files.length + ' files</span>' +
-        '<span class="chip">' + lab.lines.toLocaleString() + ' lines</span>' +
-        (tests ? '<span class="chip">' + tests + ' test file' + (tests > 1 ? 's' : '') + '</span>' : '') +
-        '<a class="chip link" href="#/' + lab.note + '">Read the design →</a>' +
-        (isGo ? '<button class="chip run" title="Copy the test command"><span>$</span> go test -race ./...</button>' : '') +
-      '</div>';
-    if (isGo) head.querySelector('.run').addEventListener('click', function () {
-      copyText(run).then(function () { toast('Copied · ' + run); });
-    });
+      '<h1>' + escapeHtml(lab.title) + '</h1>';
     return head;
   }
 
@@ -2473,12 +2799,17 @@
 
   function paintTree(lab, nav) {
     function item(f) {
+      var tabs = lab.versions[f.path];
+      var mark = tabs ? '<i class="vm" title="Tabs: ' + escapeHtml(tabs.map(function (t) { return t.label; }).join(', ')) +
+        '">⇄</i>' : '';
       return '<a class="lab-file" href="#/' + lab.id + '::' + f.path + '" data-path="' + escapeHtml(f.path) + '">' +
         '<span class="nm">' + escapeHtml(f.path) + '</span>' +
-        '<span class="n">' + f.lines + '</span></a>';
+        '<span class="n">' + mark + f.lines + '</span></a>';
     }
-    var source = lab.files.filter(function (f) { return !f.test; });
-    var tests = lab.files.filter(function (f) { return f.test; });
+    // A file with versions is listed once; the others open from its tabs.
+    var listed = lab.files.filter(function (f) { return !lab.primary[f.path] || lab.primary[f.path] === f.path; });
+    var source = listed.filter(function (f) { return !f.test; });
+    var tests = listed.filter(function (f) { return f.test; });
     nav.innerHTML =
       '<a class="lab-file overview" href="#/' + lab.id + '" data-path=""><span class="nm">Overview</span></a>' +
       '<p class="rail-label">Source</p>' + source.map(item).join('') +
@@ -2490,9 +2821,10 @@
     if (!main) return;
     closeSymPop();
     var file = target.file && lab.texts[target.file] !== undefined ? target.file : null;
+    var listed = file ? (lab.primary[file] || file) : '';
 
     el.doc.querySelectorAll('.lab-file').forEach(function (a) {
-      a.classList.toggle('on', a.dataset.path === (file || ''));
+      a.classList.toggle('on', a.dataset.path === listed);
     });
     var sec = el.crumb.querySelector('.crumb-sec');
     if (sec) sec.textContent = file || 'Overview';
@@ -2503,10 +2835,19 @@
       labOutline(lab, null);
       return;
     }
-    if (main.dataset.file !== file) {
+    // A switch to another version of the same file keeps the scroll position.
+    var prev = main.dataset.file;
+    var sibling = !!prev && prev !== file && !!lab.primary[file] && lab.primary[prev] === lab.primary[file];
+    var top = el.pane.scrollTop;
+    if (prev !== file) {
       main.dataset.file = file;
       paintFile(lab, file, main);
       labOutline(lab, file);
+    }
+    if (sibling && !target.line) {
+      markLine(main, 0, false);
+      el.pane.scrollTop = top;
+      return;
     }
     markLine(main, target.line, true);
   }
@@ -2515,12 +2856,15 @@
     var types = function (path) {
       return lab.symbols.filter(function (s) { return s.file === path && s.kind === 'type'; });
     };
-    // Go files when the lab has them; otherwise every file.
-    var goFiles = lab.files.filter(function (f) { return /\.go$/.test(f.path); });
-    var cards = (goFiles.length ? goFiles : lab.files).map(function (f) {
+    // Go files when the lab has them; otherwise every file. One card for a file with versions.
+    var listed = lab.files.filter(function (f) { return !lab.primary[f.path] || lab.primary[f.path] === f.path; });
+    var goFiles = listed.filter(function (f) { return /\.go$/.test(f.path); });
+    var cards = (goFiles.length ? goFiles : listed).map(function (f) {
       var t = types(f.path);
+      var tabs = lab.versions[f.path];
       return '<a class="lab-card' + (f.test ? ' test' : '') + '" href="#/' + lab.id + '::' + f.path + '">' +
         '<span class="top"><b>' + escapeHtml(f.path) + '</b><span>' + f.lines + ' lines</span></span>' +
+        (tabs ? '<span class="vers">' + tabs.map(function (v) { return '<i>' + escapeHtml(v.label) + '</i>'; }).join('') + '</span>' : '') +
         (f.summary ? '<span class="sum">' + escapeHtml(f.summary) + '</span>' : '') +
         (t.length ? '<span class="types">' + t.map(function (s) {
           return '<code>' + escapeHtml(s.name) + '</code>';
@@ -2545,11 +2889,17 @@
         path + ':' + (i + 1) + '">' + (i + 1) + '</a><span class="lc">' + line + '</span></span>';
     }).join('');
 
+    var tabs = lab.versions[path];
+    var vers = tabs ? '<nav class="lab-vers" aria-label="Versions of this file">' + tabs.map(function (t) {
+      return '<a' + (t.path === path ? ' class="on" aria-current="page"' : '') + ' href="#/' + lab.id + '::' + t.path +
+        '" title="' + escapeHtml(t.path) + '">' + escapeHtml(t.label) + '</a>';
+    }).join('') + '</nav>' : '';
+
     main.innerHTML =
-      '<div class="lab-bar"><b>' + escapeHtml(path) + '</b>' +
+      '<div class="lab-bar">' + vers + '<b>' + escapeHtml(path) + '</b>' +
         (meta.test ? '<span class="tag">test</span>' : '') +
         '<span class="n">' + meta.lines + ' lines</span>' +
-        '<button class="tool copy-file" title="Copy the file">Copy</button>' +
+        '<button class="tool icon-tool copy-file" title="Copy the file" aria-label="Copy the file">' + COPY_ICON + '</button>' +
         '<a class="tool" href="../' + lab.dir + '/' + path + '" target="_blank" rel="noopener">Raw</a></div>' +
       '<pre class="lab-pre"><code class="hljs">' + rows + '</code></pre>';
 
@@ -2622,11 +2972,14 @@
     return (lab.defs[span.dataset.name] || []).filter(function (d) { return (d.kind === 'method') === dotted; });
   }
 
-  function references(lab, name, method) {
+  // `from` is the open file; with versions, only files of its version count as uses.
+  function references(lab, name, method, from) {
     var re = new RegExp((method ? '\\.' : '\\b') + name + '\\b');
     var out = [];
+    var scoped = lab.variants && lab.variants.length && from;
     lab.files.forEach(function (f) {
       if (!/\.go$/.test(f.path)) return;
+      if (scoped && variantDir(lab, f.path) !== variantDir(lab, from)) return;
       lab.texts[f.path].split('\n').forEach(function (line, i) {
         var bare = line.replace(/\/\/.*$/, '');
         if (!re.test(bare)) return;
@@ -2653,10 +3006,10 @@
       var span = event.target.closest('.sym');
       if (!span) return;
       clearTimeout(hoverTimer);
-      var pool = symPool(lab, span);
+      var pool = sameVersion(lab, symPool(lab, span), main.dataset.file);
       if (span.classList.contains('def')) {
         var method = pool[0].kind === 'method';
-        var refs = references(lab, span.dataset.name, method);
+        var refs = references(lab, span.dataset.name, method, main.dataset.file);
         // Uses are found by name, so say so when two types declare the same method.
         var shared = pool.length > 1 ? ' (any of ' + pool.map(function (d) { return d.recv || d.file; }).join(', ') + ')' : '';
         openSymPop(span, lab, (refs.length ? refs.length + ' use' + (refs.length > 1 ? 's' : '') : 'No uses') +
@@ -2678,7 +3031,7 @@
       var span = event.target.closest('.sym');
       if (!span || symPop.pinned) return;
       clearTimeout(hoverTimer);
-      hoverTimer = setTimeout(function () { openSymCard(span, symPool(lab, span)); }, 260);
+      hoverTimer = setTimeout(function () { openSymCard(span, sameVersion(lab, symPool(lab, span), main.dataset.file)); }, 260);
     });
     main.addEventListener('mouseout', function (event) {
       if (!event.target.closest('.sym')) return;
@@ -2791,6 +3144,7 @@
     var span = el.pane.scrollHeight - el.pane.clientHeight;
     var pct = span > 40 ? Math.min(1, el.pane.scrollTop / span) : 0;
     el.progress.style.width = (pct * 100).toFixed(1) + '%';
+    updateOutlineProgress();
   }
 
   function sweep() {
@@ -2812,9 +3166,27 @@
   }
 
   el.pane.addEventListener('scroll', onScroll, { passive: true });
+
+  /* Show the title in the top bar after the article title leaves view. */
+  var titleFrame = 0;
+  function collapseTitle() {
+    titleFrame = 0;
+    var h1 = el.doc.querySelector('.doc-head h1');
+    if (!h1) return;
+    var top = el.pane.getBoundingClientRect().top, r = h1.getBoundingClientRect();
+    h1.style.opacity = '';
+    h1.style.transform = '';
+    el.topbar.classList.toggle('titled', r.bottom < top + 6);
+  }
+
+  el.pane.addEventListener('scroll', function () {
+    if (!titleFrame) titleFrame = requestAnimationFrame(collapseTitle);
+  }, { passive: true });
   window.addEventListener('resize', onScroll);
 
   window.addEventListener('beforeunload', saveScroll);
+  window.addEventListener('pagehide', saveScroll);
+  state.reloadPending = ((performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}).type === 'reload';
 
   /* ───────────────────────── search palette ───────────────────────── */
 
@@ -3126,7 +3498,14 @@
     if (!state.current) return;
     var id = state.current.files ? state.current.note : state.current.id;
     var i = state.order.indexOf(id) + delta;
-    if (i >= 0 && i < state.order.length) go(state.order[i]);
+    if (i < 0 || i >= state.order.length) return;
+    go(state.order[i]);
+  }
+
+  /* Note changes use the same brief fade in either direction. */
+  function transition(update) {
+    if (!document.startViewTransition || !motionOK() || document.hidden || !state.current) return update();
+    document.startViewTransition(update);
   }
 
   function randomUnread() {
@@ -3158,6 +3537,7 @@
   var COMMANDS = [
     { title: 'Toggle recall mode', key: 'r', words: 'hide quiz practice', run: function () { $('t-recall').click(); } },
     { title: 'Toggle focus mode', key: 'f', words: 'rails distraction', run: function () { $('t-focus').click(); } },
+    { title: 'Choose a theme', key: 'y', words: 'skin colours palette look style nordic tokyo sepia swiss pastel ink minimal', run: openSkins },
     { title: 'Switch theme', key: 't', words: 'dark light auto', run: function () { $('t-theme').click(); } },
     { title: 'Change reading width', key: 'w', words: 'narrow wide measure', run: function () { $('t-width').click(); } },
     { title: 'Mark this note complete, or undo', key: 'm', words: 'done finished progress read tick', run: toggleRead },
@@ -3185,7 +3565,7 @@
       event.preventDefault();
       var h = mark.parentNode;
       history.replaceState(null, '', mark.getAttribute('href'));
-      h.scrollIntoView({ block: 'start' });
+      glideTo(h);
       return copyText(noteUrl(state.current.id, h.id), 'Link to “' + headingText(h) + '” copied');
     }
     var fold = event.target.closest('h2.foldable');
@@ -3217,15 +3597,33 @@
     setFocus(!document.body.classList.contains('focus'));
   });
 
-  $('t-theme').addEventListener('click', function () {
-    var modes = ['auto', 'light', 'dark'];
-    var next = modes[(modes.indexOf(document.documentElement.dataset.themeMode) + 1) % 3];
+  // Diagrams are drawn for light or dark, so a change of mode redraws them.
+  function setMode(next) {
     applyTheme(next);
-    if (el.doc.querySelector('.mermaid-figure')) {
+    if (!$('skins-veil').hidden) paintSkins();
+    if (state.current && el.doc.querySelector('.mermaid-figure')) {
       var at = el.pane.scrollTop;
       openNote(state.current.id);
       setTimeout(function () { el.pane.scrollTo({ top: at, behavior: 'instant' }); }, 60);
     }
+  }
+
+  $('t-theme').addEventListener('click', function () {
+    var modes = ['auto', 'light', 'dark'];
+    setMode(modes[(modes.indexOf(document.documentElement.dataset.themeMode) + 1) % 3]);
+  });
+
+  $('t-skins').addEventListener('click', openSkins);
+  $('skins-grid').addEventListener('click', function (event) {
+    var card = event.target.closest('.skin-card');
+    if (card) applySkin(card.dataset.id);
+  });
+  $('skins-mode').addEventListener('click', function (event) {
+    var b = event.target.closest('button[data-mode]');
+    if (b) setMode(b.dataset.mode);
+  });
+  $('skins-veil').addEventListener('mousedown', function (event) {
+    if (event.target === $('skins-veil')) closeSkins();
   });
 
   $('t-width').addEventListener('click', function () {
@@ -3279,6 +3677,11 @@
       return;
     }
 
+    if (!$('skins-veil').hidden) {
+      if (event.key === 'Escape' || event.key === 'y') closeSkins();
+      return;
+    }
+
     if (!el.keys.hidden) {
       if (event.key === 'Escape' || event.key === '?') closeKeys();
       return;
@@ -3286,12 +3689,17 @@
 
     if (event.key === '?') { event.preventDefault(); return openKeys(); }
     if (event.key === '/') { event.preventDefault(); return openPalette(); }
-    if (event.key === 'Escape') { closeSymPop(); return closePalette(); }
+    if (event.key === 'Escape') {
+      if (el.outline.classList.contains('all-open')) return closeOutlineAll();
+      closeSymPop();
+      return closePalette();
+    }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
 
     var key = event.key.toLowerCase();
     if (key === 'f') { event.preventDefault(); setFocus(!document.body.classList.contains('focus')); }
     else if (key === 't') { $('t-theme').click(); }
+    else if (key === 'y') { openSkins(); }
     else if (key === 'w') { $('t-width').click(); }
     else if (key === 'r') { $('t-recall').click(); }
     else if (key === 'm') { toggleRead(); }
@@ -3310,6 +3718,7 @@
   /* ───────────────────────── boot ───────────────────────── */
 
   applyTheme(recall(LS.theme, 'auto'));
+  applySkin(recall(LS.skin, 'classic'));
   applyFontSize(parseInt(recall(LS.fs, '19'), 10));
   applyWidth(recall(LS.width, 'normal'));
   setFocus(recall(LS.focus, '0') === '1');

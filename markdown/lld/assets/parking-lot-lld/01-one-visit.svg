@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">One visit: enter 10:00, pay 12:50, exit 13:05</title>
+  <desc id="desc">A step line shows the fee of the whole stay for a car at 50 rupees per started hour. The car enters at 10:00 and gets spot F0-2. It pays 150 rupees at 12:50. The exit window runs from 12:50 to 13:05, so an exit at 13:05 owes nothing although the fee is now 200 rupees. An exit at 13:20 owes 50 rupees. A band at the bottom shows the ticket states Active, Paid and Closed.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monof { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monok { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .wd { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .grid { stroke: #e7e5e4; stroke-width: 1; }
+      .axis { stroke: #a8a29e; stroke-width: 1.5; }
+      .fee { fill: none; stroke: #44403c; stroke-width: 2.5; }
+      .window { fill: #6f8c75; fill-opacity: 0.16; stroke: none; }
+      .mark { stroke: #78716c; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .markK { stroke: #506b56; stroke-width: 2; }
+      .markF { stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .active { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .paid { fill: #6f8c75; stroke: #506b56; stroke-width: 1.5; }
+      .closed { fill: #e7e5e4; stroke: #a8a29e; stroke-width: 1.5; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="520" fill="#fff"/>
+  <text class="h" x="40" y="36">One visit: enter 10:00, pay 12:50, exit 13:05</text>
+  <text class="sub" x="40" y="58">Car tariff: ₹0 for 15 free minutes, then ₹50 per started hour. The line is the fee of the whole stay so far.</text>
+
+  <!-- fee grid: y = 330 - 0.9 * rupees -->
+  <line class="grid" x1="120" y1="285" x2="1120" y2="285"/>
+  <line class="grid" x1="120" y1="240" x2="1120" y2="240"/>
+  <line class="grid" x1="120" y1="195" x2="1120" y2="195"/>
+  <line class="grid" x1="120" y1="150" x2="1120" y2="150"/>
+  <text class="monos" x="108" y="334" text-anchor="end">₹0</text>
+  <text class="monos" x="108" y="289" text-anchor="end">₹50</text>
+  <text class="monos" x="108" y="244" text-anchor="end">₹100</text>
+  <text class="monos" x="108" y="199" text-anchor="end">₹150</text>
+  <text class="monos" x="108" y="154" text-anchor="end">₹200</text>
+
+  <!-- exit window 12:50 to 13:05 -->
+  <rect class="window" x="929.5" y="130" width="71.5" height="200"/>
+  <text class="monok" x="965" y="322" text-anchor="middle">15 min</text>
+
+  <!-- time axis: x = 120 + minutes * 1000 / 210 -->
+  <line class="axis" x1="120" y1="330" x2="1120" y2="330"/>
+  <line class="axis" x1="120" y1="330" x2="120" y2="337"/>
+  <line class="axis" x1="405.7" y1="330" x2="405.7" y2="337"/>
+  <line class="axis" x1="691.4" y1="330" x2="691.4" y2="337"/>
+  <line class="axis" x1="977.1" y1="330" x2="977.1" y2="337"/>
+  <text class="monos" x="120" y="352" text-anchor="middle">10:00</text>
+  <text class="monos" x="405.7" y="352" text-anchor="middle">11:00</text>
+  <text class="monos" x="691.4" y="352" text-anchor="middle">12:00</text>
+  <text class="monos" x="977.1" y="352" text-anchor="middle">13:00</text>
+
+  <!-- fee step line -->
+  <path class="fee" d="M120,330 H191.4 V285 H405.7 V240 H691.4 V195 H977.1 V150 H1120"/>
+  <text class="mono" x="298" y="277" text-anchor="middle">₹50</text>
+  <text class="mono" x="548" y="232" text-anchor="middle">₹100</text>
+  <text class="mono" x="834" y="187" text-anchor="middle">₹150</text>
+  <text class="mono" x="1048" y="142" text-anchor="middle">₹200</text>
+  <text class="monos" x="128" y="320">free</text>
+
+  <!-- markers -->
+  <line class="markK" x1="120" y1="112" x2="120" y2="330"/>
+  <text class="lblb" x="126" y="124">Enter</text>
+  <line class="mark" x1="929.5" y1="112" x2="929.5" y2="330"/>
+  <circle cx="929.5" cy="195" r="5" fill="#44403c"/>
+  <text class="lblb" x="923" y="124" text-anchor="end">Pay ₹150</text>
+  <line class="markK" x1="1001" y1="112" x2="1001" y2="330"/>
+  <text class="lblb" x="1007" y="124">Exit</text>
+  <line class="markF" x1="1072.4" y1="112" x2="1072.4" y2="330"/>
+  <circle cx="1072.4" cy="150" r="5" fill="#c96f4a"/>
+  <text class="monof" x="1078" y="124">13:20</text>
+
+  <!-- explanation rows -->
+  <text class="mono" x="120" y="384">10:00</text>
+  <text class="lbl" x="178" y="384">Enter: ticket T1 opens, and the car gets spot F0-2.</text>
+  <text class="mono" x="120" y="406">12:50</text>
+  <text class="lbl" x="178" y="406">Pay: 2 h 50 m is 3 started hours, so ₹150. The exit window starts.</text>
+  <text class="mono" x="120" y="428">13:05</text>
+  <text class="lbl" x="178" y="428">Exit: the fee is now ₹200, but the window holds it, so nothing is due. F0-2 is free again.</text>
+  <text class="monof" x="120" y="450">13:20</text>
+  <text class="lbl" x="178" y="450" style="fill:#9a4d30">Exit at 13:20 instead: the window is over, so due = ₹200 − ₹150 = ₹50.</text>
+
+  <!-- ticket state band -->
+  <text class="monos" x="108" y="490" text-anchor="end">state</text>
+  <rect class="active" x="120" y="470" width="809.5" height="30" rx="4"/>
+  <text class="wd" x="524.75" y="490" text-anchor="middle">Active</text>
+  <rect class="paid" x="929.5" y="470" width="71.5" height="30" rx="4"/>
+  <text class="w" x="965.25" y="490" text-anchor="middle">Paid</text>
+  <rect class="closed" x="1001" y="470" width="119" height="30" rx="4"/>
+  <text class="wd" x="1060.5" y="490" text-anchor="middle">Closed</text>
+</svg>

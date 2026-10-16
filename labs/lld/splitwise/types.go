@@ -10,7 +10,7 @@ type UserID string
 // Money is an amount in paise. ₹10.50 is 1050. Integers keep every paise exact.
 type Money int64
 
-// MaxTotal caps one bill at ₹1,000 crore so weight math stays inside int64.
+// MaxTotal caps one expense at ₹1,000 crore so weight math stays inside int64.
 const MaxTotal Money = 1_000_000_000_000
 
 var (
@@ -19,7 +19,7 @@ var (
 	ErrNotFound  = errors.New("not found")
 )
 
-// Share is one person's part of a bill: what they paid, or what they owe.
+// Share is one person's part of an expense: what they paid, or what they owe.
 type Share struct {
 	User   UserID
 	Amount Money
@@ -40,9 +40,9 @@ type Expense struct {
 	ID          string
 	Description string
 	Total       Money
-	Paid        []Share // who paid the bill
+	Paid        []Share // who paid the expense
 	Owed        []Share // who consumed it
-	Debts       []Debt  // who owes whom because of this bill; kept so it can be undone exactly
+	Debts       []Debt  // who owes whom because of this expense; kept so it can be undone exactly
 	Deleted     bool
 }
 

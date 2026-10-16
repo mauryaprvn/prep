@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="480" viewBox="0 0 1200 480" role="img" aria-labelledby="title desc">
+  <title id="title">Pickup time of each courier for order-1</title>
+  <desc id="desc">The kitchen cooks from 12:00 to 12:15. Ravi drives 3 minutes, arrives at 12:03 and waits 12 minutes, so Ravi picks up at 12:15. Meena drives 12 minutes, arrives at 12:12 and waits 3 minutes, so Meena also picks up at 12:15. Farid drives 20 minutes and picks up at 12:20, so the food waits 5 minutes. Pickup time is the later of arrival and food ready. Ravi and Meena tie at 12:15, and Meena waits less, so Meena ranks first, Ravi second and Farid third.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 18px; font-weight: 600; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .tA { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 700; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .mA { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 700; }
+      .mw { fill: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+      .ax { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .cook { fill: #c96f4a; }
+      .drive { fill: #6f8c75; }
+      .wait { fill: url(#hatch); stroke: #9a4d30; stroke-width: 1; }
+      .late { fill: url(#hatchK); stroke: #c96f4a; stroke-width: 1; }
+      .ready { stroke: #9a4d30; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .grid { stroke: #e7e5e4; stroke-width: 1; }
+      .axis { stroke: #a8a29e; stroke-width: 1.5; }
+      .pick { fill: #44403c; }
+      .chosen { fill: #fbf6ee; stroke: #c96f4a; stroke-width: 1.5; }
+    </style>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#fbe9e1"/><line x1="0" y1="0" x2="0" y2="8" stroke="#c96f4a" stroke-width="2"/></pattern>
+    <pattern id="hatchK" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="8" height="8" fill="#fff"/><line x1="0" y1="0" x2="0" y2="8" stroke="#c96f4a" stroke-width="1.5"/></pattern>
+  </defs>
+  <rect x="0" y="0" width="1200" height="480" fill="#fff"/>
+  <text class="h" x="30" y="36">pickup = max(arrival, food ready). Rank by pickup, then by wait.</text>
+
+  <!-- grid: 12:00 at x=220, 30 px per minute -->
+  <line class="grid" x1="220" y1="64" x2="220" y2="378"/>
+  <line class="grid" x1="370" y1="64" x2="370" y2="378"/>
+  <line class="grid" x1="520" y1="64" x2="520" y2="378"/>
+  <line class="grid" x1="820" y1="64" x2="820" y2="378"/>
+  <line class="grid" x1="970" y1="64" x2="970" y2="378"/>
+  <line class="axis" x1="220" y1="380" x2="970" y2="380"/>
+  <text class="ax" x="220" y="398" text-anchor="middle">12:00</text>
+  <text class="ax" x="370" y="398" text-anchor="middle">12:05</text>
+  <text class="ax" x="520" y="398" text-anchor="middle">12:10</text>
+  <text class="ax" x="670" y="398" text-anchor="middle">12:15</text>
+  <text class="ax" x="820" y="398" text-anchor="middle">12:20</text>
+  <text class="ax" x="970" y="398" text-anchor="middle">12:25</text>
+
+  <!-- food ready line -->
+  <line class="ready" x1="670" y1="64" x2="670" y2="380"/>
+  <text class="mA" x="678" y="76">food ready 12:15</text>
+
+  <!-- Kitchen -->
+  <text class="t" x="30" y="115">Kitchen</text>
+  <rect class="cook" x="220" y="96" width="450" height="26" rx="4"/>
+  <text class="mw" x="445" y="114" text-anchor="middle">Preparing, 15 min</text>
+
+  <!-- Ravi -->
+  <text class="t" x="30" y="185">Ravi</text>
+  <rect class="drive" x="220" y="166" width="90" height="26" rx="4"/>
+  <text class="mw" x="265" y="184" text-anchor="middle">3 min</text>
+  <rect class="wait" x="310" y="166" width="360" height="26" rx="4"/>
+  <text class="m" x="490" y="210" text-anchor="middle">waits 12 min at the counter</text>
+  <circle class="pick" cx="670" cy="179" r="7"/>
+
+  <!-- Meena (chosen) -->
+  <rect class="chosen" x="14" y="222" width="1172" height="62" rx="8"/>
+  <line class="ready" x1="670" y1="222" x2="670" y2="284"/>
+  <text class="tA" x="30" y="257">Meena</text>
+  <rect class="drive" x="220" y="236" width="360" height="26" rx="4"/>
+  <text class="mw" x="400" y="254" text-anchor="middle">12 min</text>
+  <rect class="wait" x="580" y="236" width="90" height="26" rx="4"/>
+  <text class="m" x="625" y="278" text-anchor="middle">waits 3</text>
+  <circle class="pick" cx="670" cy="249" r="7"/>
+
+  <!-- Farid -->
+  <text class="t" x="30" y="327">Farid</text>
+  <rect class="drive" x="220" y="308" width="600" height="26" rx="4"/>
+  <text class="mw" x="520" y="326" text-anchor="middle">20 min</text>
+  <rect class="late" x="670" y="340" width="150" height="14" rx="3"/>
+  <text class="m" x="745" y="370" text-anchor="middle">food waits 5 min</text>
+  <circle class="pick" cx="820" cy="321" r="7"/>
+
+  <!-- Score table -->
+  <text class="s" x="1010" y="150">pickup</text>
+  <text class="s" x="1080" y="150">wait</text>
+  <text class="s" x="1140" y="150">rank</text>
+  <text class="m" x="1010" y="184">12:15</text>
+  <text class="m" x="1080" y="184">12 min</text>
+  <text class="m" x="1150" y="184">2</text>
+  <text class="mA" x="1010" y="254">12:15</text>
+  <text class="mA" x="1080" y="254">3 min</text>
+  <text class="mA" x="1150" y="254">1</text>
+  <text class="m" x="1010" y="326">12:20</text>
+  <text class="m" x="1080" y="326">0</text>
+  <text class="m" x="1150" y="326">3</text>
+
+  <!-- Legend -->
+  <rect class="drive" x="220" y="430" width="30" height="14" rx="3"/>
+  <text class="s" x="258" y="442">drive to the restaurant</text>
+  <rect class="wait" x="430" y="430" width="30" height="14" rx="3"/>
+  <text class="s" x="468" y="442">courier waits for the food</text>
+  <rect class="late" x="660" y="430" width="30" height="14" rx="3"/>
+  <text class="s" x="698" y="442">food waits for the courier</text>
+  <circle class="pick" cx="880" cy="437" r="6"/>
+  <text class="s" x="894" y="442">pickup</text>
+</svg>

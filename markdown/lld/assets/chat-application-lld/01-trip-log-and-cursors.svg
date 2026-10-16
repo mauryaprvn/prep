@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="680" viewBox="0 0 1200 680" role="img" aria-labelledby="title desc">
+  <title id="title">Group Trip: what the server stores, what each device holds</title>
+  <desc id="desc">Left, the server: the chat Trip holds the log, Seq 1 to 5, and one pair of cursors for each member. Alice has Delivered 5 and Read 5, Bob has Delivered 5 and Read 3, Carol has Delivered 4 and Read 4. Right, the devices: each device holds only its own last Seq. Alice's phone has last 5, Bob's phone last 5, Bob's laptop last 2 because it is asleep, Carol's phone last 4 because she is offline. Devices report with Ack and MarkRead, and the server raises the member's cursor. The server computes Alice's ticks as the lowest cursors over Bob and Carol, Delivered 4 and Read 3, and pushes them to Alice's phone. So Seq 1 and Seq 3 show Read, and Seq 5 shows Sent.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 20px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .zone { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 0.5px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .lbl { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monoF { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .zoneR { fill: #fafaf9; stroke: #d6d3d1; stroke-width: 1.5; }
+      .track { fill: #f5f5f4; stroke: #d6d3d1; stroke-width: 1; }
+      .deliv { fill: #cfe0d2; }
+      .read { fill: #6f8c75; }
+      .rep { fill: none; stroke: #57534e; stroke-width: 1.6; }
+      .push { fill: none; stroke: #9a4d30; stroke-width: 2; }
+    </style>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57534e"/></marker>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="680" fill="#fff"/>
+  <text class="h" x="30" y="40">Group Trip: what the server stores, what each device holds</text>
+  <text class="sub" x="30" y="64">The server keeps one pair of cursors for each member. Each device keeps only its own last Seq.</text>
+
+  <!-- Zones -->
+  <rect class="zoneR" x="20" y="84" width="740" height="510" rx="10"/>
+  <text class="zone" x="40" y="108">SERVER · Chat Trip</text>
+  <text class="sub" x="200" y="108">the log, and one pair of cursors for each member</text>
+  <rect class="zoneR" x="840" y="84" width="340" height="510" rx="10"/>
+  <text class="zone" x="860" y="108">DEVICES</text>
+  <text class="sub" x="938" y="108">each holds its own last Seq</text>
+
+  <!-- Seq 5 column -->
+  <rect x="626" y="122" width="110" height="300" rx="6" fill="#f5e6df" opacity="0.7"/>
+  <text class="monoF" x="681" y="438" text-anchor="middle">message Seq 5</text>
+
+  <!-- Log -->
+  <text class="lblb" x="40" y="146">Log</text>
+  <text class="sub" x="40" y="164">append only</text>
+  <rect class="box" x="200" y="126" width="100" height="56" rx="6"/>
+  <text class="lblb" x="210" y="146">Seq 1</text><text class="monos" x="210" y="164">alice</text>
+  <rect class="box" x="306" y="126" width="100" height="56" rx="6"/>
+  <text class="lblb" x="316" y="146">Seq 2</text><text class="monos" x="316" y="164">bob</text>
+  <rect class="box" x="412" y="126" width="100" height="56" rx="6"/>
+  <text class="lblb" x="422" y="146">Seq 3</text><text class="monos" x="422" y="164">alice</text>
+  <rect class="box" x="518" y="126" width="100" height="56" rx="6"/>
+  <text class="lblb" x="528" y="146">Seq 4</text><text class="monos" x="528" y="164">carol</text>
+  <rect class="box" x="631" y="126" width="100" height="56" rx="6"/>
+  <text class="lblb" x="641" y="146">Seq 5</text><text class="monos" x="641" y="164">alice</text>
+
+  <!-- Members: one bar = 106 px per Seq, starting at x=200 -->
+  <text class="lblb" x="40" y="220">Alice</text>
+  <text class="sub" x="40" y="238">member</text>
+  <rect class="track" x="200" y="208" width="531" height="22" rx="4"/>
+  <rect class="read" x="200" y="208" width="531" height="22" rx="4"/>
+  <text class="monos" x="200" y="248">Delivered 5, Read 5</text>
+
+  <text class="lblb" x="40" y="294">Bob</text>
+  <text class="sub" x="40" y="312">member</text>
+  <rect class="track" x="200" y="282" width="531" height="22" rx="4"/>
+  <rect class="deliv" x="200" y="282" width="531" height="22" rx="4"/>
+  <rect class="read" x="200" y="282" width="312" height="22" rx="4"/>
+  <text class="monos" x="200" y="322">Delivered 5, Read 3</text>
+
+  <text class="lblb" x="40" y="380">Carol</text>
+  <text class="sub" x="40" y="398">member</text>
+  <rect class="track" x="200" y="368" width="531" height="22" rx="4"/>
+  <rect class="read" x="200" y="368" width="418" height="22" rx="4"/>
+  <text class="monos" x="200" y="408">Delivered 4, Read 4</text>
+
+  <!-- Legend -->
+  <rect class="read" x="200" y="456" width="18" height="12" rx="2"/>
+  <text class="lbl" x="226" y="467">read up to here</text>
+  <rect class="deliv" x="360" y="456" width="18" height="12" rx="2"/>
+  <text class="lbl" x="386" y="467">delivered, not read</text>
+  <rect class="track" x="540" y="456" width="18" height="12" rx="2"/>
+  <text class="lbl" x="566" y="467">not delivered</text>
+
+  <!-- Ticks for Alice -->
+  <rect class="box" x="40" y="488" width="700" height="92" rx="8"/>
+  <text class="lblb" x="56" y="512">Ticks for Alice: the lowest cursors over the other members</text>
+  <text class="mono" x="56" y="540">Delivered = min(Bob 5, Carol 4) = 4</text>
+  <text class="mono" x="56" y="562">Read      = min(Bob 3, Carol 4) = 3</text>
+  <text class="mono" x="440" y="540">Seq 1, Seq 3   ≤ 3   two blue ticks</text>
+  <text class="mono" x="440" y="562">Seq 5          &gt; 4   one grey tick</text>
+
+  <!-- Devices -->
+  <rect class="box" x="860" y="182" width="300" height="78" rx="8"/>
+  <text class="lblb" x="876" y="206">Alice's phone</text>
+  <text class="mono" x="876" y="228">last 5</text>
+  <text class="monoF" x="876" y="249">Ticks: Delivered 4, Read 3</text>
+
+  <rect class="box" x="860" y="270" width="300" height="52" rx="8"/>
+  <text class="lblb" x="876" y="292">Bob's phone</text>
+  <text class="mono" x="876" y="312">last 5</text>
+
+  <rect class="box" x="860" y="330" width="300" height="52" rx="8" stroke-dasharray="5 4"/>
+  <text class="lblb" x="876" y="352">Bob's laptop</text>
+  <text class="mono" x="876" y="372">last 2   asleep: reports nothing</text>
+
+  <rect class="box" x="860" y="392" width="300" height="52" rx="8" stroke-dasharray="5 4"/>
+  <text class="lblb" x="876" y="414">Carol's phone</text>
+  <text class="mono" x="876" y="434">last 4   offline</text>
+
+  <!-- Reports: device to member cursors -->
+  <line class="rep" x1="858" y1="219" x2="740" y2="219" marker-end="url(#a)"/>
+  <text class="monos" x="800" y="211" text-anchor="middle">MarkRead 5</text>
+  <line class="rep" x1="858" y1="296" x2="740" y2="293" marker-end="url(#a)"/>
+  <text class="monos" x="800" y="272" text-anchor="middle">Ack 5,</text>
+  <text class="monos" x="800" y="287" text-anchor="middle">MarkRead 3</text>
+  <line class="rep" x1="858" y1="418" x2="740" y2="381" marker-end="url(#a)"/>
+  <text class="monos" x="790" y="420" text-anchor="middle">Ack 4,</text>
+  <text class="monos" x="790" y="435" text-anchor="middle">MarkRead 4</text>
+
+  <!-- Push: Ticks to Alice's phone -->
+  <path class="push" d="M740,534 H800 V560 H1170 V221 H1162" marker-end="url(#aF)"/>
+  <text class="monoF" x="985" y="552" text-anchor="middle">push Ticks to Alice's phone</text>
+
+  <!-- Write-up -->
+  <text class="lbl" x="30" y="622">Grey arrows: a device reports how far it got. The server raises the member's cursor to the highest report, and never lowers it.</text>
+  <text class="lbl" x="30" y="644">Bob's laptop is at 2, but Bob's Delivered is 5: one device with the message is enough. When the laptop wakes, it syncs 3 to 5.</text>
+  <text class="lbl" x="30" y="666">Rust arrow: the server pushes Ticks to the sender. The phone only stores the two numbers and draws the ticks from them.</text>
+</svg>

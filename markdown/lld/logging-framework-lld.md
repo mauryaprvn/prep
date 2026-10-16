@@ -1,23 +1,22 @@
 # Logging Framework LLD
 
-> Design an in-process logging library. Application code writes records with a level, a message and key-value fields. The library filters by level, formats each record, and writes it to one or more destinations such as stderr and a size-rotated file.
-
 ## 1. Interview Positioning
 
-What the interviewer grades:
+- Cost: what does a `log.Debug` call cost when production runs at Info?
+- Fields: how do child loggers add fields without a change to the parent?
+- Levels: how does a level change at run time reach loggers that already exist?
+- Slow disk: where does the write run, and what does the caller wait for?
+- Full queue: what happens to a record when the queue is full, and how does anyone know?
+- Shutdown: how do `Flush` and `Close` write every queued record with no panic?
+- Disk failure: what happens to records when the log directory disappears?
 
-- A level check that costs one atomic load, and no allocation inside the library, when the level is off.
-- Encode on the caller goroutine and write on one writer goroutine. The bytes are a snapshot of the fields, and disk latency stays off the request path.
-- A bounded queue with a stated overflow policy. Error records wait for room; Debug, Info and Warn records can drop, and the log itself records how many dropped.
-- `Flush` and `Close` that write every queued record before exit, with no send on a closed channel.
-- A disk failure that never crashes or stalls the app. Records go to stderr, and the file reopens after a wait that doubles.
-- A level change at run time by dotted name, such as `app.db` to Debug, that reaches loggers already built.
-
-**Staff signal:** A strong answer states what the caller pays for each call, and what happens to a record when the disk is slow, full, or gone.
+**Staff signal:** The candidate states each guarantee with its assumptions, and shows the input on which the obvious design fails.
 
 ## 2. What Are We Designing?
 
-The library runs inside one process. A central log store, search and retention are HLD concerns and are out of scope. A separate agent tails the file and sends it on. Figure 1 shows the path of one call.
+> Design an in-process logging library. Application code writes records with a level, a message and key-value fields. The library filters by level, encodes each record, and writes it to one or more outputs such as stderr and a size-rotated file.
+
+The library runs inside one process. A central log store, search and retention are HLD concerns; a separate agent tails the file and sends it on. The figure shows the path of one call.
 
 ![One log call, from Logger.Info to the file](assets/logging-framework-lld/01-log-call-path.svg)
 
@@ -41,12 +40,11 @@ The library runs inside one process. A central log store, search and retention a
 | Field | One key-value pair on a record, such as `user=alice`. |
 | Dotted name | A logger name such as `app.db.pool`. A rule on `app.db` applies to it. |
 | Encoder | The rule that turns a record into bytes, such as one text line or one JSON object. |
-| Sink | The part that takes a record from the logger and delivers its bytes to an output. |
+| Sink | The part that takes a record from the logger and delivers its bytes to an output. Log4j calls it an appender, and `slog` a handler. |
 | Output | The destination of bytes: a file, stderr or a buffer. |
 | Queue | The bounded FIFO channel between callers and the writer goroutine of an async sink. |
 | Writer goroutine | The one goroutine of an async sink that calls the output. |
 | Drop | The async sink discards a record because the queue is full. |
-| Flush | Wait until every record queued before the call is written and synced. |
 | Fallback | The writer that gets records while the file is broken, normally stderr. |
 | Rotation | Rename the full file to a backup name and open a new empty file. |
 
@@ -54,16 +52,15 @@ The library runs inside one process. A central log store, search and retention a
 
 | Question | What it changes |
 |---|---|
-| Can a log call make a request wait? | The overflow policy of each async sink: `Block` waits for room, `DropBelowError` drops low levels. |
-| May the library drop records? | Which levels can drop. Errors never drop, and each gap gets a Warn record with the count. |
-| Printf messages or structured fields? | Key-value `Field` values. The message is a constant string, so the disabled path formats nothing. |
+| Printf messages or structured fields? | Key-value `Field` values. The message is a constant string, so the disabled path formats nothing. Layer 1. |
+| Change levels without a restart? | Each name has an atomic level that `SetLevel` stores. Layer 3. |
+| One level for the app, or one per package? | Dotted names. The closest rule up the name wins, then the root level. Layer 3. |
+| Can a log call make a request wait? | Only by the overflow policy of an async sink. Layers 4 and 5. |
+| May the library drop records? | Debug, Info and Warn, with a count in the log. Error never drops. Layer 5. |
+| Must every record be on disk before a crash? | `Flush` before exit. An `fsync` for each record costs milliseconds per call. Layer 6. |
+| What if the disk fails? | Records go to stderr until a reopen works. Layer 7. |
 | Several destinations with different formats? | Each sink owns one `Encoder` and one `Output`. A logger holds a list of sinks. |
-| Change levels without a restart? | Each name has an atomic level. `SetLevel` stores new values; loggers read them on the next call. |
-| One level for the app, or one per package? | Dotted names. The closest rule up the name wins, then the root level. |
-| Who rotates the file? | `RotatingFile` rotates by size. An external tool such as logrotate can also rename it and send SIGHUP. |
-| What if the disk fails? | The file moves to Broken. Records go to stderr until a reopen works. |
-| Must every record be on disk before a crash? | `Flush` before exit. An `fsync` for each record is possible with a `SyncSink`, but it costs milliseconds per call. |
-| Must records keep their order? | Order is FIFO per sink, in the order the sends happened. There is no total order across sinks. |
+| Must records keep their order? | FIFO per sink, in the order of the sends. There is no total order across sinks. |
 
 **Assumptions:** one Go process; outputs are local (file, stderr); a typical record is under 1 KB; the app calls `Registry.Close` on shutdown; a separate process sends the file to remote storage.
 
@@ -72,41 +69,346 @@ The library runs inside one process. A central log store, search and retention a
 | Requirement | Primary use case | Observable result |
 |---|---|---|
 | Filter by level | Production runs at Info. A hot loop calls `log.Debug`. | Nothing is written, and the library allocates nothing. |
-| Structured fields | A handler calls `log.With(F("req", id))` and logs twice. | Both records carry `req=r-7`. The parent logger does not change. |
+| Structured fields | A handler calls `log.With(F("req", id))` and logs two times. | Both records carry `req=r-7`. The parent logger does not change. |
 | Several outputs | Text to stderr and JSON to `app.log`. | One call produces one line in each output. |
 | Level change at run time | An operator sets `app.db` to Debug while the app runs. | The next call on `app.db.pool` writes Debug records. `app.dbx` does not change. |
-| Slow disk | The disk stalls for 50 ms during a burst. | Callers do not wait while the queue has room. When it is full, low levels drop and Error waits. |
-| Visible drops | 2 Info records drop. | The log contains `records dropped: queue full count=2`. |
+| Slow disk | The disk stalls for 50 ms during a burst. | Callers do not wait while the queue has room. |
+| Visible drops | The queue is full, and 2 Info records drop. | The log contains `records dropped: queue full count=2`. Error records wait. |
 | Clean exit | The app returns from `main`. | `Close` writes every queued record, syncs, and closes the file. |
-| Size rotation | `app.log` reaches `MaxBytes`. | It becomes `app.log.1`, older backups shift, and the oldest is deleted. |
 | Disk failure | The log directory disappears. | Records go to stderr. The file reopens after 1 s, 2 s, 4 s, up to the cap. |
+| Size rotation | `app.log` reaches `MaxBytes`. | It becomes `app.log.1`, older backups shift, and the oldest is deleted. |
 | Safe message content | A message holds a newline and a fake `ERROR` line. | The text encoder quotes it. One record is always one line. |
 
-## 6. How We Derive the Entities
+**Try it yourself:** sketch the classes and their operations, then read on.
 
-**Nouns:** logger, log message, level, timestamp, field, context, formatter, layout, appender, handler, destination, file, console, queue, buffer, rotation, configuration, filter, disk error.
+## 6. Layer 1: Filter by Level
+
+**Requirement:** production runs at Info, and a hot loop calls `log.Debug` 200,000 times a second. Nothing is written, and the library allocates nothing.
+
+**First attempt: format the message first, then check the level.**
+
+```text
+call       log.Debug(fmt.Sprintf("row %v", row))
+Sprintf    reflection, 1 to 3 allocations, about 300 ns
+logger     Debug < Info: discard
+per sec    200,000 Sprintf calls, all discarded
+```
+
+**Fails because:** the caller pays the full format cost for records that nobody writes, which breaks Filter by level.
+
+**Invariant (safety):** for a record below the threshold, the library does one atomic load, allocates nothing and formats nothing.
+
+**Smallest change:** a constant message with typed `Field` values, and `Logger.Enabled`, which `log` calls before it builds anything:
+
+```go
+func (l *Logger) Enabled(lv Level) bool { return lv >= Level(l.level.Load()) }
+
+func (l *Logger) log(lv Level, msg string, fields []Field) {
+	if !l.Enabled(lv) { // before any allocation or formatting
+		return
+	}
+	all := make([]Field, 0, len(l.fields)+len(fields)) // Layer 2: a copy
+	all = append(all, l.fields...)
+	all = append(all, fields...)
+	r := Record{Time: l.now(), Level: lv, Logger: l.name, Msg: msg, Fields: all}
+	for _, s := range l.sinks {
+		if err := s.Write(r); err != nil {
+			l.errs.Add(1) // a log call never returns an error
+		}
+	}
+}
+```
+
+The levels are ordered, so one compare replaces a chain of handlers for each level. The variadic `fields` slice stays on the stack of the caller. The call site can still allocate before the check: Go boxes a non-constant value into `any` on the heap when it can escape. zap avoids that with typed fields such as `zap.Int`.
+
+### Your turn
+
+Production runs at Info. What runs for `log.Debug("cache miss", F("key", k))`, and what for `log.Debug("x", F("v", expensive()))`?
+
+<details><summary>Answer</summary>For the first call, one atomic load and a return; the library allocates nothing, though the box of k into any can allocate at the call site. For the second, expensive() runs before the call, because Go evaluates arguments first. Guard it with if log.Enabled(Debug).</details>
+
+> [!IMPORTANT]
+> **P1. Check whether the work is wanted before you do it.** Holds when the check is cheaper than the work, and reads no lock.
+
+## 7. Layer 2: Fields Without Shared Slices
+
+**Requirement:** a handler calls `log.With(F("req", id))` and logs two times. Both records carry `req=r-7`, and the parent does not change.
+
+**First attempt: `With` appends to the field slice of the parent.**
+
+```text
+parent     fields len 1, cap 2: [svc=api, _]
+child A    append req=r-7   writes slot 1: [svc=api, req=r-7]
+child B    append req=r-8   writes slot 1: [svc=api, req=r-8]
+child A    logs req=r-8
+```
+
+**Fails because:** both children share the backing array of the parent, so B overwrites A's field. That breaks Structured fields. A caller that reuses its own `[]Field` after the call has the same problem with the record.
+
+**Invariant (safety):** a `Record` and a child logger never share a backing array with another logger or with the caller.
+
+**Smallest change:** `With` uses the full slice expression, which sets the capacity to the length, so `append` always copies. `log` copies the fields of the call into a new slice (Layer 1):
+
+```go
+// With returns a child logger that adds fields to every record.
+func (l *Logger) With(fields ...Field) *Logger {
+	c := *l
+	c.fields = append(l.fields[:len(l.fields):len(l.fields)], fields...)
+	return &c
+}
+```
+
+> [!IMPORTANT]
+> **P2. Copy a slice before you keep it or append to it, when another owner can still write it.** Holds when the slice came from a caller or a parent that may reuse its backing array.
+
+## 8. Layer 3: Level Change at Run Time
+
+**Requirement:** an operator sets `app.db` to Debug while the app runs. The next call on `app.db.pool` writes Debug records, and `app.dbx` does not change.
+
+**First attempt: copy the resolved level into each `Logger` when it is built.**
+
+```text
+start      reg.Logger("app.db.pool")    level copied: Info
+later      reg.SetLevel("app.db", Debug)
+next call  pool.Debug("x")              still Info: dropped
+```
+
+**Fails because:** the change does not reach loggers that already exist, and most loggers are built at start. That breaks Level change at run time. A lookup of the dotted name on every call reaches them, but puts a map lookup and a lock on the hot path.
+
+**Invariant (safety):** after `SetLevel` returns, every logger of a name that matches sees the new level on its next call. A rule on `app.db` never matches `app.dbx`.
+
+**Smallest change:** the `Registry` keeps one `*atomic.Int32` for each name, shared by every `Logger` of that name. `SetLevel` resolves every name again under the registry lock and stores the results:
+
+```go
+func (r *Registry) SetLevel(prefix string, lv Level) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if prefix == "" {
+		r.root = lv
+	} else {
+		r.rules[prefix] = lv
+	}
+	for name, v := range r.loggers {
+		v.Store(int32(r.resolve(name)))
+	}
+}
+```
+
+`resolve` walks up the dotted name: `app.db.pool`, then `app.db`, then `app`, then the root level. It splits only at dots, so a rule on `app.db` never matches `app.dbx`. A change of level is rare, and a read happens on every call, so the cost goes to the write.
+
+> [!IMPORTANT]
+> **P3. Pay the cost on the rare write, so that the frequent read is one load.** Holds when writes are rare, and the set of readers is known to the writer.
+
+## 9. Layer 4: Write Off the Caller
+
+**Requirement:** the disk stalls for 50 ms during a burst. Callers do not wait while the queue has room.
+
+**First attempt: encode and write on the caller, under one mutex.**
+
+```text
+16 goroutines, 50k records/s, a write is about 5 µs
+t=0 ms      G1 holds the mutex; write() stalls 50 ms
+t=0-50 ms   G2 to G16 wait for the mutex
+result      p99 request latency rises by 50 ms
+```
+
+**Fails because:** disk latency becomes request latency, which breaks Slow disk. A queue of `Record` values that the writer goroutine encodes fails another way: a field that holds a map is read later on another goroutine, so the log shows a later value and `-race` reports a data race.
+
+**Invariant (safety):** the output of an `AsyncSink` is written by exactly one goroutine, so records keep FIFO order per sink, and the queue carries bytes, never caller memory.
+
+**Smallest change:** `AsyncSink` encodes on the caller into a pooled buffer, sends the bytes on a bounded channel of `entry` values, and one writer goroutine writes them:
+
+```go
+func (s *AsyncSink) run() {
+	defer close(s.done)
+	for e := range s.queue { // ends when Close closes the queue and it is empty
+		if e.flush != nil { // Layer 6
+			s.reportDrops()
+			e.flush <- s.out.Sync()
+			continue
+		}
+		s.write(*e.buf)
+		s.put(e.buf) // a buffer above 64 KB is not kept in the pool
+		s.reportDrops() // Layer 5
+	}
+	s.reportDrops()
+	s.closeErr = errors.Join(s.out.Sync(), s.out.Close())
+}
+```
+
+The caller pays the encode, about a microsecond. The writer goroutine pays the `write` syscall and any stall. `SyncSink` stays for cheap outputs such as stderr: it encodes and writes on the caller under one lock, with a reused buffer.
+
+> [!IMPORTANT]
+> **P4. Do the slow I/O on one owner goroutine, and hand it a snapshot.** Holds when the caller does not need the result of the I/O, and the snapshot is cheap to make.
+
+## 10. Layer 5: A Full Queue
+
+**Requirement:** the disk stalls long enough to fill the queue. Debug, Info and Warn records may drop, but the log shows `records dropped: queue full count=2`, and Error records wait.
+
+**First attempt: an unbounded queue, so nothing ever waits or drops.**
+
+```text
+disk stalls 10 s at 50k records/s, 300 bytes each
+queued     500k records
+heap       +150 MB; GC pauses grow
+end        OOM kill: every record is lost
+```
+
+**Fails because:** the cost of a slow disk becomes memory growth with no limit. A queue that always drops when full fails the other way: the Error records that explain an incident arrive in a burst, when the queue is full. Both break Visible drops.
+
+**Invariant (safety):** a dropped record is counted and reported in the log, and an Error record is never dropped. **Liveness:** a caller that waits gets room, while the writer goroutine drains the queue.
+
+**Smallest change:** a channel of 1024 entries and an `Overflow` policy for each sink. `Block` waits for room; `DropBelowError` drops low levels and counts them, and the writer goroutine writes a Warn record with the count:
+
+```go
+func (s *AsyncSink) Write(r Record) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.closed { // Layer 6
+		return ErrClosed
+	}
+	bp := s.pool.Get().(*[]byte)
+	*bp = s.enc.Encode((*bp)[:0], r) // the bytes are a snapshot of every field
+	e := entry{buf: bp}
+	select {
+	case s.queue <- e: // the queue has room
+		return nil
+	default:
+	}
+	if s.policy == DropBelowError && r.Level < Error {
+		s.dropped.Add(1) // reportDrops writes the count later
+		s.total.Add(1)
+		s.put(bp)
+		return nil
+	}
+	s.queue <- e // Block, or an Error record: wait for room
+	return nil
+}
+```
+
+At 100k records/s, 1024 entries absorb a 10 ms stall with no wait and no drop, and a full queue holds about 300 KB.
+
+### Your turn
+
+The queue is full, and the policy is `DropBelowError`. One Warn call and one Error call arrive. What does each caller see?
+
+<details><summary>Answer</summary>The Warn call returns at once: the record is dropped and counted, and the writer later writes a Warn record with the count. The Error call waits until the writer takes one entry, then sends.</details>
+
+> [!IMPORTANT]
+> **P5. Bound every queue, and state what happens when it is full.** Holds when the producer can outrun the consumer for longer than memory allows.
+
+## 11. Layer 6: Flush and Close
+
+**Requirement:** the app returns from `main`. `Close` writes every queued record, syncs, and closes the file. A late `Write` from another goroutine returns an error and never panics.
+
+**First attempt: `Close` sets `closed` and closes the queue, with no lock around the send.**
+
+```text
+G1      Write: reads closed = false
+main    Close: closed = true; close(queue)
+G1      queue <- e: panic, send on closed channel
+```
+
+**Fails because:** the check and the send are two steps, and `Close` runs between them, which breaks Clean exit. A `quit` channel in a `select` with the send does not help: if both cases are ready, `select` picks one at random, and a record can enter the buffer after the last drain.
+
+**Invariant (safety):** no goroutine sends on a closed queue, a late `Write` returns `ErrClosed`, and `Close` returns only after every queued record is written.
+
+**Smallest change:** an `RWMutex` in `AsyncSink`. Every sender holds the read lock for its whole send; `Close` takes the write lock, so no send is in progress when it closes the channel:
+
+![Write, Flush and Close through AsyncSink](assets/logging-framework-lld/04-write-flush-close.svg)
+
+```go
+func (s *AsyncSink) Close() error {
+	s.mu.Lock() // waits until no Write or Flush is inside a send
+	if s.closed {
+		s.mu.Unlock()
+		<-s.done
+		return nil
+	}
+	s.closed = true
+	close(s.queue)
+	s.mu.Unlock()
+	<-s.done // the writer goroutine drains the queue, syncs and closes
+	return s.closeErr
+}
+```
+
+`Flush` sends a flush marker under the read lock and waits for the `Sync` result. The marker travels on the same channel as the records, so it is behind every record sent before it, with no second channel and no counter. A sender that waits for room holds the read lock, so `Close` waits for it; that wait ends, because the writer goroutine continues to drain. Go's `RWMutex` stops new readers once a writer waits.
+
+> [!WARNING]
+> `os.Exit` and `log.Fatal` skip deferred calls. Call `reg.Close()` before `os.Exit`, or the queued records are lost.
+
+> [!IMPORTANT]
+> **P6. Close a channel only under a lock that every sender holds for its send.** Holds when several goroutines send and one goroutine decides to stop.
+
+## 12. Layer 7: Disk Failure
+
+**Requirement:** the log directory disappears. Records go to stderr, and the file reopens after 1 s, 2 s, 4 s, up to the cap.
+
+**First attempt: return the write error to the caller, or panic.**
+
+```text
+t=0s    directory deleted
+t=0s    log.Info("order paid")   write: ENOENT
+        returns err: nobody checks it, the record is gone
+        panic: a healthy service dies over a log line
+```
+
+**Fails because:** a log failure becomes an app failure or a silent loss, which breaks Disk failure. A reopen on every write keeps the writer goroutine busy with a failed `open` for each record.
+
+**Invariant (safety):** a log call never returns an error or panics because of the disk, and a broken file sends every record to the fallback. **Liveness:** the file is open again within `MaxRetry` after the disk is back.
+
+**Smallest change:** `RotatingFile` gets the states `Open`, `Broken` and `Closed`, a fallback writer, and a retry wait that doubles. In `Broken`, a write before `retryAt` goes to the fallback; a write after it tries `open`, and a failure calls `fail` again:
+
+```go
+// fail moves to Broken and doubles the wait before the next reopen.
+func (w *RotatingFile) fail() {
+	if w.f != nil {
+		w.f.Close()
+		w.f = nil
+	}
+	w.state = FileBroken
+	w.retry = min(max(2*w.retry, w.cfg.MinRetry), w.cfg.MaxRetry)
+	w.retryAt = w.cfg.Now().Add(w.retry)
+}
+```
+
+With `MinRetry` 1 s and `MaxRetry` 4 s, a failure at t=0 sends records to stderr, a failed open at t=1 s sets the next try to t=3 s, and an open that works at t=3 s moves the file back to `Open`. The same `Write` rotates by size: before a write that would pass `MaxBytes`, it renames `path.N-1` to `path.N` down to `path` to `path.1`, from the oldest backup down, so `rename` never overwrites a file that it still has to move. The guard `size > 0` writes a record larger than `MaxBytes` to an empty file, so rotation cannot loop. A failed rotation also calls `fail`. On SIGHUP after logrotate renames the file, `main` calls `Reopen`.
+
+> [!IMPORTANT]
+> **P7. Let a side dependency that fails fall back, and retry it with a wait that doubles up to a cap.** Holds when the main work does not depend on the result, and a fallback exists.
+
+## 13. How We Derive the Entities
+
+**Nouns:** record, level, message, field, encoder, output, rotating file, console, filter; from the requirements: logger, registry, sink, sync sink, async sink, entry, queue, buffer, text encoder, JSON encoder, stream, rotate config, rotation, context, timestamp, disk error.
 
 | Noun | Becomes | Reason |
 |---|---|---|
-| Logger | Entity → `Logger` | The API that app code calls. It holds a name, a level and the sinks. |
-| Log message | Value Object → `Record` | All fields fixed at the call. Two records with equal fields are equal. |
-| Level | Value Object → `Level` | An ordered enum. The threshold check is one integer compare. |
-| Timestamp | Attribute → `Record.Time` | A field of the record, set from an injected clock. |
+| Logger | Entity → `Logger` | Layer 1: the API that app code calls, with a name, a shared level and the sinks. |
+| Registry | Entity → `Registry` | Layer 3: owns the level rules and one atomic level per name. Without it, `SetLevel` cannot reach loggers that exist. |
+| Record | Event → `Record` | Layer 2: one call logged one message at one time. All fields are fixed at the call. |
+| Level | Value Object → `Level` | Layer 1: an ordered enum. The threshold check is one compare. |
 | Field | Value Object → `Field` | A key-value pair with no identity. |
-| Context | Attribute → `Logger.fields` | Fields that `With` adds to every record of a child logger. |
-| Formatter | Interface → `Encoder` | A strategy: text and JSON are two rules behind one method. |
-| Layout | Synonym → `Encoder` | The log4j name for a formatter. |
-| Appender | Interface → `Sink` | A strategy for delivery: on the caller goroutine, or through a queue. |
-| Handler | Synonym → `Sink` | The `slog` name for an appender. |
-| Destination | Interface → `Output` | A port to the file system or a stream. Tests replace it with a buffer. |
-| File | Entity → `RotatingFile` | It has a lifecycle: Open, Broken, Closed, and a retry timer. |
-| Console | Attribute → `Stream.W` | stderr is an `io.Writer` inside the `Stream` adapter. |
-| Queue | Attribute → `AsyncSink.queue` | A bounded channel that the async sink owns. |
+| Message | Attribute → `Record.Msg` | The text of one call, fixed with the record. |
+| Sink | Interface → `Sink` | Layer 4: a strategy for delivery, on the caller or through a queue. |
+| Sync sink | Implementation → `SyncSink` | Implements `Sink`: encode and write on the caller under one lock. |
+| Async sink | Implementation → `AsyncSink` | Implements `Sink`: encode on the caller; one writer goroutine writes from a bounded queue (Layers 4 to 6). |
+| Entry | Value Object → `entry` | Layers 4 and 6: one queued item, an encoded record or a flush marker. |
+| Encoder | Interface → `Encoder` | A strategy: text and JSON are two rules behind one method. |
+| Text encoder | Implementation → `TextEncoder` | Implements `Encoder`: one text line for each record; it quotes newlines. |
+| JSON encoder | Implementation → `JSONEncoder` | Implements `Encoder`: one JSON object for each record. |
+| Output | Interface → `Output` | A port to the file system or a stream. Tests replace it with a buffer. |
+| Rotating file | Implementation → `RotatingFile` | Implements `Output`. Layer 7: the states `Open`, `Broken`, `Closed`, and a retry wait. |
+| Stream | Implementation → `Stream` | Implements `Output`: it adapts stderr or a buffer. |
+| Rotate config | Value Object → `RotateConfig` | The path, the size limit, the backup count and the retry waits of one file. |
+| Queue | Attribute → `AsyncSink.queue` | Layer 5: a bounded channel that the async sink owns. |
 | Buffer | Attribute → `SyncSink.buf` | A byte slice that the sync sink reuses under its lock. |
+| Context | Attribute → `Logger.fields` | Layer 2: fields that `With` adds to every record of a child logger. |
+| Timestamp | Attribute → `Record.Time` | A field of the record, set from an injected clock. |
 | Rotation | Attribute → `RotateConfig.MaxBytes` | A rule inside `RotatingFile`: a size limit and a backup count. |
-| Configuration | Entity → `Registry` | It owns the level rules, the levels of each name, and the sinks. It lives from start to `Close`. |
-| Filter | Attribute → `Logger.level` | The only filter in scope is the threshold. A general filter is an extension point. |
-| Disk error | Event → `RotatingFile.fail` | An error from the OS. It moves the file to Broken. |
+| Console | Attribute → `Stream.W` | stderr is an `io.Writer` inside the `Stream` adapter. |
+| Filter | Attribute → `Logger.level` | The only filter in scope is the threshold. |
+| Disk error | Attribute → `RotatingFile.state` | An error from the OS. `fail` sets the state `FileBroken`. |
 
 **Responsibilities:** each type that the design keeps, with its one responsibility.
 
@@ -115,16 +417,21 @@ Logger        the call API; checks the level, copies fields, builds the Record, 
 Registry      builds named loggers; owns level rules, the atomic level of each name, and the sinks
 Record        one log event, fixed at the call
 Field         one key-value pair on a Record
-Encoder       turns a Record into bytes (TextEncoder, JSONEncoder)
+Encoder       turns a Record into bytes
+TextEncoder   writes one text line for each Record
+JSONEncoder   writes one JSON object for each Record
 Sink          delivers a Record to an Output (SyncSink, AsyncSink)
 SyncSink      encodes and writes on the caller goroutine under one lock
 AsyncSink     encodes on the caller goroutine; one writer goroutine writes from a bounded queue
-Output        a byte destination with Write, Sync and Close (RotatingFile, Stream)
+entry         one queued item: an encoded record or a flush marker
+Output        takes bytes with Write, Sync and Close
 RotatingFile  a file that rotates by size and falls back to stderr when the disk fails
+RotateConfig  holds the path, the size limit, the backup count and the retry waits of one file
 Stream        adapts stderr or a buffer to Output
+Level         orders the severities; the threshold check is one compare
 ```
 
-## 7. Core Types
+## 14. Core Types
 
 The full code, with a test for each behaviour in this note, is in [labs/lld/logging](../../labs/lld/logging/). Run it with `go test -race ./...`.
 
@@ -132,9 +439,8 @@ The full code, with a test for each behaviour in this note, is in [labs/lld/logg
 
 ```go
 // Level is the severity of a record. A logger writes a record only when
-// the record's level is at or above the logger's threshold.
+// its level is at or above the threshold of the logger.
 type Level int32
-
 const (
 	Debug Level = iota
 	Info
@@ -145,14 +451,12 @@ const (
 
 // Overflow says what AsyncSink.Write does when the queue is full.
 type Overflow int
-
 const (
 	Block          Overflow = iota // wait for room; no record is lost
 	DropBelowError                 // drop Debug, Info and Warn; Error still waits
 )
 
 type FileState int
-
 const (
 	FileOpen   FileState = iota // writes go to the file
 	FileBroken                  // writes go to the fallback until a reopen works
@@ -169,8 +473,7 @@ type Field struct {
 	Value any
 }
 
-// Record is immutable after Logger.log builds it.
-// Fields is a new slice that no caller can change.
+// Record is immutable after Logger.log builds it. Fields is a new slice.
 type Record struct {
 	Time   time.Time
 	Level  Level
@@ -258,7 +561,7 @@ type AsyncSink struct {
 	out      Output
 	policy   Overflow
 	queue    chan entry
-	mu       sync.RWMutex // Write and Flush hold it to read; Close holds it to write
+	mu       sync.RWMutex  // Write and Flush hold it to read; Close holds it to write
 	closed   bool
 	done     chan struct{} // closed when the writer goroutine exits
 	closeErr error         // set by the writer goroutine before done
@@ -286,7 +589,7 @@ type TextEncoder struct{}
 type JSONEncoder struct{}
 ```
 
-## 8. Entity and Communication Diagram
+## 15. Entity and Communication Diagram
 
 ```mermaid
 classDiagram
@@ -422,98 +725,28 @@ classDiagram
     Encoder ..> Record : reads
 ```
 
-## 9. Design Patterns Used
+## 16. Design Patterns Used
 
 | Pattern | Where | Why it fits |
 |---|---|---|
-| Strategy | `Encoder`: `TextEncoder`, `JSONEncoder` | stderr wants text and the file wants JSON. Each sink picks its encoder; the logger does not know about formats. |
-| Strategy | `Sink`: `SyncSink`, `AsyncSink` | Where the write runs is a per-destination choice. stderr is cheap and runs inline; a file can stall and goes through a queue. |
-| Adapter | `Output`: `RotatingFile`, `Stream` | The sinks see three methods. Tests replace the disk with a buffer, and `Stream` makes stderr look like a file. |
-| Prototype | `Logger.With` | A child logger is a copy with more fields. Request code adds context without a lock and without a change to the parent. |
-| Registry | `Registry` | One owner for level rules, so `SetLevel` reaches every logger with that name prefix. |
-| Null Object | `Off` threshold | A muted logger keeps the same API. Callers do not check for nil. |
+| Strategy | `Encoder`: `TextEncoder`, `JSONEncoder` | stderr wants text and the file wants JSON. Each sink picks its encoder; the logger knows no format. |
+| Strategy | `Sink`: `SyncSink`, `AsyncSink` | Where the write runs is a choice for each destination: stderr inline, a file through a queue (Layer 4). |
+| Adapter | `Output`: `RotatingFile`, `Stream` | The sinks see three methods. `Stream` makes stderr look like a file, and tests use a buffer. |
+| Registry | `Registry` | One owner for level rules, so `SetLevel` reaches every logger with that name prefix (Layer 3). |
 
 ### SOLID in This Design
 
 **Single Responsibility:** `Logger` changes when the call API changes; an `Encoder` changes with a format; `AsyncSink` changes with queue and overflow rules; `RotatingFile` changes with file and failure rules; `Registry` changes with level configuration.
 
-**Open/Closed:** a logfmt or protobuf format is a new `Encoder`. A syslog or network destination is a new `Output`. `Logger`, `Registry` and both sinks stay as they are.
+**Open/Closed:** a logfmt or protobuf format is a new `Encoder`. A syslog or network destination is a new `Output`. `Logger`, `Registry` and both sinks do not change.
 
-**Liskov Substitution:** every `Encoder` appends exactly one record with one trailing newline and never fails. Every `Sink` copies what it needs before `Write` returns and returns `ErrClosed` after `Close`. Every `Output` treats one `Write` call as one record and makes `Close` idempotent.
+**Liskov Substitution:** every `Encoder` appends exactly one record with one trailing newline and never fails. Every `Sink` copies what it needs before `Write` returns and returns `ErrClosed` after `Close`. Every `Output` treats one `Write` call as one record and makes `Close` safe to call two times.
 
-**Interface Segregation:** `Encoder` has one method; `Output` is `io.Writer` plus `Sync` and `Close`. `Sink` is at risk: if stats such as `Dropped` or `Failed` move into it, `SyncSink` must fake them. Keep stats on the concrete types, or add a separate `Stats` interface.
+**Interface Segregation:** `Encoder` has one method; `Output` is `io.Writer` plus `Sync` and `Close`. `Sink` is at risk: if stats such as `Dropped` move into it, `SyncSink` must fake them. Keep stats on the concrete types, or add a separate `Stats` interface.
 
-**Dependency Inversion:** `Logger` holds `[]Sink`; sinks hold `Encoder` and `Output`. All of them are wired in `NewRegistry`, `NewSyncSink` and `NewAsyncSink`. No business method calls `os.OpenFile` except `RotatingFile`, which is the adapter.
+**Dependency Inversion:** `Logger` holds `[]Sink`; sinks hold `Encoder` and `Output`. All of them are wired in `NewRegistry`, `NewSyncSink` and `NewAsyncSink`. Only `RotatingFile`, the adapter, calls `os.OpenFile`.
 
-## 10. Conceptual Foundations
-
-### Level threshold
-
-A threshold is one integer per logger name. A record passes when `record.Level >= threshold`. The levels are ordered, so one compare replaces a per-level handler chain. The check runs before the logger builds anything:
-
-```go
-func (l *Logger) Enabled(lv Level) bool { return lv >= Level(l.level.Load()) }
-
-func (l *Logger) log(lv Level, msg string, fields []Field) {
-	if !l.Enabled(lv) { // before any allocation or formatting
-		return
-	}
-	// ...
-}
-```
-
-The variadic `fields` slice stays on the caller's stack, so a disabled `log.Debug("x", F("k", 1))` allocates nothing (`TestLevelFilterSkipsBeforeBuildingRecord`). The call site can still allocate before the check: Go boxes a non-constant value into `any` on the heap when it can escape. zap avoids that with typed fields such as `zap.Int`, which keep an integer in a struct field instead of `any`. A field whose value is costly to compute also runs before the call. Guard it with `if log.Enabled(Debug) { ... }`.
-
-### Dotted names
-
-`Registry.resolve` walks up the name until it finds a rule:
-
-```text
-name: app.db.pool
-  rules["app.db.pool"]?  no
-  rules["app.db"]?       yes → Debug
-name: app.dbx
-  rules["app.dbx"]?      no
-  rules["app"]?          no
-  root                   → Warn        ("app.db" is not a dotted prefix of "app.dbx")
-```
-
-Each name has one `*atomic.Int32`, shared by every `Logger` with that name. `SetLevel` resolves all names again under the registry lock and stores the results. The hot path does one atomic load and no map lookup. Writes are rare (an operator command), reads happen on every call, so the cost goes to the write.
-
-### Encode on the caller, write on the writer goroutine
-
-An async sink can encode in two places. If the writer goroutine encodes, the record holds caller memory, such as a map in a field, until the writer reads it. The caller can change that map in the meantime: the log shows a later value, and `-race` reports a data race. So `AsyncSink.Write` encodes on the caller goroutine into a pooled buffer, and only bytes go on the queue. The caller pays for the encode, which is about a microsecond. The writer goroutine pays for the `write` syscall and any disk stall, which can be 10 to 100 ms.
-
-## 11. External Inputs
-
-The library meets the operating system at the `Output` boundary. Each OS signal becomes a typed call or state change:
-
-| OS signal | Software event | Handler |
-|---|---|---|
-| `write` returns `ENOSPC` or `EIO` | Write error | `RotatingFile.fail`: Broken, fallback, retry timer |
-| `rename` or `open` fails during rotation | Rotate error | `RotatingFile.fail` |
-| SIGHUP after logrotate renames the file | Reopen request | `RotatingFile.Reopen` |
-| Operator command or config reload | Level change | `Registry.SetLevel` |
-| Process shutdown (`main` returns, SIGTERM) | Close request | `Registry.Close` |
-| A slow disk or a full pipe on stderr | Long `Write` call | The writer goroutine waits; the queue absorbs the burst |
-
-`Output` is the adapter. Production wires `RotatingFile` and `Stream{os.Stderr}`; tests wire a `bytes.Buffer` or the `gated` fake, which holds each `Write` until the test opens a gate. The app wires signals to the library in `main`:
-
-```go
-hup := make(chan os.Signal, 1)
-signal.Notify(hup, syscall.SIGHUP)
-go func() {
-	for range hup {
-		file.Reopen()
-	}
-}()
-defer reg.Close() // drains every queue before main returns
-```
-
-> [!WARNING]
-> `os.Exit` and `log.Fatal` skip deferred calls. Call `reg.Close()` before `os.Exit`, or the queued records are lost.
-
-## 12. State Machine: AsyncSink
+## 17. State Machine: AsyncSink
 
 ![State machine: AsyncSink](assets/logging-framework-lld/02-async-sink-states.svg)
 
@@ -533,11 +766,9 @@ defer reg.Close() // drains every queue before main returns
 | Closed | Write | | Closed | return ErrClosed |
 | Closed | Close | | Closed | return nil |
 
-`Close` returns only after the Closing to Closed step, because it waits on `done`. A second `Close` also waits on `done` and returns nil.
+`Close` returns only after the step from Closing to Closed, because it waits on `done` (Layer 6).
 
-## 13. Sub-Component Lifecycle: RotatingFile
-
-The file is the only part that touches a disk, so it is the part that fails. A full disk, a deleted directory or a revoked permission must not crash the app, and must not make each call wait on a failed `open`. `RotatingFile` has its own state and a retry wait that doubles.
+## 18. Sub-Component Lifecycle: RotatingFile
 
 ![State machine: RotatingFile](assets/logging-framework-lld/03-rotating-file-states.svg)
 
@@ -557,290 +788,9 @@ The file is the only part that touches a disk, so it is the part that fails. A f
 | Broken | Close | | Closed | |
 | Closed | Write | | Closed | return ErrClosed |
 
-A failed first open returns an error from `OpenRotatingFile`. A bad path is a configuration error, and startup is the time to report it.
+A failed first open returns an error from `OpenRotatingFile`: a bad path is a configuration error, and startup is the time to report it. `State()` and `Lost()` give the part of the file in a health snapshot, and an alert fires on `Broken`.
 
-### Rotation with MaxBytes = 10, Backups = 2
-
-Each line is 8 bytes, so two lines never fit in one file:
-
-```text
-write "a"   app.log: a                                    size 8
-write "b"   8+8 > 10 → rotate
-            ┌──────────────────────────────────────────┐
-            │ close app.log                            │
-            │ rename app.log.1 → app.log.2  (none yet) │
-            │ rename app.log   → app.log.1             │
-            │ open new app.log                         │
-            └──────────────────────────────────────────┘
-            app.log: b    app.log.1: a
-write "c"   rotate        app.log: c    app.log.1: b    app.log.2: a
-write "d"   rotate        app.log: d    app.log.1: c    app.log.2: b     ("a" is overwritten)
-```
-
-The loop shifts from the oldest backup down, so `rename` never overwrites a file that it still has to move. `TestRotateKeepsNewestBackups` checks this sequence.
-
-### Disk failure, MinRetry = 1 s, MaxRetry = 4 s
-
-```text
-t=0s  write "one"    Open     file
-      (directory deleted)
-t=0s  write "two"    rotate: rename fails → Broken, retry = 1s, retryAt = 1s    fallback, lost 1
-t=1s  write "three"  now ≥ retryAt, open fails → retry = 2s, retryAt = 3s       fallback, lost 2
-t=2s  write "four"   now < retryAt                                              fallback, lost 3
-      (directory back)
-t=3s  write "five"   now ≥ retryAt, open ok → Open, retry = 0                   file
-```
-
-`TestBrokenFileUsesFallbackThenRecovers` runs these steps with a fake clock.
-
-### Configuration limits
-
-| Knob | Too low | Too high |
-|---|---|---|
-| `MaxBytes` | Many small files; rotation (two renames and an open) runs often. | One file is too large to open or ship quickly. |
-| `Backups` | History is lost before anyone reads it. | Disk use grows; the disk fills and the file moves to Broken. |
-| `MinRetry` | A failed disk gets an `open` call on almost every write. | A short failure keeps records on stderr longer than needed. |
-| `MaxRetry` | Same as a low `MinRetry` during a long outage. | The file stays broken for minutes after the disk is back. |
-
-### The file in the snapshot
-
-`State()` and `Lost()` report the file's part of the health snapshot. A health endpoint shows `Broken` and the lost count, and an alert fires on `Broken`. `AsyncSink.Dropped()` and `Failed()` are the queue's part of the same snapshot.
-
-## 14. Why Not the Naive Approach?
-
-### Naive 1: Format first, check the level later
-
-```text
-log.Debug(fmt.Sprintf("row %v", row))       production level: Info
-  Sprintf runs: reflection, one allocation        ~300 ns, 1-3 allocs
-  logger checks level → Debug < Info → discard
-10 Debug calls per request × 20k requests/s = 200k Sprintf calls/s, all discarded
-```
-
-**Fails because:** the caller pays the full format cost for records that nobody writes. Constant messages with typed fields and a level check before the record exists make the disabled call free.
-
-### Naive 2: A chain of handlers, one for each level
-
-```text
-Error handler → Warn handler → Info handler → Debug handler
-log.Info("x"): Error? no → Warn? no → Info? yes → write
-               + each handler holds its own outputs
-```
-
-**Fails because:** the levels are ordered, so the chain only rebuilds `level >= threshold` with N pointer hops. It also couples "which records" with "where they go". A per-sink threshold, if needed, is one more integer on the sink.
-
-### Naive 3: Write to the file under one global mutex on the caller goroutine
-
-```text
-16 request goroutines, 50k records/s total, normal write ~5 µs
-t=0ms    G1 takes the mutex, write() → disk stall 50 ms
-t=0-50ms G2..G16 wait on the mutex           15 goroutines × 50 ms = 750 ms of request time lost
-         p99 request latency jumps by 50 ms
-```
-
-**Fails because:** disk latency becomes request latency, and one stall stops every goroutine that logs. The global mutex also serializes the encode work, which needs no lock.
-
-### Naive 4: An unbounded queue, or one goroutine per record
-
-```text
-disk stalls 10 s at 50k records/s, 300 bytes each
-unbounded slice:   500k records × 300 B = 150 MB of new heap, GC pauses grow
-goroutine/record:  500k goroutines × ~4 KB stack = 2 GB; no order between records
-```
-
-**Fails because:** the cost of a slow disk becomes memory growth with no limit, and the process can die of OOM. A goroutine per record also loses FIFO order. A bounded queue makes the trade explicit: wait, or drop and count.
-
-## 15. Chosen Algorithm: Visualised
-
-`AsyncSink.Write` decides what happens to one record. The queue below has capacity 4.
-
-### Case 1: The queue has room
-
-```text
-queue  [r1 r2 __ __]   Write(r3, Info)
-       [r1 r2 r3 __]   send succeeds at once
-```
-
-**Result:** the caller pays the encode and one channel send, then returns. This is the normal path.
-
-### Case 2: The queue is full, policy Block
-
-```text
-queue  [r1 r2 r3 r4]   Write(r5, Debug), policy Block
-       caller waits ......... writer takes r1
-       [r2 r3 r4 r5]   send succeeds
-```
-
-**Result:** no record is lost. The caller waits as long as the writer needs for one record. Back-pressure reaches the app.
-
-### Case 3: The queue is full, policy DropBelowError, level below Error
-
-```text
-queue  [r1 r2 r3 r4]   Write(r5, Info), policy DropBelowError
-       discard r5, dropped = 1, return at once
-later  writer writes r1, then sees dropped = 1:
-       WARN logging "records dropped: queue full" count=1
-```
-
-**Result:** the caller never waits for Debug, Info or Warn. The log shows the size of each gap.
-
-### Case 4: The queue is full, policy DropBelowError, level Error
-
-```text
-queue  [r1 r2 r3 r4]   Write(e1, Error), policy DropBelowError
-       caller waits ......... writer takes r1
-       [r2 r3 r4 e1]
-```
-
-**Result:** Error records behave as in Case 2. The records that explain an incident are the last ones the library may lose.
-
-### Case 5: The sink is closed
-
-```text
-closed = true          Write(r9, Error)
-       return ErrClosed; nothing is encoded or queued
-```
-
-**Result:** a late call from a goroutine that outlives shutdown gets an error and cannot panic on a closed channel. `Logger` counts the error in `Registry.Errors`.
-
-## 16. Chosen Algorithm: Code
-
-```go
-func (s *AsyncSink) Write(r Record) error {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	// Case 5
-	if s.closed {
-		return ErrClosed
-	}
-	// Encode now, on the caller's goroutine: the bytes are a snapshot of
-	// every field value at the moment of the call.
-	bp := s.pool.Get().(*[]byte)
-	*bp = s.enc.Encode((*bp)[:0], r)
-	e := entry{buf: bp}
-
-	// Case 1
-	select {
-	case s.queue <- e:
-		return nil
-	default:
-	}
-	// Case 3
-	if s.policy == DropBelowError && r.Level < Error {
-		s.dropped.Add(1)
-		s.total.Add(1)
-		s.put(bp)
-		return nil
-	}
-	// Case 2 and Case 4
-	s.queue <- e
-	return nil
-}
-```
-
-The first `select` with `default` tries the send without a wait. Only a full queue reaches the policy check, so the common path has no branch on the policy.
-
-## 17. Communication Protocol
-
-```mermaid
-sequenceDiagram
-    participant C as Caller goroutine
-    participant L as Logger
-    participant A as AsyncSink.Write
-    participant Q as queue (cap 1024)
-    participant W as Writer goroutine
-    participant O as RotatingFile
-    C->>L: Info("start", F("path", "/orders"))
-    L->>L: Enabled(Info), copy fields, build Record
-    L->>A: Write(record)
-    A->>A: RLock, encode into pooled buf
-    A->>Q: send entry{buf}
-    A-->>C: return (no disk I/O)
-    W->>Q: receive entry
-    W->>O: Write(buf)
-    W->>W: return buf to pool, report drops
-    C->>A: Flush()
-    A->>Q: send entry{flush: ack}
-    W->>Q: receive flush marker
-    W->>O: Sync()
-    W-->>C: ack ← Sync result
-    C->>A: Close()
-    A->>A: Lock, closed = true, close(queue), Unlock
-    W->>Q: drain the rest
-    W->>O: Sync(), Close()
-    W-->>C: close(done)
-```
-
-The command type is `entry`. A record and a flush marker travel on the same channel, so a flush marker is behind every record sent before it. `Flush` needs no second channel and no counter.
-
-```go
-type entry struct {
-	buf   *[]byte    // encoded record; nil for a flush marker
-	flush chan error // non-nil for a flush marker; gets the Sync result
-}
-```
-
-The queue capacity is 1024 entries. At 100k records/s, 1024 entries absorb a 10 ms disk stall with no wait and no drop. At 300 bytes a record, the full queue holds about 300 KB.
-
-`Flush` sends a marker and waits for the answer. It holds the read lock only for the send, so `Close` can start while a `Flush` waits for its ack:
-
-```go
-func (s *AsyncSink) Flush() error {
-	ack := make(chan error, 1)
-	s.mu.RLock()
-	if s.closed {
-		s.mu.RUnlock()
-		return ErrClosed
-	}
-	s.queue <- entry{flush: ack}
-	s.mu.RUnlock()
-	return <-ack
-}
-```
-
-The writer goroutine is the only reader of the queue and the only caller of the output:
-
-```go
-func (s *AsyncSink) run() {
-	defer close(s.done)
-	for e := range s.queue { // ends when Close closes the queue and it is empty
-		if e.flush != nil {
-			s.reportDrops()
-			e.flush <- s.out.Sync()
-			continue
-		}
-		s.write(*e.buf)
-		s.put(e.buf)
-		s.reportDrops()
-	}
-	s.reportDrops()
-	s.closeErr = errors.Join(s.out.Sync(), s.out.Close())
-}
-```
-
-`Close` takes the write lock. Every sender holds the read lock for its whole send, so when `Close` has the lock, no send is in progress, and `close(queue)` cannot panic a sender:
-
-```go
-func (s *AsyncSink) Close() error {
-	s.mu.Lock() // waits until no Write or Flush is inside a send
-	if s.closed {
-		s.mu.Unlock()
-		<-s.done
-		return nil
-	}
-	s.closed = true
-	close(s.queue)
-	s.mu.Unlock()
-	<-s.done
-	return s.closeErr
-}
-```
-
-A sender that waits in Case 2 holds the read lock, so `Close` waits for it. That wait ends, because the writer goroutine continues to drain the queue. Go's `RWMutex` stops new readers once a writer waits, so new `Write` calls after `Close` starts see `closed` and return `ErrClosed`.
-
-**Why not a shared mutex around the output?** With a mutex, each caller does its own `write` syscall. At 50k records/s and 5 µs a write, the lock is held 25% of the time, and callers queue on it even with a fast disk. During a 50 ms stall every caller waits 50 ms. The channel gives the same single-writer order, and the caller waits only when 1024 records are already in front of it.
-
-## 18. Concurrency Model
+## 19. Concurrency Model
 
 ```text
  caller goroutines (any number)                            one writer goroutine per AsyncSink
@@ -857,116 +807,69 @@ A sender that waits in Case 2 holds the read lock, so `Close` waits for it. That
    Registry (mutex for rules and names)
 ```
 
-Shared state and its guard:
+`RotatingFile` keeps a mutex, although its async sink calls it from one goroutine: `Reopen` comes from the SIGHUP goroutine.
 
-| State | Writer | Readers | Guard |
-|---|---|---|---|
-| A logger's level | `Registry.SetLevel` | every log call | `atomic.Int32` |
-| `Registry.rules`, `loggers` | `SetLevel`, `Logger` | `SetLevel`, `Logger` | `Registry.mu` |
-| `Logger.fields` | `With`, once, at creation | log calls | immutable after creation |
-| `AsyncSink.closed`, the queue's open state | `Close` | `Write`, `Flush` | `AsyncSink.mu` (RW) |
-| The output of an `AsyncSink` | the writer goroutine | none | one goroutine |
-| `RotatingFile` fields | `Write`, `Reopen`, `Close` | `State`, `Lost` | `RotatingFile.mu` |
-
-`RotatingFile` keeps a mutex, although its async sink calls it from one goroutine. `Reopen` comes from the SIGHUP goroutine, and a `SyncSink` can also wrap the file.
-
-**Ownership invariant:** the `Output` of an `AsyncSink` is written by exactly one goroutine, the writer goroutine of that sink, and a `Record` is never changed after `Logger.log` builds it.
+**Ownership invariant:** the `Output` of an `AsyncSink` is written by exactly one goroutine, the writer goroutine of that sink, and a `Record` never changes after `Logger.log` builds it.
 
 **Concurrency patterns:**
 
-- Producer-consumer, in `AsyncSink` queue and writer goroutine: disk latency moves off the caller. The bounded queue makes the cost of a slow disk an explicit policy, not memory growth.
+- Producer-consumer, in `AsyncSink`: callers encode and send, and one writer goroutine writes. The bounded queue turns a slow disk into an explicit policy, not memory growth.
 
-## 19. Key Design Decisions and Rejected Alternatives
+## 20. Key Design Decisions and Rejected Alternatives
 
 ### Encode on the caller goroutine
 
 **Chosen:** `AsyncSink.Write` encodes into a pooled buffer before the send. Only bytes cross to the writer goroutine.
 
-**Rejected: put the `Record` on the queue and encode on the writer goroutine.** A field that holds a map or a pointer is read later on another goroutine. The log shows a later value, and the race detector reports a data race.
+**Rejected: queue the `Record` and encode on the writer goroutine.** A field that holds a map is read later on another goroutine, which is a data race. Layer 4.
 
 ### A bounded queue with a policy for each sink
 
 **Chosen:** a 1024-entry channel. `Block` for an audit log; `DropBelowError` for the app log, with a Warn record for each gap.
 
-**Rejected: an unbounded queue.** A long stall turns into heap growth and an OOM kill, which loses every record.
+**Rejected: an unbounded queue.** A long stall turns into heap growth and an OOM kill. Layer 5.
 
-**Rejected: always drop when full.** The Error records that explain an incident are the ones that arrive in a burst, when the queue is full.
+**Rejected: always drop when full.** The Error records of an incident arrive in a burst, when the queue is full. Layer 5.
 
 ### An atomic level for each name
 
 **Chosen:** `Registry` keeps one `*atomic.Int32` per name and stores new values on `SetLevel`.
 
-**Rejected: resolve the dotted name on every call.** That is a map lookup and a string walk on the hot path, under a lock.
+**Rejected: copy the level into each `Logger` at creation.** A change does not reach loggers that exist. Layer 3.
 
-**Rejected: copy the level into each `Logger` at creation.** A level change would not reach loggers that already exist, which are most of them.
-
-### Errors never reach the caller
-
-**Chosen:** a log call returns nothing. Sink errors increment `Registry.Errors`; the file falls back to stderr.
-
-**Rejected: return an error from `Info`.** Nobody checks it, and no caller can do better than the library about a full disk.
-
-**Rejected: panic on a write error.** A logging failure takes down a service that was otherwise healthy.
+**Rejected: resolve the dotted name on every call.** A map lookup and a lock on the hot path. Layer 3.
 
 ### Close under a write lock, sends under a read lock
 
-**Chosen:** `RWMutex`: senders hold the read lock for the send; `Close` takes the write lock, sets `closed`, then closes the channel.
+**Chosen:** senders hold the read lock for the send; `Close` takes the write lock, sets `closed`, then closes the channel.
 
-**Rejected: a `quit` channel in a `select` with the send.** If both cases are ready, `select` picks one at random. A record can enter the buffer after the writer's last drain and is lost with no error.
+**Rejected: a `quit` channel in a `select` with the send.** A record can enter the buffer after the last drain and is lost. Layer 6.
 
-**Rejected: `recover` from the panic of a send on a closed channel.** It hides the race, and the record is still lost.
-
-### Size rotation inside the library
-
-**Chosen:** `RotatingFile` rotates by size and also exposes `Reopen` for logrotate.
-
-**Rejected: only external rotation with copy and truncate.** Records written between the copy and the truncate are lost, and the file offset can leave a hole of zero bytes.
-
-## 20. Edge Cases the Interviewer Will Probe
+## 21. Edge Cases the Interviewer Will Probe
 
 | Scenario | Handling |
 |---|---|
-| A disabled `log.Debug` in a hot loop | `Enabled` returns first; the library allocates nothing, tested with `testing.AllocsPerRun`. A non-constant value boxed into `any` can still allocate at the call site. |
-| A field value is costly to compute | The caller guards it with `if log.Enabled(Debug)`. The library cannot skip an argument that is already evaluated. |
-| The caller reuses its `[]Field` slice after the call | `log` copies the fields into a new slice. `TestRecordDoesNotAliasCallerSlice` changes the slice afterwards. |
-| Two children of one parent call `With` | The full slice expression `fields[:n:n]` forces a copy, so neither child overwrites the other's field. |
 | A message contains `\n2026 ERROR fake` | `TextEncoder` quotes the message; `JSONEncoder` escapes `\n`. One record is one line. |
 | A field value is a channel or `NaN` | `json.Marshal` fails, so the encoder writes `fmt.Sprint(v)` as a string. The record is not lost. |
-| A rule on `app.db` and a logger named `app.dbx` | `resolve` walks by dots, so `app.dbx` does not match. |
 | `SetLevel("app", Off)` while `app.db` has a rule | The closer rule wins, so `app.db.pool` still writes. |
-| The disk stalls and the queue fills | `DropBelowError` drops Debug, Info and Warn and counts them. Error waits. `Block` waits for all. |
-| 8 goroutines write while another calls `Close` | Each `Write` succeeds or returns `ErrClosed`; no panic. Tested under `-race`. |
-| `Flush` while other goroutines write | The marker follows every record sent before `Flush`. Later records can land after it. |
-| `os.Exit(1)` after an error | Deferred `Close` does not run. Call `reg.Close()` first. |
-| `Close` called two times | The second call waits on `done` and returns nil. |
-| The log directory is deleted | Rotation fails; Broken; records go to stderr; reopen after 1 s, 2 s, 4 s. |
-| logrotate renames the file | Records go to the old inode until SIGHUP calls `Reopen`. |
-| One record is larger than `MaxBytes` | The guard `size > 0` writes it to an empty file, so rotation cannot loop. |
-| One 1 MB record | Its buffer is not returned to the pool (cap > 64 KB), so the pool does not keep 1 MB slices. |
 | The writer goroutine hangs in `write` (NFS) | `Block` callers wait as well. With `DropBelowError`, only Error calls wait. A `Close` timeout is an extension. |
 
-## 21. Extension Points
+## 22. Extension Points
 
 | Extension | What changes |
 |---|---|
 | A new format such as logfmt | A new `Encoder`. Sinks and `Logger` do not change. |
-| syslog, journald or a network collector | A new `Output`. Put it behind an `AsyncSink`, so network latency stays off the caller. |
-| Rotation by time (daily files) | A new rule in `RotatingFile`: rotate when the day of `Now()` changes. `Output` does not change. |
-| Sampling (first 100 per second, then 1 in 100) | A `SamplingSink` that wraps a `Sink` and counts by message per second. `Logger` does not change. |
-| A per-sink threshold (Debug to file, Warn to stderr) | A `LevelSink` wrapper that checks `r.Level` before it calls the inner `Sink`. |
-| A general filter (by field, by message) | A `Filter` interface with `Allow(Record) bool`, checked in a wrapper `Sink`. |
-| Caller file and line | `Logger.log` calls `runtime.Caller(2)` when a registry option is on, and adds a `Record.Caller` field. It costs about 1 µs. |
-| Trace ID from `context.Context` | `Logger.InfoContext(ctx, ...)` reads the trace ID and adds it as a `Field`. |
-| `Close` with a deadline | `AsyncSink.CloseTimeout(d)`: stop the wait on `done` after `d` and report the count still queued. |
-| Records that redact secrets | A `Redactor` step in the `Encoder` that masks keys such as `password` or `token`. |
+| syslog, journald or a network collector | A new `Output`, behind an `AsyncSink`, so network latency stays off the caller. |
+| Rotation by time (daily files) | A new rule in `RotatingFile`: rotate when the day of `Now()` changes. |
+| A threshold for each sink | A `LevelSink` wrapper that checks `r.Level` before it calls the inner `Sink`. |
 
-## 22. Staff-Level Summary
+## 23. Staff-Level Summary
 
 ```text
-CALL     Logger.Info ──► Enabled? (atomic load)              Null object: Off; one load when disabled
+CALL     Logger.Info ──► Enabled? (atomic load)              one load when disabled
             │ yes
             ▼
-         build Record (copy fields)                          Prototype: With; Record is immutable
+         build Record (copy fields)                          Record is immutable
             │
             ▼ for each Sink                                  Strategy: Sink
    ┌────────┴──────────────┐
@@ -982,17 +885,109 @@ CONFIG   Registry: dotted-name rules ──► one atomic level per name ──�
 
 ### Invariants
 
-1. **Free when off.** For a record below the threshold, the library does one atomic load, allocates nothing and formats nothing.
-2. **Immutable record.** A `Record` and its bytes never change after the call returns; an async sink queues bytes, not caller memory.
-3. **Single writer.** The output of an `AsyncSink` is written by exactly one goroutine, so records keep FIFO order per sink.
-4. **No silent loss.** A dropped record is counted and reported in the log; an Error record is never dropped; `Close` drains every queued record.
-5. **No panic on shutdown.** No goroutine sends on a closed queue; a late `Write` returns `ErrClosed`.
-6. **Logging never fails the app.** A disk error moves the file to Broken and records go to the fallback; no log call returns an error or panics.
-7. **One record, one line.** Each `Output.Write` call gets exactly one whole record, and encoders escape newlines.
+1. **Free when off.** For a record below the threshold, the library does one atomic load, allocates nothing and formats nothing. Safety.
+2. **Immutable record.** A `Record` and its bytes never change after the call returns; an async sink queues bytes, not caller memory. Safety.
+3. **Single writer.** The output of an `AsyncSink` is written by exactly one goroutine, so records keep FIFO order per sink. Safety.
+4. **No silent loss.** A dropped record is counted and reported in the log, an Error record is never dropped, and `Close` drains every queued record. Liveness, while the writer goroutine can write.
+5. **No panic on shutdown.** No goroutine sends on a closed queue; a late `Write` returns `ErrClosed`. Safety.
+6. **Logging never fails the app.** A disk error moves the file to Broken and records go to the fallback; no log call returns an error or panics. Safety.
+7. **One record, one line.** Each `Output.Write` call gets exactly one whole record, and encoders escape newlines. Safety.
 
 ### Sources
 
 - [Go `log/slog` package](https://pkg.go.dev/log/slog): the `Handler` and `Record` model, and the `Enabled` check before a record is built.
-- [Uber zap: performance notes](https://github.com/uber-go/zap#performance): typed fields, encode once per sink, and zero allocations on the disabled path.
+- [Uber zap: performance notes](https://github.com/uber-go/zap#performance): typed fields, and zero allocations on the disabled path.
 - [lumberjack](https://github.com/natefinch/lumberjack): size-based rotation with numbered backups for Go.
-- [Log4j 2 Async Appender](https://logging.apache.org/log4j/2.x/manual/appenders/delegating.html#AsyncAppender): the bounded queue and its full-queue policy.
+- [Log4j 2 Async Appender](https://logging.apache.org/log4j/2.x/manual/appenders/delegating.html#AsyncAppender): the bounded queue and its policy when full.
+
+## 24. Practice
+
+### Change One Requirement
+
+For each change, name the first decision and the smallest change. Then open the answers.
+
+1. Records also go to a network collector that can be down for minutes.
+2. Debug records go to the file, but only Warn and above go to stderr.
+3. An audit log must never drop a record.
+4. Files rotate every day, not by size.
+
+<details><summary>Answers</summary>1. The first decision is where the latency goes: a new Output for the collector behind its own AsyncSink with DropBelowError, so a down collector never makes callers wait; No silent loss still holds through the drop count. 2. A LevelSink wrapper around the stderr sink checks r.Level; the logger threshold stays Debug, and Free when off still holds for levels below Debug. 3. An AsyncSink with the Block policy for the audit sink; callers wait when the queue is full, and Single writer still holds. 4. A rule in RotatingFile that rotates when the day of Now() changes; Output does not change, and One record, one line still holds.</details>
+
+### Transfer Problem
+
+Give this to someone who has not read this page, or do it yourself in 25 minutes on a blank page.
+
+> Design the metrics client inside a web service. Request handlers add to counters and record timings, about 200,000 calls a second. Every 10 seconds the client sends the values to a collector over the network, which can be slow or down. An operator can turn off one metric family at run time. The service must not slow down or crash when the collector fails, and it must send what it has on shutdown.
+
+Write the operations, the owner of each piece of state, the invariants, the method signatures, and one trace of an input on which an obvious design fails.
+
+<details><summary>Answer key: one point each</summary>1. A check that a metric family is on, with one atomic load, before any work. 2. Handlers update values without the network; one goroutine sends on a timer. 3. Anything that the sender reads later is a snapshot, not memory that handlers still change. 4. The state between handlers and the sender is bounded, with a stated rule when it is full, and a count of what was lost. 5. Shutdown sends the last values under a rule that no update runs on a closed structure. 6. A failed send keeps the values, and retries with a wait that doubles. Where a rule of this note does not apply as it is: counters add up, so a full buffer can merge updates into one value rather than drop them, and the order of updates does not matter. A score is a diagnostic. It does not prove that the reader learned the method.</details>
+
+### Rebuild Check
+
+Two days after you read this page, take a blank page and 30 minutes, with no notes. Design the library again: the types, `Logger.log`, `Logger.With`, `Registry.SetLevel`, `AsyncSink.Write`, `AsyncSink.Close` and `RotatingFile.Write`. Then check the result against each invariant of the Staff-Level Summary, and against your sketch from Try it yourself. Each invariant that your design breaks names the layer to read again.
+
+### Recall Cards
+
+<details><summary>P1. What does a disabled log.Debug cost?</summary>One atomic load and a return; the library allocates nothing. Counterexample: Sprintf before the check costs about 300 ns and allocations for a record that nobody writes.</details>
+
+<details><summary>P2. Why does With use fields[:n:n]?</summary>It sets cap to len, so append copies, and two children never share an array. Counterexample: with spare capacity, child B overwrites the req field of child A.</details>
+
+<details><summary>P3. How does SetLevel reach loggers that already exist?</summary>Each name has one atomic level, shared by its loggers; SetLevel stores new values. Counterexample: a level copied at creation never changes.</details>
+
+<details><summary>P4. Where does an async sink encode?</summary>On the caller, into a pooled buffer; only bytes go on the queue. Counterexample: a writer that encodes reads a caller map later, a data race.</details>
+
+<details><summary>P5. The queue is full. What happens to an Info record and an Error record?</summary>With DropBelowError, Info drops and is counted; Error waits. Counterexample: an unbounded queue grows 150 MB in a 10 s stall and the process dies.</details>
+
+<details><summary>P6. What stops a send on a closed queue?</summary>Senders hold the read lock for the send; Close takes the write lock before close(queue). Counterexample: without it, a Write reads closed = false, Close runs, and the send panics.</details>
+
+<details><summary>P7. The log directory disappears. What happens?</summary>The file moves to Broken, records go to stderr, and a reopen runs after 1 s, 2 s, 4 s. Counterexample: a panic on the write error takes down a healthy service.</details>
+
+<details><summary>Invariant: Free when off</summary>Below the threshold: one atomic load, no allocation. Counterexample: a level check after the format.</details>
+
+<details><summary>Invariant: Immutable record</summary>A Record and its bytes never change after the call. Counterexample: a caller that reuses its []Field changes a queued record.</details>
+
+<details><summary>Invariant: Single writer</summary>One goroutine writes the output of an AsyncSink. Counterexample: one goroutine per record loses FIFO order.</details>
+
+<details><summary>Invariant: No silent loss</summary>Drops are counted and logged, Error never drops, Close drains. Counterexample: a quit channel in a select loses a record after the last drain.</details>
+
+<details><summary>Invariant: No panic on shutdown</summary>A late Write returns ErrClosed. Counterexample: close(queue) without the write lock panics a sender.</details>
+
+<details><summary>Invariant: Logging never fails the app</summary>A disk error moves the file to Broken. Counterexample: a returned error loses the record, because nobody checks it.</details>
+
+<details><summary>Invariant: One record, one line</summary>One Write call per record, and encoders escape newlines. Counterexample: a message with \n2026 ERROR fake forges a second record.</details>
+
+## 25. Principles and Where Else They Apply
+
+| Principle | Holds when | Other notes |
+|---|---|---|
+| P1. Check whether the work is wanted before you do it | The check is cheaper than the work, and reads no lock. | None yet |
+| P2. Copy a slice before you keep it or append to it, when another owner can still write it | The slice came from a caller or a parent that may reuse its backing array. | None yet |
+| P3. Pay the cost on the rare write, so that the frequent read is one load | Writes are rare, and the set of readers is known to the writer. | None yet |
+| P4. Do the slow I/O on one owner goroutine, and hand it a snapshot | The caller does not need the result of the I/O, and the snapshot is cheap to make. | [Chat application](chat-application-lld.md): one socket goroutine per connection. |
+| P5. Bound every queue, and state what happens when it is full | The producer can outrun the consumer for longer than memory allows. | [Chat application](chat-application-lld.md): a full queue closes the connection. |
+| P6. Close a channel only under a lock that every sender holds for its send | Several goroutines send, and one goroutine decides to stop. | None yet |
+| P7. Let a side dependency that fails fall back, and retry it with a wait that doubles up to a cap | The main work does not depend on the result, and a fallback exists. | None yet |
+
+## 26. Evidence
+
+The lab is [labs/lld/logging](../../labs/lld/logging/). `go test -race ./...` passes all 16 tests.
+
+| Claim | Test | Status |
+|---|---|---|
+| A disabled call allocates nothing in the library (Layer 1). | `TestLevelFilterSkipsBeforeBuildingRecord` | Passes |
+| Two children of one parent do not share fields (Layer 2). | `TestWithChildrenDoNotShareFields` | Passes |
+| A record does not alias the slice of the caller (Layer 2). | `TestRecordDoesNotAliasCallerSlice` | Passes |
+| Dotted names inherit levels, and `app.dbx` does not match `app.db` (Layer 3). | `TestDottedNamesInheritLevels` | Passes |
+| `SetLevel` reaches loggers that already exist (Layer 3). | `TestSetLevelReachesExistingLoggers` | Passes |
+| The async sink keeps order, and `Flush` waits for earlier records (Layers 4 and 6). | `TestAsyncKeepsOrderAndFlushWaits` | Passes |
+| `DropBelowError` drops and counts low levels and keeps errors (Layer 5). | `TestDropBelowErrorKeepsErrors` | Passes |
+| `Block` loses nothing (Layer 5). | `TestBlockPolicyLosesNothing` | Passes |
+| `Close` drains the queue and rejects later writes (Layer 6). | `TestCloseDrainsAndRejectsLaterWrites` | Passes |
+| `Close` that races with writers never panics (Layer 6). | `TestCloseRacesWithWriters` | Passes |
+| A broken file uses the fallback, then recovers after the waits (Layer 7). | `TestBrokenFileUsesFallbackThenRecovers` | Passes |
+| Rotation keeps the newest backups (Layer 7). | `TestRotateKeepsNewestBackups` | Passes |
+| `Reopen` after an external rename writes to the new file (Layer 7). | `TestReopenAfterExternalRename` | Passes |
+| The text encoder quotes newlines, and the JSON encoder gives valid JSON. | `TestTextEncoderQuotesNewlines`, `TestJSONEncoderIsValidJSON` | Passes |
+| The registry works end to end. | `TestRegistryEndToEnd` | Passes |
+| The transfer-problem score shows that a reader learned the method. | None | Not checked |

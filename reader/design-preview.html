@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en" data-style="editorial">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prep Reader · Six visual directions</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap');
+:root { color-scheme: light; font-family: 'DM Sans', system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e9e9e6; color: #242827; }
+button { font: inherit; }
+.preview-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 17px clamp(20px,3vw,50px); background: #161b1a; color: #f5f5ef; box-shadow: 0 10px 35px #10151426; }
+.preview-brand { display: flex; gap: 14px; align-items: center; }
+.preview-logo { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #939e96; border-radius: 9px; font: 600 15px 'Newsreader', Georgia, serif; }
+.preview-title { font-size: 13px; font-weight: 700; letter-spacing: .01em; }
+.preview-caption { color: #aab5ad; font-size: 11px; margin-top: 3px; }
+.choices { display: flex; flex-wrap: wrap; gap: 7px; }
+.choice { display: flex; align-items: center; gap: 7px; padding: 8px 10px; color: #cad2cb; background: transparent; border: 1px solid #3a4440; border-radius: 8px; cursor: pointer; font-size: 11px; font-weight: 600; }
+.choice:hover { background: #303a35; }
+.choice[aria-pressed="true"] { color: #111b15; background: #f0f3e9; border-color: #f0f3e9; }
+.dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid #ffffffa0; background: var(--swatch); }
+.intro { display: flex; justify-content: space-between; align-items: end; gap: 22px; padding: 22px clamp(20px,3vw,50px) 18px; }
+.intro h1 { font: 500 clamp(24px,2.2vw,35px)/1.05 'Newsreader', Georgia, serif; letter-spacing: -.02em; margin: 0 0 5px; }
+.intro p { margin: 0; max-width: 690px; color: #69716d; font-size: 13px; line-height: 1.5; }
+.option-count { white-space: nowrap; font: 11px 'DM Mono', monospace; color: #69716d; }
+.stage { margin: 0 clamp(14px,2vw,30px) 32px; min-height: 760px; background: var(--page); color: var(--text); border: 1px solid var(--edge); border-radius: var(--frame-radius); overflow: hidden; box-shadow: 0 18px 60px #252c2920; transition: background .22s, color .22s; }
+.reader-top { height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px; background: var(--chrome); border-bottom: 1px solid var(--edge); }
+.reader-mark { color: var(--text); font-size: 12px; font-weight: 700; letter-spacing: .16em; }
+.reader-crumb { flex: 1; padding-left: 28px; color: var(--subtle); font-size: 11px; }
+.reader-tools { display: flex; gap: 6px; }
+.reader-tools span { width: 28px; height: 28px; display: grid; place-items: center; background: var(--pill); color: var(--muted); border: 1px solid var(--edge); border-radius: 6px; font-size: 15px; }
+.reader-tools svg, .action-icon svg { width: 15px; height: 15px; display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.reader-grid { display: grid; grid-template-columns: minmax(175px, 215px) minmax(0,1fr) minmax(155px,185px); min-height: 706px; }
+.library, .toc { background: var(--chrome); padding: 29px 18px; color: var(--muted); }
+.library { border-right: 1px solid var(--edge); }
+.toc { position:relative; border-left: 1px solid var(--edge); }
+.small-label { color: var(--subtle); font: 500 10px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .11em; }
+.search { margin: 15px 0 28px; padding: 10px 11px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--page); color: var(--subtle); font-size: 11px; }
+.library h3 { margin: 0 0 11px; color: var(--text); font-size: 12px; }
+.nav-item { padding: 9px 11px; margin: 3px -6px; border-radius: var(--radius); color: var(--muted); font-size: 11px; line-height: 1.25; }
+.nav-item.selected { color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.nav-item.indent { padding-left: 21px; }
+.toc-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:18px; }
+.toc .small-label { display:block; }
+.toc-all, .toc-close { width:25px; height:25px; display:grid; place-items:center; padding:0; border:1px solid var(--edge); border-radius:5px; background:var(--pill); color:var(--muted); cursor:pointer; }
+.toc-all:hover, .toc-close:hover { color:var(--accent); border-color:var(--accent); }
+.toc-all svg, .toc-close svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.toc-current { padding:0 0 14px; margin-bottom:10px; border-bottom:1px solid var(--edge); }
+.toc-current .toc-item { padding-bottom:8px; }
+.toc-sub { padding:4px 0 4px 17px; color:var(--muted); font-size:10px; line-height:1.45; }
+.toc-item { display:flex; gap:9px; padding:7px 0; font-size:11px; line-height:1.35; border-left:2px solid transparent; padding-left:11px; }
+.toc-item.active { border-color:var(--accent); color:var(--accent); font-weight:700; }
+.toc-item .num { color: var(--subtle); font: 10px 'DM Mono',monospace; }
+.toc-progress { position:absolute; bottom:27px; left:18px; right:18px; display:flex; align-items:center; gap:7px; color:var(--subtle); font:10px 'DM Mono',monospace; }
+.toc-progress i { display:block; width:6px; height:6px; border-radius:50%; background:var(--accent); }
+.toc-full { position:absolute; inset:0; z-index:2; padding:29px 18px; background:var(--page); color:var(--text); border-left:1px solid var(--edge); }
+.toc-full[hidden] { display:none; }
+.toc-full-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
+.toc-full-title { font:600 10px 'DM Mono',monospace; letter-spacing:.11em; text-transform:uppercase; color:var(--subtle); }
+.toc-full-item { display:flex; gap:9px; padding:7px 0; border-left:2px solid transparent; padding-left:10px; color:var(--muted); font-size:10.5px; line-height:1.3; cursor:pointer; }
+.toc-full-item:hover { color:var(--text); }
+.toc-full-item.active { border-left-color:var(--accent); color:var(--accent); font-weight:700; }
+.toc-full-item .num { flex:none; color:var(--subtle); font:9px 'DM Mono',monospace; }
+.article-wrap { min-width: 0; padding: 38px clamp(22px,4vw,72px) 70px; }
+.article { max-width: 770px; margin: 0 auto; }
+.kicker { color: var(--accent); font: 600 10px 'DM Mono',monospace; letter-spacing: .15em; text-transform: uppercase; }
+.article h2 { font-family: var(--heading); font-weight: var(--heading-weight); font-size: clamp(32px,3vw,46px); line-height: 1.03; letter-spacing: -.035em; margin: 13px 0 16px; }
+.metadata { display:flex; flex-wrap:wrap; gap: 14px; color: var(--subtle); font: 10px 'DM Mono',monospace; }
+.rule { height: 1px; background: var(--edge); margin: 25px 0 30px; }
+.lead { color: var(--muted); font-family: var(--body); font-size: 16px; line-height: 1.65; margin: 0 0 28px; max-width: 66ch; }
+.section-label { display:flex; align-items:center; gap: 12px; margin: 0 0 13px; color: var(--subtle); font: 600 10px 'DM Mono',monospace; letter-spacing:.09em; text-transform:uppercase; }
+.section-label::before { content:""; width: 14px; height: 2px; background: var(--accent); }
+.article h3 { font-family: var(--heading); font-size: 24px; font-weight: var(--heading-weight); line-height:1.18; letter-spacing:-.025em; margin:0 0 12px; }
+.figure { padding: 20px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface); }
+.figure-head { display:flex; justify-content:space-between; align-items:center; gap:15px; margin-bottom: 17px; }
+.figure-head strong { font-size: 12px; }
+.figure-head .action-icon { color: var(--accent); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 5px; }
+.diagram { display:grid; grid-template-columns: 1fr 32px 1.3fr 32px 1fr; align-items:center; gap:8px; }
+.node { min-height: 82px; padding: 12px; border:1px solid var(--edge-strong); border-radius: calc(var(--radius) - 2px); background: var(--page); }
+.node.main { border-color: var(--accent); background: var(--accent-soft); }
+.node b { display:block; font-size:12px; margin-bottom:5px; }
+.node em { display:block; color: var(--muted); font-size:10px; line-height:1.35; font-style:normal; }
+.arrow { text-align:center; color:var(--accent); font-size:17px; }
+.caption { margin:10px 0 27px; color:var(--subtle); font-size:11px; line-height:1.5; }
+.code-head { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:var(--code-head); border:1px solid var(--edge); border-bottom:0; border-radius:var(--radius) var(--radius) 0 0; font:10px 'DM Mono',monospace; color:var(--code-muted); }
+.code-head .action-icon { color:var(--accent); display: grid; place-items: center; width: 24px; height: 24px; }
+pre { overflow:auto; margin:0; padding:17px 18px; background:var(--code); color:var(--code-text); border:1px solid var(--edge); border-radius:0 0 var(--radius) var(--radius); font:12px/1.68 'DM Mono', ui-monospace, monospace; }
+.kw { color:var(--syntax-a); } .typ { color:var(--syntax-b); } .com { color:var(--code-muted); }
+.note { display:flex; align-items:baseline; gap:11px; margin-top:18px; padding:13px 15px; background:var(--accent-soft); border-left:3px solid var(--accent); border-radius:0 var(--radius) var(--radius) 0; color:var(--muted); font-size:12px; line-height:1.5; }
+.note b { color:var(--accent); }
+.design-caption { max-width: 960px; margin: 0 auto 60px; padding: 0 25px; color:#67706a; font-size:12px; line-height:1.55; }
+.design-caption strong { color:#26302a; }
+/* Distinct visual proposals: color, contrast, type, density and shape all change. */
+[data-style="editorial"] { --page:#fcfbf8;--chrome:#f6f5f1;--surface:#fff;--text:#222521;--muted:#555d57;--subtle:#717a73;--edge:#e3e4dd;--edge-strong:#cbd1c8;--accent:#2c5e79;--accent-soft:#e9f1f4;--pill:#fdfdfa;--code:#f5f6f3;--code-head:#eef0ec;--code-text:#263132;--code-muted:#687970;--syntax-a:#255b77;--syntax-b:#716240;--heading:'Newsreader',Georgia,serif;--body:'Newsreader',Georgia,serif;--heading-weight:500;--radius:6px;--frame-radius:12px; }
+[data-style="mineral"] { --page:#fdfefd;--chrome:#f5f8f7;--surface:#fff;--text:#172d2a;--muted:#49625c;--subtle:#657d75;--edge:#dce7e3;--edge-strong:#bfd1cb;--accent:#0b7468;--accent-soft:#e5f4ef;--pill:#fff;--code:#f2f7f5;--code-head:#e9f2ef;--code-text:#173a34;--code-muted:#58776c;--syntax-a:#126a60;--syntax-b:#875521;--heading:'DM Sans',system-ui,sans-serif;--body:'DM Sans',system-ui,sans-serif;--heading-weight:700;--radius:10px;--frame-radius:15px; }
+[data-style="clay"] { --page:#fbf7f1;--chrome:#f5eee5;--surface:#fffdf9;--text:#392c27;--muted:#6b574f;--subtle:#84736b;--edge:#e8dcd0;--edge-strong:#d6c5b5;--accent:#a04635;--accent-soft:#f7e9e1;--pill:#fdf8f1;--code:#f3eee7;--code-head:#ebe2d7;--code-text:#42372e;--code-muted:#806d61;--syntax-a:#9b4431;--syntax-b:#566d48;--heading:'Newsreader',Georgia,serif;--body:'DM Sans',system-ui,sans-serif;--heading-weight:600;--radius:4px;--frame-radius:5px; }
+[data-style="nocturne"] { color-scheme:dark;--page:#171c22;--chrome:#12171d;--surface:#1d242b;--text:#f0f3ef;--muted:#bdc6c5;--subtle:#97a6a5;--edge:#303b42;--edge-strong:#4e626b;--accent:#9ed3c6;--accent-soft:#223d3c;--pill:#1c272d;--code:#111920;--code-head:#17242b;--code-text:#e3ece8;--code-muted:#a0b4b0;--syntax-a:#9ed3c6;--syntax-b:#edc393;--heading:'DM Sans',system-ui,sans-serif;--body:'DM Sans',system-ui,sans-serif;--heading-weight:600;--radius:9px;--frame-radius:13px; }
+[data-style="mono"] { --page:#fff;--chrome:#f7f7f7;--surface:#fff;--text:#141414;--muted:#4b4b4b;--subtle:#666;--edge:#dadada;--edge-strong:#a9a9a9;--accent:#111;--accent-soft:#eee;--pill:#fff;--code:#f4f4f4;--code-head:#ebebeb;--code-text:#181818;--code-muted:#626262;--syntax-a:#111;--syntax-b:#454545;--heading:'DM Sans',system-ui,sans-serif;--body:'DM Sans',system-ui,sans-serif;--heading-weight:700;--radius:2px;--frame-radius:2px; }
+[data-style="mono"] .nav-item.selected { border-left:3px solid #111; }
+[data-style="mono"] .kw,[data-style="mono"] .typ { font-weight:700; }
+[data-style="minimal"] { --page:#fafaf8;--chrome:#fafaf8;--surface:#fafaf8;--text:#242825;--muted:#505a53;--subtle:#69746b;--edge:#e4e8e2;--edge-strong:#c9d2c9;--accent:#416b58;--accent-soft:#edf3ed;--pill:transparent;--code:#f2f4f0;--code-head:#f2f4f0;--code-text:#273129;--code-muted:#657367;--syntax-a:#365d4a;--syntax-b:#735c49;--heading:'DM Sans',system-ui,sans-serif;--body:'DM Sans',system-ui,sans-serif;--heading-weight:600;--radius:5px;--frame-radius:6px; }
+[data-style="minimal"] .stage { box-shadow:none; }
+[data-style="minimal"] .nav-item.selected { background:transparent; color:var(--text); }
+[data-style="minimal"] .nav-item.selected::before { content:'●'; color:var(--accent); font-size:7px; margin-right:8px; }
+[data-style="minimal"] .figure { border:0; border-top:1px solid var(--edge); border-bottom:1px solid var(--edge); border-radius:0; padding:20px 0; }
+[data-style="minimal"] .note { background:transparent; }
+[data-style="minimal"] .reader-tools span { border-color:transparent; }
+@media(max-width:1000px){ .reader-grid{grid-template-columns:170px minmax(0,1fr)}.toc{display:none}.article-wrap{padding:35px 30px 60px} }
+@media(max-width:650px){ .intro{align-items:start;flex-direction:column}.option-count{display:none}.reader-grid{display:block}.library,.toc,.reader-crumb{display:none}.article-wrap{padding:30px 21px 55px}.reader-top{padding:0 18px}.diagram{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}.lead{font-size:15px}.preview-bar{position:relative}.choice{flex:1 1 auto;justify-content:center} }
+</style>
+</head>
+<body>
+<div class="preview-bar">
+  <div class="preview-brand"><div class="preview-logo">P</div><div><div class="preview-title">Prep Reader · visual exploration</div><div class="preview-caption">A sample of the Chat Application LLD note</div></div></div>
+  <div class="choices" role="group" aria-label="Choose a visual direction">
+    <button class="choice" data-choice="editorial" aria-pressed="true" style="--swatch:#2c5e79"><span class="dot"></span>01 Editorial</button>
+    <button class="choice" data-choice="mineral" aria-pressed="false" style="--swatch:#0b7468"><span class="dot"></span>02 Mineral</button>
+    <button class="choice" data-choice="clay" aria-pressed="false" style="--swatch:#a04635"><span class="dot"></span>03 Clay</button>
+    <button class="choice" data-choice="nocturne" aria-pressed="false" style="--swatch:#9ed3c6"><span class="dot"></span>04 Nocturne</button>
+    <button class="choice" data-choice="mono" aria-pressed="false" style="--swatch:#f4f4f4"><span class="dot"></span>05 Mono</button>
+    <button class="choice" data-choice="minimal" aria-pressed="false" style="--swatch:#416b58"><span class="dot"></span>06 Minimal</button>
+  </div>
+</div>
+<div class="intro"><div><h1>Six directions for reading</h1><p>Switch between palettes to compare the same title, navigation, diagram, code and callout. Minimal shows the quieter controls and lighter framing.</p></div><div class="option-count" id="option-count">01 / 06</div></div>
+<div class="stage">
+  <header class="reader-top"><div class="reader-mark">PREP<span style="color:var(--accent)">.</span></div><div class="reader-crumb">Library / LLD / Chat Application</div><div class="reader-tools"><span title="Smaller text" aria-label="Smaller text">−</span><span title="Larger text" aria-label="Larger text">+</span><span title="Focus mode" aria-label="Focus mode"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2H2v3m9-3h3v3M2 11v3h3m9-3v3h-3"/></svg></span></div></header>
+  <div class="reader-grid">
+    <aside class="library"><div class="small-label">Library</div><div class="search">Search notes <span style="float:right">⌘ K</span></div><h3>LLD <span style="float:right;color:var(--subtle);font-weight:400">17</span></h3><div class="nav-item selected">Chat Application LLD</div><div class="nav-item indent">View the code</div><div class="nav-item">Chess Game LLD</div><div class="nav-item">Elevator System LLD</div><div class="nav-item">File System LLD</div><div class="nav-item">LRU Cache LLD</div><div class="nav-item">Parking Lot LLD</div></aside>
+    <main class="article-wrap"><article class="article"><div class="kicker">LLD / System design</div><h2>Chat Application LLD</h2><div class="metadata"><span>40 min read</span><span>47 sections</span><span>2 diagrams</span><span>Updated Oct 3</span></div><div class="rule"></div><p class="lead">A chat needs one order for every conversation. Its log stores messages once, while each member tracks how far delivery and reading have progressed.</p><div class="section-label">07 / Core types</div><h3>One log, two cursors</h3><div class="figure"><div class="figure-head"><strong>Conversation owns message order</strong><span class="action-icon" title="Expand diagram" aria-label="Expand diagram"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3 7 9M3 6v7h7"/></svg></span></div><div class="diagram"><div class="node"><b>Client</b><em>Applies messages in sequence</em></div><div class="arrow">→</div><div class="node main"><b>Conversation</b><em>Assigns Seq and owns the log</em></div><div class="arrow">→</div><div class="node"><b>Member</b><em>Delivered and Read cursors</em></div></div></div><p class="caption">The conversation lock assigns each new Seq. Devices sync any missing messages from the log.</p><div class="code-head"><span>conversation.go · Go</span><span class="action-icon" title="Copy code" aria-label="Copy code"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1"/><path d="M3 10H2V3a1 1 0 0 1 1-1h7v1"/></svg></span></div><pre><code><span class="com">// appendLocked adds one message in order.</span>
+<span class="kw">func</span> (c *<span class="typ">Conversation</span>) appendLocked(m <span class="typ">Message</span>) <span class="typ">Message</span> {
+    m.Conv = c.id
+    m.Seq = c.lastLocked() + 1
+    c.log = append(c.log, m)
+    <span class="kw">return</span> m
+}</code></pre><div class="note"><b>Key rule</b><span>The Seq and append happen under the same lock, so two sends cannot receive the same place in the log.</span></div></article></main>
+    <aside class="toc"><div class="toc-head"><span class="small-label">On this page</span><button class="toc-all" id="toc-all" title="All sections" aria-label="All sections"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10"/></svg></button></div><div class="toc-current"><div class="toc-item active"><span class="num">07</span>Core types</div><div class="toc-sub">Primitives and enums</div><div class="toc-sub">Value types</div><div class="toc-sub">Interfaces</div></div><div class="toc-item"><span class="num">08</span>Communication diagram</div><div class="toc-item"><span class="num">09</span>Design patterns</div><div class="toc-item"><span class="num">10</span>Foundations</div><div class="toc-progress"><i></i>42% read</div><div class="toc-full" id="toc-full" hidden><div class="toc-full-head"><span class="toc-full-title">All sections</span><button class="toc-close" id="toc-close" title="Close all sections" aria-label="Close all sections"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg></button></div><div class="toc-full-item"><span class="num">01</span>Interview positioning</div><div class="toc-full-item"><span class="num">02</span>What are we designing?</div><div class="toc-full-item"><span class="num">03</span>Glossary</div><div class="toc-full-item"><span class="num">04</span>Clarifying questions</div><div class="toc-full-item"><span class="num">05</span>Requirements</div><div class="toc-full-item"><span class="num">06</span>Entities</div><div class="toc-full-item active"><span class="num">07</span>Core types</div><div class="toc-full-item"><span class="num">08</span>Communication diagram</div><div class="toc-full-item"><span class="num">09</span>Design patterns</div><div class="toc-full-item"><span class="num">10</span>Foundations</div><div class="toc-full-item"><span class="num">11</span>External inputs</div><div class="toc-full-item"><span class="num">12</span>State machine</div><div class="toc-full-item"><span class="num">13</span>Naive approach</div><div class="toc-full-item"><span class="num">14</span>Algorithm</div><div class="toc-full-item"><span class="num">15</span>Code</div><div class="toc-full-item"><span class="num">16</span>Protocol</div><div class="toc-full-item"><span class="num">17</span>Notification flow</div><div class="toc-full-item"><span class="num">18</span>Concurrency</div><div class="toc-full-item"><span class="num">19</span>Key decisions</div><div class="toc-full-item"><span class="num">20</span>Edge cases</div><div class="toc-full-item"><span class="num">21</span>Extensions</div><div class="toc-full-item"><span class="num">22</span>Summary</div></div></aside>
+  </div>
+</div>
+<div class="design-caption" id="design-caption"><strong>Editorial.</strong> Warm white, blue ink, generous space and a literary heading. Best if the reader should feel like a quiet technical publication.</div>
+<script>
+const descriptions={editorial:'<strong>Editorial.</strong> Warm white, blue ink, generous space and a literary heading. Best if the reader should feel like a quiet technical publication.',mineral:'<strong>Mineral.</strong> Porcelain and deep teal, precise sans type and soft corners. Best for a modern product feel without bright saturation.',clay:'<strong>Clay.</strong> Cream and terracotta with a compact editorial layout. Best when you want warmth and personality without sepia nostalgia.',nocturne:'<strong>Nocturne.</strong> Charcoal, cool mint and warm code accents. Best for long evening reading with controlled contrast.',mono:'<strong>Mono.</strong> White, black and strict hierarchy. Best if the content and diagrams should carry nearly all the visual weight.',minimal:'<strong>Minimal.</strong> Soft off-white, one muted accent, quiet controls and almost no card framing. Best for uninterrupted tutorial reading.'};
+document.querySelectorAll('.choice').forEach((button,index)=>button.addEventListener('click',()=>{document.documentElement.dataset.style=button.dataset.choice;document.querySelectorAll('.choice').forEach(b=>b.setAttribute('aria-pressed',b===button?'true':'false'));document.getElementById('option-count').textContent=String(index+1).padStart(2,'0')+' / 06';document.getElementById('design-caption').innerHTML=descriptions[button.dataset.choice];}));
+const tocFull=document.getElementById('toc-full');
+document.getElementById('toc-all').addEventListener('click',()=>{tocFull.hidden=false;document.getElementById('toc-close').focus();});
+document.getElementById('toc-close').addEventListener('click',()=>{tocFull.hidden=true;document.getElementById('toc-all').focus();});
+tocFull.querySelectorAll('.toc-full-item').forEach(item=>item.addEventListener('click',()=>{tocFull.hidden=true;document.getElementById('toc-all').focus();}));
+</script>
+</body>
+</html>

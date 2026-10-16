@@ -1,0 +1,90 @@
+/* Swiss grid: editorial poster: white, black rules, one red, square corners.
+   Light and dark palettes; the Auto / Light / Dark switch picks one. */
+
+[data-skin="swiss"] {
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #f2f2f2;
+  --ink: #0a0a0a;
+  --ink-2: #222222;
+  --muted: #6b6b6b;
+  --line: #e3e3e3;
+  --line-2: #b8b8b8;
+  --accent: #b42332;
+  --accent-bg: #fde6e7;
+  --caution: #e3000f;
+  --t-system-design: #b42332;
+  --t-dsa: #b42332;
+  --t-lld: #b42332;
+  --t-golang: #b42332;
+  --t-ai: #b42332;
+  --t-interview-prep: #b42332;
+  --slab: #f4f4f4;
+  --slab-ink: #0a0a0a;
+  --slab-line: #e3e3e3;
+  --slab-chip: #6b6b6b;
+  --copy-ink: #6b6b6b;
+  --copy-bg: #ffffff;
+  --copy-line: #0a0a0a;
+  --hl-comment: #646464;
+  --hl-keyword: #b42332;
+  --hl-type: #0a0a0a;
+  --hl-string: #1f4fe0;
+  --hl-number: #1f4fe0;
+  --hl-function: #0a0a0a;
+  --hl-variable: #222222;
+  --hl-params: #444444;
+  --hl-meta: #6b6b6b;
+  --hl-property: #0a0a0a;
+  --hl-deletion: #e3000f;
+  --serif: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --topic: var(--accent);
+  --shadow: 0 18px 50px -24px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.08);
+  color-scheme: light;
+}
+
+[data-skin="swiss"][data-theme="dark"] {
+  --bg: #0a0a0a;
+  --panel: #111111;
+  --panel-2: #1a1a1a;
+  --ink: #f5f5f5;
+  --ink-2: #dcdcdc;
+  --muted: #9a9a9a;
+  --line: #2a2a2a;
+  --line-2: #4a4a4a;
+  --accent: #ff3b30;
+  --accent-bg: #3a0d0b;
+  --caution: #ff3b30;
+  --t-system-design: #ff3b30;
+  --t-dsa: #ff3b30;
+  --t-lld: #ff3b30;
+  --t-golang: #ff3b30;
+  --t-ai: #ff3b30;
+  --t-interview-prep: #ff3b30;
+  --slab: #141414;
+  --slab-ink: #f0f0f0;
+  --slab-line: #2a2a2a;
+  --slab-chip: #9aa4b5;
+  --copy-ink: #9a9a9a;
+  --copy-bg: #111111;
+  --copy-line: #f5f5f5;
+  --hl-comment: #9aa4b5;
+  --hl-keyword: #ff3b30;
+  --hl-type: #f5f5f5;
+  --hl-string: #6f9bff;
+  --hl-number: #6f9bff;
+  --hl-function: #ffffff;
+  --hl-variable: #e0e0e0;
+  --hl-params: #c8c8c8;
+  --hl-meta: #9aa4b5;
+  --hl-property: #f5f5f5;
+  --hl-deletion: #ff3b30;
+  --serif: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --topic: var(--accent);
+  --shadow: 0 24px 60px -24px rgba(0,0,0,.85), 0 2px 6px rgba(0,0,0,.35);
+  color-scheme: dark;
+}
+
+[data-skin="swiss"] .sp-h { font-weight: 650; }

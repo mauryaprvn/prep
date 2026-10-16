@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1100" height="540" viewBox="0 0 1100 540" role="img" aria-labelledby="title desc">
+  <title id="title">State machine: a file inode</title>
+  <desc id="desc">Three states. Create starts a file in Linked with links = 1. In Linked, Link adds a link, Open adds an open handle, Close takes one away, and Unlink with more than one link takes a link away. Unlink of the last link goes to Orphan when a handle is open, and keeps the content. Unlink of the last link with no open handle goes to Freed and gives back the content. In Orphan, Read and Write still work through the handle, and Close with more than one handle takes one away. Close of the last handle goes to Freed and gives back the content.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 20px; font-weight: 600; }
+      .st { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .ss { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .mF { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 600; }
+      .lg { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .state { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .orphan { fill: #fbf6ee; stroke: #9a4d30; stroke-width: 1.8; }
+      .final { fill: #fff; stroke: #44403c; stroke-width: 1.5; }
+      .tr { fill: none; stroke: #44403c; stroke-width: 1.8; }
+      .fr { fill: none; stroke: #9a4d30; stroke-width: 1.8; }
+    </style>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#44403c"/></marker>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1100" height="540" fill="#fff"/>
+  <text class="h" x="30" y="38">State machine: a file inode</text>
+  <text class="lg" x="30" y="62">Labels read  Event [guard] / effect</text>
+
+  <!-- Start -->
+  <circle cx="390" cy="110" r="8" fill="#44403c"/>
+  <line class="tr" x1="390" y1="118" x2="390" y2="218" marker-end="url(#a)"/>
+  <text class="m" x="402" y="172">Create / links = 1</text>
+
+  <!-- States -->
+  <rect class="state" x="280" y="220" width="220" height="64" rx="32"/>
+  <text class="st" x="390" y="248" text-anchor="middle">Linked</text>
+  <text class="ss" x="390" y="268" text-anchor="middle">links ≥ 1</text>
+
+  <rect class="orphan" x="790" y="220" width="240" height="64" rx="32"/>
+  <text class="st" x="910" y="248" text-anchor="middle">Orphan</text>
+  <text class="ss" x="910" y="268" text-anchor="middle">links 0, opens ≥ 1</text>
+
+  <rect class="final" x="530" y="440" width="240" height="64" rx="32"/>
+  <rect class="final" x="535" y="445" width="230" height="54" rx="27"/>
+  <text class="st" x="650" y="468" text-anchor="middle">Freed</text>
+  <text class="ss" x="650" y="487" text-anchor="middle">links 0, opens 0</text>
+
+  <!-- Linked self loop -->
+  <path class="tr" d="M350,284 C330,350 450,350 430,286" marker-end="url(#a)"/>
+  <text class="m" x="380" y="374" text-anchor="middle">Link / links + 1</text>
+  <text class="m" x="380" y="392" text-anchor="middle">Open / opens + 1</text>
+  <text class="m" x="380" y="410" text-anchor="middle">Close / opens − 1</text>
+  <text class="m" x="380" y="428" text-anchor="middle">Unlink [links &gt; 1] / links − 1</text>
+
+  <!-- Linked to Orphan -->
+  <line class="tr" x1="500" y1="252" x2="788" y2="252" marker-end="url(#a)"/>
+  <text class="m" x="644" y="226" text-anchor="middle">Unlink [last link, opens &gt; 0]</text>
+  <text class="m" x="644" y="242" text-anchor="middle">/ links = 0; keep the content</text>
+
+  <!-- Orphan self loop -->
+  <path class="tr" d="M870,220 C850,150 970,150 950,218" marker-end="url(#a)"/>
+  <text class="m" x="910" y="118" text-anchor="middle">Read, Write / the handle still works</text>
+  <text class="m" x="910" y="136" text-anchor="middle">Close [opens &gt; 1] / opens − 1</text>
+
+  <!-- To Freed -->
+  <line class="fr" x1="460" y1="284" x2="590" y2="438" marker-end="url(#aF)"/>
+  <text class="mF" x="540" y="328">Unlink [last link, opens = 0]</text>
+  <text class="mF" x="540" y="346">/ give back the content</text>
+  <line class="fr" x1="880" y1="284" x2="720" y2="438" marker-end="url(#aF)"/>
+  <text class="mF" x="830" y="384">Close [last handle]</text>
+  <text class="mF" x="830" y="402">/ give back the content</text>
+</svg>

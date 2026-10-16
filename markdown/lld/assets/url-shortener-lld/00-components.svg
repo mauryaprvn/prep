@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1180" height="460" viewBox="0 0 1180 460" role="img" aria-labelledby="title desc">
+  <title id="title">The components of the URL shortener</title>
+  <desc id="desc">A client calls the API: POST to create a link, GET to resolve a code. The API calls the Shortener, which keeps no state. To create, the Shortener asks the Generator for the next code and inserts the link into LinkStore; the counter generator reserves ranges of ids from BlockSource. To resolve, the Shortener gets the link from LinkStore, counts the click in ClickCounter, and the API returns a 302 redirect. ClickCounter flushes the counts to ClickStore in batches.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .r { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .m { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .alt { fill: #fafaf9; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .flow { fill: none; stroke: #9a4d30; stroke-width: 2; }
+      .aux { fill: none; stroke: #78716c; stroke-width: 2; stroke-dasharray: 7 4; }
+    </style>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+    <marker id="aW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1180" height="460" fill="#fff"/>
+  <rect class="box" x="20" y="170" width="140" height="110" rx="10"/>
+  <text class="t" x="90" y="221" text-anchor="middle">Client</text>
+  <text class="s" x="90" y="245" text-anchor="middle">browser or app</text>
+  <rect class="box" x="240" y="170" width="140" height="110" rx="10"/>
+  <text class="t" x="310" y="212" text-anchor="middle">API</text>
+  <text class="s" x="310" y="236" text-anchor="middle">HTTP to calls,</text>
+  <text class="s" x="310" y="254" text-anchor="middle">errors to codes</text>
+  <rect class="box" x="470" y="30" width="150" height="400" rx="10"/>
+  <text class="t" x="545" y="203" text-anchor="middle">Shortener</text>
+  <text class="s" x="545" y="227" text-anchor="middle">create, resolve,</text>
+  <text class="s" x="545" y="245" text-anchor="middle">delete</text>
+  <text class="r" x="545" y="273" text-anchor="middle">keeps no state</text>
+  <rect class="box" x="730" y="30" width="170" height="100" rx="10"/>
+  <text class="t" x="815" y="76" text-anchor="middle">Generator</text>
+  <text class="s" x="815" y="100" text-anchor="middle">proposes a code</text>
+  <rect class="box" x="730" y="180" width="170" height="100" rx="10"/>
+  <text class="t" x="815" y="217" text-anchor="middle">LinkStore</text>
+  <text class="s" x="815" y="241" text-anchor="middle">the links:</text>
+  <text class="s" x="815" y="259" text-anchor="middle">insert if absent</text>
+  <rect class="box" x="730" y="330" width="170" height="100" rx="10"/>
+  <text class="t" x="815" y="367" text-anchor="middle">ClickCounter</text>
+  <text class="s" x="815" y="391" text-anchor="middle">counts clicks</text>
+  <text class="s" x="815" y="409" text-anchor="middle">in memory</text>
+  <rect class="box" x="990" y="30" width="170" height="100" rx="10"/>
+  <text class="t" x="1075" y="67" text-anchor="middle">BlockSource</text>
+  <text class="s" x="1075" y="91" text-anchor="middle">hands out ranges</text>
+  <text class="s" x="1075" y="109" text-anchor="middle">of ids</text>
+  <rect class="box" x="990" y="330" width="170" height="100" rx="10"/>
+  <text class="t" x="1075" y="367" text-anchor="middle">ClickStore</text>
+  <text class="s" x="1075" y="391" text-anchor="middle">click counts</text>
+  <text class="s" x="1075" y="409" text-anchor="middle">for analytics</text>
+  <path class="flow" d="M160,205 H238" marker-end="url(#aF)"/>
+  <text class="m" x="200" y="197" text-anchor="middle">POST, GET</text>
+  <path class="flow" d="M240,250 H162" marker-end="url(#aF)"/>
+  <text class="m" x="200" y="242" text-anchor="middle">302</text>
+  <path class="flow" d="M380,205 H468" marker-end="url(#aF)"/>
+  <text class="m" x="425" y="181" text-anchor="middle">Create,</text>
+  <text class="m" x="425" y="197" text-anchor="middle">Resolve</text>
+  <path class="flow" d="M620,80 H728" marker-end="url(#aF)"/>
+  <text class="m" x="675" y="72" text-anchor="middle">next code</text>
+  <path class="flow" d="M900,80 H988" marker-end="url(#aF)"/>
+  <text class="m" x="945" y="56" text-anchor="middle">reserve</text>
+  <text class="m" x="945" y="72" text-anchor="middle">ids</text>
+  <path class="flow" d="M620,230 H728" marker-end="url(#aF)"/>
+  <text class="m" x="675" y="222" text-anchor="middle">Insert, Get</text>
+  <path class="flow" d="M620,380 H728" marker-end="url(#aF)"/>
+  <text class="m" x="675" y="356" text-anchor="middle">count</text>
+  <text class="m" x="675" y="372" text-anchor="middle">a click</text>
+  <path class="aux" d="M900,380 H988" marker-end="url(#aW)"/>
+  <text class="m" x="945" y="356" text-anchor="middle">flush</text>
+  <text class="m" x="945" y="372" text-anchor="middle">batches</text>
+</svg>

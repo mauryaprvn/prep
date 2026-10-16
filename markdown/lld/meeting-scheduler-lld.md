@@ -694,7 +694,11 @@ Configurable knobs:
 
 ## Why Not a Simple/Naive Approach?
 
+Each room and each person has a calendar. When someone books a meeting, the scheduler must refuse it if the room or an attendee already has a meeting at that time. The check must be fast, and two bookings in the same second must not both get the same room.
+
 ### Naive: scan all meetings on every book
+
+**Problem:** Bob books room 7 from 10:00 to 11:00. The scheduler must refuse if room 7, or anyone that Bob invites, already has a meeting that overlaps.
 
 ```text
 Book(M):
@@ -719,6 +723,8 @@ result: room 7 is double-booked.
 
 ### Naive: lock the whole repository
 
+**Problem:** Two people book room 7 at 10:00 in the same second. Only one of them may get it.
+
 Single `sync.Mutex` around all repository ops fixes the race but turns every
 book into a serial event. With 50 booking pipelines per second and 5ms per
 booking, the mutex queue alone caps throughput at 200/sec and degrades p99 to
@@ -726,6 +732,8 @@ hundreds of milliseconds. Worse: the lock is held across notification
 publishing if we are not careful, coupling delivery latency to throughput.
 
 ### Naive: precompute a giant boolean array per room ("is minute t free?")
+
+**Problem:** Users ask two questions: is room 7 free from 10:00 to 11:00, and when are Alice, Bob and room 7 all free? Both answers must come back fast.
 
 For a year of minute-resolution slots, that is 525,600 bits per room — 65 KB
 per room, manageable. But updates are O(window) bit-flips, range queries are
@@ -738,6 +746,8 @@ The chosen approach below indexes per-resource and unions on demand.
 ---
 
 ## Chosen Algorithm — Visualised
+
+**Problem:** Room 7 has hundreds of meetings. To check a new booking, the scheduler must find the few meetings near that time, not read all of them.
 
 The data structure is a **per-resource sorted interval index**, in practice a
 balanced BST keyed by `start` with each node carrying the subtree's max `end`

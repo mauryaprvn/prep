@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// DemoScript is the static input. It is compiled into the binary, so a run
+// DemoScript is the static script. It is compiled into the binary, so a run
 // with -demo needs no console. With capacity 2, LRU and LFU evict different
 // keys at PUT c.
 const DemoScript = `
@@ -27,7 +27,7 @@ SIZE
 `
 
 // Runner reads commands from any io.Reader, runs each one on the cache, and
-// writes one result line for each. Static and dynamic input use the same Runner.
+// writes one result line for each. The static script and the console use the same Runner.
 type Runner struct {
 	cache *Cache[string, string]
 	out   io.Writer

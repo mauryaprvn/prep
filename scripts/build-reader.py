@@ -11,7 +11,8 @@ reader loads:
 
 A note that links to a folder under labs/ gets a code view: the index lists
 that lab's files and the Go symbols in them, and the reader fetches the files
-at runtime.
+at runtime. A lab can declare versions of the same files in a `.reader.json`
+(see lab_variants); the code view then shows them as sibling tabs.
 
 Standard library only. Run it after adding or renaming a note.
 """
@@ -205,6 +206,34 @@ def file_summary(text: str) -> str:
     return (hit.group(1) if hit else summary)[:180]
 
 
+def lab_variants(path: Path) -> list:
+    """Versions of the same files, from the lab's `.reader.json`:
+
+        {"variants": [{"dir": "", "label": "Generic"},
+                      {"dir": "nongeneric", "label": "Non-generic"}]}
+
+    `dir` is "" for the lab root, or a folder inside the lab. A file in one
+    version folder and a file with the same relative path in another become one
+    entry in the file list, with one tab for each version. The first version is
+    the one the list shows. A broken file is reported and ignored.
+    """
+    cfg = path / ".reader.json"
+    if not cfg.is_file():
+        return []
+    try:
+        data = json.loads(cfg.read_text(encoding="utf-8"))
+        out = []
+        for v in data.get("variants", []):
+            d = str(v.get("dir", "")).strip("/")
+            if d and not (path / d).is_dir():
+                raise ValueError("no folder %r" % d)
+            out.append({"dir": d, "label": str(v.get("label") or d or "root")})
+    except (ValueError, AttributeError) as err:
+        print("warning: %s: %s; versions ignored" % (cfg, err), file=sys.stderr)
+        return []
+    return out if len(out) > 1 else []
+
+
 def parse_lab(path: Path) -> dict:
     files = []
     symbols = []
@@ -238,6 +267,7 @@ def parse_lab(path: Path) -> dict:
         "title": name + " (Code)",
         "files": files,
         "symbols": symbols,
+        "variants": lab_variants(path),
         "lines": sum(f["lines"] for f in files),
         "tests": sum(1 for f in files if f["test"]),
     }

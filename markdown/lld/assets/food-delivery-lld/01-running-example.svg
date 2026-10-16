@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">Order-1: Asha orders from Spice Route</title>
+  <desc id="desc">Asha's cart holds 2 Paneer Tikka at 180 rupees and 2 Butter Naan at 40 rupees. The items cost 440 rupees, the delivery fee is 40 rupees, and the total is 480 rupees. Checkout copies these prices into the order. Spice Route accepts at 12:00 with a prep time of 15 minutes, so the food is ready at 12:15. Three couriers are free. Ravi is 3 minutes from Spice Route, Meena 12 minutes and Farid 20 minutes. The trip from Spice Route to Asha takes 10 minutes for every courier.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 18px; font-weight: 600; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .r { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .mb { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 700; }
+      .ms { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .card { fill: #fbf6ee; stroke: #d6c9b4; stroke-width: 1.5; }
+      .rest { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .home { fill: #fff; stroke: #44403c; stroke-width: 2; }
+      .cour { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .road { fill: none; stroke: #a8a29e; stroke-width: 2; stroke-dasharray: 6 5; }
+      .drop { fill: none; stroke: #44403c; stroke-width: 2; }
+      .rule { stroke: #d6c9b4; stroke-width: 1.2; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1200" height="470" fill="#fff"/>
+
+  <!-- Bill card -->
+  <rect class="card" x="30" y="40" width="380" height="330" rx="12"/>
+  <text class="h" x="54" y="76">Asha&#x27;s cart at Spice Route</text>
+  <text class="m" x="54" y="120">2 × Paneer Tikka  ₹180   ₹360</text>
+  <text class="m" x="54" y="148">2 × Butter Naan    ₹40    ₹80</text>
+  <line class="rule" x1="54" y1="166" x2="386" y2="166"/>
+  <text class="m" x="54" y="194">Items                    ₹440</text>
+  <text class="m" x="54" y="222">Delivery fee              ₹40</text>
+  <text class="mb" x="54" y="250">Total                    ₹480</text>
+  <text class="r" x="54" y="296">Checkout copies the prices into</text>
+  <text class="r" x="54" y="316">the order. A later menu change</text>
+  <text class="r" x="54" y="336">does not change this bill.</text>
+
+  <!-- Map -->
+  <text class="s" x="450" y="58">Travel times from the maps service, not to scale</text>
+
+  <path class="road" d="M720,240 L652,170"/>
+  <path class="road" d="M720,240 L1010,110"/>
+  <path class="road" d="M720,240 L1090,380"/>
+  <path class="drop" d="M720,240 L520,380"/>
+
+  <text class="ms" x="696" y="190">3 min</text>
+  <text class="ms" x="930" y="128">12 min</text>
+  <text class="ms" x="930" y="300">20 min</text>
+  <text class="ms" x="566" y="296" text-anchor="end">10 min to Asha</text>
+  <text class="ms" x="566" y="312" text-anchor="end">for each courier</text>
+
+  <rect class="rest" x="690" y="212" width="60" height="56" rx="8"/>
+  <text class="t" x="720" y="296" text-anchor="middle">Spice Route</text>
+  <text class="s" x="720" y="316" text-anchor="middle">accepts at 12:00, prep 15 min</text>
+  <text class="r" x="720" y="336" text-anchor="middle">food ready at 12:15</text>
+
+  <circle class="cour" cx="644" cy="162" r="14"/>
+  <text class="t" x="622" y="158" text-anchor="end">Ravi</text>
+  <text class="s" x="622" y="176" text-anchor="end">free</text>
+
+  <circle class="cour" cx="1020" cy="104" r="14"/>
+  <text class="t" x="1042" y="100">Meena</text>
+  <text class="s" x="1042" y="118">free</text>
+
+  <circle class="cour" cx="1100" cy="386" r="14"/>
+  <text class="t" x="1100" y="420" text-anchor="middle">Farid</text>
+  <text class="s" x="1100" y="438" text-anchor="middle">free</text>
+
+  <rect class="home" x="496" y="366" width="44" height="40" rx="4"/>
+  <text class="t" x="518" y="430" text-anchor="middle">Asha</text>
+</svg>

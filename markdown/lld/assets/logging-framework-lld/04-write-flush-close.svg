@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="1172" viewBox="0 0 1200 1172" role="img" aria-labelledby="title desc">
+  <title id="title">Write, Flush and Close through AsyncSink</title>
+  <desc id="desc">The caller calls Info on Logger, which checks the level, copies the fields and builds a Record, then calls Write on AsyncSink. The sink encodes the record into a pooled buffer under a read lock, sends the entry to the queue and returns with no disk I/O. The writer goroutine receives the entry, writes the buffer to RotatingFile and returns the buffer to the pool. Flush sends a flush marker. The writer receives it, calls Sync and sends the result back on the ack channel. Close sets closed under the lock and closes the queue. The writer drains the rest, calls Sync and Close, and closes done.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 20px; font-weight: 600; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .z { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+      .ph { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 700; }
+      .fr { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .frl { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mP { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+      .n { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .num { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .lg { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .hd { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .dev { fill: #f5f5f4; stroke: #78716c; stroke-width: 1.5; }
+      .ext { fill: #fff; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .life { stroke: #d6d3d1; stroke-width: 1.5; stroke-dasharray: 5 5; }
+      .call { stroke: #44403c; stroke-width: 1.6; }
+      .ret { stroke: #44403c; stroke-width: 1.6; stroke-dasharray: 6 4; }
+      .push { stroke: #9a4d30; stroke-width: 2.2; }
+      .wake { stroke: #78716c; stroke-width: 2; stroke-dasharray: 2 4; }
+      .note { fill: #fbf6ee; stroke: #d6c9b4; stroke-width: 1; }
+      .zone { fill: #fafaf9; stroke: #e7e5e4; stroke-width: 1; }
+      .frame { fill: none; stroke: #a8a29e; stroke-width: 1.2; }
+      .frs { stroke: #a8a29e; stroke-width: 1.2; stroke-dasharray: 6 4; }
+    </style>
+    <marker id="aC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#44403c"/></marker>
+    <marker id="aP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#9a4d30" stroke-width="2"/></marker>
+    <marker id="aW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#78716c" stroke-width="2"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="1172" fill="#fff"/>
+  <text class="h" x="30" y="38">Write, Flush and Close through AsyncSink</text>
+  <line class="life" x1="115" y1="110" x2="115" y2="1112"/>
+  <rect class="dev" x="30" y="60" width="170" height="50" rx="8"/>
+  <text class="t" x="115" y="81" text-anchor="middle">Caller</text>
+  <text class="s" x="115" y="100" text-anchor="middle">goroutine</text>
+  <line class="life" x1="309" y1="110" x2="309" y2="1112"/>
+  <rect class="hd" x="224" y="60" width="170" height="50" rx="8"/>
+  <text class="t" x="309" y="90" text-anchor="middle">Logger</text>
+  <line class="life" x1="503" y1="110" x2="503" y2="1112"/>
+  <rect class="hd" x="418" y="60" width="170" height="50" rx="8"/>
+  <text class="t" x="503" y="81" text-anchor="middle">AsyncSink</text>
+  <text class="s" x="503" y="100" text-anchor="middle">Write, Flush, Close</text>
+  <line class="life" x1="697" y1="110" x2="697" y2="1112"/>
+  <rect class="hd" x="612" y="60" width="170" height="50" rx="8"/>
+  <text class="t" x="697" y="81" text-anchor="middle">queue</text>
+  <text class="s" x="697" y="100" text-anchor="middle">cap 1024</text>
+  <line class="life" x1="891" y1="110" x2="891" y2="1112"/>
+  <rect class="hd" x="806" y="60" width="170" height="50" rx="8"/>
+  <text class="t" x="891" y="81" text-anchor="middle">Writer</text>
+  <text class="s" x="891" y="100" text-anchor="middle">goroutine</text>
+  <line class="life" x1="1085" y1="110" x2="1085" y2="1112"/>
+  <rect class="ext" x="1000" y="60" width="170" height="50" rx="8"/>
+  <text class="t" x="1085" y="90" text-anchor="middle">RotatingFile</text>
+  <line x1="20" y1="156" x2="1180" y2="156" stroke="#d6d3d1" stroke-width="1"/>
+  <rect x="20" y="145" width="58" height="22" rx="4" fill="#fff"/>
+  <text class="ph" x="30" y="160" text-anchor="start">Write</text>
+  <line class="call" x1="115" y1="204" x2="306" y2="204" marker-end="url(#aC)"/>
+  <circle cx="115" cy="204" r="11" fill="#44403c"/>
+  <text class="num" x="115" y="208" text-anchor="middle">1</text>
+  <text class="m" x="132" y="179" text-anchor="start">Info(&quot;start&quot;, F(&quot;path&quot;,</text>
+  <text class="m" x="132" y="195" text-anchor="start">&quot;/orders&quot;))</text>
+  <path class="call" d="M309,232 H349 V272 H313" fill="none" marker-end="url(#aC)"/>
+  <circle cx="309" cy="232" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="236" text-anchor="middle">2</text>
+  <text class="m" x="359" y="246" text-anchor="start">Enabled(Info), copy fields, build</text>
+  <text class="m" x="359" y="262" text-anchor="start">Record</text>
+  <line class="call" x1="309" y1="312" x2="500" y2="312" marker-end="url(#aC)"/>
+  <circle cx="309" cy="312" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="316" text-anchor="middle">3</text>
+  <text class="m" x="406" y="303" text-anchor="middle">Write(record)</text>
+  <path class="call" d="M503,340 H543 V366 H507" fill="none" marker-end="url(#aC)"/>
+  <circle cx="503" cy="340" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="344" text-anchor="middle">4</text>
+  <text class="m" x="553" y="354" text-anchor="start">RLock, encode into pooled buf</text>
+  <line class="push" x1="503" y1="406" x2="694" y2="406" marker-end="url(#aP)"/>
+  <circle cx="503" cy="406" r="11" fill="#9a4d30"/>
+  <text class="num" x="503" y="410" text-anchor="middle">5</text>
+  <text class="mP" x="600" y="397" text-anchor="middle">send entry{buf}</text>
+  <line class="ret" x1="503" y1="446" x2="118" y2="446" marker-end="url(#aC)"/>
+  <circle cx="503" cy="446" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="450" text-anchor="middle">6</text>
+  <text class="m" x="309" y="437" text-anchor="middle">return: no disk I/O</text>
+  <line class="call" x1="891" y1="486" x2="700" y2="486" marker-end="url(#aC)"/>
+  <circle cx="891" cy="486" r="11" fill="#44403c"/>
+  <text class="num" x="891" y="490" text-anchor="middle">7</text>
+  <text class="m" x="794" y="477" text-anchor="middle">receive entry</text>
+  <line class="call" x1="891" y1="526" x2="1082" y2="526" marker-end="url(#aC)"/>
+  <circle cx="891" cy="526" r="11" fill="#44403c"/>
+  <text class="num" x="891" y="530" text-anchor="middle">8</text>
+  <text class="m" x="988" y="517" text-anchor="middle">Write(buf)</text>
+  <path class="call" d="M891,554 H931 V594 H895" fill="none" marker-end="url(#aC)"/>
+  <circle cx="891" cy="554" r="11" fill="#44403c"/>
+  <text class="num" x="891" y="558" text-anchor="middle">9</text>
+  <text class="m" x="941" y="568" text-anchor="start">return buf to pool, report</text>
+  <text class="m" x="941" y="584" text-anchor="start">drops</text>
+  <line x1="20" y1="630" x2="1180" y2="630" stroke="#d6d3d1" stroke-width="1"/>
+  <rect x="20" y="619" width="58" height="22" rx="4" fill="#fff"/>
+  <text class="ph" x="30" y="634" text-anchor="start">Flush</text>
+  <line class="call" x1="115" y1="662" x2="500" y2="662" marker-end="url(#aC)"/>
+  <circle cx="115" cy="662" r="11" fill="#44403c"/>
+  <text class="num" x="115" y="666" text-anchor="middle">10</text>
+  <text class="m" x="309" y="653" text-anchor="middle">Flush()</text>
+  <line class="push" x1="503" y1="702" x2="694" y2="702" marker-end="url(#aP)"/>
+  <circle cx="503" cy="702" r="11" fill="#9a4d30"/>
+  <text class="num" x="503" y="706" text-anchor="middle">11</text>
+  <text class="mP" x="520" y="693" text-anchor="start">send entry{flush: ack}</text>
+  <line class="call" x1="891" y1="742" x2="700" y2="742" marker-end="url(#aC)"/>
+  <circle cx="891" cy="742" r="11" fill="#44403c"/>
+  <text class="num" x="891" y="746" text-anchor="middle">12</text>
+  <text class="m" x="874" y="733" text-anchor="end">receive flush marker</text>
+  <line class="call" x1="891" y1="782" x2="1082" y2="782" marker-end="url(#aC)"/>
+  <circle cx="891" cy="782" r="11" fill="#44403c"/>
+  <text class="num" x="891" y="786" text-anchor="middle">13</text>
+  <text class="m" x="988" y="773" text-anchor="middle">Sync()</text>
+  <line class="ret" x1="891" y1="822" x2="118" y2="822" marker-end="url(#aC)"/>
+  <circle cx="891" cy="822" r="11" fill="#44403c"/>
+  <text class="num" x="891" y="826" text-anchor="middle">14</text>
+  <text class="m" x="503" y="813" text-anchor="middle">ack ← Sync result</text>
+  <line x1="20" y1="858" x2="1180" y2="858" stroke="#d6d3d1" stroke-width="1"/>
+  <rect x="20" y="847" width="58" height="22" rx="4" fill="#fff"/>
+  <text class="ph" x="30" y="862" text-anchor="start">Close</text>
+  <line class="call" x1="115" y1="890" x2="500" y2="890" marker-end="url(#aC)"/>
+  <circle cx="115" cy="890" r="11" fill="#44403c"/>
+  <text class="num" x="115" y="894" text-anchor="middle">15</text>
+  <text class="m" x="309" y="881" text-anchor="middle">Close()</text>
+  <path class="call" d="M503,918 H543 V958 H507" fill="none" marker-end="url(#aC)"/>
+  <circle cx="503" cy="918" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="922" text-anchor="middle">16</text>
+  <text class="m" x="553" y="932" text-anchor="start">Lock, closed = true, close(queue),</text>
+  <text class="m" x="553" y="948" text-anchor="start">Unlock</text>
+  <line class="call" x1="891" y1="998" x2="700" y2="998" marker-end="url(#aC)"/>
+  <circle cx="891" cy="998" r="11" fill="#44403c"/>
+  <text class="num" x="891" y="1002" text-anchor="middle">17</text>
+  <text class="m" x="794" y="989" text-anchor="middle">drain the rest</text>
+  <line class="call" x1="891" y1="1038" x2="1082" y2="1038" marker-end="url(#aC)"/>
+  <circle cx="891" cy="1038" r="11" fill="#44403c"/>
+  <text class="num" x="891" y="1042" text-anchor="middle">18</text>
+  <text class="m" x="988" y="1029" text-anchor="middle">Sync(), Close()</text>
+  <line class="ret" x1="891" y1="1078" x2="118" y2="1078" marker-end="url(#aC)"/>
+  <circle cx="891" cy="1078" r="11" fill="#44403c"/>
+  <text class="num" x="891" y="1082" text-anchor="middle">19</text>
+  <text class="m" x="503" y="1069" text-anchor="middle">close(done)</text>
+  <line class="call" x1="40" y1="1150" x2="100" y2="1150" marker-end="url(#aC)"/>
+  <text class="lg" x="112" y="1154">call</text>
+  <line class="ret" x1="180" y1="1150" x2="240" y2="1150" marker-end="url(#aC)"/>
+  <text class="lg" x="252" y="1154">value the call returns</text>
+  <line class="push" x1="446" y1="1150" x2="506" y2="1150" marker-end="url(#aP)"/>
+  <text class="lg" x="518" y="1154">push to a listener or device; the sender does not wait</text>
+</svg>

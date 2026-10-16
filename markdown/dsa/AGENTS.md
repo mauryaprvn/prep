@@ -56,6 +56,7 @@ For dynamic programming, the dimensions may instead be state shape, recurrence d
 - For in-section code segments, state the local problem or transition rule that the snippet implements before showing the code.
 - Store indexes by default in array problems, and explain when values or compressed entries are sufficient.
 - Call out subtle choices explicitly: comparator strictness, duplicate ownership, sentinels, width formulas, expiry checks, and amortized analysis.
+- Keep all code in the note. Do not create a lab under `labs/` for a DSA note; labs follow the LLD workflow. When a note builds one implementation across several sections (a data structure such as a B+ tree), add a section with the complete code in one block, plus a test block if the note tests it, so the reader can copy both and run `go test`.
 
 ---
 

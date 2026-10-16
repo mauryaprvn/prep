@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">Show S1 at 18:00: two holds at the same moment</title>
+  <desc id="desc">Screen 1 has rows A and B of Regular seats at 250 rupees on a Saturday and row C of Premium seats at 400 rupees, eight seats a row. C4 and C5 are booked. A2 and A3 are held by another user. At 18:00 Alice asks for B4 and B5, and Bob asks for B5 and B6. Alice's hold gets both seats for 500 rupees until 18:10. Bob's hold is refused because B5 is taken, and B6 stays free.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .row { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 700; }
+      .tier { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .seat { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .seatw { fill: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .lab { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .labA { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 700; }
+      .labB { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 700; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .mA { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .mB { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .free { fill: #fff; stroke: #a8a29e; stroke-width: 1.5; }
+      .held { fill: #f3e1d6; stroke: #c96f4a; stroke-width: 1.5; }
+      .booked { fill: #78716c; stroke: #57534e; stroke-width: 1.5; }
+      .screen { fill: #e7e5e4; }
+      .brA { fill: none; stroke: #506b56; stroke-width: 2.5; }
+      .brB { fill: none; stroke: #9a4d30; stroke-width: 2.5; stroke-dasharray: 7 4; }
+      .panel { fill: #fafaf9; stroke: #e7e5e4; stroke-width: 1; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1200" height="470" fill="#fff"/>
+  <text class="h" x="40" y="36">Show S1: Dune, Saturday 19:00, Screen 1</text>
+  <text class="sub" x="40" y="58">The time is 18:00. Alice and Bob send a hold at the same moment.</text>
+
+  <rect class="screen" x="80" y="84" width="486" height="10" rx="5"/>
+  <text class="tier" x="323" y="114" text-anchor="middle">screen</text>
+
+  <text class="row" x="56" y="166" text-anchor="middle">A</text>
+  <rect class="free" x="80" y="140" width="52" height="40" rx="6"/><text class="seat" x="106" y="165" text-anchor="middle">A1</text>
+  <rect class="held" x="142" y="140" width="52" height="40" rx="6"/><text class="seat" x="168" y="165" text-anchor="middle">A2</text>
+  <rect class="held" x="204" y="140" width="52" height="40" rx="6"/><text class="seat" x="230" y="165" text-anchor="middle">A3</text>
+  <rect class="free" x="266" y="140" width="52" height="40" rx="6"/><text class="seat" x="292" y="165" text-anchor="middle">A4</text>
+  <rect class="free" x="328" y="140" width="52" height="40" rx="6"/><text class="seat" x="354" y="165" text-anchor="middle">A5</text>
+  <rect class="free" x="390" y="140" width="52" height="40" rx="6"/><text class="seat" x="416" y="165" text-anchor="middle">A6</text>
+  <rect class="free" x="452" y="140" width="52" height="40" rx="6"/><text class="seat" x="478" y="165" text-anchor="middle">A7</text>
+  <rect class="free" x="514" y="140" width="52" height="40" rx="6"/><text class="seat" x="540" y="165" text-anchor="middle">A8</text>
+  <text class="tier" x="590" y="165">Regular ₹250</text>
+
+  <text class="labA" x="323" y="216" text-anchor="middle">Alice: B4, B5</text>
+  <path class="brA" d="M266,232 V224 H380 V232"/>
+  <text class="row" x="56" y="266" text-anchor="middle">B</text>
+  <rect class="free" x="80" y="240" width="52" height="40" rx="6"/><text class="seat" x="106" y="265" text-anchor="middle">B1</text>
+  <rect class="free" x="142" y="240" width="52" height="40" rx="6"/><text class="seat" x="168" y="265" text-anchor="middle">B2</text>
+  <rect class="free" x="204" y="240" width="52" height="40" rx="6"/><text class="seat" x="230" y="265" text-anchor="middle">B3</text>
+  <rect class="free" x="266" y="240" width="52" height="40" rx="6"/><text class="seat" x="292" y="265" text-anchor="middle">B4</text>
+  <rect class="free" x="328" y="240" width="52" height="40" rx="6"/><text class="seat" x="354" y="265" text-anchor="middle">B5</text>
+  <rect class="free" x="390" y="240" width="52" height="40" rx="6"/><text class="seat" x="416" y="265" text-anchor="middle">B6</text>
+  <rect class="free" x="452" y="240" width="52" height="40" rx="6"/><text class="seat" x="478" y="265" text-anchor="middle">B7</text>
+  <rect class="free" x="514" y="240" width="52" height="40" rx="6"/><text class="seat" x="540" y="265" text-anchor="middle">B8</text>
+  <text class="tier" x="590" y="265">Regular ₹250</text>
+  <path class="brB" d="M328,288 V296 H442 V288"/>
+  <text class="labB" x="385" y="316" text-anchor="middle">Bob: B5, B6</text>
+
+  <text class="row" x="56" y="366" text-anchor="middle">C</text>
+  <rect class="free" x="80" y="340" width="52" height="40" rx="6"/><text class="seat" x="106" y="365" text-anchor="middle">C1</text>
+  <rect class="free" x="142" y="340" width="52" height="40" rx="6"/><text class="seat" x="168" y="365" text-anchor="middle">C2</text>
+  <rect class="free" x="204" y="340" width="52" height="40" rx="6"/><text class="seat" x="230" y="365" text-anchor="middle">C3</text>
+  <rect class="booked" x="266" y="340" width="52" height="40" rx="6"/><text class="seatw" x="292" y="365" text-anchor="middle">C4</text>
+  <rect class="booked" x="328" y="340" width="52" height="40" rx="6"/><text class="seatw" x="354" y="365" text-anchor="middle">C5</text>
+  <rect class="free" x="390" y="340" width="52" height="40" rx="6"/><text class="seat" x="416" y="365" text-anchor="middle">C6</text>
+  <rect class="free" x="452" y="340" width="52" height="40" rx="6"/><text class="seat" x="478" y="365" text-anchor="middle">C7</text>
+  <rect class="free" x="514" y="340" width="52" height="40" rx="6"/><text class="seat" x="540" y="365" text-anchor="middle">C8</text>
+  <text class="tier" x="590" y="365">Premium ₹400</text>
+
+  <rect class="free" x="80" y="414" width="26" height="20" rx="4"/><text class="tier" x="114" y="429">free</text>
+  <rect class="held" x="170" y="414" width="26" height="20" rx="4"/><text class="tier" x="204" y="429">held by another user</text>
+  <rect class="booked" x="360" y="414" width="26" height="20" rx="4"/><text class="tier" x="394" y="429">booked</text>
+  <text class="tier" x="470" y="429">prices include ₹50 for a weekend show</text>
+
+  <rect class="panel" x="740" y="84" width="430" height="320" rx="10"/>
+  <text class="lab" x="764" y="118">The show lock puts the two holds in order</text>
+  <text class="labA" x="764" y="160">1. Alice</text>
+  <text class="m" x="764" y="184">Hold(alice-1, [B4, B5])</text>
+  <text class="mA" x="764" y="206">→ Held, ₹500, until 18:10</text>
+  <text class="sub" x="764" y="228">Both seats were free, so both are kept.</text>
+  <text class="labB" x="764" y="276">2. Bob</text>
+  <text class="m" x="764" y="300">Hold(bob-1, [B5, B6])</text>
+  <text class="mB" x="764" y="322">→ ErrTaken: B5</text>
+  <text class="sub" x="764" y="344">B5 is kept by alice-1. The show changes</text>
+  <text class="sub" x="764" y="362">nothing, so B6 stays free. Bob picks</text>
+  <text class="sub" x="764" y="380">again from a new seat map.</text>
+</svg>

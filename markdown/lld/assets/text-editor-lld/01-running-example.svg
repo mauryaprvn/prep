@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">After Ctrl+B on “quick”: two buffers and four pieces</title>
+  <desc id="desc">The original buffer holds the 14 runes of "The fox jumps." and never changes. The add buffer holds the 6 runes "quick " that the user typed, and only grows. Piece 1 is o[0,4), "The ", plain. Piece 2 is a[0,5), "quick", bold. Piece 3 is a[5,6), a space, plain. Piece 4 is o[4,14), "fox jumps.", plain. The text is the four pieces in order: "The quick fox jumps." with "quick" in bold.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 20px; font-weight: 600; }
+      .z { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 1px; }
+      .zs { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .c { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 17px; }
+      .i { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .pn { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 600; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 600; }
+      .mA { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 600; }
+      .q { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .txt { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 24px; }
+      .cell { fill: #fff; stroke: #a8a29e; stroke-width: 1; }
+      .cellA { fill: #fbf6ee; stroke: #c9a58f; stroke-width: 1; }
+      .pc { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .pcA { fill: #fff; stroke: #9a4d30; stroke-width: 1.5; }
+      .pcB { fill: #fbf6ee; stroke: #9a4d30; stroke-width: 2.2; }
+      .lO { fill: none; stroke: #78716c; stroke-width: 1.6; }
+      .lA { fill: none; stroke: #9a4d30; stroke-width: 1.6; }
+    </style>
+    <marker id="aO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+    <marker id="aA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="470" fill="#fff"/>
+  <text class="h" x="30" y="38">After Ctrl+B on “quick”: two buffers and four pieces</text>
+
+  <!-- Original buffer -->
+  <text class="z" x="40" y="80">ORIGINAL BUFFER</text>
+  <text class="zs" x="176" y="80">the file; never changes</text>
+  <rect class="cell" x="40" y="92" width="34" height="36"/><text class="c" x="57" y="116" text-anchor="middle">T</text><text class="i" x="57" y="143" text-anchor="middle">0</text>
+  <rect class="cell" x="74" y="92" width="34" height="36"/><text class="c" x="91" y="116" text-anchor="middle">h</text><text class="i" x="91" y="143" text-anchor="middle">1</text>
+  <rect class="cell" x="108" y="92" width="34" height="36"/><text class="c" x="125" y="116" text-anchor="middle">e</text><text class="i" x="125" y="143" text-anchor="middle">2</text>
+  <rect class="cell" x="142" y="92" width="34" height="36"/><text class="c" x="159" y="116" text-anchor="middle">␣</text><text class="i" x="159" y="143" text-anchor="middle">3</text>
+  <rect class="cell" x="176" y="92" width="34" height="36"/><text class="c" x="193" y="116" text-anchor="middle">f</text><text class="i" x="193" y="143" text-anchor="middle">4</text>
+  <rect class="cell" x="210" y="92" width="34" height="36"/><text class="c" x="227" y="116" text-anchor="middle">o</text><text class="i" x="227" y="143" text-anchor="middle">5</text>
+  <rect class="cell" x="244" y="92" width="34" height="36"/><text class="c" x="261" y="116" text-anchor="middle">x</text><text class="i" x="261" y="143" text-anchor="middle">6</text>
+  <rect class="cell" x="278" y="92" width="34" height="36"/><text class="c" x="295" y="116" text-anchor="middle">␣</text><text class="i" x="295" y="143" text-anchor="middle">7</text>
+  <rect class="cell" x="312" y="92" width="34" height="36"/><text class="c" x="329" y="116" text-anchor="middle">j</text><text class="i" x="329" y="143" text-anchor="middle">8</text>
+  <rect class="cell" x="346" y="92" width="34" height="36"/><text class="c" x="363" y="116" text-anchor="middle">u</text><text class="i" x="363" y="143" text-anchor="middle">9</text>
+  <rect class="cell" x="380" y="92" width="34" height="36"/><text class="c" x="397" y="116" text-anchor="middle">m</text><text class="i" x="397" y="143" text-anchor="middle">10</text>
+  <rect class="cell" x="414" y="92" width="34" height="36"/><text class="c" x="431" y="116" text-anchor="middle">p</text><text class="i" x="431" y="143" text-anchor="middle">11</text>
+  <rect class="cell" x="448" y="92" width="34" height="36"/><text class="c" x="465" y="116" text-anchor="middle">s</text><text class="i" x="465" y="143" text-anchor="middle">12</text>
+  <rect class="cell" x="482" y="92" width="34" height="36"/><text class="c" x="499" y="116" text-anchor="middle">.</text><text class="i" x="499" y="143" text-anchor="middle">13</text>
+  <rect x="41" y="152" width="134" height="6" rx="2" fill="#78716c"/>
+  <rect x="177" y="152" width="338" height="6" rx="2" fill="#78716c"/>
+
+  <!-- Add buffer -->
+  <text class="z" x="640" y="80">ADD BUFFER</text>
+  <text class="zs" x="738" y="80">each inserted rune; only grows</text>
+  <rect class="cellA" x="640" y="92" width="34" height="36"/><text class="c" x="657" y="116" text-anchor="middle">q</text><text class="i" x="657" y="143" text-anchor="middle">0</text>
+  <rect class="cellA" x="674" y="92" width="34" height="36"/><text class="c" x="691" y="116" text-anchor="middle">u</text><text class="i" x="691" y="143" text-anchor="middle">1</text>
+  <rect class="cellA" x="708" y="92" width="34" height="36"/><text class="c" x="725" y="116" text-anchor="middle">i</text><text class="i" x="725" y="143" text-anchor="middle">2</text>
+  <rect class="cellA" x="742" y="92" width="34" height="36"/><text class="c" x="759" y="116" text-anchor="middle">c</text><text class="i" x="759" y="143" text-anchor="middle">3</text>
+  <rect class="cellA" x="776" y="92" width="34" height="36"/><text class="c" x="793" y="116" text-anchor="middle">k</text><text class="i" x="793" y="143" text-anchor="middle">4</text>
+  <rect class="cellA" x="810" y="92" width="34" height="36"/><text class="c" x="827" y="116" text-anchor="middle">␣</text><text class="i" x="827" y="143" text-anchor="middle">5</text>
+  <rect x="641" y="152" width="168" height="6" rx="2" fill="#9a4d30"/>
+  <rect x="811" y="152" width="32" height="6" rx="2" fill="#9a4d30"/>
+
+  <!-- Pointers from pieces to buffer spans -->
+  <line class="lO" x1="200" y1="248" x2="108" y2="162" marker-end="url(#aO)"/>
+  <line class="lA" x1="440" y1="248" x2="725" y2="162" marker-end="url(#aA)"/>
+  <line class="lA" x1="680" y1="248" x2="827" y2="162" marker-end="url(#aA)"/>
+  <line class="lO" x1="920" y1="248" x2="346" y2="162" marker-end="url(#aO)"/>
+
+  <!-- Pieces -->
+  <text class="z" x="30" y="296">PIECES</text>
+  <text class="pn" x="200" y="352" text-anchor="middle">piece 1</text>
+  <rect class="pc" x="100" y="250" width="200" height="82" rx="8"/>
+  <text class="m" x="200" y="276" text-anchor="middle">o[0,4)</text>
+  <text class="q" x="200" y="300" text-anchor="middle">"The "</text>
+  <text class="s" x="200" y="322" text-anchor="middle">plain</text>
+
+  <text class="pn" x="440" y="352" text-anchor="middle">piece 2</text>
+  <rect class="pcB" x="340" y="250" width="200" height="82" rx="8"/>
+  <text class="mA" x="440" y="276" text-anchor="middle">a[0,5)</text>
+  <text class="q" x="440" y="300" text-anchor="middle" font-weight="700">"quick"</text>
+  <text class="s" x="440" y="322" text-anchor="middle" font-weight="700">bold</text>
+
+  <text class="pn" x="680" y="352" text-anchor="middle">piece 3</text>
+  <rect class="pcA" x="580" y="250" width="200" height="82" rx="8"/>
+  <text class="mA" x="680" y="276" text-anchor="middle">a[5,6)</text>
+  <text class="q" x="680" y="300" text-anchor="middle">" "</text>
+  <text class="s" x="680" y="322" text-anchor="middle">plain</text>
+
+  <text class="pn" x="920" y="352" text-anchor="middle">piece 4</text>
+  <rect class="pc" x="820" y="250" width="200" height="82" rx="8"/>
+  <text class="m" x="920" y="276" text-anchor="middle">o[4,14)</text>
+  <text class="q" x="920" y="300" text-anchor="middle">"fox jumps."</text>
+  <text class="s" x="920" y="322" text-anchor="middle">plain</text>
+
+  <!-- The text -->
+  <text class="z" x="40" y="400">TEXT</text>
+  <text class="zs" x="88" y="400">the pieces in order</text>
+  <text class="txt" x="100" y="440">The <tspan font-weight="700" fill="#9a4d30">quick</tspan> fox jumps.</text>
+</svg>

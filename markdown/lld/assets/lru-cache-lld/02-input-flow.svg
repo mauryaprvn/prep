@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
-  <title id="title">Static and dynamic input through one Runner</title>
-  <desc id="desc">Static input is DemoScript, a constant in the binary, read through strings.NewReader. Dynamic input is os.Stdin: a person who types, or a file or pipe. Both are an io.Reader. Runner.Run scans a line, cuts a comment, skips a blank line, parses the line into a Command, runs it on the cache, and writes one result line to an io.Writer. A parse error writes an ERROR line and the run goes on. EXIT returns.</desc>
+  <title id="title">The static script and the console through one Runner</title>
+  <desc id="desc">StaticScript is DemoScript, a constant in the binary, read through strings.NewReader. Console is os.Stdin: a person who types, or a file or pipe. Both implement Reader, which is io.Reader. Runner.Run scans a line, cuts a comment, skips a blank line, parses the line into a Command, runs it on the cache, and writes one result line to an io.Writer. A parse error writes an ERROR line and the run goes on. EXIT returns.</desc>
 
   <defs>
     <style>
@@ -33,27 +33,27 @@
   </defs>
 
   <rect x="0" y="0" width="1200" height="560" fill="#fff"/>
-  <text class="h" x="40" y="40">Static and dynamic input through one Runner</text>
-  <text class="sub" x="40" y="62">Both inputs are an io.Reader. Runner.Run cannot tell them apart, so a test of the static path also tests the dynamic path.</text>
+  <text class="h" x="40" y="40">The static script and the console through one Runner</text>
+  <text class="sub" x="40" y="62">StaticScript and Console both implement Reader (io.Reader). Runner.Run cannot tell them apart, so a test of one also tests the other.</text>
 
   <!-- ── Sources ── -->
   <rect class="panel" x="40" y="100" width="300" height="104" rx="10"/>
-  <text class="lblb" x="60" y="128">Static input</text>
+  <text class="lblb" x="60" y="128">StaticScript</text>
   <text class="mono" x="60" y="152">const DemoScript</text>
   <text class="sub" x="60" y="174">fixed before the run</text>
   <text class="monos" x="60" y="192">strings.NewReader(DemoScript)</text>
   <rect class="panel" x="40" y="236" width="300" height="128" rx="10"/>
-  <text class="lblb" x="60" y="264">Dynamic input</text>
+  <text class="lblb" x="60" y="264">Console</text>
   <text class="mono" x="60" y="288">os.Stdin</text>
   <text class="sub" x="60" y="310">a person types: one line at a time</text>
   <text class="sub" x="60" y="330">a pipe or a file:</text>
   <text class="monos" x="60" y="350">lrucache &lt; commands.txt</text>
   <rect class="kept" x="390" y="130" width="150" height="44" rx="8"/>
-  <text class="monow" x="465.0" y="156.5" text-anchor="middle">io.Reader</text>
+  <text class="monow" x="465.0" y="156.5" text-anchor="middle">Reader</text>
   <line class="edge" x1="340" y1="152" x2="386" y2="152"/>
   <path class="edge" d="M340,300 C365,300 365,174 400,176"/>
-  <text class="sub" x="465" y="200" text-anchor="middle">flag -demo: the script</text>
-  <text class="sub" x="465" y="216" text-anchor="middle">no flag: os.Stdin</text>
+  <text class="sub" x="465" y="200" text-anchor="middle">flag -demo: StaticScript</text>
+  <text class="sub" x="465" y="216" text-anchor="middle">no flag: Console</text>
 
   <!-- ── Runner ── -->
   <rect class="panel" x="580" y="90" width="580" height="400" rx="10"/>

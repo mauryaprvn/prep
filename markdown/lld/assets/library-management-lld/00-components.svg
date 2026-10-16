@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1120" height="560" viewBox="0 0 1120 560" role="img" aria-labelledby="title desc">
+  <title id="title">The components of the library system</title>
+  <desc id="desc">A client at the desk, a kiosk or the website calls Library to search, borrow, return, renew, place and cancel holds, and pay fines, and gets a loan or a receipt back. Library finds books and members in Store and asks Catalog for search results. It calls Book, which keeps the copies and the hold queue of one title under lock 1. Book calls Member, which keeps the loans and fines of one member under lock 2. Member asks FinePolicy for the fine of a late loan. Library pays fines on Member directly, and calls Notifier to tell a member that a copy waits on the hold shelf.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .r { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .m { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .alt { fill: #fafaf9; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .flow { fill: none; stroke: #9a4d30; stroke-width: 2; }
+      .aux { fill: none; stroke: #78716c; stroke-width: 2; stroke-dasharray: 7 4; }
+    </style>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+    <marker id="aW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1120" height="560" fill="#fff"/>
+
+  <rect class="box" x="20" y="190" width="120" height="110" rx="10"/>
+  <text class="t" x="80" y="236" text-anchor="middle">Client</text>
+  <text class="s" x="80" y="260" text-anchor="middle">desk, kiosk,</text>
+  <text class="s" x="80" y="278" text-anchor="middle">website</text>
+
+  <rect class="box" x="260" y="140" width="190" height="260" rx="10"/>
+  <text class="t" x="355" y="230" text-anchor="middle">Library</text>
+  <text class="s" x="355" y="254" text-anchor="middle">finds the book</text>
+  <text class="s" x="355" y="272" text-anchor="middle">and the member,</text>
+  <text class="s" x="355" y="290" text-anchor="middle">reads the clock,</text>
+  <text class="s" x="355" y="308" text-anchor="middle">sends notices</text>
+  <text class="r" x="355" y="345" text-anchor="middle">holds no lock</text>
+
+  <rect class="box" x="600" y="20" width="200" height="80" rx="10"/>
+  <text class="t" x="700" y="56" text-anchor="middle">Store</text>
+  <text class="s" x="700" y="80" text-anchor="middle">books, copies, members</text>
+
+  <rect class="box" x="600" y="150" width="200" height="140" rx="10"/>
+  <text class="t" x="700" y="192" text-anchor="middle">Book</text>
+  <text class="s" x="700" y="216" text-anchor="middle">copies and hold queue</text>
+  <text class="s" x="700" y="234" text-anchor="middle">of one title</text>
+  <text class="r" x="700" y="266" text-anchor="middle">lock 1: one per book</text>
+
+  <rect class="box" x="900" y="150" width="200" height="140" rx="10"/>
+  <text class="t" x="1000" y="192" text-anchor="middle">Member</text>
+  <text class="s" x="1000" y="216" text-anchor="middle">loans and fines</text>
+  <text class="s" x="1000" y="234" text-anchor="middle">of one member</text>
+  <text class="r" x="1000" y="266" text-anchor="middle">lock 2: one per member</text>
+
+  <rect class="box" x="900" y="360" width="200" height="80" rx="10"/>
+  <text class="t" x="1000" y="394" text-anchor="middle">FinePolicy</text>
+  <text class="s" x="1000" y="418" text-anchor="middle">fine for a late loan</text>
+
+  <rect class="box" x="600" y="340" width="200" height="80" rx="10"/>
+  <text class="t" x="700" y="374" text-anchor="middle">Catalog</text>
+  <text class="s" x="700" y="398" text-anchor="middle">search index</text>
+
+  <rect class="alt" x="600" y="460" width="200" height="80" rx="10"/>
+  <text class="t" x="700" y="494" text-anchor="middle">Notifier</text>
+  <text class="s" x="700" y="518" text-anchor="middle">push or email</text>
+
+  <path class="flow" d="M140,225 H258" marker-end="url(#aF)"/>
+  <text class="m" x="200" y="187" text-anchor="middle">Search, Borrow,</text>
+  <text class="m" x="200" y="203" text-anchor="middle">Return, Renew,</text>
+  <text class="m" x="200" y="219" text-anchor="middle">holds, PayFine</text>
+  <path class="flow" d="M260,275 H142" marker-end="url(#aF)"/>
+  <text class="m" x="200" y="267" text-anchor="middle">Loan, Receipt</text>
+
+  <path class="flow" d="M400,140 V60 H598" marker-end="url(#aF)"/>
+  <text class="m" x="500" y="52" text-anchor="middle">Book, BookOf, Member</text>
+
+  <path class="flow" d="M430,140 V118 H1000 V148" marker-end="url(#aF)"/>
+  <text class="m" x="900" y="110" text-anchor="middle">PayFine, Loans</text>
+
+  <path class="flow" d="M450,220 H598" marker-end="url(#aF)"/>
+  <text class="m" x="524" y="158" text-anchor="middle">Lend, Return,</text>
+  <text class="m" x="524" y="174" text-anchor="middle">Renew, PlaceHold,</text>
+  <text class="m" x="524" y="190" text-anchor="middle">CancelHold,</text>
+  <text class="m" x="524" y="206" text-anchor="middle">ReportLost</text>
+
+  <path class="flow" d="M800,220 H898" marker-end="url(#aF)"/>
+  <text class="m" x="850" y="170" text-anchor="middle">addLoan,</text>
+  <text class="m" x="850" y="186" text-anchor="middle">closeLoan,</text>
+  <text class="m" x="850" y="202" text-anchor="middle">renew</text>
+
+  <path class="flow" d="M1000,290 V358" marker-end="url(#aF)"/>
+  <text class="m" x="1012" y="320">Fine(loan,</text>
+  <text class="m" x="1012" y="336">now)</text>
+
+  <path class="flow" d="M450,380 H598" marker-end="url(#aF)"/>
+  <text class="m" x="524" y="372" text-anchor="middle">Search(query)</text>
+
+  <path class="aux" d="M355,400 V500 H598" marker-end="url(#aW)"/>
+  <text class="m" x="476" y="492" text-anchor="middle">copy waits for you</text>
+</svg>

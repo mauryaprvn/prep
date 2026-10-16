@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">Lock scope of Pay, with a second payment and an entrance</title>
+  <desc id="desc">A timeline from 0 to 2 seconds. The pay station holds Lot.mu for about a microsecond to claim ticket T1, calls Charge for 1.6 seconds without the lock, then holds the lock again to record the payment. At 0.5 seconds the phone app calls Pay for T1, takes the lock, sees Paying and gets ErrPaying. At 0.9 seconds an entrance calls Enter and gets a spot without a wait. A rejected design holds the lock for the whole charge, so every lane waits 1.6 seconds.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .lblf { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .lblfb { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monow { fill: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .axis { stroke: #a8a29e; stroke-width: 1.5; }
+      .grid { stroke: #e7e5e4; stroke-width: 1; }
+      .lane { stroke: #d6d3d1; stroke-width: 1.5; stroke-dasharray: 4 5; }
+      .lock { fill: #44403c; }
+      .call { fill: #e6eee7; stroke: #506b56; stroke-width: 1.5; }
+      .bad { fill: #f5e6df; stroke: #9a4d30; stroke-width: 1.5; }
+      .rule { stroke: #d6d3d1; stroke-width: 1.5; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="500" fill="#fff"/>
+  <text class="h" x="40" y="36">Lock scope of Pay, with a second payment and an entrance</text>
+  <text class="sub" x="40" y="58">Dark bars: Lot.mu is held. Each hold takes about a microsecond; the bars are drawn wider so that they show.</text>
+
+  <!-- time axis: x = 260 + seconds * 440 -->
+  <line class="axis" x1="260" y1="92" x2="1140" y2="92"/>
+  <text class="monos" x="260" y="82" text-anchor="middle">0 s</text>
+  <text class="monos" x="480" y="82" text-anchor="middle">0.5 s</text>
+  <text class="monos" x="700" y="82" text-anchor="middle">1.0 s</text>
+  <text class="monos" x="920" y="82" text-anchor="middle">1.5 s</text>
+  <text class="monos" x="1140" y="82" text-anchor="middle">2.0 s</text>
+  <line class="grid" x1="480" y1="92" x2="480" y2="330"/>
+  <line class="grid" x1="700" y1="92" x2="700" y2="330"/>
+  <line class="grid" x1="920" y1="92" x2="920" y2="330"/>
+
+  <!-- pay station -->
+  <text class="lblb" x="40" y="134">Pay station</text>
+  <text class="monos" x="40" y="152">Pay(T1)</text>
+  
+  <rect class="lock" x="260" y="124" width="10" height="32"/>
+  <rect class="call" x="274" y="124" width="696" height="32" rx="4"/>
+  <text class="mono" x="622" y="145" text-anchor="middle">Charge("T1/0", ₹150): no lock held</text>
+  <rect class="lock" x="964" y="124" width="10" height="32"/>
+  <text class="monos" x="265" y="174">claim: State = Paying</text>
+  <text class="monos" x="980" y="145">record: State = Paid</text>
+
+  <!-- Lot.mu -->
+  <text class="lblb" x="40" y="214">Lot.mu</text>
+  <text class="monos" x="40" y="232">who holds it</text>
+  <line class="lane" x1="260" y1="220" x2="1140" y2="220"/>
+  <rect class="lock" x="260" y="206" width="10" height="28"/>
+  <rect class="lock" x="480" y="206" width="10" height="28"/>
+  <rect class="lock" x="656" y="206" width="10" height="28"/>
+  <rect class="lock" x="964" y="206" width="10" height="28"/>
+  <text class="monos" x="265" y="250" text-anchor="middle">claim</text>
+  <text class="monos" x="485" y="250" text-anchor="middle">app</text>
+  <text class="monos" x="661" y="250" text-anchor="middle">Enter</text>
+  <text class="monos" x="969" y="250" text-anchor="middle">record</text>
+
+  <!-- phone app -->
+  <text class="lblb" x="40" y="284">Phone app</text>
+  <text class="monos" x="40" y="302">Pay(T1)</text>
+  <line class="lane" x1="260" y1="290" x2="480" y2="290"/>
+  <rect class="lock" x="480" y="276" width="10" height="28"/>
+  <text class="lbl" x="500" y="295">sees State == Paying: ErrPaying, no second charge</text>
+
+  <!-- entrance -->
+  <text class="lblb" x="40" y="344">Entrance lane</text>
+  <text class="monos" x="40" y="362">Enter(car)</text>
+  <line class="lane" x1="260" y1="350" x2="656" y2="350"/>
+  <rect class="lock" x="656" y="336" width="10" height="28"/>
+  <text class="lbl" x="676" y="355">gets a spot at once; the charge does not block it</text>
+
+  <line class="rule" x1="40" y1="396" x2="1160" y2="396"/>
+
+  <!-- rejected -->
+  <text class="lblfb" x="40" y="434">Rejected</text>
+  <text class="lblf" x="40" y="452">Charge under the lock</text>
+  
+  <rect class="bad" x="260" y="424" width="714" height="32" rx="4"/>
+  <text class="mono" x="617" y="445" text-anchor="middle" style="fill:#9a4d30">Lot.mu held for 1.6 s: every entrance, exit and pay station waits</text>
+  <text class="lblf" x="984" y="445">a card timeout of 30 s</text>
+  <text class="lblf" x="984" y="463">stops the whole lot</text>
+</svg>

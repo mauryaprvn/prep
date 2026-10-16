@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1160" height="440" viewBox="0 0 1160 440" role="img" aria-labelledby="title desc">
+  <title id="title">The components of the chess game</title>
+  <desc id="desc">The players call Game: Submit, Resign, OfferDraw. Game asks Rules whether a move is legal and applies it, and charges the move to GameClock, which starts the flag timer through TimeSource. When the flag timer fires, TimeSource calls Game. After each change, Game sends a Snapshot to the players and the spectators.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .r { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .m { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .alt { fill: #fafaf9; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .flow { fill: none; stroke: #9a4d30; stroke-width: 2; }
+      .aux { fill: none; stroke: #78716c; stroke-width: 2; stroke-dasharray: 7 4; }
+    </style>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+    <marker id="aW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1160" height="440" fill="#fff"/>
+  <rect class="box" x="30" y="50" width="180" height="120" rx="10"/>
+  <text class="t" x="120" y="106" text-anchor="middle">Players</text>
+  <text class="s" x="120" y="130" text-anchor="middle">Alice and Bob apps</text>
+  <rect class="box" x="30" y="290" width="180" height="100" rx="10"/>
+  <text class="t" x="120" y="336" text-anchor="middle">Spectators</text>
+  <text class="s" x="120" y="360" text-anchor="middle">watch the game</text>
+  <rect class="box" x="330" y="50" width="200" height="340" rx="10"/>
+  <text class="t" x="430" y="202" text-anchor="middle">Game</text>
+  <text class="s" x="430" y="226" text-anchor="middle">one per game</text>
+  <text class="r" x="430" y="254" text-anchor="middle">decides each change</text>
+  <rect class="box" x="660" y="30" width="200" height="110" rx="10"/>
+  <text class="t" x="760" y="72" text-anchor="middle">Rules</text>
+  <text class="s" x="760" y="96" text-anchor="middle">standard chess:</text>
+  <text class="s" x="760" y="114" text-anchor="middle">legal moves, check</text>
+  <rect class="box" x="660" y="190" width="200" height="110" rx="10"/>
+  <text class="t" x="760" y="232" text-anchor="middle">GameClock</text>
+  <text class="s" x="760" y="256" text-anchor="middle">time of each side,</text>
+  <text class="s" x="760" y="274" text-anchor="middle">the increment</text>
+  <rect class="box" x="950" y="190" width="180" height="110" rx="10"/>
+  <text class="t" x="1040" y="232" text-anchor="middle">TimeSource</text>
+  <text class="s" x="1040" y="256" text-anchor="middle">the time and</text>
+  <text class="s" x="1040" y="274" text-anchor="middle">the flag timer</text>
+  <path class="flow" d="M210,85 H328" marker-end="url(#aF)"/>
+  <text class="m" x="270" y="61" text-anchor="middle">Submit, Resign,</text>
+  <text class="m" x="270" y="77" text-anchor="middle">OfferDraw</text>
+  <path class="flow" d="M330,140 H212" marker-end="url(#aF)"/>
+  <text class="m" x="270" y="132" text-anchor="middle">Snapshot</text>
+  <path class="flow" d="M330,340 H212" marker-end="url(#aF)"/>
+  <text class="m" x="270" y="332" text-anchor="middle">Snapshot</text>
+  <path class="flow" d="M530,85 H658" marker-end="url(#aF)"/>
+  <text class="m" x="595" y="61" text-anchor="middle">legal?</text>
+  <text class="m" x="595" y="77" text-anchor="middle">apply</text>
+  <path class="flow" d="M530,245 H658" marker-end="url(#aF)"/>
+  <text class="m" x="595" y="221" text-anchor="middle">charge,</text>
+  <text class="m" x="595" y="237" text-anchor="middle">switch side</text>
+  <path class="flow" d="M860,245 H948" marker-end="url(#aF)"/>
+  <text class="m" x="905" y="221" text-anchor="middle">start</text>
+  <text class="m" x="905" y="237" text-anchor="middle">flag timer</text>
+  <path class="aux" d="M1040,300 V360 H532" marker-end="url(#aW)"/>
+  <text class="m" x="790" y="352" text-anchor="middle">flag fires</text>
+</svg>

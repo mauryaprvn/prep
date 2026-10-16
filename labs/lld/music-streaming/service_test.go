@@ -296,7 +296,7 @@ func TestTrackEndedWhilePaused(t *testing.T) {
 func TestPlaylistEditDoesNotChangeTheContext(t *testing.T) {
 	f := newFixture(t, Premium)
 	f.play(0)
-	f.must(f.lib.Remove(f.roadTrip, ravi, f.entries[2])) // Ravi removes C
+	f.must(f.store.Remove(f.roadTrip, ravi, f.entries[2])) // Ravi removes C
 	f.expect("A", Playing, "B", "C", "D", "E")
 	f.play(0)
 	f.expect("A", Playing, "B", "D", "E")
@@ -304,7 +304,7 @@ func TestPlaylistEditDoesNotChangeTheContext(t *testing.T) {
 
 func TestLicensing(t *testing.T) {
 	f := newFixture(t, Premium)
-	_, err := f.lib.Add(f.roadTrip, ravi, "Z")
+	_, err := f.store.Add(f.roadTrip, ravi, "Z")
 	f.must(err)
 	f.play(0)
 	f.expect("A", Playing, "B", "C", "D", "E")

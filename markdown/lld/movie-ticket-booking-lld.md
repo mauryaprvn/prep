@@ -1,1293 +1,921 @@
-# Movie Ticket Booking System LLD
+# Movie Ticket Booking LLD
 
-## Interview Positioning
+## 1. Interview Positioning
 
-Movie Ticket Booking (BookMyShow / Fandango / Ticketmaster) reads like a CRUD
-catalog — "list movies, pick a seat, pay" — and the shallow candidate models it
-that way: a `List<Seat>` on a `Show`, a status flag, an email at the end. A
-staff-level interviewer is using the catalog as set dressing. The real exam is on
-four axes:
+- Hold: two users click B5 at the same moment. Who gets it, and what stops a half hold?
+- Price: when is the price of a seat fixed?
+- Expiry: how do the seats of an unpaid hold come back after 10 minutes?
+- Pay: where does the card charge run, and what stops a second charge?
+- Deadline: what happens when the hold time ends during a charge?
+- Keys: which payment key does a retry send after a decline, and after a timeout?
+- Retry: the response to a hold is lost. What does the second request get?
 
-- **Seat-allocation under concurrency.** Fifty thousand people refresh the page
-  the instant *Avengers* opening-night seats drop. Two of them tap seat **H7**
-  in the same 50ms window. Exactly one must win, the other must get a clean
-  "taken", and *neither* may be blocked by a third user who is slowly typing a
-  card number. This is a lost-update race wearing a UI.
-- **The hold/payment decoupling.** A seat is not booked the instant it is
-  selected — it is *held* while the user pays, and the hold must evaporate on its
-  own if payment never completes. Conflating "selected", "held", and "booked"
-  into one boolean is the single most common failure, and it is what causes
-  real-world double-charges and ghost seats.
-- **State as a machine, not a flag.** A booking walks Created → SeatsHeld →
-  PaymentPending → Confirmed, with three distinct failure exits (expired,
-  payment-failed, cancelled) each of which must *release inventory*. A seat has
-  its own three-state lifecycle underneath. Flags cannot express "expired holds
-  return to available but confirmed ones never do."
-- **Pricing and payment as pluggable boundaries.** Weekend surge, premium rows,
-  recliner tiers, and three payment providers must not force edits to the
-  booking engine. This is where Strategy and an adapter boundary earn their keep.
+**Staff signal:** The candidate states each guarantee with its assumptions, and shows the input on which the obvious design fails.
 
-The staff-level signal is not "I used Redis with a TTL". It is naming the
-ownership and the atomicity boundary precisely:
+## 2. What Are We Designing?
 
-> **The `Show` owns its seat inventory; a seat hold is an atomic, expiring claim
-> over a subset of that inventory; payment runs entirely outside the lock; and
-> confirmation is the only transition that converts a hold into a permanent
-> booking — proven by structure, not by a held database row.**
+> Design a movie ticket booking system. Users find the shows of a movie in a city, see the seat map of a show, pick seats and pay. The system keeps the picked seats for the user for a few minutes while they pay. Two users must never book the same seat. Pricing sets the price of a seat from its seat type and the day of the show.
 
-The shallow answer locks the seat for the duration of the payment. The rigorous
-answer holds for *seconds to acquire*, releases the lock immediately, lets a
-short TTL guard the payment window, and makes double-booking impossible because
-two holds over the same `ShowSeat` cannot both succeed an atomic compare-and-set.
+The design is the seat booking core for many shows: holds, payments, expiry and the seat map. The movie catalog is read data, and the card provider and notifications are adapters. It leaves out the search index, the theater admin tools and refunds of a confirmed booking.
 
----
+![The components of movie ticket booking](assets/movie-ticket-booking-lld/00-components.svg)
 
-## What Are We Designing?
+One show is the running example. Show S1 is Dune on Saturday at 19:00, on a screen with 24 seats. At 18:00, Alice and Bob ask for seats at the same moment:
 
-An in-process movie-ticket booking engine that supports:
+![Show S1 at 18:00: two holds at the same moment](assets/movie-ticket-booking-lld/01-seat-map.svg)
 
-- Browsing **movies**, the **theaters/cinemas** showing them in a city, and the
-  **shows** (showtimes) per theater.
-- Rendering a **seat map** per show with each seat's type, price, and live
-  status (available / held / booked).
-- **Selecting seats** and placing a short-lived **hold** while the user pays.
-- **Pricing** the selection through pluggable strategies (seat tier, weekend
-  surge, dynamic demand).
-- Taking **payment** through a pluggable gateway, then **confirming** the
-  booking and issuing tickets.
-- **Releasing** held seats automatically when the hold expires, or on explicit
-  cancel / payment failure.
-- **Notifying** the user on confirmation, expiry, and cancellation through
-  pluggable channels.
-- Handling **concurrent bookings** so a seat is sold at most once.
+| Action | What it does | Writes? |
+|---|---|---|
+| `Shows` | List the shows of a movie in a city, earliest first. | No |
+| `SeatMap` | Return each seat of a show as free, held or booked. | No |
+| `Hold` | Keep all the requested seats for 10 minutes, or none of them. | Yes |
+| `Pay` | Charge the frozen price of a held booking and confirm it. | Yes |
+| `Cancel` | Give the seats of a held booking back. | Yes |
+| `Expire` | Mark the holds whose time ended as expired, so users can be told. | Yes |
 
-Not in scope: the distributed datastore choice, multi-region replication,
-recommendation/search ranking, the front-end seat-map renderer, fraud scoring,
-refunds accounting, and dynamic-pricing ML. Those are HLD or product concerns.
-We design the object model, the seat-hold concurrency mechanism, and the two
-state machines that make the engine correct in one process — with the seams
-that let it scale out unchanged.
+## 3. Glossary
 
----
+| Term | Meaning in this design |
+|---|---|
+| Show | One screening of one movie on one screen at one start time. It owns the seats for that screening. |
+| Booking | The request of one user for seats of one show, from `Hold` to its end state. |
+| Hold | A booking in the state `Held`. It keeps its seats until `HeldUntil`. |
+| Keep | A booking keeps a seat when it is `Held` before `HeldUntil`, `Paying`, or `Confirmed`. |
+| Frozen price | The amount of a booking, set at hold time. Later price changes do not change it. |
+| Claim | Set a booking to `Paying` under the show lock. After that, no second payment or cancel can start. |
+| Payment key | The booking ID and the count of declined attempts, such as `alice-1/0`. The provider charges at most once for one key. |
+| Lazy expiry | A hold past `HeldUntil` counts as free on the next call. The state changes to `Expired` when a call sees it. |
 
-## Clarifying Questions
+## 4. Clarifying Questions
 
 | Question | What it changes |
 |---|---|
-| Single process or distributed fleet? | Single process means the `SeatLockManager` is a mutex-guarded map with an expiry reaper. Distributed makes it a Redis `SET NX PX` (or Redlock) behind the same interface — the domain does not change. |
-| Can a user select multiple seats in one booking? | Yes → the hold must be **all-or-nothing** across N seats. Acquiring 3 of 4 and failing the 4th must roll back the 3. This forces atomic multi-seat acquire, not a per-seat loop. |
-| Is the hold duration fixed or configurable? | Configurable per show (high-demand premieres get 5 min, off-peak 10). The TTL lives on the hold, not hardcoded in the engine. |
-| What happens to a hold if payment is slow? | The TTL expires it and the seats return to `Available`. The payment callback that arrives *after* expiry must be rejected idempotently, never double-charge or resurrect a sold seat. |
-| Is pricing static per seat or dynamic? | Dynamic (surge, weekend, occupancy-based) → pricing must be a `PricingStrategy` computed at hold time and frozen onto the booking, so the user pays the quoted price even if demand spikes mid-payment. |
-| Are payments synchronous or callback-based? | Real gateways are async (redirect + webhook). The booking must survive a process restart between "payment initiated" and "callback", so the booking is persisted in `PaymentPending` before the gateway call. |
-| Can the same physical seat exist across shows? | Yes. `Seat` is the *physical* layout of a screen (row/col/type); `ShowSeat` is the *bookable inventory* — one per `(show, seat)`. Locking is on `ShowSeat`, never on `Seat`. |
-| Must holds survive a crash? | In-process: no (reaper rebuilds from TTLs). Distributed: the TTL lives in Redis, which outlives an app node — that is the whole point of externalising the lock. |
-| Is overbooking ever allowed? | Never for assigned-seating cinemas. The invariant is hard: a `ShowSeat` is booked by at most one booking, forever. |
-| Do we support seat-type upgrades / blocking aisle pairs? | Out of scope for v1, but `PricingStrategy` and an `AllocationPolicy` seam are where they would land — flagged, not built. |
+| Can a user book several seats in one request? | Yes, up to 10. The hold is all or nothing, so one lock covers every seat of the request. Layer 1. |
+| Can the price change after the hold? | No. The booking freezes its amount at hold time. Layer 2. |
+| How long does a hold keep the seats? | 10 minutes, as a `HeldUntil` time on the booking. Layer 3. |
+| What if the hold time ends during a charge? | The seats stay kept until the charge result arrives. Layer 5. |
+| Can the user try another card after a decline? | Yes, inside the hold time, with a new payment key. Layer 6. |
+| What if the provider times out? | The result is unknown. A retry sends the same key, so the provider charges at most once. Layer 6. |
+| How many users want one show at once? | Thousands on a first night. Each hold takes the show lock for about a microsecond, and other shows have their own locks. |
 
-**Assumptions for this design:** single process with a swap-in distributed lock
-seam, multi-seat all-or-nothing holds, per-show configurable TTL, dynamic
-pricing frozen at hold time, async (callback) payment with idempotent
-confirmation, assigned seating with a hard no-double-book invariant,
-notifications dispatched asynchronously.
+**Assumptions:** one process holds every show in memory; money is in integer paise; the client makes each booking ID and sends the same ID on a retry; the card provider supports an idempotency key.
 
----
+## 5. Requirements and Use Cases
 
-## How We Derive the Entities
+| Requirement | Primary use case | Observable result |
+|---|---|---|
+| Find shows | Alice searches for Dune in Pune. | Shows S1 and S2, earliest first. |
+| Show the seat map | Alice opens S1 at 18:00. | C4 and C5 are booked, A2 and A3 are held, the rest are free. |
+| Hold all or nothing | Alice asks for B4 and B5. Bob asks for B5 and B6 at the same moment. | Alice keeps both seats until 18:10. Bob gets `ErrTaken` for B5, and B6 stays free. |
+| Price by tier and day | Alice holds B4 and C4 for a Saturday show. | ₹250 plus ₹400: the base prices plus ₹50 each for a weekend. |
+| Expire an unpaid hold | Alice does not pay. Carol asks for B4 at 18:10. | Carol gets B4. A later `Pay` by Alice returns `ErrExpired`. |
+| Pay and confirm | Alice pays at 18:04. | One charge of ₹500 with key `alice-1/0`. The booking is `Confirmed`. |
+| One charge per booking | The app sends `Pay` 20 times at once. | One charge. The other calls get `ErrPaying`. |
+| Keep seats during a charge | Alice pays at 18:09:59, and the charge takes a minute. | Bob cannot take B4 at 18:10:30. Alice's booking is confirmed. |
+| Retry a decline | The first card is declined. Alice tries again. | The second charge has the key `alice-1/1`. The seats stay kept. |
+| Safe retry | The response to Alice's hold is lost, and the app sends it again. | The app gets the first booking back. |
+| Cancel a hold | Alice cancels before she pays. | B4 and B5 are free at once. |
 
-Start from the problem-domain nouns and filter hard. The filter step is where
-staff-level modeling shows: splitting **Seat** (physical layout) from
-**ShowSeat** (per-show inventory), and collapsing **Ticket** into a projection
-of a confirmed **Booking**, signals that we model the unit of *contention*
-rather than the surface vocabulary.
+**Try it yourself:** sketch the classes and their operations, then read on.
 
-**Step 1 — Nouns from the problem statement:**
+## 6. Layer 1: Hold All or Nothing
 
-> Movie, theater, cinema, screen, auditorium, show, showtime, seat, seat type,
-> seat map, booking, ticket, user, payment, price, hold, lock, city, status,
-> notification.
+**Requirement:** Alice asks for B4 and B5, and Bob asks for B5 and B6 at the same moment. Alice gets both seats, Bob gets `ErrTaken`, and B6 stays free.
 
-**Step 2 — Filter the nouns.**
+**First attempt: a status flag on each seat, read and then set.**
 
-| Noun | Keep? | Reason |
-|---|---:|---|
-| Movie | Yes | Catalog entity: title, language, duration, certification. Pure data, no behaviour. |
-| Theater / Cinema | Yes | A venue in a city that owns one or more screens. The search root for "where can I watch X". |
-| Screen / Auditorium | Yes | The physical room with a fixed seat layout. Owns `Seat`s. Distinct from the venue. |
-| Show / Showtime | **Yes (aggregate root)** | A `(movie, screen, startTime)` screening. **Owns the seat inventory and is the unit of allocation serialization.** The transaction boundary. |
-| Seat | Yes (immutable layout) | A physical position `(row, col, type)` in a screen. Shared by every show on that screen. Never locked directly. |
-| ShowSeat | **Yes (inventory unit)** | The `(show, seat)` pairing carrying status and frozen price. **The unit of locking and the thing that gets booked.** Derived, but the most important entity in the design. |
-| Seat type | Enum + price tier | `Normal / Premium / Recliner`. Drives pricing, not its own entity. |
-| Seat map | Query view | The rendered grid of `ShowSeat`s for a show. Not stored; a read projection. |
-| Booking | **Yes (aggregate)** | A user's transaction over a set of `ShowSeat`s: amount, status, version, hold reference. The write-side aggregate. |
-| Ticket | Collapsed | A confirmed `Booking` projected to a printable/QR artifact. No independent lifecycle. |
-| Hold / Lock | **Yes (value + manager)** | A `SeatHold` value (showId, seatIds, userId, expiresAt) plus a `SeatLockManager` that grants it atomically. The concurrency primitive. |
-| Payment | Yes (boundary) | An external gateway interaction. Modelled as a `PaymentGateway` adapter, not a stored aggregate; its *result* lives on the booking. |
-| Price | Strategy | Computed by `PricingStrategy`, frozen onto `ShowSeat`/`Booking`. Not an entity. |
-| User | Yes | Identity: id, name, email/phone for notification. |
-| City | Collapsed | A field on `Theater` and a search filter. Not an entity. |
-| Status | Enum | `SeatStatus`, `BookingStatus`, `PaymentStatus`. State, not entity. |
-| Notification | Yes | An outbound event delivered via channels. Owned by the dispatcher. |
+```text
+B5 is free.
+t1   Alice reads B5.status   Free
+t2   Bob reads B5.status     Free
+t3   Alice sets B5.status    Held(alice-1)
+t4   Bob sets B5.status      Held(bob-1)
+```
 
-**Step 3 — One responsibility per surviving entity:**
+**Fails because:** both users see "seats held", and two tickets name B5, which breaks Hold all or nothing. The read and the write are two steps, and another request runs between them. A lock for each seat fixes one seat, but Alice can lock B4 while Dev locks B5 in the other order, and both wait for ever.
+
+**Invariant (safety):** at any time, at most one booking keeps a seat, and a hold keeps every requested seat or changes nothing. This assumes one process owns each show.
+
+**Smallest change:** the aggregate `Show` with one `sync.Mutex` over its seats and bookings. `Hold` checks every seat before it writes any seat, so a refused hold changes nothing:
+
+```go
+// Teaching version: Layers 3 and 7 add the retry and the expired holder.
+func (s *Show) Hold(id BookingID, user UserID, seats []SeatID, now time.Time) (Booking, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.check(id, user, seats); err != nil { // no seats, too many, unknown or repeated
+		return Booking{}, err
+	}
+	var taken []SeatID
+	for _, seat := range seats {
+		if h := s.holder[seat]; h != nil && h.holds(now) {
+			taken = append(taken, seat)
+		}
+	}
+	if len(taken) > 0 { // one seat is kept, so the show changes nothing
+		return Booking{}, &TakenError{Seats: taken}
+	}
+	b := &Booking{ID: id, User: user, Show: s.Info.ID, State: Held, HeldUntil: now.Add(HoldFor)}
+	for _, seat := range seats {
+		s.holder[seat] = b
+		b.Seats = append(b.Seats, seat)
+		b.Amount += s.pricing.Price(s.Info, s.layout[seat]) // Layer 2
+	}
+	s.bookings[id] = b
+	return b.copy(), nil
+}
+```
+
+`Hold` returns `b.copy()`, never the pointer, so a caller in another goroutine never reads a booking that the show changes. No rule ties two shows together, so each show has its own lock, and holds on S2 never wait for S1.
+
+### Your turn
+
+Alice keeps B5. Dev asks for B5 and B6 a moment later. What does the show change?
+
+<details><summary>Answer</summary>Nothing. The check finds B5 kept, so Hold returns ErrTaken with [B5] before it writes any seat. B6 stays free.</details>
+
+> [!IMPORTANT]
+> **P1. One lock per aggregate: check everything, then apply.** Holds when one change touches several parts of one aggregate, and no rule ties two aggregates together.
+
+## 7. Layer 2: Price by Tier and Day
+
+**Requirement:** Alice holds B4 (Regular) and C4 (Premium) for a Saturday show. She pays ₹250 plus ₹400, the base prices plus ₹50 each for a weekend.
+
+**First attempt: compute the price at payment time.**
+
+```text
+18:00   Alice holds B4; the screen shows ₹250
+18:02   the theater raises Regular to ₹300
+18:04   Alice pays; the charge is ₹300
+```
+
+**Fails because:** Alice pays a price that she never saw, which breaks Price by tier and day as the user sees it.
+
+**Invariant (safety):** the amount of a booking never changes after the hold.
+
+**Smallest change:** the strategy `Pricing`, implemented by `TierPricing`, and the field `Booking.Amount`, which `Hold` sets once (the line marked Layer 2 above):
+
+```go
+// Price gives the base price of the tier, plus an extra amount for a weekend show.
+func (p TierPricing) Price(show ShowInfo, seat Seat) Money {
+	price := p.Base[seat.Tier]
+	if d := show.Start.Weekday(); d == time.Saturday || d == time.Sunday {
+		price += p.Weekend
+	}
+	return price
+}
+```
+
+`Show` calls `Pricing` under its lock, so a `Pricing` must make no I/O.
+
+> [!IMPORTANT]
+> **P2. Freeze the value that the user agreed to, at the moment they agree.** Holds when the input of the value can change between the agreement and the payment.
+
+## 8. Layer 3: Expire an Unpaid Hold
+
+**Requirement:** Alice does not pay. At 18:10, Carol asks for B4 and gets it. A later `Pay` by Alice returns `ErrExpired`.
+
+**First attempt: a timer for each hold that frees the seats.**
+
+```text
+18:00:00     Alice holds B4; time.AfterFunc(10m, free B4)
+18:09:59.9   Alice pays; the charge starts
+18:10:00     the timer fires and frees B4
+18:10:00.2   Carol holds B4
+18:10:01     the charge succeeds; B4 has two owners
+```
+
+**Fails because:** the timer and the payment race, which breaks the one owner rule of Layer 1. With 10,000 open holds the process also keeps 10,000 timers, and a restart loses them all.
+
+**Invariant (safety):** a `Held` booking keeps its seats only while `now < HeldUntil`. No timer decides this, so no timer can race with a payment.
+
+**Smallest change:** the deadline is data. `holds` compares it with the clock on each call, and `expire` records the change when a call sees an old hold:
+
+```go
+// holds reports whether b keeps its seats at time now.
+func (b *Booking) holds(now time.Time) bool {
+	switch b.State {
+	case Paying, Confirmed: // Layer 5: Paying ignores the deadline
+		return true
+	case Held:
+		return now.Before(b.HeldUntil)
+	}
+	return false
+}
+
+// expire moves a Held booking whose time ended to Expired and frees its seats.
+func (s *Show) expire(b *Booking, now time.Time) {
+	if b.State == Held && !now.Before(b.HeldUntil) {
+		b.State = Expired
+		s.release(b) // deletes a seat from holder only when it still points at b
+	}
+}
+```
+
+`Hold` calls `expire` on the old holder of each requested seat before it takes the seat, and `StartPay` and `Cancel` call it on their own booking. `Show.Expire` walks all bookings so that the service can send "your hold expired" messages, but correctness does not depend on it.
+
+> [!IMPORTANT]
+> **P3. Store a deadline as data, and compare it with the clock on each read.** Holds when every reader goes through one owner that can read the clock, and a late cleanup only delays messages.
+
+## 9. Layer 4: Pay Outside the Lock
+
+**Requirement:** Alice pays for B4 and B5 at 18:04. One charge of ₹500 runs, and the booking becomes `Confirmed`. Twenty `Pay` calls at once give one charge.
+
+**First attempt: keep the show lock during the card charge.**
+
+```text
+18:04:00   Alice: lock S1, Charge(₹500); the provider is slow
+18:04:01   2,000 users of S1 call Hold and SeatMap: all wait
+18:04:30   the provider times out; the lock is released
+```
+
+**Fails because:** the lock is held for 30 seconds, not a microsecond, so one slow card stops every user of the show. Without the lock and with no claim, two `Pay` calls both see `Held` and both charge, which breaks One charge per booking.
+
+**Invariant (safety):** no call to another system runs under `Show.mu`, and at most one charge is in progress for a booking.
+
+**Smallest change:** the state `Paying` as a claim. `StartPay` sets it under the lock, `BookingService.Pay` charges with no lock held, and `FinishPay` records the result under the lock again:
+
+![Alice and Bob hold seats, then Alice pays](assets/movie-ticket-booking-lld/03-hold-and-pay.svg)
+
+```go
+// Pay charges a Held booking and confirms it. The show lock is held to claim
+// the booking and to record the result, never during Charge.
+func (s *BookingService) Pay(showID ShowID, id BookingID) (Booking, error) {
+	show, err := s.shows.Get(showID)
+	if err != nil {
+		return Booking{}, err
+	}
+	b, claimed, err := show.StartPay(id, s.clock.Now()) // 1. claim, under the lock
+	if err != nil || !claimed {
+		return b, err // ErrPaying, ErrExpired, or the Confirmed booking of a retry
+	}
+	key := fmt.Sprintf("%s/%d", b.ID, b.Attempt) // Layer 6
+	chargeErr := s.payments.Charge(key, b.Amount) // 2. charge, with no lock
+	b = show.FinishPay(id, chargeErr, s.clock.Now()) // 3. record, under the lock
+	if chargeErr != nil {
+		return b, chargeErr
+	}
+	s.notifier.Notify(b.User, "booking confirmed", b.ID)
+	return b, nil
+}
+```
+
+`Pay` holds the show lock two times, for about a microsecond each (steps 8 and 11 of the figure), and never during `Charge` (step 9). `Show` has no `Payments` field, so it cannot charge under its lock. The notification runs after the lock, and its failure does not change the booking.
+
+> [!IMPORTANT]
+> **P4. Claim under the lock, call outside it, and record the result under it again.** Holds when the claim stops every change that conflicts, until the result is recorded.
+
+## 10. Layer 5: Keep Seats During a Charge
+
+**Requirement:** Alice pays at 18:09:59, and the charge takes a minute. Bob cannot take B4 at 18:10:30, and Alice's booking is confirmed.
+
+**First attempt: the deadline also applies to a `Paying` booking.**
+
+```text
+18:09:59   Alice: StartPay, Charge starts
+18:10:00   B4 counts as free: now >= HeldUntil
+18:10:30   Bob holds B4
+18:11:00   the charge succeeds; Alice paid for a seat that Bob keeps
+```
+
+**Fails because:** money moves for seats that another user keeps, which breaks Keep seats during a charge.
+
+**Invariant (safety):** a `Paying` booking keeps its seats until its charge result is recorded. **Liveness:** that result arrives, while the provider adapter has its own timeout.
+
+**Smallest change:** `holds` returns true for `Paying` at any time (the case marked Layer 5 above). `FinishPay` confirms a successful charge, and applies the deadline only after a failed one:
+
+```go
+// FinishPay, under the show lock, after a failed charge:
+if isDeclined(chargeErr) {
+	b.Attempt++ // Layer 6
+}
+b.State = Held
+s.expire(b, now) // the hold time can end during the charge
+```
+
+> [!IMPORTANT]
+> **P5. A record that waits for another system keeps its resources until the result is recorded.** Holds when the call to the other system has its own timeout, so the wait ends.
+
+## 11. Layer 6: Payment Key per Attempt
+
+**Requirement:** Alice's first card is declined. She tries another card, and the second charge uses the key `alice-1/1`. After a timeout, a retry must not charge two times.
+
+**First attempt: the booking ID is the payment key.**
+
+```text
+key          charge                      provider result
+alice-1      card 1                      declined
+alice-1      card 2 (new card)           declined: the stored result
+```
+
+**Fails because:** the provider stores the result for each key, errors too, so the new card never gets tried. That breaks Retry a decline. The opposite fix, a new key for every try, breaks the other case: after a timeout the first charge may have succeeded, and a new key charges again.
+
+**Invariant (safety):** a retry after an unknown result reuses the payment key, and only a definite decline makes a new key.
+
+**Smallest change:** the field `Booking.Attempt`, which `FinishPay` raises only for a decline, and the key `<booking ID>/<Attempt>` in `Pay`:
+
+| Charge result | `Attempt` | Next key | Why |
+|---|---|---|---|
+| Declined | + 1 | `alice-1/1` | The same key returns the old decline for the new card. |
+| Timeout or other error | same | `alice-1/0` | The charge may have succeeded. The same key returns that result and does not charge again. |
+
+### Your turn
+
+Alice's first try times out. Her retry is declined. What is the key of each charge, and of the next one?
+
+<details><summary>Answer</summary>The first try uses alice-1/0. The timeout leaves Attempt at 0, so the retry also uses alice-1/0. That retry is declined, so Attempt becomes 1, and the next charge uses alice-1/1.</details>
+
+> [!IMPORTANT]
+> **P6. Change an idempotency key only when the earlier result is known to have failed.** Holds when the provider stores the result for each key, errors too.
+
+## 12. Layer 7: Safe Retry of a Hold
+
+**Requirement:** the response to Alice's hold is lost, and the app sends the hold again. The app gets the first booking back.
+
+**First attempt: the server makes each booking ID.**
+
+```text
+18:00:00   Hold([B4, B5])   server makes s-17: Held
+18:00:00   response         lost
+18:00:05   Hold([B4, B5])   B4 and B5 kept by s-17: ErrTaken
+```
+
+**Fails because:** Alice gets an error for her own seats and no booking ID to pay with, which breaks Safe retry.
+
+**Invariant (safety):** one booking ID makes at most one booking, and a retry gets that booking back.
+
+**Smallest change:** `HoldRequest.Booking` comes from the client, and `Hold` returns the saved booking for an ID that it has seen. This replaces the Layer 1 version:
+
+```go
+	if b, ok := s.bookings[id]; ok { // a retry of a hold that already succeeded
+		return b.copy(), nil
+	}
+```
+
+> [!IMPORTANT]
+> **P7. The client names each request, so a retry applies once.** Holds when the client keeps the name until it gets a reply, and the server keeps each name longer than the longest retry.
+
+## 13. How We Derive the Entities
+
+**Nouns:** movie, city, show, seat map, seat, user ID, pricing, seat type; from the requirements: booking, hold, booking service, show store, memory store, show info, hold request, taken error, tier pricing, money, payments, notifier, clock, timer.
+
+| Noun | Becomes | Reason |
+|---|---|---|
+| Show | Entity → `Show` | Layer 1: the aggregate with one lock over its seats and bookings. Without it, two holds can share a seat. |
+| Booking | Entity → `Booking` | Layers 1 to 6: an ID and a lifecycle from `Held` to its end state. Without it, nothing carries the deadline, the frozen price or the claim. |
+| Hold | Attribute → `Booking.State` | A hold is a booking in the state `Held`. A separate type would split one lifecycle in two. |
+| Seat | Value Object → `Seat` | Layout data that never changes. Whether a seat is free belongs to the show. |
+| Seat map | Derived → `Show.SeatMap` | Computed on each read from the bookings and the time. It is never stored. |
+| Booking service | Entity → `BookingService` | Layer 4: the charge and the message run outside the show lock. Without it, `Show` must call the provider. |
+| Show store | Interface → `ShowStore` | A port that finds a show by ID and lists shows by movie and city. |
+| Memory store | Implementation → `MemoryStore` | Implements `ShowStore`: shows in memory. |
+| Show info | Value Object → `ShowInfo` | The catalog data of a show: movie, theater, city, screen and start time. |
+| Hold request | Value Object → `HoldRequest` | Layer 7: what a client sends, with a client-made booking ID. Without the ID, a retry fails on its own seats. |
+| Taken error | Value Object → `TakenError` | Layer 1: the error that lists the requested seats that another booking keeps. |
+| Pricing | Interface → `Pricing` | Layer 2: a strategy. Prices change more often than code. |
+| Tier pricing | Implementation → `TierPricing` | Implements `Pricing`: a price for each tier, plus an extra amount on a weekend. |
+| Money | Value Object → `Money` | `int64` paise, with no identity. |
+| Payments | Interface → `Payments` | Layer 4: a port to the card provider, called with no lock held. |
+| Notifier | Interface → `Notifier` | Layer 4: a port. A failed message must not undo a booking. |
+| Clock | Interface → `Clock` | Layer 3: a port that gives the current time. Tests set it to check deadlines. |
+| Timer | Attribute → `Booking.HeldUntil` | Layer 3: the deadline is data that each call compares with the clock. |
+| Seat type | Attribute → `Seat.Tier` | A `Tier` value that `Pricing` reads. |
+| User ID | Value Object → `UserID` | Identity only. Accounts and login are out of scope. |
+| Movie | Attribute → `ShowInfo.Movie` | A catalog name. |
+| City | Attribute → `ShowInfo.City` | A search filter for `Find`. |
 
 **Responsibilities:** each type that the design keeps, with its one responsibility.
 
 ```text
-BookingService     -> orchestrate select → hold → price → pay → confirm
-ShowRepository     -> load shows and their ShowSeat inventory
-BookingRepository  -> persist booking aggregates by id (CAS on version)
-SeatLockManager    -> grant/release atomic, expiring holds over ShowSeats
-PricingStrategy    -> compute the price of a seat selection for a show
-PaymentGateway     -> charge a payment method; report success/failure async
-NotificationDispatcher -> deliver booking events via channels, with retry
-Clock              -> single source of "now"; injectable for tests; drives TTL
-Movie              -> catalog: title, language, duration, certification
-Theater            -> venue: name, city, screens
-Screen             -> room: physical Seat layout
-Show               -> aggregate: movie, screen, startTime, ShowSeat inventory
-Seat               -> immutable physical position (row, col, type)
-ShowSeat           -> per-show inventory unit: status, frozen price, version
-Booking            -> aggregate: user, show, seats, amount, status, hold, version
-SeatHold           -> immutable claim: showId, seatIds, userId, expiresAt
-User               -> identity: id, name, email, phone
+BookingService  find the show, read the clock, charge and notify outside the show lock
+Show            keep the seats and bookings of one show under one lock
+Booking         record one user's seats, frozen amount, state and deadline
+ShowStore       find a show by ID, and the shows of a movie in a city
+MemoryStore     keep shows in memory
+Pricing         give the price of one seat for one show
+TierPricing     price a seat by its tier, plus an extra amount on a weekend
+Payments        charge an amount at most once for each key
+Notifier        tell a user about a booking
+Clock           give the current time; tests use a fake
+ShowInfo        hold the catalog data of a show
+Seat            hold the ID and tier of one seat
+HoldRequest     carry a client's hold: show, booking ID, user, seats
+TakenError      list the requested seats that another booking keeps
+Money           hold an amount in integer paise
+UserID          name one user; accounts are out of scope
 ```
 
----
+## 14. Core Types
 
-## Design Patterns Used (and Why)
-
-| Pattern | Where | Why it fits |
-|---|---|---|
-| **Strategy** | `PricingStrategy`, `PaymentGateway` | "What does this seat cost" and "how do we charge" each have many valid implementations (flat / weekend-surge / demand; Stripe / Razorpay / wallet). Swapping one must not touch the booking engine. |
-| **Repository** | `ShowRepository`, `BookingRepository` | Hides storage. Tests wire in-memory fakes; production swaps SQL/Redis. The domain never sees a query language. |
-| **Strategy** | `SeatLockManager` | The same interface fronts an in-process mutex+map *and* a Redis `SET NX PX`. The concurrency *contract* is fixed; the *mechanism* is swappable for scale-out. This is the single most important seam. |
-| **Observer** | `NotificationDispatcher` | Confirmation, expiry, and cancel events fan out to email/SMS/push without the booking engine knowing how many channels exist. |
-| **Command** | hold-expiry as a scheduled `ReleaseHold` | The TTL reaper enqueues a release command keyed by `holdId`; idempotent so a late manual release and the reaper can't double-free. |
-| **Optimistic Concurrency** | `ShowSeat.version`, `Booking.version`, CAS on save | Defence-in-depth: even if two requests bypass the per-show stripe (distributed scale-out), the CAS on `ShowSeat.version` aborts the loser. |
-
-### SOLID in This Design
-
-- **SRP.** Each type changes for exactly one reason. `Show` changes when the
-  inventory shape changes; `SeatLockManager` changes when the locking mechanism
-  changes; `PricingStrategy` changes when pricing rules change;
-  `NotificationDispatcher` changes when channels or retry policy change. The
-  booking engine changes for none of these.
-- **OCP.** Adding weekend surge pricing is a new `PricingStrategy` wired at the
-  composition root — zero edits to `BookingService`. Adding a payment provider
-  is a new `PaymentGateway`. Moving from one process to a cluster is a new
-  `SeatLockManager` implementation. The engine is closed to modification on all
-  three axes.
-- **LSP.** Every `SeatLockManager` must satisfy: *(1) `Acquire` is atomic and
-  all-or-nothing across the requested seats — it grants the entire set or none.
-  (2) A granted hold is exclusive until it is released or its `expiresAt`
-  passes. (3) `Release` is idempotent on `holdId`.* An implementation that
-  grants a partial set, or lets two holds co-exist over one `ShowSeat`, breaks
-  the no-double-book invariant. Every `PaymentGateway.Charge` must be idempotent
-  on `idempotencyKey`.
-- **ISP.** `ShowRepository` is split into `ShowReader` (seat-map and lookup
-  queries) and `ShowWriter` (commit booked seats). The pricing path and the UI
-  take only `ShowReader`; only confirmation takes `ShowWriter`. This keeps the
-  read path structurally unable to mutate inventory.
-- **DIP.** `BookingService` never constructs a clock, repository, lock manager,
-  pricing strategy, gateway, or dispatcher. All are injected via interfaces at
-  construction time. The composition root is the only place that names concrete
-  types.
-
----
-
-## Core Types
+The full code, with a test for each example in this note, is in [labs/lld/movie-booking](../../labs/lld/movie-booking/). Run it with `go test -race ./...`.
 
 ### Primitives and Enums
 
 ```go
 type (
-    MovieID   string
-    TheaterID string
-    ScreenID  string
-    ShowID    string
-    SeatID    string // physical seat: "R10-C7" within a screen
-    BookingID string
-    HoldID    string
-    UserID    string
-    PaymentID string
+	ShowID    string
+	SeatID    string // "B4": row letter and number
+	BookingID string // made by the client; a retry sends the same ID
+	UserID    string
 )
 
-type SeatType uint8
+// Money is an amount in paise. ₹250 is 25000.
+type Money int64
 
+// Tier is the price class of a seat in the screen layout.
+type Tier uint8
 const (
-    SeatNormal SeatType = iota
-    SeatPremium
-    SeatRecliner
+	Regular Tier = iota
+	Premium
 )
 
-// SeatStatus is the per-show inventory lifecycle of one ShowSeat.
+type BookingState uint8
+const (
+	Held      BookingState = iota // seats kept for the user until HeldUntil
+	Paying                        // a charge is in progress; the seats stay kept
+	Confirmed                     // paid; the seats are sold
+	Expired                       // the hold time ended before a payment
+	Cancelled                     // the user gave the seats back before a payment
+)
+
+// SeatStatus is what the seat map shows for one seat. It is derived on read.
 type SeatStatus uint8
-
 const (
-    SeatAvailable SeatStatus = iota
-    SeatHeld                  // claimed by a live hold; not yet paid
-    SeatBooked                // permanently sold; terminal
+	SeatFree SeatStatus = iota
+	SeatHeld
+	SeatBooked
 )
 
-// BookingStatus is the booking aggregate lifecycle.
-type BookingStatus uint8
-
 const (
-    BookingCreated        BookingStatus = iota
-    BookingSeatsHeld                    // hold acquired, awaiting payment start
-    BookingPaymentPending               // gateway charge in flight
-    BookingConfirmed                    // paid + seats committed; terminal-success
-    BookingExpired                      // hold TTL lapsed; terminal-fail
-    BookingPaymentFailed                // gateway declined; terminal-fail
-    BookingCancelled                    // user/admin cancelled; terminal-fail
-)
-
-type PaymentStatus uint8
-
-const (
-    PayInitiated PaymentStatus = iota
-    PaySucceeded
-    PayFailed
+	MaxSeats = 10               // seats in one booking
+	HoldFor  = 10 * time.Minute // how long a hold keeps its seats
 )
 ```
 
-### Value Types (immutable)
+### Value Types
 
 ```go
-// Money is integer minor-units (paise/cents) to avoid float drift.
-type Money struct {
-    Amount   int64
-    Currency string // "INR", "USD"
-}
-
-func (m Money) Add(o Money) Money { return Money{m.Amount + o.Amount, m.Currency} }
-
-// Seat is the immutable physical layout of a position in a screen. It is shared
-// by every show on that screen and is NEVER locked or booked directly.
+// Seat is one seat of the screen layout. Immutable.
 type Seat struct {
-    ID   SeatID
-    Row  int
-    Col  int
-    Type SeatType
+	ID   SeatID
+	Tier Tier
 }
 
-// SeatHold is an immutable, expiring claim over a set of ShowSeats. Granted by
-// the SeatLockManager. The TTL is encoded as an absolute instant so expiry is a
-// pure comparison against Clock.Now() — no per-hold timer required.
-type SeatHold struct {
-    ID        HoldID
-    ShowID    ShowID
-    SeatIDs   []SeatID
-    UserID    UserID
-    ExpiresAt time.Time // absolute; Held → Available when Now() >= ExpiresAt
+// ShowInfo is the catalog data of one show. Immutable after creation.
+type ShowInfo struct {
+	ID      ShowID
+	Movie   string
+	City    string
+	Theater string
+	Screen  string
+	Start   time.Time
 }
 
-func (h SeatHold) Expired(now time.Time) bool { return !now.Before(h.ExpiresAt) }
+// HoldRequest is what a client sends to BookingService.Hold.
+type HoldRequest struct {
+	Show    ShowID
+	Booking BookingID
+	User    UserID
+	Seats   []SeatID
+}
+
+// TakenError lists the requested seats that another booking keeps.
+// errors.Is(err, ErrTaken) is true for it.
+type TakenError struct{ Seats []SeatID }
 ```
 
 ### Interfaces
 
 ```go
-// Clock is the sole source of "now" and the basis for TTL expiry.
-// Production wires a wall clock; tests wire a deterministic fake.
+// Pricing is called by Show.Hold; implemented by TierPricing.
+type Pricing interface {
+	Price(show ShowInfo, seat Seat) Money
+}
+
+// Payments is called by BookingService.Pay with no lock held; implemented by a provider adapter.
+// A definite refusal returns ErrDeclined; any other error means the result is unknown.
+type Payments interface {
+	Charge(key string, amount Money) error
+}
+
+// Notifier is called by BookingService after the show lock is released; implemented by a push or email sender.
+type Notifier interface {
+	Notify(user UserID, event string, id BookingID)
+}
+
+// ShowStore is called by BookingService; implemented by MemoryStore.
+type ShowStore interface {
+	Get(id ShowID) (*Show, error)
+	Find(movie, city string) []ShowInfo
+}
+
+// Clock is called by BookingService; implemented by a wall clock and by a fake in tests.
 type Clock interface {
-    Now() time.Time
-}
-
-// ShowReader is the read side: seat maps, pricing inputs, lookups.
-// Called by the UI, the pricing path, and the conflict-free seat-map render.
-type ShowReader interface {
-    GetShow(id ShowID) (*Show, error)
-    SeatMap(id ShowID) ([]ShowSeatView, error) // status snapshot for rendering
-}
-
-// ShowWriter is the write side: commit held seats to Booked. Called only by
-// the confirmation path, only after payment succeeds.
-type ShowWriter interface {
-    CommitBooked(showID ShowID, seatIDs []SeatID, version map[SeatID]uint64) error // CAS per seat
-}
-
-// SeatLockManager grants and releases atomic, expiring holds over ShowSeats.
-// THE concurrency boundary. In-process: mutex + map + reaper. Distributed:
-// Redis SET NX PX. Implementations must honour the LSP contract above.
-type SeatLockManager interface {
-    Acquire(showID ShowID, seatIDs []SeatID, uid UserID, ttl time.Duration) (SeatHold, error) // all-or-nothing
-    Release(holdID HoldID) error // idempotent
-    IsHeld(showID ShowID, seatID SeatID) bool
-}
-
-// PricingStrategy computes the price of a seat selection for a show. Pure
-// function of (show, seats, now). Frozen onto the booking at hold time.
-type PricingStrategy interface {
-    Price(show *Show, seatIDs []SeatID, now time.Time) (Money, error)
-}
-
-// PaymentGateway charges a payment method. Async in reality: Charge initiates,
-// the callback resolves. Must be idempotent on idempotencyKey.
-type PaymentGateway interface {
-    Charge(bookingID BookingID, amount Money, idempotencyKey string) (PaymentID, error)
-    Verify(paymentID PaymentID) (PaymentStatus, error)
-}
-
-// NotificationChannel is the boundary to one delivery transport. Idempotent on
-// the event id; distinguishes transient (retry) from permanent errors.
-type NotificationChannel interface {
-    Name() string
-    Deliver(evt BookingEvent) error
-}
-
-// NotificationDispatcher publishes booking events to subscribed channels.
-type NotificationDispatcher interface {
-    Publish(evt BookingEvent)
+	Now() time.Time
 }
 ```
 
----
+### Entities
 
-## Entity and Communication Diagram
+```go
+// Show is the aggregate root for the seats of one show. Every change to its
+// seats and bookings goes through its methods, under its one lock.
+type Show struct {
+	mu       sync.Mutex
+	Info     ShowInfo
+	layout   map[SeatID]Seat
+	holder   map[SeatID]*Booking // the last booking that took each seat; it may have expired
+	bookings map[BookingID]*Booking
+	pricing  Pricing
+}
+
+// Booking is the claim of one user on seats of one show. Show guards it; callers get copies.
+type Booking struct {
+	ID        BookingID
+	User      UserID
+	Show      ShowID
+	Seats     []SeatID
+	Amount    Money // frozen at hold time
+	State     BookingState
+	HeldUntil time.Time
+	Attempt   int // payment attempts that the provider declined; part of the payment key
+}
+
+// BookingService is the entry point. It calls other systems outside the show lock.
+type BookingService struct {
+	shows    ShowStore
+	payments Payments
+	notifier Notifier
+	clock    Clock
+}
+
+// TierPricing gives the base price of each tier, plus an extra amount on a weekend.
+type TierPricing struct {
+	Base    map[Tier]Money
+	Weekend Money
+}
+
+// MemoryStore keeps shows in memory.
+type MemoryStore struct {
+	mu    sync.RWMutex
+	shows map[ShowID]*Show
+}
+```
+
+## 15. Entity and Communication Diagram
 
 ```mermaid
 classDiagram
-    %% ── Interfaces ─
+    direction LR
+    %% ── Interfaces ──
+    class Pricing {
+        <<interface>>
+        +Price(show ShowInfo, seat Seat) Money
+    }
+    class Payments {
+        <<interface>>
+        +Charge(key string, amount Money) error
+    }
+    class Notifier {
+        <<interface>>
+        +Notify(user UserID, event string, id BookingID) void
+    }
+    class ShowStore {
+        <<interface>>
+        +Get(id ShowID) (*Show, error)
+        +Find(movie string, city string) []ShowInfo
+    }
     class Clock {
         <<interface>>
         +Now() time.Time
     }
-    class ShowReader {
-        <<interface>>
-        +GetShow(id ShowID) Show
-        +SeatMap(id ShowID) []ShowSeatView
-    }
-    class ShowWriter {
-        <<interface>>
-        +CommitBooked(showID ShowID, seatIDs []SeatID, version map) error
-    }
-    class SeatLockManager {
-        <<interface>>
-        +Acquire(showID ShowID, seatIDs []SeatID, uid UserID, ttl Duration) SeatHold
-        +Release(holdID HoldID) error
-        +IsHeld(showID ShowID, seatID SeatID) bool
-    }
-    class PricingStrategy {
-        <<interface>>
-        +Price(show Show, seatIDs []SeatID, now time.Time) Money
-    }
-    class PaymentGateway {
-        <<interface>>
-        +Charge(bookingID BookingID, amount Money, key string) PaymentID
-        +Verify(paymentID PaymentID) PaymentStatus
-    }
-    class NotificationChannel {
-        <<interface>>
-        +Name() string
-        +Deliver(evt BookingEvent) error
-    }
-    class NotificationDispatcher {
-        <<interface>>
-        +Publish(evt BookingEvent) void
-    }
-
-    %% ── Concrete classes ─
+    %% ── Concrete classes ──
     class BookingService {
-        -shows ShowReader
-        -showW ShowWriter
-        -bookings BookingRepository
-        -locks SeatLockManager
-        -pricing PricingStrategy
-        -gateway PaymentGateway
-        -dispatcher NotificationDispatcher
+        -shows ShowStore
+        -payments Payments
+        -notifier Notifier
         -clock Clock
-        +SelectSeats(cmd SelectCmd) (Quote, error)
-        +InitiatePayment(bookingID BookingID) error
-        +ConfirmPayment(bookingID BookingID, paymentID PaymentID) error
-        +Cancel(bookingID BookingID) error
-    }
-    class InMemoryLockManager {
-        -mu sync.Mutex
-        -held map~SeatID, SeatHold~
-        -clock Clock
-        +Acquire(showID ShowID, seatIDs []SeatID, uid UserID, ttl Duration) SeatHold
-        +Release(holdID HoldID) error
-        +IsHeld(showID ShowID, seatID SeatID) bool
-        -reap() void
-    }
-    class RedisLockManager {
-        -rdb RedisClient
-        +Acquire(showID ShowID, seatIDs []SeatID, uid UserID, ttl Duration) SeatHold
-        +Release(holdID HoldID) error
-        +IsHeld(showID ShowID, seatID SeatID) bool
-    }
-    class WeekendSurgePricing {
-        -base map~SeatType, Money~
-        -surge float64
-        +Price(show Show, seatIDs []SeatID, now time.Time) Money
-    }
-    class OutboxDispatcher {
-        -outbox chan~BookingEvent~
-        -channels []NotificationChannel
-        +Publish(evt BookingEvent) void
-        -worker() void
-    }
-    class InMemoryShowRepo {
-        -mu sync.RWMutex
-        -shows map~ShowID, Show~
-        +GetShow(id ShowID) Show
-        +SeatMap(id ShowID) []ShowSeatView
-        +CommitBooked(showID ShowID, seatIDs []SeatID, version map) error
-    }
-
-    %% ── Value / domain types ─
-    class Movie {
-        +ID MovieID
-        +Title string
-        +Language string
-        +Duration time.Duration
-    }
-    class Theater {
-        +ID TheaterID
-        +Name string
-        +City string
-        +ScreenIDs []ScreenID
-    }
-    class Screen {
-        +ID ScreenID
-        +TheaterID TheaterID
-        +Seats []Seat
+        +Shows(movie string, city string) []ShowInfo
+        +SeatMap(id ShowID) (map, error)
+        +Hold(req HoldRequest) (Booking, error)
+        +Pay(show ShowID, id BookingID) (Booking, error)
+        +Cancel(show ShowID, id BookingID) (Booking, error)
     }
     class Show {
-        +ID ShowID
-        +MovieID MovieID
-        +ScreenID ScreenID
-        +StartTime time.Time
-        +Seats map~SeatID, ShowSeat~
+        -mu sync.Mutex
+        +Info ShowInfo
+        -layout map of SeatID to Seat
+        -holder map of SeatID to Booking
+        -bookings map of BookingID to Booking
+        -pricing Pricing
+        +Hold(id BookingID, user UserID, seats []SeatID, now Time) (Booking, error)
+        +StartPay(id BookingID, now Time) (Booking, bool, error)
+        +FinishPay(id BookingID, chargeErr error, now Time) Booking
+        +Cancel(id BookingID, now Time) (Booking, error)
+        +SeatMap(now Time) map
+        +Expire(now Time) []Booking
     }
-    class Seat {
-        +ID SeatID
-        +Row int
-        +Col int
-        +Type SeatType
+    class MemoryStore {
+        -mu sync.RWMutex
+        -shows map of ShowID to Show
+        +Get(id ShowID) (*Show, error)
+        +Find(movie string, city string) []ShowInfo
     }
-    class ShowSeat {
-        +SeatID SeatID
-        +Status SeatStatus
-        +Price Money
-        +Version uint64
+    class TierPricing {
+        +Base map of Tier to Money
+        +Weekend Money
+        +Price(show ShowInfo, seat Seat) Money
     }
+    %% ── Entities with all-public fields ──
     class Booking {
         +ID BookingID
-        +UserID UserID
-        +ShowID ShowID
-        +SeatIDs []SeatID
+        +User UserID
+        +Show ShowID
+        +Seats []SeatID
         +Amount Money
-        +Status BookingStatus
-        +HoldID HoldID
-        +PaymentID PaymentID
-        +Version uint64
+        +State BookingState
+        +HeldUntil Time
+        +Attempt int
     }
-    class SeatHold {
-        +ID HoldID
-        +ShowID ShowID
-        +SeatIDs []SeatID
-        +UserID UserID
-        +ExpiresAt time.Time
+    %% ── Value types ──
+    class Seat {
+        +ID SeatID
+        +Tier Tier
     }
-    class User {
-        +ID UserID
-        +Name string
-        +Email string
+    class ShowInfo {
+        +ID ShowID
+        +Movie string
+        +City string
+        +Theater string
+        +Screen string
+        +Start Time
     }
-    class BookingEvent {
-        +Kind EventKind
-        +BookingID BookingID
-        +UserID UserID
-        +At time.Time
+    class HoldRequest {
+        +Show ShowID
+        +Booking BookingID
+        +User UserID
+        +Seats []SeatID
     }
-
-    %% ── Realizations ─
-    InMemoryLockManager ..|> SeatLockManager
-    RedisLockManager ..|> SeatLockManager
-    WeekendSurgePricing ..|> PricingStrategy
-    OutboxDispatcher ..|> NotificationDispatcher
-    InMemoryShowRepo ..|> ShowReader
-    InMemoryShowRepo ..|> ShowWriter
-
-    %% ── Aggregations / dependencies ─
-    BookingService o-- "1" ShowReader
-    BookingService o-- "1" ShowWriter
-    BookingService o-- "1" SeatLockManager
-    BookingService o-- "1" PricingStrategy
-    BookingService o-- "1" PaymentGateway
-    BookingService o-- "1" NotificationDispatcher
+    class TakenError {
+        +Seats []SeatID
+        +Error() string
+    }
+    %% ── Realizations ──
+    TierPricing ..|> Pricing
+    MemoryStore ..|> ShowStore
+    %% ── Aggregations and compositions ──
+    BookingService o-- "1" ShowStore
+    BookingService o-- "1" Payments
+    BookingService o-- "1" Notifier
     BookingService o-- "1" Clock
-    OutboxDispatcher o-- "*" NotificationChannel
-    Theater *-- "*" Screen
-    Screen *-- "*" Seat
-    Show *-- "*" ShowSeat
-    BookingService ..> Booking
-    BookingService ..> SeatHold
-    BookingService ..> Quote
-    OutboxDispatcher ..> BookingEvent
+    MemoryStore o-- "*" Show
+    Show o-- "1" Pricing
+    Show "1" *-- "1" ShowInfo
+    Show "1" *-- "*" Seat : layout
+    Show "1" *-- "*" Booking
+    %% ── Dependencies ──
+    BookingService ..> HoldRequest : Hold input
+    Show ..> TakenError : Hold returns
 ```
 
----
+## 16. Design Patterns Used
 
-## Conceptual Foundations Needed Before Behavior
-
-### What Is a Seat Hold (and why "selected ≠ booked")
-
-The entire correctness of the system rests on a three-way distinction that the
-naive model flattens:
-
-- **Available** — nobody has a claim. Renderable as bookable.
-- **Held** — a user has an *exclusive, expiring* claim while they pay. It is not
-  sold; if the user vanishes, it must self-heal back to Available.
-- **Booked** — permanently sold. Terminal. Never reverts to Available (a refund
-  is a *new* inventory event, not a state regression).
-
-A hold has three properties that make it the right primitive:
-
-1. **Atomic and all-or-nothing.** Acquiring seats {H5, H6, H7} either grants all
-   three or none. A partial grant would strand seats and corrupt the seat map.
-2. **Exclusive.** While held, no other acquire over any of those seats succeeds.
-3. **Self-expiring.** The hold carries an absolute `ExpiresAt`. Expiry is a
-   comparison, not an event we must remember to fire — so a crashed process or a
-   lost timer cannot leak a permanent lock.
-
-**Why not a boolean `isBooked` on the seat?** Because it cannot express "claimed
-but not yet paid, and will free itself in 6 minutes." With one boolean you either
-mark the seat booked on *selection* (and a user who abandons checkout
-permanently kills the seat) or you mark it only on *payment* (and two users both
-pass the "is it booked?" check, both pay, and you sell H7 twice). The hold is the
-missing third state that closes both holes.
-
-### What Is an Atomic Compare-and-Set, and why it beats "check then write"
-
-The classic double-booking bug is a read-modify-write that is not atomic:
-
-```text
-T1: read H7.status == Available   ─┐
-T2: read H7.status == Available    │  both read "Available"
-T1: write H7.status = Held         │  both proceed
-T2: write H7.status = Held        ─┘  H7 held twice → later booked twice
-```
-
-The fix is to make "claim H7 only if it is currently Available" a *single
-indivisible operation*. In-process that is a mutex around the check-and-set. In
-Redis it is `SET seat:H7 <holdId> NX PX 360000` — `NX` ("set if not exists")
-makes the existence check and the write one atomic command, and Redis's
-single-threaded execution guarantees exactly one of two racing `SET NX` wins.
-The CAS on `ShowSeat.version` at commit time is the same idea at the database
-layer: defence-in-depth if the lock layer is ever bypassed.
-
----
-
-## External Inputs to the System
-
-The booking engine has two external boundaries it does not control: the
-**payment gateway** (async, may call back twice, may time out) and the **clock**
-(drives every TTL). Both are modelled as injected interfaces with in-memory
-fakes for tests.
-
-| External signal | Typed software event | Handling |
+| Pattern | Where | Why it fits |
 |---|---|---|
-| User taps "select seats" | `SelectCmd{showID, seatIDs, userID}` | `BookingService.SelectSeats` → acquire hold, freeze price, return `Quote`. |
-| Gateway success webhook | `ConfirmPayment(bookingID, paymentID)` | Verify with gateway, commit seats, confirm booking — idempotent on `bookingID`. |
-| Gateway failure webhook | `PaymentFailed(bookingID)` | Release hold, move booking to `BookingPaymentFailed`. |
-| TTL elapses | reaper observes `Now() >= ExpiresAt` | Release hold, move booking (if still pending) to `BookingExpired`, restore seats to Available. |
-| User taps "cancel" | `Cancel(bookingID)` | Release hold if held; if already Confirmed, route to refund (out of scope), never silently revert inventory. |
+| Aggregate | `Show` | One hold changes several seats and adds a booking. With one owner and one lock, no reader sees half a hold (Layer 1). |
+| Strategy | `Pricing`: `TierPricing` | Theaters change prices more often than code. A demand rule or a matinee rate is a new type (Layer 2). |
+| Repository | `ShowStore`: `MemoryStore` | The service finds a show by ID and does not know whether it lives in memory or in a database. |
 
-The gateway adapter wraps the real provider SDK and is replaced in tests by a
-`FakeGateway` that lets the test script success, decline, timeout, and
-duplicate-callback deterministically.
+### SOLID in This Design
 
----
+**Single Responsibility:** `Show` changes when the seat rules change. `BookingService` changes when the order of calls to other systems changes. `TierPricing` changes when prices change. A `Payments` adapter changes when the card provider changes.
 
-## Core State Machine: Booking Lifecycle
+**Open/Closed:** a demand rule adds a `DemandPricing` type that implements `Pricing`. A second card provider adds a `Payments` adapter. `Show` and `BookingService` do not change.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Created : SelectSeats received
-    Created --> SeatsHeld : Acquire succeeds / price frozen
-    Created --> [*] : Acquire fails [seat taken] / return ErrSeatUnavailable
-    SeatsHeld --> PaymentPending : InitiatePayment / gateway.Charge
-    SeatsHeld --> Expired : hold TTL lapsed / release seats
-    SeatsHeld --> Cancelled : user cancels / release seats
-    PaymentPending --> Confirmed : callback success [verified] / CommitBooked + notify
-    PaymentPending --> PaymentFailed : callback declined / release seats + notify
-    PaymentPending --> Expired : TTL lapsed before callback / release + reject late callback
-    Confirmed --> [*]
-    Expired --> [*]
-    PaymentFailed --> [*]
-    Cancelled --> [*]
-```
+**Liskov Substitution:** every `Pricing` returns a price of zero or more and makes no I/O, because `Show` calls it under the lock. Every `Payments` charges at most once for one key, and returns `ErrDeclined` only for a definite refusal. Every `ShowStore` returns the same `*Show` for one ID, because the lock lives in it.
 
-Two invariants the diagram encodes:
+**Interface Segregation:** `Pricing`, `Payments`, `Notifier` and `Clock` have one method each. `ShowStore` has a write path (`Get`) and a search path (`Find`). If search gets filters for date, language and format, move `Find` to its own `Catalog` interface.
 
-- **Every failure exit releases inventory.** `Expired`, `PaymentFailed`, and
-  `Cancelled` all run the release path. The only state that *keeps* the seats is
-  `Confirmed`, and it does so by converting the hold into a permanent `Booked`
-  commit, not by leaving the hold dangling.
-- **`Confirmed` is reachable only from `PaymentPending` with a verified
-  payment.** There is no edge from `SeatsHeld` straight to `Confirmed` — you
-  cannot confirm without going through payment, and you cannot mark
-  payment-pending without an active hold.
+**Dependency Inversion:** `NewBookingService` receives the store, the payments adapter, the notifier and the clock. `NewShow` receives its `Pricing`. No business method calls `time.Now()` or a card SDK directly.
 
----
+## 17. State Machine: Booking
 
-## Sub-Component Lifecycle: ShowSeat and the Hold Reaper
+![State machine: Booking](assets/movie-ticket-booking-lld/02-booking-state-machine.svg)
 
-The `ShowSeat` is the most contended object in the system — it is what 50,000
-users fight over — so its lifecycle and the reaper that heals expired holds get
-their own treatment.
+| From | Event | Guard | To | Effect |
+|---|---|---|---|---|
+| [*] | Hold | every seat free | Held | keep the seats; freeze the price; HeldUntil = now + 10 min |
+| Held | Pay | now < HeldUntil | Paying | claim; unlock; Charge(key, Amount) |
+| Held | Hold time ends | now ≥ HeldUntil | Expired | free the seats; the next call that sees it records the change |
+| Held | Cancel | | Cancelled | free the seats |
+| Paying | Charge succeeds | | Confirmed | notify the user |
+| Paying | Charge fails | now < HeldUntil | Held | Attempt + 1 if declined; return the error |
+| Paying | Charge fails | now ≥ HeldUntil | Expired | free the seats; return the error |
+| Paying | Pay or Cancel | | Paying | return ErrPaying |
+| Confirmed | Pay | | Confirmed | return the booking; no Charge |
+| Confirmed | Cancel | | Confirmed | return ErrConfirmed |
+| Expired | Pay or Cancel | | Expired | return ErrExpired |
+| Cancelled | Pay | | Cancelled | return ErrCancelled |
+| Cancelled | Cancel | | Cancelled | no change |
 
-### ShowSeat state machine
+`Hold` with a kept seat returns `ErrTaken` and makes no booking. Only `Expired` and `Cancelled` free seats (Layer 3), and only a `Paying` booking waits for another system (Layers 4 and 5).
 
-```mermaid
-stateDiagram-v2
-    [*] --> Available
-    Available --> Held : Acquire CAS wins
-    Held --> Booked : CommitBooked [payment verified]
-    Held --> Available : hold released or TTL expired
-    Booked --> [*]
-```
-
-The asymmetry is the whole point: `Held → Available` is reversible (self-healing)
-but `Held → Booked` is one-way. A `Booked` seat has no outgoing edge — it is sold
-forever (refunds create new inventory events, they do not walk this machine
-backwards).
-
-### Why the reaper is the fault-prone part
-
-A hold's TTL is its safety net, but *something* must turn an expired TTL into an
-actual inventory release. Two designs exist and only one is robust:
-
-- **Eager (timer-per-hold):** start a `time.AfterFunc` on each acquire. Simple,
-  but a process restart loses every timer and every hold leaks permanently. A
-  million live holds is a million goroutines. Rejected.
-- **Lazy + sweep (chosen):** expiry is an absolute instant on the hold. Two
-  forces collapse it:
-  1. **Lazy check on access** — any `Acquire` or `SeatMap` that touches an
-     expired hold treats the seat as Available and overwrites the stale entry.
-     This means a seat is *never observed as held past its TTL*, even if the
-     sweeper is behind.
-  2. **Background sweep** — a single reaper goroutine periodically scans for
-     `Now() >= ExpiresAt`, releases them, and transitions any still-pending
-     booking to `Expired`. This bounds memory; lazy check bounds correctness.
-
-### Reaper normal path (annotated)
-
-```
-[hold H acquired]                      [t = T0]   ExpiresAt = T0 + 6m
-   seats {H7} → Held
-        │
-        │  user pays at T0+2m → CommitBooked → {H7} Booked
-        │  Release(H) called → map entry for H7 removed
-        ▼
-[reaper tick at T0+6m]  scans → H already gone → no-op (idempotent)
-```
-
-### Reaper expiry/escalation path
-
-```
-[hold H acquired]     ExpiresAt = T0 + 6m   booking B = SeatsHeld
-   t=T0+1m  InitiatePayment → B = PaymentPending, gateway.Charge sent
-   t=T0+6m  reaper tick: Now() >= ExpiresAt
-              ├─ Release(H): {H7} Held → Available
-              ├─ B PaymentPending → Expired
-              └─ emit BookingExpired event
-   t=T0+7m  LATE gateway success callback arrives for B
-              └─ ConfirmPayment sees B.Status == Expired (terminal)
-                 → reject idempotently, trigger auto-refund, DO NOT book H7
-```
-
-The late-callback row is the one most candidates miss: payment can succeed
-*after* the hold expired and the seat was resold. Confirmation must be guarded
-by the booking's terminal state, and a post-expiry success must refund, never
-resurrect.
-
-### Tuning knobs
-
-| Knob | Too low | Too high |
-|---|---|---|
-| Hold TTL | Users get kicked mid-payment; abandoned-cart rate spikes. | Abandoned holds starve inventory; premiere seats look sold-out while nobody pays. 5–10 min is the industry norm. |
-| Reaper interval | CPU burns scanning; lock contention with acquirers. | Memory grows with dead holds (bounded only by lazy check); pending bookings linger in `PaymentPending` longer before flipping to `Expired`. |
-
----
-
-## Why Not a Simple/Naive Approach?
-
-### Naive: check-then-set without atomicity
+## 18. Concurrency Model
 
 ```text
-two users, seat H7, no lock:
-  U1: read H7 == Available      U2: read H7 == Available
-  U1: set H7 = Booked           U2: set H7 = Booked
-  result: H7 sold to BOTH → double charge, one angry customer at the door
+ users of show S1               users of show S2              sweeper
+ (a goroutine per request)      (a goroutine per request)     (a tick each minute)
+   │ Hold, Pay, Cancel, SeatMap   │ Hold, Pay, Cancel, SeatMap   │ Expire
+   ▼                              ▼                              ▼
+ BookingService     holds no lock; reads the clock; looks up the show
+   │                              │
+   ▼                              ▼
+ ┌───────────────────────┐   ┌───────────────────────┐
+ │ Show S1  sync.Mutex   │   │ Show S2  sync.Mutex   │   independent: no lock order
+ │ holder, bookings      │   │ holder, bookings      │
+ └───────────┬───────────┘   └───────────────────────┘
+             │ Pay only: claim, then unlock
+             ▼
+   Payments.Charge   1 to 30 s, no lock held
+             │
+             ▼ lock S1, record the result, unlock
 ```
 
-The read and the write are separated by a window the scheduler can interleave.
-This is the textbook lost update. Fatal.
-
-### Naive: hold a database row lock for the whole payment
+A first night can bring 2,000 calls each second to one show. `BenchmarkHoldTaken` in the lab gives about 0.2 µs for a refused hold, so the lock is busy for a small part of each second. `MemoryStore` uses a `sync.RWMutex` only for its map of shows, and releases it before any show lock. In a database, one conditional `UPDATE ... WHERE status = 'Free' OR (status = 'Held' AND held_until <= now())` on the seat rows of a show replaces `Show.mu`; commit only if the row count equals the number of seats.
 
-```text
-U1 selects H7 → BEGIN; SELECT ... FOR UPDATE (locks H7 row)
-U1 walks away to find their wallet ........ 5 minutes ........
-   row lock held the entire time
-   DB connection pinned the entire time
-   every other user's "is H7 free?" blocks or spins
-500 concurrent slow payers → 500 pinned connections → pool exhausted → site down
-```
-
-Pessimistic locking across human think-time does not scale. The lock duration is
-coupled to the slowest user's typing speed.
-
-### Naive: one global mutex around the whole booking call
-
-```text
-200 bookings/sec, each holds the global lock for ~4ms of pricing + I/O
-+ the payment call (200–2000ms) inside the lock
-→ throughput collapses to <5 bookings/sec; one slow gateway call wedges everyone
-```
-
-A single lock makes *different shows* — which never contend — serialize against
-each other. The contention boundary is wrong.
-
-### Chosen: short atomic hold, payment outside the lock, per-show serialization
-
-The lock is held only for the *microseconds* of the atomic acquire, then
-released. The TTL — not a held lock — guards the multi-minute payment window. The
-serialization boundary is the **show**, because two seats in different shows can
-never collide, and two seats in the same show collide only through that show's
-`ShowSeat` map. Payment runs with no lock held at all.
-
----
-
-## Chosen Algorithm — Visualised
-
-### All-or-nothing multi-seat acquire
-
-```
-request: hold {H5, H6, H7} for show S, ttl 6m
-
-phase 1 — probe all under one critical section:
-   ┌─ lock(showStripe[S]) ──────────────────────────┐
-   │  H5: Available? ✓   H6: Available? ✓   H7: ✓    │
-   │  (any one taken → release nothing, return err)  │
-   │  all free → set H5,H6,H7 = Held(holdId, T0+6m)  │
-   └─ unlock ────────────────────────────────────────┘
-   grant SeatHold{H5,H6,H7, ExpiresAt=T0+6m}
-```
-
-The probe and the set happen inside one critical section so no other acquirer
-can slip between "all free" and "all held". If H6 is taken, H5 and H7 are left
-untouched — we never half-claim.
-
-### Confirm converts hold → booked under CAS
-
-```
-seat   pre-commit version   action
-H7     v=3 (Held)           CommitBooked if version==3 → v=4 (Booked)
-                            if version != 3 → ErrStale → abort, do not book
-```
-
-Even if a rogue path mutated H7 between hold and commit, the version CAS catches
-it. Confirmation is the *only* writer of `SeatBooked`.
-
-### Per-show striping (the contention map)
-
-```
-   Show A stripe ──► [chan acquireReq] ──► worker A (sole writer of A's seats)
-   Show B stripe ──► [chan acquireReq] ──► worker B (sole writer of B's seats)
-   Show C stripe ──► [chan acquireReq] ──► worker C
-        (A, B, C never coordinate — disjoint inventory)
-```
-
----
-
-## Chosen Algorithm — Code
-
-The in-process `SeatLockManager` — the heart of the design. Lock held only for
-the check-and-set; nothing slow runs inside it.
-
-```go
-type InMemoryLockManager struct {
-    mu    sync.Mutex
-    held  map[seatKey]SeatHold // key = (showID, seatID) -> live hold
-    byID  map[HoldID][]seatKey // holdID -> its seats, for O(1) release
-    clock Clock
-}
-
-type seatKey struct {
-    show ShowID
-    seat SeatID
-}
-
-var (
-    ErrSeatUnavailable = errors.New("seat unavailable")
-    ErrHoldNotFound    = errors.New("hold not found")
-)
-
-// Acquire is atomic and all-or-nothing. Critical section covers probe + set
-// only — no I/O, no payment, no pricing inside the lock.
-func (m *InMemoryLockManager) Acquire(showID ShowID, seatIDs []SeatID,
-    uid UserID, ttl time.Duration) (SeatHold, error) {
-
-    now := m.clock.Now()
-    m.mu.Lock()
-    defer m.mu.Unlock()
-
-    // Phase 1: probe every seat. A live (non-expired) hold blocks the acquire.
-    for _, sid := range seatIDs {
-        k := seatKey{showID, sid}
-        if h, ok := m.held[k]; ok && !h.Expired(now) {
-            return SeatHold{}, ErrSeatUnavailable // partial-claim impossible: we set nothing
-        }
-    }
-
-    // Phase 2: all free (or all stale) -> claim the whole set under the lock.
-    hold := SeatHold{
-        ID:        HoldID(newID()),
-        ShowID:    showID,
-        SeatIDs:   append([]SeatID(nil), seatIDs...),
-        UserID:    uid,
-        ExpiresAt: now.Add(ttl),
-    }
-    keys := make([]seatKey, 0, len(seatIDs))
-    for _, sid := range seatIDs {
-        k := seatKey{showID, sid}
-        m.held[k] = hold // lazy overwrite of any stale (expired) hold
-        keys = append(keys, k)
-    }
-    m.byID[hold.ID] = keys
-    return hold, nil
-}
-
-// Release is idempotent: releasing an unknown or already-freed hold is a no-op.
-func (m *InMemoryLockManager) Release(holdID HoldID) error {
-    m.mu.Lock()
-    defer m.mu.Unlock()
-    keys, ok := m.byID[holdID]
-    if !ok {
-        return nil // idempotent: reaper and manual cancel can both call this
-    }
-    for _, k := range keys {
-        if h, ok := m.held[k]; ok && h.ID == holdID {
-            delete(m.held, k)
-        }
-    }
-    delete(m.byID, holdID)
-    return nil
-}
-
-// IsHeld respects expiry without mutating: a stale hold reads as not-held.
-func (m *InMemoryLockManager) IsHeld(showID ShowID, seatID SeatID) bool {
-    m.mu.Lock()
-    defer m.mu.Unlock()
-    h, ok := m.held[seatKey{showID, seatID}]
-    return ok && !h.Expired(m.clock.Now())
-}
-
-// reap runs in one goroutine; bounds memory by dropping expired holds.
-func (m *InMemoryLockManager) reap() {
-    now := m.clock.Now()
-    m.mu.Lock()
-    defer m.mu.Unlock()
-    for id, keys := range m.byID {
-        if h, ok := m.held[keys[0]]; ok && h.Expired(now) {
-            for _, k := range keys {
-                if cur, ok := m.held[k]; ok && cur.ID == id {
-                    delete(m.held, k)
-                }
-            }
-            delete(m.byID, id)
-        }
-    }
-}
-```
-
-The Redis implementation behind the same interface — one atomic Lua script makes
-the multi-seat acquire all-or-nothing across nodes:
-
-```go
-// KEYS = seat keys, ARGV[1] = holdId, ARGV[2] = ttlMillis.
-// Returns 1 if ALL seats were free and got claimed, 0 if any was taken.
-const acquireLua = `
-for i = 1, #KEYS do
-  if redis.call('EXISTS', KEYS[i]) == 1 then return 0 end
-end
-for i = 1, #KEYS do
-  redis.call('SET', KEYS[i], ARGV[1], 'PX', tonumber(ARGV[2]))
-end
-return 1`
-```
-
-The booking orchestration — note payment runs with **no lock held**:
-
-```go
-func (s *BookingService) SelectSeats(cmd SelectCmd) (Quote, error) {
-    show, err := s.shows.GetShow(cmd.ShowID)
-    if err != nil {
-        return Quote{}, err
-    }
-    // 1. Atomic hold — microseconds. Lock released before we return.
-    hold, err := s.locks.Acquire(cmd.ShowID, cmd.SeatIDs, cmd.UserID, holdTTL(show))
-    if err != nil {
-        return Quote{}, ErrSeatUnavailable
-    }
-    // 2. Freeze the price at hold time so demand spikes don't change the quote.
-    amount, err := s.pricing.Price(show, cmd.SeatIDs, s.clock.Now())
-    if err != nil {
-        _ = s.locks.Release(hold.ID)
-        return Quote{}, err
-    }
-    // 3. Persist the booking BEFORE any gateway call so a crash is recoverable.
-    b := &Booking{
-        ID: BookingID(newID()), UserID: cmd.UserID, ShowID: cmd.ShowID,
-        SeatIDs: cmd.SeatIDs, Amount: amount, Status: BookingSeatsHeld,
-        HoldID: hold.ID, Version: 1,
-    }
-    if err := s.bookings.Save(b); err != nil {
-        _ = s.locks.Release(hold.ID)
-        return Quote{}, err
-    }
-    return Quote{BookingID: b.ID, Amount: amount, ExpiresAt: hold.ExpiresAt}, nil
-}
-
-// ConfirmPayment is idempotent and guarded by the booking's terminal state.
-func (s *BookingService) ConfirmPayment(bookingID BookingID, pid PaymentID) error {
-    b, err := s.bookings.Find(bookingID)
-    if err != nil {
-        return err
-    }
-    if b.Status == BookingConfirmed {
-        return nil // idempotent: duplicate callback
-    }
-    if b.Status != BookingPaymentPending {
-        // Hold already expired/cancelled -> seat may be resold. Refund, never book.
-        return s.refundLateSuccess(b, pid)
-    }
-    status, err := s.gateway.Verify(pid)
-    if err != nil || status != PaySucceeded {
-        _ = s.locks.Release(b.HoldID)
-        b.Status = BookingPaymentFailed
-        _ = s.bookings.Save(b)
-        s.dispatcher.Publish(BookingEvent{Kind: EvtPaymentFailed, BookingID: b.ID})
-        return ErrPaymentFailed
-    }
-    // Commit held seats to Booked under per-seat CAS — the only writer of Booked.
-    if err := s.showW.CommitBooked(b.ShowID, b.SeatIDs, b.SeatVersions); err != nil {
-        return err // stale version -> abort; reconciliation handles the rare race
-    }
-    _ = s.locks.Release(b.HoldID) // hold's job is done; CommitBooked is durable truth
-    b.Status, b.PaymentID = BookingConfirmed, pid
-    _ = s.bookings.Save(b)
-    s.dispatcher.Publish(BookingEvent{Kind: EvtConfirmed, BookingID: b.ID})
-    return nil
-}
-```
-
----
-
-## Communication Protocol
-
-The engine has two cross-boundary channels: per-show acquire serialization and
-the notification outbox.
-
-### 1. Per-show acquire serialization
-
-Write traffic is partitioned by `ShowID`. Each show has one goroutine consuming a
-buffered channel, so all acquires for one show are serial while different shows
-run fully parallel. (The `InMemoryLockManager` mutex already serializes
-correctly; the stripe exists to keep the critical section *short* and to mirror
-the distributed sharding boundary one-to-one.)
-
-```go
-type acquireReq struct {
-    cmd    SelectCmd
-    replyC chan acquireResp
-}
-type acquireResp struct {
-    quote Quote
-    err   error
-}
-
-const acquireChanCap = 128 // absorbs opening-night bursts per show
-
-func (s *BookingService) submitSelect(cmd SelectCmd) (Quote, error) {
-    req := acquireReq{cmd: cmd, replyC: make(chan acquireResp, 1)}
-    stripe := s.stripeFor(cmd.ShowID)
-    select {
-    case stripe.in <- req:
-    default:
-        return Quote{}, ErrShowOverloaded // explicit backpressure, caller retries
-    }
-    resp := <-req.replyC
-    return resp.quote, resp.err
-}
-
-func (st *showStripe) run() {
-    for req := range st.in { // sole acquirer for this show
-        q, err := st.svc.SelectSeats(req.cmd)
-        req.replyC <- acquireResp{quote: q, err: err}
-    }
-}
-```
-
-The send is **non-blocking with explicit backpressure** (`ErrShowOverloaded`): a
-stuck caller is far worse than a rejected select — the user can retry, but a
-blocked goroutine wedges the stripe. The reply channel is buffered at 1 so the
-worker never blocks on a slow caller.
-
-**Why not a single global mutex?** Quantified: 200 selects/sec across all shows,
-each ~4µs in the critical section, is fine — but coupling payment latency
-(200–2000ms) or even pricing I/O into that lock collapses throughput to single
-digits. Striping by `ShowID` confines contention to *within-show*, which is the
-actual correctness boundary; two different shows never need to coordinate.
-
-### 2. Notification outbox
-
-```go
-func (d *OutboxDispatcher) Publish(evt BookingEvent) {
-    select {
-    case d.outbox <- evt:
-    default:
-        d.spill(evt) // durable spill; never block the booking goroutine
-    }
-}
-
-func (d *OutboxDispatcher) worker() {
-    for evt := range d.outbox {
-        for _, ch := range d.channels {
-            if err := ch.Deliver(evt); err != nil && isTransient(err) {
-                d.requeueWithBackoff(evt) // permanent errors -> log + drop
-            }
-        }
-    }
-}
-```
-
----
-
-## Notification / Output Flow
-
-```
-ConfirmPayment / Expire / Cancel
-       │
-       └── dispatcher.Publish(BookingEvent)   (non-blocking enqueue)
-                  │
-                  ▼
-              outbox chan
-                  │
-                  ▼
-            dispatcher.worker ──► EmailChannel.Deliver ──► SMTP
-                  │             ──► SMSChannel.Deliver   ──► SMS provider
-                  │             ──► PushChannel.Deliver  ──► FCM/APNS
-                  ▼
-            (transient err) requeue with backoff
-            (permanent err) drop + log
-```
-
-Five rules govern the flow:
-
-1. **Publish never blocks the booking path.** Confirmation returns the moment
-   the event is enqueued or spilled.
-2. **Delivery is idempotent on `BookingEvent` id.** A retried confirmation event
-   must not send two "booking confirmed" SMSes.
-3. **Permanent errors are not retried** (invalid number → dead-letter).
-4. **The dispatcher never reads the booking repository.** The event carries the
-   projected fields (booking id, seats, show, amount), breaking the cycle that
-   would make a flaky channel observable to the booking path.
-5. **Confirmation, expiry, and cancellation all publish** — the user is told
-   when their seats are released, not just when they are booked.
-
----
-
-## Concurrency Model
-
-```
-   Caller goroutine             Per-show stripe (one per ShowID)
-   ────────────────            ─────────────────────────────────
-   submitSelect(cmd) ──► [chan acquireReq cap=128] ──► run() loop
-                                                         │
-                                                         ├─ locks.Acquire (µs critical section)
-                                                         ├─ pricing.Price   (lock NOT held)
-                                                         └─ bookings.Save
-                          ── payment runs entirely outside any lock ──
-   ConfirmPayment(...) ──► verify ──► showW.CommitBooked (per-seat CAS)
-                                       └─ locks.Release
-                                              │
-                                              ▼
-                                    dispatcher.Publish ──► [outbox cap=4096] ──► worker
-                                                                                  ├─ Email
-                                                                                  ├─ SMS
-                                                                                  └─ Push
-
-   Reaper goroutine: periodic sweep of held map; expired holds → released
-```
-
-Ownership invariants:
-
-- **A show's `ShowSeat` map is mutated by exactly one stripe goroutine** (and the
-  reaper, which only ever *releases*). No two goroutines write the same seat.
-- **`SeatBooked` is written only by `CommitBooked`**, only after a verified
-  payment, only under per-seat version CAS.
-- **The lock is held only for the atomic probe-and-claim** — never across
-  pricing, persistence, or payment.
-
-Rejected: a global mutex around `BookingService.SelectSeats`. At 200 req/s with
-payment or I/O inside the lock, worst-case lock duration is seconds, throughput
-collapses, and unrelated shows starve each other. Striping confines contention
-to the real boundary.
-
----
-
-## Key Design Decisions and Rejected Alternatives
-
-### Decision 1: Split `Seat` (layout) from `ShowSeat` (inventory).
-
-**Chosen:** `Seat` is the immutable physical position shared by every show on a
-screen; `ShowSeat` is the per-show bookable unit that carries status and price.
-
-**Rejected: one mutable `Seat` with a status.** A status on the physical seat
-would mean a seat booked for the 6pm show appears booked for the 9pm show — they
-share the same physical chair. Inventory is per-show, so the lockable unit must
-be per-show.
-
-### Decision 2: The hold is a short atomic claim; the TTL guards payment.
-
-**Chosen:** acquire holds the lock for microseconds, releases it, and a
-multi-minute TTL on the hold value guards the payment window.
-
-**Rejected: hold a lock/row for the whole payment.** Couples lock duration to
-human think-time; exhausts connection pools; one slow user blocks the seat's
-neighbours. Does not survive real traffic.
-
-### Decision 3: Payment runs outside any lock; booking is persisted first.
-
-**Chosen:** persist the booking in `SeatsHeld`/`PaymentPending` *before* calling
-the gateway, with no lock held during the charge.
-
-**Rejected: charge inside the critical section.** A 2-second gateway call inside
-a lock serializes the whole show behind one payer and risks a deadlock if the
-gateway calls back synchronously. Persisting first also makes a crash mid-payment
-recoverable — the callback re-finds the booking.
-
-### Decision 4: Freeze price at hold time.
-
-**Chosen:** compute and store `Booking.Amount` when the hold is granted.
-
-**Rejected: price at confirmation.** Demand-based surge could change the price
-between the quote the user saw and the charge, producing a charge that doesn't
-match the displayed amount — a trust and compliance problem.
-
-### Decision 5: Idempotent confirmation guarded by terminal state.
-
-**Chosen:** `ConfirmPayment` is a no-op on already-`Confirmed`, and refunds (not
-books) a success that arrives after `Expired`.
-
-**Rejected: blindly book on any success callback.** Gateways deliver duplicate
-and late callbacks. Without the guard, a late success resurrects a seat that was
-already resold → double-booking via the back door.
-
-### Decision 6: `SeatLockManager` is an interface, not Redis baked in.
-
-**Chosen:** the lock is an injected interface; in-process mutex for one node,
-Redis `SET NX PX` for a cluster.
-
-**Rejected: hardcode Redis.** Forces a Redis dependency on unit tests and on
-single-node deployments, and couples the domain to a transport. The interface
-keeps the *contract* (atomic, exclusive, expiring) stable across both.
-
----
-
-## Edge Cases the Interviewer Will Probe
+**Ownership invariant:** only a goroutine that holds `Show.mu` reads or writes the seats and bookings of that show. No goroutine calls `Payments` or `Notifier` while it holds a show lock, and no goroutine holds two show locks.
+
+## 19. Key Design Decisions and Rejected Alternatives
+
+### One lock per show
+
+**Chosen:** each `Show` has a `sync.Mutex` over its seats and bookings. A hold checks every seat, then writes every seat.
+
+**Rejected: a status flag read and then set.** Two requests both read Free and both write Held. Layer 1.
+
+**Rejected: a lock per seat.** Two requests lock seats in opposite orders and wait for ever, and a reader can see half a hold. Layer 1.
+
+### The deadline is data
+
+**Chosen:** `HeldUntil` on the booking, compared with the clock on every call.
+
+**Rejected: a timer for each hold.** The timer races with a payment, and timers do not survive a restart. Layer 3.
+
+### Charge outside the lock, with a claim
+
+**Chosen:** `StartPay` sets `Paying`, `BookingService` calls `Charge` with no lock, and `FinishPay` records the result.
+
+**Rejected: keep the lock during `Charge`.** One slow card stops every user of the show. Layer 4.
+
+### Paying keeps the seats past the deadline
+
+**Chosen:** `holds` returns true for `Paying` at any time; the adapter's timeout limits the wait.
+
+**Rejected: the deadline also applies during `Paying`.** A charge that succeeds after the deadline takes money for seats that another user keeps. Layer 5.
+
+## 20. Edge Cases the Interviewer Will Probe
 
 | Scenario | Handling |
 |---|---|
-| Two users tap seat H7 within 50ms | The per-show stripe + atomic `Acquire` serialize them; the first wins the CAS, the second gets `ErrSeatUnavailable`. Redis `SET NX` enforces the same across nodes. |
-| User selects {H5,H6,H7}; H6 just got taken | Acquire's probe phase sees H6 held, sets *nothing*, returns `ErrSeatUnavailable`. H5/H7 remain available for others — no partial claim. |
-| User holds seats, never pays | Hold TTL lapses; reaper (and lazy check on next access) releases the seats; booking flips `SeatsHeld → Expired`; expiry notification fires. |
-| Payment succeeds *after* the hold expired and seat was resold | `ConfirmPayment` sees booking is `Expired` (terminal), routes to `refundLateSuccess`, never books. The reseller keeps the seat. |
-| Duplicate success callback | First call confirms; second sees `BookingConfirmed` and returns no-op. Idempotent on `bookingID`. |
-| Crash between "charge sent" and "callback" | Booking was persisted as `PaymentPending` before the charge; on restart the callback re-finds it and resolves normally. |
-| Gateway times out / declines | `Verify` returns non-success; hold released; booking → `PaymentFailed`; seats available again; user notified. |
-| Same user opens two tabs, holds H7 in both | Second acquire over H7 fails — the user's own first hold blocks it. A hold is per-`(show,seat)`, not per-user. |
-| Reaper lags behind under load | Lazy expiry check on every `Acquire`/`SeatMap` treats expired holds as free regardless of reaper progress — correctness never depends on reaper timeliness, only memory does. |
-| Confirmation's per-seat CAS finds a stale version | `CommitBooked` aborts; the rare reconciliation path re-reads inventory. This is defence-in-depth behind the stripe, exercised only if the lock layer is bypassed. |
-| Show sells out during a burst | Acquires return `ErrSeatUnavailable`; the seat map render (read path, `ShowReader`) shows the live booked/held grid; no write contention on reads. |
-| Admin cancels a show with live holds | Sweep all holds for the show → release; pending bookings → `Cancelled`; confirmed bookings → refund flow (out of scope); notify all. |
+| The provider timed out, the charge succeeded, and the hold then expired | Money moved, but the seats are free. A reconciliation job reads the result of the provider for each `Expired` booking with a payment row and refunds it. |
+| Pay again after a confirmation | `StartPay` returns the `Confirmed` booking with `claimed = false`. No second charge, no second notification. |
+| The seat map is stale | The map shows B5 free, but `Hold` checks again under the lock and returns `ErrTaken`. |
+| A request names 11 seats, an unknown seat, or one seat two times | `check` returns `ErrInvalid` before any change. |
+| The sweeper is late or stopped | Holds stay correct, because every call compares `HeldUntil` with the clock. Only the "hold expired" messages are late. |
 
----
-
-## Extension Points
+## 21. Extension Points
 
 | Extension | What changes |
 |---|---|
-| Scale to a cluster | Swap `InMemoryLockManager` for `RedisLockManager` (same interface, Lua acquire). Stripes become Redis-keyed; domain untouched. |
-| Weekend / demand surge pricing | New `PricingStrategy` impl wired at the composition root. Zero edits to `BookingService`; price is already frozen at hold time. |
-| New payment provider | New `PaymentGateway` impl. Confirmation path is provider-agnostic via `Verify`. |
-| New notification channel (WhatsApp) | New `NotificationChannel` registered with the dispatcher. No engine changes. |
-| Seat-pair / aisle allocation rules | Insert an `AllocationPolicy` strategy between select and acquire (e.g. "no single-seat gaps"). The acquire primitive is unchanged. |
-| Refunds & cancellations accounting | New `RefundService` consuming `BookingCancelled`/late-success events. Booking FSM gains no new states; refunds are separate inventory events. |
-| Dynamic hold TTL by demand | `holdTTL(show)` becomes a strategy reading live occupancy. The hold value already carries an absolute `ExpiresAt`. |
-| Waitlist on sold-out shows | New `Waitlist` subscriber to `BookingExpired`/`BookingCancelled` events that re-offers freed seats. Observer seam already exists. |
+| Cancel a confirmed booking with a refund | `Booking` gets a `Refunded` state. A `RefundPolicy` strategy gives the amount, and `Payments` gets `Refund(key, amount)`. |
+| A queue for a first night | A waiting room in front of `BookingService` that lets in a fixed number of users each second. `Show` does not change. |
+| Many processes | `Show` moves to database rows; the conditional `UPDATE` of section 18 replaces `Show.mu`. |
 
----
+## 22. Staff-Level Summary
 
-## Staff-Level Summary
-
-```
-   Caller              Domain                         Boundary
-   ──────              ──────                         ────────
-
-  SelectCmd ──► BookingService ──► SeatLockManager (Adapter: mutex | Redis SET NX)
-                     │                   atomic, all-or-nothing, expiring hold
-                     ├──► PricingStrategy (Strategy)  — price frozen at hold time
-                     ├──► BookingRepository (CAS on version)
-                     │
-   PayCallback ─► ConfirmPayment ──► PaymentGateway (Strategy, idempotent)
-                     │            └──► ShowWriter.CommitBooked (per-seat CAS) ──► inventory
-                     │
-                     └──► NotificationDispatcher (Observer)
-                                └──► outbox ──► [Email | SMS | Push]
-
-   Reaper ──► sweep expired holds ──► release seats ──► booking → Expired
+```text
+INPUT    client: Shows, SeatMap, Hold, Pay, Cancel          sweeper: Expire (optional)
+              │                                                   │
+              ▼                                                   ▼
+SERVICE  BookingService      no lock; reads Clock; Repository: ShowStore
+              │
+              ▼
+CORE     Show                Aggregate: one mutex per show, no I/O
+              │              Booking: Held → Paying → Confirmed; Held → Expired | Cancelled
+              └──►  Pricing  Strategy: TierPricing, called at hold time only
+              │
+              │ Pay: claim under the lock, then unlock
+              ▼
+OUTPUT   Payments.Charge(key)   no lock held; key = booking ID + declined attempts
+         Notifier.Notify        port; after the unlock
 ```
 
-The non-negotiable invariants this design guarantees:
+### Invariants
 
-1. **A `ShowSeat` is booked by at most one booking, forever.** Either the atomic
-   `Acquire` serializes contenders, or the per-seat version CAS at
-   `CommitBooked` aborts the loser. `SeatBooked` has no outgoing transition.
-2. **"Selected", "held", and "booked" are three distinct states.** A hold is an
-   exclusive, expiring claim; only a verified payment converts it to booked;
-   every non-confirm exit releases inventory.
-3. **No lock is held across payment.** The critical section covers the
-   microsecond probe-and-claim only; the TTL — not a held lock — guards the
-   multi-minute payment window.
-4. **Expiry is self-healing and access-correct.** A hold past its `ExpiresAt`
-   reads as free on the very next access, independent of reaper timeliness; the
-   reaper only bounds memory.
-5. **Confirmation is idempotent and terminal-state-guarded.** Duplicate
-   callbacks are no-ops; a success arriving after expiry refunds and never
-   resurrects a resold seat.
-6. **Price is frozen at hold time.** The amount charged always equals the amount
-   quoted, regardless of demand shifts during payment.
+1. **One owner per seat.** At any time, at most one booking keeps a seat. Safety.
+2. **All or nothing.** A hold keeps every requested seat or changes nothing. Safety.
+3. **Deadline as data.** A `Held` booking keeps its seats only while `now < HeldUntil`, with no timer. Safety.
+4. **Paying pins the seats.** A `Paying` booking keeps its seats until the charge result is recorded, and accepts no second payment or cancel. Liveness, while the provider adapter has a timeout.
+5. **Short lock.** Every change to seats and bookings happens under `Show.mu`, and no call to another system runs under it. Safety.
+6. **One charge per attempt.** A retry after an unknown result reuses the payment key; only a definite decline makes a new key. Safety.
+7. **Frozen price.** The amount of a booking never changes after the hold. Safety.
 
----
+### Sources
 
-## Sources
+- [awesome-low-level-design: Movie Ticket Booking System](https://github.com/ashishps1/awesome-low-level-design/blob/main/problems/movie-ticket-booking-system.md): the common interview requirements.
+- [Stripe: Idempotent requests](https://docs.stripe.com/api/idempotent_requests): a provider stores the result for a key, errors too, which is why a decline needs a new key.
+- [PostgreSQL: Read Committed isolation](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-READ-COMMITTED): how a second writer rechecks the `WHERE` of a conditional update.
 
-- [Movie Ticket Booking System — awesome-low-level-design (ashishps1)](https://github.com/ashishps1/awesome-low-level-design/blob/main/problems/movie-ticket-booking-system.md)
-- [Movie Ticket Booking (BookMyShow) LLD — Hello Interview](https://www.hellointerview.com/learn/low-level-design/problem-breakdowns/bookmyshow)
-- [Design Movie Booking System — AlgoMaster.io](https://algomaster.io/learn/lld/design-movie-booking-system)
-- [Design BookMyShow — GeeksforGeeks](https://www.geeksforgeeks.org/design-bookmyshow-a-system-design-interview-question/)
-- [How BookMyShow Prevents Double-Booking — Chirag, Medium](https://medium.com/@officialchiragp1605/how-bookmyshow-prevents-double-booking-a-deep-dive-into-distributed-systems-23fe251adfbb)
-- [How to Implement a Booking Lock System with Redis — OneUptime](https://oneuptime.com/blog/post/2026-03-31-redis-booking-lock-system/view)
-- [How to Model Booking/Reservation Systems in Redis — OneUptime](https://oneuptime.com/blog/post/2026-03-31-redis-how-to-model-bookingreservation-systems-in-redis/view)
-- [System Design: The Double Booking Problem — Benjamin Dickman](https://benjamindickman.com/blog/system-design-interview-the-double-booking-problem/)
-- [How Ticket Booking Systems Handle 50,000 People Fighting for One Seat — Ajit Singh](https://singhajit.com/ticket-booking-system-design/)
-- [Designing a Movie Ticket Booking System like BookMyShow — Tirupati Rao, Medium](https://medium.com/bitbee/designing-a-movie-ticket-booking-system-low-level-design-lld-series-part-7-c532026bd401)
-- [Design BookMyShow — LeetCode Discuss](https://leetcode.com/discuss/interview-question/system-design/124803/design-bookmyshow/)
+## 23. Practice
+
+### Change One Requirement
+
+For each change, name the first decision and the smallest change. Then open the answers.
+
+1. A confirmed booking can be cancelled for a refund up to 2 hours before the show.
+2. No booking may leave one empty seat between two kept seats.
+3. Shows run on many processes.
+4. Prices rise as the show fills.
+
+<details><summary>Answers</summary>1. The first decision is the refund amount. A Refunded state in Booking, a RefundPolicy strategy, and Payments.Refund with its own key; Frozen price and One charge per attempt still hold. 2. A SeatRule that Show.Hold calls under the lock after the free check, so All or nothing still holds. 3. The first decision is where the lock lives: a conditional UPDATE on the seat rows of one show replaces Show.mu, and a unique key on bookings(id) replaces the retry map. One owner per seat still holds. 4. A DemandPricing type that reads the share of kept seats; Show passes it in, and Hold still freezes the amount, so Frozen price holds.</details>
+
+### Transfer Problem
+
+Give this to someone who has not read this page, or do it yourself in 25 minutes on a blank page.
+
+> Design the slot booking of a vaccine centre. Each centre has 40 slots per hour. A user picks one slot for each of up to 4 family members and has 5 minutes to confirm with an OTP from the health ID provider, which can take 20 seconds. Two users must never get one slot. A slot that is not confirmed in time goes back. The app retries a request when the network drops.
+
+Write the operations, the owner of each piece of state, the invariants, the method signatures, and one trace of an input on which an obvious design fails.
+
+<details><summary>Answer key: one point each</summary>1. One lock per centre and hour; a request for 4 slots checks all of them, then writes all of them. 2. The 5-minute hold is a deadline on the request, compared with the clock on each call; no timer. 3. The OTP check runs outside the lock after a claim state, and the claim keeps the slots past the deadline until the result arrives. 4. The client makes the request ID, so a retry returns the first hold. 5. The trace: two users read a free slot and both write it, or a timer frees slots during an OTP check. Where a rule of this note does not apply as it is: a slot has no price, so nothing is frozen, and an OTP has no idempotency key, so a retry after a timeout asks for a new OTP rather than reuse a key. A score is a diagnostic. It does not prove that the reader learned the method.</details>
+
+### Rebuild Check
+
+Two days after you read this page, take a blank page and 30 minutes, with no notes. Design the booking core again: the types, `Show.Hold`, `holds`, `StartPay`, `FinishPay` and `BookingService.Pay`. Then check the result against each invariant of the Staff-Level Summary, and against your sketch from Try it yourself. Each invariant that your design breaks names the layer to read again.
+
+### Recall Cards
+
+<details><summary>P1. Two users ask for B5 at once. What stops two owners?</summary>One mutex per show; Hold checks every seat, then writes. Counterexample: a flag read and then set lets both read Free and both write Held.</details>
+
+<details><summary>P2. When is the price of a booking fixed?</summary>At hold time, in Booking.Amount. Counterexample: a price at payment time charges ₹300 for a seat shown at ₹250.</details>
+
+<details><summary>P3. How do the seats of an unpaid hold come back?</summary>HeldUntil is data, and each call compares it with the clock. Counterexample: a timer frees B4 while Alice's charge runs, and B4 gets two owners.</details>
+
+<details><summary>P4. Where does the card charge run?</summary>Outside the show lock, after a Paying claim under it; the result is recorded under it again. Counterexample: a charge under the lock makes 2,000 users wait 30 s.</details>
+
+<details><summary>P5. The hold time ends during a charge. Who keeps the seats?</summary>The Paying booking, until the result is recorded. Counterexample: with the deadline applied, Bob holds B4 and Alice's charge then succeeds.</details>
+
+<details><summary>P6. Which key does a retry send?</summary>The same key after a timeout; a new key only after a definite decline. Counterexample: the booking ID alone returns the old decline for a new card.</details>
+
+<details><summary>P7. The response to a hold is lost. What does the retry get?</summary>The first booking, because the client made the booking ID. Counterexample: with server IDs, the retry gets ErrTaken on its own seats.</details>
+
+<details><summary>Invariant: One owner per seat</summary>At most one booking keeps a seat. Counterexample: two requests that read B5 as free both write it.</details>
+
+<details><summary>Invariant: All or nothing</summary>A hold keeps every requested seat or changes nothing. Counterexample: a hold that writes B6 before it finds B5 kept leaves B6 taken for no booking.</details>
+
+<details><summary>Invariant: Deadline as data</summary>A Held booking keeps its seats only while now < HeldUntil. Counterexample: 10,000 timers are lost on a restart.</details>
+
+<details><summary>Invariant: Paying pins the seats</summary>A Paying booking keeps its seats until its result is recorded. Counterexample: a Paying booking that expires lets a second user take seats that the first one paid for.</details>
+
+<details><summary>Invariant: Short lock</summary>No call to another system runs under Show.mu. Counterexample: a slow provider under the lock stops every user of the show.</details>
+
+<details><summary>Invariant: One charge per attempt</summary>A retry after an unknown result reuses the key. Counterexample: a new key after a timeout can charge two times.</details>
+
+<details><summary>Invariant: Frozen price</summary>The amount never changes after the hold. Counterexample: a price change at 18:02 changes what Alice pays at 18:04.</details>
+
+## 24. Principles and Where Else They Apply
+
+| Principle | Holds when | Other notes |
+|---|---|---|
+| P1. One lock per aggregate: check everything, then apply | One change touches several parts of one aggregate, and no rule ties two aggregates together. | [Splitwise](splitwise-expense-sharing-lld.md): one lock per group. [Chat application](chat-application-lld.md): one mutex per chat. |
+| P2. Freeze the value that the user agreed to, at the moment they agree | The input of the value can change between the agreement and the payment. | None yet |
+| P3. Store a deadline as data, and compare it with the clock on each read | Every reader goes through one owner that can read the clock, and a late cleanup only delays messages. | None yet |
+| P4. Claim under the lock, call outside it, and record the result under it again | The claim stops every change that conflicts, until the result is recorded. | None yet |
+| P5. A record that waits for another system keeps its resources until the result is recorded | The call to the other system has its own timeout. | None yet |
+| P6. Change an idempotency key only when the earlier result is known to have failed | The provider stores the result for each key, errors too. | None yet |
+| P7. The client names each request, so a retry applies once | The client keeps the name until it gets a reply, and the server keeps each name longer than the longest retry. | [Chat application](chat-application-lld.md): client message ID. [Splitwise](splitwise-expense-sharing-lld.md): expense ID. |
+
+## 25. Evidence
+
+The lab is [labs/lld/movie-booking](../../labs/lld/movie-booking/). `go test -race ./...` passes all 17 tests.
+
+| Claim | Test | Status |
+|---|---|---|
+| Alice keeps B4 and B5, and Bob's hold for B5 and B6 changes nothing (Layer 1). | `TestAllOrNothing` | Passes |
+| 300 concurrent holds for random seat pairs never put one seat in two bookings (Layer 1). | `TestConcurrentHolds` | Passes |
+| A hold with no seats, too many seats, an unknown seat or a repeated seat is rejected (Layer 1). | `TestHoldValidation` | Passes |
+| The amount is the tier price plus the weekend extra, set at hold time (Layer 2). | `TestPricing` | Passes |
+| A price change after the hold does not change the amount (Layer 2). | None | Not checked |
+| An expired hold is free for the next hold, and a late `Pay` returns `ErrExpired` (Layer 3). | `TestExpiredHoldIsFree` | Passes |
+| The sweeper gives the same seat map as lazy expiry (Layer 3). | `TestSweeperAgreesWithLazyExpiry` | Passes |
+| A paid booking is confirmed with one charge and one notification (Layer 4). | `TestPayConfirms` | Passes |
+| 20 concurrent `Pay` calls give one charge (Layer 4). | `TestConcurrentPay` | Passes |
+| `Pay` or `Cancel` during a charge returns `ErrPaying` (Layer 4). | `TestPayDuringPay` | Passes |
+| A `Paying` booking keeps its seats past the deadline (Layer 5). | `TestPayingKeepsSeatsPastDeadline` | Passes |
+| A decline after the deadline expires the booking (Layer 5). | `TestDeclineAfterDeadlineExpires` | Passes |
+| A decline makes a new key for the next card (Layer 6). | `TestDeclineThenNewCard` | Passes |
+| A timeout keeps the key for the retry (Layer 6). | `TestTimeoutKeepsKey` | Passes |
+| A repeated booking ID returns the first booking (Layer 7). | `TestHoldRetry` | Passes |
+| Shows, the seat map and cancel behave as the Action table says. | `TestFindShows`, `TestSeatMap`, `TestCancel` | Passes |
+| A refused hold takes about 0.2 µs. | `BenchmarkHoldTaken` is a benchmark, not a test. | Not checked |
+| The transfer-problem score shows that a reader learned the method. | None | Not checked |

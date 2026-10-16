@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">Car fee by length of stay</title>
+  <desc id="desc">A step line of the car fee over 30 hours of stay. The fee is zero for 15 minutes, then rises 50 rupees per started hour until it reaches the daily cap of 300 rupees after 5 hours. It stays at 300 rupees until 24 hours, then rises 50 rupees per started hour again until 600 rupees at 30 hours. Callouts mark 2 h 50 m at 150 rupees, 7 h at the cap, 24 h at 300 rupees, and 26 h at 400 rupees.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lbl { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .lblk { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .monos { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .grid { stroke: #e7e5e4; stroke-width: 1; }
+      .axis { stroke: #a8a29e; stroke-width: 1.5; }
+      .fee { fill: none; stroke: #44403c; stroke-width: 2.5; }
+      .cap { stroke: #6f8c75; stroke-width: 6; stroke-opacity: 0.35; }
+      .lead { stroke: #a8a29e; stroke-width: 1.2; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="470" fill="#fff"/>
+  <text class="h" x="40" y="36">Car fee by length of stay</text>
+  <text class="sub" x="40" y="58">₹50 per started hour after 15 free minutes. Each 24-hour period costs at most ₹300.</text>
+
+  <!-- grid: x = 110 + 34.667 * hours, y = 380 - 0.4667 * rupees -->
+  <line class="grid" x1="110" y1="333.3" x2="1150" y2="333.3"/>
+  <line class="grid" x1="110" y1="286.7" x2="1150" y2="286.7"/>
+  <line class="grid" x1="110" y1="240" x2="1150" y2="240"/>
+  <line class="grid" x1="110" y1="193.3" x2="1150" y2="193.3"/>
+  <line class="grid" x1="110" y1="146.7" x2="1150" y2="146.7"/>
+  <line class="grid" x1="110" y1="100" x2="1150" y2="100"/>
+  <text class="monos" x="98" y="384" text-anchor="end">₹0</text>
+  <text class="monos" x="98" y="337" text-anchor="end">₹100</text>
+  <text class="monos" x="98" y="291" text-anchor="end">₹200</text>
+  <text class="monos" x="98" y="244" text-anchor="end">₹300</text>
+  <text class="monos" x="98" y="197" text-anchor="end">₹400</text>
+  <text class="monos" x="98" y="151" text-anchor="end">₹500</text>
+  <text class="monos" x="98" y="104" text-anchor="end">₹600</text>
+
+  <line class="axis" x1="110" y1="380" x2="1150" y2="380"/>
+  <line class="axis" x1="110" y1="380" x2="110" y2="387"/>
+  <line class="axis" x1="318" y1="380" x2="318" y2="387"/>
+  <line class="axis" x1="526" y1="380" x2="526" y2="387"/>
+  <line class="axis" x1="734" y1="380" x2="734" y2="387"/>
+  <line class="axis" x1="942" y1="380" x2="942" y2="387"/>
+  <line class="axis" x1="1150" y1="380" x2="1150" y2="387"/>
+  <text class="monos" x="110" y="402" text-anchor="middle">0 h</text>
+  <text class="monos" x="318" y="402" text-anchor="middle">6 h</text>
+  <text class="monos" x="526" y="402" text-anchor="middle">12 h</text>
+  <text class="monos" x="734" y="402" text-anchor="middle">18 h</text>
+  <text class="monos" x="942" y="402" text-anchor="middle">24 h</text>
+  <text class="monos" x="1150" y="402" text-anchor="middle">30 h</text>
+
+  <!-- the daily cap segment -->
+  <line class="cap" x1="283.3" y1="240" x2="942" y2="240"/>
+  <text class="lblk" x="612" y="230" text-anchor="middle">daily cap ₹300, from 5 h to 24 h</text>
+
+  <!-- fee step line -->
+  <path class="fee" d="M110,380 H118.7 V356.7 H144.7 V333.3 H179.3 V310 H214 V286.7 H248.7 V263.3 H283.3 V240 H942 V216.7 H976.7 V193.3 H1011.3 V170 H1046 V146.7 H1080.7 V123.3 H1115.3 V100 H1150"/>
+
+  <!-- callouts -->
+  <circle cx="208.2" cy="310" r="4.5" fill="#44403c"/>
+  <line class="lead" x1="208.2" y1="305" x2="208.2" y2="150"/>
+  <text class="lbl" x="214" y="140">2 h 50 m: 3 started hours, ₹150</text>
+
+  <circle cx="352.7" cy="240" r="4.5" fill="#44403c"/>
+  <line class="lead" x1="352.7" y1="235" x2="352.7" y2="180"/>
+  <text class="lbl" x="358" y="176">7 h: 7 × ₹50 = ₹350, capped at ₹300</text>
+
+  <circle cx="942" cy="240" r="4.5" fill="#44403c"/>
+  <line class="lead" x1="942" y1="245" x2="942" y2="300"/>
+  <text class="lbl" x="936" y="318" text-anchor="end">24 h exactly: one full day, ₹300</text>
+
+  <circle cx="1011.3" cy="193.3" r="4.5" fill="#44403c"/>
+  <line class="lead" x1="1007" y1="189" x2="962" y2="142"/>
+  <text class="lbl" x="956" y="138" text-anchor="end">26 h: ₹300 + 2 started hours = ₹400</text>
+
+  <text class="lbl" x="110" y="436">≤ 15 min costs ₹0. The line never goes down, so a longer stay never costs less.</text>
+</svg>

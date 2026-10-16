@@ -1238,58 +1238,17 @@ into the same transaction contract:
 
 ### Cash Flow
 
-```mermaid
-sequenceDiagram
-    participant UI
-    participant Controller
-    participant Inventory
-    participant Escrow
-    participant ChangeBank
-    participant Dispenser
+![Cash payment: A1 for 125 with 200 inserted](assets/vending-machine-lld/01-cash-flow.svg)
 
-    UI->>Controller: SelectProduct(A1)
-    Controller->>Inventory: Reserve(tx, A1)
-    Inventory-->>Controller: PriceQuote(125)
-    UI->>Controller: InsertCash(200)
-    Controller->>ChangeBank: ReserveChange(tx, 75)
-    ChangeBank-->>Controller: ChangePlan
-    Controller->>Escrow: Accept(tx, 200)
-    Controller->>Dispenser: Dispense(tx, A1)
-    Dispenser-->>Controller: EventItemDetected
-    Controller->>Inventory: CommitDispense(tx)
-    Controller->>Escrow: Commit(tx)
-    Controller->>ChangeBank: DispenseReserved(tx)
-    ChangeBank-->>Controller: EventChangeDispensed
-    Controller->>ChangeBank: CommitReserved(tx)
-```
-
-If `ReserveChange` fails, the controller rejects the overpaying cash unit and
+If `ReserveChange` fails in step 5, the controller rejects the overpaying cash unit and
 stays in `AwaitingPayment`.
 
 ### Card Flow
 
-```mermaid
-sequenceDiagram
-    participant UI
-    participant Controller
-    participant Inventory
-    participant Card
-    participant Dispenser
+![Card payment: A1 for 125](assets/vending-machine-lld/02-card-flow.svg)
 
-    UI->>Controller: SelectProduct(A1)
-    Controller->>Inventory: Reserve(tx, A1)
-    Inventory-->>Controller: PriceQuote(125)
-    UI->>Controller: SwipeCard(token)
-    Controller->>Card: Authorize(tx, 125, token)
-    Card-->>Controller: EventCardAuthorized(paymentID)
-    Controller->>Dispenser: Dispense(tx, A1)
-    Dispenser-->>Controller: EventItemDetected
-    Controller->>Inventory: CommitDispense(tx)
-    Controller->>Card: Capture(paymentID, 125)
-```
-
-If the dispenser fails after card authorization, the controller releases inventory
-and voids the authorization. If capture fails after item delivery, the transaction
+If the dispenser fails after card authorization (step 6), the controller releases inventory
+and voids the authorization. If capture fails in step 10, after item delivery, the transaction
 is operationally complete but financially unresolved; the journal keeps it for
 retry and reconciliation.
 

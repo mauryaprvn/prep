@@ -149,7 +149,7 @@ func TestRetryAppliesOnce(t *testing.T) {
 func TestBadExpenseChangesNothing(t *testing.T) {
 	trip, service, _ := setup()
 	req := dinner()
-	req.Paid = []Share{{"Alice", 800 * rupee}} // paid total does not match the bill
+	req.Paid = []Share{{"Alice", 800 * rupee}} // paid total does not match the expense
 	if err := service.AddExpense(req); err != ErrInvalid {
 		t.Fatalf("want ErrInvalid, got %v", err)
 	}

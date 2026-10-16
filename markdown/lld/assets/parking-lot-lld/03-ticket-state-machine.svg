@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="490" viewBox="0 0 1200 490" role="img" aria-labelledby="title desc">
+  <title id="title">State machine: Ticket</title>
+  <desc id="desc">Four states in a row: Active, Paying, Paid and Closed. Enter starts a ticket in Active. Pay with a positive due moves Active or Paid to Paying. A successful charge moves Paying to Paid. A failed charge returns to Active when nothing was paid before, and to Paid when something was. Exit with zero due moves Paid to Closed, and Active to Closed inside the free minutes. Self-loops return ErrDue, ErrPaying or ErrClosed, or skip the charge when nothing is due.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .t { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .tf { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .tk { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .name { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; font-weight: 700; }
+      .namew { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; font-weight: 700; }
+      .cap { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .capw { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .done { fill: #e7e5e4; stroke: #a8a29e; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#ahK); }
+      .loop { fill: none; stroke: #a8a29e; stroke-width: 1.8; marker-end: url(#ahL); }
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+    <marker id="ahF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#73907a"/></marker>
+    <marker id="ahL" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a8a29e"/></marker>
+  </defs>
+
+  <rect width="1200" height="490" fill="#fff"/>
+  <text class="h" x="40" y="36">State machine: Ticket</text>
+  <text class="sub" x="40" y="58">Guards use due: the fee of the whole stay minus what was paid. Due is zero inside the exit window.</text>
+
+  <!-- self-loops and their labels -->
+  <path class="loop" d="M155,270 C145,222 205,222 195,268"/>
+  <text class="t" x="175" y="196" text-anchor="middle">Exit [due &gt; 0] / ErrDue</text>
+  <text class="t" x="175" y="212" text-anchor="middle">Pay [due = 0] / no Charge</text>
+
+  <path class="loop" d="M475,270 C465,222 525,222 515,268"/>
+  <text class="t" x="495" y="212" text-anchor="middle">Pay or Exit / ErrPaying</text>
+
+  <path class="loop" d="M795,270 C785,222 845,222 835,268"/>
+  <text class="t" x="815" y="196" text-anchor="middle">Exit [due &gt; 0] / ErrDue</text>
+  <text class="t" x="815" y="212" text-anchor="middle">Pay [due = 0] / no Charge</text>
+
+  <path class="loop" d="M1085,270 C1075,222 1135,222 1125,268"/>
+  <text class="t" x="1105" y="212" text-anchor="middle">Pay or Exit / ErrClosed</text>
+
+  <!-- start -->
+  <circle cx="30" cy="300" r="7" fill="#44403c"/>
+  <path class="edge" d="M37,300 H98"/>
+  <text class="t" x="12" y="356">Enter</text>
+  <text class="t" x="12" y="372">[a spot fits]</text>
+  <text class="t" x="12" y="388">/ take the spot</text>
+
+  <!-- states -->
+  <rect class="neutral" x="100" y="270" width="150" height="60" rx="10"/>
+  <text class="name" x="175" y="296" text-anchor="middle">Active</text>
+  <text class="cap" x="175" y="316" text-anchor="middle">vehicle inside</text>
+
+  <rect class="focus" x="420" y="270" width="150" height="60" rx="10"/>
+  <text class="namew" x="495" y="296" text-anchor="middle">Paying</text>
+  <text class="capw" x="495" y="316" text-anchor="middle">Charge in progress</text>
+
+  <rect class="kept" x="740" y="270" width="150" height="60" rx="10"/>
+  <text class="namew" x="815" y="296" text-anchor="middle">Paid</text>
+  <text class="capw" x="815" y="316" text-anchor="middle">paid through PaidAt</text>
+
+  <rect class="done" x="1030" y="270" width="150" height="60" rx="10"/>
+  <text class="name" x="1105" y="296" text-anchor="middle">Closed</text>
+  <text class="cap" x="1105" y="316" text-anchor="middle">spot free again</text>
+
+  <!-- Active <-> Paying -->
+  <path class="edge" d="M252,288 H418"/>
+  <text class="t" x="335" y="258" text-anchor="middle">Pay [due &gt; 0]</text>
+  <text class="t" x="335" y="274" text-anchor="middle">/ claim, Charge</text>
+  <path class="edgeF" d="M418,314 H252"/>
+  <text class="tf" x="335" y="336" text-anchor="middle">Charge fails</text>
+  <text class="tf" x="335" y="352" text-anchor="middle">[no earlier payment]</text>
+
+  <!-- Paying <-> Paid -->
+  <path class="edgeK" d="M572,288 H738"/>
+  <text class="tk" x="655" y="222" text-anchor="middle">Charge succeeds</text>
+  <text class="tk" x="655" y="238" text-anchor="middle">/ add to Paid</text>
+  <text class="tf" x="655" y="258" text-anchor="middle">Charge fails</text>
+  <text class="tf" x="655" y="274" text-anchor="middle">[earlier payment]</text>
+  <path class="edge" d="M738,314 H572"/>
+  <text class="t" x="655" y="336" text-anchor="middle">Pay [due &gt; 0]</text>
+  <text class="t" x="655" y="352" text-anchor="middle">/ claim, Charge</text>
+
+  <!-- Paid -> Closed -->
+  <path class="edgeK" d="M892,300 H1028"/>
+  <text class="t" x="960" y="262" text-anchor="middle">Exit [due = 0]</text>
+  <text class="t" x="960" y="278" text-anchor="middle">/ free the spot</text>
+
+  <!-- Active -> Closed inside the free minutes -->
+  <path class="edgeK" d="M175,332 C175,470 1105,470 1105,334"/>
+  <text class="t" x="640" y="470" text-anchor="middle">Exit [due = 0, free minutes] / free the spot</text>
+</svg>

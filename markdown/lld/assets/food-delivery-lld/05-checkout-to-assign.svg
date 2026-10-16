@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="956" viewBox="0 0 1200 956" role="img" aria-labelledby="title desc">
+  <title id="title">Order-1, from checkout to courier</title>
+  <desc id="desc">Asha&#x27;s app calls Checkout with key-1. The service locks, copies the menu prices into order lines, creates order-1 in Pending for 480 rupees and unlocks. It calls Charge on the payment gateway with the key order-1, and the charge succeeds. The service locks, moves the order to Placed, clears the cart and unlocks. It pushes OrderPlaced to Spice Route and returns order-1 to Asha. At 12:00 Spice Route calls Accept with a prep time of 15 minutes. The service locks, moves the order to Preparing with ReadyAt 12:15 and unlocks, then pushes OrderAccepted to Asha. Dispatch locks, copies the free couriers and unlocks. It calls Rank on JustInTime with no lock held, and gets Meena, Ravi and Farid. Dispatch locks again, sees that Meena is still Available, assigns Meena to order-1 and unlocks. It pushes CourierAssigned to Meena, and Accept returns to Spice Route.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 20px; font-weight: 600; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .z { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+      .ph { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 700; }
+      .fr { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .frl { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mP { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+      .n { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .num { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .lg { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .hd { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .dev { fill: #f5f5f4; stroke: #78716c; stroke-width: 1.5; }
+      .ext { fill: #fff; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .life { stroke: #d6d3d1; stroke-width: 1.5; stroke-dasharray: 5 5; }
+      .call { stroke: #44403c; stroke-width: 1.6; }
+      .ret { stroke: #44403c; stroke-width: 1.6; stroke-dasharray: 6 4; }
+      .push { stroke: #9a4d30; stroke-width: 2.2; }
+      .wake { stroke: #78716c; stroke-width: 2; stroke-dasharray: 2 4; }
+      .note { fill: #fbf6ee; stroke: #d6c9b4; stroke-width: 1; }
+      .zone { fill: #fafaf9; stroke: #e7e5e4; stroke-width: 1; }
+      .frame { fill: none; stroke: #a8a29e; stroke-width: 1.2; }
+      .frs { stroke: #a8a29e; stroke-width: 1.2; stroke-dasharray: 6 4; }
+    </style>
+    <marker id="aC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#44403c"/></marker>
+    <marker id="aP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#9a4d30" stroke-width="2"/></marker>
+    <marker id="aW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#78716c" stroke-width="2"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="956" fill="#fff"/>
+  <text class="h" x="30" y="38">Order-1, from checkout to courier</text>
+  <rect class="zone" x="210" y="56" width="392" height="846" rx="10"/>
+  <text class="z" x="406" y="71" text-anchor="middle">SERVER</text>
+  <line class="life" x1="115" y1="128" x2="115" y2="896"/>
+  <rect class="dev" x="30" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="115" y="99" text-anchor="middle">Customer app</text>
+  <text class="s" x="115" y="118" text-anchor="middle">Asha</text>
+  <line class="life" x1="309" y1="128" x2="309" y2="896"/>
+  <rect class="hd" x="224" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="309" y="108" text-anchor="middle">DeliveryService</text>
+  <line class="life" x1="503" y1="128" x2="503" y2="896"/>
+  <rect class="hd" x="418" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="503" y="99" text-anchor="middle">JustInTime</text>
+  <text class="s" x="503" y="118" text-anchor="middle">Matcher</text>
+  <line class="life" x1="697" y1="128" x2="697" y2="896"/>
+  <rect class="ext" x="612" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="697" y="99" text-anchor="middle">PaymentGateway</text>
+  <text class="s" x="697" y="118" text-anchor="middle">provider</text>
+  <line class="life" x1="891" y1="128" x2="891" y2="896"/>
+  <rect class="dev" x="806" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="891" y="99" text-anchor="middle">Restaurant app</text>
+  <text class="s" x="891" y="118" text-anchor="middle">Spice Route</text>
+  <line class="life" x1="1085" y1="128" x2="1085" y2="896"/>
+  <rect class="dev" x="1000" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="1085" y="99" text-anchor="middle">Courier app</text>
+  <text class="s" x="1085" y="118" text-anchor="middle">Meena</text>
+  <line class="call" x1="115" y1="178" x2="306" y2="178" marker-end="url(#aC)"/>
+  <circle cx="115" cy="178" r="11" fill="#44403c"/>
+  <text class="num" x="115" y="182" text-anchor="middle">1</text>
+  <text class="m" x="132" y="169" text-anchor="start">Checkout(&quot;asha&quot;, &quot;key-1&quot;)</text>
+  <rect class="note" x="162" y="200" width="294" height="48" rx="5"/>
+  <text class="n" x="309" y="221" text-anchor="middle">lock: copy the prices into OrderLines,</text>
+  <text class="n" x="309" y="239" text-anchor="middle">order-1 Pending, ₹480; unlock</text>
+  <line class="call" x1="309" y1="280" x2="694" y2="280" marker-end="url(#aC)"/>
+  <circle cx="309" cy="280" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="284" text-anchor="middle">2</text>
+  <text class="m" x="503" y="271" text-anchor="middle">Charge(&quot;order-1&quot;, asha, ₹480)</text>
+  <line class="ret" x1="697" y1="320" x2="312" y2="320" marker-end="url(#aC)"/>
+  <circle cx="697" cy="320" r="11" fill="#44403c"/>
+  <text class="num" x="697" y="324" text-anchor="middle">3</text>
+  <text class="m" x="503" y="311" text-anchor="middle">ok</text>
+  <rect class="note" x="169" y="342" width="280" height="30" rx="5"/>
+  <text class="n" x="309" y="363" text-anchor="middle">lock: Placed, clear the cart; unlock</text>
+  <line class="push" x1="309" y1="404" x2="888" y2="404" marker-end="url(#aP)"/>
+  <circle cx="309" cy="404" r="11" fill="#9a4d30"/>
+  <text class="num" x="309" y="408" text-anchor="middle">4</text>
+  <text class="mP" x="600" y="395" text-anchor="middle">OrderPlaced(order-1)</text>
+  <line class="ret" x1="309" y1="444" x2="118" y2="444" marker-end="url(#aC)"/>
+  <circle cx="309" cy="444" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="448" text-anchor="middle">5</text>
+  <text class="m" x="212" y="435" text-anchor="middle">order-1</text>
+  <line x1="20" y1="480" x2="1180" y2="480" stroke="#d6d3d1" stroke-width="1"/>
+  <rect x="20" y="469" width="218" height="22" rx="4" fill="#fff"/>
+  <text class="ph" x="30" y="484" text-anchor="start">12:00, Spice Route accepts</text>
+  <line class="call" x1="891" y1="512" x2="312" y2="512" marker-end="url(#aC)"/>
+  <circle cx="891" cy="512" r="11" fill="#44403c"/>
+  <text class="num" x="891" y="516" text-anchor="middle">6</text>
+  <text class="m" x="600" y="503" text-anchor="middle">Accept(order-1, prep 15 min)</text>
+  <rect class="note" x="162" y="534" width="294" height="30" rx="5"/>
+  <text class="n" x="309" y="555" text-anchor="middle">lock: Preparing, ReadyAt 12:15; unlock</text>
+  <line class="push" x1="309" y1="596" x2="118" y2="596" marker-end="url(#aP)"/>
+  <circle cx="309" cy="596" r="11" fill="#9a4d30"/>
+  <text class="num" x="309" y="600" text-anchor="middle">7</text>
+  <text class="mP" x="212" y="587" text-anchor="middle">OrderAccepted</text>
+  <rect class="note" x="134" y="618" width="350" height="30" rx="5"/>
+  <text class="n" x="309" y="639" text-anchor="middle">dispatch. lock: copy the free couriers; unlock</text>
+  <line class="call" x1="309" y1="680" x2="500" y2="680" marker-end="url(#aC)"/>
+  <circle cx="309" cy="680" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="684" text-anchor="middle">8</text>
+  <text class="m" x="326" y="671" text-anchor="start">Rank(ready 12:15, free couriers)</text>
+  <line class="ret" x1="503" y1="720" x2="312" y2="720" marker-end="url(#aC)"/>
+  <circle cx="503" cy="720" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="724" text-anchor="middle">9</text>
+  <text class="m" x="406" y="711" text-anchor="middle">meena, ravi, farid</text>
+  <rect class="note" x="180" y="742" width="259" height="48" rx="5"/>
+  <text class="n" x="309" y="763" text-anchor="middle">lock: Meena still Available? Yes.</text>
+  <text class="n" x="309" y="781" text-anchor="middle">Assign Meena to order-1; unlock</text>
+  <line class="push" x1="309" y1="822" x2="1082" y2="822" marker-end="url(#aP)"/>
+  <circle cx="309" cy="822" r="11" fill="#9a4d30"/>
+  <text class="num" x="309" y="826" text-anchor="middle">10</text>
+  <text class="mP" x="697" y="813" text-anchor="middle">CourierAssigned(order-1)</text>
+  <line class="ret" x1="309" y1="862" x2="888" y2="862" marker-end="url(#aC)"/>
+  <circle cx="309" cy="862" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="866" text-anchor="middle">11</text>
+  <text class="m" x="600" y="853" text-anchor="middle">ok</text>
+  <line class="call" x1="40" y1="934" x2="100" y2="934" marker-end="url(#aC)"/>
+  <text class="lg" x="112" y="938">call</text>
+  <line class="ret" x1="180" y1="934" x2="240" y2="934" marker-end="url(#aC)"/>
+  <text class="lg" x="252" y="938">value the call returns</text>
+  <line class="push" x1="446" y1="934" x2="506" y2="934" marker-end="url(#aP)"/>
+  <text class="lg" x="518" y="938">push through Notifier; the service does not wait</text>
+</svg>

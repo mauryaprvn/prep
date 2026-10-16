@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+  <title id="title">Group Trip: the log and the devices</title>
+  <desc id="desc">The chat Trip has the members alice, who is the admin, bob and carol. Its log holds Seq 1 to 5, sent by alice, bob, alice, carol and alice. Each device holds the Seqs under the same columns. Alice's phone is online and holds Seq 1 to 5. Bob's phone is online and holds Seq 1 to 5. Bob's laptop is asleep and holds Seq 1 and 2. Carol's phone is offline since she sent Seq 4, and holds Seq 1 to 4.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 20px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .zone { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 0.5px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; font-weight: 600; }
+      .lbl { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .mono { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .off { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .zoneR { fill: #fafaf9; stroke: #d6d3d1; stroke-width: 1.5; }
+      .held { fill: #e7e5e4; stroke: #78716c; stroke-width: 1.2; }
+      .gap { fill: #fff; stroke: #a8a29e; stroke-width: 1.2; stroke-dasharray: 5 4; }
+      .col { stroke: #e7e5e4; stroke-width: 1; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1200" height="600" fill="#ffffff"/>
+
+  <text class="h" x="24" y="40">Group Trip: the log and the devices</text>
+  <text class="sub" x="24" y="64">Alice, Bob and Carol share one group. Bob has a phone and a laptop. Each device holds the start of the log, up to some Seq.</text>
+
+  <!-- column guides -->
+  <line class="col" x1="485" y1="176" x2="485" y2="516"/>
+  <line class="col" x1="629" y1="176" x2="629" y2="516"/>
+  <line class="col" x1="773" y1="176" x2="773" y2="516"/>
+  <line class="col" x1="917" y1="176" x2="917" y2="516"/>
+  <line class="col" x1="1061" y1="176" x2="1061" y2="516"/>
+
+  <!-- server -->
+  <rect class="zoneR" x="20" y="88" width="1160" height="120" rx="12"/>
+  <text class="zone" x="44" y="118">SERVER · Chat Trip</text>
+  <text class="sub" x="44" y="140">the log, in Seq order; append only</text>
+  <text class="mono" x="44" y="180">members: alice (admin), bob, carol</text>
+
+  <rect class="box" x="420" y="106" width="130" height="64" rx="8"/>
+  <text class="lblb" x="436" y="132">Seq 1</text><text class="monos" x="436" y="154">alice</text>
+  <rect class="box" x="564" y="106" width="130" height="64" rx="8"/>
+  <text class="lblb" x="580" y="132">Seq 2</text><text class="monos" x="580" y="154">bob</text>
+  <rect class="box" x="708" y="106" width="130" height="64" rx="8"/>
+  <text class="lblb" x="724" y="132">Seq 3</text><text class="monos" x="724" y="154">alice</text>
+  <rect class="box" x="852" y="106" width="130" height="64" rx="8"/>
+  <text class="lblb" x="868" y="132">Seq 4</text><text class="monos" x="868" y="154">carol</text>
+  <rect class="box" x="996" y="106" width="130" height="64" rx="8"/>
+  <text class="lblb" x="1012" y="132">Seq 5</text><text class="monos" x="1012" y="154">alice</text>
+
+  <!-- devices -->
+  <rect class="zoneR" x="20" y="228" width="1160" height="300" rx="12" fill-opacity="0.6"/>
+  <text class="zone" x="44" y="258">DEVICES</text>
+  <text class="sub" x="120" y="258">the Seqs that each device holds now</text>
+
+  <!-- Alice's phone -->
+  <text class="lblb" x="44" y="300">Alice's phone</text>
+  <text class="monos" x="44" y="320">online</text>
+  <rect class="held" x="420" y="282" width="130" height="44" rx="6"/><text class="mono" x="462" y="309">Seq 1</text>
+  <rect class="held" x="564" y="282" width="130" height="44" rx="6"/><text class="mono" x="606" y="309">Seq 2</text>
+  <rect class="held" x="708" y="282" width="130" height="44" rx="6"/><text class="mono" x="750" y="309">Seq 3</text>
+  <rect class="held" x="852" y="282" width="130" height="44" rx="6"/><text class="mono" x="894" y="309">Seq 4</text>
+  <rect class="held" x="996" y="282" width="130" height="44" rx="6"/><text class="mono" x="1038" y="309">Seq 5</text>
+
+  <!-- Bob's phone -->
+  <text class="lblb" x="44" y="362">Bob's phone</text>
+  <text class="monos" x="44" y="382">online</text>
+  <rect class="held" x="420" y="344" width="130" height="44" rx="6"/><text class="mono" x="462" y="371">Seq 1</text>
+  <rect class="held" x="564" y="344" width="130" height="44" rx="6"/><text class="mono" x="606" y="371">Seq 2</text>
+  <rect class="held" x="708" y="344" width="130" height="44" rx="6"/><text class="mono" x="750" y="371">Seq 3</text>
+  <rect class="held" x="852" y="344" width="130" height="44" rx="6"/><text class="mono" x="894" y="371">Seq 4</text>
+  <rect class="held" x="996" y="344" width="130" height="44" rx="6"/><text class="mono" x="1038" y="371">Seq 5</text>
+
+  <!-- Bob's laptop -->
+  <text class="lblb" x="44" y="424">Bob's laptop</text>
+  <text class="off" x="44" y="444">asleep since Seq 2</text>
+  <rect class="held" x="420" y="406" width="130" height="44" rx="6"/><text class="mono" x="462" y="433">Seq 1</text>
+  <rect class="held" x="564" y="406" width="130" height="44" rx="6"/><text class="mono" x="606" y="433">Seq 2</text>
+  <rect class="gap" x="708" y="406" width="130" height="44" rx="6"/>
+  <rect class="gap" x="852" y="406" width="130" height="44" rx="6"/>
+  <rect class="gap" x="996" y="406" width="130" height="44" rx="6"/>
+
+  <!-- Carol's phone -->
+  <text class="lblb" x="44" y="486">Carol's phone</text>
+  <text class="off" x="44" y="506">offline since she sent Seq 4</text>
+  <rect class="held" x="420" y="468" width="130" height="44" rx="6"/><text class="mono" x="462" y="495">Seq 1</text>
+  <rect class="held" x="564" y="468" width="130" height="44" rx="6"/><text class="mono" x="606" y="495">Seq 2</text>
+  <rect class="held" x="708" y="468" width="130" height="44" rx="6"/><text class="mono" x="750" y="495">Seq 3</text>
+  <rect class="held" x="852" y="468" width="130" height="44" rx="6"/><text class="mono" x="894" y="495">Seq 4</text>
+  <rect class="gap" x="996" y="468" width="130" height="44" rx="6"/>
+
+  <!-- legend -->
+  <rect class="held" x="24" y="552" width="36" height="22" rx="4"/>
+  <text class="lbl" x="70" y="568">on this device</text>
+  <rect class="gap" x="200" y="552" width="36" height="22" rx="4"/>
+  <text class="lbl" x="246" y="568">not on this device yet</text>
+</svg>

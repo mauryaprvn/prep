@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1140" height="490" viewBox="0 0 1140 490" role="img" aria-labelledby="title desc">
+  <title id="title">The components of the text editor</title>
+  <desc id="desc">The UI event loop calls Editor for each key, click and menu command. Editor computes and applies each Change on Document, records each step in History, and sends a Delta to each Listener after each change. Document gives a Snapshot to an Exporter on Save, and to the Autosaver on each autosave tick. The Exporter writes the user's file as plain text or HTML. The Autosaver writes the recovery file on its own goroutine and never blocks a key.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .r { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .m { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .ext { fill: #fff; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .flow { fill: none; stroke: #9a4d30; stroke-width: 2; }
+    </style>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1140" height="490" fill="#fff"/>
+
+  <!-- Boxes -->
+  <rect class="box" x="30" y="185" width="170" height="120" rx="10"/>
+  <text class="t" x="115" y="222" text-anchor="middle">UI</text>
+  <text class="s" x="115" y="246" text-anchor="middle">event loop: keys,</text>
+  <text class="s" x="115" y="264" text-anchor="middle">clicks, menus</text>
+  <text class="r" x="115" y="290" text-anchor="middle">one goroutine</text>
+
+  <rect class="box" x="320" y="185" width="180" height="120" rx="10"/>
+  <text class="t" x="410" y="222" text-anchor="middle">Editor</text>
+  <text class="s" x="410" y="246" text-anchor="middle">the one entry point</text>
+  <text class="s" x="410" y="264" text-anchor="middle">for each action</text>
+  <text class="r" x="410" y="290" text-anchor="middle">one step per action</text>
+
+  <rect class="box" x="610" y="40" width="180" height="100" rx="10"/>
+  <text class="t" x="700" y="78" text-anchor="middle">History</text>
+  <text class="s" x="700" y="102" text-anchor="middle">undo and redo</text>
+  <text class="s" x="700" y="120" text-anchor="middle">stacks of steps</text>
+
+  <rect class="box" x="610" y="190" width="180" height="110" rx="10"/>
+  <text class="t" x="700" y="226" text-anchor="middle">Document</text>
+  <text class="s" x="700" y="250" text-anchor="middle">piece table:</text>
+  <text class="s" x="700" y="268" text-anchor="middle">text and styles</text>
+  <text class="r" x="700" y="290" text-anchor="middle">no key moves text</text>
+
+  <rect class="box" x="610" y="360" width="180" height="100" rx="10"/>
+  <text class="t" x="700" y="398" text-anchor="middle">Listener</text>
+  <text class="s" x="700" y="422" text-anchor="middle">views, word count,</text>
+  <text class="s" x="700" y="440" text-anchor="middle">autosave flag</text>
+
+  <rect class="ext" x="930" y="110" width="180" height="100" rx="10"/>
+  <text class="t" x="1020" y="148" text-anchor="middle">Exporter</text>
+  <text class="s" x="1020" y="172" text-anchor="middle">plain text or HTML</text>
+  <text class="s" x="1020" y="190" text-anchor="middle">to the user's file</text>
+
+  <rect class="ext" x="930" y="280" width="180" height="110" rx="10"/>
+  <text class="t" x="1020" y="316" text-anchor="middle">Autosaver</text>
+  <text class="s" x="1020" y="340" text-anchor="middle">own goroutine:</text>
+  <text class="s" x="1020" y="358" text-anchor="middle">the recovery file</text>
+  <text class="r" x="1020" y="380" text-anchor="middle">never blocks a key</text>
+
+  <!-- UI to Editor -->
+  <line class="flow" x1="200" y1="245" x2="318" y2="245" marker-end="url(#aF)"/>
+  <text class="m" x="260" y="222" text-anchor="middle">Type, Select,</text>
+  <text class="m" x="260" y="238" text-anchor="middle">Undo, Save</text>
+
+  <!-- Editor to Document -->
+  <line class="flow" x1="500" y1="245" x2="608" y2="245" marker-end="url(#aF)"/>
+  <text class="m" x="555" y="222" text-anchor="middle">compute,</text>
+  <text class="m" x="555" y="238" text-anchor="middle">apply Change</text>
+
+  <!-- Editor to History -->
+  <path class="flow" d="M500,205 H545 V90 H608" marker-end="url(#aF)"/>
+  <text class="m" x="537" y="120" text-anchor="end">record a step,</text>
+  <text class="m" x="537" y="136" text-anchor="end">pop it on undo</text>
+
+  <!-- Editor to Listener -->
+  <path class="flow" d="M500,285 H545 V410 H608" marker-end="url(#aF)"/>
+  <text class="m" x="537" y="362" text-anchor="end">Delta, after</text>
+  <text class="m" x="537" y="378" text-anchor="end">each change</text>
+
+  <!-- Document to Exporter and Autosaver -->
+  <line class="flow" x1="790" y1="245" x2="860" y2="245"/>
+  <text class="m" x="825" y="236" text-anchor="middle">Snapshot</text>
+  <path class="flow" d="M860,245 V160 H928" marker-end="url(#aF)"/>
+  <path class="flow" d="M860,245 V335 H928" marker-end="url(#aF)"/>
+  <text class="m" x="852" y="180" text-anchor="end">Save</text>
+  <text class="m" x="852" y="320" text-anchor="end">autosave</text>
+  <text class="m" x="852" y="336" text-anchor="end">tick</text>
+</svg>

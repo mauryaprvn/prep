@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">State machine: Booking</title>
+  <desc id="desc">Hold with every seat free starts a booking in Held. Pay before HeldUntil moves Held to Paying. A successful charge moves Paying to Confirmed. A failed charge before HeldUntil returns Paying to Held, and after HeldUntil moves it to Expired. When the hold time ends, Held moves to Expired. Cancel moves Held to Cancelled. Expired and Cancelled free the seats. Self-loops return ErrPaying, ErrConfirmed, ErrExpired or ErrCancelled, or return a Confirmed booking with no second charge.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .t { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .tf { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .tk { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .name { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; font-weight: 700; }
+      .namew { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; font-weight: 700; }
+      .cap { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .capw { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .done { fill: #e7e5e4; stroke: #a8a29e; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#ahK); }
+      .loop { fill: none; stroke: #a8a29e; stroke-width: 1.8; marker-end: url(#ahL); }
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+    <marker id="ahF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#73907a"/></marker>
+    <marker id="ahL" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a8a29e"/></marker>
+  </defs>
+
+  <rect width="1200" height="560" fill="#fff"/>
+  <text class="h" x="40" y="36">State machine: Booking</text>
+  <text class="sub" x="40" y="58">Held, Paying and Confirmed keep the seats. Expired and Cancelled free them.</text>
+
+  <!-- start -->
+  <circle cx="40" cy="220" r="7" fill="#44403c"/>
+  <path class="edge" d="M47,220 H138"/>
+  <text class="t" x="24" y="150">Hold</text>
+  <text class="t" x="24" y="166">[every seat free]</text>
+  <text class="t" x="24" y="182">/ keep the seats,</text>
+  <text class="t" x="24" y="198">freeze the price</text>
+
+  <!-- states, top row -->
+  <rect class="neutral" x="140" y="190" width="160" height="60" rx="10"/>
+  <text class="name" x="220" y="216" text-anchor="middle">Held</text>
+  <text class="cap" x="220" y="236" text-anchor="middle">until HeldUntil</text>
+
+  <rect class="focus" x="520" y="190" width="160" height="60" rx="10"/>
+  <text class="namew" x="600" y="216" text-anchor="middle">Paying</text>
+  <text class="capw" x="600" y="236" text-anchor="middle">Charge in progress</text>
+
+  <rect class="kept" x="900" y="190" width="160" height="60" rx="10"/>
+  <text class="namew" x="980" y="216" text-anchor="middle">Confirmed</text>
+  <text class="capw" x="980" y="236" text-anchor="middle">seats sold</text>
+
+  <!-- states, bottom row -->
+  <rect class="done" x="140" y="420" width="160" height="60" rx="10"/>
+  <text class="name" x="220" y="446" text-anchor="middle">Cancelled</text>
+  <text class="cap" x="220" y="466" text-anchor="middle">seats free</text>
+
+  <rect class="done" x="520" y="420" width="160" height="60" rx="10"/>
+  <text class="name" x="600" y="446" text-anchor="middle">Expired</text>
+  <text class="cap" x="600" y="466" text-anchor="middle">seats free</text>
+
+  <!-- self-loops -->
+  <path class="loop" d="M580,190 C570,142 630,142 620,188"/>
+  <text class="t" x="600" y="132" text-anchor="middle">Pay or Cancel / ErrPaying</text>
+
+  <path class="loop" d="M960,190 C950,142 1010,142 1000,188"/>
+  <text class="t" x="980" y="116" text-anchor="middle">Pay / no Charge</text>
+  <text class="t" x="980" y="132" text-anchor="middle">Cancel / ErrConfirmed</text>
+
+  <path class="loop" d="M580,480 C570,528 630,528 620,482"/>
+  <text class="t" x="640" y="530">Pay or Cancel / ErrExpired</text>
+
+  <path class="loop" d="M200,480 C190,528 250,528 240,482"/>
+  <text class="t" x="260" y="514">Pay / ErrCancelled</text>
+  <text class="t" x="260" y="530">Cancel / no change</text>
+
+  <!-- Held <-> Paying -->
+  <path class="edge" d="M302,206 H518"/>
+  <text class="t" x="410" y="176" text-anchor="middle">Pay [now &lt; HeldUntil]</text>
+  <text class="t" x="410" y="192" text-anchor="middle">/ claim, Charge</text>
+  <path class="edgeF" d="M518,234 H302"/>
+  <text class="tf" x="410" y="256" text-anchor="middle">Charge fails [now &lt; HeldUntil]</text>
+  <text class="tf" x="410" y="272" text-anchor="middle">/ Attempt + 1 if declined</text>
+
+  <!-- Paying -> Confirmed -->
+  <path class="edgeK" d="M682,220 H898"/>
+  <text class="tk" x="790" y="196" text-anchor="middle">Charge succeeds</text>
+  <text class="tk" x="790" y="212" text-anchor="middle">/ notify the user</text>
+
+  <!-- Held -> Cancelled -->
+  <path class="edge" d="M180,252 V418"/>
+  <text class="t" x="168" y="330" text-anchor="end">Cancel</text>
+  <text class="t" x="168" y="346" text-anchor="end">/ free the seats</text>
+
+  <!-- Held -> Expired -->
+  <path class="edge" d="M260,252 V340 Q260,380 300,380 H500 Q560,380 560,418"/>
+  <text class="t" x="400" y="352" text-anchor="middle">Hold time ends [now ≥ HeldUntil]</text>
+  <text class="t" x="400" y="368" text-anchor="middle">/ free the seats</text>
+
+  <!-- Paying -> Expired -->
+  <path class="edgeF" d="M640,252 V418"/>
+  <text class="tf" x="652" y="320">Charge fails [now ≥ HeldUntil]</text>
+  <text class="tf" x="652" y="336">/ free the seats</text>
+</svg>

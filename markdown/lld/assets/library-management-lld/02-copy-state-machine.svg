@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+  <title id="title">State machine: Copy</title>
+  <desc id="desc">AddCopy puts a new copy on the open shelf as Available when nobody waits, or on the hold shelf for the first member when a member waits. Borrow by a member in good standing with fewer than 5 loans moves Available to OnLoan. Return moves OnLoan to Available when nobody waits, or to OnHoldShelf for the first member when a member waits, and adds a fine if the return is late. Borrow by the holder moves OnHoldShelf to OnLoan. The daily sweep after PickupBy, or CancelHold, moves OnHoldShelf to the next member, or to Available when nobody waits. Renew keeps OnLoan and adds 14 days when nobody waits. ReportLost moves OnLoan to Lost and charges the price. Grey loops are refusals that change nothing.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .tf { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .tk { fill: #506b56; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .tg { fill: #a8a29e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .name { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 16px; font-weight: 700; }
+      .namew { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 16px; font-weight: 700; }
+      .cap { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .capw { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .done { fill: #e7e5e4; stroke: #a8a29e; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2; marker-end: url(#ahF); }
+      .edgeK { fill: none; stroke: #73907a; stroke-width: 2.5; marker-end: url(#ahK); }
+      .loop { fill: none; stroke: #a8a29e; stroke-width: 1.8; marker-end: url(#ahL); }
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+    <marker id="ahF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c96f4a"/></marker>
+    <marker id="ahK" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#73907a"/></marker>
+    <marker id="ahL" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a8a29e"/></marker>
+  </defs>
+
+  <rect width="1200" height="700" fill="#fff"/>
+  <text class="h" x="40" y="36">State machine: Copy</text>
+  <text class="sub" x="40" y="58">Only handOff makes a copy Available, and only when nobody waits. Grey loops are refusals that change nothing.</text>
+
+  <!-- start -->
+  <circle cx="60" cy="262" r="7" fill="#44403c"/>
+  <path class="edge" d="M67,262 H168"/>
+  <text class="t" x="117" y="232" text-anchor="middle">AddCopy</text>
+  <text class="t" x="117" y="248" text-anchor="middle">[nobody waits]</text>
+  <path class="edgeF" d="M60,269 V528 H378"/>
+  <text class="tf" x="80" y="554">AddCopy [a member waits]</text>
+  <text class="tf" x="80" y="570">/ give it to the first member, notify</text>
+
+  <!-- states -->
+  <rect class="kept" x="170" y="230" width="180" height="64" rx="10"/>
+  <text class="namew" x="260" y="258" text-anchor="middle">Available</text>
+  <text class="capw" x="260" y="278" text-anchor="middle">open shelf</text>
+
+  <rect class="neutral" x="600" y="230" width="180" height="64" rx="10"/>
+  <text class="name" x="690" y="258" text-anchor="middle">OnLoan</text>
+  <text class="cap" x="690" y="278" text-anchor="middle">until Loan.Due</text>
+
+  <rect class="done" x="1000" y="230" width="160" height="64" rx="10"/>
+  <text class="name" x="1080" y="258" text-anchor="middle">Lost</text>
+  <text class="cap" x="1080" y="278" text-anchor="middle">price charged</text>
+
+  <rect class="focus" x="380" y="480" width="200" height="64" rx="10"/>
+  <text class="namew" x="480" y="508" text-anchor="middle">OnHoldShelf</text>
+  <text class="capw" x="480" y="528" text-anchor="middle">for one member until PickupBy</text>
+
+  <!-- Available <-> OnLoan -->
+  <path class="edge" d="M352,250 H598"/>
+  <text class="t" x="475" y="222" text-anchor="middle">Borrow [good standing, &lt; 5 loans]</text>
+  <text class="t" x="475" y="238" text-anchor="middle">/ Due = now + 14 days</text>
+  <path class="edgeK" d="M598,276 H352"/>
+  <text class="tk" x="475" y="298" text-anchor="middle">Return [nobody waits]</text>
+  <text class="tk" x="475" y="314" text-anchor="middle">/ close the loan, fine if late</text>
+
+  <!-- OnLoan -> OnHoldShelf -->
+  <path class="edgeF" d="M640,296 V498 H582"/>
+  <text class="tf" x="628" y="360" text-anchor="end">Return [a member waits]</text>
+  <text class="tf" x="628" y="376" text-anchor="end">/ close the loan, fine if late,</text>
+  <text class="tf" x="628" y="392" text-anchor="end">give it to the first member,</text>
+  <text class="tf" x="628" y="408" text-anchor="end">notify</text>
+
+  <!-- OnHoldShelf -> OnLoan -->
+  <path class="edge" d="M582,526 H740 V296"/>
+  <text class="t" x="752" y="380">Borrow [by the holder,</text>
+  <text class="t" x="752" y="396">good standing, &lt; 5 loans]</text>
+  <text class="t" x="752" y="412">/ Due = now + 14 days</text>
+
+  <!-- OnHoldShelf -> Available -->
+  <path class="edgeK" d="M378,498 H260 V296"/>
+  <text class="tk" x="272" y="340">Sweep [now ≥ PickupBy]</text>
+  <text class="tk" x="272" y="356">or CancelHold</text>
+  <text class="tk" x="272" y="372">[nobody waits]</text>
+  <text class="tk" x="272" y="388">/ open shelf</text>
+
+  <!-- OnLoan -> Lost -->
+  <path class="edge" d="M782,270 H998"/>
+  <text class="t" x="890" y="244" text-anchor="middle">ReportLost [by the borrower]</text>
+  <text class="t" x="890" y="260" text-anchor="middle">/ charge the price</text>
+
+  <!-- self-loops -->
+  <path class="loop" d="M245,230 C235,182 285,182 275,228"/>
+  <text class="tg" x="260" y="152" text-anchor="middle">PlaceHold / ErrAvailable</text>
+  <text class="tg" x="260" y="168" text-anchor="middle">Return / ErrNotOnLoan</text>
+
+  <path class="edge" d="M675,230 C665,182 715,182 705,228"/>
+  <text class="t" x="690" y="104" text-anchor="middle">Renew [nobody waits, good standing, renewals &lt; 2]</text>
+  <text class="t" x="690" y="120" text-anchor="middle">/ Due + 14 days</text>
+  <text class="tg" x="690" y="140" text-anchor="middle">Renew [a member waits] / ErrHoldsWaiting</text>
+  <text class="tg" x="690" y="156" text-anchor="middle">Borrow by another member / ErrNotAvailable</text>
+  <text class="tg" x="690" y="172" text-anchor="middle">Borrow by the borrower / the same loan</text>
+
+  <path class="loop" d="M1065,230 C1055,182 1105,182 1095,228"/>
+  <text class="tg" x="1080" y="152" text-anchor="middle">Borrow / ErrNotAvailable</text>
+  <text class="tg" x="1080" y="168" text-anchor="middle">Return / ErrNotOnLoan</text>
+
+  <path class="edgeF" d="M465,544 C455,592 505,592 495,546"/>
+  <text class="tf" x="480" y="612" text-anchor="middle">Sweep [now ≥ PickupBy] or CancelHold [a member waits]</text>
+  <text class="tf" x="480" y="628" text-anchor="middle">/ give it to the next member, notify</text>
+  <text class="tg" x="480" y="648" text-anchor="middle">Borrow by another member / ErrReserved</text>
+  <text class="tg" x="480" y="664" text-anchor="middle">Return / ErrNotOnLoan</text>
+</svg>

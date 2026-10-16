@@ -148,7 +148,7 @@ type fixture struct {
 	svc      *Service
 	clock    *fakeClock
 	rnd      *scriptRand
-	lib      *Library
+	store    *PlaylistStore
 	push     *recNotifier
 	log      *recLog
 	roadTrip PlaylistID
@@ -172,19 +172,19 @@ func newFixture(t *testing.T, plan Plan) *fixture {
 	cat.albums["album-1"] = Album{ID: "album-1", Title: "Album", Tracks: []TrackID{"A", "B", "C"}}
 
 	f := &fixture{
-		t: t, clock: &fakeClock{now: t0}, rnd: &scriptRand{}, lib: NewLibrary(),
+		t: t, clock: &fakeClock{now: t0}, rnd: &scriptRand{}, store: NewPlaylistStore(),
 		push: &recNotifier{pushes: map[DeviceID][]StateView{}},
 		log:  &recLog{seen: map[string]bool{}},
 	}
 	f.svc = NewService(DefaultConfig(), Deps{
-		Clock: f.clock, Rand: f.rnd, Catalog: cat, Playlists: f.lib,
+		Clock: f.clock, Rand: f.rnd, Catalog: cat, Playlists: f.store,
 		Access: RegionAccess{}, Notifier: f.push, PlayLog: f.log,
 	})
 	f.svc.AddUser(User{ID: maya, Plan: plan, Country: "IN"})
 	f.svc.AddUser(User{ID: ravi, Plan: Premium, Country: "IN"})
-	f.roadTrip = f.lib.Create(maya, "Road Trip", true)
+	f.roadTrip = f.store.Create(maya, "Road Trip", true)
 	for _, id := range []TrackID{"A", "B", "C", "D", "E"} {
-		e, err := f.lib.Add(f.roadTrip, maya, id)
+		e, err := f.store.Add(f.roadTrip, maya, id)
 		f.must(err)
 		f.entries = append(f.entries, e)
 	}

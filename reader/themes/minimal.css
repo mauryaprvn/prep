@@ -1,0 +1,88 @@
+/* Quiet reading palette: neutral paper, one muted accent, and light framing. */
+[data-skin="minimal"] {
+  --bg: #fafaf8;
+  --panel: #fafaf8;
+  --panel-2: #f2f4f0;
+  --ink: #242825;
+  --ink-2: #414b43;
+  --muted: #626f65;
+  --line: #e2e7e0;
+  --line-2: #bec9bd;
+  --accent: #416b58;
+  --accent-bg: #eaf1e9;
+  --caution: #8a5433;
+  --t-system-design: #416b58;
+  --t-dsa: #416b58;
+  --t-lld: #416b58;
+  --t-golang: #416b58;
+  --t-ai: #416b58;
+  --t-interview-prep: #416b58;
+  --topic: var(--accent);
+  --slab: #f1f4ef;
+  --slab-ink: #273129;
+  --slab-line: #dce4db;
+  --slab-chip: #647268;
+  --copy-ink: #416b58;
+  --copy-bg: #fafaf8;
+  --copy-line: #bec9bd;
+  --hl-comment: #657267;
+  --hl-keyword: #365d4a;
+  --hl-type: #695641;
+  --hl-string: #815b37;
+  --hl-number: #695b7b;
+  --hl-function: #365d4a;
+  --hl-variable: #273129;
+  --hl-params: #414b43;
+  --hl-meta: #657267;
+  --hl-property: #365d4a;
+  --hl-deletion: #9b4d42;
+  --serif: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --shadow: 0 14px 36px -24px rgba(36, 40, 37, .22);
+  color-scheme: light;
+}
+
+[data-skin="minimal"][data-theme="dark"] {
+  --bg: #181d1a;
+  --panel: #181d1a;
+  --panel-2: #202722;
+  --ink: #edf1ec;
+  --ink-2: #c7d0c7;
+  --muted: #a2b0a3;
+  --line: #303b32;
+  --line-2: #516454;
+  --accent: #a6d2b4;
+  --accent-bg: #233b2c;
+  --caution: #d8a47c;
+  --t-system-design: #a6d2b4;
+  --t-dsa: #a6d2b4;
+  --t-lld: #a6d2b4;
+  --t-golang: #a6d2b4;
+  --t-ai: #a6d2b4;
+  --t-interview-prep: #a6d2b4;
+  --slab: #202822;
+  --slab-ink: #e2eae1;
+  --slab-line: #334337;
+  --slab-chip: #adbaad;
+  --copy-ink: #a6d2b4;
+  --copy-bg: #202822;
+  --copy-line: #516454;
+  --hl-comment: #a7b5a6;
+  --hl-keyword: #a6d2b4;
+  --hl-type: #e3c5a3;
+  --hl-string: #ebc197;
+  --hl-number: #d4c1df;
+  --hl-function: #a6d2b4;
+  --hl-variable: #e2eae1;
+  --hl-params: #c7d0c7;
+  --hl-meta: #a7b5a6;
+  --hl-property: #b6d7c1;
+  --hl-deletion: #e6a095;
+  color-scheme: dark;
+}
+
+@media (min-width: 861px) {
+  [data-skin="minimal"] .pane { border-color: transparent; box-shadow: none; border-radius: 5px; }
+}
+[data-skin="minimal"] .doc .mermaid-figure { border-left: 0; border-right: 0; border-radius: 0; }
+[data-skin="minimal"] .doc .slab { border-radius: 5px; }

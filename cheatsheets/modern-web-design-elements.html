@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modern Web Design Elements</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --panel-2: #efede7; --ink: #1b1e1c; --ink-2: #444a45; --muted: #6b706b;
+  --line: #e3e0d8; --line-2: #cfcbc1; --accent: #0f6e5c; --accent-rgb: 15, 110, 92; --accent-bg: #e3efea;
+  --shadow-rgb: 27, 30, 28;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --out: cubic-bezier(.22, 1, .36, 1); --spring: cubic-bezier(.34, 1.56, .64, 1);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111312; --panel: #1a1d1b; --panel-2: #222624; --ink: #ecebe6; --ink-2: #c3c6c0; --muted: #969c95;
+    --line: #2b302d; --line-2: #3c423e; --accent: #57c0a4; --accent-rgb: 87, 192, 164; --accent-bg: #16302a;
+    --shadow-rgb: 0, 0, 0; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); }
+header { max-width: 1180px; margin: 0 auto; padding: 40px 20px 8px; }
+h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: -.02em; }
+header p { margin: 0; color: var(--muted); max-width: 70ch; }
+section { max-width: 1180px; margin: 0 auto; padding: 22px 20px 6px; }
+h2 { margin: 0 0 14px; font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+.demo { position: relative; height: 210px; background: var(--panel-2); border-bottom: 1px solid var(--line); overflow: hidden; display: grid; place-items: center; }
+.cap { padding: 12px 14px 14px; }
+.cap b { display: block; font-size: 14.5px; margin-bottom: 3px; }
+.cap p { margin: 0; font-size: 13px; color: var(--ink-2); }
+.cap .seen { margin-top: 6px; font: 11px var(--mono); color: var(--muted); }
+.cap .fit { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); font: 11px var(--mono); }
+.ctl { position: absolute; left: 10px; right: 10px; bottom: 8px; display: flex; gap: 8px; align-items: center; font: 11px var(--mono); color: var(--muted); }
+.ctl input[type=range] { flex: 1; accent-color: var(--accent); }
+button.b { font: 12.5px var(--sans); padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); cursor: pointer; }
+.tile { width: 120px; height: 80px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); display: grid; place-items: center; font: 12px var(--mono); color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* light and depth */
+#sun { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #f2b84b; box-shadow: 0 0 0 4px rgba(242, 184, 75, .25); }
+.elev { display: flex; gap: 14px; }
+.elev .tile { width: 64px; height: 64px; transition: transform .25s var(--out), box-shadow .25s var(--out); }
+.e0 { box-shadow: none; }
+.e1 { box-shadow: 0 1px 2px rgba(var(--shadow-rgb), .08), 0 1px 1px rgba(var(--shadow-rgb), .04); }
+.e2 { box-shadow: 0 6px 14px -4px rgba(var(--shadow-rgb), .14), 0 2px 4px rgba(var(--shadow-rgb), .06); }
+.e3 { box-shadow: 0 18px 38px -12px rgba(var(--shadow-rgb), .28), 0 4px 10px rgba(var(--shadow-rgb), .08); }
+.elev .tile:hover { transform: translateY(-3px); }
+.blob { position: absolute; width: 130px; height: 130px; border-radius: 50%; animation: drift 9s ease-in-out infinite alternate; }
+@keyframes drift { to { transform: translate(40px, -24px) scale(1.15); } }
+.glass { position: relative; padding: 18px 22px; border-radius: 16px; background: rgba(255, 255, 255, .28); border: 1px solid rgba(255, 255, 255, .45);
+  backdrop-filter: blur(16px) saturate(160%); -webkit-backdrop-filter: blur(16px) saturate(160%); color: #10201b; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .glass { background: rgba(20, 24, 22, .35); border-color: rgba(255, 255, 255, .14); color: #f2f2ee; } }
+.spots { display: flex; gap: 10px; }
+.spot { --x: 50%; --y: 50%; width: 96px; height: 120px; padding: 1px; border-radius: 13px;
+  background: radial-gradient(160px circle at var(--x) var(--y), rgba(var(--accent-rgb), .9), transparent 45%), var(--line); }
+.spot > div { height: 100%; border-radius: 12px; background: radial-gradient(180px circle at var(--x) var(--y), rgba(var(--accent-rgb), .12), transparent 55%), var(--panel);
+  display: grid; place-items: center; font: 11px var(--mono); color: var(--muted); }
+
+/* dimming and focus */
+.reader { position: absolute; inset: 0; overflow-y: auto; padding: 80px 22px; }
+.reader p { margin: 0 0 14px; font-size: 13.5px; transition: opacity .4s var(--out); }
+.reader.dim p { opacity: .28; } .reader.dim p.on { opacity: 1; }
+.sibs { list-style: none; margin: 0; padding: 0; width: 220px; }
+.sibs li { padding: 7px 12px; border-radius: 8px; transition: opacity .25s, background .25s; cursor: default; }
+.sibs:hover li { opacity: .35; } .sibs li:hover { opacity: 1; background: var(--panel); }
+.scrim { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(var(--shadow-rgb), .35);
+  backdrop-filter: blur(3px); opacity: 0; pointer-events: none; transition: opacity .3s var(--out); }
+.scrim.on { opacity: 1; pointer-events: auto; }
+.scrim .dlg { padding: 16px 18px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); width: 220px;
+  transform: scale(.94) translateY(8px); transition: transform .35s var(--spring); }
+.scrim.on .dlg { transform: none; }
+
+/* motion and navigation */
+.tracks { width: 86%; display: grid; gap: 14px; }
+.track { position: relative; height: 22px; border-radius: 11px; background: var(--panel); border: 1px solid var(--line); }
+.track i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); }
+.track span { position: absolute; right: 8px; top: 2px; font: 11px var(--mono); color: var(--muted); }
+.go .track i { left: calc(100% - 18px); }
+.lin i { transition: left .9s linear; } .eo i { transition: left .9s var(--out); } .spr i { transition: left .9s var(--spring); }
+.stag { list-style: none; margin: 0; padding: 0; width: 240px; }
+.stag li { padding: 6px 10px; margin: 4px 0; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-size: 12.5px;
+  opacity: 0; transform: translateY(10px); transition: opacity .45s var(--out), transform .55s var(--out); }
+.stag.in li { opacity: 1; transform: none; }
+.notes { display: flex; gap: 10px; }
+.note { width: 92px; height: 110px; padding: 9px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); cursor: pointer; font-size: 12px; font-weight: 600; }
+.note i { display: block; width: 8px; height: 8px; border-radius: 50%; margin-bottom: 8px; }
+.morph { position: absolute; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); padding: 14px; overflow: hidden;
+  transition: top .5s var(--out), left .5s var(--out), width .5s var(--out), height .5s var(--out), border-radius .5s var(--out); cursor: pointer; }
+.morph h3 { margin: 0 0 8px; font-size: 16px; } .morph p { margin: 0; font-size: 12.5px; color: var(--ink-2); opacity: 0; transition: opacity .3s .2s; }
+.morph.open p { opacity: 1; }
+.col { position: absolute; inset: 0; overflow-y: auto; }
+.col .mini { position: sticky; top: 0; z-index: 2; height: 38px; display: flex; align-items: center; padding: 0 14px; background: var(--panel);
+  border-bottom: 1px solid var(--line); font-weight: 600; font-size: 13px; }
+.col .mini span { opacity: 0; transform: translateY(6px); transition: opacity .25s, transform .3s var(--out); }
+.col .mini b { position: absolute; left: 0; bottom: -1px; height: 2px; background: var(--accent); width: 0; }
+.col .big { padding: 18px 16px 6px; font-size: 26px; font-weight: 700; letter-spacing: -.02em; transform-origin: left top; }
+.col .body { padding: 0 16px 260px; } .col .body i { display: block; height: 7px; margin: 9px 0; border-radius: 4px; background: var(--line); }
+
+/* micro-interactions */
+.lift { transition: transform .2s var(--out), box-shadow .2s var(--out); }
+.lift:hover { transform: translateY(-2px); box-shadow: 0 8px 18px -8px rgba(var(--shadow-rgb), .35); }
+.lift:active { transform: scale(.97); box-shadow: none; transition-duration: .08s; }
+.mag { padding: 10px 18px; border-radius: 22px; border: 0; background: var(--accent); color: var(--panel); font: 600 13px var(--sans); cursor: pointer; transition: transform .25s var(--out); }
+.copy { display: inline-flex; align-items: center; gap: 6px; }
+.copy svg { width: 14px; height: 14px; }
+.sw { width: 46px; height: 26px; border-radius: 13px; background: var(--line-2); border: 0; position: relative; cursor: pointer; transition: background .25s; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .4s var(--spring); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.sw.on { background: var(--accent); } .sw.on::after { transform: translateX(20px); }
+.tipw { position: relative; }
+.tipw .tip { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translate(-50%, 4px); white-space: nowrap; padding: 5px 9px; border-radius: 7px;
+  background: var(--ink); color: var(--bg); font: 11.5px var(--sans); opacity: 0; pointer-events: none; transition: opacity .15s, transform .2s var(--out); }
+.tipw:hover .tip { opacity: 1; transform: translate(-50%, 0); transition-delay: .35s; }
+
+/* texture and type */
+.grad { position: absolute; inset: 0; background: linear-gradient(135deg, #0f3d34, #2a7d6a 45%, #e6c88e); }
+.grain { position: absolute; inset: 0; opacity: 0; transition: opacity .3s; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E"); }
+.grain.on { opacity: 1; }
+.vw { font-size: 34px; font-weight: 300; letter-spacing: -.02em; transition: font-weight .5s var(--out), letter-spacing .5s var(--out); cursor: default; }
+.vw:hover { font-weight: 800; letter-spacing: -.035em; }
+.fluid { border: 1px dashed var(--line-2); border-radius: 10px; padding: 10px 14px; container-type: inline-size; }
+.fluid h4 { margin: 0; font-size: clamp(14px, 9cqi, 34px); letter-spacing: -.02em; }
+.fluid p { margin: 2px 0 0; font: 11px var(--mono); color: var(--muted); }
+footer { max-width: 1180px; margin: 0 auto; padding: 20px 20px 60px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Modern web design elements</h1>
+  <p>Working demos of the techniques that make a site feel calm and fluid, beyond its colours and fonts. Each card names what it is, where you have seen it, and whether it fits the Prep Reader.</p>
+</header>
+
+<section>
+  <h2>1 · Light and depth</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="demo" id="lightDemo"><div id="sun"></div><div class="tile" id="lit">one light</div>
+        <div class="ctl">light <input type="range" id="ang" min="0" max="360" value="225"></div></div>
+      <div class="cap"><b>A single light source</b><p>Every shadow falls away from one imagined light, usually above and to the left, and the edge that faces the light gets a thin highlight. Mixed light directions make a page feel wrong without anyone knowing why.</p>
+        <div class="seen">Seen on: Apple, Stripe, Linear</div><span class="fit">Reader fit: cards and dialogs</span></div>
+    </div>
+    <div class="card">
+      <div class="demo"><div class="elev"><div class="tile e0">0</div><div class="tile e1">1</div><div class="tile e2">2</div><div class="tile e3">3</div></div></div>
+      <div class="cap"><b>Elevation levels</b><p>A small fixed scale of shadows: page, card, raised panel, dialog. Each level uses two shadows, a tight one for contact and a soft one for ambient light. In dark mode, higher surfaces get lighter instead of darker.</p>
+        <div class="seen">Seen on: Material Design, macOS</div><span class="fit">Reader fit: already partly used</span></div>
+    </div>
+    <div class="card">
+      <div class="demo"><div class="blob" style="left:40px;top:30px;background:#2a9d8f"></div><div class="blob" style="right:50px;top:60px;background:#e9c46a;animation-delay:-3s"></div><div class="blob" style="left:150px;bottom:-30px;background:#e76f51;animation-delay:-6s"></div>
+        <div class="glass">Frosted glass panel</div></div>
+      <div class="cap"><b>Translucent glass</b><p>A panel that blurs what moves behind it, so a top bar or side panel stays readable but still shows the page underneath. It only works when there is colour behind it.</p>
+        <div class="seen">Seen on: macOS, iOS, Vercel</div><span class="fit">Reader fit: top bar while scrolling</span></div>
+    </div>
+    <div class="card">
+      <div class="demo"><div class="spots"><div class="spot"><div>move</div></div><div class="spot"><div>the</div></div><div class="spot"><div>pointer</div></div></div></div>
+      <div class="cap"><b>Pointer spotlight</b><p>A soft light that follows the pointer across a group of cards and lights the nearest border. It shows which card is under the pointer before the click.</p>
+        <div class="seen">Seen on: Linear, GitHub, Vercel</div><span class="fit">Reader fit: library and theme cards</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>2 · Dimming and focus</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="demo"><div class="reader dim" id="rd">
+        <p>A map finds the node for a key in one step.</p><p>A doubly linked list keeps the keys in recency order.</p><p>Each node points to the node before it, so an unlink needs no scan.</p><p>Sentinel nodes at each end remove the nil checks.</p><p>The policy chooses the victim; the cache stores the values.</p><p>LFU keeps one LRU list for each frequency.</p><p>The lowest frequency with a bucket is minFreq.</p></div>
+        <div class="ctl" style="pointer-events:none;justify-content:flex-end">scroll inside</div></div>
+      <div class="cap"><b>Reading spotlight</b><p>The paragraph at the reading line stays bright and the rest dim, so the eye always lands on one block. Scrolling moves the light down the page.</p>
+        <div class="seen">Seen on: iA Writer, Ulysses focus mode</div><span class="fit">Reader fit: focus mode, strong fit</span></div>
+    </div>
+    <div class="card">
+      <div class="demo"><ul class="sibs"><li>Interview positioning</li><li>Glossary</li><li>Clarifying questions</li><li>Requirements</li><li>Chosen algorithm</li></ul></div>
+      <div class="cap"><b>Hover dims the others</b><p>Pointing at one item fades its neighbours, so a long list reads as one choice at a time.</p>
+        <div class="seen">Seen on: Stripe menus, portfolio sites</div><span class="fit">Reader fit: contents panel</span></div>
+    </div>
+    <div class="card">
+      <div class="demo"><button class="b" id="openDlg">Open a dialog</button>
+        <div class="scrim" id="scrim"><div class="dlg"><b>Search notes</b><p style="margin:6px 0 0;font-size:12.5px;color:var(--muted)">The page behind dims and blurs, and the dialog springs in. Click to close.</p></div></div></div>
+      <div class="cap"><b>Scrim behind a dialog</b><p>A dimmed, slightly blurred layer behind a dialog, so the page stays visible as context but clearly steps back.</p>
+        <div class="seen">Seen on: Raycast, Arc, the ⌘K palettes</div><span class="fit">Reader fit: search and themes</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>3 · Motion and navigation</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="demo"><div class="tracks" id="tracks"><div class="track lin"><i></i><span>linear</span></div><div class="track eo"><i></i><span>ease-out</span></div><div class="track spr"><i></i><span>spring</span></div></div>
+        <div class="ctl"><button class="b" id="playEase">Play</button></div></div>
+      <div class="cap"><b>Easing</b><p>Linear motion looks mechanical. Ease-out starts fast and settles, which feels like a real object stopping. A spring overshoots a little and comes back, which feels playful. Small UI moves take 150 to 300 ms.</p>
+        <div class="seen">Seen on: everywhere good</div><span class="fit">Reader fit: all transitions</span></div>
+    </div>
+    <div class="card">
+      <div class="demo"><ul class="stag" id="stag"><li>1 · Interview positioning</li><li>2 · What are we designing</li><li>3 · Glossary</li><li>4 · Clarifying questions</li><li>5 · Requirements</li></ul>
+        <div class="ctl"><button class="b" id="playStag">Replay</button></div></div>
+      <div class="cap"><b>Staggered entrance</b><p>Items in a list arrive one after another, about 40 ms apart, instead of all at once. The eye follows the order without effort.</p>
+        <div class="seen">Seen on: Linear, Apple product pages</div><span class="fit">Reader fit: library and contents on open</span></div>
+    </div>
+    <div class="card">
+      <div class="demo" id="morphDemo"><div class="notes"><div class="note" data-c="#0f6e5c" data-t="LRU cache"><i style="background:#0f6e5c"></i>LRU cache</div><div class="note" data-c="#9a5b0f" data-t="Rate limiter"><i style="background:#9a5b0f"></i>Rate limiter</div><div class="note" data-c="#4a4fb8" data-t="Chess"><i style="background:#4a4fb8"></i>Chess</div></div></div>
+      <div class="cap"><b>Shared-element transition</b><p>The card you click grows into the page it opens, and shrinks back on close, so you never lose track of where you came from. Browsers now support this natively with the View Transitions API.</p>
+        <div class="seen">Seen on: iOS App Store, Apple Music</div><span class="fit">Reader fit: opening a note, strong fit</span></div>
+    </div>
+    <div class="card">
+      <div class="demo"><div class="col" id="col"><div class="mini"><span>LRU Cache LLD</span><b id="colBar"></b></div><div class="big" id="colBig">LRU Cache LLD</div><div class="body"><i style="width:92%"></i><i style="width:80%"></i><i style="width:96%"></i><i style="width:70%"></i><i style="width:88%"></i><i style="width:90%"></i><i style="width:76%"></i><i style="width:94%"></i><i style="width:84%"></i><i style="width:66%"></i></div></div>
+        <div class="ctl" style="pointer-events:none;justify-content:flex-end">scroll inside</div></div>
+      <div class="cap"><b>Collapsing title</b><p>The large title shrinks as you scroll and hands over to a small title in the top bar, with a reading-progress line under it. You always know which page you are on.</p>
+        <div class="seen">Seen on: iOS large titles, Apple Notes</div><span class="fit">Reader fit: note title, strong fit</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>4 · Small interactions</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="demo"><div style="display:flex;gap:12px;align-items:center"><button class="b lift">Hover, then press</button>
+        <span class="tipw"><button class="b">Wait on me</button><span class="tip">Tooltips wait 350 ms</span></span></div></div>
+      <div class="cap"><b>Lift, press and patient tooltips</b><p>Buttons rise slightly on hover and sink on press, so a click feels physical. Tooltips wait a moment before appearing, so they do not flash while the pointer passes by.</p>
+        <div class="seen">Seen on: Linear, Figma</div><span class="fit">Reader fit: top bar tools</span></div>
+    </div>
+    <div class="card">
+      <div class="demo" id="magDemo"><button class="mag" id="mag">Magnetic button</button></div>
+      <div class="cap"><b>Magnetic pull</b><p>The button leans toward the pointer when it comes close. It draws attention to the one main action on a page. Use it once per page at most.</p>
+        <div class="seen">Seen on: agency and portfolio sites</div><span class="fit">Reader fit: weak, skip</span></div>
+    </div>
+    <div class="card">
+      <div class="demo"><div style="display:flex;gap:16px;align-items:center"><button class="b copy" id="copyBtn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M3 11V3a1 1 0 0 1 1-1h7"/></svg><span>Copy</span></button>
+        <button class="sw" id="sw" aria-label="Toggle"></button></div></div>
+      <div class="cap"><b>Feedback in place</b><p>The control itself confirms the action: the copy icon turns into a tick for a moment, and the switch knob springs across. No toast is needed.</p>
+        <div class="seen">Seen on: GitHub, Vercel, iOS</div><span class="fit">Reader fit: code copy buttons</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>5 · Texture and type</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="demo"><div class="grad"></div><div class="grain" id="grain"></div>
+        <div class="ctl"><button class="b" id="grainBtn">Add grain</button></div></div>
+      <div class="cap"><b>Grain</b><p>A faint noise layer over large colour areas. It removes the visible banding in gradients and makes a flat screen feel like printed paper.</p>
+        <div class="seen">Seen on: Stripe, Vercel, many landing pages</div><span class="fit">Reader fit: the sepia theme</span></div>
+    </div>
+    <div class="card">
+      <div class="demo"><div class="vw">Point at me</div></div>
+      <div class="cap"><b>Variable font weight</b><p>One font file holds every weight, so text can move smoothly from light to bold. Good for active tabs and headings on hover.</p>
+        <div class="seen">Seen on: Apple, Google Fonts</div><span class="fit">Reader fit: active section in contents</span></div>
+    </div>
+    <div class="card">
+      <div class="demo"><div id="fluidBox" style="width:70%"><div class="fluid"><h4>Fluid heading</h4><p>size follows the box width</p></div></div>
+        <div class="ctl">width <input type="range" id="fw" min="30" max="95" value="70"></div></div>
+      <div class="cap"><b>Fluid type</b><p>Text size scales smoothly with the space it has, between a minimum and a maximum, instead of jumping at fixed screen sizes.</p>
+        <div class="seen">Seen on: modern editorial sites</div><span class="fit">Reader fit: titles on phones</span></div>
+    </div>
+  </div>
+</section>
+
+<footer>All motion here turns off when the system setting "reduce motion" is on. The demos use plain CSS and a little JavaScript, with no libraries.</footer>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  // one light source: the shadow falls away from the light, the near edge gets a highlight
+  var lit = $('lit'), sun = $('sun'), demo = $('lightDemo');
+  function light() {
+    var a = +$('ang').value * Math.PI / 180, cx = Math.cos(a), cy = Math.sin(a);
+    var r = Math.min(demo.clientWidth, demo.clientHeight) * .38;
+    sun.style.left = (demo.clientWidth / 2 + cx * r * 1.5 - 7) + 'px';
+    sun.style.top = (demo.clientHeight / 2 + cy * r - 7) + 'px';
+    lit.style.boxShadow = (-cx * 14) + 'px ' + (-cy * 14) + 'px 26px -8px rgba(var(--shadow-rgb), .35), ' +
+      'inset ' + (cx * 1.5) + 'px ' + (cy * 1.5) + 'px 0 rgba(255, 255, 255, .7)';
+  }
+  $('ang').addEventListener('input', light); window.addEventListener('resize', light); light();
+
+  // pointer spotlight
+  document.querySelectorAll('.spot').forEach(function (s) {
+    s.parentNode.addEventListener('pointermove', function (e) {
+      var r = s.getBoundingClientRect();
+      s.style.setProperty('--x', (e.clientX - r.left) + 'px');
+      s.style.setProperty('--y', (e.clientY - r.top) + 'px');
+    });
+  });
+
+  // reading spotlight: the paragraph nearest the middle stays bright
+  var rd = $('rd');
+  function spot() {
+    var mid = rd.getBoundingClientRect().top + rd.clientHeight / 2, best = null, bd = 1e9;
+    rd.querySelectorAll('p').forEach(function (p) {
+      var r = p.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - mid);
+      if (d < bd) { bd = d; best = p; }
+    });
+    rd.querySelectorAll('p').forEach(function (p) { p.classList.toggle('on', p === best); });
+  }
+  rd.addEventListener('scroll', spot, { passive: true }); spot();
+
+  // scrim
+  $('openDlg').onclick = function () { $('scrim').classList.add('on'); };
+  $('scrim').onclick = function () { $('scrim').classList.remove('on'); };
+
+  // easing
+  $('playEase').onclick = function () { $('tracks').classList.toggle('go'); };
+
+  // stagger
+  function stagger() {
+    var s = $('stag'); s.classList.remove('in');
+    s.querySelectorAll('li').forEach(function (li, i) { li.style.transitionDelay = (i * 45) + 'ms'; });
+    void s.offsetWidth; requestAnimationFrame(function () { s.classList.add('in'); });
+  }
+  $('playStag').onclick = stagger; setTimeout(stagger, 400);
+
+  // shared-element transition: the card grows into the page
+  var md = $('morphDemo');
+  md.querySelectorAll('.note').forEach(function (n) {
+    n.onclick = function () {
+      var a = n.getBoundingClientRect(), b = md.getBoundingClientRect();
+      var m = document.createElement('div'); m.className = 'morph';
+      m.innerHTML = '<h3 style="color:' + n.dataset.c + '">' + n.dataset.t + '</h3><p>The note opens out of the card you clicked. Click anywhere to send it back.</p>';
+      Object.assign(m.style, { left: (a.left - b.left) + 'px', top: (a.top - b.top) + 'px', width: a.width + 'px', height: a.height + 'px' });
+      md.appendChild(m); n.style.visibility = 'hidden';
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        Object.assign(m.style, { left: '10px', top: '10px', width: (b.width - 20) + 'px', height: (b.height - 20) + 'px' }); m.classList.add('open');
+      }); });
+      m.onclick = function () {
+        m.classList.remove('open');
+        Object.assign(m.style, { left: (a.left - b.left) + 'px', top: (a.top - b.top) + 'px', width: a.width + 'px', height: a.height + 'px' });
+        setTimeout(function () { m.remove(); n.style.visibility = ''; }, 480);
+      };
+    };
+  });
+
+  // collapsing title
+  var col = $('col'), big = $('colBig'), mini = col.querySelector('.mini span'), bar = $('colBar');
+  col.addEventListener('scroll', function () {
+    var t = Math.min(1, col.scrollTop / 60);
+    big.style.transform = 'scale(' + (1 - t * .35) + ')'; big.style.opacity = 1 - t;
+    mini.style.opacity = t; mini.style.transform = 'translateY(' + ((1 - t) * 6) + 'px)';
+    bar.style.width = (100 * col.scrollTop / (col.scrollHeight - col.clientHeight)) + '%';
+  }, { passive: true });
+
+  // magnetic button
+  var mag = $('mag');
+  $('magDemo').addEventListener('pointermove', function (e) {
+    var r = mag.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    var d = Math.hypot(dx, dy), k = d < 110 ? (1 - d / 110) * .35 : 0;
+    mag.style.transform = 'translate(' + (dx * k) + 'px,' + (dy * k) + 'px)';
+  });
+  $('magDemo').addEventListener('pointerleave', function () { mag.style.transform = ''; });
+
+  // feedback in place
+  var copy = $('copyBtn'), icon = copy.innerHTML;
+  copy.onclick = function () {
+    copy.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8.5l3 3 7-7"/></svg><span>Copied</span>';
+    copy.style.color = 'var(--accent)';
+    setTimeout(function () { copy.innerHTML = icon; copy.style.color = ''; }, 1400);
+  };
+  $('sw').onclick = function () { this.classList.toggle('on'); };
+
+  // grain and fluid type
+  $('grainBtn').onclick = function () { var on = $('grain').classList.toggle('on'); this.textContent = on ? 'Remove grain' : 'Add grain'; };
+  $('fw').addEventListener('input', function () { $('fluidBox').style.width = this.value + '%'; });
+})();
+</script>
+</body>
+</html>

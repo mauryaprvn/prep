@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="1130" viewBox="0 0 1200 1130" role="img" aria-labelledby="title desc">
+  <title id="title">Carol returns late, then Bob collects the copy</title>
+  <desc id="desc">On 17 October the desk scans ddia-2. Library calls Return on Book DDIA. The book locks and sees ddia-2 on loan to Carol. It calls closeLoan on Member Carol, which locks, sees the loan was due on 15 October, adds a fine of 20 rupees and unlocks. Book hands the copy to Bob, the first member in the queue, puts it on the hold shelf until 20 October and unlocks. Library gets a receipt, calls Notifier for Bob with no lock held, and tells the desk the fine and the hold shelf. On 18 October the desk scans ddia-2 for Bob. Library calls Lend on Book DDIA. The book locks and sees the copy on the hold shelf for Bob. It calls addLoan on Member Bob, which locks, checks that Bob owes nothing, has no overdue loan and has fewer than 5 loans, adds the loan and unlocks. The book marks the copy on loan to Bob and unlocks, and the desk gets a loan due on 1 November.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 20px; font-weight: 600; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .z { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+      .ph { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 700; }
+      .fr { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .frl { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mP { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+      .n { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .num { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .lg { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .hd { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .dev { fill: #f5f5f4; stroke: #78716c; stroke-width: 1.5; }
+      .ext { fill: #fff; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .life { stroke: #d6d3d1; stroke-width: 1.5; stroke-dasharray: 5 5; }
+      .call { stroke: #44403c; stroke-width: 1.6; }
+      .ret { stroke: #44403c; stroke-width: 1.6; stroke-dasharray: 6 4; }
+      .push { stroke: #9a4d30; stroke-width: 2.2; }
+      .wake { stroke: #78716c; stroke-width: 2; stroke-dasharray: 2 4; }
+      .note { fill: #fbf6ee; stroke: #d6c9b4; stroke-width: 1; }
+      .zone { fill: #fafaf9; stroke: #e7e5e4; stroke-width: 1; }
+      .frame { fill: none; stroke: #a8a29e; stroke-width: 1.2; }
+      .frs { stroke: #a8a29e; stroke-width: 1.2; stroke-dasharray: 6 4; }
+    </style>
+    <marker id="aC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#44403c"/></marker>
+    <marker id="aP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#9a4d30" stroke-width="2"/></marker>
+    <marker id="aW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#78716c" stroke-width="2"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="1130" fill="#fff"/>
+  <text class="h" x="30" y="38">Carol returns late, then Bob collects the copy</text>
+  <rect class="zone" x="210" y="56" width="780" height="1020" rx="10"/>
+  <text class="z" x="600" y="71" text-anchor="middle">SERVER</text>
+  <line class="life" x1="115" y1="128" x2="115" y2="1070"/>
+  <rect class="dev" x="30" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="115" y="99" text-anchor="middle">Desk</text>
+  <text class="s" x="115" y="118" text-anchor="middle">client</text>
+  <line class="life" x1="309" y1="128" x2="309" y2="1070"/>
+  <rect class="hd" x="224" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="309" y="108" text-anchor="middle">Library</text>
+  <line class="life" x1="503" y1="128" x2="503" y2="1070"/>
+  <rect class="hd" x="418" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="503" y="108" text-anchor="middle">Book DDIA</text>
+  <line class="life" x1="697" y1="128" x2="697" y2="1070"/>
+  <rect class="hd" x="612" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="697" y="108" text-anchor="middle">Member Carol</text>
+  <line class="life" x1="891" y1="128" x2="891" y2="1070"/>
+  <rect class="hd" x="806" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="891" y="108" text-anchor="middle">Member Bob</text>
+  <line class="life" x1="1085" y1="128" x2="1085" y2="1070"/>
+  <rect class="ext" x="1000" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="1085" y="108" text-anchor="middle">Notifier</text>
+  <line class="call" x1="115" y1="178" x2="306" y2="178" marker-end="url(#aC)"/>
+  <circle cx="115" cy="178" r="11" fill="#44403c"/>
+  <text class="num" x="115" y="182" text-anchor="middle">1</text>
+  <text class="m" x="212" y="169" text-anchor="middle">Return(&quot;ddia-2&quot;)</text>
+  <line class="call" x1="309" y1="218" x2="500" y2="218" marker-end="url(#aC)"/>
+  <circle cx="309" cy="218" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="222" text-anchor="middle">2</text>
+  <text class="m" x="326" y="209" text-anchor="start">Return(ddia-2, fines, 17 Oct)</text>
+  <rect class="note" x="363" y="240" width="280" height="30" rx="5"/>
+  <text class="n" x="503" y="261" text-anchor="middle">lock DDIA: ddia-2 is OnLoan to Carol</text>
+  <line class="call" x1="503" y1="302" x2="694" y2="302" marker-end="url(#aC)"/>
+  <circle cx="503" cy="302" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="306" text-anchor="middle">3</text>
+  <text class="m" x="520" y="293" text-anchor="start">closeLoan(ddia-2, fines, 17 Oct)</text>
+  <rect class="note" x="578" y="324" width="238" height="48" rx="5"/>
+  <text class="n" x="697" y="345" text-anchor="middle">lock: due 15 Oct, 2 days late,</text>
+  <text class="n" x="697" y="363" text-anchor="middle">fine ₹20, owed ₹20, unlock</text>
+  <line class="ret" x1="697" y1="404" x2="506" y2="404" marker-end="url(#aC)"/>
+  <circle cx="697" cy="404" r="11" fill="#44403c"/>
+  <text class="num" x="697" y="408" text-anchor="middle">4</text>
+  <text class="m" x="600" y="395" text-anchor="middle">loan, ₹20</text>
+  <rect class="note" x="338" y="426" width="329" height="48" rx="5"/>
+  <text class="n" x="503" y="447" text-anchor="middle">handOff: queue [Bob], so ddia-2 goes to</text>
+  <text class="n" x="503" y="465" text-anchor="middle">the hold shelf for Bob until 20 Oct; unlock</text>
+  <line class="ret" x1="503" y1="522" x2="312" y2="522" marker-end="url(#aC)"/>
+  <circle cx="503" cy="522" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="526" text-anchor="middle">5</text>
+  <text class="m" x="406" y="497" text-anchor="middle">Receipt:</text>
+  <text class="m" x="406" y="513" text-anchor="middle">₹20, held for Bob</text>
+  <line class="call" x1="309" y1="562" x2="1082" y2="562" marker-end="url(#aC)"/>
+  <circle cx="309" cy="562" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="566" text-anchor="middle">6</text>
+  <text class="m" x="697" y="553" text-anchor="middle">Notify(bob, &quot;waits until 20 Oct&quot;)</text>
+  <line class="ret" x1="309" y1="618" x2="118" y2="618" marker-end="url(#aC)"/>
+  <circle cx="309" cy="618" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="622" text-anchor="middle">7</text>
+  <text class="m" x="212" y="593" text-anchor="middle">fine ₹20,</text>
+  <text class="m" x="212" y="609" text-anchor="middle">hold shelf: Bob</text>
+  <line x1="20" y1="654" x2="1180" y2="654" stroke="#d6d3d1" stroke-width="1"/>
+  <rect x="20" y="643" width="240" height="22" rx="4" fill="#fff"/>
+  <text class="ph" x="30" y="658" text-anchor="start">18 Oct, Bob collects the copy</text>
+  <line class="call" x1="115" y1="686" x2="306" y2="686" marker-end="url(#aC)"/>
+  <circle cx="115" cy="686" r="11" fill="#44403c"/>
+  <text class="num" x="115" y="690" text-anchor="middle">8</text>
+  <text class="m" x="132" y="677" text-anchor="start">Borrow(&quot;bob&quot;, &quot;ddia-2&quot;)</text>
+  <line class="call" x1="309" y1="726" x2="500" y2="726" marker-end="url(#aC)"/>
+  <circle cx="309" cy="726" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="730" text-anchor="middle">9</text>
+  <text class="m" x="326" y="717" text-anchor="start">Lend(ddia-2, Bob, 18 Oct)</text>
+  <rect class="note" x="363" y="748" width="280" height="30" rx="5"/>
+  <text class="n" x="503" y="769" text-anchor="middle">lock DDIA: on the hold shelf for Bob</text>
+  <line class="call" x1="503" y1="810" x2="888" y2="810" marker-end="url(#aC)"/>
+  <circle cx="503" cy="810" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="814" text-anchor="middle">10</text>
+  <text class="m" x="697" y="801" text-anchor="middle">addLoan(loan, 18 Oct)</text>
+  <rect class="note" x="768" y="832" width="245" height="48" rx="5"/>
+  <text class="n" x="891" y="853" text-anchor="middle">lock: owes ₹0, no overdue loan,</text>
+  <text class="n" x="891" y="871" text-anchor="middle">0 of 5 loans: add it; unlock</text>
+  <line class="ret" x1="891" y1="912" x2="506" y2="912" marker-end="url(#aC)"/>
+  <circle cx="891" cy="912" r="11" fill="#44403c"/>
+  <text class="num" x="891" y="916" text-anchor="middle">11</text>
+  <text class="m" x="697" y="903" text-anchor="middle">ok</text>
+  <rect class="note" x="380" y="934" width="245" height="30" rx="5"/>
+  <text class="n" x="503" y="955" text-anchor="middle">ddia-2 is OnLoan to Bob; unlock</text>
+  <line class="ret" x1="503" y1="996" x2="312" y2="996" marker-end="url(#aC)"/>
+  <circle cx="503" cy="996" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="1000" text-anchor="middle">12</text>
+  <text class="m" x="406" y="987" text-anchor="middle">Loan, due 1 Nov</text>
+  <line class="ret" x1="309" y1="1036" x2="118" y2="1036" marker-end="url(#aC)"/>
+  <circle cx="309" cy="1036" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="1040" text-anchor="middle">13</text>
+  <text class="m" x="212" y="1027" text-anchor="middle">Loan, due 1 Nov</text>
+  <line class="call" x1="40" y1="1108" x2="100" y2="1108" marker-end="url(#aC)"/>
+  <text class="lg" x="112" y="1112">call</text>
+  <line class="ret" x1="180" y1="1108" x2="240" y2="1108" marker-end="url(#aC)"/>
+  <text class="lg" x="252" y="1112">value the call returns</text>
+</svg>

@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="1012" viewBox="0 0 1200 1012" role="img" aria-labelledby="title desc">
+  <title id="title">Ride-2, from request to payment</title>
+  <desc id="desc">The rider app requests a ride with quote-1. RideService locks, puts ride-2 in Matching and unlocks. With no lock, it asks NearestETA to rank drivers. NearestETA gets Ravi at 671 m and Farid at 1500 m from GridIndex, and route estimates of 9 minutes for Ravi and 4 for Farid. It returns Farid, then Ravi. The service locks, sees Farid still Available, sends offer-3 to Farid with a 15 s timer and unlocks. Notifier pushes the offer to the driver app. Farid accepts before the offer expires, so the ride is Assigned and the rider is told. When Farid ends the trip, the fare is 27700, the ride is Completed and payment is Due. The service charges the payment gateway with the key ride-2, and on success marks the payment Paid.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 20px; font-weight: 600; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .z { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+      .ph { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 700; }
+      .fr { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .frl { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mP { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+      .n { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .num { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .lg { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .hd { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .dev { fill: #f5f5f4; stroke: #78716c; stroke-width: 1.5; }
+      .ext { fill: #fff; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .life { stroke: #d6d3d1; stroke-width: 1.5; stroke-dasharray: 5 5; }
+      .call { stroke: #44403c; stroke-width: 1.6; }
+      .ret { stroke: #44403c; stroke-width: 1.6; stroke-dasharray: 6 4; }
+      .push { stroke: #9a4d30; stroke-width: 2.2; }
+      .wake { stroke: #78716c; stroke-width: 2; stroke-dasharray: 2 4; }
+      .note { fill: #fbf6ee; stroke: #d6c9b4; stroke-width: 1; }
+      .zone { fill: #fafaf9; stroke: #e7e5e4; stroke-width: 1; }
+      .frame { fill: none; stroke: #a8a29e; stroke-width: 1.2; }
+      .frs { stroke: #a8a29e; stroke-width: 1.2; stroke-dasharray: 6 4; }
+    </style>
+    <marker id="aC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#44403c"/></marker>
+    <marker id="aP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#9a4d30" stroke-width="2"/></marker>
+    <marker id="aW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#78716c" stroke-width="2"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="1012" fill="#fff"/>
+  <text class="h" x="30" y="38">Ride-2, from request to payment</text>
+  <rect class="zone" x="161" y="56" width="734" height="902" rx="10"/>
+  <text class="z" x="528" y="71" text-anchor="middle">SERVER</text>
+  <line class="life" x1="94" y1="128" x2="94" y2="952"/>
+  <rect class="dev" x="30" y="78" width="128" height="50" rx="8"/>
+  <text class="t" x="94" y="108" text-anchor="middle">Rider app</text>
+  <line class="life" x1="239" y1="128" x2="239" y2="952"/>
+  <rect class="hd" x="175" y="78" width="128" height="50" rx="8"/>
+  <text class="t" x="239" y="108" text-anchor="middle">RideService</text>
+  <line class="life" x1="383" y1="128" x2="383" y2="952"/>
+  <rect class="hd" x="319" y="78" width="128" height="50" rx="8"/>
+  <text class="t" x="383" y="99" text-anchor="middle">NearestETA</text>
+  <text class="s" x="383" y="118" text-anchor="middle">matcher</text>
+  <line class="life" x1="528" y1="128" x2="528" y2="952"/>
+  <rect class="hd" x="464" y="78" width="128" height="50" rx="8"/>
+  <text class="t" x="528" y="108" text-anchor="middle">GridIndex</text>
+  <line class="life" x1="672" y1="128" x2="672" y2="952"/>
+  <rect class="hd" x="608" y="78" width="128" height="50" rx="8"/>
+  <text class="t" x="672" y="99" text-anchor="middle">Route</text>
+  <text class="s" x="672" y="118" text-anchor="middle">Estimator</text>
+  <line class="life" x1="817" y1="128" x2="817" y2="952"/>
+  <rect class="hd" x="753" y="78" width="128" height="50" rx="8"/>
+  <text class="t" x="817" y="108" text-anchor="middle">Notifier</text>
+  <line class="life" x1="961" y1="128" x2="961" y2="952"/>
+  <rect class="dev" x="897" y="78" width="128" height="50" rx="8"/>
+  <text class="t" x="961" y="99" text-anchor="middle">Driver app</text>
+  <text class="s" x="961" y="118" text-anchor="middle">Farid</text>
+  <line class="life" x1="1106" y1="128" x2="1106" y2="952"/>
+  <rect class="ext" x="1042" y="78" width="128" height="50" rx="8"/>
+  <text class="t" x="1106" y="99" text-anchor="middle">Payment</text>
+  <text class="s" x="1106" y="118" text-anchor="middle">Gateway</text>
+  <line class="call" x1="94" y1="178" x2="236" y2="178" marker-end="url(#aC)"/>
+  <circle cx="94" cy="178" r="11" fill="#44403c"/>
+  <text class="num" x="94" y="182" text-anchor="middle">1</text>
+  <text class="m" x="111" y="169" text-anchor="start">RequestRide(quote-1)</text>
+  <rect class="note" x="113" y="200" width="252" height="30" rx="5"/>
+  <text class="n" x="239" y="221" text-anchor="middle">lock: ride-2 in Matching, unlock</text>
+  <line class="call" x1="239" y1="262" x2="380" y2="262" marker-end="url(#aC)"/>
+  <circle cx="239" cy="262" r="11" fill="#44403c"/>
+  <text class="num" x="239" y="266" text-anchor="middle">2</text>
+  <text class="m" x="256" y="253" text-anchor="start">Rank(pickup, Sedan, skip), no lock</text>
+  <line class="call" x1="383" y1="302" x2="525" y2="302" marker-end="url(#aC)"/>
+  <circle cx="383" cy="302" r="11" fill="#44403c"/>
+  <text class="num" x="383" y="306" text-anchor="middle">3</text>
+  <text class="m" x="400" y="293" text-anchor="start">Nearby(pickup, Sedan, K)</text>
+  <line class="ret" x1="528" y1="342" x2="386" y2="342" marker-end="url(#aC)"/>
+  <circle cx="528" cy="342" r="11" fill="#44403c"/>
+  <text class="num" x="528" y="346" text-anchor="middle">4</text>
+  <text class="m" x="511" y="333" text-anchor="end">Ravi 671 m, Farid 1500 m</text>
+  <line class="call" x1="383" y1="382" x2="669" y2="382" marker-end="url(#aC)"/>
+  <circle cx="383" cy="382" r="11" fill="#44403c"/>
+  <text class="num" x="383" y="386" text-anchor="middle">5</text>
+  <text class="m" x="400" y="373" text-anchor="start">Estimate(driver, pickup) for each</text>
+  <line class="ret" x1="672" y1="422" x2="386" y2="422" marker-end="url(#aC)"/>
+  <circle cx="672" cy="422" r="11" fill="#44403c"/>
+  <text class="num" x="672" y="426" text-anchor="middle">6</text>
+  <text class="m" x="528" y="413" text-anchor="middle">Ravi 9 min, Farid 4 min</text>
+  <line class="ret" x1="383" y1="462" x2="242" y2="462" marker-end="url(#aC)"/>
+  <circle cx="383" cy="462" r="11" fill="#44403c"/>
+  <text class="num" x="383" y="466" text-anchor="middle">7</text>
+  <text class="m" x="311" y="453" text-anchor="middle">Farid, Ravi</text>
+  <rect class="note" x="59" y="484" width="504" height="30" rx="5"/>
+  <text class="n" x="311" y="505" text-anchor="middle">lock: Farid still Available, so offer-3 to Farid, timer 15 s, unlock</text>
+  <line class="call" x1="239" y1="546" x2="814" y2="546" marker-end="url(#aC)"/>
+  <circle cx="239" cy="546" r="11" fill="#44403c"/>
+  <text class="num" x="239" y="550" text-anchor="middle">8</text>
+  <text class="m" x="528" y="537" text-anchor="middle">OfferSent(Farid, offer-3)</text>
+  <line class="push" x1="817" y1="586" x2="958" y2="586" marker-end="url(#aP)"/>
+  <circle cx="817" cy="586" r="11" fill="#9a4d30"/>
+  <text class="num" x="817" y="590" text-anchor="middle">9</text>
+  <text class="mP" x="889" y="577" text-anchor="middle">offer-3</text>
+  <line class="call" x1="961" y1="626" x2="242" y2="626" marker-end="url(#aC)"/>
+  <circle cx="961" cy="626" r="11" fill="#44403c"/>
+  <text class="num" x="961" y="630" text-anchor="middle">10</text>
+  <text class="m" x="600" y="617" text-anchor="middle">AcceptOffer(farid, offer-3)</text>
+  <rect class="note" x="94" y="648" width="434" height="30" rx="5"/>
+  <text class="n" x="311" y="669" text-anchor="middle">lock: offer open and before ExpiresAt, so Assigned, unlock</text>
+  <line class="call" x1="239" y1="710" x2="814" y2="710" marker-end="url(#aC)"/>
+  <circle cx="239" cy="710" r="11" fill="#44403c"/>
+  <text class="num" x="239" y="714" text-anchor="middle">11</text>
+  <text class="m" x="528" y="701" text-anchor="middle">DriverAssigned(Asha)</text>
+  <line class="call" x1="961" y1="750" x2="242" y2="750" marker-end="url(#aC)"/>
+  <circle cx="961" cy="750" r="11" fill="#44403c"/>
+  <text class="num" x="961" y="754" text-anchor="middle">12</text>
+  <text class="m" x="600" y="741" text-anchor="middle">EndTrip(farid, ride-2)</text>
+  <rect class="note" x="129" y="772" width="364" height="30" rx="5"/>
+  <text class="n" x="311" y="793" text-anchor="middle">lock: fare 27700, Completed, payment Due, unlock</text>
+  <line class="call" x1="239" y1="834" x2="1103" y2="834" marker-end="url(#aC)"/>
+  <circle cx="239" cy="834" r="11" fill="#44403c"/>
+  <text class="num" x="239" y="838" text-anchor="middle">13</text>
+  <text class="m" x="672" y="825" text-anchor="middle">Charge(key ride-2, 27700)</text>
+  <line class="ret" x1="1106" y1="874" x2="242" y2="874" marker-end="url(#aC)"/>
+  <circle cx="1106" cy="874" r="11" fill="#44403c"/>
+  <text class="num" x="1106" y="878" text-anchor="middle">14</text>
+  <text class="m" x="672" y="865" text-anchor="middle">ok</text>
+  <rect class="note" x="134" y="896" width="210" height="30" rx="5"/>
+  <text class="n" x="239" y="917" text-anchor="middle">lock: payment Paid, unlock</text>
+  <line class="call" x1="40" y1="990" x2="100" y2="990" marker-end="url(#aC)"/>
+  <text class="lg" x="112" y="994">call</text>
+  <line class="ret" x1="180" y1="990" x2="240" y2="990" marker-end="url(#aC)"/>
+  <text class="lg" x="252" y="994">value the call returns</text>
+  <line class="push" x1="446" y1="990" x2="506" y2="990" marker-end="url(#aP)"/>
+  <text class="lg" x="518" y="994">push to a listener or device; the sender does not wait</text>
+</svg>

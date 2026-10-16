@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">Put(130) splits a leaf and then the root</title>
+  <desc id="desc">The tree built by Put(10) to Put(120) in order has root 30, 50, 70, 90. Put(130) overflows the last leaf, which splits and copies 110 into the root. The root then holds five keys and splits at mid = 2: 30, 50 stay left, 90, 110 go right, and 70 moves up into a new root. The height grows from 2 to 3.</desc>
+  <defs>
+    <marker id="a-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+    <marker id="a-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c96f4a"/></marker>
+    <style>
+    text { white-space: pre; }
+    .h { font: 600 17px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #44403c; }
+    .sub { font: 400 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #78716c; }
+    .lab { font: 400 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #78716c; }
+    .labk { font: 600 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #44403c; }
+    .mono { font: 400 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #78716c; }
+    .res { font: 700 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #9a4d30; }
+    .k { font: 500 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #292524; text-anchor: middle; dominant-baseline: central; }
+    .kw { font: 600 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+    .ks { font: 500 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #a8a29e; text-anchor: middle; dominant-baseline: central; }
+    .cell { fill: #ffffff; stroke: #d6d3d1; stroke-width: 1; }
+    .node { fill: none; stroke: #78716c; stroke-width: 1.5; }
+    .node-over { fill: none; stroke: #9a4d30; stroke-width: 2.4; }
+    .node-under { fill: none; stroke: #9a4d30; stroke-width: 2; stroke-dasharray: 6 4; }
+    .node-new { fill: none; stroke: #506b56; stroke-width: 2.4; }
+    .node-gone { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .pick { fill: #c96f4a; stroke: #9a4d30; stroke-width: 1; }
+    .keep { fill: #6f8c75; stroke: #506b56; stroke-width: 1; }
+    .stale { fill: #f5f5f4; stroke: none; }
+    .ring { fill: none; stroke: #9a4d30; stroke-width: 1.8; }
+    .absent { fill: #ffffff; stroke: #a8a29e; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .edge { stroke: #a8a29e; stroke-width: 1.5; fill: none; }
+    .edge-hot { stroke: #c96f4a; stroke-width: 2.6; fill: none; }
+    .edge-new { stroke: #6f8c75; stroke-width: 2.4; fill: none; }
+    .link { stroke: #78716c; stroke-width: 1.4; fill: none; marker-end: url(#a-t); }
+    .link-hot { stroke: #c96f4a; stroke-width: 2.2; fill: none; marker-end: url(#a-c); }
+    .flow { stroke: #78716c; stroke-width: 1.6; fill: none; marker-end: url(#a-t); }
+    .flow-hot { stroke: #c96f4a; stroke-width: 2.2; fill: none; marker-end: url(#a-c); }
+    .dot { fill: #78716c; }
+    .dot-hot { fill: #c96f4a; }
+    .rule { stroke: #d6d3d1; stroke-width: 1; }
+    .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+    .box { fill: #ffffff; stroke: #78716c; stroke-width: 1.5; }
+    </style>
+  </defs>
+  <rect width="1200" height="760" fill="#ffffff"/>
+  <text class="h" x="30.0" y="40.0">1  Put(130) overflows the last leaf</text>
+  <text class="sub" x="30.0" y="62.0">Built by Put(10), Put(20), …, Put(120) in order.</text>
+  <path class="edge" d="M521.0,126.0 L309.0,188.0"/>
+  <circle class="dot" cx="521.0" cy="126.0" r="2.6"/>
+  <path class="edge" d="M558.0,126.0 L423.0,188.0"/>
+  <circle class="dot" cx="558.0" cy="126.0" r="2.6"/>
+  <path class="edge" d="M600.0,126.0 L537.0,188.0"/>
+  <circle class="dot" cx="600.0" cy="126.0" r="2.6"/>
+  <path class="edge" d="M642.0,126.0 L651.0,188.0"/>
+  <circle class="dot" cx="642.0" cy="126.0" r="2.6"/>
+  <path class="edge-hot" d="M679.0,126.0 L828.0,188.0"/>
+  <circle class="dot-hot" cx="679.0" cy="126.0" r="2.6"/>
+  <path class="link" d="M354.0,203.0 L378.0,203.0"/>
+  <path class="link" d="M468.0,203.0 L492.0,203.0"/>
+  <path class="link" d="M582.0,203.0 L606.0,203.0"/>
+  <path class="link" d="M696.0,203.0 L720.0,203.0"/>
+  <g><rect class="cell" x="516.0" y="96.0" width="42" height="30"/><text class="k" x="537.0" y="112.0">30</text><rect class="cell" x="558.0" y="96.0" width="42" height="30"/><text class="k" x="579.0" y="112.0">50</text><rect class="cell" x="600.0" y="96.0" width="42" height="30"/><text class="k" x="621.0" y="112.0">70</text><rect class="cell" x="642.0" y="96.0" width="42" height="30"/><text class="k" x="663.0" y="112.0">90</text><rect class="node" x="516.0" y="96.0" width="168.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="267.0" y="188.0" width="42" height="30"/><text class="k" x="288.0" y="204.0">10</text><rect class="cell" x="309.0" y="188.0" width="42" height="30"/><text class="k" x="330.0" y="204.0">20</text><rect class="node" x="267.0" y="188.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="381.0" y="188.0" width="42" height="30"/><text class="k" x="402.0" y="204.0">30</text><rect class="cell" x="423.0" y="188.0" width="42" height="30"/><text class="k" x="444.0" y="204.0">40</text><rect class="node" x="381.0" y="188.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="495.0" y="188.0" width="42" height="30"/><text class="k" x="516.0" y="204.0">50</text><rect class="cell" x="537.0" y="188.0" width="42" height="30"/><text class="k" x="558.0" y="204.0">60</text><rect class="node" x="495.0" y="188.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="609.0" y="188.0" width="42" height="30"/><text class="k" x="630.0" y="204.0">70</text><rect class="cell" x="651.0" y="188.0" width="42" height="30"/><text class="k" x="672.0" y="204.0">80</text><rect class="node" x="609.0" y="188.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="723.0" y="188.0" width="42" height="30"/><text class="k" x="744.0" y="204.0">90</text><rect class="cell" x="765.0" y="188.0" width="42" height="30"/><text class="k" x="786.0" y="204.0">100</text><rect class="cell" x="807.0" y="188.0" width="42" height="30"/><text class="k" x="828.0" y="204.0">110</text><rect class="cell" x="849.0" y="188.0" width="42" height="30"/><text class="k" x="870.0" y="204.0">120</text><rect class="cell" x="891.0" y="188.0" width="42" height="30"/><rect class="pick" x="894.0" y="191.0" width="36" height="24" rx="4"/><text class="kw" x="912.0" y="204.0">130</text><rect class="node-over" x="723.0" y="188.0" width="210.0" height="30" rx="3"/></g>
+  <text class="mono" x="828.0" y="236.0" text-anchor="middle">5 keys: split</text>
+  <line class="rule" x1="30" y1="238" x2="1170" y2="238"/>
+  <text class="h" x="30.0" y="274.0">2  The leaf splits and copies 110 up; now the root holds 5 keys</text>
+  <text class="sub" x="30.0" y="296.0">Leaf split: right = [110 120 130], separator 110 stays in the leaf.</text>
+  <path class="edge" d="M500.0,360.0 L294.0,422.0"/>
+  <circle class="dot" cx="500.0" cy="360.0" r="2.6"/>
+  <path class="edge" d="M537.0,360.0 L408.0,422.0"/>
+  <circle class="dot" cx="537.0" cy="360.0" r="2.6"/>
+  <path class="edge" d="M579.0,360.0 L522.0,422.0"/>
+  <circle class="dot" cx="579.0" cy="360.0" r="2.6"/>
+  <path class="edge" d="M621.0,360.0 L636.0,422.0"/>
+  <circle class="dot" cx="621.0" cy="360.0" r="2.6"/>
+  <path class="edge" d="M663.0,360.0 L750.0,422.0"/>
+  <circle class="dot" cx="663.0" cy="360.0" r="2.6"/>
+  <path class="edge-new" d="M700.0,360.0 L885.0,422.0"/>
+  <circle class="dot" cx="700.0" cy="360.0" r="2.6"/>
+  <path class="link" d="M339.0,437.0 L363.0,437.0"/>
+  <path class="link" d="M453.0,437.0 L477.0,437.0"/>
+  <path class="link" d="M567.0,437.0 L591.0,437.0"/>
+  <path class="link" d="M681.0,437.0 L705.0,437.0"/>
+  <path class="link" d="M795.0,437.0 L819.0,437.0"/>
+  <g><rect class="cell" x="495.0" y="330.0" width="42" height="30"/><text class="k" x="516.0" y="346.0">30</text><rect class="cell" x="537.0" y="330.0" width="42" height="30"/><text class="k" x="558.0" y="346.0">50</text><rect class="cell" x="579.0" y="330.0" width="42" height="30"/><rect class="ring" x="582.0" y="333.0" width="36" height="24" rx="4"/><text class="k" x="600.0" y="346.0">70</text><rect class="cell" x="621.0" y="330.0" width="42" height="30"/><text class="k" x="642.0" y="346.0">90</text><rect class="cell" x="663.0" y="330.0" width="42" height="30"/><rect class="pick" x="666.0" y="333.0" width="36" height="24" rx="4"/><text class="kw" x="684.0" y="346.0">110</text><rect class="node-over" x="495.0" y="330.0" width="210.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="252.0" y="422.0" width="42" height="30"/><text class="k" x="273.0" y="438.0">10</text><rect class="cell" x="294.0" y="422.0" width="42" height="30"/><text class="k" x="315.0" y="438.0">20</text><rect class="node" x="252.0" y="422.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="366.0" y="422.0" width="42" height="30"/><text class="k" x="387.0" y="438.0">30</text><rect class="cell" x="408.0" y="422.0" width="42" height="30"/><text class="k" x="429.0" y="438.0">40</text><rect class="node" x="366.0" y="422.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="480.0" y="422.0" width="42" height="30"/><text class="k" x="501.0" y="438.0">50</text><rect class="cell" x="522.0" y="422.0" width="42" height="30"/><text class="k" x="543.0" y="438.0">60</text><rect class="node" x="480.0" y="422.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="594.0" y="422.0" width="42" height="30"/><text class="k" x="615.0" y="438.0">70</text><rect class="cell" x="636.0" y="422.0" width="42" height="30"/><text class="k" x="657.0" y="438.0">80</text><rect class="node" x="594.0" y="422.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="708.0" y="422.0" width="42" height="30"/><text class="k" x="729.0" y="438.0">90</text><rect class="cell" x="750.0" y="422.0" width="42" height="30"/><text class="k" x="771.0" y="438.0">100</text><rect class="node" x="708.0" y="422.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="822.0" y="422.0" width="42" height="30"/><rect class="pick" x="825.0" y="425.0" width="36" height="24" rx="4"/><text class="kw" x="843.0" y="438.0">110</text><rect class="cell" x="864.0" y="422.0" width="42" height="30"/><text class="k" x="885.0" y="438.0">120</text><rect class="cell" x="906.0" y="422.0" width="42" height="30"/><text class="k" x="927.0" y="438.0">130</text><rect class="node-new" x="822.0" y="422.0" width="126.0" height="30" rx="3"/></g>
+  <text class="lab" x="719.0" y="349.0">5 keys: split at mid = 2</text>
+  <line class="rule" x1="30" y1="472" x2="1170" y2="472"/>
+  <text class="h" x="30.0" y="508.0">3  The root splits; 70 moves up into a new root</text>
+  <text class="sub" x="30.0" y="530.0">70 is a boundary only, so it leaves the internal level. Height grows from 2 to 3 at the top.</text>
+  <path class="edge" d="M573.5,592.0 L408.0,636.0"/>
+  <circle class="dot" cx="573.5" cy="592.0" r="2.6"/>
+  <path class="edge" d="M371.0,666.0 L294.0,710.0"/>
+  <circle class="dot" cx="371.0" cy="666.0" r="2.6"/>
+  <path class="edge" d="M408.0,666.0 L408.0,710.0"/>
+  <circle class="dot" cx="408.0" cy="666.0" r="2.6"/>
+  <path class="edge" d="M445.0,666.0 L522.0,710.0"/>
+  <circle class="dot" cx="445.0" cy="666.0" r="2.6"/>
+  <path class="edge" d="M605.5,592.0 L771.0,636.0"/>
+  <circle class="dot" cx="605.5" cy="592.0" r="2.6"/>
+  <path class="edge" d="M734.0,666.0 L636.0,710.0"/>
+  <circle class="dot" cx="734.0" cy="666.0" r="2.6"/>
+  <path class="edge" d="M771.0,666.0 L750.0,710.0"/>
+  <circle class="dot" cx="771.0" cy="666.0" r="2.6"/>
+  <path class="edge" d="M808.0,666.0 L885.0,710.0"/>
+  <circle class="dot" cx="808.0" cy="666.0" r="2.6"/>
+  <path class="link" d="M339.0,725.0 L363.0,725.0"/>
+  <path class="link" d="M453.0,725.0 L477.0,725.0"/>
+  <path class="link" d="M567.0,725.0 L591.0,725.0"/>
+  <path class="link" d="M681.0,725.0 L705.0,725.0"/>
+  <path class="link" d="M795.0,725.0 L819.0,725.0"/>
+  <g><rect class="cell" x="568.5" y="562.0" width="42" height="30"/><rect class="pick" x="571.5" y="565.0" width="36" height="24" rx="4"/><text class="kw" x="589.5" y="578.0">70</text><rect class="node-new" x="568.5" y="562.0" width="42.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="366.0" y="636.0" width="42" height="30"/><text class="k" x="387.0" y="652.0">30</text><rect class="cell" x="408.0" y="636.0" width="42" height="30"/><text class="k" x="429.0" y="652.0">50</text><rect class="node" x="366.0" y="636.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="252.0" y="710.0" width="42" height="30"/><text class="k" x="273.0" y="726.0">10</text><rect class="cell" x="294.0" y="710.0" width="42" height="30"/><text class="k" x="315.0" y="726.0">20</text><rect class="node" x="252.0" y="710.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="366.0" y="710.0" width="42" height="30"/><text class="k" x="387.0" y="726.0">30</text><rect class="cell" x="408.0" y="710.0" width="42" height="30"/><text class="k" x="429.0" y="726.0">40</text><rect class="node" x="366.0" y="710.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="480.0" y="710.0" width="42" height="30"/><text class="k" x="501.0" y="726.0">50</text><rect class="cell" x="522.0" y="710.0" width="42" height="30"/><text class="k" x="543.0" y="726.0">60</text><rect class="node" x="480.0" y="710.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="729.0" y="636.0" width="42" height="30"/><text class="k" x="750.0" y="652.0">90</text><rect class="cell" x="771.0" y="636.0" width="42" height="30"/><text class="k" x="792.0" y="652.0">110</text><rect class="node-new" x="729.0" y="636.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="594.0" y="710.0" width="42" height="30"/><text class="k" x="615.0" y="726.0">70</text><rect class="cell" x="636.0" y="710.0" width="42" height="30"/><text class="k" x="657.0" y="726.0">80</text><rect class="node" x="594.0" y="710.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="708.0" y="710.0" width="42" height="30"/><text class="k" x="729.0" y="726.0">90</text><rect class="cell" x="750.0" y="710.0" width="42" height="30"/><text class="k" x="771.0" y="726.0">100</text><rect class="node" x="708.0" y="710.0" width="84.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="822.0" y="710.0" width="42" height="30"/><text class="k" x="843.0" y="726.0">110</text><rect class="cell" x="864.0" y="710.0" width="42" height="30"/><text class="k" x="885.0" y="726.0">120</text><rect class="cell" x="906.0" y="710.0" width="42" height="30"/><text class="k" x="927.0" y="726.0">130</text><rect class="node" x="822.0" y="710.0" width="126.0" height="30" rx="3"/></g>
+  <text class="lab" x="624.5" y="581.0">new root: keys [70], children [left, right]</text>
+  <text class="mono" x="352.0" y="655.0" text-anchor="end">keys[:2]</text>
+  <text class="mono" x="827.0" y="655.0">keys[3:], new node</text>
+</svg>

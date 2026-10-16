@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1180" height="660" viewBox="0 0 1180 660" role="img" aria-labelledby="title desc">
+  <title id="title">The components of the ride hailing service</title>
+  <desc id="desc">Two apps call RideService. The rider app quotes, requests and cancels. The driver app sends pings, accepts or declines offers, and moves the trip forward. RideService owns the rides, drivers and riders and runs the ride state machine and the dispatch round. It calls PaymentGateway to charge, reads SurgePolicy for the quote, asks Pricer for the fare, and asks Matcher to rank drivers. Matcher reads DriverIndex for nearby drivers and RouteEstimator for drive times. RideService gives each event to Notifier, which pushes it to the apps.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .r { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .m { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mP { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .dev { fill: #f5f5f4; stroke: #78716c; stroke-width: 1.5; }
+      .ext { fill: #fff; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .core { fill: #fbf6ee; stroke: #9a4d30; stroke-width: 2; }
+      .flow { fill: none; stroke: #44403c; stroke-width: 1.8; }
+      .push { fill: none; stroke: #9a4d30; stroke-width: 2; stroke-dasharray: 7 4; }
+    </style>
+    <marker id="aC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#44403c"/></marker>
+    <marker id="aP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1180" height="660" fill="#fff"/>
+
+  <!-- Push bus above the apps -->
+  <path class="push" d="M1140,452 H1160 V24 H290 V48" marker-end="url(#aP)"/>
+  <line class="push" x1="870" y1="24" x2="870" y2="48" marker-end="url(#aP)"/>
+  <rect x="480" y="14" width="200" height="20" fill="#fff"/>
+  <text class="mP" x="580" y="28" text-anchor="middle">push each event to its app</text>
+
+  <!-- Apps -->
+  <rect class="dev" x="170" y="50" width="240" height="80" rx="10"/>
+  <text class="t" x="290" y="84" text-anchor="middle">Rider app</text>
+  <text class="s" x="290" y="108" text-anchor="middle">asks for a ride</text>
+
+  <rect class="dev" x="750" y="50" width="240" height="80" rx="10"/>
+  <text class="t" x="870" y="84" text-anchor="middle">Driver app</text>
+  <text class="s" x="870" y="108" text-anchor="middle">drives the ride</text>
+
+  <!-- Calls down -->
+  <line class="flow" x1="290" y1="130" x2="290" y2="228" marker-end="url(#aC)"/>
+  <text class="m" x="302" y="168">Quote, RequestRide,</text>
+  <text class="m" x="302" y="184">CancelByRider</text>
+
+  <line class="flow" x1="870" y1="130" x2="870" y2="228" marker-end="url(#aC)"/>
+  <text class="m" x="858" y="160" text-anchor="end">pings, AcceptOffer,</text>
+  <text class="m" x="858" y="176" text-anchor="end">DeclineOffer,</text>
+  <text class="m" x="858" y="192" text-anchor="end">Arrive, EndTrip</text>
+
+  <!-- Core -->
+  <rect class="core" x="20" y="230" width="1120" height="100" rx="12"/>
+  <text class="t" x="580" y="266" text-anchor="middle">RideService</text>
+  <text class="s" x="580" y="290" text-anchor="middle">the one entry point: owns the rides, the drivers and the riders of one city</text>
+  <text class="r" x="580" y="312" text-anchor="middle">runs the ride state machine and offers each ride to one driver at a time</text>
+
+  <!-- Calls to row 3 -->
+  <line class="flow" x1="110" y1="330" x2="110" y2="408" marker-end="url(#aC)"/>
+  <text class="m" x="122" y="374">Charge</text>
+
+  <line class="flow" x1="310" y1="330" x2="310" y2="408" marker-end="url(#aC)"/>
+  <text class="m" x="322" y="374">surge</text>
+
+  <line class="flow" x1="510" y1="330" x2="510" y2="408" marker-end="url(#aC)"/>
+  <text class="m" x="522" y="374">fare</text>
+
+  <line class="flow" x1="710" y1="330" x2="710" y2="408" marker-end="url(#aC)"/>
+  <text class="m" x="722" y="366">rank drivers</text>
+  <text class="m" x="722" y="382">for a pickup</text>
+
+  <line class="flow" x1="1050" y1="330" x2="1050" y2="408" marker-end="url(#aC)"/>
+  <text class="m" x="1038" y="374" text-anchor="end">each event</text>
+
+  <!-- Row 3 -->
+  <rect class="ext" x="20" y="410" width="180" height="84" rx="10"/>
+  <text class="t" x="110" y="444" text-anchor="middle">PaymentGateway</text>
+  <text class="s" x="110" y="468" text-anchor="middle">charge once per key</text>
+
+  <rect class="box" x="220" y="410" width="180" height="84" rx="10"/>
+  <text class="t" x="310" y="444" text-anchor="middle">SurgePolicy</text>
+  <text class="s" x="310" y="468" text-anchor="middle">multiplier per cell</text>
+
+  <rect class="box" x="420" y="410" width="180" height="84" rx="10"/>
+  <text class="t" x="510" y="444" text-anchor="middle">Pricer</text>
+  <text class="s" x="510" y="468" text-anchor="middle">rate card to fare</text>
+
+  <rect class="box" x="620" y="410" width="180" height="84" rx="10"/>
+  <text class="t" x="710" y="444" text-anchor="middle">Matcher</text>
+  <text class="s" x="710" y="468" text-anchor="middle">drivers in order</text>
+
+  <rect class="ext" x="960" y="410" width="180" height="84" rx="10"/>
+  <text class="t" x="1050" y="444" text-anchor="middle">Notifier</text>
+  <text class="s" x="1050" y="468" text-anchor="middle">push to phones</text>
+
+  <!-- Matcher reads -->
+  <line class="flow" x1="660" y1="494" x2="660" y2="548" marker-end="url(#aC)"/>
+  <text class="m" x="648" y="526" text-anchor="end">nearby drivers</text>
+  <line class="flow" x1="760" y1="494" x2="860" y2="548" marker-end="url(#aC)"/>
+  <text class="m" x="822" y="516">drive time</text>
+
+  <!-- Row 4 -->
+  <rect class="box" x="560" y="550" width="200" height="84" rx="10"/>
+  <text class="t" x="660" y="584" text-anchor="middle">DriverIndex</text>
+  <text class="s" x="660" y="608" text-anchor="middle">grid of cells</text>
+
+  <rect class="ext" x="780" y="550" width="200" height="84" rx="10"/>
+  <text class="t" x="880" y="584" text-anchor="middle">RouteEstimator</text>
+  <text class="s" x="880" y="608" text-anchor="middle">maps: drive times</text>
+
+  <text class="s" x="20" y="652">Dashed boxes are outside the process. Grey boxes are the apps.</text>
+</svg>

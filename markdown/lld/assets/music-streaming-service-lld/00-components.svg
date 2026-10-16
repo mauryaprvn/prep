@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="910" height="420" viewBox="0 0 910 420" role="img" aria-labelledby="title desc">
+  <title id="title">The components of the music streaming service</title>
+  <desc id="desc">The devices of a user send commands to Service: play, next, queue, transfer. The active device also reports track ended and buffer empty. Service keeps one Session for each user. It reads Catalog, PlaylistStore and Access to resolve a context and check a track, writes each counted play to PlayLog, and pushes the new state through Notifier to each device.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .r { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .m { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .alt { fill: #fafaf9; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .flow { fill: none; stroke: #9a4d30; stroke-width: 2; }
+      .aux { fill: none; stroke: #78716c; stroke-width: 2; stroke-dasharray: 7 4; }
+    </style>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+    <marker id="aW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+  </defs>
+  <rect x="0" y="0" width="910" height="420" fill="#fff"/>
+  <rect class="box" x="30" y="40" width="180" height="160" rx="10"/>
+  <text class="t" x="120" y="93" text-anchor="middle">Devices</text>
+  <text class="s" x="120" y="117" text-anchor="middle">Maya&#x27;s phone</text>
+  <text class="s" x="120" y="135" text-anchor="middle">and laptop</text>
+  <text class="r" x="120" y="163" text-anchor="middle">one plays the audio</text>
+  <rect class="box" x="330" y="40" width="200" height="160" rx="10"/>
+  <text class="t" x="430" y="93" text-anchor="middle">Service</text>
+  <text class="s" x="430" y="117" text-anchor="middle">a Session for</text>
+  <text class="s" x="430" y="135" text-anchor="middle">each user</text>
+  <text class="r" x="430" y="163" text-anchor="middle">decides each change</text>
+  <rect class="box" x="330" y="300" width="200" height="90" rx="10"/>
+  <text class="t" x="430" y="332" text-anchor="middle">Notifier</text>
+  <text class="s" x="430" y="356" text-anchor="middle">pushes the state</text>
+  <text class="s" x="430" y="374" text-anchor="middle">to each device</text>
+  <rect class="box" x="680" y="20" width="200" height="70" rx="10"/>
+  <text class="t" x="780" y="51" text-anchor="middle">Catalog</text>
+  <text class="s" x="780" y="75" text-anchor="middle">tracks and albums</text>
+  <rect class="box" x="680" y="105" width="200" height="70" rx="10"/>
+  <text class="t" x="780" y="136" text-anchor="middle">PlaylistStore</text>
+  <text class="s" x="780" y="160" text-anchor="middle">playlists users edit</text>
+  <rect class="box" x="680" y="190" width="200" height="70" rx="10"/>
+  <text class="t" x="780" y="221" text-anchor="middle">Access</text>
+  <text class="s" x="780" y="245" text-anchor="middle">may this user play it?</text>
+  <rect class="box" x="680" y="320" width="200" height="70" rx="10"/>
+  <text class="t" x="780" y="342" text-anchor="middle">PlayLog</text>
+  <text class="s" x="780" y="366" text-anchor="middle">counted plays,</text>
+  <text class="s" x="780" y="384" text-anchor="middle">for royalties</text>
+  <path class="flow" d="M210,85 H328" marker-end="url(#aF)"/>
+  <text class="m" x="270" y="61" text-anchor="middle">Play, Next,</text>
+  <text class="m" x="270" y="77" text-anchor="middle">Transfer</text>
+  <path class="flow" d="M210,165 H328" marker-end="url(#aF)"/>
+  <text class="m" x="270" y="141" text-anchor="middle">track ended,</text>
+  <text class="m" x="270" y="157" text-anchor="middle">buffer empty</text>
+  <path class="flow" d="M530,80 H610"/>
+  <text class="m" x="570" y="56" text-anchor="middle">resolve,</text>
+  <text class="m" x="570" y="72" text-anchor="middle">check</text>
+  <path class="flow" d="M610,55 V225"/>
+  <path class="flow" d="M610,55 H678" marker-end="url(#aF)"/>
+  <path class="flow" d="M610,140 H678" marker-end="url(#aF)"/>
+  <path class="flow" d="M610,225 H678" marker-end="url(#aF)"/>
+  <path class="flow" d="M530,170 H590 V355 H678" marker-end="url(#aF)"/>
+  <text class="m" x="600" y="290" text-anchor="start">counted</text>
+  <text class="m" x="600" y="306" text-anchor="start">play</text>
+  <path class="flow" d="M430,200 V298" marker-end="url(#aF)"/>
+  <text class="m" x="442" y="255" text-anchor="start">state changed</text>
+  <path class="flow" d="M330,345 H120 V202" marker-end="url(#aF)"/>
+  <text class="m" x="225" y="337" text-anchor="middle">StateView</text>
+</svg>

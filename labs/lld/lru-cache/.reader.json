@@ -1,0 +1,6 @@
+{
+  "variants": [
+    {"dir": "", "label": "Generic"},
+    {"dir": "nongeneric", "label": "Non-generic"}
+  ]
+}

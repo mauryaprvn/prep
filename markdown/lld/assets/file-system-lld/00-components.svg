@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="900" height="450" viewBox="0 0 900 450" role="img" aria-labelledby="title desc">
+  <title id="title">The components of the file system</title>
+  <desc id="desc">A caller calls FS for each path operation: Mkdir, Link, Rename, Remove, Stat, ReadDir, Find and OpenFile. FS walks the path through the directories and adds, moves or drops a name. Each name in a directory points at an inode. OpenFile returns a Handle, and the caller reads and writes through it. The Handle points at the file, not at a path.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .r { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .m { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .ext { fill: #fff; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .flow { fill: none; stroke: #9a4d30; stroke-width: 2; }
+    </style>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="450" fill="#fff"/>
+
+  <!-- Boxes -->
+  <rect class="ext" x="30" y="160" width="180" height="120" rx="10"/>
+  <text class="t" x="120" y="202" text-anchor="middle">Caller</text>
+  <text class="s" x="120" y="226" text-anchor="middle">a program or a shell</text>
+  <text class="r" x="120" y="256" text-anchor="middle">many goroutines</text>
+
+  <rect class="box" x="330" y="50" width="180" height="120" rx="10"/>
+  <text class="t" x="420" y="90" text-anchor="middle">FS</text>
+  <text class="s" x="420" y="114" text-anchor="middle">the entry point for</text>
+  <text class="s" x="420" y="132" text-anchor="middle">each path call</text>
+  <text class="r" x="420" y="156" text-anchor="middle">counts the used space</text>
+
+  <rect class="box" x="330" y="300" width="180" height="120" rx="10"/>
+  <text class="t" x="420" y="340" text-anchor="middle">Handle</text>
+  <text class="s" x="420" y="364" text-anchor="middle">an open file with</text>
+  <text class="s" x="420" y="382" text-anchor="middle">its own offset</text>
+  <text class="r" x="420" y="406" text-anchor="middle">knows no path</text>
+
+  <rect class="box" x="650" y="50" width="210" height="120" rx="10"/>
+  <text class="t" x="755" y="90" text-anchor="middle">Directories</text>
+  <text class="s" x="755" y="114" text-anchor="middle">each maps names</text>
+  <text class="s" x="755" y="132" text-anchor="middle">to inodes</text>
+  <text class="r" x="755" y="156" text-anchor="middle">every name lives here</text>
+
+  <rect class="box" x="650" y="300" width="210" height="120" rx="10"/>
+  <text class="t" x="755" y="340" text-anchor="middle">Files</text>
+  <text class="s" x="755" y="364" text-anchor="middle">content, and counts of</text>
+  <text class="s" x="755" y="382" text-anchor="middle">names and handles</text>
+  <text class="r" x="755" y="406" text-anchor="middle">freed when both are 0</text>
+
+  <!-- Caller to FS and to Handle -->
+  <path class="flow" d="M210,190 H262 V110 H328" marker-end="url(#aF)"/>
+  <text class="m" x="252" y="74" text-anchor="end">Mkdir, Link,</text>
+  <text class="m" x="252" y="90" text-anchor="end">Rename, Remove,</text>
+  <text class="m" x="252" y="106" text-anchor="end">Stat, ReadDir,</text>
+  <text class="m" x="252" y="122" text-anchor="end">Find, OpenFile</text>
+  <path class="flow" d="M210,250 H262 V360 H328" marker-end="url(#aF)"/>
+  <text class="m" x="252" y="318" text-anchor="end">Read, Write,</text>
+  <text class="m" x="252" y="334" text-anchor="end">Seek, Close</text>
+
+  <!-- FS to Directories, FS to Handle -->
+  <line class="flow" x1="510" y1="110" x2="648" y2="110" marker-end="url(#aF)"/>
+  <text class="m" x="579" y="84" text-anchor="middle">walk the path;</text>
+  <text class="m" x="579" y="100" text-anchor="middle">add, move, drop</text>
+  <line class="flow" x1="420" y1="170" x2="420" y2="298" marker-end="url(#aF)"/>
+  <text class="m" x="432" y="230">OpenFile</text>
+  <text class="m" x="432" y="246">returns one</text>
+
+  <!-- Directories to Files, Handle to Files -->
+  <line class="flow" x1="755" y1="170" x2="755" y2="298" marker-end="url(#aF)"/>
+  <text class="m" x="767" y="230">each name points</text>
+  <text class="m" x="767" y="246">at an inode</text>
+  <line class="flow" x1="510" y1="360" x2="648" y2="360" marker-end="url(#aF)"/>
+  <text class="m" x="579" y="334" text-anchor="middle">read and write</text>
+  <text class="m" x="579" y="350" text-anchor="middle">at the offset</text>
+</svg>

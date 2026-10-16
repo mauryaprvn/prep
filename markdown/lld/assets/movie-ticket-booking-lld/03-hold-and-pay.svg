@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="992" viewBox="0 0 1200 992" role="img" aria-labelledby="title desc">
+  <title id="title">Alice and Bob hold seats, then Alice pays</title>
+  <desc id="desc">At 18:00 Alice asks BookingService to hold B4 and B5. Show locks, finds both seats free, keeps them for 500 rupees until 18:10 and unlocks. Bob asks for B5 and B6. Show locks, finds B5 kept by alice-1, changes nothing and unlocks, and Bob gets ErrTaken for B5. Alice gets her Held booking. At 18:04 Alice pays. Show locks, moves the booking to Paying and unlocks. BookingService calls Charge on Payments with the key alice-1/0 and no lock held. Payments returns ok. Show locks, moves the booking to Confirmed and unlocks. BookingService calls the Notifier and returns the Confirmed booking to Alice.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 20px; font-weight: 600; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .z { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+      .ph { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 700; }
+      .fr { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .frl { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mP { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+      .n { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .num { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .lg { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .hd { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .dev { fill: #f5f5f4; stroke: #78716c; stroke-width: 1.5; }
+      .ext { fill: #fff; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .life { stroke: #d6d3d1; stroke-width: 1.5; stroke-dasharray: 5 5; }
+      .call { stroke: #44403c; stroke-width: 1.6; }
+      .ret { stroke: #44403c; stroke-width: 1.6; stroke-dasharray: 6 4; }
+      .push { stroke: #9a4d30; stroke-width: 2.2; }
+      .wake { stroke: #78716c; stroke-width: 2; stroke-dasharray: 2 4; }
+      .note { fill: #fbf6ee; stroke: #d6c9b4; stroke-width: 1; }
+      .zone { fill: #fafaf9; stroke: #e7e5e4; stroke-width: 1; }
+      .frame { fill: none; stroke: #a8a29e; stroke-width: 1.2; }
+      .frs { stroke: #a8a29e; stroke-width: 1.2; stroke-dasharray: 6 4; }
+    </style>
+    <marker id="aC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#44403c"/></marker>
+    <marker id="aP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#9a4d30" stroke-width="2"/></marker>
+    <marker id="aW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#78716c" stroke-width="2"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="992" fill="#fff"/>
+  <text class="h" x="30" y="38">Alice and Bob hold seats, then Alice pays</text>
+  <rect class="zone" x="404" y="56" width="392" height="882" rx="10"/>
+  <text class="z" x="600" y="71" text-anchor="middle">SERVER</text>
+  <line class="life" x1="115" y1="128" x2="115" y2="932"/>
+  <rect class="dev" x="30" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="115" y="99" text-anchor="middle">Alice</text>
+  <text class="s" x="115" y="118" text-anchor="middle">client</text>
+  <line class="life" x1="309" y1="128" x2="309" y2="932"/>
+  <rect class="dev" x="224" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="309" y="99" text-anchor="middle">Bob</text>
+  <text class="s" x="309" y="118" text-anchor="middle">client</text>
+  <line class="life" x1="503" y1="128" x2="503" y2="932"/>
+  <rect class="hd" x="418" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="503" y="108" text-anchor="middle">BookingService</text>
+  <line class="life" x1="697" y1="128" x2="697" y2="932"/>
+  <rect class="hd" x="612" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="697" y="108" text-anchor="middle">Show S1</text>
+  <line class="life" x1="891" y1="128" x2="891" y2="932"/>
+  <rect class="ext" x="806" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="891" y="108" text-anchor="middle">Payments</text>
+  <line class="life" x1="1085" y1="128" x2="1085" y2="932"/>
+  <rect class="ext" x="1000" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="1085" y="108" text-anchor="middle">Notifier</text>
+  <line class="call" x1="115" y1="178" x2="500" y2="178" marker-end="url(#aC)"/>
+  <circle cx="115" cy="178" r="11" fill="#44403c"/>
+  <text class="num" x="115" y="182" text-anchor="middle">1</text>
+  <text class="m" x="309" y="169" text-anchor="middle">Hold(alice-1, [B4, B5])</text>
+  <line class="call" x1="503" y1="218" x2="694" y2="218" marker-end="url(#aC)"/>
+  <circle cx="503" cy="218" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="222" text-anchor="middle">2</text>
+  <text class="m" x="520" y="209" text-anchor="start">Hold(alice-1, [B4, B5], 18:00)</text>
+  <rect class="note" x="582" y="240" width="231" height="48" rx="5"/>
+  <text class="n" x="697" y="261" text-anchor="middle">lock, both free: keep them,</text>
+  <text class="n" x="697" y="279" text-anchor="middle">₹500, HeldUntil 18:10, unlock</text>
+  <line class="call" x1="309" y1="320" x2="500" y2="320" marker-end="url(#aC)"/>
+  <circle cx="309" cy="320" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="324" text-anchor="middle">3</text>
+  <text class="m" x="326" y="311" text-anchor="start">Hold(bob-1, [B5, B6])</text>
+  <line class="call" x1="503" y1="360" x2="694" y2="360" marker-end="url(#aC)"/>
+  <circle cx="503" cy="360" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="364" text-anchor="middle">4</text>
+  <text class="m" x="520" y="351" text-anchor="start">Hold(bob-1, [B5, B6], 18:00)</text>
+  <rect class="note" x="596" y="382" width="203" height="48" rx="5"/>
+  <text class="n" x="697" y="403" text-anchor="middle">lock, B5 kept by alice-1,</text>
+  <text class="n" x="697" y="421" text-anchor="middle">change nothing, unlock</text>
+  <line class="ret" x1="503" y1="462" x2="312" y2="462" marker-end="url(#aC)"/>
+  <circle cx="503" cy="462" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="466" text-anchor="middle">5</text>
+  <text class="m" x="406" y="453" text-anchor="middle">ErrTaken: B5</text>
+  <line class="ret" x1="503" y1="502" x2="118" y2="502" marker-end="url(#aC)"/>
+  <circle cx="503" cy="502" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="506" text-anchor="middle">6</text>
+  <text class="m" x="309" y="493" text-anchor="middle">Held, ₹500, until 18:10</text>
+  <line x1="20" y1="538" x2="1180" y2="538" stroke="#d6d3d1" stroke-width="1"/>
+  <rect x="20" y="527" width="149" height="22" rx="4" fill="#fff"/>
+  <text class="ph" x="30" y="542" text-anchor="start">18:04, Alice pays</text>
+  <line class="call" x1="115" y1="570" x2="500" y2="570" marker-end="url(#aC)"/>
+  <circle cx="115" cy="570" r="11" fill="#44403c"/>
+  <text class="num" x="115" y="574" text-anchor="middle">7</text>
+  <text class="m" x="309" y="561" text-anchor="middle">Pay(S1, alice-1)</text>
+  <line class="call" x1="503" y1="610" x2="694" y2="610" marker-end="url(#aC)"/>
+  <circle cx="503" cy="610" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="614" text-anchor="middle">8</text>
+  <text class="m" x="520" y="601" text-anchor="start">StartPay(alice-1, 18:04)</text>
+  <rect class="note" x="585" y="632" width="224" height="30" rx="5"/>
+  <text class="n" x="697" y="653" text-anchor="middle">lock, State = Paying, unlock</text>
+  <line class="call" x1="503" y1="694" x2="888" y2="694" marker-end="url(#aC)"/>
+  <circle cx="503" cy="694" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="698" text-anchor="middle">9</text>
+  <text class="m" x="697" y="685" text-anchor="middle">Charge(&quot;alice-1/0&quot;, ₹500)</text>
+  <line class="ret" x1="891" y1="734" x2="506" y2="734" marker-end="url(#aC)"/>
+  <circle cx="891" cy="734" r="11" fill="#44403c"/>
+  <text class="num" x="891" y="738" text-anchor="middle">10</text>
+  <text class="m" x="697" y="725" text-anchor="middle">ok</text>
+  <line class="call" x1="503" y1="774" x2="694" y2="774" marker-end="url(#aC)"/>
+  <circle cx="503" cy="774" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="778" text-anchor="middle">11</text>
+  <text class="m" x="520" y="765" text-anchor="start">FinishPay(alice-1, ok)</text>
+  <rect class="note" x="574" y="796" width="245" height="30" rx="5"/>
+  <text class="n" x="697" y="817" text-anchor="middle">lock, State = Confirmed, unlock</text>
+  <line class="call" x1="503" y1="858" x2="1082" y2="858" marker-end="url(#aC)"/>
+  <circle cx="503" cy="858" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="862" text-anchor="middle">12</text>
+  <text class="m" x="794" y="849" text-anchor="middle">Notify(alice, confirmed)</text>
+  <line class="ret" x1="503" y1="898" x2="118" y2="898" marker-end="url(#aC)"/>
+  <circle cx="503" cy="898" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="902" text-anchor="middle">13</text>
+  <text class="m" x="309" y="889" text-anchor="middle">Confirmed</text>
+  <line class="call" x1="40" y1="970" x2="100" y2="970" marker-end="url(#aC)"/>
+  <text class="lg" x="112" y="974">call</text>
+  <line class="ret" x1="180" y1="970" x2="240" y2="970" marker-end="url(#aC)"/>
+  <text class="lg" x="252" y="974">value the call returns</text>
+</svg>

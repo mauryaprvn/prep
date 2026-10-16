@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">Leaf order of an index on (tenant, day)</title>
+  <desc id="desc">Index entries sorted by tenant, then day: (1,3) (1,7) (2,1) (2,4) (2,8) (3,2) (3,5) (3,9). The query tenant = 2 and day between 1 and 4 matches (2,1) and (2,4), which sit next to each other. The query day between 3 and 5 matches (1,3), (2,4) and (3,5), one under each tenant, spread across the whole index.</desc>
+  <defs>
+    <marker id="a-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+    <marker id="a-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c96f4a"/></marker>
+    <style>
+    text { white-space: pre; }
+    .h { font: 600 17px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #44403c; }
+    .sub { font: 400 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #78716c; }
+    .lab { font: 400 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #78716c; }
+    .labk { font: 600 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #44403c; }
+    .mono { font: 400 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #78716c; }
+    .res { font: 700 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #9a4d30; }
+    .k { font: 500 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #292524; text-anchor: middle; dominant-baseline: central; }
+    .kw { font: 600 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+    .ks { font: 500 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #a8a29e; text-anchor: middle; dominant-baseline: central; }
+    .cell { fill: #ffffff; stroke: #d6d3d1; stroke-width: 1; }
+    .node { fill: none; stroke: #78716c; stroke-width: 1.5; }
+    .node-over { fill: none; stroke: #9a4d30; stroke-width: 2.4; }
+    .node-under { fill: none; stroke: #9a4d30; stroke-width: 2; stroke-dasharray: 6 4; }
+    .node-new { fill: none; stroke: #506b56; stroke-width: 2.4; }
+    .node-gone { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .pick { fill: #c96f4a; stroke: #9a4d30; stroke-width: 1; }
+    .keep { fill: #6f8c75; stroke: #506b56; stroke-width: 1; }
+    .stale { fill: #f5f5f4; stroke: none; }
+    .ring { fill: none; stroke: #9a4d30; stroke-width: 1.8; }
+    .absent { fill: #ffffff; stroke: #a8a29e; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .edge { stroke: #a8a29e; stroke-width: 1.5; fill: none; }
+    .edge-hot { stroke: #c96f4a; stroke-width: 2.6; fill: none; }
+    .edge-new { stroke: #6f8c75; stroke-width: 2.4; fill: none; }
+    .link { stroke: #78716c; stroke-width: 1.4; fill: none; marker-end: url(#a-t); }
+    .link-hot { stroke: #c96f4a; stroke-width: 2.2; fill: none; marker-end: url(#a-c); }
+    .flow { stroke: #78716c; stroke-width: 1.6; fill: none; marker-end: url(#a-t); }
+    .flow-hot { stroke: #c96f4a; stroke-width: 2.2; fill: none; marker-end: url(#a-c); }
+    .dot { fill: #78716c; }
+    .dot-hot { fill: #c96f4a; }
+    .rule { stroke: #d6d3d1; stroke-width: 1; }
+    .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+    .box { fill: #ffffff; stroke: #78716c; stroke-width: 1.5; }
+    </style>
+  </defs>
+  <rect width="1200" height="360" fill="#ffffff"/>
+  <text class="h" x="30.0" y="40.0">1  WHERE tenant = 2 AND day BETWEEN 1 AND 4</text>
+  <text class="sub" x="30.0" y="62.0">Both columns narrow the seek: start at (2,1), stop after (2,4). One contiguous run.</text>
+  <rect class="cell" x="318.0" y="96.0" width="62" height="30"/><text class="k" x="349.0" y="112.0" style="font-size:13px">1,3</text><rect class="cell" x="380.0" y="96.0" width="62" height="30"/><text class="k" x="411.0" y="112.0" style="font-size:13px">1,7</text><rect class="cell" x="442.0" y="96.0" width="62" height="30"/><rect class="pick" x="445.0" y="99.0" width="56" height="24" rx="4"/><text class="kw" x="473.0" y="112.0" style="font-size:13px">2,1</text><rect class="node" x="318.0" y="96.0" width="186.0" height="30" rx="3"/>
+  <rect class="cell" x="538.0" y="96.0" width="62" height="30"/><rect class="pick" x="541.0" y="99.0" width="56" height="24" rx="4"/><text class="kw" x="569.0" y="112.0" style="font-size:13px">2,4</text><rect class="cell" x="600.0" y="96.0" width="62" height="30"/><text class="k" x="631.0" y="112.0" style="font-size:13px">2,8</text><rect class="cell" x="662.0" y="96.0" width="62" height="30"/><text class="k" x="693.0" y="112.0" style="font-size:13px">3,2</text><rect class="node" x="538.0" y="96.0" width="186.0" height="30" rx="3"/>
+  <rect class="cell" x="758.0" y="96.0" width="62" height="30"/><text class="k" x="789.0" y="112.0" style="font-size:13px">3,5</text><rect class="cell" x="820.0" y="96.0" width="62" height="30"/><text class="k" x="851.0" y="112.0" style="font-size:13px">3,9</text><rect class="node" x="758.0" y="96.0" width="124.0" height="30" rx="3"/>
+  <path class="link" d="M507.0,111.0 L535.0,111.0"/>
+  <path class="link" d="M727.0,111.0 L755.0,111.0"/>
+  <text class="mono" x="1025.0" y="88.0" text-anchor="end">entries: (tenant, day)</text>
+  <text class="res" x="600.0" y="150.0" text-anchor="middle">seek (2,1) → scan → stop at (2,8)</text>
+  <line class="rule" x1="30" y1="178" x2="1170" y2="178"/>
+  <text class="h" x="30.0" y="216.0">2  WHERE day BETWEEN 3 AND 5</text>
+  <text class="sub" x="30.0" y="238.0">No tenant is fixed, so matches sit under every tenant. The scan reads the whole index or skips per tenant.</text>
+  <rect class="cell" x="318.0" y="272.0" width="62" height="30"/><rect class="pick" x="321.0" y="275.0" width="56" height="24" rx="4"/><text class="kw" x="349.0" y="288.0" style="font-size:13px">1,3</text><rect class="cell" x="380.0" y="272.0" width="62" height="30"/><text class="k" x="411.0" y="288.0" style="font-size:13px">1,7</text><rect class="cell" x="442.0" y="272.0" width="62" height="30"/><text class="k" x="473.0" y="288.0" style="font-size:13px">2,1</text><rect class="node" x="318.0" y="272.0" width="186.0" height="30" rx="3"/>
+  <rect class="cell" x="538.0" y="272.0" width="62" height="30"/><rect class="pick" x="541.0" y="275.0" width="56" height="24" rx="4"/><text class="kw" x="569.0" y="288.0" style="font-size:13px">2,4</text><rect class="cell" x="600.0" y="272.0" width="62" height="30"/><text class="k" x="631.0" y="288.0" style="font-size:13px">2,8</text><rect class="cell" x="662.0" y="272.0" width="62" height="30"/><text class="k" x="693.0" y="288.0" style="font-size:13px">3,2</text><rect class="node" x="538.0" y="272.0" width="186.0" height="30" rx="3"/>
+  <rect class="cell" x="758.0" y="272.0" width="62" height="30"/><rect class="pick" x="761.0" y="275.0" width="56" height="24" rx="4"/><text class="kw" x="789.0" y="288.0" style="font-size:13px">3,5</text><rect class="cell" x="820.0" y="272.0" width="62" height="30"/><text class="k" x="851.0" y="288.0" style="font-size:13px">3,9</text><rect class="node" x="758.0" y="272.0" width="124.0" height="30" rx="3"/>
+  <path class="link" d="M507.0,287.0 L535.0,287.0"/>
+  <path class="link" d="M727.0,287.0 L755.0,287.0"/>
+  <text class="res" x="600.0" y="326.0" text-anchor="middle">no single seek: scan all entries, or one seek per tenant (skip scan)</text>
+</svg>

@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">What an index leaf stores in InnoDB and in PostgreSQL</title>
+  <desc id="desc">Top: in InnoDB a secondary index on email maps c@x to primary key 3, and a second search of the clustered index on id finds the row with id 3 in a leaf. Bottom: in PostgreSQL the index on email maps c@x to tuple id (0,2), the page and slot of the row in the heap.</desc>
+  <defs>
+    <marker id="a-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+    <marker id="a-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c96f4a"/></marker>
+    <style>
+    text { white-space: pre; }
+    .h { font: 600 17px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #44403c; }
+    .sub { font: 400 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #78716c; }
+    .lab { font: 400 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #78716c; }
+    .labk { font: 600 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #44403c; }
+    .mono { font: 400 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #78716c; }
+    .res { font: 700 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #9a4d30; }
+    .k { font: 500 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #292524; text-anchor: middle; dominant-baseline: central; }
+    .kw { font: 600 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+    .ks { font: 500 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #a8a29e; text-anchor: middle; dominant-baseline: central; }
+    .cell { fill: #ffffff; stroke: #d6d3d1; stroke-width: 1; }
+    .node { fill: none; stroke: #78716c; stroke-width: 1.5; }
+    .node-over { fill: none; stroke: #9a4d30; stroke-width: 2.4; }
+    .node-under { fill: none; stroke: #9a4d30; stroke-width: 2; stroke-dasharray: 6 4; }
+    .node-new { fill: none; stroke: #506b56; stroke-width: 2.4; }
+    .node-gone { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .pick { fill: #c96f4a; stroke: #9a4d30; stroke-width: 1; }
+    .keep { fill: #6f8c75; stroke: #506b56; stroke-width: 1; }
+    .stale { fill: #f5f5f4; stroke: none; }
+    .ring { fill: none; stroke: #9a4d30; stroke-width: 1.8; }
+    .absent { fill: #ffffff; stroke: #a8a29e; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .edge { stroke: #a8a29e; stroke-width: 1.5; fill: none; }
+    .edge-hot { stroke: #c96f4a; stroke-width: 2.6; fill: none; }
+    .edge-new { stroke: #6f8c75; stroke-width: 2.4; fill: none; }
+    .link { stroke: #78716c; stroke-width: 1.4; fill: none; marker-end: url(#a-t); }
+    .link-hot { stroke: #c96f4a; stroke-width: 2.2; fill: none; marker-end: url(#a-c); }
+    .flow { stroke: #78716c; stroke-width: 1.6; fill: none; marker-end: url(#a-t); }
+    .flow-hot { stroke: #c96f4a; stroke-width: 2.2; fill: none; marker-end: url(#a-c); }
+    .dot { fill: #78716c; }
+    .dot-hot { fill: #c96f4a; }
+    .rule { stroke: #d6d3d1; stroke-width: 1; }
+    .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+    .box { fill: #ffffff; stroke: #78716c; stroke-width: 1.5; }
+    </style>
+  </defs>
+  <rect width="1200" height="560" fill="#ffffff"/>
+  <text class="h" x="30.0" y="40.0">1  InnoDB: secondary index → primary key → clustered index</text>
+  <text class="sub" x="30.0" y="62.0">The table is the clustered index: its leaves hold whole rows. Secondary leaves hold the primary key.</text>
+  <path class="edge-hot" d="M229.0,140.0 L152.0,166.0"/>
+  <circle class="dot-hot" cx="229.0" cy="140.0" r="2.6"/>
+  <path class="edge" d="M283.0,140.0 L360.0,166.0"/>
+  <circle class="dot" cx="283.0" cy="140.0" r="2.6"/>
+  <path class="link" d="M247.0,181.0 L265.0,181.0"/>
+  <rect class="cell" x="224.0" y="110.0" width="64" height="30"/><text class="k" x="256.0" y="126.0" style="font-size:13px">d@x</text><rect class="node" x="224.0" y="110.0" width="64.0" height="30" rx="3"/>
+  <rect class="cell" x="60.0" y="166.0" width="92" height="30"/><text class="k" x="106.0" y="182.0" style="font-size:13px">a@x → 7</text><rect class="cell" x="152.0" y="166.0" width="92" height="30"/><rect class="pick" x="155.0" y="169.0" width="86" height="24" rx="4"/><text class="kw" x="198.0" y="182.0" style="font-size:13px">c@x → 3</text><rect class="node" x="60.0" y="166.0" width="184.0" height="30" rx="3"/>
+  <rect class="cell" x="268.0" y="166.0" width="92" height="30"/><text class="k" x="314.0" y="182.0" style="font-size:13px">d@x → 1</text><rect class="cell" x="360.0" y="166.0" width="92" height="30"/><text class="k" x="406.0" y="182.0" style="font-size:13px">f@x → 9</text><rect class="node" x="268.0" y="166.0" width="184.0" height="30" rx="3"/>
+  <text class="labk" x="60.0" y="100.0">index on email</text>
+  <text class="mono" x="256.0" y="222.0" text-anchor="middle">leaf entry: (email, id)</text>
+  <path class="flow-hot" d="M472.0,181 L620.0,181"/>
+  <text class="mono" x="546.0" y="172.0" text-anchor="middle">id = 3</text>
+  <path class="edge-hot" d="M873.0,140.0 L758.0,166.0"/>
+  <circle class="dot-hot" cx="873.0" cy="140.0" r="2.6"/>
+  <path class="edge" d="M903.0,140.0 L1018.0,166.0"/>
+  <circle class="dot" cx="903.0" cy="140.0" r="2.6"/>
+  <path class="link" d="M879.0,181.0 L897.0,181.0"/>
+  <rect class="cell" x="868.0" y="110.0" width="40" height="30"/><text class="k" x="888.0" y="126.0" style="font-size:13px">5</text><rect class="node" x="868.0" y="110.0" width="40.0" height="30" rx="3"/>
+  <rect class="cell" x="640.0" y="166.0" width="118" height="30"/><text class="k" x="699.0" y="182.0" style="font-size:13px">1: d@x, Ann</text><rect class="cell" x="758.0" y="166.0" width="118" height="30"/><rect class="pick" x="761.0" y="169.0" width="112" height="24" rx="4"/><text class="kw" x="817.0" y="182.0" style="font-size:13px">3: c@x, Cy</text><rect class="node" x="640.0" y="166.0" width="236.0" height="30" rx="3"/>
+  <rect class="cell" x="900.0" y="166.0" width="118" height="30"/><text class="k" x="959.0" y="182.0" style="font-size:13px">7: a@x, Bo</text><rect class="cell" x="1018.0" y="166.0" width="118" height="30"/><text class="k" x="1077.0" y="182.0" style="font-size:13px">9: f@x, Di</text><rect class="node" x="900.0" y="166.0" width="236.0" height="30" rx="3"/>
+  <text class="labk" x="640.0" y="100.0">clustered index on id</text>
+  <text class="mono" x="888.0" y="222.0" text-anchor="middle">leaf entry: (id, whole row)</text>
+  <text class="res" x="600.0" y="256.0" text-anchor="middle">two tree searches per lookup</text>
+  <line class="rule" x1="30" y1="284" x2="1170" y2="284"/>
+  <text class="h" x="30.0" y="322.0">2  PostgreSQL: every index → tuple id → heap page</text>
+  <text class="sub" x="30.0" y="344.0">The table is a heap of unordered pages. Every index leaf, including the primary key's, holds (page, slot).</text>
+  <path class="edge-hot" d="M265.0,422.0 L170.0,448.0"/>
+  <circle class="dot-hot" cx="265.0" cy="422.0" r="2.6"/>
+  <path class="edge" d="M319.0,422.0 L414.0,448.0"/>
+  <circle class="dot" cx="319.0" cy="422.0" r="2.6"/>
+  <path class="link" d="M283.0,463.0 L301.0,463.0"/>
+  <rect class="cell" x="260.0" y="392.0" width="64" height="30"/><text class="k" x="292.0" y="408.0" style="font-size:13px">d@x</text><rect class="node" x="260.0" y="392.0" width="64.0" height="30" rx="3"/>
+  <rect class="cell" x="60.0" y="448.0" width="110" height="30"/><text class="k" x="115.0" y="464.0" style="font-size:13px">a@x → (1,1)</text><rect class="cell" x="170.0" y="448.0" width="110" height="30"/><rect class="pick" x="173.0" y="451.0" width="104" height="24" rx="4"/><text class="kw" x="225.0" y="464.0" style="font-size:13px">c@x → (0,2)</text><rect class="node" x="60.0" y="448.0" width="220.0" height="30" rx="3"/>
+  <rect class="cell" x="304.0" y="448.0" width="110" height="30"/><text class="k" x="359.0" y="464.0" style="font-size:13px">d@x → (0,1)</text><rect class="cell" x="414.0" y="448.0" width="110" height="30"/><text class="k" x="469.0" y="464.0" style="font-size:13px">f@x → (1,2)</text><rect class="node" x="304.0" y="448.0" width="220.0" height="30" rx="3"/>
+  <text class="labk" x="60.0" y="382.0">index on email</text>
+  <text class="mono" x="292.0" y="504.0" text-anchor="middle">leaf entry: (email, tuple id)</text>
+  <path class="flow-hot" d="M544.0,463 L700.0,463"/>
+  <text class="mono" x="622.0" y="454.0" text-anchor="middle">page 0, slot 2</text>
+  <text class="labk" x="720.0" y="382.0">heap page 0</text>
+  <rect class="cell" x="720.0" y="394.0" width="190" height="30"/><text class="k" x="815.0" y="410.0" style="font-size:13px">slot 1  1: d@x, Ann</text><rect class="node" x="720.0" y="394.0" width="190.0" height="30" rx="3"/>
+  <rect class="cell" x="720.0" y="428.0" width="190" height="30"/><rect class="pick" x="723.0" y="431.0" width="184" height="24" rx="4"/><text class="kw" x="815.0" y="444.0" style="font-size:13px">slot 2  3: c@x, Cy</text><rect class="node" x="720.0" y="428.0" width="190.0" height="30" rx="3"/>
+  <text class="labk" x="940.0" y="382.0">heap page 1</text>
+  <rect class="cell" x="940.0" y="394.0" width="190" height="30"/><text class="k" x="1035.0" y="410.0" style="font-size:13px">slot 1  7: a@x, Bo</text><rect class="node" x="940.0" y="394.0" width="190.0" height="30" rx="3"/>
+  <rect class="cell" x="940.0" y="428.0" width="190" height="30"/><text class="k" x="1035.0" y="444.0" style="font-size:13px">slot 2  9: f@x, Di</text><rect class="node" x="940.0" y="428.0" width="190.0" height="30" rx="3"/>
+  <text class="mono" x="940.0" y="504.0" text-anchor="middle">rows in insert order, not key order</text>
+  <text class="res" x="600.0" y="538.0" text-anchor="middle">index search, then one heap page read</text>
+</svg>

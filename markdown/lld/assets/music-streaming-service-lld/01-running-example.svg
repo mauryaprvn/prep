@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="650" viewBox="0 0 1200 650" role="img" aria-labelledby="title desc">
   <title id="title">Maya plays Road Trip from B</title>
-  <desc id="desc">The library holds the live playlist Road Trip with entries e-1 to e-5 for tracks A to E. Play copies the playable tracks into the session's context, positions 0 to 4. The play order is 0 1 2 3 4 with the cursor on position 1, track B. The user queue holds X. The session shows B, play-1, Playing, on the phone, version 5. Up next is X, C, D, E: the user queue first, then the order after the cursor. The phone is the active device and plays the audio; the laptop is online and shows and controls the playback. Each change pushes a StateView to both devices.</desc>
+  <desc id="desc">PlaylistStore holds the live playlist Road Trip with entries e-1 to e-5 for tracks A to E. Play copies the playable tracks into the session's context, positions 0 to 4. The play order is 0 1 2 3 4 with the cursor on position 1, track B. The user queue holds X. The session shows B, play-1, Playing, on the phone, version 5. Up next is X, C, D, E: the user queue first, then the order after the cursor. The phone is the active device and plays the audio; the laptop is online and shows and controls the playback. Each change pushes a StateView to both devices.</desc>
 
   <defs>
     <style>
@@ -35,9 +35,9 @@
   <text class="h" x="40" y="40">Maya plays Road Trip from B</text>
   <text class="sub" x="40" y="62">State after Play(Road Trip, start = 1) on the phone and AddToQueue(X). Each track is 3:00 long.</text>
 
-  <!-- library: the live playlist -->
+  <!-- playlist store: the live playlist -->
   <rect class="live" x="40" y="86" width="560" height="120" rx="10"/>
-  <text class="lblb" x="60" y="112">Library: playlist Road Trip, version 5</text>
+  <text class="lblb" x="60" y="112">PlaylistStore: Road Trip, version 5</text>
   <text class="sub" x="330" y="112">live: Maya and Ravi edit it</text>
   <g>
     <rect class="neutral" x="60"  y="126" width="90" height="62" rx="6"/>
@@ -118,7 +118,7 @@
   <text class="sub" x="60" y="588">plays before the order goes on</text>
   <rect class="kept" x="286" y="546" width="64" height="44" rx="6"/>
   <text class="bigw" x="318" y="574" text-anchor="middle">X</text>
-  <text class="sub" x="362" y="574">added by AddToQueue(X)</text>
+  <text class="sub" x="362" y="574">Maya called AddToQueue(X); the playlist did not change</text>
 
   <!-- current play panel -->
   <rect class="panel" x="610" y="306" width="210" height="196" rx="8"/>

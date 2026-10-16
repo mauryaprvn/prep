@@ -1,37 +1,35 @@
 # Elevator System LLD
 
-> Design the control system for a group of elevators in one building. Passengers press an Up or Down hall button on each floor and a floor button inside a car. A scheduler uses a rule to send a car to each call. Each car has a door, a motor and sensors. Displays show where each car goes. The system must handle faults, full cars, maintenance and a fire alarm.
-
 ## 1. Interview Positioning
 
-What the interviewer grades:
+- Order: in what order does one car serve its stops, and what bounds the wait of a far stop?
+- Direction: a passenger at 4 wants Down while the car goes up. Does the car stop?
+- Selection: which car takes a new hall call, and how is the cost computed?
+- Ownership: sensors, timers and the dispatcher all change one car. What keeps their events in order?
+- Door: a passenger blocks the door again and again, and an old timer fires late. What happens?
+- Faults: a car faults while it holds three hall calls. Who serves them?
+- Fire: the fire alarm starts while the dispatcher is down. Do the cars still go to the lobby?
 
-- A stop records a direction. A hall call for Up at floor 4 must not open the door of a car that goes down.
-- LOOK inside each car: keep the direction while a stop lies ahead, and turn only when no stop does.
-- Car selection as a cost function behind an interface. The LOOK cost counts the turns a car makes before it reaches the call: zero, one or two.
-- The car as a state machine, with the door as a separate lifecycle: reopen, nudge, and a timeout that puts the car in `Fault`.
-- One goroutine owns each car. Other goroutines send events to it and read an immutable snapshot.
-- No hall call is dropped. A faulted or full car releases its hall calls, and the dispatcher assigns them again.
-- Fire recall reaches each car without the dispatcher.
-
-**Staff signal:** The dispatcher picks which car, the car picks the order of its stops, and the candidate names the invariant each side keeps.
+**Staff signal:** The candidate states each guarantee with its assumptions, and shows the input on which the obvious design fails.
 
 ## 2. What Are We Designing?
 
-The software between the buttons and the hardware controller. The figure shows every message in the design. Hall buttons go to the dispatcher. Car buttons, sensors and timers go straight to their car.
+> Design the control system for a group of elevator cars in one building. Passengers press an Up or Down hall button on each floor, which makes a hall call, and a car button inside a car. A dispatcher uses a cost function to send a car to each hall call. Each car has a door, sensors, and hardware that runs its motor. Hall panels show where each car goes. The system must handle faults, full cars, maintenance and a fire alarm.
+
+The design is the software between the buttons and the hardware controller. Hall buttons go to the dispatcher; car buttons, sensors and timers go straight to their car. It leaves out motor control and safety interlocks (the hardware controller does them), destination dispatch, firefighter Phase II, and several buildings.
 
 ![Who sends what to whom](assets/elevator-lld/01-system-overview.svg)
+
+The examples use floors 0 to 9, cars A and B, and floor 0 as the recall floor. Layers 1 to 7 derive each box.
 
 | Action | What it does | Writes? |
 |---|---|---|
 | `Press` | A hall button: light the button and give the call to one car. | Yes |
-| `AddStop` | A car button: add a floor to that car's stops. | Yes |
-| `Snapshot` | Return an immutable copy of one car's state. | No |
+| `AddStop` | A car button: add a floor to the stops of that car. | Yes |
+| `Snapshot` | Return an immutable copy of the state of one car. | No |
 | `FireRecall` | Send every car to the recall floor and hold the door open. | Yes |
 | `SetMaintenance` | Take a car out of the pool after it finishes its car calls. | Yes |
 | `Reset` | Return a car to the pool after `Fault` or `FireRecall`. | Yes |
-
-Out of scope: motor control and safety interlocks (the hardware controller does them), destination dispatch (see Extension Points), firefighter Phase II, and several buildings.
 
 ## 3. Glossary
 
@@ -45,11 +43,8 @@ Out of scope: motor control and safety interlocks (the hardware controller does 
 | Slow-down point | The position before a floor where the hardware must start to brake. The car decides to stop or pass there. |
 | Pool | The cars that may get hall calls: cars in `Idle`, `Moving` or `Stopped` with no maintenance request. |
 | Dispatcher | The component that gives each hall call to one car. |
-| Car state | The `State` of the whole car: `Idle`, `Moving`, `Stopped`, `Fault`, `Maintenance` or `FireRecall`. |
-| Door state | The `DoorState` of the door only: `DoorClosed`, `DoorOpening`, `DoorOpen`, `DoorClosing` or `DoorNudging`. The car stays `Stopped` through a full door cycle. |
-| Snapshot | An immutable copy of the fields of one car: car state, door state, floor, direction, stops, `Full` and `InPool`. The car publishes a new one after each event. Other goroutines read it without a lock. |
+| Snapshot | An immutable copy of the fields of one car. The car publishes a new one after each event, and other goroutines read it without a lock. |
 | Release | A car gives a hall call back to the dispatcher, which assigns it again. |
-| Door move | The door is `Opening`, `Closing` or `Nudging`: the motor runs, for 1 to 2 s. A sensor event ends the move: `DoorFullyOpen`, `DoorFullyClosed`, or `DoorBlocked` during `Closing`. |
 | Dwell | The time the door stays fully open before it closes. When it ends, `DwellExpired` fires. |
 | Door limit | The longest time a door move may take. If no sensor event ends the move in this time, `DoorTimeout` fires and the car goes to `Fault`. |
 | Reopen | The door opens again because the light curtain saw an object during `Closing`. |
@@ -61,16 +56,16 @@ Out of scope: motor control and safety interlocks (the hardware controller does 
 
 | Question | What it changes |
 |---|---|
-| Up/Down hall buttons, or destination panels at the landing? | Up/Down gives `HallCall{Floor, Dir}`. Destination panels give the destination at the press, so the dispatcher assigns a car and shows it to the passenger. |
-| Does the passenger see which car will come? | With Up/Down buttons, no. The lantern shows it at arrival. So the dispatcher can move a call to another car and nobody sees a change. |
-| How many floors and cars? | One cost function over all cars is enough for about 16 cars. A taller building splits cars into zones, which is a filter in the cost function. |
+| Average wait or worst-case wait? | LOOK gives every stop a bound: one full sweep each way. Layer 1. |
+| Up/Down hall buttons, or destination panels? | Up/Down gives `HallCall{Floor, Dir}`, so a stop must record a direction. Layer 2. |
+| Does the passenger see which car will come? | With Up/Down buttons, no; the lantern shows it at arrival. So the dispatcher can move a call to another car and nobody sees a change. Layer 6. |
+| How many floors and cars? | One cost function over all cars is enough for about 16 cars. A taller building splits cars into zones. Layer 3. |
 | Who enforces motion safety? | The hardware controller. The software sends intent only, so `Hardware` stays small and tests can replace it. |
-| Must a car fault mid-trip be handled? | Yes. A `Fault` state, and a release of the car's hall calls to other cars. |
-| Is there a load sensor? | A full car passes hall calls and releases them. An overloaded car keeps its door open. |
-| Is fire recall required? | Yes. A `FireRecall` state that the fire panel triggers on each car, without the dispatcher. |
-| Average wait or worst-case wait? | LOOK gives every stop a bound: one full sweep each way. A pure nearest-stop rule can make a passenger wait forever. |
+| Must a car fault mid-trip be handled? | Yes. A `Fault` state, and a release of the hall calls of the car to other cars. Layer 6. |
+| Is there a load sensor? | A full car passes hall calls and releases them. An overloaded car keeps its door open. Layers 5 and 6. |
+| Is fire recall required? | Yes, triggered on each car by the fire panel, without the dispatcher. Layer 7. |
 
-**Assumptions:** Up/Down hall buttons; one group of cars that serves every floor; a load sensor; fire recall (Phase I); the hardware controller enforces the interlocks. The examples use floors 0 to 9, cars A and B, and floor 0 as the recall floor.
+**Assumptions:** Up/Down hall buttons; one group of cars that serves every floor; a load sensor; fire recall (Phase I); the hardware controller enforces the interlocks.
 
 ## 5. Requirements and Use Cases
 
@@ -80,34 +75,427 @@ Out of scope: motor control and safety interlocks (the hardware controller does 
 | Hall calls keep their direction | Car A at 0 has a car call to 8. Hall calls arrive: Down at 4, Up at 6. | The door opens at 6 and 8 on the way up, then at 4 on the way down. |
 | Pick the cheapest car | Car A is at 6 and goes down to 0. Car B is at 2 and goes up. A passenger presses Up at 7. | Car B gets the call. It is 5 floors away; car A is 13. |
 | One car for each hall call | Three passengers press Up at 5. | One car gets the call. The button lights once. |
+| Events in order | Sensors, timers and the dispatcher send events to car A at once. | Car A applies them in arrival order, with no data race. |
 | Door safety | A passenger blocks the doorway two times. | The door reopens two times, then nudges closed. |
 | Fault | The door does not close in time. | The car goes to `Fault`. Its hall calls go to other cars. |
 | Full car | Car A carries 85% of its rated load. | It passes hall calls and releases them. It still stops for car calls. |
-| Fire recall | The fire alarm starts. | Every car goes to floor 0, opens its door and stays. Hall buttons stop. |
 | Maintenance | A technician turns the key in car B. | Car B releases its hall calls, finishes its car calls, then leaves the pool. |
+| Fire recall | The fire alarm starts. | Every car goes to floor 0, opens its door and stays. Hall buttons stop. |
 
-## 6. How We Derive the Entities
+**Try it yourself:** sketch the classes and their operations, then read on.
 
-**Nouns:** building, floor, elevator, passenger, hall button, car button, scheduler, rule, door, motor, sensor, display, fault, load, maintenance, fire alarm.
+## 6. Layer 1: Stops in Sweep Order
+
+**Requirement:** car A is at 0. Passengers press 5, 2 and 8. The door opens at 2, 5, then 8.
+
+**First attempt: serve stops in arrival order.**
+
+```text
+car at 0; car calls arrive: 8, 2, 7, 1
+FIFO   0 -> 8 -> 2 -> 7 -> 1      8 + 6 + 5 + 6 = 25 floors
+LOOK   0 -> 1 -> 2 -> 7 -> 8      8 floors
+```
+
+**Fails because:** the car passes floors where a passenger waits, then comes back for them, which breaks Serve car calls in sweep order. The nearest-stop rule (SSTF) travels less on average, but a stream of new nearby stops can make a far stop wait for ever.
+
+**Invariant (liveness):** a car keeps its direction while a stop lies ahead and turns only when none does, so each stop waits at most one sweep up and one sweep down, while no fault stops the car.
+
+**Smallest change:** `Stops`, one entry per floor of the building, and LOOK: `ahead` scans past a floor in one direction, and `Next` keeps the direction while a stop lies ahead:
+
+```go
+// ahead reports whether any stop lies past floor f in direction d.
+func (s Stops) ahead(f Floor, d Direction) bool {
+	if d == None {
+		return false
+	}
+	for g := f + Floor(d); g >= 0 && int(g) < len(s); g += Floor(d) {
+		if s[g] != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// Next returns the direction to leave floor f. d is the direction the car had.
+func (s Stops) Next(f Floor, d Direction) Direction {
+	if s.ahead(f, d) {
+		return d // keep the direction while stops lie ahead
+	}
+	if s.ahead(f, -d) {
+		return -d // turn when nothing lies ahead
+	}
+	if d == None { // an idle car goes toward the nearest stop
+		for k := Floor(1); k < Floor(len(s)); k++ {
+			if up := f + k; int(up) < len(s) && s[up] != 0 {
+				return Up
+			}
+			if down := f - k; down >= 0 && s[down] != 0 {
+				return Down
+			}
+		}
+	}
+	return None
+}
+```
+
+An array by floor gives a one-step insert and a scan of at most the floor count. A sorted queue needs a sort on each insert and a second queue for the other direction. LOOK turns at the last stop, not at the end of the shaft, as SCAN does.
+
+### Your turn
+
+Car A is idle at 4. Passengers press 7, then 1, then 6. In what order does the door open?
+
+<details><summary>Answer</summary>7 is pressed first, so the idle car goes Up. If 6 is pressed before the car reaches the slow-down point of 6, the car stops at 6, then at 7. No stop lies above 7, so it turns and goes to 1. Order: 6, 7, 1.</details>
+
+> [!IMPORTANT]
+> **P1. Keep the direction while work lies ahead, and turn only when none does.** Holds when a far request must get a bound on its wait, and the work lies on one line.
+
+## 7. Layer 2: Stops With a Direction
+
+**Requirement:** car A at 0 has a car call to 8. Hall calls arrive: Down at 4, Up at 6. The door opens at 6 and 8 on the way up, then at 4 on the way down.
+
+**First attempt: store stops as floors only.**
+
+```text
+car at 0, car call to 8, hall call Down at 4
+stops = {4, 8}        no direction
+0 -> 4                opens at 4: the passenger wants Down
+4 -> 8                then the car comes back down to 4
+```
+
+**Fails because:** the door opens for a passenger who wants the other direction. Either they ride 8 floors up and back, or the cleared call leaves the button dark. That breaks Hall calls keep their direction.
+
+**Invariant (safety):** a car opens its door for a hall call only when it will leave in the direction of the call.
+
+**Smallest change:** each entry of `Stops` is a bit set of `StopCar`, `StopUp` and `StopDown`. `ShouldStop` checks the bits against the direction of the car at each `FloorReached`, and `Serve` clears only the bits that this stop satisfies:
+
+![One LOOK sweep with direction-tagged stops](assets/elevator-lld/04-look-sweep.svg)
+
+```go
+// ShouldStop reports whether a car that reaches floor f in direction d opens its door there.
+func (s Stops) ShouldStop(f Floor, d Direction) bool {
+	here := s[f]
+	if here&(StopCar|hallStop(d)) != 0 {
+		return true // a car call, or a hall call the same way
+	}
+	// the opposite-way bit: stop for it only when no stop lies ahead, because the car turns here
+	return here&hallStop(-d) != 0 && !s.ahead(f, d)
+}
+
+// Serve clears the stops that an open door at f satisfies, and returns the
+// direction the car shows on the hall lantern.
+func (s Stops) Serve(f Floor, d Direction) Direction {
+	s[f] &^= StopCar
+	dir := d
+	switch {
+	case d == None && s[f]&StopUp != 0:
+		dir = Up
+	case d == None && s[f]&StopDown != 0:
+		dir = Down
+	case d == None:
+		dir = s.Next(f, None)
+	case s[f]&hallStop(d) != 0 || s.ahead(f, d):
+		// keep d
+	case s[f]&hallStop(-d) != 0:
+		dir = -d // the turn point
+	default:
+		dir = s.Next(f, d)
+	}
+	s[f] &^= hallStop(dir)
+	return dir
+}
+```
+
+The turn-point case comes before the `default`; otherwise the lantern stays off at the turn point, and the Down passenger waits. `FloorReached` arrives at the slow-down point, so a stop that arrives later waits for the next sweep in that direction.
+
+> [!IMPORTANT]
+> **P2. Record why a stop exists, not only where it is.** Holds when the same place can be wanted for different reasons, and a stop for one reason does not serve the other.
+
+## 8. Layer 3: Pick the Cheapest Car
+
+**Requirement:** car A is at 6 and goes down to 0. Car B is at 2 and goes up. A passenger presses Up at 7. Car B gets the call.
+
+**First attempt: send the nearest car.**
+
+```text
+hall call Up at 7
+car A at 6, moves Down to 0    distance 1   <- nearest
+car B at 2, moves Up           distance 5
+A arrives after 6 + 7 = 13 floors; B after 5
+```
+
+**Fails because:** distance ignores direction. Car A must finish its down sweep first, which breaks Pick the cheapest car.
+
+**Invariant (safety):** the dispatcher predicts the travel of each car under the rules of Layers 1 and 2, and never gives a hall call to a car outside the pool or full.
+
+**Smallest change:** the strategy `CostFunc`, with `LOOKCost` as the first rule. It follows the sweep of the car and counts floors; the number of turns names the case:
+
+![LOOK cost by number of turns](assets/elevator-lld/05-cost-cases.svg)
+
+```go
+func (LOOKCost) Cost(s Snapshot, call HallCall) int {
+	if !s.InPool || s.Full {
+		return Ineligible
+	}
+	p, c, d := s.Floor, call.Floor, s.Dir
+	if d == None {
+		return dist(p, c) // idle: the distance
+	}
+	ahead := (c-p)*Floor(d) > 0 || (c == p && s.State == Stopped)
+	if ahead && call.Dir == d {
+		return dist(p, c) // on the way, no turn
+	}
+	turn1 := s.Stops.far(p, d, c) // the last floor before the car turns
+	if call.Dir != d {
+		return dist(p, turn1) + dist(turn1, c) // one turn
+	}
+	turn2 := s.Stops.far(turn1, -d, c) // the call is behind and the same way
+	return dist(p, turn1) + dist(turn1, turn2) + dist(turn2, c) // two turns
+}
+```
+
+`far` returns the floor farthest from `f` in direction `d` among the stops and the call, or `f` if nothing lies that way. The cost counts floors only; an ETA cost that adds door time is a new `CostFunc`. The dispatcher ranks the eligible cars, cheapest first, ties by `CarID`, and keeps each call in its table until a car reports `Served`, so a second press of a lit button changes nothing.
+
+### Your turn
+
+Car A moves Up from 2 and has a stop at 8. A passenger presses Down at 4. What does `LOOKCost` return?
+
+<details><summary>Answer</summary>10. The call is the other direction, so one turn: the car goes up to 8, the farthest stop ahead, then down to 4: (8 − 2) + (8 − 4) = 10.</details>
+
+> [!IMPORTANT]
+> **P3. Predict a cost with the same rules that the target will follow.** Holds when the target decides its own order, and the predictor can read its current plan.
+
+## 9. Layer 4: One Goroutine Owns Each Car
+
+**Requirement:** sensors, timers and the dispatcher send events to car A at once. Car A applies them in arrival order, and the dispatcher never waits for a car.
+
+**First attempt: a mutex per car, taken by each goroutine that changes it.**
+
+```text
+t1   sensor goroutine    DoorBlocked arrives; waits for the lock
+t2   timer goroutine     DoorFullyClosed arrives; gets the lock first
+t3   car                 door Closed; decide(): Move(Up)
+t4   sensor goroutine    DoorBlocked applies to a moving car
+```
+
+**Fails because:** the mutex stops a data race but not the race for the lock, so a later event can apply before an earlier one. That breaks Events in order. A hardware call of 50 ms inside the lock also stops every goroutine that waits on it.
+
+**Invariant (safety):** the state of a car is written by exactly one goroutine, its `Run` loop. Every other goroutine reads it only through the last published `Snapshot`, and changes it only through an `Event` on the inbox.
+
+**Smallest change:** each `Car` is an actor with a buffered inbox of 64 events and an `atomic.Pointer[Snapshot]`. `Handle` applies one event, publishes the snapshot, then runs the listener calls that the event queued. The dispatcher uses `TrySend`, which never waits; sensors and timers use `Send`, which waits, because a lost `FloorReached` puts the car one floor off:
+
+![Hall call 7 Up, from button to lantern](assets/elevator-lld/06-hall-call.svg)
+
+```go
+func (c *Car) Run(done <-chan struct{}) {
+	for {
+		select {
+		case ev := <-c.inbox:
+			c.Handle(ev) // one event at a time, in arrival order
+		case <-done:
+			return
+		}
+	}
+}
+
+// TrySend delivers an event if the inbox has room. The dispatcher uses it,
+// so a slow car never stalls the dispatcher.
+func (c *Car) TrySend(ev Event) bool {
+	select {
+	case c.inbox <- ev:
+		return true
+	default:
+		return false
+	}
+}
+
+// Send waits for room. Sensors, timers and the fire panel use it.
+func (c *Car) Send(ev Event) { c.inbox <- ev }
+```
+
+When `TrySend` fails in step 4 of the figure, the dispatcher tries the next car in the rank. Under its lock, the dispatcher calls only `Snapshot` and `TrySend`, and neither waits on any car, so no cycle of waits can form with a car that calls `Released`.
+
+> [!IMPORTANT]
+> **P4. Let one goroutine own the state, take its inputs from one inbox, and publish an immutable snapshot for readers.** Holds when several sources change one object and their order matters, and readers can use a value that is one event old.
+
+## 10. Layer 5: The Door
+
+**Requirement:** a passenger blocks the doorway two times. The door reopens two times, then nudges closed. A second press of the floor while the door is open restarts the dwell, and the door does not close early.
+
+**First attempt: start a dwell timer on each open, with no tag.**
+
+```text
+t=0 s   door Open at 4; dwell timer T1 for 3 s
+t=1 s   a passenger presses 4 again: dwell restarts, timer T2 for 3 s
+t=3 s   T1 fires: DwellExpired; the door closes
+t=3 s   a passenger in the doorway: the door closes on them early
+```
+
+**Fails because:** an old timer fires after the door changed state, which breaks Door safety. A `time.Timer` cannot be stopped reliably once its function has started.
+
+**Invariant (safety):** the car has one live timer at a time, and a timer from an earlier generation changes nothing. Only a door that does not finish a move within `DoorLimit` puts the car in `Fault`.
+
+**Smallest change:** a generation counter. Each door move or arrival at `Open` starts a timer with the next generation, and `doorEvent` ignores a timer whose generation is old. A block during `Closing` reopens the door up to `MaxReopens` times, then the door nudges. Section 19 has the full door table:
+
+```go
+// startTimer replaces the live timer. A new generation makes the old timer a no-op.
+func (c *Car) startTimer(kind EventKind, d time.Duration) {
+	c.gen++
+	gen := c.gen
+	c.clock.AfterFunc(d, func() { c.Send(Event{Kind: kind, Gen: gen}) })
+}
+
+func (c *Car) doorEvent(ev Event) {
+	if (ev.Kind == DwellExpired || ev.Kind == DoorTimeout) && ev.Gen != c.gen {
+		return // a timer from an earlier door move
+	}
+	switch {
+	case ev.Kind == DoorTimeout:
+		c.leavePool(Fault) // Layer 6
+	case ev.Kind == DoorFullyOpen && c.door == DoorOpening:
+		c.door = DoorOpen
+		if c.state == FireRecall {
+			c.gen++ // hold the door open; no dwell
+			return
+		}
+		c.startTimer(DwellExpired, c.cfg.Dwell)
+	case ev.Kind == DwellExpired && c.door == DoorOpen:
+		if c.load > c.cfg.OverLoad {
+			c.startTimer(DwellExpired, c.cfg.Dwell) // stay open until someone leaves
+			return
+		}
+		c.closeDoors() // CloseDoor(nudge) when reopens >= MaxReopens
+	case ev.Kind == DoorBlocked && c.door == DoorClosing:
+		c.reopens++
+		c.door = DoorOpening
+		c.hw.OpenDoor()
+		c.startTimer(DoorTimeout, c.cfg.DoorLimit)
+	case ev.Kind == DoorFullyClosed && (c.door == DoorClosing || c.door == DoorNudging):
+		c.door, c.reopens = DoorClosed, 0
+		c.gen++
+		c.decide()
+	}
+}
+```
+
+A hand in the doorway is normal, so it must not fault the car. A bag that stays in the doorway must not hold the car for ever, so the door nudges with the light curtain off; the door edge still limits its force in hardware.
+
+### Your turn
+
+`MaxReopens` is 2. A passenger blocks the door three times while it closes. What does the door do after each block?
+
+<details><summary>Answer</summary>Block 1 during Closing: reopen, reopens = 1. Block 2 during Closing: reopen, reopens = 2. At the next DwellExpired, reopens ≥ MaxReopens, so the door nudges; block 3 during Nudging is ignored, and the door closes.</details>
+
+> [!IMPORTANT]
+> **P5. Tag each timer with a generation, and ignore a timer from an old one.** Holds when a timer cannot be cancelled reliably once it fires, and only the newest timer may act.
+
+## 11. Layer 6: Nothing Dropped
+
+**Requirement:** the door of car A does not close in time while it holds hall calls at 3 and 9. The car goes to `Fault`, and other cars serve its hall calls.
+
+**First attempt: the faulted car keeps its hall calls, and tells the dispatcher before it publishes.**
+
+```text
+car A    DoorTimeout: state Fault; calls 3 Up and 9 Down stay in its stops
+landings passengers at 3 and 9 wait for a car that never moves
+fix 1    Released(A, [9 Down]) before publish
+         dispatcher reads A's old snapshot: InPool = true
+         dispatcher gives 9 Down back to car A
+```
+
+**Fails because:** a car that cannot serve a hall call holds it for ever, which breaks Fault. A release sent before the new snapshot sends the call back to the same faulted car.
+
+**Invariant (liveness):** each lit hall call is in the table of the dispatcher, held by at most one car, until a car reports `Served`; a car that cannot serve it releases it, and the dispatcher assigns it again in press order, while some car is in the pool.
+
+**Smallest change:** `leavePool` clears every stop and collects the hall calls; `Handle` publishes the snapshot before it runs the queued `Released` call; the dispatcher keeps a call with no car until `Retry`:
+
+![Car A fails while it holds 9 Down](assets/elevator-lld/07-car-fault.svg)
+
+```go
+func (c *Car) leavePool(s State) {
+	c.state = s
+	c.gen++ // any live timer is now stale
+	var calls []HallCall
+	for f := range c.stops {
+		for _, d := range []Direction{Up, Down} {
+			if c.stops[f]&hallStop(d) != 0 {
+				calls = append(calls, HallCall{Floor(f), d})
+			}
+		}
+		c.stops[f] = 0
+	}
+	if len(calls) > 0 {
+		c.note(func() { c.out.Released(c.id, calls) }) // runs after publish
+	}
+}
+```
+
+A full car releases a hall call at its floor and passes it, but still stops for car calls; `LOOKCost` returns `Ineligible` for it. A car in maintenance releases its hall calls at once and finishes its car calls. `addStop` releases a hall call that reaches a car outside the pool, because the dispatcher used an old snapshot. `Retry` runs on each `Available` and on a 1-second ticker, because a car sends no event when its load drops.
+
+> [!IMPORTANT]
+> **P6. Give back work that you cannot do, after you publish that you cannot do it.** Holds when the one who reassigns the work reads your published state to choose the next owner.
+
+## 12. Layer 7: Fire Recall
+
+**Requirement:** the fire alarm starts. Every car goes to floor 0, opens its door and stays there. Hall buttons stop.
+
+**First attempt: the fire panel tells the dispatcher, which tells each car.**
+
+```text
+fire panel   FireRecall() -> dispatcher
+dispatcher   restarting after a deploy; or its lock is held
+car B        inbox full; TrySend fails
+result       car B carries passengers away from the lobby during a fire
+```
+
+**Fails because:** a life-safety command now depends on the dispatcher and on a send that may fail, which breaks Fire recall.
+
+**Invariant (safety):** fire recall reaches each car directly with `Send`, which waits, and a car in `Fault` or `Maintenance` does not move.
+
+**Smallest change:** the fire panel adapter calls `Send(StartFireRecall)` on each car and `FireRecall()` on the dispatcher, which stops hall calls. Each car in the pool releases its hall calls, clears its stops, nudges its door closed if it is open, and heads to the recall floor:
+
+```go
+	case StartFireRecall:
+		if c.state == Idle || c.state == Moving || c.state == Stopped {
+			c.startRecall() // leavePool(FireRecall), then head to the recall floor
+		}
+```
+
+At the recall floor the door opens and stays open: `doorEvent` starts no dwell in `FireRecall`. Car calls are off in `FireRecall`, and only `Reset` by a technician returns the car to the pool.
+
+> [!IMPORTANT]
+> **P7. Send safety commands on a path that bypasses the optional components.** Holds when the optional component can be down, slow or full when the safety command matters.
+
+## 13. How We Derive the Entities
+
+**Nouns:** building, floor, car, passenger, hall call, car button, dispatcher, cost function, door, hardware, sensor, hall panel, fault, load, maintenance, fire alarm; from the requirements: stops, elevator, LOOK cost, call state, snapshot, event, config, listener, clock.
 
 | Noun | Becomes | Reason |
 |---|---|---|
-| Building | Attribute → `Config.Floors` | Configuration only. It has no behaviour in software. |
-| Floor | Value Object → `Floor` | An integer. Two floors with the same number are the same floor. |
-| Elevator | Entity → `Car` | It has an identity, a state machine and a lifecycle. "Car" is the one name in this note. |
-| Passenger | Attribute → `Car.load` | The system has no passenger identity. A passenger exists only as a call and as load. |
-| Hall button | Event → `HallCall` | A press is a fact: a floor and a direction. The dispatcher keeps it until a car serves it. |
-| Car button | Event → `Event` | An `Event` of kind `AddStop` with `StopCar`. It goes straight to its car, because no other car can serve it. |
-| Scheduler | Entity → `Dispatcher` | It holds the hall-call table, and each call in it lives from the press until `Served`. |
-| Rule | Interface → `CostFunc` | A strategy: a swappable score for one car and one call. |
-| Door | Attribute → `Car.door` | It has its own state machine, but no identity apart from its car. |
-| Motor | Interface → `Hardware` | A port to the hardware controller. Software sends intent; the controller enforces safety. |
-| Sensor | Event → `Event` | Each signal becomes an `Event`: `FloorReached`, `DoorFullyOpen`, `DoorBlocked`, `LoadChanged`. |
-| Display | Interface → `HallPanel` | A port: button lamps and lanterns. It never decides anything. |
-| Fault | Attribute → `Car.state` | The state `Fault`. The car leaves the pool until `Reset`. |
-| Load | Attribute → `Snapshot.Full` | A percentage from the weight sensor. The dispatcher reads only "full or not". |
-| Maintenance | Attribute → `Car.state` | The state `Maintenance`, reached after the car finishes its car calls. |
-| Fire alarm | Event → `Event` | An `Event` of kind `StartFireRecall`, sent to each car. |
+| Car | Entity → `Car` | Layer 4: an identity, a state machine and one goroutine that owns its state. |
+| Dispatcher | Entity → `Dispatcher` | Layers 3 and 6: the hall-call table, and one car for each hall call. It implements `Listener`. |
+| Stops | Entity → `Stops` | Layers 1 and 2: the stops of one car by floor and reason. Without it, the car cannot decide where to stop or turn. |
+| Hall call | Event → `HallCall` | A press is a fact: a floor and a direction. |
+| Call state | Entity → `callState` | Layer 6: one row of the hall-call table, with the car and the press order. |
+| Event | Event → `Event` | Layer 4: one input to a car: a command, a sensor signal or a timer. |
+| Car button | Attribute → `Event.Kind` | The kind `AddStop` with `StopCar`. It goes straight to its car. |
+| Sensor | Attribute → `Event.Kind` | Each signal is one kind: `FloorReached`, `DoorFullyOpen`, `DoorBlocked`, `LoadChanged`. |
+| Fire alarm | Attribute → `Event.Kind` | Layer 7: the kind `StartFireRecall`, sent to each car. |
+| Cost function | Interface → `CostFunc` | Layer 3: a strategy that scores one car for one hall call. |
+| LOOK cost | Implementation → `LOOKCost` | Implements `CostFunc`: the floors a car travels before it reaches the call. |
+| Elevator | Interface → `Elevator` | Layer 4: a port that gives a `Snapshot` and takes an `Event`; `Car` implements it. |
+| Snapshot | Value Object → `Snapshot` | Layer 4: an immutable copy of the state of one car. |
+| Floor | Value Object → `Floor` | An integer. |
+| Door | Attribute → `Car.door` | Layer 5: its own state machine, but no identity apart from its car. |
+| Hardware | Interface → `Hardware` | A port to the hardware controller. Software sends intent; the controller enforces safety. |
+| Hall panel | Interface → `HallPanel` | A port: button lamps and lanterns. |
+| Listener | Interface → `Listener` | Layer 6: a car reports `Served`, `Released` and `Available` through it. |
+| Clock | Interface → `Clock` | Layer 5: a port that starts timers. Tests replace it with a fake. |
+| Config | Value Object → `Config` | The building and time settings of a car. |
+| Fault | Attribute → `Car.state` | Layer 6: the state `Fault`. |
+| Maintenance | Attribute → `Car.state` | Layer 6: the state `Maintenance`, after the car finishes its car calls. |
+| Load | Attribute → `Snapshot.Full` | The dispatcher reads only "full or not". |
+| Passenger | Attribute → `Car.load` | The system has no passenger identity: a passenger exists only as a call and as load. |
+| Building | Attribute → `Config.Floors` | Configuration only. |
 
 **Responsibilities:** each type that the design keeps, with its one responsibility.
 
@@ -115,20 +503,22 @@ Out of scope: motor control and safety interlocks (the hardware controller does 
 Car         own one car's state; run its state machine and LOOK sweep in one goroutine
 Stops       hold the stops of one car by floor; decide stop, turn and serve
 Dispatcher  give each hall call to one car; keep each call until a car serves it
+callState   hold the car and the press order of one hall call
 CostFunc    score one car for one hall call
 LOOKCost    count the floors a car travels before it reaches the call
 Snapshot    give other goroutines an immutable copy of one car's state
 HallCall    record a lit hall button: a floor and a direction
 Event       carry one input to a car: a command, a sensor signal or a timer
-Config      hold the building and timing settings of a car
+Config      hold the building and time settings of a car
 Elevator    give the dispatcher its view of a car
 Hardware    send motion and door intent to the hardware controller
 HallPanel   light hall buttons and lanterns
 Listener    receive Served, Released and Available from a car
 Clock       start timers; tests replace it with a fake
+Floor       name one floor by its number
 ```
 
-## 7. Core Types
+## 14. Core Types
 
 The full code, with a test for each example in this note, is in [labs/lld/elevator](../../labs/lld/elevator/). Run it with `go test -race ./...`.
 
@@ -140,7 +530,6 @@ type CarID string
 
 // Direction is the way a car travels, or the way a passenger wants to go.
 type Direction int8
-
 const (
 	Down Direction = -1
 	None Direction = 0 // the car has no work
@@ -148,28 +537,15 @@ const (
 )
 
 // Stop is a set of reasons to open the door at one floor.
-// Each reason has its own bit, so one floor can hold any mix of them.
-//
-//	s[f]   bits   meaning
-//	0      000    no stop
-//	1      001    Car
-//	2      010    Up
-//	3      011    Car + Up
-//	4      100    Down
-//	5      101    Car + Down
-//	6      110    Up + Down
-//	7      111    Car + Up + Down
 type Stop uint8
-
 const (
-	StopCar  Stop = 1 << iota // bit 0, value 1: a passenger in the car pressed this floor
-	StopUp                    // bit 1, value 2: a passenger at the landing pressed Up
-	StopDown                  // bit 2, value 4: a passenger at the landing pressed Down
+	StopCar  Stop = 1 << iota // a passenger in the car pressed this floor
+	StopUp                    // a passenger at the landing pressed Up
+	StopDown                  // a passenger at the landing pressed Down
 )
 
 // State is the top-level state of a car.
 type State int
-
 const (
 	Idle        State = iota // no stops; door closed
 	Moving                   // the motor runs in Dir
@@ -180,7 +556,6 @@ const (
 )
 
 type DoorState int
-
 const (
 	DoorClosed DoorState = iota
 	DoorOpening
@@ -191,7 +566,6 @@ const (
 
 // EventKind names one input to a car.
 type EventKind int
-
 const (
 	AddStop         EventKind = iota // command: Floor, Stop
 	SetMaintenance                   // command: On
@@ -210,10 +584,8 @@ const (
 
 ### Value Types
 
-All value types are immutable after creation. A goroutine that receives one may keep it without a lock.
-
 ```go
-// HallCall is a lit hall button. It is also the key of the dispatcher's table.
+// HallCall is a lit hall button. It is also the key of the table of the dispatcher.
 type HallCall struct {
 	Floor Floor
 	Dir   Direction
@@ -229,8 +601,7 @@ type Event struct {
 	Gen   uint64 // timer generation; the car ignores a timer from an old generation
 }
 
-// Snapshot is an immutable copy of one car's state.
-// The car publishes a new one after each event.
+// Snapshot is an immutable copy of the state of one car.
 type Snapshot struct {
 	ID     CarID
 	State  State
@@ -299,23 +670,8 @@ type Clock interface {
 ### Entities
 
 ```go
-// Stops is one car's table of every floor in the building: s[f] is floor f.
-// Its length is cfg.Floors and never changes. It is not a list of calls.
-// A call sets a bit in the entry of its floor; s[f] == 0 means no stop at f.
-//
-//   - Each entry is a bit set of StopCar, StopUp and StopDown. One floor can
-//     hold StopUp and StopDown at the same time: two passengers, two hall buttons.
-//   - The dispatcher gives a hall call to the car with the lowest predicted cost.
-//     It can give a Down call to a car that goes Up.
-//   - Assignment only sets the bit here (stops[f] |= st). The car does not stop at once.
-//   - At each floor, ShouldStop checks the bits against the car's direction:
-//     a car call stops the car, a hall call the same way stops the car,
-//     and a hall call the other way waits while stops lie ahead.
-//   - When the door opens, Serve clears only the bits that this stop satisfies.
-//     A Down call stays set if the car opened its door on the way Up.
-//
-// Example: a car goes Up from 2, has a stop at 8, and gets a Down call at 5.
-// It passes 5, stops at 8, turns Down, then stops at 5.
+// Stops is the table of every floor of one car: s[f] is floor f, a bit set of
+// StopCar, StopUp and StopDown. Its length is cfg.Floors and never changes.
 type Stops []Stop
 
 // Car is one elevator. One goroutine, Run, owns every field below inbox.
@@ -355,9 +711,12 @@ type callState struct {
 	car CarID  // "" while the call waits for a car
 	seq uint64 // press order; a released call keeps its place
 }
+
+// LOOKCost is the number of floors the car travels before it reaches the call.
+type LOOKCost struct{}
 ```
 
-## 8. Entity and Communication Diagram
+## 15. Entity and Communication Diagram
 
 ```mermaid
 classDiagram
@@ -493,13 +852,12 @@ classDiagram
     CostFunc ..> Snapshot : reads
 ```
 
-## 9. Design Patterns Used
+## 16. Design Patterns Used
 
 | Pattern | Where | Why it fits |
 |---|---|---|
-| Strategy | `CostFunc`, `LOOKCost` | The car-selection rule changes per building and per hour. The dispatcher loop and its tests do not change. |
-| Command | `Event` | Commands, sensor signals and timers are values in one inbox. The sender does not wait while the car is busy. |
-| Observer | `Listener`, `Dispatcher` | The car reports `Served` and `Released` without knowledge of the dispatcher. A test records the same calls. |
+| Strategy | `CostFunc`, `LOOKCost` | The car-selection rule changes per building and per hour. The dispatcher loop and its tests do not change (Layer 3). |
+| Command | `Event` | Commands, sensor signals and timers are values in one inbox. The sender does not wait while the car is busy (Layer 4). |
 | Adapter | `Hardware`, `HallPanel`, `Clock` | Production wraps the controller and real time. Tests use fakes, so every scenario in this note runs without hardware. |
 
 ### SOLID in This Design
@@ -510,43 +868,11 @@ classDiagram
 
 **Liskov Substitution:** every `CostFunc` must return `Ineligible` for a car that is not in the pool or is full, and must not change the snapshot. Every `Elevator` must never block in `Snapshot` or `TrySend`, because the dispatcher calls both under its lock.
 
-**Interface Segregation:** `Elevator` gives the dispatcher three methods, not the car's internals. `Hardware` holds motion and door commands only. If lights or fans join it, split it into `Motion` and `Doors`, so a door test does not fake the motor.
+**Interface Segregation:** `Elevator` gives the dispatcher three methods, not the internals of the car. `Hardware` holds motion and door commands only. If lights or fans join it, split it into `Motion` and `Doors`, so a door test does not fake the motor.
 
-**Dependency Inversion:** `Car` holds `Hardware`, `Clock` and `Listener`. `Dispatcher` holds `Elevator`, `CostFunc` and `HallPanel`. `NewCar` and `NewDispatcher` receive all of them; no business method constructs a dependency.
+**Dependency Inversion:** `Car` holds `Hardware`, `Clock` and `Listener`. `Dispatcher` holds `Elevator`, `CostFunc` and `HallPanel`. `NewCar` and `NewDispatcher` receive all of them.
 
-## 10. Conceptual Foundations
-
-### State machine
-
-A finite state machine has three properties:
-
-1. The system is in exactly one state at a time.
-2. It changes state only through a listed transition.
-3. An event triggers each transition. A guard can block it, and an effect can follow it.
-
-Three flags `moving`, `doorOpen` and `fault` give 8 combinations. Some are illegal, for example `moving` and `doorOpen` both true. Each caller must check for them. A single `state` field cannot hold an illegal combination. In Go, the machine is a `switch` on the event in `Handle`, with guards on `c.state` and `c.door`.
-
-### LOOK
-
-LOOK is a disk-scheduling algorithm that fits a car well:
-
-1. The car keeps its direction while a stop lies ahead.
-2. It turns at the last stop, not at the end of the shaft (that variant is SCAN).
-3. Each stop waits at most one sweep up and one sweep down.
-
-The nearest-stop rule (SSTF) travels fewer floors on average, but a stream of new nearby stops can make a far stop wait forever. LOOK gives a bound.
-
-### Actor
-
-An actor is a goroutine with three properties:
-
-1. It owns its state. No other goroutine reads or writes those fields.
-2. It receives work only as messages on its inbox.
-3. It handles one message at a time, in arrival order.
-
-The car needs this because three sources change it: the dispatcher, the sensors and its own timers. A mutex stops a data race, but it does not order the events. It also tempts code to call hardware while it holds the lock. The Go form is one channel, one `for`/`select` loop, and an `atomic.Pointer` that publishes a copy for readers.
-
-## 11. External Inputs
+## 17. External Inputs
 
 | Physical signal | Source | Event |
 |---|---|---|
@@ -560,14 +886,9 @@ The car needs this because three sources change it: the dispatcher, the sensors 
 | Fire alarm | Fire panel | `StartFireRecall` |
 | Dwell or door limit ends | `Clock` | `DwellExpired{Gen}`, `DoorTimeout{Gen}` |
 
-`Event` is in Core Types. Each kind uses only the fields named in its comment.
+The adapters call `car.Send(ev)`, which waits for room in the inbox. Commands go the other way through `Hardware`. Tests call `Handle` directly and record `Hardware` calls in a fake.
 
-The adapters call `car.Send(ev)`, which waits for room in the inbox. A sensor event must not be lost: a lost `FloorReached` puts the car one floor off. Commands go the other way through `Hardware`. Tests replace both sides: they call `Handle` directly and record `Hardware` calls in a fake.
-
-> [!IMPORTANT]
-> `FloorReached` arrives at the slow-down point, before the car is level with the floor. The car decides to stop or pass at that moment. A stop that arrives later waits for the next sweep in that direction.
-
-## 12. State Machine: Car
+## 18. State Machine: Car
 
 ![State machine: Car](assets/elevator-lld/02-car-state-machine.svg)
 
@@ -600,65 +921,9 @@ The adapters call `car.Send(ev)`, which waits for room in the inbox. A sensor ev
 | FireRecall | Reset | door open | Stopped | start dwell; Available |
 | FireRecall | Reset | door closed | Idle | Available |
 
-`decide` runs each time the car stands with its door closed: in `Idle` after `AddStop`, and in `Stopped` after `DoorFullyClosed`. It holds three rows of the table:
+`decide` runs each time the car stands with its door closed: in `Idle` after `AddStop`, and in `Stopped` after `DoorFullyClosed`. A car in `Fault` or `Maintenance` ignores `StartFireRecall` (Layer 7).
 
-```go
-func (c *Car) decide() {
-	if c.state == FireRecall {
-		c.headToRecall()
-		return
-	}
-	f := c.floor
-	dir := c.stops.Next(f, c.dir)
-	switch {
-	case c.stops[f] != 0 && (dir == None || dir != c.dir):
-		c.openDoors() // a call here, or the call the other way at the turn point
-	case dir != None:
-		c.state, c.dir = Moving, dir
-		c.hw.Move(dir)
-	case c.toService:
-		c.state, c.dir = Maintenance, None
-	default:
-		c.state, c.dir = Idle, None
-	}
-}
-```
-
-`leavePool` is the one path into `Fault` and `FireRecall`. It clears every stop and collects the hall calls, so the dispatcher can give them to other cars:
-
-```go
-func (c *Car) leavePool(s State) {
-	c.state = s
-	c.gen++ // any live timer is now stale
-	var calls []HallCall
-	for f := range c.stops {
-		for _, d := range []Direction{Up, Down} {
-			if c.stops[f]&hallStop(d) != 0 {
-				calls = append(calls, HallCall{Floor(f), d})
-			}
-		}
-		c.stops[f] = 0
-	}
-	if len(calls) > 0 {
-		c.note(func() { c.out.Released(c.id, calls) })
-	}
-}
-```
-
-A car in `Fault` or `Maintenance` ignores `StartFireRecall`. A faulted car must not move, and a car in maintenance is under a technician's manual control.
-
-## 13. Sub-Component Lifecycle: Door
-
-Most faults of a car occur at the door. Its moves need sensor confirmation, a passenger can block it at any time, and two timers race with the sensors. The states in the figure and the table are the `DoorState` values without the `Door` prefix.
-
-The door is still in `Closed` and `Open`. It moves in `Opening`, `Closing` and `Nudging`. Two timers watch the door, one for each kind of state:
-
-| Timer | Event | Starts when | In a normal stop | Effect when it fires |
-|---|---|---|---|---|
-| `Dwell`, 3 to 5 s | `DwellExpired` | The door reaches `Open` | It fires. | Close the door, or restart the dwell if the car is overloaded. |
-| `DoorLimit`, 10 to 15 s | `DoorTimeout` | A door move starts | It does not fire. The sensor event comes first, and the timer becomes stale. | The motor or the track is stuck: the car goes to `Fault`. |
-
-`Dwell` is a planned wait for passengers. `DoorLimit` is a watchdog that acts only when the hardware fails.
+## 19. Sub-Component Lifecycle: Door
 
 ![Sub-component lifecycle: Door](assets/elevator-lld/03-door-lifecycle.svg)
 
@@ -680,103 +945,6 @@ The door is still in `Closed` and `Open`. It moves in `Opening`, `Closing` and `
 | Nudging | DoorFullyClosed | | Closed | reopens = 0; decide() |
 | Nudging | DoorTimeout | | Fault | car leaves the pool |
 
-### Normal stop at floor 6
-
-```text
-FloorReached(6)    ShouldStop is true: hall call Up at 6
-   │  hw.StopAt(6), hw.OpenDoor(), timer DoorLimit (gen 1)
-   │  Served(A, 6 Up) → dispatcher: lamp 6▲ off, lantern A 6▲
-   ▼
-┌─────────┐
-│ Opening │
-└────┬────┘
-     │ DoorFullyOpen
-     │ timer Dwell (gen 2); the gen 1 timer is now stale
-     ▼
-┌─────────┐
-│  Open   │   passengers leave and enter
-└────┬────┘
-     │ DwellExpired (gen 2)
-     │ hw.CloseDoor(false), timer DoorLimit (gen 3)
-     ▼
-┌─────────┐
-│ Closing │
-└────┬────┘
-     │ DoorFullyClosed: reopens = 0, gen 4
-     ▼
-┌─────────┐
-│ Closed  │ ──► decide(): Move(Up), reopen at the turn point, or Idle
-└─────────┘
-```
-
-### Blocked doorway, MaxReopens = 2
-
-```text
-reopens = 0   DwellExpired      → Closing   CloseDoor(false)
-              DoorBlocked       → Opening   reopens = 1, OpenDoor
-              DoorFullyOpen     → Open      start Dwell
-reopens = 1   DwellExpired      → Closing   CloseDoor(false)
-              DoorBlocked       → Opening   reopens = 2, OpenDoor
-              DoorFullyOpen     → Open      start Dwell
-reopens = 2   DwellExpired      → Nudging   CloseDoor(true): slow, buzzer
-              DoorBlocked       → Nudging   ignored
-              DoorFullyClosed   → Closed    reopens = 0, decide()
-```
-
-A hand in the doorway is normal, so it must not fault the car. A bag that stays in the doorway must not hold the car for ever, so the door nudges. The door edge still limits its force in hardware. Only a door that does not finish a move within `DoorLimit` puts the car in `Fault`.
-
-### Stale timers
-
-Each door move, and each arrival at `Open`, starts a timer. An old timer can fire after the door has changed state. A passenger presses floor 4 again while the door is open at 4: the dwell restarts. The first dwell timer then fires 2 seconds later and, without a check, closes the door early.
-
-```go
-// startTimer replaces the live timer. A new generation makes the old timer a no-op.
-func (c *Car) startTimer(kind EventKind, d time.Duration) {
-	c.gen++
-	gen := c.gen
-	c.clock.AfterFunc(d, func() { c.Send(Event{Kind: kind, Gen: gen}) })
-}
-
-func (c *Car) doorEvent(ev Event) {
-	if (ev.Kind == DwellExpired || ev.Kind == DoorTimeout) && ev.Gen != c.gen {
-		return // a timer from an earlier door move
-	}
-	switch {
-	case ev.Kind == DoorTimeout:
-		c.leavePool(Fault)
-	case ev.Kind == DoorFullyOpen && c.door == DoorOpening:
-		c.door = DoorOpen
-		if c.state == FireRecall {
-			c.gen++ // hold the door open; no dwell
-			return
-		}
-		c.startTimer(DwellExpired, c.cfg.Dwell)
-	case ev.Kind == DwellExpired && c.door == DoorOpen:
-		if c.load > c.cfg.OverLoad {
-			c.startTimer(DwellExpired, c.cfg.Dwell) // stay open until someone leaves
-			return
-		}
-		c.closeDoors() // CloseDoor(nudge) when reopens >= MaxReopens
-	case ev.Kind == DoorBlocked && c.door == DoorClosing:
-		c.reopens++
-		c.door = DoorOpening
-		c.hw.OpenDoor()
-		c.startTimer(DoorTimeout, c.cfg.DoorLimit)
-	case ev.Kind == DoorFullyClosed && (c.door == DoorClosing || c.door == DoorNudging):
-		c.door, c.reopens = DoorClosed, 0
-		c.gen++
-		c.decide()
-	}
-}
-```
-
-A `time.Timer` cannot be stopped reliably once its function has started, so the generation check is the fix. The car has one live timer at a time: the door limit during a move, the dwell while the door is open.
-
-> [!WARNING]
-> Without the generation check, the bug shows only under load. The door closes on a passenger after a second press of the same floor.
-
-### Timer and load limits
-
 | Value | Too low | Too high | Typical |
 |---|---|---|---|
 | `Dwell` | The door closes on slow passengers. | Each stop costs more time; waits grow. | 3 to 5 s |
@@ -784,459 +952,9 @@ A `time.Timer` cannot be stopped reliably once its function has started, so the 
 | `MaxReopens` | The door nudges at a normal crowd. | One blocked doorway holds the car for minutes. | 2 to 3 |
 | `BypassLoad` | Cars pass passengers who could fit. | Full cars stop where nobody can board. | 80% |
 
-### The door in the snapshot
+`Snapshot.State` lets the dispatcher see a car that stands at a floor: a hall call at that floor in the direction of the car costs 0, and `addStop` holds or reopens the door with no new trip.
 
-`Snapshot.State` lets the dispatcher see a car that stands at a floor. A hall call at that floor, in the car's direction, costs 0 (Case 2 below). The dispatcher gives the call to that car, and `addStop` holds or reopens the door without a new trip. No production code reads `Snapshot.Door`. It is for monitoring and tests, for example a check that a car never moves with an open door.
-
-## 14. Why Not the Naive Approach?
-
-### Naive 1: Serve stops in arrival order (FIFO)
-
-```text
-Car at 0. Car calls arrive: 8, 2, 7, 1.
-
-floor   0  1  2  3  4  5  6  7  8  9
-FIFO    0 ────────────────────► 8       8 floors
-              2 ◄───────────────┘       6 floors
-              └────────────► 7          5 floors
-           1 ◄───────────────┘          6 floors
-                                        total 25 floors
-LOOK    0► 1► 2 ───────────► 7► 8       8 floors
-```
-
-**Fails because:** the car passes floors where a passenger waits, then comes back for them. It travels 25 floors where LOOK travels 8.
-
-### Naive 2: Go to the nearest stop first (SSTF)
-
-```text
-Car at 5. Stop at 9 (a passenger waits).
-t=0  stops {9, 4}       nearest 4 → go to 4
-t=1  new stop 6         stops {9, 6}     nearest 6 → go to 6
-t=2  new stop 4         stops {9, 4}     nearest 4 → go to 4
-...  the car moves between 4 and 6; floor 9 never comes up
-```
-
-**Fails because:** a stream of nearby stops starves a far stop. LOOK reaches 9 on the current up sweep, because 9 lies ahead.
-
-### Naive 3: Store stops as floors only
-
-```text
-Car at 0, car call to 8. Hall call Down at 4.
-stops = {4, 8}      no direction
-
-floor   0  1  2  3  4  5  6  7  8
-        0 ────────► 4                   opens at 4: the passenger wants Down
-                    └─────────► 8       then the car comes back down to 4
-```
-
-**Fails because:** the door opens for a passenger who wants the other direction. Either they ride 8 floors up and back, or they wait and the cleared call leaves the button dark.
-
-### Naive 4: Send the nearest car
-
-```text
-Hall call Up at 7.
-Car A at 6, goes Down to 0.   distance 1   ← nearest
-Car B at 2, goes Up.          distance 5
-
-floor   0  1  2  3  4  5  6  7  8
-A       0 ◄────────────── 6             6 floors
-        └──────────────────► 7          7 floors, total 13
-B             2 ───────────► 7          5 floors
-```
-
-**Fails because:** distance ignores direction. Car A must finish its down sweep first, so it arrives after 13 floors; car B arrives after 5.
-
-## 15. Chosen Algorithm: Visualised
-
-There are two algorithms. Inside a car, `Stops` applies four rules at each floor. Between cars, `LOOKCost` scores each car for a hall call.
-
-![One LOOK sweep with direction-tagged stops](assets/elevator-lld/04-look-sweep.svg)
-
-The car stops for four reasons and keeps or changes its direction by two rules:
-
-| Rule | When | Result |
-|---|---|---|
-| Rule 1 | A car call here, or a hall call here in the car's direction | Stop. |
-| Rule 2 | A hall call here in the other direction | Stop only if no stop lies ahead. This floor is the turn point. |
-| Rule 3 | After the door closes, a stop lies ahead | Keep the direction. |
-| Rule 4 | After the door closes, no stop lies ahead | Turn if a stop lies behind; otherwise go to `Idle`. |
-
-The dispatcher must predict where the car will go under these rules. `LOOKCost` follows the car's sweep and counts floors. The count of turns names the case.
-
-![LOOK cost by number of turns](assets/elevator-lld/05-cost-cases.svg)
-
-### Case 1: Idle car
-
-```text
-floor   0  1  2  3  4  5  6  7  8  9
-              A ───────────► ▲
-cost = |call − car| = |7 − 2| = 5
-```
-
-**Result:** an idle car goes straight to the call, so the cost is the distance.
-
-### Case 2: Call ahead, same direction (0 turns)
-
-```text
-floor   0  1  2  3  4  5  6  7  8  9
-              A ────────► ▲     ●       car moves Up, stop at 8
-cost = call − car = 6 − 2 = 4
-```
-
-**Result:** the call lies on the current sweep, so the cost is the distance. A car stopped at the call's floor in the same direction costs 0.
-
-### Case 3: Call in the other direction (1 turn)
-
-```text
-floor   0  1  2  3  4  5  6  7  8  9
-              A ──────────────► ●       car moves Up, stop at 8
-                    ▼ ◄─────────┘       turn at 8, the farthest stop ahead
-cost = (8 − 2) + (8 − 4) = 10
-```
-
-**Result:** the car finishes its sweep to the farthest stop ahead, turns, and comes back. The call's own floor counts as a stop if it lies ahead.
-
-### Case 4: Call behind, same direction (2 turns)
-
-```text
-floor   0  1  2  3  4  5  6  7  8  9
-                       A ─────► ●       car moves Up, stops at 8 and 1
-           ● ◄──────────────────┘       turn 1 at 8
-           └───► ▲                      turn 2 at 1, then up to 3
-cost = (8 − 5) + (8 − 1) + (3 − 1) = 12
-```
-
-**Result:** the car passed the call and must also finish the sweep the other way before it comes back. A car in `Moving` counts a call at its own floor as behind, because it is past the slow-down point.
-
-## 16. Chosen Algorithm: Code
-
-Naive 1 shows that arrival order is not useful, and Naive 3 shows that a floor alone is not enough. So `Stops` has one entry per floor, with one bit for each reason to stop there. A call sets its bit with `stops[f] |= st`.
-
-The car reads `Stops` at a small set of events. Each event asks one question, and each question is one function:
-
-| Event | Question | Function |
-|---|---|---|
-| A call arrives | Where do I record it? | `stops[f] \|= st` in `addStop` |
-| `FloorReached` | Do I open the door here? | `ShouldStop` (Rules 1 and 2) |
-| The door opens | Which calls does this stop satisfy? Which lantern? | `Serve` |
-| The door closes, or an idle car gets a call | Which direction do I go next? | `Next` in `decide` (Rules 3 and 4) |
-| The dispatcher scores the car | Where does the car turn? | `far` in `LOOKCost` |
-
-Each question needs to know if a stop lies past a floor in one direction. `ahead` is that scan, and the other functions use it. Each scan reads at most the floor count.
-
-```go
-// ahead reports whether any stop lies past floor f in direction d.
-// d is +1 or -1, so it is also the loop step. None would loop forever.
-func (s Stops) ahead(f Floor, d Direction) bool {
-	if d == None {
-		return false
-	}
-	for g := f + Floor(d); g >= 0 && int(g) < len(s); g += Floor(d) {
-		if s[g] != 0 {
-			return true
-		}
-	}
-	return false
-}
-
-// ShouldStop reports whether a car that reaches floor f in direction d opens its door there.
-func (s Stops) ShouldStop(f Floor, d Direction) bool {
-	here := s[f]
-	// Car going Up: StopCar|hallStop(Up) = 0b001|0b010 = 0b011.
-	// The AND is non-zero if the car bit or the same-way bit is set.
-	if here&(StopCar|hallStop(d)) != 0 {
-		return true // Rule 1: a car call, or a hall call the same way
-	}
-	// Rule 2: hallStop(-d) is the opposite-way bit (StopDown for a car going Up).
-	// Stop for it only when no stop lies ahead, because the car turns here.
-	return here&hallStop(-d) != 0 && !s.ahead(f, d)
-}
-
-// Next returns the direction to leave floor f. d is the direction the car had.
-func (s Stops) Next(f Floor, d Direction) Direction {
-	if s.ahead(f, d) {
-		return d // Rule 3: keep the direction while stops lie ahead
-	}
-	if s.ahead(f, -d) {
-		return -d // Rule 4: turn when nothing lies ahead
-	}
-	if d == None { // an idle car goes toward the nearest stop
-		for k := Floor(1); k < Floor(len(s)); k++ {
-			if up := f + k; int(up) < len(s) && s[up] != 0 {
-				return Up
-			}
-			if down := f - k; down >= 0 && s[down] != 0 {
-				return Down
-			}
-		}
-	}
-	return None
-}
-```
-
-`ahead` starts at `f + d`, so `Next` never reads floor `f`. Two results follow. An idle car has `d == None`, so `ahead` is false both ways, and `Next` needs its own scan to the nearest stop. And a hall call at `f` is invisible to `Next`, so `Serve` reads `s[f]` first.
-
-`Serve` runs when the door opens. It clears the car call and the hall call in the direction the car will leave in. It returns that direction for the lantern:
-
-```go
-// Serve clears the stops that an open door at f satisfies.
-// It returns the direction the car shows on the hall lantern.
-// x &^= b clears the bits of b in x (AND NOT).
-func (s Stops) Serve(f Floor, d Direction) Direction {
-	s[f] &^= StopCar
-	dir := d
-	switch {
-	case d == None && s[f]&StopUp != 0:
-		dir = Up
-	case d == None && s[f]&StopDown != 0:
-		dir = Down
-	case d == None:
-		dir = s.Next(f, None)
-	case s[f]&hallStop(d) != 0 || s.ahead(f, d):
-		// keep d
-	case s[f]&hallStop(-d) != 0:
-		dir = -d // the turn point
-	default:
-		dir = s.Next(f, d)
-	}
-	s[f] &^= hallStop(dir)
-	return dir
-}
-```
-
-| `d` | At floor `f`, and ahead | `dir` | Example |
-|---|---|---|---|
-| `None` | Up bit | `Up` | Idle at 5, Up pressed at 5. If Down is also set, it gets the next door cycle. |
-| `None` | Down bit | `Down` | Idle at 5, Down pressed at 5 |
-| `None` | No hall bit | `Next(f, None)` | Idle at 5, a passenger inside presses 5 |
-| `Up` | Up bit, or a stop ahead | `Up` | Up call at 5, or a stop at 8 |
-| `Up` | Only the Down bit, no stop ahead | `Down` | Down call at 8, nothing above 8. `Next` returns `None` here. |
-| `Up` | No hall bit, no stop ahead | `Next(f, Up)` | Car call at 8, one stop at 2: `Down` |
-
-The order matters. The turn-point case comes before the `default`. Otherwise the lantern stays off, and the Down passenger at 8 waits.
-
-> [!IMPORTANT]
-> A hall call Down at a floor where the car stops on its way up stays set. The passenger who wants to go down sees the Up lantern and waits for the down sweep.
-
-The cost function follows the four cases. `far` returns the floor farthest from `f` in direction `d` among the stops and one extra floor, or `f` if nothing lies that way.
-
-```go
-func (LOOKCost) Cost(s Snapshot, call HallCall) int {
-	if !s.InPool || s.Full {
-		return Ineligible
-	}
-	p, c, d := s.Floor, call.Floor, s.Dir
-	if d == None {
-		return dist(p, c) // Case 1: idle
-	}
-	ahead := (c-p)*Floor(d) > 0 || (c == p && s.State == Stopped)
-	if ahead && call.Dir == d {
-		return dist(p, c) // Case 2: on the way, no turn
-	}
-	turn1 := s.Stops.far(p, d, c) // the last floor before the car turns
-	if call.Dir != d {
-		return dist(p, turn1) + dist(turn1, c) // Case 3: one turn
-	}
-	turn2 := s.Stops.far(turn1, -d, c) // the call is behind and the same way
-	return dist(p, turn1) + dist(turn1, turn2) + dist(turn2, c) // Case 4: two turns
-}
-```
-
-The cost counts floors only. Each intermediate stop also costs about 10 seconds of door time. An ETA cost that adds `stops × stop time` is a new `CostFunc` (see Extension Points).
-
-## 17. Communication Protocol
-
-```mermaid
-sequenceDiagram
-    participant P as Hall panel adapter
-    participant D as Dispatcher
-    participant A as Car A goroutine
-    participant B as Car B goroutine
-    participant H as Hardware
-    P->>D: Press(HallCall 7 Up)
-    Note over D: lock
-    D->>A: Snapshot() atomic load
-    D->>B: Snapshot() atomic load
-    Note over D: LOOKCost A = 13, B = 5
-    D->>B: TrySend(AddStop 7 StopUp)
-    Note over D: table[7 Up] = B, unlock
-    D->>P: Lamp(7, Up, on)
-    H->>B: Send(FloorReached 7)
-    Note over B: ShouldStop, Rule 1
-    B->>H: StopAt(7), OpenDoor()
-    Note over B: publish snapshot
-    B->>D: Served(B, 7 Up)
-    D->>P: Lamp(7, Up, off), Lantern(B, 7, Up)
-```
-
-**Command type.** `Event` with a typed `EventKind`, not a string or `any`. One inbox carries commands, sensor signals and timers, so the car sees them in one order.
-
-**Channel.** `chan Event` with a buffer of 64. A car gets about 10 events per second: a floor each 1.5 s, four door events and some load changes per stop. 64 events cover several seconds of a slow handler. A full inbox means the car goroutine is stuck, and the dispatcher must then treat the car as unavailable.
-
-**Send.** Two send calls, chosen by who sends:
-
-```go
-// TrySend delivers an event if the inbox has room. The dispatcher uses it,
-// so a slow car never stalls the dispatcher.
-func (c *Car) TrySend(ev Event) bool {
-	select {
-	case c.inbox <- ev:
-		return true
-	default:
-		return false
-	}
-}
-
-// Send waits for room in the inbox. Sensors, timers and the fire panel use it,
-// because the car must not lose these events.
-func (c *Car) Send(ev Event) { c.inbox <- ev }
-```
-
-The dispatcher has an alternative when `TrySend` fails: the next car in the rank. A sensor has no alternative, so it waits.
-
-**Run loop and handler.** `Handle` applies the event, publishes the snapshot, then runs the listener calls that the event queued:
-
-```go
-func (c *Car) Run(done <-chan struct{}) {
-	for {
-		select {
-		case ev := <-c.inbox:
-			c.Handle(ev)
-		case <-done:
-			return
-		}
-	}
-}
-
-func (c *Car) Handle(ev Event) {
-	switch ev.Kind {
-	case AddStop:
-		c.addStop(ev.Floor, ev.Stop)
-	case FloorReached:
-		c.floorReached(ev.Floor)
-	case DoorFullyOpen, DoorFullyClosed, DoorBlocked, DwellExpired, DoorTimeout:
-		c.doorEvent(ev)
-	case LoadChanged:
-		c.load = ev.Load
-	case HardwareFault:
-		c.leavePool(Fault)
-	case StartFireRecall:
-		if c.state == Idle || c.state == Moving || c.state == Stopped {
-			c.startRecall() // a car in Fault or Maintenance does not move
-		}
-	case SetMaintenance:
-		c.setMaintenance(ev.On)
-	case Reset:
-		if c.state == Fault || c.state == FireRecall {
-			c.reset()
-			c.note(func() { c.out.Available(c.id) })
-		}
-	}
-	c.publish()
-	notes := c.notes
-	c.notes = nil
-	for _, n := range notes {
-		n()
-	}
-}
-
-func (c *Car) publish() {
-	c.snap.Store(&Snapshot{ID: c.id, State: c.state, Floor: c.floor, Dir: c.dir, Door: c.door,
-		Stops: append(Stops(nil), c.stops...), Full: c.load >= c.cfg.BypassLoad, InPool: c.inPool()})
-}
-```
-
-`addStop` is the receiver of the dispatcher's command. A hall call to a car outside the pool goes straight back, because the dispatcher used an old snapshot:
-
-```go
-func (c *Car) addStop(f Floor, st Stop) {
-	if f < 0 || int(f) >= len(c.stops) {
-		return
-	}
-	if hall := st &^ StopCar; hall != 0 && !c.inPool() {
-		c.release(HallCall{f, dirOf(hall)}) // the dispatcher had an old snapshot
-		return
-	}
-	if c.state != Idle && c.state != Moving && c.state != Stopped {
-		return // car calls are off in Fault, Maintenance and FireRecall
-	}
-	c.stops[f] |= st
-	switch {
-	case c.state == Idle:
-		c.decide()
-	case c.state == Stopped && f == c.floor && (c.dir == None || st&(StopCar|hallStop(c.dir)) != 0):
-		c.serveHere() // a call at the open door: hold or reopen, no new trip
-	}
-}
-```
-
-**The dispatcher side.** `Press` holds the lock only for the table update and the rank. The lamp is I/O, so it runs after the unlock:
-
-```go
-func (d *Dispatcher) Press(call HallCall) {
-	d.mu.Lock()
-	if _, lit := d.calls[call]; lit || d.onFire {
-		d.mu.Unlock()
-		return // a second press of a lit button changes nothing
-	}
-	d.seq++
-	d.calls[call] = &callState{seq: d.seq}
-	d.assign(call)
-	d.mu.Unlock()
-	d.panel.Lamp(call.Floor, call.Dir, true)
-}
-
-// assign gives call to the cheapest car that accepts it. The caller holds mu.
-func (d *Dispatcher) assign(call HallCall) {
-	rec := d.calls[call]
-	rec.car = ""
-	for _, car := range d.rank(call) { // eligible cars, cheapest first, ties by CarID
-		ev := Event{Kind: AddStop, Floor: call.Floor, Stop: hallStop(call.Dir)}
-		if car.TrySend(ev) {
-			rec.car = car.ID()
-			return
-		}
-	}
-	// No car can take it now. Retry gives it another chance.
-}
-```
-
-**Why not one shared mutex?** At 8 cars and 10 events per second each, a global mutex has no throughput problem. It fails on event order: sensor, timer and dispatcher goroutines race for the lock, so a later `DoorFullyClosed` can apply before an earlier `DoorBlocked`. It also fails on lock scope. A controller call of 50 ms inside the lock stops all cars, and a call outside it can interleave with the change of another goroutine. The actor removes both problems.
-
-## 18. Notification Flow
-
-```mermaid
-sequenceDiagram
-    participant H as Hardware
-    participant A as Car A goroutine
-    participant D as Dispatcher
-    participant B as Car B goroutine
-    participant P as Hall panel adapter
-    Note over A: holds hall call 9 Down
-    H->>A: Send(HardwareFault)
-    Note over A: state = Fault, clear stops
-    Note over A: publish snapshot, InPool = false
-    A->>D: Released(A, [9 Down])
-    Note over D: lock, rank skips A
-    D->>B: TrySend(AddStop 9 StopDown)
-    Note over D: table[9 Down] = B, unlock
-    Note over P: lamp 9 Down stays on
-```
-
-A car tells the dispatcher three things through `Listener`:
-
-| Call | When | Dispatcher action |
-|---|---|---|
-| `Served` | The door opened for a hall call. | Delete the call from the table; lamp off; lantern on. |
-| `Released` | Fault, fire recall, maintenance, a full car, or a hall call that reached a car outside the pool. | Assign each call again if this car still holds it. |
-| `Available` | `Reset`, or the end of maintenance. | `Retry` each call with no car, in press order. |
-
-> [!WARNING]
-> The car must publish its snapshot before it calls the listener. In the other order, the dispatcher reads `InPool = true` from the old snapshot and gives the released call back to the faulted car.
-
-A failed lamp or lantern does not undo a change. The panel calls run after the dispatcher unlocks, and the table stays the source of truth. A call with no eligible car stays in the table with `car = ""`. `Retry` runs on each `Available` and on a 1-second ticker, because a car sends no event when its load drops below `BypassLoad`.
-
-## 19. Concurrency Model
+## 20. Concurrency Model
 
 ```text
  hall panel adapter                        fire panel adapter
@@ -1261,104 +979,82 @@ A failed lamp or lantern does not undo a change. The panel calls run after the d
                                    Hardware
 ```
 
-The dispatcher uses a mutex, not an actor. Its critical section is short and has no I/O: one atomic load and one cost per car, then one `TrySend`. Hall presses arrive a few times per second.
+The dispatcher uses a mutex, not an actor: its critical section is short and has no I/O. `Press` holds the lock for the table update and the rank, and lights the lamp after the unlock.
 
-The two goroutine types call each other, so the lock order matters. A car goroutine calls `Released`, which takes the dispatcher lock. Under that lock, the dispatcher calls only `Snapshot` and `TrySend`, and neither waits on any car. So no cycle of waits can form.
-
-**Ownership invariant:** The state of a car is written by exactly one goroutine, its `Run` loop. Every other goroutine reads it only through the last published `Snapshot`, and changes it only through an `Event` on the inbox.
+**Ownership invariant:** the state of a car is written by exactly one goroutine, its `Run` loop. Every other goroutine reads it only through the last published `Snapshot`, and changes it only through an `Event` on the inbox.
 
 **Concurrency patterns:**
 
-- Actor, in `Car`: sensors, timers and the dispatcher all change one car. One goroutine applies their events in arrival order, so no data race can occur.
+- Actor, in `Car`: sensors, timers and the dispatcher all change one car. One goroutine applies their events in arrival order (Layer 4).
 
-## 20. Key Design Decisions and Rejected Alternatives
+## 21. Key Design Decisions and Rejected Alternatives
 
 ### The car orders its own stops
 
 **Chosen:** the dispatcher sends a floor and a reason with `AddStop`; `Stops` decides the order at each `FloorReached`.
 
-**Rejected: the dispatcher sends a full route.** The route is wrong after one floor. The dispatcher would also need the car's live position, which only the car has.
+**Rejected: the dispatcher sends a full route.** The route is wrong after one floor, and only the car has its live position.
 
-**Rejected: a sorted queue in the car.** It needs a sort on each insert and a second queue for the other direction. An array by floor gives a one-step insert and a scan of at most the floor count.
-
-**Rejected: two heaps, one for each direction.** A heap entry has no reason to stop, and a served stop needs a lazy delete. For 100 floors or fewer, a scan is as fast.
+**Rejected: serve stops in arrival order, or the nearest stop first.** FIFO travels 25 floors where LOOK travels 8, and SSTF can starve a far stop. Layer 1.
 
 ### A stop records a direction
 
-**Chosen:** a `Stop` bit set per floor with `StopCar`, `StopUp` and `StopDown`.
+**Chosen:** a `Stop` bit set per floor.
 
-**Rejected: a set of floors.** The car opens its door for a passenger who wants the other direction. It also clears a call that it did not serve.
+**Rejected: a set of floors.** The car opens its door for a passenger who wants the other direction. Layer 2.
 
-### The dispatcher assigns each hall call once
+### The cheapest car under LOOK, not the nearest
 
-**Chosen:** a hall call stays with its car until `Served`, or until the car releases it.
+**Chosen:** `LOOKCost` predicts the travel of each car under its own sweep.
 
-**Rejected: assign again on each tick.** The average wait can drop. But it needs a `RemoveStop` command and a race check, or two cars stop for one passenger. It is an extension, not the base design.
-
-**Rejected: send the call to every car.** Every car stops at the floor, and only one finds the passenger.
+**Rejected: the nearest car.** A car that is near but moves away arrives after 13 floors, not 1. Layer 3.
 
 ### One goroutine owns each car
 
 **Chosen:** an actor with one inbox, and an `atomic.Pointer[Snapshot]` for readers.
 
-**Rejected: a mutex per car.** It stops data races, but sensor, timer and dispatcher goroutines then race for the lock and lose the event order.
-
-**Rejected: one global mutex.** A slow hardware call under the lock stops every car.
+**Rejected: a mutex per car.** Sensor, timer and dispatcher goroutines race for the lock and lose the event order. Layer 4.
 
 ### Publish the snapshot before notify
 
 **Chosen:** `Handle` publishes the new `Snapshot`, then runs the queued `Listener` calls.
 
-**Rejected: notify inside the handler.** The dispatcher reads the old snapshot and gives a released call back to the same faulted car.
+**Rejected: notify inside the handler.** The dispatcher reads the old snapshot and gives a released call back to the faulted car. Layer 6.
 
 ### Fire recall goes straight to each car
 
-**Chosen:** the fire panel adapter calls `Send(StartFireRecall)` on each car and `FireRecall()` on the dispatcher.
+**Chosen:** the fire panel adapter calls `Send(StartFireRecall)` on each car.
 
-**Rejected: route fire recall through the dispatcher.** A dispatcher bug, a full inbox or a restart then delays a life-safety command.
+**Rejected: route fire recall through the dispatcher.** A dispatcher bug, a full inbox or a restart delays a life-safety command. Layer 7.
 
-## 21. Edge Cases the Interviewer Will Probe
+## 22. Edge Cases the Interviewer Will Probe
 
 | Scenario | Handling |
 |---|---|
-| Three passengers press Up at 5 | `Press` finds the call in the table and returns. One car gets it; the lamp lights once. |
-| Two passengers press different floors at the same moment | The dispatcher lock serializes the two `Press` calls. Each car's inbox serializes its events. Tested under `-race`. |
-| A hall call arrives after the car passed the slow-down point of that floor | The car already decided at `FloorReached`. The stop waits for the next sweep in its direction, and `LOOKCost` scores it as Case 4. |
-| An idle car with no stops gets a call at 8 | `ahead(f, None)` is false both ways. `Next` scans 1, 2, 3 floors away, Up before Down, and moves toward the nearest stop. |
-| A passenger at 4 wants Down while the car goes up to 8 | Rule 2: the car passes 4. It stops at 4 on the down sweep. |
+| A hall call arrives after the car passed the slow-down point of that floor | The car already decided at `FloorReached`. The stop waits for the next sweep in its direction. |
 | Up and Down are both pressed at the floor of an idle car | `Serve` picks Up first. After the door closes with no stop above, `decide` reopens the door for Down. |
 | A hall call arrives at a floor where the door is open, same direction | `addStop` calls `serveHere`: the dwell restarts and `Served` goes out. No new trip. |
-| The dispatcher assigns a call to a car that just faulted | `addStop` sees the car outside the pool and releases the call. The dispatcher assigns it to another car. |
 | A car's inbox is full | `TrySend` returns false. `assign` tries the next car in the rank. |
 | Every car is out of the pool | The call stays in the table with no car. `Retry` assigns it on `Available` or on the 1-second ticker, in press order. |
-| A full car reaches a floor with a hall call | It releases the hall call and passes. It still stops for car calls. `LOOKCost` returns `Ineligible` for it. |
 | The car is overloaded at a stop | `DwellExpired` restarts the dwell while load is above `OverLoad`. The door stays open. |
-| A passenger blocks the door again and again | Two reopens, then the door nudges closed with the light curtain off. |
-| The door motor jams | `DoorTimeout` fires. The car goes to `Fault` and releases its hall calls. |
-| An old dwell timer fires after a reopen | Its `Gen` does not match `c.gen`, so `doorEvent` ignores it. |
-| The dispatcher is down during a fire alarm | The fire panel sends `StartFireRecall` to each car directly with `Send`. |
 | The fire alarm starts while a passenger blocks the door | The car nudges the door closed, then goes to the recall floor. |
-| A car in `Fault` gets `StartFireRecall` | It ignores the command. A faulted car must not move. |
 | A passenger presses a car button during fire recall | `addStop` ignores car calls in `FireRecall`. |
-| A technician starts maintenance with passengers inside | The car releases its hall calls at once, finishes its car calls, then enters `Maintenance`. |
 | `Served` arrives for a call that is not in the table | The delete does nothing, and the lamp goes off. |
 | The dispatcher restarts | Cars keep and serve their hall calls. The hall panel adapter sends `Press` again for each lit button, which rebuilds the table. |
 
-## 22. Extension Points
+## 23. Extension Points
 
 | Extension | What changes |
 |---|---|
-| Destination dispatch | `HallCall` gains a destination. A new `CostFunc` scores pickup plus ride. The dispatcher sends a `StopCar` for the destination with the pickup. `Car` and `Stops` stay the same. |
-| ETA cost with door time | A new `CostFunc`: floors × floor time + stops × stop time, from `Snapshot.Stops`. The dispatcher stays the same. |
+| Destination dispatch | `HallCall` gains a destination. A new `CostFunc` scores pickup plus ride. `Car` and `Stops` stay the same. |
+| ETA cost with door time | A new `CostFunc`: floors × floor time + stops × stop time, from `Snapshot.Stops`. |
 | Zones and express cars | `Config` gains the floors a car serves. `CostFunc` returns `Ineligible` outside them. |
 | Assign again to a better car | A `RemoveStop` event kind in `Event`, and a re-rank on the `Dispatcher` ticker. |
-| Park idle cars | A `Parker` interface that the `Dispatcher` calls on `Available`. In the morning it sends idle cars to the lobby. |
-| Up-peak and down-peak modes | A scheduler swaps the `CostFunc` by time of day. |
-| Firefighter Phase II | A new `State` in `Car`, reached from `FireRecall` with a key switch. Only the firefighter's car calls apply. |
-| Metrics | Decorators around `Hardware`, `HallPanel` and `Listener`. The core code stays the same. |
+| Park idle cars | A `Parker` interface that the `Dispatcher` calls on `Available`. |
+| Firefighter Phase II | A new `State` in `Car`, reached from `FireRecall` with a key switch. |
 | More hardware outputs | Split `Hardware` into `Motion` and `Doors` before lights or fans join it. |
 
-## 23. Staff-Level Summary
+## 24. Staff-Level Summary
 
 ```text
 INPUT      hall buttons ──► HallPanel adapter         car buttons, sensors, timers
@@ -1371,8 +1067,8 @@ DECIDE     Dispatcher  ─ hall-call table, one mutex             │
                                 ▼                               ▼
 ACT        Car (one goroutine)  Actor + Command (Event inbox) ◄─┘
            which order          State machine: Car, Door
-                                LOOK: Stops rules 1 to 4
-                                │ publish, then notify (Observer: Served, Released)
+                                LOOK: Stops, direction-tagged
+                                │ publish, then notify: Served, Released
                                 ▼
 OUTPUT     Hardware (Adapter): Move, StopAt, OpenDoor, CloseDoor
            HallPanel (Adapter): Lamp, Lantern
@@ -1380,15 +1076,110 @@ OUTPUT     Hardware (Adapter): Move, StopAt, OpenDoor, CloseDoor
 
 ### Invariants
 
-1. **Single writer.** Only the car's `Run` goroutine writes car state. Others read the published `Snapshot` or send an `Event`.
-2. **Direction-tagged stops.** A car opens its door for a hall call only when it will leave in the call's direction.
-3. **No skipped stops.** A car keeps its direction while a stop lies ahead, and turns only when none does.
-4. **One owner per hall call.** Each lit hall call is in the dispatcher's table, held by at most one car, until a car reports `Served`.
-5. **Nothing dropped.** A car that cannot serve a hall call releases it, and the dispatcher assigns it again in press order.
-6. **The dispatcher never waits.** Under its lock, the dispatcher uses only atomic snapshot loads and `TrySend`.
-7. **Safety does not depend on the dispatcher.** Fire recall reaches each car directly, and the hardware controller enforces the interlocks.
+1. **Single writer.** Only the `Run` goroutine of a car writes its state. Others read the published `Snapshot` or send an `Event`. Safety.
+2. **Direction-tagged stops.** A car opens its door for a hall call only when it will leave in the direction of the call. Safety.
+3. **No skipped stops.** A car keeps its direction while a stop lies ahead, and turns only when none does. Liveness, while the car stays in the pool.
+4. **One owner per hall call.** Each lit hall call is in the table of the dispatcher, held by at most one car, until a car reports `Served`. Safety.
+5. **Nothing dropped.** A car that cannot serve a hall call releases it, and the dispatcher assigns it again in press order. Liveness, while some car is in the pool.
+6. **The dispatcher never waits.** Under its lock, the dispatcher uses only atomic snapshot loads and `TrySend`. Safety.
+7. **Safety does not depend on the dispatcher.** Fire recall reaches each car directly, and the hardware controller enforces the interlocks. Safety.
 
 ### Sources
 
 - [Elevator algorithm](https://en.wikipedia.org/wiki/Elevator_algorithm): SCAN and LOOK as disk scheduling.
 - [LOOK algorithm](https://en.wikipedia.org/wiki/LOOK_algorithm): the turn at the last request.
+
+## 25. Practice
+
+### Change One Requirement
+
+For each change, name the first decision and the smallest change. Then open the answers.
+
+1. Passengers enter their destination at a panel in the lobby.
+2. In the morning, idle cars wait at the lobby.
+3. Cars 1 to 4 serve floors 0 to 20, and cars 5 to 8 serve floors 0 and 21 to 40.
+4. The dispatcher may move a hall call to a better car after it assigned it.
+
+<details><summary>Answers</summary>1. The first decision is the call key: HallCall gains a destination, a new CostFunc scores pickup plus ride, and the dispatcher sends a StopCar for the destination with the pickup; Direction-tagged stops still holds. 2. A Parker interface that the Dispatcher calls on Available sends idle cars to the lobby; Single writer holds, because parking is one more AddStop event. 3. Config gains the floors a car serves, and CostFunc returns Ineligible outside them; One owner per hall call still holds. 4. A RemoveStop event kind and a re-rank on the ticker, with a check that the old car has not served it; One owner per hall call holds only if the old car confirms the RemoveStop before the dispatcher sends AddStop to the new car.</details>
+
+### Transfer Problem
+
+Give this to someone who has not read this page, or do it yourself in 25 minutes on a blank page.
+
+> Design the controller of a fleet of warehouse robots on one long aisle with 50 shelf positions. Pickers ask for a robot to bring a tote to a position, then go left or right; each robot also has tasks that its own screen adds. A dispatcher picks the robot for each pick request. A robot has a gripper that must confirm each grab within 5 seconds, and an emergency stop button on the wall must halt every robot even when the dispatcher is down. A robot with a low battery must give its requests to others.
+
+Write the operations, the owner of each piece of state, the invariants, the method signatures, and one trace of an input on which an obvious design fails.
+
+<details><summary>Answer key: one point each</summary>1. Each robot keeps its direction while a task lies ahead on the aisle, and turns only when none does. 2. A pick request records its position and the direction afterwards. 3. The dispatcher scores robots by their predicted travel under their own sweep, not by distance. 4. One goroutine owns each robot, with one inbox for commands, sensors and timers. 5. Each gripper timer has a generation, and a stale timer is ignored. 6. A robot with a low battery releases its pick requests after it publishes that it left the pool. 7. The emergency stop goes to every robot directly. Where a rule of this note does not apply as it is: a robot can leave the aisle to charge, so the pool changes by battery level, not only by state, and the cost must exclude a robot whose battery cannot finish the trip. A score is a diagnostic. It does not prove that the reader learned the method.</details>
+
+### Rebuild Check
+
+Two days after you read this page, take a blank page and 30 minutes, with no notes. Design the controller again: the types, `Stops.ShouldStop`, `Next` and `Serve`, `LOOKCost.Cost`, `Car.Run` and `Handle`, `doorEvent` and `leavePool`. Then check the result against each invariant of the Staff-Level Summary, and against your sketch from Try it yourself. Each invariant that your design breaks names the layer to read again.
+
+### Recall Cards
+
+<details><summary>P1. In what order does a car serve 8, 2, 7, 1 from floor 0?</summary>1, 2, 7, 8: LOOK keeps the direction while a stop lies ahead. Counterexample: FIFO travels 25 floors, and SSTF can starve a far stop.</details>
+
+<details><summary>P2. A passenger at 4 wants Down; the car goes up to 8. Does it stop at 4?</summary>No: the stop records Down, so the car passes 4 and stops there on the way down. Counterexample: stops as floors only open the door for the wrong direction.</details>
+
+<details><summary>P3. Which car takes Up at 7: A at 6 that moves down to 0, or B at 2 that moves up?</summary>B, at 5 floors; A must finish its sweep first, 13 floors. Counterexample: the nearest car picks A.</details>
+
+<details><summary>P4. What keeps the events of one car in order?</summary>One goroutine owns the car and takes every event from one inbox; readers use a published snapshot. Counterexample: a mutex lets DoorFullyClosed apply before an earlier DoorBlocked.</details>
+
+<details><summary>P5. Why does each timer carry a generation?</summary>A stale timer can fire after the door changed state; a generation that does not match is ignored. Counterexample: an old dwell closes the door on a passenger after a second press.</details>
+
+<details><summary>P6. A car faults with hall calls. What happens to them?</summary>It publishes its new snapshot, then releases them, and the dispatcher assigns them to other cars. Counterexample: a release before publish sends the call back to the faulted car.</details>
+
+<details><summary>P7. How does fire recall reach a car when the dispatcher is down?</summary>The fire panel sends StartFireRecall to each car directly with Send. Counterexample: through the dispatcher, a restart or a full inbox delays the recall.</details>
+
+<details><summary>Invariant: Single writer</summary>Only Run writes the state of a car. Counterexample: a goroutine that writes car fields directly races with Run.</details>
+
+<details><summary>Invariant: Direction-tagged stops</summary>The door opens for a hall call only in its direction. Counterexample: a car that moves up opens at 4 for a Down call.</details>
+
+<details><summary>Invariant: No skipped stops</summary>Keep the direction while a stop lies ahead. Counterexample: nearest-first moves between 4 and 6 for ever while 9 waits.</details>
+
+<details><summary>Invariant: One owner per hall call</summary>At most one car holds each call until Served. Counterexample: a call sent to every car makes every car stop.</details>
+
+<details><summary>Invariant: Nothing dropped</summary>A car that cannot serve releases, and the dispatcher retries in press order. Counterexample: a faulted car that keeps its calls leaves passengers waiting for ever.</details>
+
+<details><summary>Invariant: The dispatcher never waits</summary>Under its lock, only Snapshot and TrySend. Counterexample: a Send that waits on a stuck car freezes every press.</details>
+
+<details><summary>Invariant: Safety does not depend on the dispatcher</summary>Fire recall goes straight to each car. Counterexample: a recall routed through the dispatcher stops when it restarts.</details>
+
+## 26. Principles and Where Else They Apply
+
+| Principle | Holds when | Other notes |
+|---|---|---|
+| P1. Keep the direction while work lies ahead, and turn only when none does | A far request must get a bound on its wait, and the work lies on one line. | None yet |
+| P2. Record why a stop exists, not only where it is | The same place can be wanted for different reasons, and a stop for one reason does not serve the other. | None yet |
+| P3. Predict a cost with the same rules that the target will follow | The target decides its own order, and the predictor can read its current plan. | None yet |
+| P4. Let one goroutine own the state, take its inputs from one inbox, and publish an immutable snapshot for readers | Several sources change one object and their order matters, and readers can use a value that is one event old. | [Text editor](text-editor-lld.md): one goroutine owns the editor; others read a snapshot. |
+| P5. Tag each timer with a generation, and ignore a timer from an old one | A timer cannot be cancelled reliably once it fires, and only the newest timer may act. | None yet |
+| P6. Give back work that you cannot do, after you publish that you cannot do it | The one who reassigns the work reads your published state to choose the next owner. | None yet |
+| P7. Send safety commands on a path that bypasses the optional components | The optional component can be down, slow or full when the safety command matters. | None yet |
+
+## 27. Evidence
+
+The lab is [labs/lld/elevator](../../labs/lld/elevator/). `go test -race ./...` passes all 24 tests.
+
+| Claim | Test | Status |
+|---|---|---|
+| LOOK serves car calls in sweep order (Layer 1). | `TestLOOKSweepOrder` | Passes |
+| `ShouldStop` follows the two stop rules (Layer 2). | `TestShouldStop` | Passes |
+| Hall calls keep their direction in the running example (Layer 2). | `TestHallCallsKeepTheirDirection` | Passes |
+| The turn point serves the other direction, and both buttons at one floor are served in turn (Layer 2). | `TestTurnPointServesTheOtherWay`, `TestBothButtonsAtOneFloor` | Passes |
+| `Serve` announces the direction for the lantern (Layer 2). | `TestServeAnnouncesDirection` | Passes |
+| `LOOKCost` returns the costs of the four cases (Layer 3). | `TestLOOKCostCases` | Passes |
+| The nearest car is not the cheapest (Layer 3). | `TestNearestCarIsNotTheCheapest` | Passes |
+| A second press changes nothing, and Served clears the lamp (Layer 3). | `TestSecondPressChangesNothing`, `TestServedClearsTheLamp` | Passes |
+| A full inbox falls to the next car (Layer 4). | `TestFullInboxFallsToNextCar` | Passes |
+| Many presses and snapshot reads at once, with real car goroutines, have no race (Layer 4). | `TestConcurrentPresses` | Passes |
+| A stale dwell timer is ignored (Layer 5). | `TestStaleDwellTimerIsIgnored` | Passes |
+| A blocked door reopens, then nudges (Layer 5). | `TestBlockedDoorReopensThenNudges` | Passes |
+| An overloaded car holds the door, and a hall call at the open door is served (Layer 5). | `TestOverloadHoldsTheDoor`, `TestHallCallAtTheOpenDoor` | Passes |
+| A door timeout faults the car and releases its calls (Layers 5 and 6). | `TestDoorTimeoutFaultsAndReleases` | Passes |
+| Released calls move to another car; calls with no car retry in press order (Layer 6). | `TestReleasedCallsMoveToAnotherCar`, `TestWaitingCallsRetryInPressOrder` | Passes |
+| A full car skips hall calls; maintenance finishes car calls (Layer 6). | `TestFullCarSkipsHallCalls`, `TestMaintenanceFinishesCarCalls` | Passes |
+| Fire recall sends every car to floor 0, drops hall calls, and a faulted car ignores it (Layer 7). | `TestFireRecall`, `TestFireRecallDropsHallCalls`, `TestFaultedCarIgnoresFireRecall` | Passes |
+| Fire recall reaches the cars while the dispatcher is down (Layer 7). | None | Not checked |
+| The transfer-problem score shows that a reader learned the method. | None | Not checked |

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1160" height="440" viewBox="0 0 1160 440" role="img" aria-labelledby="title desc">
+  <title id="title">The components of the rate limiter</title>
+  <desc id="desc">A client sends a request. The middleware turns it into a Request and calls Limiter.Allow. The limiter finds the rules for the request and calls Take on the algorithm of each rule, then returns one Decision. The middleware runs the API handler when the request is allowed, or returns 429 with Retry-After. The limiter sends denials and store errors to the Observer. A shared store for many instances is one more Algorithm.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .r { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .m { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .alt { fill: #fafaf9; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .flow { fill: none; stroke: #9a4d30; stroke-width: 2; }
+      .aux { fill: none; stroke: #78716c; stroke-width: 2; stroke-dasharray: 7 4; }
+    </style>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+    <marker id="aW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1160" height="440" fill="#fff"/>
+  <rect class="box" x="30" y="90" width="160" height="110" rx="10"/>
+  <text class="t" x="110" y="141" text-anchor="middle">Client</text>
+  <text class="s" x="110" y="165" text-anchor="middle">an API caller</text>
+  <rect class="box" x="300" y="80" width="190" height="130" rx="10"/>
+  <text class="t" x="395" y="132" text-anchor="middle">Middleware</text>
+  <text class="s" x="395" y="156" text-anchor="middle">HTTP request in,</text>
+  <text class="s" x="395" y="174" text-anchor="middle">status and headers out</text>
+  <rect class="box" x="600" y="70" width="200" height="150" rx="10"/>
+  <text class="t" x="700" y="118" text-anchor="middle">Limiter</text>
+  <text class="s" x="700" y="142" text-anchor="middle">finds the rules</text>
+  <text class="s" x="700" y="160" text-anchor="middle">for the request</text>
+  <text class="r" x="700" y="188" text-anchor="middle">charges all or none</text>
+  <rect class="box" x="920" y="70" width="210" height="150" rx="10"/>
+  <text class="t" x="1025" y="118" text-anchor="middle">Algorithm</text>
+  <text class="s" x="1025" y="142" text-anchor="middle">one per rule: token</text>
+  <text class="s" x="1025" y="160" text-anchor="middle">bucket or a window</text>
+  <text class="r" x="1025" y="188" text-anchor="middle">counts each key</text>
+  <rect class="box" x="300" y="310" width="190" height="90" rx="10"/>
+  <text class="t" x="395" y="351" text-anchor="middle">API handler</text>
+  <text class="s" x="395" y="375" text-anchor="middle">runs when allowed</text>
+  <rect class="box" x="600" y="310" width="200" height="90" rx="10"/>
+  <text class="t" x="700" y="351" text-anchor="middle">Observer</text>
+  <text class="s" x="700" y="375" text-anchor="middle">metrics and alerts</text>
+  <rect class="alt" x="920" y="310" width="210" height="90" rx="10"/>
+  <text class="t" x="1025" y="342" text-anchor="middle">Shared store</text>
+  <text class="s" x="1025" y="366" text-anchor="middle">one more Algorithm,</text>
+  <text class="s" x="1025" y="384" text-anchor="middle">for many instances</text>
+  <path class="flow" d="M190,120 H298" marker-end="url(#aF)"/>
+  <text class="m" x="245" y="112" text-anchor="middle">request</text>
+  <path class="flow" d="M300,180 H192" marker-end="url(#aF)"/>
+  <text class="m" x="245" y="156" text-anchor="middle">429,</text>
+  <text class="m" x="245" y="172" text-anchor="middle">Retry-After</text>
+  <path class="flow" d="M490,120 H598" marker-end="url(#aF)"/>
+  <text class="m" x="545" y="112" text-anchor="middle">Allow</text>
+  <path class="flow" d="M600,180 H492" marker-end="url(#aF)"/>
+  <text class="m" x="545" y="172" text-anchor="middle">Decision</text>
+  <path class="flow" d="M800,120 H918" marker-end="url(#aF)"/>
+  <text class="m" x="860" y="96" text-anchor="middle">Take,</text>
+  <text class="m" x="860" y="112" text-anchor="middle">one per rule</text>
+  <path class="flow" d="M395,210 V308" marker-end="url(#aF)"/>
+  <text class="m" x="407" y="265" text-anchor="start">allowed</text>
+  <path class="aux" d="M700,220 V308" marker-end="url(#aW)"/>
+  <text class="m" x="712" y="258" text-anchor="start">denials,</text>
+  <text class="m" x="712" y="274" text-anchor="start">store errors</text>
+  <path class="aux" d="M1025,220 V308" marker-end="url(#aW)"/>
+  <text class="m" x="1037" y="268" text-anchor="start">or</text>
+</svg>

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="330" viewBox="0 0 1200 330" role="img" aria-labelledby="title desc">
   <title id="title">Dinner ₹900: paid, owed, debts</title>
-  <desc id="desc">Alice pays the full 900 rupees. Alice, Bob and Carol each owe 300. Alice&#x27;s own share cancels, so the bill leaves two debts: Bob owes Alice 300 and Carol owes Alice 300.</desc>
+  <desc id="desc">Alice pays the full 900 rupees. Alice, Bob and Carol each owe 300. Alice&#x27;s own share cancels, so the expense leaves two debts: Bob owes Alice 300 and Carol owes Alice 300.</desc>
 
   <defs>
     <style>

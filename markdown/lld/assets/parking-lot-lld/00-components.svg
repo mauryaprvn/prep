@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1140" height="430" viewBox="0 0 1140 430" role="img" aria-labelledby="title desc">
+  <title id="title">The components of the parking lot</title>
+  <desc id="desc">Entrance lanes, pay stations and exit lanes call the Lot. The Lot asks the Allocator for a free spot that fits and gives it back at exit, and asks Pricing for the fee of a stay. For a payment, the Lot calls Payments outside its lock. Display boards read the free counts from the Lot.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .r { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 600; }
+      .m { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .flow { fill: none; stroke: #9a4d30; stroke-width: 2; }
+      .read { fill: none; stroke: #78716c; stroke-width: 2; stroke-dasharray: 7 4; }
+    </style>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+    <marker id="aR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1140" height="430" fill="#fff"/>
+
+  <rect class="box" x="30" y="40" width="180" height="70" rx="10"/>
+  <text class="t" x="120" y="70" text-anchor="middle">Entrance lane</text>
+  <text class="s" x="120" y="92" text-anchor="middle">reads plate and type</text>
+
+  <rect class="box" x="30" y="150" width="180" height="70" rx="10"/>
+  <text class="t" x="120" y="180" text-anchor="middle">Pay station, app</text>
+  <text class="s" x="120" y="202" text-anchor="middle">shows and pays the due</text>
+
+  <rect class="box" x="30" y="260" width="180" height="70" rx="10"/>
+  <text class="t" x="120" y="290" text-anchor="middle">Exit lane</text>
+  <text class="s" x="120" y="312" text-anchor="middle">opens on no error</text>
+
+  <rect class="box" x="420" y="120" width="200" height="130" rx="10"/>
+  <text class="t" x="520" y="160" text-anchor="middle">Lot</text>
+  <text class="s" x="520" y="184" text-anchor="middle">tickets and free spots</text>
+  <text class="s" x="520" y="202" text-anchor="middle">Enter, Pay, Exit</text>
+  <text class="r" x="520" y="232" text-anchor="middle">one lock, no I/O</text>
+
+  <rect class="box" x="830" y="30" width="180" height="90" rx="10"/>
+  <text class="t" x="920" y="66" text-anchor="middle">Allocator</text>
+  <text class="s" x="920" y="90" text-anchor="middle">nearest spot that fits</text>
+
+  <rect class="box" x="830" y="150" width="180" height="90" rx="10"/>
+  <text class="t" x="920" y="186" text-anchor="middle">Pricing</text>
+  <text class="s" x="920" y="210" text-anchor="middle">the fee of a stay</text>
+
+  <rect class="box" x="830" y="270" width="180" height="90" rx="10"/>
+  <text class="t" x="920" y="306" text-anchor="middle">Payments</text>
+  <text class="s" x="920" y="330" text-anchor="middle">card or cash provider</text>
+
+  <rect class="box" x="420" y="320" width="200" height="80" rx="10"/>
+  <text class="t" x="520" y="354" text-anchor="middle">Display board</text>
+  <text class="s" x="520" y="376" text-anchor="middle">free spots per floor</text>
+
+  <path class="flow" d="M210,75 H330 V150 H418" marker-end="url(#aF)"/>
+  <text class="m" x="240" y="66">Enter</text>
+  <line class="flow" x1="210" y1="185" x2="418" y2="185" marker-end="url(#aF)"/>
+  <text class="m" x="240" y="176">Due, Pay</text>
+  <path class="flow" d="M210,295 H330 V220 H418" marker-end="url(#aF)"/>
+  <text class="m" x="240" y="286">Exit</text>
+
+  <path class="flow" d="M620,150 H720 V75 H828" marker-end="url(#aF)"/>
+  <text class="m" x="632" y="140">Take, Release</text>
+  <line class="flow" x1="620" y1="195" x2="828" y2="195" marker-end="url(#aF)"/>
+  <text class="m" x="640" y="186">Fee(in, out)</text>
+  <path class="flow" d="M620,230 H720 V315 H828" marker-end="url(#aF)"/>
+  <text class="m" x="726" y="336">Charge(key)</text>
+  <text class="m" x="726" y="352">no lock held</text>
+
+  <line class="read" x1="520" y1="318" x2="520" y2="252" marker-end="url(#aR)"/>
+  <text class="m" x="532" y="290">Free(), each second</text>
+</svg>

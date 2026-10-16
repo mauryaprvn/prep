@@ -1,23 +1,23 @@
 # LRU Cache LLD
 
-> Design an in-memory cache with a fixed capacity. `get(key)` returns the value and `put(key, value)` stores it, both in O(1). When the cache is full, `put` evicts the least recently used key. A driver reads commands from a static script and from the console (dynamic input), and prints a result for each. Follow-up: change the eviction to least frequently used (LFU) with the fewest changes.
-
 ## 1. Interview Positioning
 
-What the interviewer grades:
+- Speed: how do `Get`, `Put` and the eviction each run in O(1)?
+- Change: the interviewer asks for LFU. What in your code changes?
+- Input: a static script and the console send commands. How many parsers does the program have?
+- Typos: a person types a bad command. Does the session end?
+- Locks: `Get` only reads. Can it take a read lock?
+- Follow-up: in LFU, a full cache gets a new key. Which key leaves?
 
-- O(1) `Get` and `Put`: a hash map finds a key, and a doubly linked list with sentinels keeps the recency order.
-- The eviction rule behind one interface, `EvictionPolicy`, that sees keys only. `Cache` stores the values and never knows the rule.
-- One input path. Static and dynamic input are both an `io.Reader`, so one parser and one runner serve both, and a test of one tests the other.
-- A bad input line prints an error, and the run goes on. A typo must not end an interactive session.
-- LFU as one new type and one factory case. Each LFU frequency bucket is an `LRU`, so LFU has no list code of its own.
-- The order inside `Put`: evict, then add. LRU works with either order; with add-then-evict, LFU evicts the key it just added.
-
-**Staff signal:** A strong answer adds LFU as one new file with no edit to `Cache`, and one script shows a different victim under each policy.
+**Staff signal:** The candidate states each guarantee with its assumptions, and shows the input on which the obvious design fails.
 
 ## 2. What Are We Designing?
 
-An in-process cache library and a small command-line driver. The library holds the cache and two eviction policies. The driver reads commands, runs them on the cache, and prints one result line for each command. A distributed cache, persistence and TTL are out of scope; see Extension Points.
+> Design an in-memory cache with a fixed capacity. `get(key)` returns the value and `put(key, value)` stores it, both in O(1). When the cache is full, `put` evicts the least recently used key. A runner reads commands from a static script and from the console, and prints a result for each. Follow-up: change the eviction policy to least frequently used (LFU) with the fewest changes.
+
+The design is an in-process cache library and a small command-line program. The library holds the cache and two eviction policies; `Runner` reads commands, runs them on the cache, and prints one result line for each. A distributed cache, persistence and TTL are out of scope.
+
+![Cache and LRU after PUT a 1, PUT b 2, PUT c 3, GET a](assets/lru-cache-lld/01-cache-and-lru.svg)
 
 | Action | What it does | Writes? |
 |---|---|---|
@@ -25,7 +25,7 @@ An in-process cache library and a small command-line driver. The library holds t
 | `Put` | Store a value. If the key is new and the cache is full, evict the victim first. | Yes |
 | `Delete` | Remove a key from the cache and from the policy. | Yes |
 | `Len` | Return the number of keys. | No |
-| `Runner.Run` | Read commands from static or dynamic input until EOF or `EXIT`, and print a result line for each. | Yes |
+| `Runner.Run` | Read commands from the static script or the console until EOF or `EXIT`, and print a result line for each. | Yes |
 
 ## 3. Glossary
 
@@ -34,36 +34,32 @@ An in-process cache library and a small command-line driver. The library holds t
 | Capacity | The most keys the cache holds. `New` fixes it, and it is at least 1. |
 | Access | A `Get` that finds its key, or a `Put` on a key that is already in the cache. |
 | Recency order | The keys sorted by their last access, newest first. |
-| Policy | The `EvictionPolicy` value that tracks keys and chooses the victim. |
+| Eviction policy | The `EvictionPolicy` value that tracks keys and chooses the victim. |
 | Victim | The key that the policy chooses to leave a full cache. |
-| Evict | Remove the victim, so that a new key fits. |
 | Sentinel | A list node with no key: `head` at the front, `tail` at the back. |
 | Frequency | The number of accesses to a key since it entered the cache. `Add` counts as 1. |
 | Bucket | The keys with one frequency, held in one `LRU`. |
 | `minFreq` | The lowest frequency that has a bucket. 0 means unknown. |
-| Static input | Commands fixed before the run: `DemoScript`, a constant in the binary. |
-| Dynamic input | Commands that arrive while the program runs, on standard input: a person who types, a pipe, or a file. |
+| Static script | Commands fixed before the run: `DemoScript`, a constant in the binary. |
+| Console | Commands that arrive on standard input while the program runs: a person who types, a pipe, or a file. |
 | Command | One parsed input line: an `Op`, a key and a value. |
-| Result line | The one line of output that the driver prints for each command. |
+| Result line | The one line of output that `Runner` prints for each command. |
 
 ## 4. Clarifying Questions
 
 | Question | What it changes |
 |---|---|
-| Is capacity a count of keys or of bytes? | Keys: `Put` evicts one key when `len(items) == capacity`. Bytes need a size function and a loop that evicts until the new value fits. |
-| What does `Get` return for a key that is not in the cache? | `(zero value, false)`; the driver prints `NOT FOUND`. LeetCode's -1 fails when -1 is a real value. |
-| Is `Put` on a key in the cache an access? | Yes: LRU moves the key to the front, and LFU adds 1 to its frequency. The size does not change, so nothing is evicted. |
-| Is `Delete` needed? | Yes. The policy then needs `Remove`, and in LFU a delete can leave `minFreq` at an empty bucket (section 15). |
-| Do several goroutines use one cache? | Yes. One mutex in `Cache` covers the map and the policy together. |
-| Where does static input come from? | `DemoScript`, a constant in the binary. The flag `-demo` runs it. |
-| What is dynamic input? | Lines on standard input: typed at the terminal, or sent through a pipe or a file. The run ends at `EXIT` or EOF. |
+| Is capacity a count of keys or of bytes? | Keys: `Put` evicts one key when `len(items) == capacity`. Layer 1. |
+| Must the rule be easy to change? | Yes, the follow-up asks for LFU. The rule lives behind `EvictionPolicy`. Layer 2. |
+| Is `Put` on a key in the cache an access? | Yes, and the size does not change, so nothing is evicted. Layer 2. |
+| Where does the static script come from? | `DemoScript`, a constant in the binary. Both inputs go through one parser. Layer 3. |
+| What happens on a bad line? | `Runner` prints `ERROR: <reason>` and reads the next line. Layer 4. |
+| Do several goroutines use one cache? | Yes. One mutex in `Cache` covers the map and the policy together. Layer 5. |
+| LFU: which key leaves on a tie? | The least recently used key among those with the lowest frequency, as in LeetCode 460. Layer 6. |
+| What does `Get` return for a key that is not in the cache? | `(zero value, false)`; `Runner` prints `NOT FOUND`. LeetCode's -1 fails when -1 is a real value. |
 | What is the command format? | One command on each line: `PUT key value`, `GET key`, `DELETE key`, `SIZE`, `EXIT`. A `#` starts a comment. |
-| What happens on a bad line? | The driver prints `ERROR: <reason>` and reads the next line. |
-| How does the user choose the policy? | The flag `-policy lru` or `-policy lfu`. `NewPolicy` turns the name into a policy. |
-| LFU: which key leaves on a tie? | The least recently used key among those with the lowest frequency, as in LeetCode 460. |
-| LFU: does a key keep its frequency after it leaves? | No. A key that comes back starts at 1, and frequencies never decay. |
 
-**Assumptions:** capacity counts keys; one process; keys are `comparable` and values are any type; the driver uses string keys and values, each one word; the defaults are `-policy lru` and `-capacity 2`.
+**Assumptions:** capacity counts keys; one process; keys are `comparable` and values are any type; `Runner` uses string keys and values, each one word; the defaults are `-policy lru` and `-capacity 2`.
 
 ## 5. Requirements and Use Cases
 
@@ -71,33 +67,417 @@ An in-process cache library and a small command-line driver. The library holds t
 |---|---|---|
 | O(1) get and put | A cache with one million keys gets a `Get` hit. | Two map lookups and six pointer writes. No step scans the keys. |
 | Evict the least recent key | Capacity 2: `PUT a 1`, `PUT b 2`, `GET a`, `PUT c 3`. | `OK, evicted b`. The `GET` made `a` recent, so `a` stays. |
+| A policy apart from the cache | The interviewer asks for LFU. | Only `lfu.go` and one line of `policy.go` are new. |
 | Replace without eviction | Capacity 2 and full. `PUT a 9` on a key in the cache. | `OK`. The size stays 2, and `GET a` prints `9`. |
-| Delete | `DELETE a`, then `DELETE a` again. | `DELETED`, then `NOT FOUND`. |
-| Static input | `lrucache -demo` | The 11 commands of `DemoScript` run. Each line is echoed above its result. |
-| Dynamic input | A person types `PUT x 1`, then `GET x`. | `OK`, then `1`. The program waits for the next line until `EXIT` or Ctrl-D. |
+| One input path | `lrucache -demo`, and a person who types the same lines. | The same result lines. |
 | Bad input line | A person types `FETCH x`, then `PUT y`. | `ERROR: unknown command "FETCH"`, then `ERROR: PUT takes 2 argument(s), got 1`. The session goes on. |
-| LFU follow-up | `lrucache -demo -policy lfu` | `PUT c 3` prints `OK, evicted b`, not `evicted a`. Only `lfu.go` and one line of `policy.go` are new. |
-| LFU tie | Capacity 2: `PUT a 1`, `PUT b 2`, `GET b`, `GET a`, `PUT c 3`. | Both keys are at frequency 2. `b` reached 2 first, so `b` is evicted. |
 | Concurrent use | 8 goroutines run 5,000 random `Put`, `Get` and `Delete` calls each. | No data race under `-race`. The map and the policy hold the same keys at the end. |
+| LFU follow-up | `lrucache -demo -policy lfu` | `PUT c 3` prints `OK, evicted b`, not `evicted a`. |
+| LFU tie | Capacity 2: `PUT a 1`, `PUT b 2`, `GET b`, `GET a`, `PUT c 3`. | Both keys are at frequency 2. `b` reached 2 first, so `b` is evicted. |
 
-## 6. How We Derive the Entities
+**Try it yourself:** sketch the classes and their operations, then read on.
 
-**Nouns:** cache, capacity, key, value, least recently used key, eviction, driver, static script, console, command, result, least frequently used key.
+## 6. Layer 1: O(1) Get, Put and Evict
+
+**Requirement:** a cache with one million keys is full and gets a new key. The least recently used key leaves, and `Get` and `Put` stay O(1).
+
+**First attempt: a map with a last-access time on each key.**
+
+```text
+items: a{t=1} b{t=5} c{t=3} ... one million keys
+Put(new key) when full: read every t to find the smallest
+cost: one million reads for one Put
+```
+
+**Fails because:** each eviction is O(n), and a full cache evicts on every new key. That breaks O(1) get and put. A slice in recency order fails too: a `Get` hit moves its key to the front, which copies O(n) elements. A singly linked list fails because an unlink needs the node before, and only a scan finds it.
+
+**Invariant (safety):** the list holds exactly the keys of `nodes`, in recency order, and `tail.prev` is the least recent key.
+
+**Smallest change:** `LRU`, a map from key to `node` and a doubly linked list between two sentinels. The map finds a node; `prev` lets a node unlink itself; `tail.prev` is the victim. `pushFront` and `unlink` are the only code that writes list pointers:
+
+:: tab Generic
+```go
+// Access moves a key to the front.
+func (l *LRU[K]) Access(key K) {
+	n := l.nodes[key]
+	l.unlink(n)
+	l.pushFront(n)
+}
+
+// Evict removes and returns the least recent key.
+func (l *LRU[K]) Evict() (K, bool) {
+	key, ok := l.Oldest() // tail.prev.key
+	if ok {
+		l.Remove(key)
+	}
+	return key, ok
+}
+
+func (l *LRU[K]) pushFront(n *node[K]) {
+	n.prev = &l.head
+	n.next = l.head.next
+	l.head.next.prev = n
+	l.head.next = n
+}
+
+func (l *LRU[K]) unlink(n *node[K]) {
+	n.prev.next = n.next
+	n.next.prev = n.prev
+}
+```
+
+:: tab Non-generic
+```go
+// Access moves a key to the front.
+func (l *LRU) Access(key string) {
+	n := l.nodes[key]
+	l.unlink(n)
+	l.pushFront(n)
+}
+
+// Evict removes and returns the least recent key.
+func (l *LRU) Evict() (string, bool) {
+	key, ok := l.Oldest() // tail.prev.key
+	if ok {
+		l.Remove(key)
+	}
+	return key, ok
+}
+
+func (l *LRU) pushFront(n *node) {
+	n.prev = &l.head
+	n.next = l.head.next
+	l.head.next.prev = n
+	l.head.next = n
+}
+
+func (l *LRU) unlink(n *node) {
+	n.prev.next = n.next
+	n.next.prev = n.prev
+}
+```
+
+The sentinels give every real node a node on each side, so `pushFront` and `unlink` have no nil branch, and a list of one key needs no special code. `Add` makes a node, stores it in `nodes`, and calls `pushFront`; `Remove` calls `unlink` and deletes the map entry.
+
+![LRU.Access(b): unlink b, then push it after head](assets/lru-cache-lld/03-access-pointer-walk.svg)
+
+In the figure, `Access(b)` unlinks b with two writes and pushes it after `head` with four. No step searches the list.
+
+### Your turn
+
+The list is `head ⇄ b ⇄ a ⇄ tail`. `GET a` hits. Which pointers change?
+
+<details><summary>Answer</summary>unlink(a): b.next = tail, tail.prev = b. pushFront(a): a.prev = head, a.next = b, b.prev = a, head.next = a. Six writes, no search; the list becomes head ⇄ a ⇄ b ⇄ tail.</details>
+
+> [!IMPORTANT]
+> **P1. Pair a map with a doubly linked list: the map finds an item, and the list keeps the order.** Holds when each access moves one known item, and the victim is always at one end.
+
+## 7. Layer 2: The Policy Apart From the Cache
+
+**Requirement:** the interviewer asks for LFU. Only `lfu.go` and one line of `policy.go` are new; `Cache`, `Get`, `Put` and `Delete` do not change.
+
+**First attempt: the LRU order inside `Cache`, as in LeetCode 146.**
+
+```text
+type Cache struct { items map[K]*node; head, tail node }
+Get   find the node, move it to the front
+Put   replace, or evict tail.prev and push a new node
+"now LFU"   Get, Put and Delete all change; the list code is copied
+```
+
+**Fails because:** the order rule and the storage are one type, so each new rule edits `Get`, `Put` and `Delete`, which breaks A policy apart from the cache.
+
+**Invariant (safety):** after every public call, `Cache.items` and the policy hold exactly the same keys, and `Cache` never reads the order.
+
+**Smallest change:** the strategy `EvictionPolicy`, which sees keys only, and a `Cache` that stores the values and calls the four policy methods. `Put` checks for the key first, so a replace never evicts, and evicts before it adds (Layer 6 needs this order):
+
+:: tab Generic
+```go
+// Put stores value under key. When the cache was full, it returns the evicted key and true.
+func (c *Cache[K, V]) Put(key K, value V) (evicted K, ok bool) {
+	c.mu.Lock() // Layer 5
+	defer c.mu.Unlock()
+	if _, found := c.items[key]; found { // replace: the size does not change
+		c.items[key] = value
+		c.policy.Access(key)
+		return evicted, false
+	}
+	if len(c.items) == c.capacity { // evict first, then add
+		if evicted, ok = c.policy.Evict(); ok {
+			delete(c.items, evicted)
+		}
+	}
+	c.items[key] = value
+	c.policy.Add(key)
+	return evicted, ok
+}
+```
+
+:: tab Non-generic
+```go
+// Put stores value under key. When the cache was full, it returns the evicted key and true.
+func (c *Cache) Put(key, value string) (evicted string, ok bool) {
+	c.mu.Lock() // Layer 5
+	defer c.mu.Unlock()
+	if _, found := c.items[key]; found { // replace: the size does not change
+		c.items[key] = value
+		c.policy.Access(key)
+		return "", false
+	}
+	if len(c.items) == c.capacity { // evict first, then add
+		if evicted, ok = c.policy.Evict(); ok {
+			delete(c.items, evicted)
+		}
+	}
+	c.items[key] = value
+	c.policy.Add(key)
+	return evicted, ok
+}
+```
+
+`Get` calls `Access` only on a hit, so a miss changes nothing. The cost of the split is a second map: a `Get` hit does two hash lookups instead of one. `NewPolicy` turns the name from `-policy` into an `EvictionPolicy`, so a new rule adds one case.
+
+### Your turn
+
+Capacity 2, full with `a` and `b`. `PUT a 9`. What happens if `Put` checks `len == capacity` before it checks for the key?
+
+<details><summary>Answer</summary>It evicts a key for no reason: the cache is full, so it evicts b (or a itself), although a replace does not change the size. With the presence check first, Put replaces the value, calls Access, and evicts nothing.</details>
+
+> [!IMPORTANT]
+> **P2. Keep the rule that chooses apart from the storage that it chooses from.** Holds when the rule is likely to change, and it needs only the keys, not the values.
+
+## 8. Layer 3: One Input Path
+
+**Requirement:** `lrucache -demo` runs the static script, and a person who types the same lines at the console gets the same result lines.
+
+**First attempt: the demo calls `cache.Put` and `cache.Get` directly in `main`.**
+
+```text
+demo      main: cache.Put("a","1"); print "OK"
+console   Runner: Parse("PUT a 1"); exec; print the result
+change    exec now prints "OK, evicted a"; the demo still prints "OK"
+```
+
+**Fails because:** the demo tests neither the parser nor the result format, and the two inputs can print different results for one command. That breaks One input path.
+
+**Invariant (safety):** the static script and the console go through the same `Parse` and `Run`.
+
+**Smallest change:** both inputs are an `io.Reader`: `StaticScript` is `strings.NewReader(DemoScript)`, and `Console` is `os.Stdin`. `Runner.Run` reads lines from any `Reader`, and `Parse` turns each line into a `Command`:
+
+![The static script and the console through one Runner](assets/lru-cache-lld/02-input-flow.svg)
+
+```go
+func (r *Runner) Run(in io.Reader) error {
+	sc := bufio.NewScanner(in)
+	for sc.Scan() {
+		line := sc.Text()
+		if i := strings.IndexByte(line, '#'); i >= 0 {
+			line = line[:i] // a comment runs to the end of the line
+		}
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if r.Echo {
+			fmt.Fprintf(r.out, "> %s\n", line)
+		}
+		cmd, err := Parse(line)
+		if err != nil {
+			fmt.Fprintf(r.out, "ERROR: %v\n", err) // Layer 4
+			continue
+		}
+		if cmd.Op == OpExit {
+			return nil
+		}
+		fmt.Fprintln(r.out, r.exec(cmd))
+	}
+	return sc.Err()
+}
+```
+
+`Parse` checks each command word against a `grammar` table of words and argument counts, so a new command adds one `Op`, one row and one case in `exec`. `main` chooses the `Reader`: `Console` by default, `StaticScript` with `-demo`; `Echo` is on unless a person types at a terminal.
+
+> [!IMPORTANT]
+> **P3. Feed every input source through one parser.** Holds when the sources carry the same commands, and the parser is part of what you must test.
+
+## 9. Layer 4: A Bad Line
+
+**Requirement:** a person types `FETCH x`, then `PUT y`. Each line prints an error, and the session goes on.
+
+**First attempt: stop the run at the first bad line.**
+
+```text
+PUT a 1     OK
+FETCH x     error: unknown command; Run returns
+            the session ends; the cache contents are lost
+```
+
+**Fails because:** one typo ends an interactive session, which breaks Bad input line. A run that skips a bad line with no output fails too: the person cannot tell a typo from a slow program.
+
+**Invariant (safety):** a bad line prints exactly one `ERROR` result line and never ends the run; only a read error ends `Run`.
+
+**Smallest change:** `Run` writes `ERROR: <reason>` and reads the next line (the `continue` in the Layer 3 code). `Run` returns an error only when the read fails, for example on a line longer than 64 KB (`bufio.ErrTooLong`).
+
+| Input line | Result line |
+|---|---|
+| `PUT a 1` | `OK`, or `OK, evicted <key>` when the cache was full |
+| `GET a` | the value, or `NOT FOUND` |
+| `DELETE a` | `DELETED`, or `NOT FOUND` |
+| `SIZE` | the number of keys |
+| `FETCH a` | `ERROR: unknown command "FETCH"` |
+| `PUT a` | `ERROR: PUT takes 2 argument(s), got 1` |
+| a blank line, or `# a note` | none |
+
+> [!IMPORTANT]
+> **P4. At an interactive edge, report a bad input and go on.** Holds when the input comes from a person, and the state of the session is worth more than one line.
+
+## 10. Layer 5: Concurrent Use
+
+**Requirement:** 8 goroutines run 5,000 random `Put`, `Get` and `Delete` calls each. No data race, and the map and the policy hold the same keys at the end.
+
+**First attempt: a `sync.RWMutex`, with `RLock` in `Get` because `Get` only reads.**
+
+```text
+G1   Get(a): RLock; hit; LRU.Access(a): head.next = a
+G2   Get(b): RLock; hit; LRU.Access(b): head.next = b
+     both write head.next under a read lock
+```
+
+**Fails because:** a `Get` hit writes the recency order, so two readers race on the list. The race detector reports it; without `-race`, the list can lose a node. That breaks Concurrent use.
+
+**Invariant (safety):** only the goroutine that holds `Cache.mu` writes `Cache.items` or the policy, and each method changes both or neither before it unlocks.
+
+**Smallest change:** one `sync.Mutex` in `Cache` that every method takes, shown in `Put` above. `LRU` and `LFU` have no lock of their own: only `Cache` calls them, and always under `Cache.mu`. A lock inside each policy would let the map and the order change under two locks, and a reader could see a key in one and not in the other.
+
+> [!IMPORTANT]
+> **P5. A read that changes order is a write: guard it with the same lock as the writes.** Holds when an access updates shared state, such as a recency list.
+
+## 11. Layer 6: LFU (optional)
+
+**Requirement:** `lrucache -demo -policy lfu`: at `PUT c 3`, LFU evicts `b`, the key with the lowest frequency. On a tie, the least recent key at that frequency leaves.
+
+**First attempt: `Put` adds the new key, then evicts.**
+
+```text
+capacity 2, full: a:2, b:2               PUT c 3
+add c        c:1, minFreq = 1
+evict        the only key at frequency 1 is c
+print        "OK, evicted c": the new key leaves at once
+```
+
+**Fails because:** the new key always has the lowest frequency, so LFU evicts it, which breaks LFU follow-up. LRU hides the bug, because the new key is at the front and the victim is still `tail.prev`.
+
+**Invariant (safety):** `Put` evicts before it adds, so the victim always comes from the keys that were there, and `len(items)` never passes `capacity`.
+
+**Smallest change:** the new type `LFU`, with `freq` for each key, one `LRU` bucket for each frequency, and `minFreq`, plus one case in `NewPolicy`. A bucket is an `LRU`, so its oldest key breaks a tie, and LFU writes no list pointers:
+
+![LFU buckets: PUT a b c d, GET a a b, then GET c and GET d](assets/lru-cache-lld/04-lfu-buckets.svg)
+
+:: tab Generic
+```go
+func (f *LFU[K]) Access(key K) {
+	n := f.freq[key]
+	f.take(key, n) // remove from bucket n; drop the bucket when empty
+	if f.minFreq == n && f.buckets[n] == nil {
+		f.minFreq = n + 1 // no key is below n, and this key is now at n+1
+	}
+	f.freq[key] = n + 1
+	f.bucket(n + 1).Add(key)
+}
+
+func (f *LFU[K]) Remove(key K) {
+	n := f.freq[key]
+	delete(f.freq, key)
+	f.take(key, n)
+	if f.minFreq == n && f.buckets[n] == nil {
+		f.minFreq = 0 // unknown: the next lowest frequency can be anything above n
+	}
+}
+
+func (f *LFU[K]) Evict() (K, bool) {
+	if f.minFreq == 0 {
+		f.minFreq = f.lowest() // a scan; Cache.Put never reaches it
+	}
+	b, ok := f.buckets[f.minFreq]
+	if !ok {
+		var zero K
+		return zero, false
+	}
+	key, _ := b.Oldest() // the least recent key among the least frequent
+	f.Remove(key)
+	return key, true
+}
+```
+
+:: tab Non-generic
+```go
+func (f *LFU) Access(key string) {
+	n := f.freq[key]
+	f.take(key, n) // remove from bucket n; drop the bucket when empty
+	if f.minFreq == n && f.buckets[n] == nil {
+		f.minFreq = n + 1 // no key is below n, and this key is now at n+1
+	}
+	f.freq[key] = n + 1
+	f.bucket(n + 1).Add(key)
+}
+
+func (f *LFU) Remove(key string) {
+	n := f.freq[key]
+	delete(f.freq, key)
+	f.take(key, n)
+	if f.minFreq == n && f.buckets[n] == nil {
+		f.minFreq = 0 // unknown: the next lowest frequency can be anything above n
+	}
+}
+
+func (f *LFU) Evict() (string, bool) {
+	if f.minFreq == 0 {
+		f.minFreq = f.lowest() // a scan; Cache.Put never reaches it
+	}
+	b, ok := f.buckets[f.minFreq]
+	if !ok {
+		return "", false
+	}
+	key, _ := b.Oldest() // the least recent key among the least frequent
+	f.Remove(key)
+	return key, true
+}
+```
+
+`Add` sets `freq[k] = 1`, adds the key to bucket 1, and sets `minFreq = 1`. A `Delete` can empty the `minFreq` bucket, and the next minimum can be any number above it, so `Remove` sets `minFreq = 0`. `Cache` never calls `Evict` while it is 0: after a `Remove` or an `Evict` the cache holds fewer than `capacity` keys, so an `Add` runs before the next `Evict` and sets `minFreq = 1`. `lowest()` covers any other caller, such as a shrink.
+
+### Your turn
+
+Capacity 2: `PUT a 1`, `PUT b 2`, `GET b`, `GET a`, `PUT c 3`. Which key does LFU evict?
+
+<details><summary>Answer</summary>b. Both keys are at frequency 2, so the bucket for 2 decides by recency: b reached 2 first (GET b came before GET a), so b is its oldest key and leaves.</details>
+
+> [!CAUTION]
+> Plain LFU keeps an old hot key for ever, and each new key starts at frequency 1, so it is the first victim. Production caches decay the counts with age, or use a frequency sketch such as W-TinyLFU in Caffeine.
+
+> [!IMPORTANT]
+> **P6. Evict before you add, so that the victim comes from the items that were there.** Holds when a new item can rank lowest under the rule, as a new key does in LFU.
+
+## 12. How We Derive the Entities
+
+**Nouns:** cache, capacity, key, value, eviction policy, LRU, runner, command, static script, console, result, LFU; from the requirements: node, reader.
 
 | Noun | Becomes | Reason |
 |---|---|---|
-| Cache | Entity → `Cache` | Holds the values and the capacity, and owns the lock. Callers see only this type. |
-| Capacity | Attribute → `Cache.capacity` | A number that `New` fixes. |
-| Key | Attribute → `Cache.items` | The map key, with the type parameter `K comparable`. The policy stores keys too. |
+| Cache | Entity → `Cache` | Layers 2 and 5: holds the values and the capacity, and owns the lock. |
+| Eviction policy | Interface → `EvictionPolicy` | Layer 2: a strategy that chooses the victim. Without it, LFU edits `Get`, `Put` and `Delete`. |
+| LRU | Implementation → `LRU` | Layer 1: implements `EvictionPolicy` with a map and a doubly linked list. |
+| LFU | Implementation → `LFU` | Layer 6: implements `EvictionPolicy` with one `LRU` bucket for each frequency. |
+| Node | Entity → `node` | Layer 1: one key in the list. Each access changes its pointers. |
+| Runner | Entity → `Runner` | Layers 3 and 4: reads lines, runs each command, writes the result line. |
+| Command | Value Object → `Command` | Layer 3: one parsed line. Nothing changes it after `Parse`. |
+| Reader | Interface → `Reader` | Layer 3: the port that `Runner.Run` reads lines from. In Go it is `io.Reader`. |
+| Static script | Implementation → `StaticScript` | Implements `Reader`: `strings.NewReader(DemoScript)`. |
+| Console | Implementation → `Console` | Implements `Reader`: `os.Stdin`. |
+| Key | Attribute → `Cache.items` | The map key, with the type parameter `K comparable`. |
 | Value | Attribute → `Cache.items` | The map value, with the type parameter `V`. Only `Cache` stores values. |
-| Eviction | Interface → `EvictionPolicy` | A strategy: it chooses the victim. LRU and LFU are two rules behind one interface. |
-| Least recently used key | Entity → `LRU` | The recency order: a map from key to node, and a doubly linked list. Every access changes it. |
-| Least frequently used key | Entity → `LFU` | The follow-up: one `LRU` bucket for each frequency, and `minFreq`. |
-| Driver | Entity → `Runner` | Reads lines, turns each into a `Command`, runs it on the cache, and writes the result line. |
-| Static script | Interface → `Reader` | A port. `strings.NewReader(DemoScript)` is one `io.Reader`. |
-| Console | Interface → `Reader` | A port. `os.Stdin` is the other `io.Reader`; a pipe or a file arrives the same way. |
-| Command | Value Object → `Command` | One parsed line. Two commands with equal fields are the same command, and nothing changes one after `Parse`. |
-| Result | Attribute → `Runner.out` | One line for each command, written to an `io.Writer`. Tests pass a buffer. |
+| Capacity | Attribute → `Cache.capacity` | A number that `New` fixes. |
+| Result | Attribute → `Runner.out` | One line for each command, written to an `io.Writer`. |
 
 **Responsibilities:** each type that the design keeps, with its one responsibility.
 
@@ -105,16 +485,18 @@ An in-process cache library and a small command-line driver. The library holds t
 Cache           holds values up to the capacity; asks the policy for a victim when full; one lock
 EvictionPolicy  tracks keys and chooses the victim; never sees a value
 LRU             keeps keys in recency order; evicts the least recent key
-node            one key in the LRU list, with prev and next pointers
 LFU             one LRU bucket for each frequency, and minFreq; evicts the oldest key of the lowest bucket
+node            one key in the LRU list, with prev and next pointers
+Runner          reads lines from a Reader, runs each command, writes one result line
 Command         one parsed input line: an Op, a key and a value
-Runner          reads lines from an io.Reader, runs each command, writes one result line
-Reader          io.Reader: the static script and the console look the same to the Runner
+Reader          io.Reader: the port that Runner.Run reads lines from
+StaticScript    strings.NewReader(DemoScript): the commands fixed in the binary
+Console         os.Stdin: a person who types, a pipe, or a file
 ```
 
-## 7. Core Types
+## 13. Core Types
 
-The full code, with a test for each example in this note, is in [labs/lld/lru-cache](../../labs/lld/lru-cache/). Run the tests with `go test -race ./...` and the driver with `go run ./cmd/lrucache -demo`.
+The full code, with a test for each example in this note, is in [labs/lld/lru-cache](../../labs/lld/lru-cache/). Run the tests with `go test -race ./...` and the program with `go run ./cmd/lrucache -demo`. Each code block with type parameters has two tabs: Generic is the code that the program runs, and Non-generic is the same code with `string` keys and values, in `nongeneric/`.
 
 ### Primitives and Enums
 
@@ -150,6 +532,7 @@ type Command struct {
 
 ### Interfaces
 
+:: tab Generic
 ```go
 // EvictionPolicy is called by Cache; implemented by LRU and LFU.
 // It tracks keys only, never values, and chooses the key that leaves a full cache.
@@ -162,11 +545,35 @@ type EvictionPolicy[K comparable] interface {
 }
 ```
 
-### Entities
+:: tab Non-generic
+```go
+// EvictionPolicy is called by Cache; implemented by LRU and LFU.
+// It tracks keys only, never values, and chooses the key that leaves a full cache.
+// Cache calls Add only for a new key, and Access and Remove only for a key it holds.
+type EvictionPolicy interface {
+	Add(key string)        // a new key entered the cache
+	Access(key string)     // Get found the key, or Put replaced its value
+	Remove(key string)     // Delete took the key out
+	Evict() (string, bool) // choose a victim, forget it, return it; false when empty
+}
+```
 
 ```go
-// Cache holds up to capacity key-value pairs. When it is full, the policy
-// chooses the key that leaves. Cache is safe for concurrent use.
+// Reader is called by Runner; implemented by StaticScript and Console.
+// It is io.Reader from the standard library.
+type Reader interface {
+	Read(p []byte) (n int, err error)
+}
+
+var StaticScript Reader = strings.NewReader(DemoScript) // flag -demo
+var Console Reader = os.Stdin                           // no flag
+```
+
+### Entities
+
+:: tab Generic
+```go
+// Cache holds up to capacity key-value pairs. Cache is safe for concurrent use.
 type Cache[K comparable, V any] struct {
 	mu       sync.Mutex
 	capacity int
@@ -175,7 +582,6 @@ type Cache[K comparable, V any] struct {
 }
 
 // LRU orders keys by their last access and evicts the key with the oldest one.
-// The map finds a key's node in O(1); the doubly linked list keeps the order.
 type LRU[K comparable] struct {
 	nodes map[K]*node[K]
 	head  node[K] // sentinel: head.next is the most recent key
@@ -188,15 +594,48 @@ type node[K comparable] struct {
 	prev, next *node[K]
 }
 
-// LFU is the follow-up (section 15) and the only new type it adds.
+// LFU is the follow-up (Layer 6) and the only new type it adds.
 type LFU[K comparable] struct {
 	freq    map[K]int       // accesses of each key since it entered; Add counts as 1
 	buckets map[int]*LRU[K] // frequency -> the keys with that frequency
 	minFreq int             // lowest frequency in buckets; 0 means unknown
 }
+```
 
+:: tab Non-generic
+```go
+// Cache holds up to capacity key-value pairs. Cache is safe for concurrent use.
+type Cache struct {
+	mu       sync.Mutex
+	capacity int
+	items    map[string]string
+	policy   EvictionPolicy
+}
+
+// LRU orders keys by their last access and evicts the key with the oldest one.
+type LRU struct {
+	nodes map[string]*node
+	head  node // sentinel: head.next is the most recent key
+	tail  node // sentinel: tail.prev is the least recent key
+}
+
+// node is one key in the recency list.
+type node struct {
+	key        string
+	prev, next *node
+}
+
+// LFU is the follow-up (Layer 6) and the only new type it adds.
+type LFU struct {
+	freq    map[string]int // accesses of each key since it entered; Add counts as 1
+	buckets map[int]*LRU   // frequency -> the keys with that frequency
+	minFreq int            // lowest frequency in buckets; 0 means unknown
+}
+```
+
+```go
 // Runner reads commands from any io.Reader, runs each one on the cache, and
-// writes one result line for each. Static and dynamic input use the same Runner.
+// writes one result line for each.
 type Runner struct {
 	cache *Cache[string, string]
 	out   io.Writer
@@ -204,7 +643,7 @@ type Runner struct {
 }
 ```
 
-## 8. Entity and Communication Diagram
+## 14. Entity and Communication Diagram
 
 ```mermaid
 classDiagram
@@ -217,7 +656,7 @@ classDiagram
         +Remove(key K) void
         +Evict() (K, bool)
     }
-    class Reader["io.Reader"] {
+    class Reader {
         <<interface>>
         +Read(p []byte) (int, error)
     }
@@ -261,7 +700,15 @@ classDiagram
         -cache Cache
         -out io.Writer
         +Echo bool
-        +Run(in io.Reader) error
+        +Run(in Reader) error
+    }
+    class StaticScript {
+        <<strings.Reader>>
+        +Read(p []byte) (int, error)
+    }
+    class Console {
+        <<os.Stdin>>
+        +Read(p []byte) (int, error)
     }
     %% ── Value types ──
     class Command {
@@ -272,6 +719,8 @@ classDiagram
     %% ── Realizations ──
     EvictionPolicy <|.. LRU
     EvictionPolicy <|.. LFU
+    Reader <|.. StaticScript
+    Reader <|.. Console
     %% ── Aggregations and compositions ──
     Runner o-- "1" Cache : injected by NewRunner
     Cache o-- "1" EvictionPolicy : injected by New
@@ -282,174 +731,32 @@ classDiagram
     Runner ..> Command : Parse makes one for each line
 ```
 
-## 9. Design Patterns Used
+## 15. Design Patterns Used
 
 | Pattern | Where | Why it fits |
 |---|---|---|
-| Strategy | `EvictionPolicy`, `LRU`, `LFU` | `Cache` asks one question, "which key leaves?", and never knows the rule. LFU is a new strategy, and `Cache` does not change. |
+| Strategy | `EvictionPolicy`, `LRU`, `LFU` | `Cache` asks one question, "which key leaves?", and never knows the rule (Layer 2). |
 | Factory | `NewPolicy`, `EvictionPolicy` | The input names a policy as text. One switch turns the name into a policy, so the follow-up adds one case. |
-| Value Object | `Command` | Each line becomes a typed value before it runs. A parse error stops at the input edge, so `Cache` never sees text. |
-| Adapter | `Reader`, `Runner` | `strings.NewReader` turns the script into an `io.Reader`, and `os.Stdin` already is one. The runner cannot tell the two sources apart. |
+| Value Object | `Command` | Each line becomes a typed value before it runs, so a parse error stops at the input edge (Layer 3). |
+| Adapter | `StaticScript`, `Reader` | `strings.NewReader` turns `DemoScript` into a `Reader`, and `os.Stdin` already is one (Layer 3). |
 
 ### SOLID in This Design
 
 **Single Responsibility:** `Cache` changes when the storage or lock rules change. `LRU` and `LFU` change when an order rule changes. `Parse` changes with the command format, and `Runner` with the result format.
 
-**Open/Closed:** the LFU follow-up adds `lfu.go` and one `case` in `NewPolicy`. `Cache`, `LRU`, `Parse`, `Runner` and `main` stay as they are. A FIFO policy is the same: one new type and one case.
+**Open/Closed:** the LFU follow-up adds `lfu.go` and one `case` in `NewPolicy`. `Cache`, `LRU`, `Parse`, `Runner` and `main` do not change. A FIFO policy is the same: one new type and one case.
 
-**Liskov Substitution:** every `EvictionPolicy` holds exactly the keys that `Cache` gave it through `Add`, minus those that left through `Remove` and `Evict`. `Evict` returns one of those keys, and false only when it holds none. A policy changes which key leaves, never whether `Get` and `Put` give correct results.
+**Liskov Substitution:** every `EvictionPolicy` holds exactly the keys that `Cache` gave it through `Add`, minus those that left through `Remove` and `Evict`. `Evict` returns one of those keys, and false only when it holds none.
 
-**Interface Segregation:** `EvictionPolicy` has four methods, and `Cache` calls all four. A `PRINT` command needs the order as a list. Put `Keys()` on a separate interface, so that a random-eviction policy, which has no order, does not have to fake one.
+**Interface Segregation:** `EvictionPolicy` has four methods, and `Cache` calls all four. A `PRINT` command needs the order as a list; put `Keys()` on a separate interface, so a random-eviction policy does not have to fake an order.
 
-**Dependency Inversion:** `Cache` gets its `EvictionPolicy` from `New`. `Runner` gets its cache and writer from `NewRunner`, and its input from `Run`. Only `main` chooses the concrete policy and the input source.
+**Dependency Inversion:** `Cache` gets its `EvictionPolicy` from `New`. `Runner` gets its cache and writer from `NewRunner`, and its input from `Run`. Only `main` chooses the concrete policy and the `Reader`.
 
-## 10. Conceptual Foundations
+## 16. External Inputs
 
-### A map and a doubly linked list
-
-![Cache and LRU after PUT a 1, PUT b 2, PUT c 3, GET a](assets/lru-cache-lld/01-cache-and-lru.svg)
-
-LRU needs two steps in O(1): find a key, and find the least recent key. A map does the first. A doubly linked list in recency order does the second: the front holds the most recent key, and the back holds the least recent key. Three properties keep every step O(1):
-
-1. `LRU.nodes` maps each key to its node, so no step searches the list.
-2. Each node has a `prev` pointer, so a node can unlink itself. In a singly linked list, only a scan finds the node before it.
-3. `tail.prev` is the victim, so `Evict` reads one pointer.
-
-### Sentinels
-
-`head` and `tail` are nodes with no key. Every real node has a node on each side, so `pushFront` and `unlink` have no `if n.prev == nil` branch. An empty list is `head.next == &tail`, and a list with one key needs no special code.
-
-### Values in the cache, keys in the policy
-
-`Cache.items` stores the values, and the policy stores keys only. The cost is a second map, so a `Get` hit does two hash lookups instead of one. The gain is that a policy has no value type and no storage code, which is why LFU needs no change to `Cache` (section 15).
-
-> [!NOTE]
-> LeetCode 146 puts the value in the list node and keeps one map. That saves one lookup and one map entry for each key. The order rule and the storage are then one type, and the LFU follow-up becomes a rewrite.
-
-## 11. External Inputs
-
-Commands reach the cache as text lines from two sources. Static input is fixed before the run. Dynamic input arrives while the program runs.
-
-![Static and dynamic input through one Runner](assets/lru-cache-lld/02-input-flow.svg)
-
-| Input line | Command | Result line |
-|---|---|---|
-| `PUT a 1` | `Command{OpPut, "a", "1"}` | `OK`, or `OK, evicted <key>` when the cache was full |
-| `GET a` | `Command{OpGet, "a", ""}` | the value, or `NOT FOUND` |
-| `DELETE a` | `Command{OpDelete, "a", ""}` | `DELETED`, or `NOT FOUND` |
-| `SIZE` | `Command{Op: OpSize}` | the number of keys |
-| `EXIT` | `Command{Op: OpExit}` | none; `Run` returns |
-| `FETCH a` | none | `ERROR: unknown command "FETCH"` |
-| `PUT a` | none | `ERROR: PUT takes 2 argument(s), got 1` |
-| a blank line, or `# a note` | none | none |
-
-### Parse: one line to one Command
+`DemoScript` is the static script, compiled into the binary, so a run with `-demo` needs no console:
 
 ```go
-// grammar holds each command word and its number of arguments.
-var grammar = map[string]struct {
-	op   Op
-	args int
-}{
-	"PUT":    {OpPut, 2},
-	"GET":    {OpGet, 1},
-	"DELETE": {OpDelete, 1},
-	"SIZE":   {OpSize, 0},
-	"EXIT":   {OpExit, 0},
-}
-
-// Parse turns one line into a Command. The command word is case-insensitive;
-// keys and values are single tokens and keep their case.
-func Parse(line string) (Command, error) {
-	f := strings.Fields(line)
-	if len(f) == 0 {
-		return Command{}, fmt.Errorf("empty line")
-	}
-	word := strings.ToUpper(f[0])
-	g, ok := grammar[word]
-	if !ok {
-		return Command{}, fmt.Errorf("unknown command %q", f[0])
-	}
-	if got := len(f) - 1; got != g.args {
-		return Command{}, fmt.Errorf("%s takes %d argument(s), got %d", word, g.args, got)
-	}
-	c := Command{Op: g.op}
-	if g.args >= 1 {
-		c.Key = f[1]
-	}
-	if g.args == 2 {
-		c.Value = f[2]
-	}
-	return c, nil
-}
-```
-
-`grammar` holds the number of arguments of each command, so `Parse` checks every command in the same way. A new command adds one `Op`, one row here, and one case in `exec`.
-
-### Runner.Run: one loop for both inputs
-
-```go
-// Run reads lines until EOF or EXIT. A bad line writes an ERROR result and
-// the run goes on. Run returns only a read error.
-func (r *Runner) Run(in io.Reader) error {
-	sc := bufio.NewScanner(in)
-	for sc.Scan() {
-		line := sc.Text()
-		if i := strings.IndexByte(line, '#'); i >= 0 {
-			line = line[:i] // a comment runs to the end of the line
-		}
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		if r.Echo {
-			fmt.Fprintf(r.out, "> %s\n", line)
-		}
-		cmd, err := Parse(line)
-		if err != nil {
-			fmt.Fprintf(r.out, "ERROR: %v\n", err)
-			continue
-		}
-		if cmd.Op == OpExit {
-			return nil
-		}
-		fmt.Fprintln(r.out, r.exec(cmd))
-	}
-	return sc.Err()
-}
-
-func (r *Runner) exec(c Command) string {
-	switch c.Op {
-	case OpPut:
-		if k, evicted := r.cache.Put(c.Key, c.Value); evicted {
-			return "OK, evicted " + k
-		}
-		return "OK"
-	case OpGet:
-		if v, ok := r.cache.Get(c.Key); ok {
-			return v
-		}
-		return "NOT FOUND"
-	case OpDelete:
-		if r.cache.Delete(c.Key) {
-			return "DELETED"
-		}
-		return "NOT FOUND"
-	case OpSize:
-		return strconv.Itoa(r.cache.Len())
-	}
-	return fmt.Sprintf("ERROR: no handler for op %d", c.Op) // Parse returns only the ops above
-}
-```
-
-A bad line writes an error and the loop continues, because a person at a terminal makes typos. `Run` returns an error only when the read fails, for example on a line longer than 64 KB (`bufio.ErrTooLong`).
-
-### Static input: DemoScript
-
-```go
-// DemoScript is the static input. It is compiled into the binary, so a run
-// with -demo needs no console. With capacity 2, LRU and LFU evict different
-// keys at PUT c.
 const DemoScript = `
 # run with capacity 2
 PUT a 1
@@ -466,492 +773,11 @@ SIZE
 `
 ```
 
-`go run ./cmd/lrucache -demo` prints each command after `>` and its result line below it:
-
-```text
-> PUT a 1
-OK
-> PUT b 2
-OK
-> GET a
-1
-> GET a
-1
-> GET b
-2
-> PUT c 3
-OK, evicted a
-> GET a
-NOT FOUND
-> GET b
-2
-> GET c
-3
-> DELETE c
-DELETED
-> SIZE
-1
-```
-
-### Dynamic input: standard input
-
-`main` chooses the reader. The rest of the program is the same for both inputs:
-
-```go
-func main() {
-	capacity := flag.Int("capacity", 2, "the most keys the cache holds")
-	policyName := flag.String("policy", "lru", "eviction policy: lru or lfu")
-	demo := flag.Bool("demo", false, "run the built-in script instead of standard input")
-	flag.Parse()
-
-	policy, err := lrucache.NewPolicy[string](*policyName)
-	if err != nil {
-		fail(err)
-	}
-	cache, err := lrucache.New[string, string](*capacity, policy)
-	if err != nil {
-		fail(err)
-	}
-
-	var in io.Reader = os.Stdin
-	if *demo {
-		in = strings.NewReader(lrucache.DemoScript)
-	}
-	interactive := !*demo && isTerminal(os.Stdin)
-	if interactive {
-		fmt.Fprintln(os.Stderr, "commands: PUT key value | GET key | DELETE key | SIZE | EXIT")
-	}
-
-	runner := lrucache.NewRunner(cache, os.Stdout)
-	runner.Echo = !interactive // a person at a terminal already sees each line
-	if err := runner.Run(in); err != nil {
-		fail(err)
-	}
-}
-```
-
-A session at the terminal. The person types the command lines, and the program prints the other lines:
-
-```text
-$ go run ./cmd/lrucache -capacity 2
-commands: PUT key value | GET key | DELETE key | SIZE | EXIT
-PUT x 1
-OK
-FETCH x
-ERROR: unknown command "FETCH"
-GET x
-1
-EXIT
-```
-
-A file or a pipe is also dynamic input: `go run ./cmd/lrucache -policy lfu < commands.txt`. Standard input is not a terminal then, so `Echo` is on and the output reads like the static transcript.
-
-`TestTypedInputMatchesScript` writes `DemoScript` into an `io.Pipe` one line at a time, like a person who types. The transcript must equal the static run.
-
-> [!IMPORTANT]
-> Static input goes through `Parse` too. If `main` called `cache.Put` directly for the demo, the parser and the result format would get no test. The two modes could then print different results for one command.
-
-## 12. Why Not the Naive Approach?
-
-### Naive 1: A map with a last-access time
-
-```text
-items: a{t=1} b{t=5} c{t=3} ... one million keys
-Put(new key) when full: read every t to find the smallest → one million reads
-```
-
-**Fails because:** each eviction is O(n). A full cache evicts on every new key, so `Put` becomes O(n).
-
-### Naive 2: A map and a slice in recency order
-
-```text
-order: [c, b, a, ... 999,997 more keys]
-Get(a) at index 2:        move c and b right one place, write a at index 0
-Get(z) at index 999,999:  move 999,999 keys
-```
-
-**Fails because:** a move to the front copies O(n) elements, and every `Get` hit moves a key.
-
-### Naive 3: A map and a singly linked list
-
-```text
-head → c → b → a → nil      Get(a): the map gives node a
-unlink a: b.next must change, but a has no pointer back to b
-walk from head until node.next == a → O(n)
-```
-
-**Fails because:** an unlink needs the node before, and only a scan finds it.
-
-### Naive 4: The LRU order inside Cache
-
-```text
-type Cache struct { items map[K]*node; head, tail node }   // the LeetCode 146 shape
-Get:  find the node, move it to the front
-Put:  replace, or evict tail.prev and push a new node
-follow-up "now LFU": Get, Put and Delete all change, and the list code is copied or rewritten
-```
-
-**Fails because:** the order rule and the storage are one type. Each new rule edits `Get`, `Put` and `Delete`, and the LRU tests no longer cover the code that changed.
-
-## 13. Chosen Algorithm: Visualised
-
-The cases use capacity 2 and the keys from `DemoScript`. A list shows `head ⇄ newest ... oldest ⇄ tail`.
-
-### Case 1: Put a new key, with room
-
-```text
-PUT a 1     items {a:1}         list  head ⇄ a ⇄ tail          LRU.Add(a): pushFront
-PUT b 2     items {a:1, b:2}    list  head ⇄ b ⇄ a ⇄ tail      LRU.Add(b): pushFront
-            prints OK, then OK
-```
-
-**Result:** one write to each map and four pointer writes. Nothing is evicted.
-
-### Case 2: Get a key in the cache
-
-![LRU.Access(b): unlink b, then push it after head](assets/lru-cache-lld/03-access-pointer-walk.svg)
-
-```text
-GET a       list before   head ⇄ b ⇄ a ⇄ tail
-            unlink(a)     b.next = tail       tail.prev = b
-            pushFront(a)  a.prev = head       a.next = b     b.prev = a     head.next = a
-            list after    head ⇄ a ⇄ b ⇄ tail
-            prints 1
-```
-
-**Result:** six pointer writes and no search. The figure shows the same walk on three keys.
-
-### Case 3: Get a key that is not in the cache
-
-```text
-GET z       items has no z → prints NOT FOUND
-            Cache does not call the policy; the list does not change
-```
-
-**Result:** a miss is not an access. Only a hit changes the recency order.
-
-### Case 4: Put a key that is in the cache
-
-```text
-full:       items {a:1, b:2}    list  head ⇄ a ⇄ b ⇄ tail
-PUT b 9     items {a:1, b:9}    Cache replaces the value
-                                list  head ⇄ b ⇄ a ⇄ tail      LRU.Access(b)
-            prints OK
-```
-
-**Result:** the size does not change, so `Put` evicts nothing. A `len == capacity` check before the presence check would evict `a` for no reason.
-
-### Case 5: Put a new key when full
-
-```text
-full:       list  head ⇄ b ⇄ a ⇄ tail      (DemoScript after GET b)
-PUT c 3     1. LRU.Evict: victim = tail.prev = a; unlink(a); delete nodes[a]
-            2. Cache: delete items[a]
-            3. Cache: items[c] = 3; LRU.Add(c): pushFront(c)
-            list  head ⇄ c ⇄ b ⇄ tail
-            prints OK, evicted a
-```
-
-**Result:** evict first, then add. The map never holds more than `capacity` keys. Section 15 shows why LFU needs this order.
-
-### Case 6: Delete a key
-
-```text
-            list  head ⇄ c ⇄ b ⇄ tail
-DELETE c    Cache: delete items[c];  LRU.Remove(c): unlink(c), delete nodes[c]
-            list  head ⇄ b ⇄ tail
-            prints DELETED;  a second DELETE c prints NOT FOUND
-```
-
-**Result:** both maps lose the key in one call, under one lock.
-
-## 14. Chosen Algorithm: Code
-
-`LRU`. `pushFront` and `unlink` are the only code that writes list pointers:
-
-```go
-func NewLRU[K comparable]() *LRU[K] {
-	l := &LRU[K]{nodes: make(map[K]*node[K])}
-	l.head.next = &l.tail
-	l.tail.prev = &l.head
-	return l
-}
-
-// Add puts a new key at the front. Case 1.
-func (l *LRU[K]) Add(key K) {
-	n := &node[K]{key: key}
-	l.nodes[key] = n
-	l.pushFront(n)
-}
-
-// Access moves a key to the front. Cases 2 and 4.
-func (l *LRU[K]) Access(key K) {
-	n := l.nodes[key]
-	l.unlink(n)
-	l.pushFront(n)
-}
-
-// Remove takes a key out of the list and the map. Case 6.
-func (l *LRU[K]) Remove(key K) {
-	l.unlink(l.nodes[key])
-	delete(l.nodes, key)
-}
-
-// Evict removes and returns the least recent key. Case 5.
-func (l *LRU[K]) Evict() (K, bool) {
-	key, ok := l.Oldest()
-	if ok {
-		l.Remove(key)
-	}
-	return key, ok
-}
-
-// Oldest returns the least recent key and changes nothing.
-func (l *LRU[K]) Oldest() (K, bool) {
-	if len(l.nodes) == 0 {
-		var zero K
-		return zero, false
-	}
-	return l.tail.prev.key, true
-}
-
-func (l *LRU[K]) Len() int { return len(l.nodes) }
-
-func (l *LRU[K]) pushFront(n *node[K]) {
-	n.prev = &l.head
-	n.next = l.head.next
-	l.head.next.prev = n
-	l.head.next = n
-}
-
-func (l *LRU[K]) unlink(n *node[K]) {
-	n.prev.next = n.next
-	n.next.prev = n.prev
-}
-```
-
-`Cache`. It calls the four `EvictionPolicy` methods and never reads the order:
-
-```go
-func New[K comparable, V any](capacity int, policy EvictionPolicy[K]) (*Cache[K, V], error) {
-	if capacity < 1 {
-		return nil, ErrCapacity
-	}
-	if policy == nil {
-		return nil, ErrNoPolicy
-	}
-	return &Cache[K, V]{capacity: capacity, items: make(map[K]V, capacity), policy: policy}, nil
-}
-
-// Get returns the value of key and records an access.
-func (c *Cache[K, V]) Get(key K) (V, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	v, ok := c.items[key]
-	if ok { // Case 2: a hit is an access. Case 3: a miss changes nothing.
-		c.policy.Access(key)
-	}
-	return v, ok
-}
-
-// Put stores value under key. When the cache was full, it returns the evicted key and true.
-func (c *Cache[K, V]) Put(key K, value V) (evicted K, ok bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if _, found := c.items[key]; found { // Case 4: replace; the size does not change
-		c.items[key] = value
-		c.policy.Access(key)
-		return evicted, false
-	}
-	if len(c.items) == c.capacity { // Case 5: evict first, then add (LFU needs this order)
-		if evicted, ok = c.policy.Evict(); ok {
-			delete(c.items, evicted)
-		}
-	}
-	c.items[key] = value // Case 1
-	c.policy.Add(key)
-	return evicted, ok
-}
-
-// Delete removes key and reports whether it was there. Case 6.
-func (c *Cache[K, V]) Delete(key K) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if _, found := c.items[key]; !found {
-		return false
-	}
-	delete(c.items, key)
-	c.policy.Remove(key)
-	return true
-}
-```
-
-## 15. Follow-up: LFU with the Fewest Changes
-
-LFU evicts the key with the lowest frequency. On a tie, it evicts the least recently used key among them. The change touches two files:
-
-```text
-labs/lld/lru-cache
-  lfu.go        new          LFU: buckets of LRU and minFreq, no list pointers
-  policy.go     2 lines      case "lfu" in NewPolicy
-  cache.go      no change
-  lru.go        no change
-  command.go    no change
-  runner.go     no change
-  main.go       no change    -policy lfu already reaches NewPolicy
-```
-
-```diff
- 	case "lru":
- 		return NewLRU[K](), nil
-+	case "lfu":
-+		return NewLFU[K](), nil
- 	}
-```
-
-### What the LRU design already gives LFU
-
-1. `EvictionPolicy` takes keys only, so LFU needs no value type and no storage code.
-2. `Put` on a key in the cache calls `Access`, so LFU counts a replace as a use with no change to `Cache`.
-3. `Put` evicts before it adds.
-
-> [!WARNING]
-> With add-then-evict, LFU evicts the key it just added. LRU hides the bug, because the new key is at the front and the victim is still `tail.prev`.
-
-```text
-capacity 2, full: a:2, b:2                  PUT c 3
-add, then evict:  add c:1, minFreq = 1      Evict → c, the only key at frequency 1
-                  c leaves at once; the program prints "OK, evicted c"
-evict, then add:  Evict → a, the oldest at frequency 2;  then add c:1
-```
-
-`TestPutEvictsBeforeItAdds` catches the wrong order. With add-then-evict, the LFU checks fail in three tests, and every LRU check passes.
-
-### LFU structure: a bucket for each frequency
-
-![LFU buckets: PUT a b c d, GET a a b, then GET c and GET d](assets/lru-cache-lld/04-lfu-buckets.svg)
-
-`freq` maps a key to its frequency. `buckets` maps a frequency to an `LRU` of the keys with that frequency. That `LRU` breaks a tie: its oldest key is the least recent among keys with one frequency. `minFreq` is the lowest frequency with a bucket, so `Evict` goes straight to the right bucket.
-
-| Operation | Steps | Cost |
-|---|---|---|
-| `Add(k)` | `freq[k] = 1`; add `k` to bucket 1; `minFreq = 1`. | O(1) |
-| `Access(k)` | Take `k` from bucket `f` and add it to bucket `f+1`. If bucket `f` was `minFreq` and is now empty, `minFreq = f+1`. | O(1) |
-| `Remove(k)` | Take `k` from bucket `f`. If bucket `f` was `minFreq` and is now empty, `minFreq = 0` (unknown). | O(1) |
-| `Evict()` | In bucket `minFreq`, take `Oldest()` and `Remove` it. | O(1) when `Cache` calls it |
-
-`minFreq = f+1` in `Access` is exact. No key is below `f`, because `f` was the minimum, and the key that moved now has `f+1`.
-
-### LFU code
-
-```go
-func NewLFU[K comparable]() *LFU[K] {
-	return &LFU[K]{freq: make(map[K]int), buckets: make(map[int]*LRU[K])}
-}
-
-func (f *LFU[K]) Add(key K) {
-	f.freq[key] = 1
-	f.bucket(1).Add(key)
-	f.minFreq = 1 // a new key always has the lowest frequency
-}
-
-func (f *LFU[K]) Access(key K) {
-	n := f.freq[key]
-	f.take(key, n)
-	if f.minFreq == n && f.buckets[n] == nil {
-		f.minFreq = n + 1 // no key is below n, and this key is now at n+1
-	}
-	f.freq[key] = n + 1
-	f.bucket(n + 1).Add(key)
-}
-
-func (f *LFU[K]) Remove(key K) {
-	n := f.freq[key]
-	delete(f.freq, key)
-	f.take(key, n)
-	if f.minFreq == n && f.buckets[n] == nil {
-		f.minFreq = 0 // the next lowest frequency can be anything above n
-	}
-}
-
-func (f *LFU[K]) Evict() (K, bool) {
-	if f.minFreq == 0 {
-		f.minFreq = f.lowest()
-	}
-	b, ok := f.buckets[f.minFreq]
-	if !ok {
-		var zero K
-		return zero, false
-	}
-	key, _ := b.Oldest() // the least recent key among the least frequent
-	f.Remove(key)
-	return key, true
-}
-
-// take removes key from the bucket for frequency n and drops the bucket when it is empty.
-func (f *LFU[K]) take(key K, n int) {
-	b := f.buckets[n]
-	b.Remove(key)
-	if b.Len() == 0 {
-		delete(f.buckets, n)
-	}
-}
-
-func (f *LFU[K]) bucket(n int) *LRU[K] {
-	b, ok := f.buckets[n]
-	if !ok {
-		b = NewLRU[K]()
-		f.buckets[n] = b
-	}
-	return b
-}
-
-// lowest scans the buckets in O(number of buckets). Cache.Put never reaches
-// it: Put calls Evict only when the cache is full, and an Add, which sets
-// minFreq to 1, always runs between a Remove or an Evict and the next Evict.
-// A caller that evicts twice in a row, such as a shrink, pays for the scan.
-func (f *LFU[K]) lowest() int {
-	low := 0
-	for n := range f.buckets {
-		if low == 0 || n < low {
-			low = n
-		}
-	}
-	return low
-}
-```
-
-### Delete and an unknown minFreq
-
-LeetCode 460 has no delete. With `Delete`, `Remove` can empty the `minFreq` bucket, and the next lowest frequency can be any number above it. Take one key at frequency 1 and one at 1,000,000: delete the first, and the minimum is 1,000,000. A walk up from 2 takes a million steps.
-
-`Remove` sets `minFreq = 0` instead, which means unknown. `Cache` never calls `Evict` while it is 0:
-
-```text
-Remove, or Evict inside Put   → the cache now holds capacity - 1 keys or fewer
-the next Evict                → needs a full cache, so an Add runs first
-Add                           → minFreq = 1, which is exact: the new key has frequency 1
-```
-
-`lowest()` covers any other caller, for example a shrink that evicts several keys with no `Add` between. `TestLFURemoveLastKeyAtMinFreq` calls `Evict` right after `Remove` to test it.
-
-> [!NOTE]
-> The O(1) LFU paper by Shah, Mitra and Matani keeps the buckets in a doubly linked list sorted by frequency. The next minimum is then always one pointer away. That is O(1) for any call order, at the cost of a second list type with its own pointer code.
-
-### Same script, two policies
-
 ![DemoScript with capacity 2 under LRU and under LFU](assets/lru-cache-lld/05-same-script-two-policies.svg)
 
-```bash
-go run ./cmd/lrucache -demo -policy lfu
-```
+Under LRU, `PUT c 3` prints `OK, evicted a`, `GET a` prints `NOT FOUND`, and `SIZE` prints `1`. Under LFU only the result of `PUT c 3` and of the two `GET` commands after it differ. A file or a pipe also arrives on the console: `go run ./cmd/lrucache -policy lfu < commands.txt`. Standard input is not a terminal then, so `Echo` is on and the output reads like the transcript of the static script.
 
-Only the result of `PUT c 3` and of the two `GET` commands after it differ from the LRU transcript in section 11. `TestDemoScript` checks both transcripts.
-
-> [!CAUTION]
-> Plain LFU keeps an old hot key for ever, and each new key starts at frequency 1, so it is the first victim. Right after `PUT c 3`, `c` is the next victim, although it is the newest key. Production caches decay the counts with age, or use a frequency sketch such as W-TinyLFU in Caffeine.
-
-## 16. Concurrency Model
+## 17. Concurrency Model
 
 ```text
  caller goroutines (any number)             Runner (one goroutine)
@@ -967,129 +793,184 @@ Only the result of `PUT c 3` and of the two `GET` commands after it differ from 
              Cache.mu.Unlock() by defer; return the value or the evicted key
 ```
 
-`Get` changes the recency order, so every method takes the same exclusive lock. The lock covers the map and the policy together, so no caller sees a key in one and not in the other. `LRU` and `LFU` have no lock of their own: only `Cache` calls them, and always under `Cache.mu`. `TestConcurrentUseKeepsMapAndPolicyInStep` runs 8 goroutines under `-race` and then checks that both hold the same keys.
-
-> [!WARNING]
-> `sync.RWMutex` with `RLock` in `Get` is a data race. Two `Get` hits run `Access` at the same time, and both write `head.next`. The race detector reports it; without `-race`, the list can lose a node.
-
 When one mutex limits throughput, split the keys into N shards by a hash, each shard a `Cache` with capacity / N. Each shard evicts on its own, so the whole cache is close to LRU but not exact.
 
 **Ownership invariant:** only the goroutine that holds `Cache.mu` writes `Cache.items` or the policy, and each method changes both or neither before it unlocks.
 
-## 17. Key Design Decisions and Rejected Alternatives
+## 18. Key Design Decisions and Rejected Alternatives
 
 ### The policy tracks keys, and the cache stores values
 
 **Chosen:** `EvictionPolicy[K]` keeps its own map from key to node and never sees a value.
 
-**Rejected: one map to a shared node that holds the value and the list pointers.** It needs one lookup instead of two. But every policy must use that node type, so LFU adds a `freq` field to a type that LRU owns.
+**Rejected: one map to a shared node that holds the value and the list pointers.** It saves one lookup, but the order rule and the storage are one type. Layer 2.
 
 **Rejected: the policy stores the values too.** Each policy then repeats the storage code and the capacity check.
+
+### A map and a doubly linked list
+
+**Chosen:** `LRU` with sentinels.
+
+**Rejected: a last-access time, a slice in order, or a singly linked list.** An eviction scan, a move that copies O(n), or an unlink that needs a scan. Layer 1.
 
 ### Evict before add
 
 **Chosen:** `Put` calls `Evict`, then `Add`.
 
-**Rejected: add, then evict.** LRU still works, because the new key is at the front. LFU evicts the new key, because it is the only key at frequency 1.
+**Rejected: add, then evict.** LFU evicts the new key. Layer 6.
 
 ### Each LFU bucket is an LRU
 
 **Chosen:** `buckets map[int]*LRU[K]`. The LFU code writes no list pointers.
 
-**Rejected: a node type with a `freq` field and hand-written bucket lists.** This is the usual LeetCode 460 answer. It saves one map entry for each key, but it repeats the list code, a second place for a pointer bug.
+**Rejected: a node type with a `freq` field and hand-written bucket lists.** The usual LeetCode 460 answer repeats the list code, a second place for a pointer bug.
 
 **Rejected: a min-heap ordered by frequency, then last access.** Each access costs O(log n).
-
-### One parser for static and dynamic input
-
-**Chosen:** both inputs are an `io.Reader`, and `Runner.Run` reads it.
-
-**Rejected: static input as direct method calls in `main`.** The demo then tests neither the parser nor the result format. The two modes can also print different results for one command.
-
-**Rejected: an input-reader interface with a static and a console implementation.** `io.Reader` already is that interface, and `strings.Reader` and `os.Stdin` already implement it.
-
-### A bad line prints an error, and the run goes on
-
-**Chosen:** `Run` writes `ERROR: <reason>` and reads the next line.
-
-**Rejected: stop at the first bad line.** One typo ends an interactive session and loses the cache contents.
-
-**Rejected: skip a bad line with no output.** The person gets no answer and cannot tell a typo from a slow program.
 
 ### One exclusive mutex
 
 **Chosen:** one `sync.Mutex` in `Cache` for every method.
 
-**Rejected: `sync.RWMutex` with `RLock` in `Get`.** `Get` writes the recency order, so two readers race on the list.
+**Rejected: `sync.RWMutex` with `RLock` in `Get`.** `Get` writes the recency order, so two readers race on the list. Layer 5.
 
-**Rejected: a lock inside each policy.** The map and the order would change under two locks. A reader could then see a key in one and not in the other.
-
-## 18. Edge Cases the Interviewer Will Probe
+## 19. Edge Cases the Interviewer Will Probe
 
 | Scenario | Handling |
 |---|---|
-| Capacity 0 or negative | `New` returns `ErrCapacity`. A cache that holds nothing is a configuration bug. |
+| Capacity 0 or negative | `New` returns `ErrCapacity`. |
 | Nil policy | `New` returns `ErrNoPolicy`, so `Put` never calls a nil interface. |
 | Unknown policy name | `NewPolicy` returns `ErrUnknownPolicy`; `main` prints it and exits with status 1. |
-| `Put` on a key in a full cache | `Put` finds the key first, replaces the value, and calls `Access`. Nothing is evicted. |
-| `Get` on a key that is not in the cache | `Get` returns `(zero, false)` and does not call the policy. The driver prints `NOT FOUND`. |
 | Capacity 1 | Each new key evicts the only key. With the sentinels, a list of one key needs no special code. |
-| LFU: the new key is the only key at frequency 1 | `Put` evicts before it adds, so the victim always comes from the keys that were there. |
-| LFU: two keys share the lowest frequency | The bucket is an `LRU`, so `Oldest` returns the key that reached that frequency first. |
-| LFU: `Delete` empties the `minFreq` bucket | `Remove` sets `minFreq = 0`. The next `Add` sets it to 1 before any `Evict`, and `lowest()` covers other callers. |
 | LFU: a key comes back after it left | It starts at frequency 1, because `Remove` deletes it from `freq`. |
-| Unknown command, or a wrong number of arguments | `Parse` returns an error. `Run` prints `ERROR: ...` and reads the next line. |
 | Lower-case command | `Parse` upper-cases only the command word. `put a 1` works, and the key stays `a`. |
-| Blank line or `#` comment | `Run` skips it and prints nothing. |
-| A value with a space or a `#` | Not supported: `PUT k hello world` is an error, and `#` starts a comment. Quotes are an extension. |
+| A value with a space or a `#` | Not supported: `PUT k hello world` is an error, and `#` starts a comment. |
 | `EXIT` in the middle of a script | `Run` returns at once, and the later lines do not run. |
 | Ctrl-D, or the end of a pipe | The scanner reaches EOF, and `Run` returns nil. |
-| A line longer than 64 KB | The scanner stops with `bufio.ErrTooLong`, and `Run` returns it. `sc.Buffer` raises the limit. |
-| Two goroutines `Get` the same key | `Cache.mu` runs them one after the other. Both get the value. |
 
-## 19. Extension Points
+## 20. Extension Points
 
 | Extension | What changes |
 |---|---|
 | FIFO or random eviction | A new `EvictionPolicy` type and one case in `NewPolicy`. FIFO's `Access` does nothing. |
-| LFU with aging, or W-TinyLFU | A new `EvictionPolicy`. Aging halves every frequency after N accesses, so an old hot key can leave. |
-| TTL for each key | `Cache` keeps an expiry time next to each value and treats an expired key as a miss. The policies do not change. |
-| Capacity in bytes | `Cache` takes a size function and calls `Evict` in a loop until the new value fits. LFU then uses `lowest()`, because two `Evict` calls run with no `Add` between. |
-| `RESIZE n` command | One `Op`, one `grammar` row, one `exec` case, and `Cache.Resize`, which evicts in a loop. The `lowest()` note above applies. |
-| `PRINT` command for the order | A separate interface with `Keys()`, which `LRU` and `LFU` implement. `EvictionPolicy` does not change. |
-| Eviction callback | `Cache` keeps an `OnEvict` function and calls it after `mu.Unlock`, so a slow callback cannot block other callers. |
-| Sharded cache | A wrapper around N `Cache` values; a hash of the key picks one. Each shard evicts on its own. |
-| Commands from a file by name | `main` opens the file and passes it to `Run` as an `io.Reader`. `Runner` does not change. |
+| LFU with counts that decay, or W-TinyLFU | A new `EvictionPolicy`. A decay step halves every frequency after N accesses. |
+| TTL for each key | `Cache` keeps an expiry time next to each value and treats an expired key as a miss. |
+| Capacity in bytes | `Cache` takes a size function and calls `Evict` in a loop until the new value fits. LFU then uses `lowest()`. |
+| Eviction callback | `Cache` keeps an `OnEvict` function and calls it after `mu.Unlock`. |
+| Sharded cache | A wrapper around N `Cache` values; a hash of the key picks one. |
 
-## 20. Staff-Level Summary
+## 21. Staff-Level Summary
 
 ```text
-INPUT    DemoScript ── strings.NewReader ──┐
-         os.Stdin: person, pipe or file ───┴──► io.Reader       Adapter: the Runner cannot tell them apart
-                                                   │
-DRIVER   Runner.Run ──► Parse ──► Command ──► exec              Command; a bad line → ERROR, next line
-                                                   │
-CACHE    Cache: one sync.Mutex, items map[K]V                   values; evict first, then add
+INPUT    StaticScript: strings.NewReader(DemoScript) ──┐
+         Console: os.Stdin, person, pipe or file ──────┴──► Reader      Adapter: Runner cannot tell them apart
+                                                              │
+RUNNER   Runner.Run ──► Parse ──► Command ──► exec                      a bad line → ERROR, next line
+                                               │
+CACHE    Cache: one sync.Mutex, items map[K]V                           values; evict first, then add
                        │
-POLICY   EvictionPolicy[K]: keys only                           Strategy, chosen by NewPolicy (Factory)
-           ├── LRU: map + list between sentinels                pushFront, unlink, tail.prev: all O(1)
-           └── LFU: freq + an LRU for each frequency + minFreq  follow-up: one new file, one factory case
+POLICY   EvictionPolicy[K]: keys only                                   Strategy, chosen by NewPolicy (Factory)
+           ├── LRU: map + list between sentinels                        pushFront, unlink, tail.prev: all O(1)
+           └── LFU: freq + an LRU for each frequency + minFreq          follow-up: one new file, one factory case
 ```
 
 ### Invariants
 
-1. **Same keys.** After every public call, `Cache.items` and the policy hold exactly the same keys.
-2. **Bounded size.** `len(items)` is never above `capacity`, not even inside `Put`, because `Put` evicts before it adds.
-3. **A hit is an access.** A `Get` hit and a `Put` on a key in the cache call `Access`; a miss calls nothing.
-4. **O(1) calls.** Under both policies, `Get`, `Put` and `Delete` do a fixed number of map and pointer operations and never scan the keys.
-5. **One lock.** Only the goroutine that holds `Cache.mu` writes the map or the policy.
-6. **A cache that does not know the rule.** `Cache` never reads the order; it only calls the four `EvictionPolicy` methods.
-7. **One input path.** Static and dynamic input go through the same `Parse` and `Run`, and a bad line never ends the run.
+1. **Same keys.** After every public call, `Cache.items` and the policy hold exactly the same keys. Safety.
+2. **Bounded size.** `len(items)` is never above `capacity`, not even inside `Put`, because `Put` evicts before it adds. Safety.
+3. **A hit is an access.** A `Get` hit and a `Put` on a key in the cache call `Access`; a miss calls nothing. Safety.
+4. **O(1) calls.** Under both policies, `Get`, `Put` and `Delete` do a fixed number of map and pointer operations. Safety.
+5. **One lock.** Only the goroutine that holds `Cache.mu` writes the map or the policy. Safety.
+6. **One input path.** The static script and the console go through the same `Parse` and `Run`, and a bad line never ends the run. Safety.
 
 ### Sources
 
 - [LeetCode 146, LRU Cache](https://leetcode.com/problems/lru-cache/): the base problem and the example in `TestLRUCacheLeetCode146`.
 - [LeetCode 460, LFU Cache](https://leetcode.com/problems/lfu-cache/): the tie rule and the example in `TestLFUCacheLeetCode460`.
 - [Shah, Mitra and Matani, "An O(1) algorithm for implementing the LFU cache eviction scheme"](https://arxiv.org/abs/2110.11602): buckets in a list sorted by frequency.
-- [Go `bufio.Scanner`](https://pkg.go.dev/bufio#Scanner): the 64 KB line limit and `Buffer`.
-- [Caffeine: Efficiency](https://github.com/ben-manes/caffeine/wiki/Efficiency): W-TinyLFU, an LFU that ages its counts.
+- [Caffeine: Efficiency](https://github.com/ben-manes/caffeine/wiki/Efficiency): W-TinyLFU, an LFU whose counts decay.
+
+## 22. Practice
+
+### Change One Requirement
+
+For each change, name the first decision and the smallest change. Then open the answers.
+
+1. Capacity counts bytes, not keys.
+2. Each key expires 10 minutes after its last `Put`.
+3. A `RESIZE n` command shrinks the cache at run time.
+4. The cache must call a function each time it evicts a key.
+
+<details><summary>Answers</summary>1. The first decision is the loop: Cache takes a size function and calls Evict until the new value fits; LFU then can reach lowest(), because two Evicts run with no Add between. Bounded size still holds. 2. Cache keeps an expiry time next to each value and treats an expired key as a miss; the policies do not change, and Same keys holds if an expired key is also removed from the policy. 3. One Op, one grammar row, one exec case, and Cache.Resize, which evicts in a loop; lowest() covers LFU. 4. Cache keeps an OnEvict function and calls it after mu.Unlock, so a slow callback cannot block other callers; One lock still holds.</details>
+
+### Transfer Problem
+
+Give this to someone who has not read this page, or do it yourself in 25 minutes on a blank page.
+
+> Design the "recently viewed" list of an online store app. Each user sees their last 20 products, newest first; a second view of a product moves it to the top. Product managers want to try a "most viewed" list next quarter. The same list is read by the app screen, a nightly export job, and an admin console where support staff type commands such as `SHOW user42`. Many requests for one user can arrive at once from two devices.
+
+Write the operations, the owner of each piece of state, the invariants, the method signatures, and one trace of an input on which an obvious design fails.
+
+<details><summary>Answer key: one point each</summary>1. A map and a doubly linked list per user give O(1) view and O(1) eviction of the 21st product. 2. The order rule sits behind an interface that sees product IDs only, so "most viewed" is a new type. 3. A second view moves an existing entry and evicts nothing. 4. The admin console and any script go through one parser. 5. A typo in the console prints an error and keeps the session. 6. A view writes the order, so every call takes the same exclusive lock per user. Where a rule of this note does not apply as it is: "most viewed" counts views over time, not since the product entered the list, so a new product at count 1 is not always the right victim; evict-before-add still holds, but the count must outlive eviction. A score is a diagnostic. It does not prove that the reader learned the method.</details>
+
+### Rebuild Check
+
+Two days after you read this page, take a blank page and 30 minutes, with no notes. Design the cache again: the types, `LRU.pushFront`, `unlink`, `Access`, `Evict`, `Cache.Put`, `Runner.Run`, and `LFU.Access` and `Evict`. Then check the result against each invariant of the Staff-Level Summary, and against your sketch from Try it yourself. Each invariant that your design breaks names the layer to read again.
+
+### Recall Cards
+
+<details><summary>P1. How does LRU evict in O(1)?</summary>A map finds a key's node, and a doubly linked list keeps recency; tail.prev is the victim. Counterexample: a last-access time needs a scan of a million keys.</details>
+
+<details><summary>P2. The interviewer asks for LFU. What changes?</summary>One new EvictionPolicy type and one NewPolicy case; Cache does not change. Counterexample: the order inside Cache makes LFU edit Get, Put and Delete.</details>
+
+<details><summary>P3. How do the demo and the console stay consistent?</summary>Both are an io.Reader read by one Runner and one Parse. Counterexample: a demo that calls cache.Put directly prints a stale result format.</details>
+
+<details><summary>P4. A person types FETCH x. What happens?</summary>Run prints ERROR: unknown command "FETCH" and reads the next line. Counterexample: a run that stops at the first bad line ends the session.</details>
+
+<details><summary>P5. Can Get take a read lock?</summary>No: a hit writes the recency list, so it needs the exclusive lock. Counterexample: two RLock Gets both write head.next.</details>
+
+<details><summary>P6. LFU, full cache, new key. Which key leaves?</summary>The oldest key at minFreq, chosen before the new key is added. Counterexample: add-then-evict evicts the new key, the only one at frequency 1.</details>
+
+<details><summary>Invariant: Same keys</summary>The map and the policy hold the same keys after every call. Counterexample: a lock per policy lets a reader see a key in one only.</details>
+
+<details><summary>Invariant: Bounded size</summary>len(items) never passes capacity. Counterexample: add-then-evict holds capacity + 1 keys inside Put.</details>
+
+<details><summary>Invariant: A hit is an access</summary>Only a hit or a replace calls Access. Counterexample: a miss that calls Access panics on a missing node.</details>
+
+<details><summary>Invariant: O(1) calls</summary>A fixed number of map and pointer operations. Counterexample: a slice in recency order copies O(n) on each hit.</details>
+
+<details><summary>Invariant: One lock</summary>Only the holder of Cache.mu writes the map or the policy. Counterexample: RWMutex readers race on the list.</details>
+
+<details><summary>Invariant: One input path</summary>Both inputs go through Parse and Run. Counterexample: a separate demo path leaves the parser untested.</details>
+
+## 23. Principles and Where Else They Apply
+
+| Principle | Holds when | Other notes |
+|---|---|---|
+| P1. Pair a map with a doubly linked list: the map finds an item, and the list keeps the order | Each access moves one known item, and the victim is always at one end. | None yet |
+| P2. Keep the rule that chooses apart from the storage that it chooses from | The rule is likely to change, and it needs only the keys, not the values. | [Rate limiter](rate-limiter-lld.md): `Algorithm` behind one interface. |
+| P3. Feed every input source through one parser | The sources carry the same commands, and the parser is part of what you must test. | None yet |
+| P4. At an interactive edge, report a bad input and go on | The input comes from a person, and the state of the session is worth more than one line. | None yet |
+| P5. A read that changes order is a write: guard it with the same lock as the writes | An access updates shared state, such as a recency list. | None yet |
+| P6. Evict before you add, so that the victim comes from the items that were there | A new item can rank lowest under the rule, as a new key does in LFU. | None yet |
+
+## 24. Evidence
+
+The lab is [labs/lld/lru-cache](../../labs/lld/lru-cache/). `go test -race ./...` passes all 23 tests.
+
+| Claim | Test | Status |
+|---|---|---|
+| LRU evicts the least recent key, and a remove from the middle keeps the list (Layer 1). | `TestLRUEvictsLeastRecent`, `TestLRURemoveFromMiddle` | Passes |
+| The LeetCode 146 example (Layer 1). | `TestLRUCacheLeetCode146` | Passes |
+| `New` rejects a bad capacity and a nil policy, and `NewPolicy` maps names (Layer 2). | `TestNewRejectsBadInput`, `TestNewPolicy` | Passes |
+| A `Put` on a key in a full cache never evicts (Layer 2). | `TestPutPresentKeyNeverEvicts` | Passes |
+| The static script gives a different eviction under each policy (Layer 3). | `TestDemoScript` | Passes |
+| Typed input gives the same transcript as the static script (Layer 3). | `TestTypedInputMatchesScript` | Passes |
+| `Parse` follows the grammar (Layer 3). | `TestParse` | Passes |
+| A bad line does not stop the run, and `EXIT` stops it (Layer 4). | `TestBadLinesDoNotStopTheRun`, `TestExitStopsTheRun` | Passes |
+| Concurrent use keeps the map and the policy in step, with no race (Layer 5). | `TestConcurrentUseKeepsMapAndPolicyInStep` | Passes |
+| `Put` evicts before it adds (Layer 6). | `TestPutEvictsBeforeItAdds` | Passes |
+| LFU evicts the lowest frequency, a tie goes to the least recent, and a new key is the first victim (Layer 6). | `TestLFUEvictsLowestFrequency`, `TestLFUTieGoesToLeastRecent`, `TestLFUNewKeyIsTheFirstVictim` | Passes |
+| A remove of the last key at `minFreq`, a delete then a refill, and a re-add at 1 (Layer 6). | `TestLFURemoveLastKeyAtMinFreq`, `TestDeleteThenRefill`, `TestLFUReAddStartsAtOne` | Passes |
+| The LeetCode 460 example (Layer 6). | `TestLFUCacheLeetCode460` | Passes |
+| The non-generic code gives the same results as the generic code. | `TestSameResultsAsGeneric`, `TestLRULeetCode146`, `TestLFULeetCode460` | Passes |
+| The transfer-problem score shows that a reader learned the method. | None | Not checked |

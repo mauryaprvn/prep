@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">State machine: ticks of message Seq 5</title>
+  <desc id="desc">Top: Alice's phone, the sender, shows message Seq 5 as Pending, then Sent, then Delivered, then Read. Bottom: the server. Each move on the phone waits for a value from the server. The server stores the message and returns Seq 5 to Send, so the phone moves to Sent. When every other member's Delivered cursor reaches 5, the server pushes Ticks with Delivered 5, so the phone moves to Delivered. When every other member's Read cursor reaches 5, the server pushes Ticks with Read 5, so the phone moves to Read. The phone computes nothing. It compares Seq 5 with the numbers that the server sends.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 20px; font-weight: 600; }
+      .z { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 1px; }
+      .zs { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .st { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 16px; font-weight: 600; }
+      .n { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mF { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 600; }
+      .cap { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; }
+      .phone { fill: #f5f5f4; stroke: #d6d3d1; stroke-width: 1.5; }
+      .server { fill: #fafaf9; stroke: #d6d3d1; stroke-width: 1.5; }
+      .state { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .box { fill: #fff; stroke: #9a4d30; stroke-width: 1.5; }
+      .tr { fill: none; stroke: #44403c; stroke-width: 1.8; }
+      .up { fill: none; stroke: #9a4d30; stroke-width: 2.2; }
+    </style>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#44403c"/></marker>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="500" fill="#fff"/>
+  <text class="h" x="30" y="38">State machine: ticks of message Seq 5</text>
+
+  <!-- Sender lane -->
+  <rect class="phone" x="20" y="58" width="1160" height="150" rx="10"/>
+  <text class="z" x="40" y="84">ALICE'S PHONE</text>
+  <text class="zs" x="160" y="84">the sender: shows the ticks</text>
+
+  <rect class="state" x="50" y="112" width="160" height="60" rx="30"/>
+  <text class="st" x="130" y="138" text-anchor="middle">Pending</text>
+  <text class="n" x="130" y="158" text-anchor="middle">clock icon</text>
+
+  <rect class="state" x="350" y="112" width="160" height="60" rx="30"/>
+  <text class="st" x="430" y="138" text-anchor="middle">Sent</text>
+  <text class="n" x="430" y="158" text-anchor="middle">one grey tick</text>
+
+  <rect class="state" x="680" y="112" width="160" height="60" rx="30"/>
+  <text class="st" x="760" y="138" text-anchor="middle">Delivered</text>
+  <text class="n" x="760" y="158" text-anchor="middle">two grey ticks</text>
+
+  <rect class="state" x="1000" y="112" width="160" height="60" rx="30"/>
+  <text class="st" x="1080" y="138" text-anchor="middle">Read</text>
+  <text class="n" x="1080" y="158" text-anchor="middle">two blue ticks</text>
+
+  <line class="tr" x1="210" y1="142" x2="347" y2="142" marker-end="url(#a)"/>
+  <line class="tr" x1="510" y1="142" x2="677" y2="142" marker-end="url(#a)"/>
+  <line class="tr" x1="840" y1="142" x2="997" y2="142" marker-end="url(#a)"/>
+  <text class="m" x="280" y="132" text-anchor="middle">got Seq 5</text>
+  <text class="m" x="595" y="132" text-anchor="middle">5 ≤ Ticks.Delivered</text>
+  <text class="m" x="920" y="132" text-anchor="middle">5 ≤ Ticks.Read</text>
+
+  <!-- Server lane -->
+  <rect class="server" x="20" y="268" width="1160" height="160" rx="10"/>
+  <text class="z" x="40" y="294">SERVER</text>
+  <text class="zs" x="110" y="294">Chat Trip: decides each value</text>
+
+  <rect class="box" x="160" y="310" width="240" height="96" rx="8"/>
+  <text class="n" x="280" y="336" text-anchor="middle">stores the message</text>
+  <text class="n" x="280" y="356" text-anchor="middle">and gives it Seq 5,</text>
+  <text class="n" x="280" y="376" text-anchor="middle">as the value Send returns</text>
+
+  <rect class="box" x="465" y="310" width="260" height="96" rx="8"/>
+  <text class="n" x="595" y="336" text-anchor="middle">the lowest Delivered cursor</text>
+  <text class="n" x="595" y="356" text-anchor="middle">over Bob and Carol reaches 5:</text>
+  <text class="m" x="595" y="380" text-anchor="middle">min(Bob 5, Carol 5) = 5</text>
+
+  <rect class="box" x="790" y="310" width="260" height="96" rx="8"/>
+  <text class="n" x="920" y="336" text-anchor="middle">the lowest Read cursor</text>
+  <text class="n" x="920" y="356" text-anchor="middle">over Bob and Carol reaches 5:</text>
+  <text class="m" x="920" y="380" text-anchor="middle">min(Bob 5, Carol 5) = 5</text>
+
+  <!-- Values from the server -->
+  <line class="up" x1="280" y1="308" x2="280" y2="146" marker-end="url(#aF)"/>
+  <line class="up" x1="595" y1="308" x2="595" y2="146" marker-end="url(#aF)"/>
+  <line class="up" x1="920" y1="308" x2="920" y2="146" marker-end="url(#aF)"/>
+  <rect x="200" y="226" width="160" height="22" rx="4" fill="#fff"/>
+  <text class="mF" x="280" y="242" text-anchor="middle">return Seq 5</text>
+  <rect x="490" y="226" width="210" height="22" rx="4" fill="#fff"/>
+  <text class="mF" x="595" y="242" text-anchor="middle">push Ticks{Delivered 5}</text>
+  <rect x="825" y="226" width="190" height="22" rx="4" fill="#fff"/>
+  <text class="mF" x="920" y="242" text-anchor="middle">push Ticks{Read 5}</text>
+
+  <text class="cap" x="30" y="466">The phone computes nothing. Each move waits for a number from the server, and the phone only compares Seq 5 with it.</text>
+</svg>

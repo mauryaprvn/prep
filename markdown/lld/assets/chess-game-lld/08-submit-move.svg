@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="808" viewBox="0 0 1200 808" role="img" aria-labelledby="title desc">
+  <title id="title">Alice submits ply 4</title>
+  <desc id="desc">Alice&#x27;s client calls Submit on Game with ply 4 and g1f3. Game locks and reads the time. It asks GameClock whether Alice&#x27;s flag fell, and the clock says no. Game checks that ply 4 matches, that Alice is to move and that g1f3 is legal. It applies the move with Standard, computes the legal moves of the next position and presses the clock. The game goes on, so it sets a timer with TimeSource for the deadline. It adds 1 to the version, builds a Snapshot and unlocks. Then it calls the Listener with the Snapshot at version 6 and returns the Snapshot to Alice. The listener hub pushes the snapshot to Alice, Bob and the spectators.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 20px; font-weight: 600; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .z { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+      .ph { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 700; }
+      .fr { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .frl { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mP { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+      .n { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .num { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; }
+      .lg { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .hd { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .dev { fill: #f5f5f4; stroke: #78716c; stroke-width: 1.5; }
+      .ext { fill: #fff; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .life { stroke: #d6d3d1; stroke-width: 1.5; stroke-dasharray: 5 5; }
+      .call { stroke: #44403c; stroke-width: 1.6; }
+      .ret { stroke: #44403c; stroke-width: 1.6; stroke-dasharray: 6 4; }
+      .push { stroke: #9a4d30; stroke-width: 2.2; }
+      .wake { stroke: #78716c; stroke-width: 2; stroke-dasharray: 2 4; }
+      .note { fill: #fbf6ee; stroke: #d6c9b4; stroke-width: 1; }
+      .zone { fill: #fafaf9; stroke: #e7e5e4; stroke-width: 1; }
+      .frame { fill: none; stroke: #a8a29e; stroke-width: 1.2; }
+      .frs { stroke: #a8a29e; stroke-width: 1.2; stroke-dasharray: 6 4; }
+    </style>
+    <marker id="aC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#44403c"/></marker>
+    <marker id="aP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#9a4d30" stroke-width="2"/></marker>
+    <marker id="aW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#78716c" stroke-width="2"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="808" fill="#fff"/>
+  <text class="h" x="30" y="38">Alice submits ply 4</text>
+  <rect class="zone" x="210" y="56" width="974" height="698" rx="10"/>
+  <text class="z" x="697" y="71" text-anchor="middle">SERVER</text>
+  <line class="life" x1="115" y1="128" x2="115" y2="748"/>
+  <rect class="dev" x="30" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="115" y="99" text-anchor="middle">Alice</text>
+  <text class="s" x="115" y="118" text-anchor="middle">client</text>
+  <line class="life" x1="309" y1="128" x2="309" y2="748"/>
+  <rect class="hd" x="224" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="309" y="108" text-anchor="middle">Game</text>
+  <line class="life" x1="503" y1="128" x2="503" y2="748"/>
+  <rect class="hd" x="418" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="503" y="108" text-anchor="middle">GameClock</text>
+  <line class="life" x1="697" y1="128" x2="697" y2="748"/>
+  <rect class="hd" x="612" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="697" y="99" text-anchor="middle">Standard</text>
+  <text class="s" x="697" y="118" text-anchor="middle">rules</text>
+  <line class="life" x1="891" y1="128" x2="891" y2="748"/>
+  <rect class="hd" x="806" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="891" y="108" text-anchor="middle">TimeSource</text>
+  <line class="life" x1="1085" y1="128" x2="1085" y2="748"/>
+  <rect class="hd" x="1000" y="78" width="170" height="50" rx="8"/>
+  <text class="t" x="1085" y="99" text-anchor="middle">Listener</text>
+  <text class="s" x="1085" y="118" text-anchor="middle">hub</text>
+  <line class="call" x1="115" y1="178" x2="306" y2="178" marker-end="url(#aC)"/>
+  <circle cx="115" cy="178" r="11" fill="#44403c"/>
+  <text class="num" x="115" y="182" text-anchor="middle">1</text>
+  <text class="m" x="132" y="169" text-anchor="start">Submit(&quot;alice&quot;, ply 4, &quot;g1f3&quot;)</text>
+  <rect class="note" x="236" y="200" width="147" height="30" rx="5"/>
+  <text class="n" x="309" y="221" text-anchor="middle">lock, now = Now()</text>
+  <line class="call" x1="309" y1="262" x2="500" y2="262" marker-end="url(#aC)"/>
+  <circle cx="309" cy="262" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="266" text-anchor="middle">2</text>
+  <text class="m" x="406" y="253" text-anchor="middle">Flag(now)</text>
+  <line class="ret" x1="503" y1="302" x2="312" y2="302" marker-end="url(#aC)"/>
+  <circle cx="503" cy="302" r="11" fill="#44403c"/>
+  <text class="num" x="503" y="306" text-anchor="middle">3</text>
+  <text class="m" x="406" y="293" text-anchor="middle">false: time left</text>
+  <rect class="note" x="134" y="324" width="350" height="30" rx="5"/>
+  <text class="n" x="309" y="345" text-anchor="middle">ply 4 matches, Alice is to move, g1f3 is legal</text>
+  <line class="call" x1="309" y1="386" x2="694" y2="386" marker-end="url(#aC)"/>
+  <circle cx="309" cy="386" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="390" text-anchor="middle">4</text>
+  <text class="m" x="503" y="377" text-anchor="middle">Apply(pos, m)</text>
+  <line class="call" x1="309" y1="426" x2="694" y2="426" marker-end="url(#aC)"/>
+  <circle cx="309" cy="426" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="430" text-anchor="middle">5</text>
+  <text class="m" x="503" y="417" text-anchor="middle">LegalMoves(next)</text>
+  <line class="call" x1="309" y1="466" x2="500" y2="466" marker-end="url(#aC)"/>
+  <circle cx="309" cy="466" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="470" text-anchor="middle">6</text>
+  <text class="m" x="406" y="457" text-anchor="middle">Press(now)</text>
+  <rect class="note" x="204" y="488" width="210" height="30" rx="5"/>
+  <text class="n" x="309" y="509" text-anchor="middle">checkEnd: the game goes on</text>
+  <line class="call" x1="309" y1="550" x2="888" y2="550" marker-end="url(#aC)"/>
+  <circle cx="309" cy="550" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="554" text-anchor="middle">7</text>
+  <text class="m" x="600" y="541" text-anchor="middle">AfterFunc(deadline − now, onTimer(5))</text>
+  <rect class="note" x="172" y="572" width="273" height="30" rx="5"/>
+  <text class="n" x="309" y="593" text-anchor="middle">version + 1, build Snapshot, unlock</text>
+  <line class="call" x1="309" y1="634" x2="1082" y2="634" marker-end="url(#aC)"/>
+  <circle cx="309" cy="634" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="638" text-anchor="middle">8</text>
+  <text class="m" x="697" y="625" text-anchor="middle">OnUpdate(Snapshot, version 6)</text>
+  <line class="ret" x1="309" y1="674" x2="118" y2="674" marker-end="url(#aC)"/>
+  <circle cx="309" cy="674" r="11" fill="#44403c"/>
+  <text class="num" x="309" y="678" text-anchor="middle">9</text>
+  <text class="m" x="212" y="665" text-anchor="middle">Snapshot, nil</text>
+  <line class="push" x1="1085" y1="714" x2="118" y2="714" marker-end="url(#aP)"/>
+  <circle cx="1085" cy="714" r="11" fill="#9a4d30"/>
+  <text class="num" x="1085" y="718" text-anchor="middle">10</text>
+  <text class="mP" x="600" y="705" text-anchor="middle">push to Alice, Bob and the spectators</text>
+  <line class="call" x1="40" y1="786" x2="100" y2="786" marker-end="url(#aC)"/>
+  <text class="lg" x="112" y="790">call</text>
+  <line class="ret" x1="180" y1="786" x2="240" y2="786" marker-end="url(#aC)"/>
+  <text class="lg" x="252" y="790">value the call returns</text>
+  <line class="push" x1="446" y1="786" x2="506" y2="786" marker-end="url(#aP)"/>
+  <text class="lg" x="518" y="790">push to a listener or device; the sender does not wait</text>
+</svg>

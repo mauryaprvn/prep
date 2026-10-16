@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1140" height="480" viewBox="0 0 1140 480" role="img" aria-labelledby="title desc">
+  <title id="title">The components of the chat app</title>
+  <desc id="desc">Each device runs a Client. The Client calls Server: send, ack, read and sync. Server sends each call to its Chat. The Chat orders the messages and pushes each event through Hub, which knows the connections of each user. Hub puts the event in the queue of each Conn, and the Conn delivers it to the device: a message, new ticks, a receipt or a typing event. For a member with no device online, Server calls Notifier, and the notification wakes the app.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .r { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .m { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .flow { fill: none; stroke: #9a4d30; stroke-width: 2; }
+      .wake { fill: none; stroke: #78716c; stroke-width: 2; stroke-dasharray: 7 4; }
+    </style>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+    <marker id="aW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1140" height="480" fill="#fff"/>
+
+  <!-- Boxes -->
+  <rect class="box" x="30" y="60" width="180" height="170" rx="10"/>
+  <text class="t" x="120" y="112" text-anchor="middle">Client</text>
+  <text class="s" x="120" y="136" text-anchor="middle">the app on each</text>
+  <text class="s" x="120" y="154" text-anchor="middle">phone and laptop</text>
+  <text class="r" x="120" y="186" text-anchor="middle">keeps each chat</text>
+  <text class="r" x="120" y="204" text-anchor="middle">in order</text>
+
+  <rect class="box" x="330" y="80" width="180" height="110" rx="10"/>
+  <text class="t" x="420" y="120" text-anchor="middle">Server</text>
+  <text class="s" x="420" y="144" text-anchor="middle">the entry point</text>
+  <text class="s" x="420" y="162" text-anchor="middle">for every call</text>
+
+  <rect class="box" x="630" y="80" width="180" height="130" rx="10"/>
+  <text class="t" x="720" y="120" text-anchor="middle">Chat</text>
+  <text class="s" x="720" y="144" text-anchor="middle">one per group</text>
+  <text class="s" x="720" y="162" text-anchor="middle">or direct chat</text>
+  <text class="r" x="720" y="190" text-anchor="middle">gives the one order</text>
+
+  <rect class="box" x="930" y="80" width="180" height="110" rx="10"/>
+  <text class="t" x="1020" y="120" text-anchor="middle">Hub</text>
+  <text class="s" x="1020" y="144" text-anchor="middle">who is online:</text>
+  <text class="s" x="1020" y="162" text-anchor="middle">user → connections</text>
+
+  <rect class="box" x="930" y="290" width="180" height="100" rx="10"/>
+  <text class="t" x="1020" y="328" text-anchor="middle">Conn</text>
+  <text class="s" x="1020" y="352" text-anchor="middle">one per open app:</text>
+  <text class="s" x="1020" y="370" text-anchor="middle">a queue of events</text>
+
+  <rect class="box" x="330" y="290" width="180" height="100" rx="10"/>
+  <text class="t" x="420" y="328" text-anchor="middle">Notifier</text>
+  <text class="s" x="420" y="352" text-anchor="middle">APNs, FCM:</text>
+  <text class="s" x="420" y="370" text-anchor="middle">wakes offline users</text>
+
+  <!-- Flow -->
+  <line class="flow" x1="210" y1="135" x2="328" y2="135" marker-end="url(#aF)"/>
+  <text class="m" x="270" y="108" text-anchor="middle">Send, Ack,</text>
+  <text class="m" x="270" y="124" text-anchor="middle">Read, Sync</text>
+
+  <line class="flow" x1="510" y1="135" x2="628" y2="135" marker-end="url(#aF)"/>
+  <text class="m" x="570" y="124" text-anchor="middle">to its chat</text>
+
+  <line class="flow" x1="810" y1="135" x2="928" y2="135" marker-end="url(#aF)"/>
+  <text class="m" x="870" y="108" text-anchor="middle">push to</text>
+  <text class="m" x="870" y="124" text-anchor="middle">each member</text>
+
+  <line class="flow" x1="1020" y1="190" x2="1020" y2="288" marker-end="url(#aF)"/>
+  <text class="m" x="1008" y="244" text-anchor="end">into the queue</text>
+
+  <path class="flow" d="M1020,390 V440 H120 V232" marker-end="url(#aF)"/>
+  <text class="m" x="570" y="432" text-anchor="middle">message, ticks, receipt, typing</text>
+
+  <!-- Offline -->
+  <line class="wake" x1="420" y1="190" x2="420" y2="288" marker-end="url(#aW)"/>
+  <text class="m" x="432" y="244">member offline</text>
+
+  <path class="wake" d="M330,340 H260 V205 H212" marker-end="url(#aW)"/>
+  <text class="m" x="254" y="300" text-anchor="end">wakes</text>
+  <text class="m" x="254" y="316" text-anchor="end">the app</text>
+</svg>

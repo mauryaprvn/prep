@@ -1,1465 +1,992 @@
 # File System LLD
 
-## Interview Positioning
+## 1. Interview Positioning
 
-"Design a file system" looks like a data-structure question — *it's a tree, draw
-a tree* — and a candidate who stops there has shown the floor. That's LeetCode 588
-("Design In-Memory File System"): a `map[string]*Node`, a path split, done. The
-staff-level test is what sits on top of the tree:
+- Names: what does a move of a directory with 10,000 files cost?
+- Links: how does one file get two names, so that a write through one shows through the other?
+- Rename: what stops a move of a directory into its own subtree, and what makes a replace atomic?
+- Lifetime: the rotator removes a log that the logger still writes. What happens to the bytes?
+- Handles: what does a handle point at, so that a rename does not break it?
+- Space: two writers race for the last 10 KB. What keeps the used space under the capacity?
+- Locks: does a 10 MB write block `ls` and `mv`?
 
-- Can you model files and directories so that **one set of operations works
-  uniformly on both** (Composite), instead of branching on type everywhere?
-- Is **path resolution** a clean, total function — `.`, `..`, `//`, trailing
-  slashes, absolute vs relative, symlink hops with a loop budget — or a pile of
-  string hacks that break on `/a/../../b`?
-- What is the **concurrency model for a mutable tree**? A single global lock is
-  correct but serialises unrelated subtrees. The moment you go finer-grained,
-  `move(src, dst)` needs **two locks** and you have invented a deadlock. Can you
-  name the hazard and the lock-ordering fix?
-- Do you separate **the open file (a cursor) from the file's bytes (an inode)**,
-  and **the name from the object** (dentry vs inode) — the two splits that make
-  handles, hard links, and clean renames fall out for free?
-- Is the **content layer an interface**, so the same tree works over RAM today
-  and a disk or object store tomorrow (Strategy + DIP)?
+**Staff signal:** The candidate states each guarantee with its assumptions, and shows the input on which the obvious design fails.
 
-A shallow answer ships a `Node` struct with a children map and a recursive
-`find`. A staff-level answer ships a path resolver that is a total function, a
-content interface the tree never looks inside, and a locking story with the
-`move` deadlock named and killed by a global lock order — the same way Linux
-serialises cross-directory rename with one per-superblock mutex.
+## 2. What Are We Designing?
 
----
+> Design an in-memory file system. A path such as `/home/alice/notes.txt` names each directory and file. The file system makes directories, creates files, reads and writes their content, lists a directory, and renames, moves and removes files and directories. A file can have more than one name: a hard link. `OpenFile` returns a handle, which reads and writes at its own offset. A file that is removed while a handle is open stays usable through that handle until it closes. The file system has a capacity in bytes. `Find` lists the paths under a directory that match a filter. The file system is safe for concurrent use.
 
-## What Are We Designing?
+The design is the core of a Unix-like file system that lives in memory, in one process. It leaves out disks and blocks, crash recovery, permissions, symbolic links, a working directory and timestamps.
 
-An **in-memory, thread-safe hierarchical file system**: a single rooted tree of
-directories and files, addressed by string paths, supporting the operations a
-shell needs —
+![The components of the file system](assets/file-system-lld/00-components.svg)
 
-- `mkdir` (with and without `-p`), `create`/`open`, `read`/`write` at arbitrary
-  offsets, `ls`, `stat`, `rm` (file and recursive), `mv`/rename, `ln -s`
-  (symbolic links), and recursive `search`/walk.
+The caller calls `FS` for each path operation and reads and writes through a `Handle`. Layers 1 to 8 derive each box. One example runs through the note: the tree has six directories and three files, and a logger holds `/logs/app.log` open.
 
-It must resolve paths correctly (relative, `.`, `..`, symlinks), be safe under
-concurrent callers, keep file content behind an interface so the backing store
-is swappable, and expose a small path-based facade so callers never touch the
-tree directly.
+![The example tree: names in directories, content in files](assets/file-system-lld/01-example-tree.svg)
 
-**Out of scope** (these are OS / HLD concerns, not LLD):
+| Action | What it does | Writes? |
+|---|---|---|
+| `Mkdir` / `MkdirAll` | Make one directory, or each directory of a path that does not exist, as `mkdir -p` does. | Yes |
+| `OpenFile` | Open a file and return a `Handle`. With `Create`, make the file when the name is free. | Yes |
+| `Handle.Write` | Write at the offset of the handle, or at the end with `Append`. | Yes |
+| `Link` | Give a file one more name, as `ln` does. | Yes |
+| `Rename` | Move a name to a new path, as `mv` does. Replace the target in the same step. | Yes |
+| `Remove` / `RemoveAll` | Remove a file or an empty directory, or a whole subtree, as `rm -r` does. | Yes |
+| `Handle.Close` | Close the handle. At the last close of a removed file, free its content. | Yes |
+| `Stat` / `ReadDir` | Describe one name, or list the entries of a directory sorted by name. | No |
+| `Handle.Read` | Read from the offset of the handle. | No |
+| `Find` | Return the paths under a directory that match a `Filter`, as `find` does. | No |
+| `Usage` | Return the used space and the capacity, as `df` does. | No |
 
-- On-disk block allocation, free-space bitmaps, the superblock, journaling, and
-  crash recovery.
-- Page cache, write-back, and `fsync` durability semantics.
-- Distribution, replication, and network protocols (NFS, S3). The content
-  interface is the seam where those plug in, but their internals belong in
-  `../system-design/`.
+## 3. Glossary
 
----
+| Term | Meaning in this design |
+|---|---|
+| Path | A string such as `/home/alice/notes.txt`: names with a `/` between them, from the root. |
+| Name | One part of a path, such as `alice`. A name lives only in the directory that holds it. |
+| Entry | A name in a directory and the inode that it points at. |
+| Inode | A file or a directory without its name. The type `node` is an inode. |
+| Root | The directory `/`. It is its own parent. |
+| Walk | The lookup of a path: one map lookup for each name, from the root. |
+| Link | One name of a file. A hard link is a second link. |
+| Handle | An open file: a pointer to the inode and an offset. |
+| Offset | The place in the content where the next read or write of a handle starts. |
+| Orphan | A file with no name and at least one open handle. |
+| Freed | A file whose content is dropped, and whose size is off the used space. |
+| Namespace lock | The lock `FS.mu`. It guards every directory. |
+| File lock | The lock `file.mu`. It guards the content and the two counts of one file. |
+| Used space | The bytes of every file that is not freed, orphans included: `FS.used`. |
+| Filter | A rule that `Find` asks about each entry. |
 
-## Clarifying Questions
+## 4. Clarifying Questions
 
 | Question | What it changes |
-| --- | --- |
-| Absolute paths only, or relative paths with a current working directory? | Relative paths need a `cwd` anchor and `..`/`.` resolution. It turns `resolve` from "split and index" into a stateful tree walk. |
-| In-memory only, or persisted to a disk/remote store? | Drives a `Storage` interface for file bytes (Strategy). In-memory is a growable buffer; disk wraps `*os.File`; remote wraps an object store. The tree never changes. |
-| Single-threaded, or concurrent readers and writers? | This is the whole locking model. Single-threaded → no locks. Concurrent → a tree lock at minimum, and a `move` deadlock to defuse if we go per-node. |
-| Symbolic links? Hard links? | Symlinks add a `Symlink` node + hop-budgeted resolution + loop detection. Hard links force the **inode/dentry split** (one object, many names, refcount) and forbid linking directories. |
-| Permissions and ownership? | Adds `uid/gid/mode` to metadata and an access-check pass before every op. Cleanly a decorator/middleware over the facade, not a change to the tree. |
-| Max file size / streaming writes? | A single `[]byte` is fine to a point; large/sparse files want a chunked block list or an `io.ReaderAt`-style content backend. The `Storage` interface hides the choice. |
-| Case-sensitive names? Name length / charset limits? | Decides whether the children-map key is the raw name or a normalised form, and what `Create` rejects. |
-| `ls` ordering — insertion, sorted, or unspecified? | A `map[string]Node` gives O(1) lookup but no order; if `ls` must be sorted we sort on read or keep an auxiliary ordered index. |
-| Must `move` across directories be atomic? | Yes for POSIX `rename`. Under fine-grained locks this is the two-lock section; under a global lock it's free. |
+|---|---|
+| What does a path look like? | Absolute, with `/` between names. `.`, `..` and repeated slashes are allowed. Each walk starts at the root. Layer 1. |
+| Hard links? | Yes for files, no for directories. Then each directory has exactly one parent, and the directories form a tree. Layers 2 and 3. |
+| Must a rename be atomic? | Yes, as POSIX says. A reader finds the old file or the new one at the target path. Layer 3. |
+| What happens to an open file that is removed? | The Unix rule: the handle keeps its file, and the content goes at the last close. Layer 4. |
+| What does a write do when the space runs out? | It writes nothing and returns `ErrNoSpace`. Layer 6. |
+| How many callers at once? | Many goroutines. Walks run in parallel, and a large write must not stop them. Layer 7. |
+| Symbolic links? | Not in the base design; see Extension Points. |
+| How large is a directory? | Up to about 10,000 entries. A map gives an O(1) lookup, and `ReadDir` sorts the names on each call. |
 
-**Assumptions for the rest of this note**: a single rooted tree; paths are
-absolute or relative to a per-handle `cwd`; in-memory content behind a `Storage`
-interface (default = growable buffer); concurrent access with a tree-level
-`sync.RWMutex` as the correct default and per-node locking documented as the
-scale path; symbolic links supported with a hop budget; hard links and
-permissions treated as extensions; `ls` sorted on read; names are
-case-sensitive, non-empty, and may not be `.` or `..`.
+**Assumptions:** one process; absolute paths; hard links for files only; no symbolic links, permissions or timestamps; a capacity of 100 KB in the examples.
 
----
+## 5. Requirements and Use Cases
 
-## How We Derive the Entities
+| Requirement | Primary use case | Observable result |
+|---|---|---|
+| Walk by name | `Stat("/home/alice/notes.txt")` | File 6, 2 KB, 2 links, after three map lookups. |
+| Cheap move | `Rename("/home/alice/photos", "/home/bob/photos")` | `cat.jpg` is under `bob`. A directory of 10,000 files moves as fast as one file. |
+| Hard link | `Link("/home/alice/notes.txt", "/home/bob/shared.txt")` | A write through one name shows through the other. `Stat` shows 2 links. |
+| No loops | `Rename("/home", "/home/bob/old")` | `ErrInvalid`, and the tree does not change. |
+| Atomic replace | Alice writes `notes.tmp`, then renames it over `notes.txt`. | A new reader gets the new content. A handle that was open before still reads the old content. |
+| Delete while open | The rotator removes `app.log.1` while the logger writes to it. | The logger's writes go on. `Usage` counts the bytes until the logger closes. |
+| Handles survive a rename | The rotator renames `app.log` while the logger writes through a handle. | The writes go to the renamed file. |
+| Space limit | A write needs 20 KB, and 18 KB are free. | `ErrNoSpace`. The file and `Usage` do not change. |
+| Writes do not block the tree | A goroutine writes 10 MB while others call `Stat` and `Rename`. | The other calls do not wait. |
+| Find | `Find("/home", And(Files, NameMatch("*.txt")))` | `/home/alice/notes.txt` and `/home/bob/shared.txt`. |
 
-Nouns from the problem: *file system, file, directory, path, name, content
-(bytes), block, metadata, permission, owner, symbolic link, hard link, mount,
-inode, directory entry, handle, offset, user, root.*
+**Try it yourself:** sketch the classes and their operations, then read on.
 
-| Noun | Keep? | Reason |
-| --- | --- | --- |
-| File system | ✅ `FileSystem` | The public facade. Owns the root and turns path strings into tree operations. Callers see only this. |
-| Directory | ✅ `Directory` | A `Node` that contains other nodes — the **composite**. Owns a `name → Node` map. |
-| File | ✅ `File` | A `Node` that contains bytes — the **leaf**. Owns a `Storage`, not a raw slice. |
-| Symbolic link | ✅ `Symlink` | A third `Node` whose payload is a target *path string*, resolved lazily during a walk. |
-| Node / component | ✅ `Node` | The Composite interface that `File`, `Directory`, `Symlink` all satisfy, so traversal and `stat` are uniform. |
-| Path | ✅ `Path` (value type) | A parsed, immutable path — `{absolute, segments}`. Parsing once, up front, keeps `resolve` clean. |
-| Name | ❌ → field | A node's name is a field on the node (and the key in its parent's map). Not an entity. |
-| Content / bytes | ✅ `Storage` | An **interface**, not a `[]byte`. This is the seam for in-memory vs disk vs remote (Strategy + DIP). |
-| Block | ❌ → inside `Storage` | Chunking is an implementation detail of a `Storage` backend, invisible to the tree. |
-| Metadata | ✅ `Metadata` (value type) | Size, mode, mtime — read often, copied into `Stat`. |
-| Inode | ◐ → the node itself (split out for hard links) | In the core design the `Node` *is* the inode. The **dentry/inode split** is introduced as a decision when hard links are required. |
-| Directory entry (dentry) | ◐ → the parent's map edge | In the core design, the `(name → Node)` pair in a directory's map *is* the dentry. Made explicit only for hard links. |
-| Handle / open file | ✅ `Handle` | The **open file description**: a cursor (`offset`) + `flag` over a `File`. Separating it from the file is what lets two readers hold independent offsets. |
-| Offset | ❌ → field on `Handle` | The cursor lives on the handle, never on the file. |
-| Permission / owner / user | ❌ → metadata + extension | `mode`/`uid` on `Metadata`; the *check* is a facade decorator, deferred to extensions. |
-| Mount | ❌ → extension | Grafting another `FileSystem` at a path is an extension point, not core. |
-| Clock | ✅ `Clock` | Injectable time source for deterministic `mtime` in tests — same pattern as the cache/rate-limiter notes. |
+## 6. Layer 1: Names in Directories
 
-Surviving entities and their **single-sentence responsibilities**:
+**Requirement:** `Stat("/home/alice/notes.txt")` finds file 6 in three map lookups, and a move of `photos` with 10,000 files costs the same as a move of one file.
 
-- `FileSystem` — public facade; parses a path, resolves it against the tree under
-  the correct lock, and performs the requested namespace or content operation.
-- `Node` — Composite interface; lets the resolver treat files, directories, and
-  symlinks uniformly for `name`, `parent`, `type`, and `stat`.
-- `Directory` — composite node; owns a `map[string]Node` of children and is the
-  only node type the resolver may descend into.
-- `File` — leaf node; owns a `Storage` for its bytes and nothing else.
-- `Symlink` — leaf node; holds a target path string the resolver expands lazily.
-- `Path` — immutable parsed path (`absolute` flag + cleaned `segments`).
-- `Storage` — interface over a file's bytes: random-access read/write, truncate,
-  size. Default impl is an in-memory growable buffer.
-- `Handle` — open file description; a `(File, offset, flag)` triple that advances
-  its own cursor on `Read`/`Write`.
-- `Metadata` / `Stat` — value types carrying mode, size, and mtime.
-- `Clock` — `Now() time.Time`; production wraps `time.Now`, tests freeze it.
+**First attempt: one map from the full path to a node.**
 
----
-
-## Design Patterns Used (and Why)
-
-| Pattern | Where | Why it fits |
-| --- | --- | --- |
-| **Composite** | `Node` ← `File`, `Directory`, `Symlink` | The defining pattern. A directory contains nodes that may themselves be directories. Modelling leaf and container under one interface means `stat`, traversal, and recursive delete are written once, not branched per type. |
-| **Facade** | `FileSystem` | Callers say `fs.Create("/a/b.txt")`, never "resolve the parent, assert it's a directory, insert into its map". The tree, the resolver, and the locks stay hidden. |
-| **Strategy** | `Storage` interface | File bytes are the thing most likely to change backend (RAM → disk → S3 → chunked). Isolating them behind an interface keeps `File` and the tree closed for modification. |
-| **Visitor** | recursive walk for `search`, `du`, recursive `rm` | A `Visitor` decouples "what to do at each node" (size accumulation, name match, deletion) from "how to traverse the tree", so new tree-wide operations need zero changes to `Node`. |
-| **Decorator** | permission checks, metrics, read-only mounts | Cross-cutting policy wraps the `FileSystem` interface; the core stays single-purpose. |
-| **Observer** | `Watch(path)` → channel of `FileEvent` | The inotify analogue. Mutations emit events to subscribers without the tree knowing who is listening. |
-| **Builder (functional options)** | `New(opts ...Option)` | Optional knobs — clock, default storage factory, case sensitivity, symlink hop budget — without an eight-argument constructor. |
-
-### SOLID in This Design
-
-- **SRP** — Each type changes for one reason:
-  - `FileSystem` changes only if the public path-based contract changes.
-  - `Directory` changes only if the child-indexing strategy changes.
-  - `memStorage` changes only if the in-memory byte layout changes.
-  - The path resolver changes only if path *grammar* changes (a new segment kind
-    like `~`).
-- **OCP** — A disk-backed file is a new `Storage` implementation; zero lines change
-  in `File`, `Directory`, or the resolver. A new tree-wide query (find-by-mtime)
-  is a new `Visitor`; the tree is untouched. Permissions are a decorator over
-  `FileSystem`; the core is untouched.
-- **LSP** — Every `Node` implementation must answer `Name`, `Parent`, `Type`, and
-  `Stat` without side effects, and only `*Directory` may be descended into — the
-  resolver enforces this with a type assertion and returns `ErrNotDir` otherwise,
-  so substituting any node where a directory is expected fails *loudly*, never
-  silently. Every `Storage` must make `WriteAt` past EOF zero-fill the gap, so the
-  tree can rely on sparse-write semantics regardless of backend.
-- **ISP** — `Storage` is exactly random-access I/O (`ReadAt`, `WriteAt`,
-  `Truncate`, `Size`) — it is intentionally *not* given `Name()` or `Stat()`,
-  which belong to `Node`. Resist bolting directory operations onto `Node`
-  (`AddChild`, `Children`); those live only on `*Directory`, so a `File` never
-  carries methods it must panic on.
-- **DIP** — `FileSystem` depends on the `Storage`, `Clock`, and `Node` *interfaces*.
-  A `File` is handed a `Storage` at construction; no method calls
-  `new(memStorage)` inside business logic. Wiring happens in `New` / `Create`.
-
----
-
-## Core Types
-
-### Primitives, Enums, and Errors
-
-```go
-// NodeType tags each node so the resolver can branch without reflection.
-type NodeType uint8
-
-const (
-    FileNode NodeType = iota
-    DirNode
-    SymlinkNode
-)
-
-// Flag controls how a Handle is opened (bitmask, combinable).
-type Flag int
-
-const (
-    O_RDONLY Flag = 1 << iota
-    O_WRONLY
-    O_RDWR
-    O_APPEND // every Write seeks to end first
-    O_CREATE // create if absent
-    O_TRUNC  // truncate to zero on open
-)
-
-// Sentinel errors. Named constants, not fmt.Errorf strings, because callers
-// branch on them (errors.Is) — the same way os.IsNotExist is used in real code.
-var (
-    ErrNotFound     = errors.New("fs: no such file or directory")
-    ErrExists       = errors.New("fs: file exists")
-    ErrNotDir       = errors.New("fs: not a directory")
-    ErrIsDir        = errors.New("fs: is a directory")
-    ErrNotEmpty     = errors.New("fs: directory not empty")
-    ErrInvalidPath  = errors.New("fs: invalid path")
-    ErrInvalidName  = errors.New("fs: invalid name")
-    ErrTooManyLinks = errors.New("fs: too many levels of symbolic links")
-    ErrInvalidMove  = errors.New("fs: cannot move a directory inside itself")
-)
-
-const maxSymlinkHops = 40 // Linux uses 40; the budget makes resolve a total function
+```text
+store     "/home/alice/photos/p00001.jpg" -> content   10,000 keys
+mv        each key under /home/alice/photos/: delete, insert
+cost      10,000 rewrites: 1.2 ms in the lab
+ls /home  scan all N keys for "/home/<name>"
 ```
 
-### Value Types (immutable to callers)
+**Fails because:** a move costs O(subtree), an `ls` costs O(all names), and a reader can see a move half done. That breaks Cheap move. Go's `testing/fstest.MapFS` uses this layout, which suits small read-only test trees.
+
+**Invariant (safety):** a name exists only as a key in the map of its directory, and no inode stores a name or a path.
+
+**Smallest change:** the inode interface `node`, implemented by `dir` and `file`. A `dir` maps names to nodes, and a walk does one map lookup per name:
 
 ```go
-// Metadata is per-node bookkeeping. Mutated only under the tree lock.
-type Metadata struct {
-    Mode    uint32    // permission bits; unused by core ops, read by the perms decorator
-    Size    int64     // bytes for a file; 0 for a directory
-    ModTime time.Time
+// walk starts at the root and follows names. The caller holds fsys.mu.
+func (fsys *FS) walk(names []string) (node, error) {
+	var n node = fsys.root
+	for _, name := range names {
+		d, ok := n.(*dir)
+		if !ok {
+			return nil, ErrNotDir // a file in the middle of the path
+		}
+		if n, ok = d.lookup(name); !ok {
+			return nil, ErrNotExist
+		}
+	}
+	return n, nil
 }
 
-// Stat is the read-only snapshot returned to callers. A copy, never a pointer
-// into the live tree — callers must not be able to mutate the FS by holding it.
-type Stat struct {
-    Name    string
-    Type    NodeType
-    Size    int64
-    Mode    uint32
-    ModTime time.Time
+// lookup returns the node that name points at. "." is d, and ".." is the
+// parent of d. The root is its own parent, so "/.." is "/".
+func (d *dir) lookup(name string) (node, bool) {
+	switch name {
+	case ".":
+		return d, true
+	case "..":
+		return d.parent, true
+	}
+	n, ok := d.entries[name]
+	return n, ok
+}
+```
+
+`resolveParent` walks all but the last name and returns that directory and the last name, for each call that adds, moves or removes a name. A move changes two entries and one parent pointer, so the lab moves 10,000 files in 0.38 µs.
+
+### Your turn
+
+What does a walk of `/home/alice/notes.txt/..` return, and why not `/home/alice`?
+
+<details><summary>Answer</summary>ErrNotDir. The walk reaches notes.txt, which is a file, and .. needs a directory before it. path.Clean would turn the path into /home/alice and hide the error.</details>
+
+> [!IMPORTANT]
+> **P1. Store a name in the container that holds it, not in the thing that it names.** Holds when a thing can move or have several names, and a lookup goes one level at a time.
+
+## 7. Layer 2: Hard Links
+
+**Requirement:** `Link("/home/alice/notes.txt", "/home/bob/shared.txt")`. A write through one name shows through the other, and `Stat` shows 2 links.
+
+**First attempt: the name in the node, and the children in a slice.**
+
+```text
+node     {name: "notes.txt", data, parent}
+link     one node, two names: a node has one name field
+copy     a second node for shared.txt: writes do not show through
+lookup   scan 10,000 children of photos for "p09999.jpg"
+```
+
+**Fails because:** a name field allows one name per file, so a hard link needs a copy, and the copies drift apart. That breaks Hard link. A slice also makes each step of the walk O(entries).
+
+**Invariant (safety):** `file.links` equals the number of entries that point at the file, and a directory has exactly one name.
+
+**Smallest change:** `Link` adds one more entry for a file that exists and raises `file.links`; it refuses a directory:
+
+```go
+func (fsys *FS) Link(oldpath, newpath string) error {
+	fsys.mu.Lock()
+	defer fsys.mu.Unlock()
+	n, err := fsys.resolve(oldpath)
+	if err != nil {
+		return pathErr("link", oldpath, err)
+	}
+	f, ok := n.(*file)
+	if !ok {
+		return pathErr("link", oldpath, ErrIsDir) // a directory has exactly one name
+	}
+	parent, name, err := fsys.resolveParent(newpath)
+	if err != nil {
+		return pathErr("link", newpath, err)
+	}
+	if _, ok := parent.entries[name]; ok {
+		return pathErr("link", newpath, ErrExist)
+	}
+	f.link() // links + 1, under f.mu
+	parent.entries[name] = f
+	return nil
+}
+```
+
+A file keeps no pointer to a directory, because it has no single parent. A directory keeps `parent`, so `..` has one answer.
+
+> [!IMPORTANT]
+> **P2. Let many entries point at one record, and count them on the record.** Holds when the record must stay one thing under every name, and the last name decides its end.
+
+## 8. Layer 3: Rename
+
+**Requirement:** `Rename("/home", "/home/bob/old")` returns `ErrInvalid`, and the tree does not change. A rename over `notes.txt` replaces it in one step.
+
+**First attempt: rename moves the entry with no check of the target.**
+
+```text
+mv /home /home/bob/old
+from   dir 1 entries["home"] = dir 2; delete it
+to     dir 4 (bob, under dir 2): entries["old"] = dir 2
+after  dir 1 has no "home"; dir 2 holds bob, bob holds dir 2: a loop
+```
+
+**Fails because:** the moved directory now holds itself, and nothing reaches it from the root. That breaks No loops. A rename in two lock holds, delete then insert, breaks Atomic replace: a reader in between finds no `notes.txt`.
+
+**Invariant (safety):** the directories form a tree, and one hold of `FS.mu` covers the loop check, the replace and the move, so a reader sees the old tree or the new one.
+
+**Smallest change:** `Rename` holds the namespace lock once. `contains` walks up from the new parent, so the loop check costs O(depth), and `canReplace` applies the POSIX rules:
+
+![Two renames: a move, and a move into its own subtree](assets/file-system-lld/02-rename.svg)
+
+```go
+	d, isDir := n.(*dir)
+	if isDir && d.contains(to) {
+		return pathErr("rename", newpath, ErrInvalid) // into its own subtree
+	}
+	if old, ok := to.entries[newName]; ok {
+		if old == n {
+			return nil // two names of one file, or the same name
+		}
+		if err := canReplace(n, old); err != nil {
+			return pathErr("rename", newpath, err)
+		}
+		fsys.drop(old) // the old target loses this name (Layer 4)
+	}
+	delete(from.entries, oldName) // move one entry
+	to.entries[newName] = n
+	if isDir {
+		d.parent = to
+	}
+	return nil
+```
+
+```go
+// contains reports whether x is d or lies below d, by a walk up from x.
+func (d *dir) contains(x *dir) bool {
+	for {
+		if x == d {
+			return true
+		}
+		if x == x.parent {
+			return false // x is the root
+		}
+		x = x.parent
+	}
+}
+```
+
+`canReplace` lets a file replace a file and a directory replace an empty directory; otherwise it returns `ErrIsDir`, `ErrNotDir` or `ErrNotEmpty`. A safe save writes a temp file and renames it over the old one.
+
+> [!IMPORTANT]
+> **P3. Check a move against the ancestors of its target, by a walk up.** Holds when each node has one parent, so the walk up is O(depth).
+
+## 9. Layer 4: Delete While Open
+
+**Requirement:** the logger holds `app.log` open and writes to it all day. The rotator removes the file. The logger's writes go on, and `Usage` counts the bytes until the logger closes.
+
+**First attempt: remove frees the content at once.**
+
+```text
+logger    open app.log, write 40 KB            used 62 KB
+rotator   rm app.log: free 40 KB now            used 22 KB
+logger    write 20 KB through the same handle
+          the write fails, or 20 KB go uncounted
+```
+
+**Fails because:** a name and a handle are two references to one file. If the content goes with the first, the other breaks or the used space is wrong. That breaks Delete while open.
+
+**Invariant (safety):** a file keeps its content while `links` > 0 or `opens` > 0, and frees it exactly once, when both reach 0.
+
+**Smallest change:** two counts on `file`, both under `file.mu`. `unlink` and `close` each take one count down, and `freeIfUnused` frees the content when both are 0:
+
+```go
+func (f *file) unlink() int64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.links--
+	return f.freeIfUnused()
 }
 
-// DirEntry is one row of an `ls`. Name + type is enough to render; callers
-// Stat() individually if they want sizes.
-type DirEntry struct {
-    Name string
-    Type NodeType
+func (f *file) close() int64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.opens--
+	return f.freeIfUnused()
 }
 
-// Path is a parsed, immutable path. Parse once at the API boundary so the
-// resolver never touches raw strings.
-//
-//   "/a//b/./c" -> {absolute:true,  segments:["a","b","c"]}
-//   "../x"      -> {absolute:false, segments:["..","x"]}   // ".." kept for the walk
-type Path struct {
-    absolute bool
-    segments []string
+// freeIfUnused drops the content when no name and no handle is left, and
+// returns its size. The caller holds f.mu, so exactly one goroutine sees both counts at 0.
+func (f *file) freeIfUnused() int64 {
+	if f.links > 0 || f.opens > 0 {
+		return 0
+	}
+	n := int64(len(f.data))
+	f.data = nil
+	return n
+}
+```
+
+`file` does not know the `FS`: it returns a byte count, and the caller takes it off the used space. `Remove` deletes one entry and calls `drop`, which unlinks a file or every file below a directory, so a file with a name outside the subtree keeps its content. `Handle.Close` checks `closed` first, so a second close cannot take `opens` down two times.
+
+![Log rotation while the logger writes](assets/file-system-lld/04-log-rotation.svg)
+
+In steps 4 to 7 of the figure, `Usage` reports 82 KB while the names reach only 22 KB. This is a known production incident: `df` says the disk is full, and `du` finds much less, until the program closes the old log.
+
+> [!IMPORTANT]
+> **P4. Free a shared resource only when the last reference of every kind is gone.** Holds when references of different kinds can end in any order, and one lock covers all the counts.
+
+## 10. Layer 5: Handles
+
+**Requirement:** the rotator renames `app.log` to `app.log.1` while the logger writes through its handle. The writes go to the renamed file. Two appenders never write over each other.
+
+**First attempt: a handle keeps the path and walks it for each read and write.**
+
+```text
+logger    h = Open("/logs/app.log")
+rotator   rename app.log -> app.log.1
+logger    h.Write: walk /logs/app.log: ErrNotExist
+          or, after a new app.log appears, writes into the wrong file
+```
+
+**Fails because:** a rename breaks the handle, and each write takes the namespace lock and pays for a walk. That breaks Handles survive a rename.
+
+**Invariant (safety):** a handle reads and writes the inode it opened, whatever happens to its names, and an `Append` write starts at the end of the file under the file lock.
+
+**Smallest change:** `Handle` holds a `*file` and its own offset, and no path. `Write` takes only `file.mu`:
+
+```go
+func (h *Handle) Write(p []byte) (int, error) {
+	if h.closed {
+		return 0, ErrClosed
+	}
+	f := h.f
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if h.append {
+		h.off = int64(len(f.data)) // under f.mu, so two appends never get one offset
+	}
+	end := h.off + int64(len(p))
+	if grow := end - int64(len(f.data)); grow > 0 {
+		if err := h.fsys.reserve(grow); err != nil { // Layer 6
+			return 0, err
+		}
+		f.data = append(f.data, make([]byte, grow)...)
+	}
+	copy(f.data[h.off:], p)
+	h.off = end
+	return len(p), nil
+}
+```
+
+Two handles on one file have two offsets. One goroutine uses a `Handle` at a time; open one handle for each goroutine.
+
+> [!IMPORTANT]
+> **P5. Let a handle point at the object, not at its name.** Holds when names can change while the handle is open, and the object outlives its names.
+
+## 11. Layer 6: The Space Limit
+
+**Requirement:** the capacity is 100 KB and 90 KB are used. Two writers to two files each need 10 KB. One succeeds, and the other gets `ErrNoSpace` with no change.
+
+**First attempt: load the used space, check it, then add.**
+
+```text
+writer A   load used = 90 KB; 90 + 10 <= 100: OK
+writer B   load used = 90 KB; 90 + 10 <= 100: OK
+A, B       used += 10 each: 110 KB with a capacity of 100 KB
+```
+
+**Fails because:** the two writes hold two different file locks, so nothing orders the check and the add. That breaks Space limit. A short write, as POSIX allows, would make each caller loop on a short count.
+
+**Invariant (safety):** `FS.used` equals the content of every file that is not freed, orphans included, and never passes the capacity. A write changes all of its bytes or none.
+
+**Smallest change:** `reserve` takes the new bytes with a compare and swap before the write changes the file:
+
+```go
+// reserve takes n bytes of space, or returns ErrNoSpace. It takes no lock:
+// the compare-and-swap retries when another write took space first.
+func (fsys *FS) reserve(n int64) error {
+	for {
+		used := fsys.used.Load()
+		if used+n > fsys.capacity {
+			return ErrNoSpace
+		}
+		if fsys.used.CompareAndSwap(used, used+n) {
+			return nil
+		}
+	}
+}
+```
+
+A mutex for one integer would add a third lock to the lock order of Layer 7.
+
+### Your turn
+
+90 KB are used of 100 KB. Writer A needs 6 KB and writer B needs 6 KB, at once. What happens?
+
+<details><summary>Answer</summary>One compare and swap wins and moves used to 96 KB. The other one fails its swap, loads 96 KB, finds 96 + 6 > 100, and returns ErrNoSpace without a change to its file.</details>
+
+> [!IMPORTANT]
+> **P6. Reserve a shared budget with one atomic step before you change anything.** Holds when the budget is one number, and the writers hold no common lock.
+
+## 12. Layer 7: Writes Do Not Block the Tree
+
+**Requirement:** a goroutine writes 10 MB to `app.log` while others call `Stat`, `ReadDir` and a `Rename` of `app.log` itself. The other calls do not wait.
+
+**First attempt: one mutex for the whole file system.**
+
+```text
+t=0 ms        writer: lock; copy 10 MB
+t=0-0.5 ms    Stat, ReadDir, Rename: wait for the lock
+all day       a logger slows every walk of the tree
+```
+
+**Fails because:** a write to one file blocks every path operation, which breaks Writes do not block the tree. A lock for each directory helps walks, but a rename across two directories must lock both in a safe order, and the loop check needs a tree that does not change during the check.
+
+**Invariant (safety):** `FS.mu` comes before `file.mu`, a goroutine holds at most one `file.mu`, and a handle never takes `FS.mu`.
+
+**Smallest change:** two lock levels. `FS.mu`, a readers-writer lock, guards every directory: walks share it, and a change of names takes it alone. `file.mu` guards the content and the counts of one file; a namespace call takes it after `FS.mu`, and a handle takes only it:
+
+```text
+ Stat, ReadDir, Find, OpenFile     ──► FS.mu.RLock ──┐  many readers at once
+ Mkdir, Link, Rename, Remove       ──► FS.mu.Lock  ──┤  one writer at a time
+                                                     └─► then file.mu of one file
+ Handle.Read                       ──► file.mu.RLock      no FS.mu
+ Handle.Write, Handle.Close        ──► file.mu.Lock       no FS.mu
+                                         └─► FS.used: compare and swap, no lock
+```
+
+`Remove` shows the order: it takes `FS.mu`, deletes the entry, and `drop` then takes the lock of each file that loses a name:
+
+```go
+func (fsys *FS) Remove(path string) error {
+	fsys.mu.Lock() // lock 1: the namespace
+	defer fsys.mu.Unlock()
+	parent, name, err := fsys.resolveParent(path)
+	if err != nil {
+		return pathErr("remove", path, err)
+	}
+	n, ok := parent.entries[name]
+	if !ok {
+		return pathErr("remove", path, ErrNotExist)
+	}
+	if d, ok := n.(*dir); ok && len(d.entries) > 0 {
+		return pathErr("remove", path, ErrNotEmpty)
+	}
+	delete(parent.entries, name)
+	fsys.drop(n) // lock 2: file.mu of each file, one at a time, in unlink
+	return nil
+}
+```
+
+No code takes `FS.mu` while it holds a `file.mu`, and no code holds two file locks at once, so the two locks cannot deadlock. A namespace call costs under 1 µs, so one namespace lock allows more than a million changes each second. Linux uses a lock for each directory, plus one rename lock for each file system for the cross-directory case.
+
+> [!IMPORTANT]
+> **P7. Split a lock by what changes together, and keep one order between the parts.** Holds when the slow work touches one part only, and no call needs two inner locks.
+
+## 13. Layer 8: Find (optional)
+
+**Requirement:** `Find("/home", And(Files, NameMatch("*.txt")))` returns `/home/alice/notes.txt` and `/home/bob/shared.txt`, in a stable order.
+
+**First attempt: the filter may call the `FS`, for example `Stat` on each path.**
+
+```text
+Find      FS.mu.RLock; visit /home/alice/notes.txt
+writer    Rename waits for FS.mu.Lock
+filter    Stat: FS.mu.RLock again; it waits behind the writer
+Rename    waits for Find; Find waits for its own filter
+```
+
+**Fails because:** Go's `RWMutex` blocks a new reader when a writer waits, so the second `RLock` in one goroutine deadlocks. That breaks Find.
+
+**Invariant (safety):** a `Filter` sees only a path and an `Info`, and never calls the `FS`.
+
+**Smallest change:** `Filter` is a func type over a path and an `Info`, and small funcs such as `NameMatch`, `Files` and `LargerThan` combine with `And`. `Find` walks the subtree under the read lock and sorts the names of each directory:
+
+```go
+// And accepts an entry that each filter accepts.
+func And(filters ...Filter) Filter {
+	return func(p string, info Info) bool {
+		for _, f := range filters {
+			if !f(p, info) {
+				return false
+			}
+		}
+		return true
+	}
+}
+```
+
+`find -type f -name '*.log' -size +1M` is `And(Files, NameMatch("*.log"), LargerThan(1 << 20))`. `Find` returns names, so file 6 shows up two times. A caller that wants the content of each match opens the paths after `Find` returns, with no lock held.
+
+> [!IMPORTANT]
+> **P8. A callback that runs under a lock must not call back into the owner of that lock.** Holds when the lock is not reentrant, or a writer that waits blocks new readers.
+
+## 14. How We Derive the Entities
+
+**Nouns:** file system, path, directory, file, content, name, hard link, handle, offset, capacity, filter; from the requirements: node, info.
+
+| Noun | Becomes | Reason |
+|---|---|---|
+| File system | Entity → `FS` | The one stateful entry point. It owns the root, the namespace lock and the used space (Layers 6 and 7). |
+| Node | Interface → `node` | Layer 1: a name and the thing it names must be apart. A directory entry points at a `node`, which `dir` and `file` implement. |
+| Directory | Entity → `dir` | Layer 1: an inode number and a map of entries that changes. Without it, a move rewrites every path. |
+| File | Entity → `file` | Layer 4: an inode number, content and two counts that change. |
+| Path | Derived → `FS.walk` | Layer 1: no inode stores its path. The walk reads a path one name at a time. |
+| Name | Attribute → `dir.entries` | A key in the map of the directory that holds it. |
+| Hard link | Attribute → `dir.entries` | Layer 2: one more entry that names a file. Each name of a file is a link, so the design has no link type. |
+| Handle | Entity → `Handle` | Layer 5: each handle has its own offset and open state. |
+| Offset | Attribute → `Handle.off` | The place of the next read or write. |
+| Content | Attribute → `file.data` | The bytes of the file. |
+| Filter | Interface → `Filter` | Layer 8: a strategy, held as a func type. |
+| Capacity | Attribute → `FS.capacity` | Layer 6: an `int64` that `New` sets. |
+| Info | Value Object → `Info` | What a caller sees of one name, such as its size and whether it is a directory. |
+
+**Responsibilities:** each type that the design keeps, with its one responsibility.
+
+```text
+FS      run each path operation under the namespace lock; keep the used space
+node    be what a directory entry points at: a file or a directory
+dir     map each name to an inode; know its one parent
+file    hold the content; count its names and its open handles
+Handle  read and write one file at its own offset
+Info    describe one name to a caller
+Filter  decide whether Find returns a path
+```
+
+## 15. Core Types
+
+The full code, with a test for each example in this note, is in [labs/lld/file-system](../../labs/lld/file-system/). Run it with `go test -race ./...`.
+
+### Primitives and Enums
+
+```go
+// Flag says how OpenFile opens a file. Flags combine with |.
+type Flag uint8
+
+const (
+	Create Flag = 1 << iota // make the file when the name is free
+	Trunc                   // empty the file when it opens
+	Append                  // put each Write at the end of the file
+)
+
+// The errors. Each FS method wraps them in an *fs.PathError, so a caller
+// tests them with errors.Is.
+var (
+	ErrNotExist = fs.ErrNotExist // no entry has the name
+	ErrExist    = fs.ErrExist    // the name is taken
+	ErrInvalid  = fs.ErrInvalid  // a bad path, or a directory moved into itself
+	ErrClosed   = fs.ErrClosed   // the handle is closed
+	ErrNotDir   = errors.New("not a directory")
+	ErrIsDir    = errors.New("is a directory")
+	ErrNotEmpty = errors.New("directory not empty")
+	ErrNoSpace  = errors.New("no space left")
+)
+```
+
+### Value Types
+
+```go
+// Info describes one name. It is an immutable copy: a later change to the
+// file does not change an Info that a caller holds.
+type Info struct {
+	Name  string
+	Ino   uint64 // the inode number; all names of one file have the same Ino
+	IsDir bool
+	Size  int64 // the length of the content; 0 for a directory
+	Links int   // the number of names of a file; 1 for a directory
 }
 ```
 
 ### Interfaces
 
 ```go
-// Node is the Composite component. Implemented by *File, *Directory, *Symlink.
-// The resolver and Visitors depend only on this. The unexported setters seal
-// the interface: only this package can implement Node, so no external type can
-// inject a broken node into the tree.
-type Node interface {
-    Name() string
-    Parent() *Directory
-    Type() NodeType
-    Stat() Stat
-    setName(string)         // rename: O(1), touches one field
-    setParent(*Directory)   // re-parent on move
+// node is called by the walk, Stat, ReadDir and Find; implemented by *file
+// and *dir. A directory entry points at a node: an inode.
+type node interface {
+	info(name string) Info
 }
 
-// Storage is the bytes behind a File (Strategy). Implemented by memStorage
-// (default), and could be diskStorage, chunkedStorage, s3Storage. The tree
-// never looks inside. WriteAt past EOF MUST zero-fill the gap (sparse writes).
-type Storage interface {
-    ReadAt(p []byte, off int64) (n int, err error)
-    WriteAt(p []byte, off int64) (n int, err error)
-    Truncate(size int64) error
-    Size() int64
-}
-
-// FileSystem is the public facade. Callers depend only on this interface, so a
-// permission-checking decorator or a read-only mount is a drop-in wrapper.
-type FileSystem interface {
-    Mkdir(path string, recursive bool) error
-    Create(path string) (*Handle, error)        // create+truncate, open O_RDWR
-    Open(path string, flag Flag) (*Handle, error)
-    Remove(path string, recursive bool) error
-    Move(oldPath, newPath string) error          // rename / mv
-    List(path string) ([]DirEntry, error)        // ls (sorted)
-    Stat(path string) (Stat, error)
-    Symlink(target, linkPath string) error
-    ReadFile(path string) ([]byte, error)
-    WriteFile(path string, data []byte) error
-}
-
-// Clock is the injectable time source for deterministic mtime in tests.
-type Clock interface{ Now() time.Time }
+// Filter is called by FS.Find; implemented by NameMatch, LargerThan, Files,
+// And, or any func of this type. It must not call the FS, because Find runs
+// it while it holds the namespace lock.
+type Filter func(path string, info Info) bool
 ```
 
-### Concrete Nodes (embedding shares the common fields)
+### Entities
 
 ```go
-// base holds the fields every node has. Embedding it into File/Directory/Symlink
-// gives them Name/Parent/setName/setParent for free — idiomatic Go Composite.
-type base struct {
-    name   string
-    parent *Directory // nil only for the root
-    meta   Metadata
+// FS is an in-memory file system. It is safe for concurrent use.
+type FS struct {
+	mu       sync.RWMutex // the namespace lock: guards every dir, and next
+	root     *dir
+	next     uint64 // the last inode number given out
+	capacity int64
+	used     atomic.Int64 // the bytes of the files that are not freed
 }
 
-func (b *base) Name() string            { return b.name }
-func (b *base) Parent() *Directory      { return b.parent }
-func (b *base) setName(s string)        { b.name = s }
-func (b *base) setParent(d *Directory)  { b.parent = d }
-
-type File struct {
-    base
-    content Storage // the only file-specific state
+// dir is a directory inode. FS.mu guards all of its fields.
+type dir struct {
+	ino     uint64
+	parent  *dir            // the directory that holds its one name; the root is its own parent
+	entries map[string]node // name → *file or *dir
 }
 
-func (f *File) Type() NodeType { return FileNode }
-func (f *File) Stat() Stat {
-    return Stat{f.name, FileNode, f.content.Size(), f.meta.Mode, f.meta.ModTime}
+// file is a file inode. mu guards every field except ino.
+type file struct {
+	ino   uint64
+	mu    sync.RWMutex
+	data  []byte
+	links int // the names that point at this file
+	opens int // the handles that are open on this file
 }
 
-type Directory struct {
-    base
-    children map[string]Node // name -> child; the dentry table
-}
-
-func (d *Directory) Type() NodeType { return DirNode }
-func (d *Directory) Stat() Stat {
-    return Stat{d.name, DirNode, 0, d.meta.Mode, d.meta.ModTime}
-}
-
-type Symlink struct {
-    base
-    target string // path the link points at, resolved lazily
-}
-
-func (s *Symlink) Type() NodeType { return SymlinkNode }
-func (s *Symlink) Stat() Stat {
-    return Stat{s.name, SymlinkNode, int64(len(s.target)), s.meta.Mode, s.meta.ModTime}
+// Handle is an open file. It points at the inode, not at a path.
+// One goroutine uses a Handle at a time.
+type Handle struct {
+	fsys   *FS
+	f      *file
+	off    int64 // where the next Read or Write starts
+	append bool
+	closed bool
 }
 ```
 
-Two design choices to call out before the diagram, because reviewers always probe
-them:
-
-1. **A node stores its own `name` and `parent`.** The name is *also* the key in
-   the parent's children map — that is denormalisation. It buys O(1) "what is my
-   path?" (walk parents up) for `pwd`, events, and error messages, and it makes
-   rename **O(1)**: flip one `name` field. The rejected alternative — storing the
-   full path string on each node — makes rename **O(subtree)** because every
-   descendant's stored path must be rewritten.
-2. **`File` owns a `Storage`, never a `[]byte`.** The tree cannot see bytes; it
-   only knows a file has a size. That single indirection is what makes the
-   in-memory → disk → remote swap a one-line constructor change.
-
----
-
-## Entity and Communication Diagram
-
-![Composite tree behind a Facade, with content behind a Strategy interface](assets/file-system/05-class-design.svg)
+## 16. Entity and Communication Diagram
 
 ```mermaid
 classDiagram
-    %% ── Interfaces ─
-    class FileSystem {
-      <<interface>>
-      +Mkdir(string, bool) error
-      +Create(string) (Handle, error)
-      +Open(string, Flag) (Handle, error)
-      +Remove(string, bool) error
-      +Move(string, string) error
-      +List(string) ([]DirEntry, error)
-      +Stat(string) (Stat, error)
-      +Symlink(string, string) error
+    direction LR
+    %% ── Interfaces ──
+    class node {
+        <<interface>>
+        +info(name string) Info
     }
-    class Node {
-      <<interface>>
-      +Name() string
-      +Parent() Directory
-      +Type() NodeType
-      +Stat() Stat
+    class Filter {
+        <<interface>>
+        +func(path string, info Info) bool
     }
-    class Storage {
-      <<interface>>
-      +ReadAt([]byte, int64) (int, error)
-      +WriteAt([]byte, int64) (int, error)
-      +Truncate(int64) error
-      +Size() int64
+    %% ── Concrete classes ──
+    class FS {
+        -mu sync.RWMutex
+        -root *dir
+        -next uint64
+        -capacity int64
+        -used atomic.Int64
+        +Mkdir(path string) error
+        +MkdirAll(path string) error
+        +OpenFile(path string, flag Flag) (*Handle, error)
+        +ReadFile(path string) ([]byte, error)
+        +WriteFile(path string, data []byte) error
+        +Stat(path string) (Info, error)
+        +ReadDir(path string) ([]Info, error)
+        +Link(oldpath string, newpath string) error
+        +Rename(oldpath string, newpath string) error
+        +Remove(path string) error
+        +RemoveAll(path string) error
+        +Find(root string, match Filter) ([]string, error)
+        +Usage() (int64, int64)
+        -walk(names []string) (node, error)
+        -resolveParent(path string) (*dir, string, error)
+        -drop(n node) void
+        -reserve(n int64) error
+        -release(n int64) void
     }
-    class Clock {
-      <<interface>>
-      +Now() time.Time
+    class dir {
+        -ino uint64
+        -parent *dir
+        -entries map[string]node
+        +info(name string) Info
+        -lookup(name string) (node, bool)
+        -contains(x *dir) bool
     }
-
-    %% ── Concrete facade ─
-    class fileSystem {
-      -mu sync.RWMutex
-      -root Directory
-      -clock Clock
-      -newStorage func() Storage
-      +Mkdir(string, bool) error
-      +Create(string) (Handle, error)
-      +Move(string, string) error
-      -resolve(Path, bool) (Node, error)
-    }
-
-    %% ── Composite nodes ─
-    class base {
-      -name string
-      -parent Directory
-      -meta Metadata
-      +Name() string
-      +Parent() Directory
-    }
-    class Directory {
-      -children map~string~Node
-      +Type() NodeType
-      +Stat() Stat
-    }
-    class File {
-      -content Storage
-      +Type() NodeType
-      +Stat() Stat
-    }
-    class Symlink {
-      -target string
-      +Type() NodeType
-      +Stat() Stat
-    }
-
-    %% ── Storage + handle ─
-    class memStorage {
-      -mu sync.RWMutex
-      -data []byte
-      +ReadAt([]byte, int64) (int, error)
-      +WriteAt([]byte, int64) (int, error)
-      +Truncate(int64) error
-      +Size() int64
+    class file {
+        -ino uint64
+        -mu sync.RWMutex
+        -data []byte
+        -links int
+        -opens int
+        +info(name string) Info
+        -link() void
+        -unlink() int64
+        -open(trunc bool) int64
+        -close() int64
+        -freeIfUnused() int64
     }
     class Handle {
-      -file File
-      -offset int64
-      -flag Flag
-      +Read([]byte) (int, error)
-      +Write([]byte) (int, error)
-      +Seek(int64, int) (int64, error)
-      +Close() error
+        -fsys *FS
+        -f *file
+        -off int64
+        -append bool
+        -closed bool
+        +Read(p []byte) (int, error)
+        +Write(p []byte) (int, error)
+        +Seek(offset int64, whence int) (int64, error)
+        +Close() error
     }
-
-    %% ── Realizations ─
-    FileSystem <|.. fileSystem
-    Node <|.. File
-    Node <|.. Directory
-    Node <|.. Symlink
-    Storage <|.. memStorage
-
-    %% ── Composition / aggregation / association ─
-    fileSystem *-- "1" Directory : owns root
-    fileSystem o-- "1" Clock : injected
-    Directory *-- "*" Node : owns children
-    File *-- "1" Storage : owns content
-    Symlink ..> Node : resolves to
-    File --|> base
-    Directory --|> base
-    Symlink --|> base
-    Handle --> "1" File : cursor over
-    Handle ..> fileSystem : locks via
+    %% ── Value types ──
+    class Info {
+        +Name string
+        +Ino uint64
+        +IsDir bool
+        +Size int64
+        +Links int
+    }
+    %% ── Realizations ──
+    dir ..|> node
+    file ..|> node
+    %% ── Compositions, aggregations and associations ──
+    FS *-- "1" dir : root
+    dir o-- "*" node : entries
+    dir --> "1" dir : parent
+    Handle "*" --> "1" file : f
+    Handle "*" --> "1" FS : fsys
+    %% ── Dependencies ──
+    FS ..> Handle : OpenFile returns
+    FS ..> Info : returns
+    FS ..> Filter : Find calls
+    node ..> Info : returns
+    Filter ..> Info : reads
 ```
 
-Three layers read off the diagram: the **facade** (`fileSystem`), the **Composite
-tree** (`Directory` *owns* its children; `File` *owns* its `Storage`), and the
-**content strategy** (`memStorage` behind `Storage`). A `Handle` merely *points
-at* a `File` — association, not ownership — which is the seam that lets many
-handles share one file's bytes.
+`dir o-- node` is an aggregation, not a composition: a file with two names belongs to two directories.
 
----
+## 17. Design Patterns Used
 
-## Conceptual Foundation: Composite, and Why the Tree Is the Whole Game
+| Pattern | Where | Why it fits |
+|---|---|---|
+| Composite | `node`, `dir`, `file` | A `dir` is a `node` and holds nodes. `Stat`, `ReadDir` and `Find` ask any node for its `Info`, and only the walk must tell a directory from a file (Layer 1). |
+| Specification | `Filter`, `NameMatch`, `LargerThan`, `Files`, `And` | Each rule tests one entry, and `And` combines rules (Layer 8). |
+| Value Object | `Info` | `Stat`, `ReadDir` and `Find` return copies, so a later write does not change an `Info` that a caller holds. |
 
-![A directory contains nodes; some are files (leaves), some are directories (composites)](assets/file-system/01-composite-tree.svg)
+### SOLID in This Design
 
-A file system is the textbook **Composite**: a structure where a container and a
-leaf expose the *same* interface, so client code recurses without asking "is this
-a file or a folder?". Three properties make Composite the right tool here:
+**Single Responsibility:** `dir` changes when the storage of names changes, for example a B-tree for very large directories. `file` changes when the storage of content changes. `Handle` changes when the read and write rules change. `FS` changes when a path operation is added.
 
-1. **Uniform interface.** `Stat`, "what is your name", "who is your parent" are
-   answered identically by a 4 KB file and a directory of 10,000 entries. The
-   resolver and every Visitor lean on this.
-2. **Recursive containment.** A `Directory`'s children are `Node`s, and a child
-   may itself be a `Directory`. The type is *self-referential*, which is exactly
-   what lets `rm -rf` and `du` be one recursive function instead of a special case
-   per depth.
-3. **Single distinguished operation.** Only `*Directory` can *contain*. The
-   resolver's one job at each step is "assert the current node is a directory,
-   then index its map". Everything else is uniform.
+**Open/Closed:** a new search rule is an `And` of the filters that exist, or one new `Filter` func; `Find` does not change. A new inode kind, such as a symbolic link, implements `node`, and `Stat` and `ReadDir` work with it with no change; only the walk gets one new case.
 
-Why not model a directory as `map[string][]byte` for files and a separate
-`map[string]map[...]` for subdirectories? Because then *every* operation branches
-on "is this a file or a directory", the nesting type becomes unwriteable (Go has
-no infinitely-nested map type), and recursion is impossible. Composite collapses
-all of that into one `Node` interface and one `children map[string]Node`.
+**Liskov Substitution:** every `node` returns an `Info` whose `Ino` is its own inode number and whose `IsDir` is true only for a directory. Every `Filter` gives the same answer for the same input, returns fast, and never calls the `FS`.
 
-### Path Resolution Is the Core Algorithm
+**Interface Segregation:** `node` has one method. Methods that only a directory needs, such as `lookup`, stay on `dir`. `Filter` sees only a path and an `Info`; a content search such as grep opens each path after `Find` returns.
 
-Everything the facade does begins with **turn a path string into a node**.
-`Create` resolves the parent directory; `Stat` resolves the target; `Move`
-resolves both. Get resolution right — as a *total function* over every weird path
-a shell can produce — and the rest of the file system is bookkeeping. Get it
-wrong and `/a/../../b` escapes the root or a symlink loop hangs the process. The
-two algorithm sections below are devoted to it.
+**Dependency Inversion:** callers depend on `FS`, `Handle`, `Info` and `Filter` only; `node`, `dir` and `file` are unexported. Memory is the only storage, so the base design has no port. A disk enters as a `BlockStore` interface; see Extension Points.
 
----
+## 18. State Machine: File Inode
 
-## External Inputs: the Storage Boundary
+A file has three states. No field stores the state: the two counts give it (Layer 4).
 
-A file's bytes are the file system's boundary with the outside world — RAM today,
-a disk or an object store tomorrow. We model that boundary as the `Storage`
-interface (above) and keep the tree on the near side of it. This is the file-system
-analogue of a hardware adapter: production wraps the real backend, tests wrap an
-in-memory fake.
+![State machine: a file inode](assets/file-system-lld/03-file-states.svg)
 
-| Backend | `Storage` implementation | Notes |
-| --- | --- | --- |
-| In-memory (default) | `memStorage` — a growable `[]byte` | Zero-fills sparse writes. The fake used in tests *is* the production default. |
-| Local disk | `diskStorage` — wraps `*os.File` | `ReadAt`/`WriteAt`/`Truncate` map 1:1 to the syscalls. |
-| Large / sparse files | `chunkedStorage` — `map[int64][]byte` of fixed blocks | Allocates only written blocks; reads of holes return zeros. |
-| Remote object store | `s3Storage` — range GETs, multipart PUTs | Crosses into HLD; the LLD contract is what makes it a drop-in. |
+| From | Event | Guard | To | Effect |
+|---|---|---|---|---|
+| [*] | `Create` | | Linked | links = 1 |
+| Linked | `Link` | | Linked | links + 1 |
+| Linked | `Open` | | Linked | opens + 1 |
+| Linked | `Close` | | Linked | opens − 1 |
+| Linked | `Unlink` | links > 1 | Linked | links − 1 |
+| Linked | `Unlink` | last link, opens > 0 | Orphan | links = 0; keep the content |
+| Linked | `Unlink` | last link, opens = 0 | Freed | give back the content |
+| Orphan | `Read` or `Write` | | Orphan | the handle works as before |
+| Orphan | `Close` | opens > 1 | Orphan | opens − 1 |
+| Orphan | `Close` | last handle | Freed | give back the content |
 
-The default backend, with the sparse-write rule the interface promises:
+`Unlink` is the event of `Remove`, of `RemoveAll` for each file below the path, and of a `Rename` over a file. An orphan never gets a new handle, because `OpenFile` needs a name.
 
-```go
-// memStorage is a growable in-memory byte buffer. Its own RWMutex guards data
-// so that file CONTENT I/O is independent of the tree's NAMESPACE lock — writing
-// /a/big.bin does not block creating /b/small.txt. (See Concurrency Model.)
-type memStorage struct {
-    mu   sync.RWMutex
-    data []byte
-}
+## 19. Concurrency Model
 
-func NewMemStorage() *memStorage { return &memStorage{} }
-
-func (m *memStorage) Size() int64 {
-    m.mu.RLock()
-    defer m.mu.RUnlock()
-    return int64(len(m.data))
-}
-
-func (m *memStorage) ReadAt(p []byte, off int64) (int, error) {
-    m.mu.RLock()
-    defer m.mu.RUnlock()
-    if off >= int64(len(m.data)) {
-        return 0, io.EOF
-    }
-    n := copy(p, m.data[off:])
-    if n < len(p) {
-        return n, io.EOF
-    }
-    return n, nil
-}
-
-func (m *memStorage) WriteAt(p []byte, off int64) (int, error) {
-    m.mu.Lock()
-    defer m.mu.Unlock()
-    end := off + int64(len(p))
-    if end > int64(len(m.data)) {
-        // grow and zero-fill the gap: a write at offset 100 into an empty file
-        // yields a 100-byte hole of zeros, per the Storage contract (sparse).
-        grown := make([]byte, end)
-        copy(grown, m.data)
-        m.data = grown
-    }
-    return copy(m.data[off:], p), nil
-}
-
-func (m *memStorage) Truncate(size int64) error {
-    m.mu.Lock()
-    defer m.mu.Unlock()
-    if size <= int64(len(m.data)) {
-        m.data = m.data[:size]
-    } else {
-        grown := make([]byte, size)
-        copy(grown, m.data)
-        m.data = grown
-    }
-    return nil
-}
+```text
+ caller goroutines, any number
+   path operations     ──► FS.mu (RW) ──► then one file.mu: the counts, or the size for Stat
+   handle operations   ──► one file.mu only
+   space               ──► FS.used: compare and swap, no lock
+ lock order: FS.mu first, then one file.mu. A handle never takes FS.mu.
 ```
 
----
+`TestConcurrentUse` runs writers, a mover, a loop check, a linker and readers at once under `go test -race`. At the end, the used space equals the content that names reach, and each directory has the right parent. `TestWriteDoesNotBlockTheTree` holds the lock of `app.log`, and `Stat`, `ReadDir`, `Mkdir` and a rename of `app.log` itself still return.
 
-## Sub-Component Lifecycle: the File Handle (open file description)
+**Ownership invariant:** the fields of each `dir` and `FS.next` change only under the write lock of `FS.mu`. Each field of a `file` except `ino` changes only under its `file.mu`. `FS.used` changes only by an atomic add or a compare and swap. One goroutine uses a `Handle` at a time.
 
-![Two handles, two offsets, one inode's bytes — the read/write cursor is not on the file](assets/file-system/03-handle-vs-inode.svg)
+**Concurrency patterns:**
 
-The most error-prone modelling choice in a file system is *where the read/write
-cursor lives*. Put `offset` on the `File` and two readers of the same file stomp
-each other's position. The correct model — and what every real OS does — is an
-**open file description**: a small object that points at the file's inode and
-carries its *own* cursor and open flags.
+- Readers-writer lock, in `FS` and `file`: walks run in parallel, reads of one file run in parallel, and a change waits for them.
+- Lock order, in `FS` and `file`: the namespace lock always comes before a file lock.
 
-```go
-type Handle struct {
-    fs     *fileSystem
-    file   *File
-    offset int64
-    flag   Flag
-    closed bool
-}
-```
+## 20. Key Design Decisions and Rejected Alternatives
 
-This is the same "separate the view from the record" move as the LRU note's
-entry/index split: the **`File` is the bytes** (the record); the **`Handle` is a
-view** (offset + flags). Lifecycle:
+### Names live in directories
 
-```
-Open(path, flag)
-   │  resolve path -> *File (create if O_CREATE; truncate if O_TRUNC)
-   ▼
-[ OPEN ]  offset = 0   (or Size() if O_APPEND)
-   │
-   ├── Read(p)   ──▶  n = file.content.ReadAt(p, offset);  offset += n
-   ├── Write(p)  ──▶  (O_APPEND? offset = Size());
-   │                  n = file.content.WriteAt(p, offset); offset += n; touch mtime
-   ├── Seek(d,w) ──▶  offset = base(w) + d   (Start/Current/End)
-   ▼
-Close()  ──▶  closed = true; further ops return ErrClosed
-```
+**Chosen:** each directory maps names to inodes. No inode stores its name or its path.
 
-```go
-func (h *Handle) Write(p []byte) (int, error) {
-    if h.closed || h.flag&(O_WRONLY|O_RDWR) == 0 {
-        return 0, ErrInvalidPath // wrong mode
-    }
-    if h.flag&O_APPEND != 0 {
-        h.offset = h.file.content.Size() // append always lands at EOF
-    }
-    n, err := h.file.content.WriteAt(p, h.offset)
-    h.offset += int64(n)
-    h.fs.touch(h.file) // updates mtime under the tree lock
-    return n, err
-}
+**Rejected: a map from the full path to a node.** A move rewrites each key below the moved directory. Layer 1.
 
-func (h *Handle) Read(p []byte) (int, error) {
-    if h.closed || h.flag&(O_RDONLY|O_RDWR) == 0 {
-        return 0, ErrInvalidPath
-    }
-    n, err := h.file.content.ReadAt(p, h.offset)
-    h.offset += int64(n)
-    return n, err
-}
+**Rejected: a name field in each node.** A hard link then needs a copy, and the copies drift apart. Layer 2.
 
-func (h *Handle) Seek(offset int64, whence int) (int64, error) {
-    switch whence {
-    case io.SeekStart:
-        h.offset = offset
-    case io.SeekCurrent:
-        h.offset += offset
-    case io.SeekEnd:
-        h.offset = h.file.content.Size() + offset
-    }
-    return h.offset, nil
-}
-```
+### A directory has exactly one parent
 
-Note the locking split that falls out of this design: `Read`/`Write` touch
-`file.content`, which has *its own* lock (`memStorage.mu`). They take the tree
-lock only to bump `mtime`. So large file I/O does not serialise against directory
-operations — the single most important concurrency win, and it comes for free
-from putting bytes behind `Storage`.
+**Chosen:** `Link` refuses a directory, and `Rename` refuses a move into the subtree of the moved directory.
 
----
+**Rejected: hard links to directories.** `..` then has more than one answer, and `RemoveAll` and `Find` need a visited set to stop at a loop.
 
-## Why Not a Simple/Naive Approach?
+**Rejected: a loop check that walks down the moved subtree.** It costs O(subtree); the walk up costs O(depth). Layer 3.
 
-![Slice children make every path segment an O(n) scan; the map makes it O(1)](assets/file-system/04-why-not-naive.svg)
+### Two counts decide when the content goes
 
-Three naive choices each die on one hot operation.
+**Chosen:** `file.links` and `file.opens`, both under `file.mu`.
 
-### Naive 1: children as a slice `[]Node`
+**Rejected: free the content at the last name.** An open handle then fails, or it writes bytes that the used space does not count. Layer 4.
 
-```
-resolve /usr/local/bin/go   (4 segments)
-  at /usr        : scan usr's   children for "local"  -> O(c1)
-  at /usr/local  : scan local's children for "bin"    -> O(c2)
-  ...
-```
+**Rejected: leave it to the garbage collector.** The file system cannot know when, so `Usage` and `ErrNoSpace` would be wrong.
 
-Every path segment becomes a linear scan of that directory's children. A path of
-depth *d* through directories of width *w* costs **O(d·w)**. Resolution is the
-hottest operation in the whole system — it precedes *every* call — so this is the
-worst possible place for a scan. A `map[string]Node` makes each segment **O(1)**;
-total resolution is **O(d)**, the unavoidable minimum (you must visit each
-component). We keep an ordered view only for `ls`, computed on read.
+### One namespace lock and one lock for each file
 
-### Naive 2: store the full path string on each node
+**Chosen:** `FS.mu` for the tree and `file.mu` for each file, always in that order.
 
-```
-node{ path: "/a/b/c.txt", ... }
-rename /a  ->  /z
-  must rewrite "/a/..." to "/z/..." on EVERY descendant   -> O(subtree)
-```
+**Rejected: one mutex for everything.** A 10 MB write holds it, and every walk waits. Layer 7.
 
-Denormalising the *whole path* onto each node makes rename catastrophic: moving a
-directory near the root rewrites millions of strings. Storing only `name +
-parent` makes rename **O(1)** (flip one `name`, repoint one `parent`); the full
-path is reconstructed on demand by walking parents up — O(depth), and only when
-someone actually asks.
+**Rejected: one lock for each directory.** A rename must lock two directories in order and still needs a stable tree for the loop check. Layer 7.
 
-### Naive 3: one global mutex around every operation, content included
+### A write is all or nothing
 
-```
-goroutine A: write 1 GB to /logs/huge.bin   (holds the lock for the whole write)
-goroutine B: ls /etc                          (blocks behind A for seconds)
-```
+**Chosen:** `Write` reserves all new bytes with a compare and swap before it changes the file.
 
-A single lock that covers *both* the tree shape *and* file bytes means a slow
-content write freezes unrelated metadata reads. The fix is to **separate the
-namespace lock from content locks**: the tree's `RWMutex` guards shape (create,
-move, delete, lookup); each file's `Storage` guards its own bytes. Now A's write
-and B's `ls` never contend.
+**Rejected: a short write, as POSIX allows.** Each caller must loop on a short count, and a log line can end half written. Layer 6.
 
-### Chosen
-
-`map[string]Node` children (O(1) per segment), `name + parent` per node (O(1)
-rename), and a **two-tier lock** — one `RWMutex` for the namespace, one lock per
-file's content. Path resolution is O(depth), rename is O(1), and content I/O runs
-concurrently with metadata operations.
-
----
-
-## Chosen Algorithm — Path Resolution, Visualised
-
-![Resolving /usr/../etc/./hosts: the cursor advances, '..' pops to the parent](assets/file-system/02-path-resolution-walk.svg)
-
-Resolution walks the tree one segment at a time from a start node (root for
-absolute paths, `cwd` for relative). The parser has already dropped `""` (from
-`//`, leading/trailing `/`) and `.`, but **keeps `..`** because `..` is *positional*
-— it depends on where the walk currently is.
-
-```
-tree:           /
-                ├── usr/
-                └── etc/
-                    └── hosts   (file)
-
-resolve "/usr/../etc/./hosts"
-parser -> absolute, segments = ["usr", "..", "etc", "hosts"]   ('.' dropped)
-
-cursor                 segment     action
-──────                 ───────     ──────
-/                      "usr"       descend  -> /usr
-/usr                   ".."        pop      -> /        (cur = cur.parent)
-/                      "etc"       descend  -> /etc
-/etc                   "hosts"     descend  -> /etc/hosts   (final)
-                                   ── return /etc/hosts ──
-```
-
-### The cases the walk must get right
-
-**Case A — `..` at the root stays at root.** `resolve("/..")` and
-`resolve("/../../x")` must not crash or escape. Guard: if `cur.Parent() == nil`,
-`..` is a no-op. This is why the root's `parent` is `nil`, not itself.
-
-```
-/        ".."   ->  parent is nil  ->  stay at /     (no escape above root)
-```
-
-**Case B — descending into a non-directory is an error.** `resolve("/etc/hosts/x")`
-where `hosts` is a file:
-
-```
-/etc/hosts   "x"   ->  cur is a *File, not *Directory  ->  ErrNotDir
-```
-
-**Case C — a missing component.** `resolve("/etc/nope")`:
-
-```
-/etc   "nope"   ->  children["nope"] absent  ->  ErrNotFound
-```
-
-**Case D — a symlink in the middle of the path** is expanded *before* continuing.
-`/link/file` where `link -> /real/dir`:
-
-```
-/link    is a *Symlink (target "/real/dir")   not final  -> expand
-         resolve "/real/dir" (++hops)          -> /real/dir
-         cur = /real/dir
-/real/dir "file"  -> descend -> /real/dir/file
-```
-
-**Case E — symlink loop.** `a -> b`, `b -> a`. Each expansion increments a hop
-counter shared across the whole resolution; crossing `maxSymlinkHops` returns
-`ErrTooManyLinks`. This is what makes resolution **total** — it always terminates.
-
-```
-a -> b -> a -> b -> ...   hops: 1,2,3,...,41  ->  ErrTooManyLinks
-```
-
-**Case F — the final component and `followFinal`.** `Stat` of a symlink should
-describe the *link* (`lstat`); `Open` should follow it (`stat`). One boolean,
-`followFinal`, decides whether the last segment's symlink is expanded.
-
----
-
-## Chosen Algorithm — Path Resolution, Code
-
-Parsing is deliberately separate from walking — parse once at the API boundary,
-walk against the tree.
-
-```go
-func ParsePath(s string) (Path, error) {
-    if s == "" {
-        return Path{}, ErrInvalidPath
-    }
-    p := Path{absolute: strings.HasPrefix(s, "/")}
-    for _, seg := range strings.Split(s, "/") {
-        switch seg {
-        case "", ".":
-            // "" comes from "//", leading/trailing "/"; "." is the current dir.
-            // Both are no-ops for navigation, so drop them now.
-        default:
-            p.segments = append(p.segments, seg) // keep "..", resolve while walking
-        }
-    }
-    return p, nil
-}
-```
-
-The walk. `hops` is passed by pointer so the budget is shared across recursive
-symlink expansions — a loop that bounces through ten links still shares one
-counter.
-
-```go
-// resolve turns a parsed path into a node. followFinal decides whether a
-// trailing symlink is dereferenced (Open: true / stat) or returned as-is
-// (Symlink/lstat: false). Caller already holds fs.mu.
-func (fs *fileSystem) resolve(p Path, followFinal bool) (Node, error) {
-    start := Node(fs.root)
-    // (relative paths would start from the handle's cwd instead of root)
-    hops := 0
-    return fs.walk(start, p.segments, followFinal, &hops)
-}
-
-func (fs *fileSystem) walk(start Node, segs []string, followFinal bool, hops *int) (Node, error) {
-    cur := start
-    for i, seg := range segs {
-        if seg == ".." {
-            if parent := cur.Parent(); parent != nil {
-                cur = parent // Case A: nil parent (root) makes ".." a no-op
-            }
-            continue
-        }
-
-        dir, ok := cur.(*Directory) // Case B: only directories can be descended
-        if !ok {
-            return nil, ErrNotDir
-        }
-        next, ok := dir.children[seg] // Case C: O(1) lookup, absent -> not found
-        if !ok {
-            return nil, ErrNotFound
-        }
-
-        isFinal := i == len(segs)-1
-        if link, ok := next.(*Symlink); ok && (!isFinal || followFinal) {
-            *hops++ // Case E: shared budget makes resolution terminate
-            if *hops > maxSymlinkHops {
-                return nil, ErrTooManyLinks
-            }
-            tp, err := ParsePath(link.target)
-            if err != nil {
-                return nil, err
-            }
-            origin := Node(dir) // relative target: resolve from the link's directory
-            if tp.absolute {
-                origin = fs.root
-            }
-            if next, err = fs.walk(origin, tp.segments, true, hops); err != nil {
-                return nil, err // Case D: expand the link, then continue
-            }
-        }
-        cur = next
-    }
-    return cur, nil
-}
-```
-
-`resolveParent` is the helper every *mutating* op uses: it resolves all but the
-last segment (which may not exist yet) and returns the parent directory plus the
-final name.
-
-```go
-func (fs *fileSystem) resolveParent(p Path) (*Directory, string, error) {
-    if len(p.segments) == 0 {
-        return nil, "", ErrInvalidPath // refers to root; root has no parent to mutate
-    }
-    name := p.segments[len(p.segments)-1]
-    if name == "." || name == ".." {
-        return nil, "", ErrInvalidName
-    }
-    parent, err := fs.walk(fs.root, p.segments[:len(p.segments)-1], true, new(int))
-    if err != nil {
-        return nil, "", err
-    }
-    dir, ok := parent.(*Directory)
-    if !ok {
-        return nil, "", ErrNotDir
-    }
-    return dir, name, nil
-}
-```
-
-### Create and Mkdir
-
-```go
-func (fs *fileSystem) Create(path string) (*Handle, error) {
-    p, err := ParsePath(path)
-    if err != nil {
-        return nil, err
-    }
-    fs.mu.Lock()
-    defer fs.mu.Unlock()
-
-    dir, name, err := fs.resolveParent(p)
-    if err != nil {
-        return nil, err
-    }
-    if existing, ok := dir.children[name]; ok {
-        f, ok := existing.(*File) // Create on an existing dir is an error
-        if !ok {
-            return nil, ErrIsDir
-        }
-        _ = f.content.Truncate(0) // Create truncates an existing file
-        return &Handle{fs: fs, file: f, flag: O_RDWR}, nil
-    }
-    f := &File{
-        base:    base{name: name, parent: dir, meta: Metadata{Mode: 0o644, ModTime: fs.clock.Now()}},
-        content: fs.newStorage(), // DIP: injected factory, not new(memStorage)
-    }
-    dir.children[name] = f
-    dir.meta.ModTime = fs.clock.Now()
-    return &Handle{fs: fs, file: f, flag: O_RDWR}, nil
-}
-
-// Mkdir with recursive==true is `mkdir -p`: create every missing ancestor.
-func (fs *fileSystem) Mkdir(path string, recursive bool) error {
-    p, err := ParsePath(path)
-    if err != nil {
-        return err
-    }
-    fs.mu.Lock()
-    defer fs.mu.Unlock()
-
-    if recursive {
-        cur := fs.root
-        for _, seg := range p.segments {
-            if seg == ".." {
-                if cur.parent != nil {
-                    cur = cur.parent
-                }
-                continue
-            }
-            child, ok := cur.children[seg]
-            if !ok {
-                nd := &Directory{
-                    base:     base{name: seg, parent: cur, meta: Metadata{Mode: 0o755, ModTime: fs.clock.Now()}},
-                    children: map[string]Node{},
-                }
-                cur.children[seg] = nd
-                cur = nd
-                continue
-            }
-            d, ok := child.(*Directory)
-            if !ok {
-                return ErrNotDir // a path component exists but is a file
-            }
-            cur = d
-        }
-        return nil
-    }
-
-    dir, name, err := fs.resolveParent(p)
-    if err != nil {
-        return err // non-recursive mkdir requires the parent to already exist
-    }
-    if _, ok := dir.children[name]; ok {
-        return ErrExists
-    }
-    dir.children[name] = &Directory{
-        base:     base{name: name, parent: dir, meta: Metadata{Mode: 0o755, ModTime: fs.clock.Now()}},
-        children: map[string]Node{},
-    }
-    return nil
-}
-```
-
-### Move — the cycle check (the locking story comes next)
-
-Under the single namespace lock, `Move` is logically simple: resolve the source,
-resolve the destination's parent, **reject moving a directory into its own
-subtree**, then re-point three fields.
-
-```go
-func (fs *fileSystem) Move(oldPath, newPath string) error {
-    op, err := ParsePath(oldPath)
-    if err != nil {
-        return err
-    }
-    np, err := ParsePath(newPath)
-    if err != nil {
-        return err
-    }
-
-    fs.mu.Lock()
-    defer fs.mu.Unlock()
-
-    src, err := fs.resolve(op, false) // do not follow a trailing symlink; move the link itself
-    if err != nil {
-        return err
-    }
-    srcParent := src.Parent()
-    if srcParent == nil {
-        return ErrInvalidMove // cannot move the root
-    }
-    dstDir, newName, err := fs.resolveParent(np)
-    if err != nil {
-        return err
-    }
-
-    // Cycle check: moving a directory into itself or a descendant would detach a
-    // ring from the tree (mv /a /a/b/c). Walk dstDir's ancestors; src must not be
-    // among them, and dstDir must not be src.
-    if src.Type() == DirNode {
-        for d := dstDir; d != nil; d = d.parent {
-            if d == src {
-                return ErrInvalidMove
-            }
-        }
-    }
-
-    if victim, ok := dstDir.children[newName]; ok {
-        // POSIX rename overwrite rules: file->file ok; dir target must be empty.
-        if d, ok := victim.(*Directory); ok && len(d.children) > 0 {
-            return ErrNotEmpty
-        }
-    }
-
-    delete(srcParent.children, src.Name()) // detach from old parent
-    src.setName(newName)                    // O(1) rename — one field
-    src.setParent(dstDir)                    // O(1) re-parent — one field
-    dstDir.children[newName] = src           // attach to new parent
-    return nil
-}
-```
-
-### Remove — recursive, post-order
-
-```go
-func (fs *fileSystem) Remove(path string, recursive bool) error {
-    p, err := ParsePath(path)
-    if err != nil {
-        return err
-    }
-    fs.mu.Lock()
-    defer fs.mu.Unlock()
-
-    dir, name, err := fs.resolveParent(p)
-    if err != nil {
-        return err
-    }
-    target, ok := dir.children[name]
-    if !ok {
-        return ErrNotFound
-    }
-    if d, ok := target.(*Directory); ok && len(d.children) > 0 && !recursive {
-        return ErrNotEmpty // rmdir on a non-empty dir without -r
-    }
-    // Deleting the map edge detaches the whole subtree; Go's GC reclaims it.
-    // No manual post-order walk is needed for memory — but a Visitor is used
-    // if we must fire a Deleted event per descendant (see Notification Flow).
-    delete(dir.children, name)
-    dir.meta.ModTime = fs.clock.Now()
-    return nil
-}
-```
-
-A subtle, teachable point: in a GC language, recursive delete needs **no
-post-order traversal for reclamation** — unlinking the subtree root makes the
-whole subtree unreachable. You only walk it if you must *observe* each node
-(emit events, decrement hard-link refcounts, flush a disk backend). That is the
-Visitor's job, not the core's.
-
-### Tree-wide queries via a Visitor
-
-`search`, `du`, and "find by mtime" are all the same traversal with a different
-action — the Iterator/Visitor pattern keeps them out of `Node`:
-
-```go
-type Visitor interface {
-    Visit(path string, n Node) error
-}
-
-func (fs *fileSystem) Walk(root string, v Visitor) error {
-    p, err := ParsePath(root)
-    if err != nil {
-        return err
-    }
-    fs.mu.RLock()
-    defer fs.mu.RUnlock()
-    start, err := fs.resolve(p, true)
-    if err != nil {
-        return err
-    }
-    return fs.walkRec(root, start, v)
-}
-
-func (fs *fileSystem) walkRec(path string, n Node, v Visitor) error {
-    if err := v.Visit(path, n); err != nil {
-        return err
-    }
-    if d, ok := n.(*Directory); ok {
-        for _, name := range sortedKeys(d.children) { // deterministic order
-            if err := fs.walkRec(path+"/"+name, d.children[name], v); err != nil {
-                return err
-            }
-        }
-    }
-    return nil
-}
-```
-
-`du` is then a Visitor that sums `Stat().Size`; `search` is a Visitor that
-collects paths whose name matches a glob. Adding "find files modified today" is a
-new Visitor and **zero** changes to the tree — the OCP test.
-
----
-
-## Concurrency Model
-
-![Tree lock guards shape; per-file locks guard bytes; lock-coupling lets subtrees proceed in parallel](assets/file-system/07-lock-granularity.svg)
-
-The file system has two independent kinds of mutable state, and the central
-concurrency decision is to lock them **separately**:
-
-1. **The namespace** — the *shape* of the tree: which nodes exist, their names,
-   their parents, the children maps. Guarded by `fileSystem.mu` (a `sync.RWMutex`).
-2. **File content** — the *bytes* inside each file. Guarded by that file's own
-   `Storage` lock (`memStorage.mu`).
-
-```
-            ┌──────────────────────── callers (N goroutines) ─────────────────────┐
-            │   Create  Mkdir  Move  Remove  List  Stat        Read  Write         │
-            └───────────────┬──────────────────────────────────┬───────────────────┘
-                            │ namespace ops                     │ content ops
-                            ▼                                   ▼
-            ┌───────────────────────────────┐   ┌───────────────────────────────────┐
-            │ fileSystem.mu (RWMutex)       │   │ per-file memStorage.mu (RWMutex)  │
-            │  RLock: resolve, List, Stat   │   │  RLock: ReadAt                    │
-            │  Lock:  Create/Mkdir/Move/Rm  │   │  Lock:  WriteAt, Truncate         │
-            └───────────────────────────────┘   └───────────────────────────────────┘
-```
-
-The ownership invariant: **the tree's shape is mutated only by a goroutine holding
-`fs.mu` for writing; a file's bytes are mutated only by a goroutine holding that
-file's `content` lock.** A `Write` takes the *content* lock for the bytes and the
-*namespace* lock only briefly to bump `mtime` — so a one-second write of a huge
-file never blocks `ls` of another directory.
-
-This is the defensible **default**: a single `RWMutex` over the namespace is
-trivially correct (no deadlocks, readers parallel), and content is already
-independent. Ship this unless told the namespace itself is the bottleneck.
-
-### When the namespace lock is the bottleneck: per-node locking
-
-A single namespace lock serialises *every* tree mutation — `Create /a/x` blocks
-`Create /b/y` even though they touch disjoint subtrees. The scale step is a
-`sync.RWMutex` **per directory**, with **hand-over-hand (lock coupling)** during
-the walk:
-
-```
-RLock(root)
-for each segment:
-    child = cur.children[seg]
-    RLock(child)
-    RUnlock(cur)        // release the parent only AFTER the child is held
-    cur = child
-```
-
-Coupling lets two resolutions through disjoint subtrees run fully in parallel:
-they never hold a common lock except briefly at shared ancestors. Reads scale
-with tree width.
-
-### The hazard this introduces: the `move` two-lock deadlock
-
-![Two moves grabbing parents in opposite orders deadlock; a global lock order breaks the cycle](assets/file-system/06-move-deadlock.svg)
-
-`move` is the one operation that must hold **two** directory locks at once — the
-source parent (to detach) and the destination parent (to attach). The instant two
-`move`s run concurrently in opposite directions, you have a classic
-lock-ordering deadlock:
-
-```
-goroutine 1: move /a/x -> /b      locks A, then waits for B
-goroutine 2: move /b/y -> /a      locks B, then waits for A
-                                  ── cycle: A→B and B→A — DEADLOCK ──
-```
-
-The fix is a **global lock order**: never acquire two node locks except in a
-fixed total order. Give every node a monotonic id at creation and always lock the
-lower id first.
-
-```go
-func lockTwo(a, b *Directory) {
-    if a == b {
-        a.mu.Lock() // same directory: rename within it — one lock only
-        return
-    }
-    if a.id < b.id { // global order by creation id breaks every cycle
-        a.mu.Lock()
-        b.mu.Lock()
-    } else {
-        b.mu.Lock()
-        a.mu.Lock()
-    }
-}
-```
-
-With a total order, no cycle can form: every goroutine that wants both A and B
-grabs `min(A,B)` first, so one of them always proceeds. This is the same
-discipline as ordered lock acquisition in a bank-transfer problem — and it is the
-single most important concurrency point in the whole design.
-
-### The honest staff-level answer: serialise rename with one lock
-
-Lock coupling and `rename` interact badly: while you walk hand-over-hand toward a
-node, a concurrent `rename` can **detach the very node you are about to lock**,
-or move it to a different parent, invalidating the path you resolved. Getting the
-ordering provably correct across an arbitrarily-restructuring tree is genuinely
-hard. **Linux doesn't even try**: cross-directory `rename` takes a single
-per-filesystem mutex (`s_vfs_rename_mutex`), serialising *all* such renames, and
-also locks the two directories in inode-number order. The reusable lesson: when
-fine-grained ordering against a mutating tree becomes intractable, **a single
-coarse lock on the rare, dangerous operation** (rename is rare; lookups are hot)
-is the correct, shippable engineering answer — not a cleverer ordering scheme.
-
-| Concurrency strategy | Read scaling | Write scaling | Deadlock risk | When to use |
-| --- | --- | --- | --- | --- |
-| Single namespace `RWMutex` + per-file content lock | Parallel reads | Serial namespace writes | None | **Default.** Correct, simple, content I/O already parallel. |
-| Per-directory locks + lock coupling | Scales with width | Scales for disjoint subtrees | High — needs global order *and* a rename lock | Read-heavy, wide trees, measured namespace contention. |
-| Per-directory locks, no ordering | — | — | **Guaranteed eventual deadlock** | Never. The trap candidates fall into. |
-
----
-
-## Notification / Output Flow: Watch (the inotify analogue)
-
-Mutations emit typed events to subscribers — the Observer pattern, the file-system
-analogue of `inotify`. The tree does not know who is watching.
-
-```go
-type EventType uint8
-
-const (
-    Created EventType = iota
-    Modified
-    Removed
-    Moved
-)
-
-type FileEvent struct {
-    Type EventType
-    Path string
-    To   string // populated for Moved
-}
-
-// Watch returns a channel of events under a path subtree. Events are sent on a
-// buffered channel; on overflow the oldest is dropped and an Overflow event is
-// queued — never block a namespace mutation on a slow watcher.
-func (fs *fileSystem) Watch(path string) (<-chan FileEvent, func(), error)
-```
-
-The protocol mirrors the LRU note's eviction-listener rule: **capture the event
-under the lock, deliver it after `Unlock`.** A `Create` records
-`FileEvent{Created, "/a/b"}` into a local while holding `fs.mu`, releases the
-lock, then performs a non-blocking send to each watcher. A slow or dead watcher
-can never stall the tree, and a watcher that re-enters the file system (e.g. to
-`Stat` the new file) cannot deadlock because the lock is already released.
-
----
-
-## Key Design Decisions and Rejected Alternatives
-
-### Decision: Composite with a sealed `Node` interface
-
-**Chosen:** `File`, `Directory`, `Symlink` embed a shared `base` and satisfy a
-`Node` interface that carries unexported setters, so only this package can
-implement it.
-
-**Rejected: a single struct with a `NodeType` tag and all fields present.** A
-`File` would carry a nil `children` map and a `Directory` a nil `Storage` — fields
-that must never be touched for the wrong type, enforced only by discipline. The
-interface makes "a file cannot have children" a *type* guarantee, and the type
-assertion in `resolve` turns a misuse into a loud `ErrNotDir`.
-
-**Rejected: an open (exported-method) `Node` interface.** Anyone could implement
-`Node` and inject a node whose `Parent()` lies or whose `setName` corrupts the
-tree. Unexported methods seal the interface to this package.
-
-### Decision: name + parent per node, never a stored full path
-
-**Chosen:** Each node stores its own `name` and a `parent` pointer.
-
-**Rejected: store the absolute path string on each node.** Rename of a
-near-root directory becomes O(subtree) — rewrite every descendant's string.
-Name + parent makes rename O(1) and reconstructs the full path on demand
-(O(depth)) only when asked.
-
-**Rejected: store only the parent, compute name by scanning the parent's map.**
-"What is my name?" becomes O(siblings). Denormalising the name costs one field
-and one write on rename — cheap insurance.
-
-### Decision: file bytes behind a `Storage` interface
-
-**Chosen:** `File.content` is a `Storage`; the tree never sees a `[]byte`.
-
-**Rejected: `File.data []byte`.** Welds the file system to in-memory storage.
-Disk, chunked, sparse, and remote backends would each require changing `File`.
-The interface makes them drop-in (OCP) and makes content I/O independently
-lockable.
-
-### Decision: separate namespace lock from content locks
-
-**Chosen:** One `RWMutex` for tree shape; each file's `Storage` guards its own
-bytes.
-
-**Rejected: one global mutex over everything.** A multi-second write to one file
-freezes metadata reads of unrelated files. Splitting the locks lets `Write
-/logs/huge.bin` and `ls /etc` run concurrently — the highest-value concurrency
-decision, and it costs nothing because `Storage` already owns its bytes.
-
-### Decision: single namespace `RWMutex` as default, per-node coupling as the documented upgrade
-
-**Chosen:** Ship the single namespace lock. Document per-directory locking +
-lock-coupling + a global lock order (and a serialised rename) as the scale path.
-
-**Rejected: per-node locks from day one.** Premature: it introduces the `move`
-deadlock and the rename-vs-coupling race for a contention problem most file
-systems never hit. Add it when the namespace lock is *measured* to be the
-bottleneck, not before.
-
-### Decision: open file description (`Handle`) holds the cursor
-
-**Chosen:** `offset` and `flag` live on `Handle`; the `File` holds only bytes.
-
-**Rejected: `offset` on `File`.** Two readers of the same file would share and
-corrupt one cursor. The handle/inode split is exactly how real kernels model
-open files and is what makes concurrent readers independent.
-
-### Decision (extension): inode/dentry split for hard links
-
-**Chosen for the hard-link extension:** introduce an explicit `Inode` (id, type,
-content/children, **link count**) referenced by `Dentry` `(name → inode)` pairs.
-A hard link is a second dentry pointing at the same inode; `Remove` decrements the
-count and frees the inode only at zero.
-
-**Rejected: hard links in the name+parent model.** A node with a single `name`
-and single `parent` *cannot* have two names — the core model structurally forbids
-hard links. They require lifting that assumption, which is why they are an
-extension, not core. Directories still may not be hard-linked (it would create
-cycles and break `..`), exactly as POSIX mandates.
-
----
-
-## Edge Cases the Interviewer Will Probe
+## 21. Edge Cases the Interviewer Will Probe
 
 | Scenario | Handling |
-| --- | --- |
-| `mv /a /a/b/c` (move a dir into its own subtree) | Cycle check walks `dstDir`'s ancestors; if `src` is among them, return `ErrInvalidMove`. Without this the subtree becomes a detached ring — the classic file-system corruption bug. |
-| `..` past the root (`/../../x`) | `cur.Parent() == nil` makes `..` a no-op at root. Resolution stays inside the tree; never panics, never escapes. |
-| Two goroutines `Create` the same path concurrently | Serialised by `fs.mu`. The first inserts; the second finds the name present. With "create-exclusive" semantics the second gets `ErrExists`; with `Create` (truncate) it truncates. Defined either way. |
-| `rm` a non-empty directory without `recursive` | `len(children) > 0 && !recursive` → `ErrNotEmpty`, matching `rmdir`. |
-| Symlink loop `a→b→a` | Shared hop counter crosses `maxSymlinkHops` → `ErrTooManyLinks`. Resolution is total — it always terminates. |
-| `Write` at an offset past EOF | `Storage.WriteAt` zero-fills the gap (sparse file). The contract is part of the interface, so every backend behaves identically. |
-| Reading a file opened `O_WRONLY` (or vice versa) | `Handle` checks `flag` and returns an error before touching content. Mode is enforced at the handle, not the inode. |
-| Delete a file that still has open handles | The dentry is removed so the name resolves to nothing, but each `Handle` holds a `*File` pointer, so its bytes survive until the last handle closes — Unix "unlink while open" semantics, free from GC + the handle reference. |
-| Rename onto an existing target | File→file overwrites; dir target must be empty (`ErrNotEmpty`) — POSIX `rename` rules. |
-| Path with `//`, trailing `/`, or `.` segments | The parser drops `""` and `.` up front, so `"/a//b/."` resolves identically to `"/a/b"`. |
-| Case sensitivity / name validation | Map key is the raw (or normalised) name; `Create`/`Mkdir` reject `""`, `.`, `..`, and `/`-containing names with `ErrInvalidName`. |
-| Concurrent `Move` of two subtrees (per-node locking) | Resolved by the global lock order in `lockTwo` (lower id first); cross-directory rename additionally serialised by one rename mutex. No cycle can form. |
-| Hard-link count reaches zero (extension) | `Remove` decrements the inode's link count; the inode (and its `Storage`) is freed only when the count hits zero *and* no handles remain. |
+|---|---|
+| A path that does not start with `/` | `split` returns `ErrInvalid`. The design has no working directory. |
+| `//home///alice/` | `split` drops the empty names, so the walk sees `/home/alice`. |
+| `Mkdir("/")` or `Remove("/")` | `resolveParent` returns `ErrInvalid`, because the root is not an entry of any directory. |
+| `mv /a/b /a` | `/a` is a directory that is not empty, so `Rename` returns `ErrNotEmpty`. |
+| A rename between two names of one file | No change. Both names stay, as POSIX says. |
+| A rename over a file that a handle holds open | The old file loses one link and can become an orphan. The handle still reads the old content. |
+| `WriteFile` gets `ErrNoSpace` | `Trunc` already emptied the file. A safe save writes a temp file and renames it. |
+| A `Seek` past the end, then a `Write` | The gap fills with zeros, and the zeros count in the used space. |
+| `Find` over a million names | It holds the read lock for the whole walk, and writers wait for it. A walk in batches is an extension. |
+| `ReadDir` of a directory with 10,000 entries | It sorts the names on each call, O(k log k). |
 
----
-
-## Extension Points
+## 22. Extension Points
 
 | Extension | What changes |
-| --- | --- |
-| **Permissions / ACLs** | A `permFS` decorator implementing `FileSystem`: checks `uid/gid` against `Metadata.Mode` before delegating. Zero changes to the tree. |
-| **Hard links** | Introduce `Inode` + `Dentry` with a link count (see the design decision). `Remove` decrements; free at zero. Files only — never directories. |
-| **Mount points** | A `mountTable map[*Directory]FileSystem`; the resolver, on hitting a mount root, hands the rest of the path to the mounted `FileSystem`. The Composite makes the graft seamless. |
-| **Disk / remote backend** | New `Storage` implementation (`diskStorage` over `*os.File`, `s3Storage` over range requests). One constructor swap; `File` and the tree untouched. |
-| **Quotas** | A `Visitor` that sums subtree size, plus a check in `Create`/`Write`. The accounting is a decorator; the tree is untouched. |
-| **Snapshots / copy-on-write** | Make `Directory.children` and `File.content` copy-on-write; a snapshot is a frozen root pointer. Reads share structure; the first write to a node clones it. |
-| **Journaling / undo** | Wrap mutations as `Command` objects (`CreateCmd`, `MoveCmd`) with `Do`/`Undo`; append to a log before applying. Enables replay and transactional rollback. |
-| **Watch / inotify** | Already sketched — the Observer `Watch(path)` channel. New subscribers need no tree change. |
-| **Sorted `ls` at O(1)** | Swap a directory's `map[string]Node` for an order-statistics structure (e.g. a B-tree) if `ls` of huge directories must be sorted without an O(n log n) sort on every call. |
+|---|---|
+| Symbolic links | A new `symlink` type implements `node` and holds a target path. `walk` follows it with a hop count and returns an error after 40 hops, as Linux does. |
+| Permissions | `dir` and `file` get mode bits and an owner. `walk` checks the search bit of each directory for the caller. |
+| Working directory | A `Proc` type holds a `cwd *dir`. A relative path starts the walk there. |
+| Per-directory locks | `dir` gets its own lock. The walk takes the locks hand over hand, and a rename across directories takes one rename lock first. |
+| Large files | `file.data` becomes a list of fixed-size pages. A write past the end adds pages and copies no old content. |
+| Persistence | A `BlockStore` interface under `file` holds the pages, and a journal makes each change of names atomic on disk. |
+| `io/fs` support | An adapter implements `fs.FS` on top of `FS`, so `fs.WalkDir` and `http.FileServer` work with it. |
 
-Every row is a **strict addition** — a new `Storage`, a new `Visitor`, a new
-decorator, or a new node type. No existing type is modified. That is the OCP test,
-and the design passes it.
+## 23. Staff-Level Summary
 
----
-
-## Staff-Level Summary
-
-![The inode/dentry split: two names, one inode, refcount = 2 — what hard links require](assets/file-system/08-inode-dentry-hardlink.svg)
-
-```
-   ┌──────────────────────────────────────────────────────────────────────┐
-   │ Facade:       FileSystem interface          (path-in, node-out)       │
-   │   decorators: permFS · readOnlyFS · metricsFS                         │
-   ├──────────────────────────────────────────────────────────────────────┤
-   │ Resolver:     ParsePath → walk (.,..,symlink hops)   total function   │
-   ├──────────────────────────────────────────────────────────────────────┤
-   │ Tree:         Directory ─owns→ {Node}        (Composite)              │
-   │                 File · Directory · Symlink                            │
-   │               guarded by fs.mu (namespace RWMutex)                    │
-   ├──────────────────────────────────────────────────────────────────────┤
-   │ Content:      File ─owns→ Storage            (Strategy)               │
-   │                 memStorage · diskStorage · s3Storage                  │
-   │               each guarded by its OWN lock (content ≠ namespace)      │
-   ├──────────────────────────────────────────────────────────────────────┤
-   │ Views:        Handle ─points→ File  (offset+flags, the open file)     │
-   │               Watcher ←events  (Observer) · Visitor (du/search/walk)  │
-   └──────────────────────────────────────────────────────────────────────┘
-
-   Lock order for two-node ops (move): always lower inode id first.
-   Cross-directory rename serialised by one mutex (the Linux discipline).
+```text
+CALLERS    goroutines with paths and handles
+             │ Mkdir, Link, Rename, Remove,              │ Read, Write, Seek, Close
+             │ Stat, ReadDir, Find, OpenFile             │
+             ▼                                           ▼
+NAMESPACE  FS under FS.mu (readers-writer lock)        Handle: offset, no path
+           walk, resolveParent, loop check               │
+           Find with a Filter (Specification)            │
+             │ dir.entries: name → node (Composite)      │
+             ▼                                           ▼
+INODES     dir: entries, parent           file under file.mu: content, links, opens
+                                             │ reserve, release
+                                             ▼
+SPACE      FS.used: compare and swap, no lock
 ```
 
-### Invariants the interviewer will check
+### Invariants
 
-1. **The tree is a tree.** Following `parent` pointers from any node terminates at
-   the root; the directory graph has no cycles. `Move`'s ancestor check is what
-   preserves this — a directory can never be moved inside itself.
-2. **Dentry ↔ node agreement.** For every directory `d` and name `n` in
-   `d.children`, the child's `parent == d` and `name == n`. Create, Move, and
-   Remove are the only writers, and each maintains it.
-3. **Resolution is total.** `resolve` returns on every input — a node, or a typed
-   error — and always terminates, because `..` cannot escape root and symlink hops
-   are bounded by `maxSymlinkHops`.
-4. **Namespace vs content lock separation.** Tree shape is mutated only under
-   `fs.mu`; a file's bytes only under that file's `Storage` lock. The two never
-   block each other, so content I/O runs concurrently with metadata ops.
-5. **Two-node ops are deadlock-free.** Any operation needing two node locks
-   acquires them in a global order (lower id first); cross-directory rename is
-   additionally serialised. No lock cycle can form.
-6. **The cursor is on the handle.** A `File`'s bytes have no position; every
-   `Handle` owns its `offset`, so concurrent readers and an unlink-while-open
-   reader all see correct, independent behaviour.
+1. **A name is an entry.** A name exists only as a key in the map of its directory. No inode stores a name or a path. Safety.
+2. **The directories form a tree.** Each directory except the root has exactly one parent, and that parent holds its name. Safety.
+3. **Content lives while referenced.** A file keeps its content while `links` > 0 or `opens` > 0, and frees it exactly once, when both reach 0. Safety.
+4. **The used space is exact.** `FS.used` equals the content of every file that is not freed, orphans included, and never passes the capacity. Safety.
+5. **A rename is one step.** One hold of `FS.mu` covers the loop check, the replace and the move. Safety.
+6. **Locks have one order.** `FS.mu` comes before `file.mu`, a goroutine holds at most one `file.mu`, and a handle never takes `FS.mu`. Safety.
 
-The one-line signal a staff interviewer wants to hear: **"It's a Composite tree
-behind a path resolver that's a total function; the namespace lock and the
-per-file content locks are separate so big writes don't block `ls`; and the only
-two-lock operation — `move` — is made deadlock-free by a global lock order, the
-same way Linux serialises rename."** If you can say that and defend the `move`
-cycle check and the lock order, the rest is bookkeeping.
+### Sources
+
+- [POSIX rename()](https://pubs.opengroup.org/onlinepubs/9699919799/functions/rename.html): the replace rules, the loop error and the atomic replace.
+- [Linux unlink(2)](https://man7.org/linux/man-pages/man2/unlink.2.html): a file stays while a process holds it open.
+- [Linux path_resolution(7)](https://man7.org/linux/man-pages/man7/path_resolution.7.html): the walk, `.` and `..`, and the limit on symbolic links.
+- [Linux kernel: directory locking](https://docs.kernel.org/filesystems/directory-locking.html): locks for each directory, and the rename lock for each file system.
+- [Go testing/fstest.MapFS](https://pkg.go.dev/testing/fstest#MapFS): a map from path to file, the layout that Layer 1 rejects.
+
+## 24. Practice
+
+### Change One Requirement
+
+For each change, name the first decision and the smallest change. Then open the answers.
+
+1. Add symbolic links.
+2. Add a working directory and relative paths.
+3. Files grow to many gigabytes.
+4. Directories hold a million entries, and callers page through them.
+
+<details><summary>Answers</summary>1. The first decision is where the walk follows a link: a symlink type implements node, and walk follows it with a hop count that stops at 40; The directories form a tree still holds, because a symlink is not a hard link. 2. A Proc type holds cwd *dir, and a relative path starts the walk there; A name is an entry still holds. 3. file.data becomes a list of fixed-size pages, so a write past the end copies no old content; Content lives while referenced still holds. 4. dir.entries becomes a B-tree, so ReadDir pages in name order without a sort; A name is an entry still holds.</details>
+
+### Transfer Problem
+
+Give this to someone who has not read this page, or do it yourself in 25 minutes on a blank page.
+
+> Design the tag tree of a photo app. A user files photos under nested albums such as `Trips/2026/Goa`, and one photo can appear in several albums. Albums can be renamed and moved under other albums, and the app shows the photo count of each album. A photo removed from its last album goes to "Recently deleted", but a photo that the editor has open stays editable until the editor closes. Each user has a storage quota, and several devices sync changes at once.
+
+Write the operations, the owner of each piece of state, the invariants, the method signatures, and one trace of an input on which an obvious design fails.
+
+<details><summary>Answer key: one point each</summary>1. An album maps names to children; no photo stores its album path, so a move of an album changes one entry. 2. A photo in several albums is one record with a count of the albums that hold it. 3. A move of an album checks the ancestors of the new parent, so an album cannot move into itself. 4. A photo leaves when it is in no album and no editor holds it open. 5. The quota is one number reserved with an atomic step before an upload. 6. One lock for the album tree, and one for each photo, always in that order. Where a rule of this note does not apply as it is: a photo that leaves its last album goes to Recently deleted and is not freed, so the end of a photo is a state change with a timer for the final delete, not a free at the last close. A score is a diagnostic. It does not prove that the reader learned the method.</details>
+
+### Rebuild Check
+
+Two days after you read this page, take a blank page and 30 minutes, with no notes. Design the core again: the types, `walk`, `Link`, `Rename` with `contains`, `file.unlink` and `freeIfUnused`, `Handle.Write` and `reserve`. Then check the result against each invariant of the Staff-Level Summary, and against your sketch from Try it yourself. Each invariant that your design breaks names the layer to read again.
+
+### Recall Cards
+
+<details><summary>P1. What does a move of a directory with 10,000 files cost?</summary>Two map entries and one parent pointer, because names live in directories. Counterexample: a map from full path to node rewrites 10,000 keys.</details>
+
+<details><summary>P2. How does one file get two names?</summary>Two entries point at one file, and file.links counts them. Counterexample: a name field in the node forces a copy that drifts apart.</details>
+
+<details><summary>P3. What stops mv /home /home/bob/old?</summary>contains walks up from the new parent and finds the moved directory. Counterexample: without the check, /home holds itself and nothing reaches it.</details>
+
+<details><summary>P4. The rotator removes a log that the logger still writes. What happens?</summary>The file becomes an orphan and keeps its bytes until the last handle closes. Counterexample: a free at the last name breaks the handle or hides 20 KB from Usage.</details>
+
+<details><summary>P5. Why does a handle survive a rename?</summary>It points at the inode, not at a path. Counterexample: a handle that walks its path fails with ErrNotExist after the rename.</details>
+
+<details><summary>P6. Two writers race for the last 10 KB. What happens?</summary>reserve uses a compare and swap, so one wins and the other gets ErrNoSpace. Counterexample: load then add lets both pass and uses 110 KB of 100.</details>
+
+<details><summary>P7. Does a 10 MB write block ls?</summary>No: it holds only its file lock; the namespace lock guards the tree. Counterexample: one mutex makes every walk wait for the copy.</details>
+
+<details><summary>P8. Why must a Filter not call Stat?</summary>Find holds the read lock, and a second RLock waits behind a writer that waits. Counterexample: Find, a Rename and the Filter wait for each other for ever.</details>
+
+<details><summary>Invariant: A name is an entry</summary>Names live only in directory maps. Counterexample: a path stored in a node goes stale on a move.</details>
+
+<details><summary>Invariant: The directories form a tree</summary>One parent per directory. Counterexample: a hard link to a directory gives .. two answers.</details>
+
+<details><summary>Invariant: Content lives while referenced</summary>Freed once, when links and opens are both 0. Counterexample: two Close calls on one handle free the file while another handle reads it.</details>
+
+<details><summary>Invariant: The used space is exact</summary>FS.used matches the content of every file not freed. Counterexample: an orphan freed early leaves Usage too low.</details>
+
+<details><summary>Invariant: A rename is one step</summary>One lock hold covers check, replace and move. Counterexample: delete then insert lets a reader find no notes.txt.</details>
+
+<details><summary>Invariant: Locks have one order</summary>FS.mu before file.mu; one file lock at most. Counterexample: a handle that takes FS.mu under its file lock can deadlock with Remove.</details>
+
+## 25. Principles and Where Else They Apply
+
+| Principle | Holds when | Other notes |
+|---|---|---|
+| P1. Store a name in the container that holds it, not in the thing that it names | A thing can move or have several names, and a lookup goes one level at a time. | None yet |
+| P2. Let many entries point at one record, and count them on the record | The record must stay one thing under every name, and the last name decides its end. | None yet |
+| P3. Check a move against the ancestors of its target, by a walk up | Each node has one parent, so the walk up is O(depth). | None yet |
+| P4. Free a shared resource only when the last reference of every kind is gone | References of different kinds can end in any order, and one lock covers all the counts. | None yet |
+| P5. Let a handle point at the object, not at its name | Names can change while the handle is open, and the object outlives its names. | None yet |
+| P6. Reserve a shared budget with one atomic step before you change anything | The budget is one number, and the writers hold no common lock. | None yet |
+| P7. Split a lock by what changes together, and keep one order between the parts | The slow work touches one part only, and no call needs two inner locks. | [Library management](library-management-lld.md): book lock first, member lock second. |
+| P8. A callback that runs under a lock must not call back into the owner of that lock | The lock is not reentrant, or a writer that waits blocks new readers. | None yet |
+
+## 26. Evidence
+
+The lab is [labs/lld/file-system](../../labs/lld/file-system/). `go test -race ./...` passes all 21 tests.
+
+| Claim | Test | Status |
+|---|---|---|
+| The example tree has the inode numbers of the figure (Layer 1). | `TestExampleTree` | Passes |
+| A walk does one map lookup per name (Layer 1). | `TestWalk` | Passes |
+| `.`, `..` and the two errors of a walk (Layer 1). | `TestWalkDotsAndErrors` | Passes |
+| `ReadDir` sorts, and `Mkdir` and `MkdirAll` follow their rules. | `TestReadDirSorted`, `TestMkdir` | Passes |
+| A link is a second name, and a write shows through both (Layer 2). | `TestLink` | Passes |
+| A rename moves one entry, and the subtree comes along (Layer 3). | `TestRenameMovesSubtree` | Passes |
+| A directory cannot move into its own subtree (Layer 3). | `TestRenameIntoItself` | Passes |
+| The rules for a rename over a name that exists, and the atomic replace (Layer 3). | `TestRenameOver`, `TestAtomicReplace` | Passes |
+| Remove drops one name, and `RemoveAll` keeps a file with a name outside (Layer 4). | `TestRemove`, `TestRemoveAll` | Passes |
+| The three states of a file: linked, orphan, freed (Layer 4). | `TestFileStates` | Passes |
+| The log rotation flow, step by step (Layers 4 and 5). | `TestLogRotation` | Passes |
+| Each handle has its own offset, and appenders never overlap (Layer 5). | `TestHandles` | Passes |
+| Open errors and `Trunc`. | `TestOpenErrors`, `TestTrunc` | Passes |
+| A write that does not fit changes nothing (Layer 6). | `TestNoSpace` | Passes |
+| A long write blocks only its own file (Layer 7). | `TestWriteDoesNotBlockTheTree` | Passes |
+| Concurrent writers, movers, linkers and readers leave an exact used space and a correct tree (Layers 3, 4, 6 and 7). | `TestConcurrentUse` | Passes |
+| `Find` walks the subtree in name order (Layer 8). | `TestFind` | Passes |
+| A move costs 0.38 µs for 10,000 files, a path map 1.2 ms, and a 10 MB write about 0.5 ms. | `BenchmarkRenameDir`, `BenchmarkRenameFlatMap`, `BenchmarkWrite10MB` are benchmarks, not tests. | Not checked |
+| A `Filter` that calls the `FS` can deadlock (Layer 8). | None | Not checked |
+| The transfer-problem score shows that a reader learned the method. | None | Not checked |

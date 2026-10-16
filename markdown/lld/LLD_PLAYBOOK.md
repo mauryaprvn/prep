@@ -34,10 +34,11 @@ machine, and a scheduling algorithm, it is LLD.
 
 ### Interview Positioning
 
-Open with what the interviewer is *actually* testing — not what the problem appears
-to be about on the surface. Name the real dimensions (state management, concurrency,
-algorithm selection). State the staff-level signal in one sentence: what separates a
-shallow answer from a rigorous one.
+Name what the interviewer tests, as questions that the layers answer later. Do not
+give the answers here. A reader who reads "one Seq per chat" in the first line has
+nothing left to derive. Example bullet: `Order: how do all devices agree on one
+order?` State the staff-level signal in one sentence: what separates a shallow
+answer from a rigorous one.
 
 **Render shape**
 - A bullet list. One graded signal in each bullet.
@@ -48,11 +49,21 @@ shallow answer from a rigorous one.
 
 ### What Are We Designing?
 
-State the scope in one short paragraph: the actions the system supports and what it
-leaves out.
+Quote the original product prompt first, unchanged, in a `>` block. It uses the
+words of the product, not the type names. How We Derive the Entities maps those
+words to types once.
+
+Then state the scope in one short paragraph: the actions the system supports and
+what it leaves out.
+
+When the design has more than one component, put a component figure after the
+paragraph. It shows each component as one box and labels each arrow with what it
+carries. It shows no internals: no locks, fields, IDs or algorithms. Put the figure
+of the running example after it.
 
 **Render shape**
-- One short paragraph.
+- A `>` block with the original prompt, then one short paragraph.
+- Optional component figure, then the running-example figure.
 - Optional table: `Action | What it does | Writes?`. `Writes?` is `Yes` or `No`.
 - Renders as one bar split into writes and reads, each part as wide as its share of
   the actions. Pointing at an action shows what it does.
@@ -86,30 +97,142 @@ Put this section after clarifying questions and before entity derivation. Includ
 normal path and the boundary or failure case that changes the design. Do not
 introduce types, interfaces, or patterns here.
 
+End the section with one line that asks the reader to try the design before Layer 1:
+`**Try it yourself:** sketch the classes and their operations, then read on.`
+
 **Render shape**
 - Table: `Requirement | Primary use case | Observable result`.
 - Renders as a list of requirements. The selected requirement shows its use case and
   its observable result beside the list.
 
+### Layer N: <requirement>
+
+Each layer adds one requirement from Requirements and Use Cases. Choose an order in
+which each layer needs only the earlier ones. The first layers build the smallest
+complete design. An advanced algorithm or feature comes after that design, in a
+layer whose heading ends with `(optional)`.
+
+Each layer holds this chain, in this order:
+
+1. `**Requirement:**` one sentence with the running example.
+2. `**First attempt: <approach>.**` The design that a reasonable reader builds
+   first, named in the bold lead and described in one more sentence. Do not ask a
+   question here.
+3. A ```` ```text ```` trace of a concrete input on which the first attempt fails,
+   then a paragraph that starts with `**Fails because:**` and names the
+   requirement that it violates. Claim only what the trace shows: a heuristic that
+   fails on one input is not optimal; it is not proof that every variant fails.
+4. The invariant that the fix keeps. Say if it is a safety rule (a bad state never
+   occurs) or a liveness rule (a good state occurs later), and what it assumes.
+5. The smallest change: the new type, field or method. Mark code that a later layer
+   replaces with the comment `// Teaching version: Layer N replaces this.`
+6. The code of the mechanism.
+7. A `> [!IMPORTANT]` alert: `**P<n>. <rule>.** Holds when <condition>.` Before you
+   name a principle, search the other LLD notes for the same rule and reuse its words.
+
+Keep each trace simple. It shows one failure, in aligned columns, in about eight
+lines of 70 characters or fewer, so that it does not scroll. Put no sentences
+inside the block; a second failure goes in the `**Fails because:**` paragraph.
+
+End at least two layers with `### Your turn`: the same move on a new input, with the
+answer in `<details>`. These blocks, Practice and Recall Cards hold the questions;
+the layer chain itself asks none. Do not put a `<details>` answer directly above a
+code block: the reader shows the folded answer and the block as one.
+
+When an algorithm has separate cases, show each case inside its layer as
+`#### Case N: <title>`, then the code with the same `// Case N` comments.
+
+This section replaces Conceptual Foundations, Why Not the Naive Approach? and the
+two Chosen Algorithm sections in a new or rewritten note.
+
+No render shape yet. The reader shows a layer as plain Markdown.
+
 ### How We Derive the Entities
 
 Always show the entity derivation, not just the final list. Use three steps:
 
-1. List every noun from the problem statement verbatim.
-2. Filter the nouns in a table. Reason must explain what the entity *does* in
-   software, or why hardware/physics entities collapse to events.
-3. Assign a single sentence responsibility to each surviving entity.
+1. List the nouns. Each class of the class diagram is one noun, and each noun of
+   the quoted prompt that becomes a field is one more. This list maps the words of
+   the prompt to type names once. Requirements and clarifying answers often add
+   the most important types, such as a copy, an order, a store or the service itself.
+2. Sort the nouns in a table. The reason names the layer and the operation that
+   need the type, and what fails if you remove it. The answer can be "nothing at
+   this scope"; then the noun is an `Attribute`. The sorting rules give a default.
+   When the scope changes the answer, say so: an immutable record can have an
+   identity, and a derived value can be cached.
+3. Give each type a single sentence of responsibility.
 
-The filter step is where the staff-level thinking shows. Collapsing "Button" to a
+Put the rows in order of importance. The Responsibilities block lists every type.
+
+**One set of types, one name for each.** Three sections list the same types under
+the same names: How We Derive the Entities, Core Types, and the class diagram.
+
+- Each class of the class diagram has a row in the derivation table, a line in the
+  Responsibilities block, and a Go type in Core Types. Each struct and interface of
+  Core Types is a class of the diagram.
+- Primitives and enums may stay out of the diagram and the table. A primitive is a
+  named type over a built-in type, such as `Money`, `UserID` or `Seq`.
+- No noun is a synonym of a type. When the prompt says "bill" and the code says
+  `Expense`, the noun list maps "bill" to `Expense` once.
+- After that list, the glossary and the prose use only the type names. A reader
+  never maps one name to another between two sections.
+- The Noun cell is the type name in plain words: "eviction policy" for
+  `EvictionPolicy`, not "eviction". A noun does not have to be a word of the prompt.
+- Two nouns never point at one type. When two things implement one interface, the
+  interface gets a row, and each implementation gets its own row and its own class
+  in the diagram. Example: `Reader`, with `StaticScript` and `Console`.
+- A standard-library type keeps the design's name in the diagram, and Core Types
+  says once which library type it is: `Reader` is `io.Reader`.
+
+The sort step is where the staff-level thinking shows. Collapsing "Button" to a
 `HallCall` event, or "Motor" to a hardware interface boundary, signals that the
 candidate models software intent, not physical reality.
 
+**Sorting rules.** A row says what the noun becomes in the code, not what the
+real-world thing is. Ask these tests in order. The first match decides the term.
+
+1. Is it a variant of another kept type? `` Attribute → `<Type>.kind` ``, the field
+   that holds the variant. Group → `` Attribute → `Chat.kind` ``; motorcycle →
+   `` Attribute → `Vehicle.Type` ``. Add a subtype only when the variant has its own
+   behaviour.
+2. Is it calculated on read and never stored? `Derived`. This test comes before
+   test 6, so a derived value with its own type, such as `Status`, stays `Derived`.
+3. Is it an injected dependency (storage, clock, notification, hardware) or a
+   swappable rule? `Interface`, also when the code holds it as a func field.
+4. Is it an immutable record that something happened, with its own type? `Event`.
+   Test: you can say it in the past tense with a time, such as "Alice sent X at
+   9:05" or "the driver pinged from here". A quote, an offer or a command did not
+   happen, so it goes to test 6. An error is a `Value Object`: a sentinel value that
+   callers compare. A method is never an `Event`.
+5. Is its job to implement one interface of the design? `Implementation`: a strategy
+   such as `LRU`, an adapter such as `MemoryStore`, or a fake. The reason names the
+   interface. A type with a job of its own that also implements an interface, such
+   as `Car`, goes on to the next tests.
+6. Does it get its own named type, with no identity? `Value Object`. Examples:
+   `Seq`, `Level`, `SpotSize`.
+7. Does it have an identity and state that changes? `Entity`. A stateful component
+   that the design keeps one of, such as `Server` or `Dispatcher`, is also an `Entity`.
+8. Else it is a field with a built-in type or a type that the design already has,
+   such as a time, a flag or a name. `Attribute`.
+
+Name a type with the noun of the problem statement, such as `Chat` for "chat".
+Use another name only when the noun is ambiguous or names a state, such as "online"
+→ `Hub`. Then use the type name in the problem statement and in the Noun cell.
+
+Use the same answer for these nouns in every note:
+
+- A user with identity only: `` Value Object → `UserID` ``.
+- A time source: `` Interface → `Clock` `` or the note's port name.
+- A role inside one record, such as sender or payer: `Attribute`.
+
 **Render shape**
 - One paragraph that starts with `**Nouns:**`, then the nouns in lower case,
-  separated by commas.
+  separated by commas. Put the nouns from requirements after `; from the
+  requirements:`.
 - Table: `Noun | Becomes | Reason`. Start each `Becomes` cell with one of these
   standard terms, then `→` and the backticked type:
-  - `Entity`: has an identity and a lifecycle (DDD). Example: `` Entity → `Group` ``.
+  - `Entity`: has an identity and a lifecycle (DDD), or is a stateful component
+    that the design keeps one of. Example: `` Entity → `Group` ``.
   - `Value Object`: no identity; equal when the fields are equal; immutable (DDD).
     Example: `` Value Object → `Money` ``.
   - `Interface`: behaviour behind an interface. Say in the reason whether it is a
@@ -119,16 +242,16 @@ candidate models software intent, not physical reality.
     `` Attribute → `Expense.Paid` ``.
   - `Derived`: calculated from other data and rebuilt on demand, not a source of
     truth (UML derived attribute, CQRS read model). Example: `` Derived → `Balances` ``.
-  - `Synonym`: the same thing as another noun. Merge it. Example:
-    `` Synonym → `Expense` `` for "bill".
   - `Event`: an immutable record that something happened, such as a hardware
     signal (DDD domain event). Example: `` Event → `HallCall` ``.
+  - `Implementation`: a concrete type behind an interface of the design. Example:
+    `` Implementation → `MemoryStore` ``.
 - Give each noun its own row, so each row has one answer.
 - Then the line `**Responsibilities:** each type that the design keeps, with its one
   responsibility.`, and a ```` ```text ```` block, one line for each kept type: the
   type name, two or more spaces, and one sentence of responsibility.
 - Renders as a noun sorter. The first five terms are always shown as bins;
-  `Synonym` and `Event` appear only when the table uses them. A click on a sorted
+  `Event` and `Implementation` appear only when the table uses them. A click on a sorted
   noun puts it back in the pool. The responsibility block renders as a labelled
   list, and each line also shows when the reader points at that class in the class
   diagram.
@@ -140,6 +263,9 @@ interfaces, then entities. Add a one-line comment to each interface explaining w
 calls it and who implements it. Value types should be clearly marked as immutable in
 the comment — it sets up the snapshot pattern explanation later. Do not mix concrete
 struct fields into the interfaces section.
+
+Core Types holds the same types as the class diagram and the derivation table,
+under the same names. See One set of types in How We Derive the Entities.
 
 **Render shape**
 - Subsections in this order: `### Primitives and Enums`, `### Value Types`,
@@ -197,6 +323,12 @@ from this design — no generic statements:
 - Dependency Inversion: confirm that no high-level type calls `new()` on a
   low-level type inside business logic. All wiring happens at construction time.
 
+Name a pattern only when the code shows its structure. One injected notification
+port is a port with an adapter; Observer needs subscription and fan-out to several
+receivers. An Open/Closed example adds a type and changes no current code; a new
+`switch` branch changes current code. When this design shows no example of a SOLID
+principle, write `Not shown in this design.` after its label.
+
 **Render shape**
 - Table: `Pattern | Where | Why it fits`. The `Where` cell lists backticked type
   names. One pattern can have more than one row.
@@ -246,7 +378,8 @@ dedicate a section to how that boundary is modelled:
 
 ### State Machine
 
-Draw the machine as a hand-authored SVG. Every state must appear. Every transition
+Draw the machine as a hand-authored SVG. Every state must appear. A figure that
+leaves out moves has `Normal path` in its title, and the table holds every move. Every transition
 must carry:
 
 - the triggering event,
@@ -302,9 +435,14 @@ fails on a concrete input sequence:
 The chosen algorithm then inherits its motivation from the rejections.
 
 **Render shape**
+- Open the section with a short paragraph that states the problem in plain words,
+  with the running example: what must happen, and what must never happen. A reader
+  who skipped the earlier sections must understand it.
 - One `### Naive N: <title>` subsection for each rejected approach.
-- Each holds a ```` ```text ```` block with the input and the steps, then one
-  paragraph that starts with `**Fails because:**`.
+- Each starts with one paragraph that begins with `**Problem:**`. It describes, with
+  the running example, the situation that the approach must handle. Write it the
+  way you would say it to a person, not as a line of a spec. Then a ```` ```text ```` block with
+  the input and the steps, then one paragraph that starts with `**Fails because:**`.
 - Renders one approach at a time: the trace, the reason under it as a red margin
   note, and arrows to step through the approaches.
 
@@ -319,6 +457,9 @@ structure (like LOOK's four cost cases), draw each case separately:
 - State the geometric intuition in one sentence.
 
 **Render shape**
+- Open with one paragraph that begins with `**Problem:**` and says, with the
+  running example, what the algorithm must do. Write it the way you would say it
+  to a person, not as a line of a spec.
 - One `### Case N: <title>` subsection for each case.
 - Each holds a ```` ```text ```` block, then one paragraph that starts with
   `**Result:**`.
@@ -351,8 +492,8 @@ It must cover:
   duration, risk of starvation or deadlock).
 
 **Render shape**
-- A Mermaid `sequenceDiagram` for the message order first, then the prose and code.
-- Renders as message-by-message playback.
+- A hand-made SVG sequence diagram with numbered steps first, then the prose and
+  code. The prose refers to the steps by number. No Mermaid.
 
 ### Notification Flow
 
@@ -360,7 +501,7 @@ Show how the system tells the outside world about a change: who emits, who liste
 and what happens when a listener fails.
 
 **Render shape**
-- The same as `### Communication Protocol`: a `sequenceDiagram` first.
+- The same as `### Communication Protocol`: a hand-made SVG sequence diagram first.
 
 ### Concurrency Model
 
@@ -395,6 +536,9 @@ contention / dropped events / operational hazard.
 
 **Rejected: [alternative B].** same format.
 ```
+
+Each rejected reason names the requirement that the alternative violates. When a
+layer already traces it, write one sentence and name the layer.
 
 Aim for 4–6 decisions. They should cover: state ownership, algorithm placement,
 failure handling (re-queue vs. drop), safety-critical bypasses, and testability
@@ -442,8 +586,44 @@ Close with:
 **Render shape**
 - A ```` ```text ```` layer diagram.
 - Then `### Invariants` as a numbered list. Start each item with a bold name that ends
-  in a full stop, for example `1. **Single writer.** ...`.
+  in a full stop, for example `1. **Single writer.** ...`. End each item with
+  `Safety.` or `Liveness, while <assumption>.`, for example `Liveness, while the log
+  is kept and the device reconnects.`
 - Renders as the layer diagram and an invariant checklist.
+
+### Practice
+
+Four `###` subsections, in this order. Each answer is in a plain-text `<details>`.
+
+- `### Change One Requirement`: three to five changed requirements. The reader
+  names the first decision and the smallest change. The answer names the type that
+  changes and the invariant that stays.
+- `### Transfer Problem`: a different product that needs the same principles. The
+  prompt gives no principle names, class list or hints. The reader writes the
+  operations, owners, invariants, signatures and one failure trace. The scoring key
+  comes after the prompt in `<details>`. It names one or more places where a rule
+  of this note does not apply as it is. A score is a diagnostic, not proof that the
+  reader learned.
+- `### Rebuild Check`: the reader rebuilds the design on a blank page after two
+  days, with a time budget, and checks the result against the invariants of the
+  Staff-Level Summary.
+- `### Recall Cards`: one card for each principle and each invariant. Each answer is
+  a rule and a counterexample, and makes sense without the rest of the page.
+
+### Principles and Where Else They Apply
+
+**Render shape**
+- Table: `Principle | Holds when | Other notes`. `Other notes` links notes that use
+  the same principle. Write `None yet` when no other note uses it.
+
+### Evidence
+
+Run `go test -race ./...` in the lab before you write this section.
+
+**Render shape**
+- Table: `Claim | Test | Status`. `Status` is `Passes` or `Not checked`. A claim
+  about what readers learn, such as a transfer score, is `Not checked` until a reader who has
+  not seen the page tries it.
 
 ---
 
@@ -453,7 +633,7 @@ Close with:
 | ----------------- | ---------------------------- | ------------------------------------------------------------ |
 | Class diagram     | `classDiagram`               | Entity relationships, UML-compliant structure                |
 | State machine     | SVG + transitions table      | One component's lifecycle: states, events, guards, effects   |
-| Sequence          | `sequenceDiagram`            | Time-ordered messages between objects, goroutines, adapters  |
+| Sequence          | SVG, numbered steps          | Time-ordered messages between objects, goroutines, adapters  |
 | ASCII box flow    | Plain code fence             | Component lifecycle with inline side effects                 |
 | ASCII floor line  | Plain code fence             | Algorithm comparison (FIFO vs LOOK, etc.)                    |
 | Hand-authored SVG | `assets/<note>/NN-name.svg`  | Cognitive-load reducer for data-layout, before/after pointer walks, lock-scope timelines, sharding pictures — anything where colour, spatial layout, and arrows beat text |
@@ -532,9 +712,14 @@ Every note is interview prep, not documentation. Keep this frame active:
 - **Name the hazard first.** Before showing the solution to a concurrency problem,
   name the specific hazard it prevents (data race, starvation, deadlock, stale
   read). The solution is only meaningful in relation to the hazard.
+- **Attempt before answer.** The reader commits to an output in Your turn, Practice
+  and Recall Cards before each reveal.
+  A page that only shows answers trains recognition, and the interview asks for
+  production.
 - **Rejected alternatives prove depth.** An answer that considers and dismisses
   alternatives is always stronger than one that goes straight to the answer. Include
-  at least one rejected alternative for every major decision.
+  at least one rejected alternative for every major decision. State only what the
+  counterexample shows.
 - **Invariants are the interview deliverable.** The interviewer wants to leave the
   session knowing what guarantees the design provides. The staff-level summary's
   invariant list is what they will remember.

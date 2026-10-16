@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+  <title id="title">The example tree: names in directories, content in files</title>
+  <desc id="desc">Six directory inodes and three file inodes. Each directory is a table of entries, and each entry is a name and an inode number. Dir 1, the root, maps home to dir 2 and logs to dir 5. Dir 2 maps alice to dir 3 and bob to dir 4. Dir 3 maps notes.txt to file 6 and photos to dir 7. Dir 4 maps shared.txt to file 6, so file 6 has two names and 2 links. Dir 7 maps cat.jpg to file 8. Dir 5 maps app.log to file 9. File 6 holds 2 KB, file 8 holds 20 KB, and file 9 holds 40 KB with one open handle, which the logger holds at offset 40 KB. The file system uses 62 KB of 100 KB.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 20px; font-weight: 600; }
+      .k { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+      .kl { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .bt { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .bp { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .mD { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .mF { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 600; }
+      .n { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .nF { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .dir { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .dh { fill: #f5f5f4; stroke: none; }
+      .row { stroke: #e7e5e4; stroke-width: 1; }
+      .file { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .fileL { fill: #fbf6ee; stroke: #9a4d30; stroke-width: 1.8; }
+      .hd { fill: #f5f5f4; stroke: #78716c; stroke-width: 1.5; }
+      .tree { fill: none; stroke: #78716c; stroke-width: 1.6; }
+      .ent { fill: none; stroke: #9a4d30; stroke-width: 1.8; }
+      .hnd { fill: none; stroke: #78716c; stroke-width: 1.6; stroke-dasharray: 6 4; }
+    </style>
+    <marker id="aT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="700" fill="#fff"/>
+  <text class="h" x="30" y="38">The example tree: names in directories, content in files</text>
+  <text class="k" x="30" y="76">DIRECTORIES</text>
+  <text class="kl" x="128" y="76">each row is an entry: a name and an inode number</text>
+  <text class="k" x="960" y="76">FILES</text>
+  <rect class="dir" x="30" y="260" width="180" height="90" rx="8"/>
+  <path class="dh" d="M31,290 V268 Q31,261 38,261 H202 Q209,261 209,268 V290 Z"/>
+  <line class="row" x1="30" y1="290" x2="210" y2="290"/>
+  <text class="bt" x="42" y="280">dir 1</text>
+  <text class="bp" x="198" y="280" text-anchor="end">/</text>
+  <text class="m" x="42" y="308">home</text>
+  <text class="mD" x="198" y="308" text-anchor="end">→ 2</text>
+  <text class="m" x="42" y="334">logs</text>
+  <text class="mD" x="198" y="334" text-anchor="end">→ 5</text>
+  <rect class="dir" x="260" y="170" width="180" height="90" rx="8"/>
+  <path class="dh" d="M261,200 V178 Q261,171 268,171 H432 Q439,171 439,178 V200 Z"/>
+  <line class="row" x1="260" y1="200" x2="440" y2="200"/>
+  <text class="bt" x="272" y="190">dir 2</text>
+  <text class="bp" x="428" y="190" text-anchor="end">/home</text>
+  <text class="m" x="272" y="218">alice</text>
+  <text class="mD" x="428" y="218" text-anchor="end">→ 3</text>
+  <text class="m" x="272" y="244">bob</text>
+  <text class="mD" x="428" y="244" text-anchor="end">→ 4</text>
+  <rect class="dir" x="260" y="480" width="180" height="64" rx="8"/>
+  <path class="dh" d="M261,510 V488 Q261,481 268,481 H432 Q439,481 439,488 V510 Z"/>
+  <line class="row" x1="260" y1="510" x2="440" y2="510"/>
+  <text class="bt" x="272" y="500">dir 5</text>
+  <text class="bp" x="428" y="500" text-anchor="end">/logs</text>
+  <text class="mF" x="272" y="528">app.log</text>
+  <text class="mF" x="428" y="528" text-anchor="end">→ 9</text>
+  <rect class="dir" x="490" y="110" width="180" height="90" rx="8"/>
+  <path class="dh" d="M491,140 V118 Q491,111 498,111 H662 Q669,111 669,118 V140 Z"/>
+  <line class="row" x1="490" y1="140" x2="670" y2="140"/>
+  <text class="bt" x="502" y="130">dir 3</text>
+  <text class="bp" x="658" y="130" text-anchor="end">/home/alice</text>
+  <text class="mF" x="502" y="158">notes.txt</text>
+  <text class="mF" x="658" y="158" text-anchor="end">→ 6</text>
+  <text class="m" x="502" y="184">photos</text>
+  <text class="mD" x="658" y="184" text-anchor="end">→ 7</text>
+  <rect class="dir" x="490" y="300" width="180" height="64" rx="8"/>
+  <path class="dh" d="M491,330 V308 Q491,301 498,301 H662 Q669,301 669,308 V330 Z"/>
+  <line class="row" x1="490" y1="330" x2="670" y2="330"/>
+  <text class="bt" x="502" y="320">dir 4</text>
+  <text class="bp" x="658" y="320" text-anchor="end">/home/bob</text>
+  <text class="mF" x="502" y="348">shared.txt</text>
+  <text class="mF" x="658" y="348" text-anchor="end">→ 6</text>
+  <rect class="dir" x="720" y="164" width="180" height="64" rx="8"/>
+  <path class="dh" d="M721,194 V172 Q721,165 728,165 H892 Q899,165 899,172 V194 Z"/>
+  <line class="row" x1="720" y1="194" x2="900" y2="194"/>
+  <text class="bt" x="732" y="184">dir 7</text>
+  <text class="bp" x="888" y="184" text-anchor="end">/home/alice/photos</text>
+  <text class="mF" x="732" y="212">cat.jpg</text>
+  <text class="mF" x="888" y="212" text-anchor="end">→ 8</text>
+  <!-- tree edges: an entry points at a directory -->
+  <path class="tree" d="M210,303 H234 V185 H258" marker-end="url(#aT)"/>
+  <path class="tree" d="M210,329 H234 V495 H258" marker-end="url(#aT)"/>
+  <path class="tree" d="M440,213 H464 V125 H488" marker-end="url(#aT)"/>
+  <path class="tree" d="M440,239 H464 V315 H488" marker-end="url(#aT)"/>
+  <path class="tree" d="M670,179 H718" marker-end="url(#aT)"/>
+  <rect class="fileL" x="960" y="110" width="210" height="96" rx="8"/>
+  <text class="bt" x="974" y="136">file 6</text>
+  <text class="m" x="974" y="162">content  2 KB</text>
+  <text class="m" x="974" y="186">links 2   opens 0</text>
+  <rect class="file" x="960" y="236" width="210" height="96" rx="8"/>
+  <text class="bt" x="974" y="262">file 8</text>
+  <text class="m" x="974" y="288">content  20 KB</text>
+  <text class="m" x="974" y="312">links 1   opens 0</text>
+  <rect class="file" x="960" y="476" width="210" height="96" rx="8"/>
+  <text class="bt" x="974" y="502">file 9</text>
+  <text class="m" x="974" y="528">content  40 KB</text>
+  <text class="m" x="974" y="552">links 1   opens 1</text>
+  <!-- entries that point at files -->
+  <path class="ent" d="M670,153 H958" marker-end="url(#aF)"/>
+  <path class="ent" d="M900,207 H930 V264 H958" marker-end="url(#aF)"/>
+  <path class="ent" d="M670,343 H1185 V158 H1172" marker-end="url(#aF)"/>
+  <path class="ent" d="M440,523 H958" marker-end="url(#aF)"/>
+  <text class="nF" x="690" y="364">a second name for file 6: a hard link</text>
+  <!-- the logger holds a handle on file 9 -->
+  <rect class="hd" x="720" y="600" width="190" height="60" rx="8"/>
+  <text class="bt" x="815" y="625" text-anchor="middle">the logger's Handle</text>
+  <text class="m" x="815" y="647" text-anchor="middle">offset 40 KB</text>
+  <path class="hnd" d="M910,630 H1065 V574" marker-end="url(#aT)"/>
+  <text class="n" x="30" y="620">Space: 62 KB of 100 KB in use, 2 KB + 20 KB + 40 KB.</text>
+  <text class="n" x="30" y="644">No inode stores its own name or its path.</text>
+</svg>

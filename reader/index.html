@@ -4,12 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prep Reader</title>
-<link rel="stylesheet" href="app.css?v=20261003o">
+<link rel="stylesheet" href="app.css?v=20261007-lab-versions-2">
+<link rel="stylesheet" href="themes/nordic.css?v=20261003-reader-refresh">
+<link rel="stylesheet" href="themes/tokyo.css?v=20261003-reader-refresh">
+<link rel="stylesheet" href="themes/sepia.css?v=20261003-reader-refresh">
+<link rel="stylesheet" href="themes/swiss.css?v=20261003-reader-refresh">
+<link rel="stylesheet" href="themes/pastel.css?v=20261003-reader-refresh">
+<link rel="stylesheet" href="themes/ink.css?v=20261003-reader-refresh">
+<link rel="stylesheet" href="themes/minimal.css?v=20261003-minimal-controls">
 <script>
   // Set the theme before first paint so the page never flashes the wrong ground.
   (function () {
-    var saved = null;
-    try { saved = localStorage.getItem('prep.theme'); } catch (e) {}
+    var saved = null, skin = null;
+    try { saved = localStorage.getItem('prep.theme'); skin = localStorage.getItem('prep.skin'); } catch (e) {}
+    if (['classic', 'nordic', 'tokyo', 'sepia', 'swiss', 'pastel', 'ink', 'minimal'].indexOf(skin) >= 0) document.documentElement.dataset.skin = skin;
     var mode = saved || 'auto';
     var dark = mode === 'dark' ||
       (mode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -29,11 +37,12 @@
     <div class="tools">
       <button class="tool" id="t-smaller" title="Smaller text">A−</button>
       <button class="tool" id="t-bigger" title="Larger text">A+</button>
-      <button class="tool" id="t-width" title="Reading width (w)">Width</button>
+      <button class="tool icon-tool" id="t-width" title="Reading width (w)" aria-label="Reading width"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12M5 5 2 8l3 3m6-6 3 3-3 3"/></svg></button>
       <div class="tool-sep"></div>
-      <button class="tool" id="t-theme" title="Theme (t)">Auto</button>
-      <button class="tool" id="t-recall" title="Recall mode (r) — hide code and table answers until clicked · m marks a note complete" aria-pressed="false">Recall</button>
-      <button class="tool" id="t-focus" title="Focus mode (f) — hide both rails" aria-pressed="false">Focus</button>
+      <button class="tool icon-tool" id="t-skins" title="Choose a palette (y)" aria-label="Choose a palette"><span class="theme-swatch" aria-hidden="true"></span></button>
+      <button class="tool icon-tool" id="t-theme" title="Appearance (t)" aria-label="Appearance: Auto">◐</button>
+      <button class="tool icon-tool" id="t-recall" title="Recall mode (r) — hide answers until clicked" aria-label="Recall mode" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8s2.3-3.5 6-3.5S14 8 14 8s-2.3 3.5-6 3.5S2 8 2 8Z"/><circle cx="8" cy="8" r="1.7"/><path d="M2 14 14 2"/></svg></button>
+      <button class="tool icon-tool" id="t-focus" title="Focus mode (f) — hide sidebars" aria-label="Focus mode" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2H2v3m9-3h3v3M2 11v3h3m9-3v3h-3"/></svg></button>
       <button class="tool panel-btn" id="t-outline" title="Show or hide the contents (o)" aria-pressed="true"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M10 2.5v11"/></svg></button>
     </div>
     <div class="progress"><i id="progress-bar"></i></div>
@@ -73,6 +82,19 @@
   </div>
 </div>
 
+<div class="palette-veil" id="skins-veil" hidden>
+  <div class="palette skins" role="dialog" aria-label="Themes">
+    <div class="skins-head">
+      <h2>Themes</h2>
+      <div class="skins-mode" id="skins-mode">
+        <button type="button" data-mode="auto">Auto</button><button type="button" data-mode="light">Light</button><button type="button" data-mode="dark">Dark</button>
+      </div>
+    </div>
+    <div class="skins-grid" id="skins-grid"></div>
+    <div class="foot"><span>The content stays the same. esc to close</span></div>
+  </div>
+</div>
+
 <div class="palette-veil" id="keys-veil" hidden>
   <div class="palette keys" role="dialog" aria-label="Keyboard shortcuts">
     <div class="keys-body">
@@ -84,7 +106,8 @@
       <p class="sec">Reading</p>
       <div class="key"><span>Focus mode</span><span><kbd>f</kbd></span></div>
       <div class="key"><span>Reading width</span><span><kbd>w</kbd></span></div>
-      <div class="key"><span>Theme</span><span><kbd>t</kbd></span></div>
+      <div class="key"><span>Light, dark or auto</span><span><kbd>t</kbd></span></div>
+      <div class="key"><span>Themes</span><span><kbd>y</kbd></span></div>
       <div class="key"><span>Fold or unfold one section</span><span>click its heading</span></div>
       <div class="key"><span>Fold or unfold all sections</span><span><kbd>c</kbd></span></div>
       <p class="sec">Studying</p>
@@ -126,7 +149,7 @@
 <script src="vendor/hljs-lang/c.min.js"></script>
 <script src="vendor/hljs-lang/javascript.min.js"></script>
 <script src="vendor/hljs-lang/typescript.min.js"></script>
-<script src="app.js?v=20261003o"></script>
+<script src="app.js?v=20261008-noun-tips"></script>
 
 </body>
 </html>

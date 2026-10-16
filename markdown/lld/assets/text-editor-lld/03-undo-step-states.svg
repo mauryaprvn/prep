@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="660" viewBox="0 0 1200 660" role="img" aria-labelledby="title desc">
+  <title id="title">State machine: the open undo step</title>
+  <desc id="desc">Three states. Closed: no step is open. Typing: the open step holds keys. Erasing: the open step holds deletes. Load starts in Closed. Type from Closed or Erasing pushes a new step and opens it in Typing. Backspace or Delete from Closed or Typing pushes a new step and opens it in Erasing. In Typing, Type before the typing pause joins the step, and Type after the pause pushes a new open step. Erasing works the same way for Backspace and Delete. Select, Undo, Redo and Save close the step and go to Closed. Paste, Cut, Format and ReplaceAll push a step, keep it closed and go to Closed.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 20px; font-weight: 600; }
+      .st { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .ss { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .mF { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 600; }
+      .lg { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .state { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .open { fill: #fbf6ee; stroke: #9a4d30; stroke-width: 1.8; }
+      .tr { fill: none; stroke: #44403c; stroke-width: 1.8; }
+      .cl { fill: none; stroke: #9a4d30; stroke-width: 1.8; }
+    </style>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#44403c"/></marker>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="660" fill="#fff"/>
+  <text class="h" x="30" y="38">State machine: the open undo step</text>
+  <text class="lg" x="30" y="62">Labels read  Event [guard] / effect</text>
+
+  <!-- Start -->
+  <circle cx="600" cy="78" r="8" fill="#44403c"/>
+  <line class="tr" x1="600" y1="86" x2="600" y2="118" marker-end="url(#a)"/>
+  <text class="m" x="612" y="106">load</text>
+
+  <!-- States -->
+  <rect class="state" x="500" y="120" width="200" height="62" rx="31"/>
+  <text class="st" x="600" y="147" text-anchor="middle">Closed</text>
+  <text class="ss" x="600" y="167" text-anchor="middle">no open step</text>
+
+  <rect class="open" x="160" y="420" width="200" height="62" rx="31"/>
+  <text class="st" x="260" y="447" text-anchor="middle">Typing</text>
+  <text class="ss" x="260" y="467" text-anchor="middle">open step of keys</text>
+
+  <rect class="open" x="840" y="420" width="200" height="62" rx="31"/>
+  <text class="st" x="940" y="447" text-anchor="middle">Erasing</text>
+  <text class="ss" x="940" y="467" text-anchor="middle">open step of deletes</text>
+
+  <!-- Closed self loop -->
+  <path class="tr" d="M700,138 C772,104 772,198 702,166" marker-end="url(#a)"/>
+  <text class="m" x="782" y="146">Paste, Cut, Format, ReplaceAll</text>
+  <text class="m" x="782" y="164">/ push a step; keep it closed</text>
+
+  <!-- Closed to Typing and Erasing -->
+  <line class="tr" x1="515" y1="176" x2="245" y2="417" marker-end="url(#a)"/>
+  <text class="m" x="352" y="282" text-anchor="end">Type</text>
+  <text class="m" x="352" y="300" text-anchor="end">/ new step, open</text>
+  <line class="tr" x1="685" y1="176" x2="955" y2="417" marker-end="url(#a)"/>
+  <text class="m" x="848" y="282">Backspace, Delete</text>
+  <text class="m" x="848" y="300">/ new step, open</text>
+
+  <!-- Typing and Erasing to Closed -->
+  <line class="cl" x1="335" y1="420" x2="568" y2="185" marker-end="url(#aF)"/>
+  <line class="cl" x1="865" y1="420" x2="632" y2="185" marker-end="url(#aF)"/>
+  <text class="mF" x="600" y="318" text-anchor="middle">Select, Undo, Redo, Save</text>
+  <text class="mF" x="600" y="336" text-anchor="middle">/ close the step</text>
+  <text class="mF" x="600" y="362" text-anchor="middle">Paste, Cut, Format,</text>
+  <text class="mF" x="600" y="380" text-anchor="middle">ReplaceAll</text>
+  <text class="mF" x="600" y="398" text-anchor="middle">/ push a step; keep it closed</text>
+
+  <!-- Typing and Erasing to each other -->
+  <line class="tr" x1="360" y1="440" x2="837" y2="440" marker-end="url(#a)"/>
+  <text class="m" x="600" y="432" text-anchor="middle">Backspace, Delete / new step, open</text>
+  <line class="tr" x1="840" y1="464" x2="363" y2="464" marker-end="url(#a)"/>
+  <text class="m" x="600" y="484" text-anchor="middle">Type / new step, open</text>
+
+  <!-- Self loops -->
+  <path class="tr" d="M222,482 C196,552 324,552 298,484" marker-end="url(#a)"/>
+  <text class="m" x="260" y="574" text-anchor="middle">Type [before the typing pause]</text>
+  <text class="m" x="260" y="592" text-anchor="middle">/ join the step</text>
+  <text class="m" x="260" y="616" text-anchor="middle">Type [after the typing pause]</text>
+  <text class="m" x="260" y="634" text-anchor="middle">/ new step, open</text>
+
+  <path class="tr" d="M902,482 C876,552 1004,552 978,484" marker-end="url(#a)"/>
+  <text class="m" x="940" y="574" text-anchor="middle">Backspace, Delete [before the typing pause]</text>
+  <text class="m" x="940" y="592" text-anchor="middle">/ join the step</text>
+  <text class="m" x="940" y="616" text-anchor="middle">Backspace, Delete [after the typing pause]</text>
+  <text class="m" x="940" y="634" text-anchor="middle">/ new step, open</text>
+</svg>

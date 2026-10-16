@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="600" height="320" viewBox="0 0 600 320" role="img" aria-labelledby="title desc">
+  <title id="title">Get(20) on the sample tree</title>
+  <desc id="desc">20 equals the first separator of the root 20, 40, so child(20) returns 1 and the search reads the middle leaf 20, 25, 30, 35, where 20 is at index 0.</desc>
+  <defs>
+    <marker id="a-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+    <marker id="a-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c96f4a"/></marker>
+    <style>
+    text { white-space: pre; }
+    .h { font: 600 17px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #44403c; }
+    .sub { font: 400 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #78716c; }
+    .lab { font: 400 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #78716c; }
+    .labk { font: 600 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #44403c; }
+    .mono { font: 400 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #78716c; }
+    .res { font: 700 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #9a4d30; }
+    .k { font: 500 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #292524; text-anchor: middle; dominant-baseline: central; }
+    .kw { font: 600 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+    .ks { font: 500 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #a8a29e; text-anchor: middle; dominant-baseline: central; }
+    .cell { fill: #ffffff; stroke: #d6d3d1; stroke-width: 1; }
+    .node { fill: none; stroke: #78716c; stroke-width: 1.5; }
+    .node-over { fill: none; stroke: #9a4d30; stroke-width: 2.4; }
+    .node-under { fill: none; stroke: #9a4d30; stroke-width: 2; stroke-dasharray: 6 4; }
+    .node-new { fill: none; stroke: #506b56; stroke-width: 2.4; }
+    .node-gone { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .pick { fill: #c96f4a; stroke: #9a4d30; stroke-width: 1; }
+    .keep { fill: #6f8c75; stroke: #506b56; stroke-width: 1; }
+    .stale { fill: #f5f5f4; stroke: none; }
+    .ring { fill: none; stroke: #9a4d30; stroke-width: 1.8; }
+    .absent { fill: #ffffff; stroke: #a8a29e; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .edge { stroke: #a8a29e; stroke-width: 1.5; fill: none; }
+    .edge-hot { stroke: #c96f4a; stroke-width: 2.6; fill: none; }
+    .edge-new { stroke: #6f8c75; stroke-width: 2.4; fill: none; }
+    .link { stroke: #78716c; stroke-width: 1.4; fill: none; marker-end: url(#a-t); }
+    .link-hot { stroke: #c96f4a; stroke-width: 2.2; fill: none; marker-end: url(#a-c); }
+    .flow { stroke: #78716c; stroke-width: 1.6; fill: none; marker-end: url(#a-t); }
+    .flow-hot { stroke: #c96f4a; stroke-width: 2.2; fill: none; marker-end: url(#a-c); }
+    .dot { fill: #78716c; }
+    .dot-hot { fill: #c96f4a; }
+    .rule { stroke: #d6d3d1; stroke-width: 1; }
+    .panel { fill: none; stroke: #a8a29e; stroke-width: 2; }
+    .box { fill: #ffffff; stroke: #78716c; stroke-width: 1.5; }
+    </style>
+  </defs>
+  <rect width="600" height="320" fill="#ffffff"/>
+  <rect class="panel" x="10" y="10" width="580" height="300" rx="14"/>
+  <text class="h" x="34.0" y="46.0">Get(20)</text>
+  <text class="sub" x="34.0" y="68.0">20 equals a separator. Equal keys live on its right, so child(20) = 1.</text>
+  <path class="edge" d="M269.0,142.0 L134.0,204.0"/>
+  <circle class="dot" cx="269.0" cy="142.0" r="2.6"/>
+  <path class="edge-hot" d="M300.0,142.0 L300.0,204.0"/>
+  <circle class="dot-hot" cx="300.0" cy="142.0" r="2.6"/>
+  <path class="edge" d="M331.0,142.0 L466.0,204.0"/>
+  <circle class="dot" cx="331.0" cy="142.0" r="2.6"/>
+  <path class="link" d="M191.0,219.0 L225.0,219.0"/>
+  <path class="link" d="M375.0,219.0 L409.0,219.0"/>
+  <g><rect class="cell" x="264.0" y="112.0" width="36" height="30"/><rect class="pick" x="267.0" y="115.0" width="30" height="24" rx="4"/><text class="kw" x="282.0" y="128.0">20</text><rect class="cell" x="300.0" y="112.0" width="36" height="30"/><text class="k" x="318.0" y="128.0">40</text><rect class="node" x="264.0" y="112.0" width="72.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="80.0" y="204.0" width="36" height="30"/><text class="k" x="98.0" y="220.0">5</text><rect class="cell" x="116.0" y="204.0" width="36" height="30"/><text class="k" x="134.0" y="220.0">10</text><rect class="cell" x="152.0" y="204.0" width="36" height="30"/><text class="k" x="170.0" y="220.0">15</text><rect class="node" x="80.0" y="204.0" width="108.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="228.0" y="204.0" width="36" height="30"/><rect class="pick" x="231.0" y="207.0" width="30" height="24" rx="4"/><text class="kw" x="246.0" y="220.0">20</text><rect class="cell" x="264.0" y="204.0" width="36" height="30"/><text class="k" x="282.0" y="220.0">25</text><rect class="cell" x="300.0" y="204.0" width="36" height="30"/><text class="k" x="318.0" y="220.0">30</text><rect class="cell" x="336.0" y="204.0" width="36" height="30"/><text class="k" x="354.0" y="220.0">35</text><rect class="node" x="228.0" y="204.0" width="144.0" height="30" rx="3"/></g>
+  <g><rect class="cell" x="412.0" y="204.0" width="36" height="30"/><text class="k" x="430.0" y="220.0">40</text><rect class="cell" x="448.0" y="204.0" width="36" height="30"/><text class="k" x="466.0" y="220.0">45</text><rect class="cell" x="484.0" y="204.0" width="36" height="30"/><text class="k" x="502.0" y="220.0">50</text><rect class="node" x="412.0" y="204.0" width="108.0" height="30" rx="3"/></g>
+  <text class="lab" x="350.0" y="131.0">BinarySearch → (0, true) → i = 1</text>
+  <text class="mono" x="300.0" y="252.0" text-anchor="middle">BinarySearch → (0, true)</text>
+  <text class="res" x="300.0" y="284.0" text-anchor="middle">Get(20) → "v20", true</text>
+</svg>

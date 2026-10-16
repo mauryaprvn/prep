@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+  <title id="title">Two renames: a move, and a move into its own subtree</title>
+  <desc id="desc">Left: mv /home/alice/photos /home/bob/photos. Before, dir 3 holds notes.txt and photos, and dir 4 holds shared.txt. After, dir 3 holds notes.txt, dir 4 holds photos and shared.txt, and the parent pointer of dir 7 changes from dir 3 to dir 4. Dir 7 and cat.jpg do not change. Right: mv /home /home/bob/old. The check walks up from dir 4, the directory that would hold the new name. The parent of dir 4 is dir 2, which is the directory to move, so Rename returns ErrInvalid. Without the check, dir 2 would hold bob, bob would hold dir 2 as old, and no path from the root would reach them.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 20px; font-weight: 600; }
+      .ph { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .cmd { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .k { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+      .bt { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 600; }
+      .bp { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .m { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .mD { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+      .mX { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; text-decoration: line-through; }
+      .mF { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 600; }
+      .n { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .nF { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .dir { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .src { fill: #fbf6ee; stroke: #9a4d30; stroke-width: 1.8; }
+      .ghost { fill: #fff; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .dh { fill: #f5f5f4; stroke: none; }
+      .row { stroke: #e7e5e4; stroke-width: 1; }
+      .tree { fill: none; stroke: #78716c; stroke-width: 1.6; }
+      .up { fill: none; stroke: #9a4d30; stroke-width: 2; stroke-dasharray: 6 4; }
+      .loop { fill: none; stroke: #a8a29e; stroke-width: 1.6; stroke-dasharray: 6 4; }
+      .sep { stroke: #e7e5e4; stroke-width: 1.5; }
+    </style>
+    <marker id="aT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+    <marker id="aG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a8a29e"/></marker>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="620" fill="#fff"/>
+  <text class="h" x="30" y="38">Two renames: a move, and a move into its own subtree</text>
+  <line class="sep" x1="640" y1="64" x2="640" y2="596"/>
+  <text class="ph" x="30" y="84">A move changes two entries and one pointer</text>
+  <text class="cmd" x="30" y="108">mv /home/alice/photos /home/bob/photos</text>
+  <text class="k" x="30" y="148">BEFORE</text>
+  <text class="k" x="340" y="148">AFTER</text>
+  <rect class="dir" x="30" y="160" width="180" height="90" rx="8"/>
+  <path class="dh" d="M31,190 V168 Q31,161 38,161 H202 Q209,161 209,168 V190 Z"/>
+  <line class="row" x1="30" y1="190" x2="210" y2="190"/>
+  <text class="bt" x="42" y="180">dir 3</text>
+  <text class="bp" x="198" y="180" text-anchor="end">alice</text>
+  <text class="m" x="42" y="208">notes.txt</text>
+  <text class="m" x="198" y="208" text-anchor="end">→ 6</text>
+  <text class="m" x="42" y="234">photos</text>
+  <text class="m" x="198" y="234" text-anchor="end">→ 7</text>
+  <rect class="dir" x="30" y="262" width="180" height="64" rx="8"/>
+  <path class="dh" d="M31,292 V270 Q31,263 38,263 H202 Q209,263 209,270 V292 Z"/>
+  <line class="row" x1="30" y1="292" x2="210" y2="292"/>
+  <text class="bt" x="42" y="282">dir 4</text>
+  <text class="bp" x="198" y="282" text-anchor="end">bob</text>
+  <text class="m" x="42" y="310">shared.txt</text>
+  <text class="m" x="198" y="310" text-anchor="end">→ 6</text>
+  <rect class="dir" x="30" y="346" width="180" height="90" rx="8"/>
+  <path class="dh" d="M31,376 V354 Q31,347 38,347 H202 Q209,347 209,354 V376 Z"/>
+  <line class="row" x1="30" y1="376" x2="210" y2="376"/>
+  <text class="bt" x="42" y="366">dir 7</text>
+  <text class="bp" x="198" y="366" text-anchor="end">photos</text>
+  <text class="m" x="42" y="394">parent</text>
+  <text class="m" x="198" y="394" text-anchor="end">dir 3</text>
+  <text class="m" x="42" y="420">cat.jpg</text>
+  <text class="m" x="198" y="420" text-anchor="end">→ 8</text>
+  <rect class="dir" x="340" y="160" width="180" height="90" rx="8"/>
+  <path class="dh" d="M341,190 V168 Q341,161 348,161 H512 Q519,161 519,168 V190 Z"/>
+  <line class="row" x1="340" y1="190" x2="520" y2="190"/>
+  <text class="bt" x="352" y="180">dir 3</text>
+  <text class="bp" x="508" y="180" text-anchor="end">alice</text>
+  <text class="m" x="352" y="208">notes.txt</text>
+  <text class="m" x="508" y="208" text-anchor="end">→ 6</text>
+  <text class="mX" x="352" y="234">photos</text>
+  <text class="mX" x="508" y="234" text-anchor="end">→ 7</text>
+  <rect class="dir" x="340" y="262" width="180" height="90" rx="8"/>
+  <path class="dh" d="M341,292 V270 Q341,263 348,263 H512 Q519,263 519,270 V292 Z"/>
+  <line class="row" x1="340" y1="292" x2="520" y2="292"/>
+  <text class="bt" x="352" y="282">dir 4</text>
+  <text class="bp" x="508" y="282" text-anchor="end">bob</text>
+  <text class="mF" x="352" y="310">photos</text>
+  <text class="mF" x="508" y="310" text-anchor="end">→ 7</text>
+  <text class="m" x="352" y="336">shared.txt</text>
+  <text class="m" x="508" y="336" text-anchor="end">→ 6</text>
+  <rect class="dir" x="340" y="372" width="180" height="90" rx="8"/>
+  <path class="dh" d="M341,402 V380 Q341,373 348,373 H512 Q519,373 519,380 V402 Z"/>
+  <line class="row" x1="340" y1="402" x2="520" y2="402"/>
+  <text class="bt" x="352" y="392">dir 7</text>
+  <text class="bp" x="508" y="392" text-anchor="end">photos</text>
+  <text class="mF" x="352" y="420">parent</text>
+  <text class="mF" x="508" y="420" text-anchor="end">dir 4</text>
+  <text class="m" x="352" y="446">cat.jpg</text>
+  <text class="m" x="508" y="446" text-anchor="end">→ 8</text>
+  <line class="tree" x1="226" y1="250" x2="326" y2="250" marker-end="url(#aT)"/>
+  <text class="n" x="30" y="482">Changed: one entry out of dir 3, one entry into dir 4,</text>
+  <text class="n" x="30" y="502">and the parent pointer of dir 7.</text>
+  <text class="nF" x="30" y="526">cat.jpg, and anything else under dir 7, does not change.</text>
+  <text class="ph" x="670" y="84">The check walks up from the new parent</text>
+  <text class="cmd" x="670" y="108">mv /home /home/bob/old</text>
+  <rect class="dir" x="670" y="140" width="180" height="90" rx="8"/>
+  <path class="dh" d="M671,170 V148 Q671,141 678,141 H842 Q849,141 849,148 V170 Z"/>
+  <line class="row" x1="670" y1="170" x2="850" y2="170"/>
+  <text class="bt" x="682" y="160">dir 1</text>
+  <text class="bp" x="838" y="160" text-anchor="end">/</text>
+  <text class="m" x="682" y="188">home</text>
+  <text class="m" x="838" y="188" text-anchor="end">→ 2</text>
+  <text class="m" x="682" y="214">logs</text>
+  <text class="m" x="838" y="214" text-anchor="end">→ 5</text>
+  <rect class="src" x="670" y="262" width="180" height="90" rx="8"/>
+  <line class="row" x1="670" y1="292" x2="850" y2="292"/>
+  <text class="bt" x="682" y="282">dir 2</text>
+  <text class="bp" x="838" y="282" text-anchor="end">home</text>
+  <text class="m" x="682" y="310">alice</text>
+  <text class="m" x="838" y="310" text-anchor="end">→ 3</text>
+  <text class="m" x="682" y="336">bob</text>
+  <text class="m" x="838" y="336" text-anchor="end">→ 4</text>
+  <rect class="dir" x="670" y="384" width="180" height="64" rx="8"/>
+  <path class="dh" d="M671,414 V392 Q671,385 678,385 H842 Q849,385 849,392 V414 Z"/>
+  <line class="row" x1="670" y1="414" x2="850" y2="414"/>
+  <text class="bt" x="682" y="404">dir 4</text>
+  <text class="bp" x="838" y="404" text-anchor="end">bob</text>
+  <text class="m" x="682" y="432">shared.txt</text>
+  <text class="m" x="838" y="432" text-anchor="end">→ 6</text>
+  <path class="tree" d="M670,206 H650 V277 H668" marker-end="url(#aT)"/>
+  <path class="tree" d="M670,328 H650 V399 H668" marker-end="url(#aT)"/>
+  <path class="up" d="M850,410 C900,410 900,300 852,300" marker-end="url(#aF)"/>
+  <text class="mF" x="905" y="336">step 1: the parent of dir 4</text>
+  <text class="mF" x="905" y="354">is dir 2, the dir to move</text>
+  <text class="mF" x="905" y="380">stop: ErrInvalid</text>
+  <text class="bp" x="862" y="280">the dir to move</text>
+  <text class="bp" x="670" y="468">dir 4 would hold the name "old"</text>
+  <text class="k" x="670" y="496">WITHOUT THE CHECK</text>
+  <rect class="ghost" x="670" y="510" width="100" height="40" rx="8"/>
+  <text class="bt" x="720" y="535" text-anchor="middle">dir 1</text>
+  <text class="bp" x="720" y="570" text-anchor="middle">no "home"</text>
+  <rect class="ghost" x="830" y="510" width="100" height="40" rx="8"/>
+  <text class="bt" x="880" y="535" text-anchor="middle">dir 2</text>
+  <rect class="ghost" x="990" y="510" width="100" height="40" rx="8"/>
+  <text class="bt" x="1040" y="535" text-anchor="middle">dir 4</text>
+  <path class="loop" d="M930,522 H988" marker-end="url(#aG)"/>
+  <text class="mD" x="959" y="516" text-anchor="middle">bob</text>
+  <path class="loop" d="M990,540 H932" marker-end="url(#aG)"/>
+  <text class="mD" x="959" y="566" text-anchor="middle">old</text>
+  <text class="n" x="830" y="594">a loop that no path from the root reaches</text>
+  <text class="n" x="905" y="406">The walk up costs O(depth),</text>
+  <text class="n" x="905" y="424">not O(size of the subtree).</text>
+</svg>

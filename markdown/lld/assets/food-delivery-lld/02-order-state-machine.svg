@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1360" height="520" viewBox="0 0 1360 520" role="img" aria-labelledby="title desc">
+  <title id="title">State machine: Order</title>
+  <desc id="desc">Checkout creates the order in Pending and copies the prices. A charge that succeeds moves it to Placed and clears the cart. A charge that fails ends it as Cancelled with no refund. Accept moves Placed to Preparing and starts the courier search. MarkReady moves Preparing to Ready. PickUp by the assigned courier moves Ready to PickedUp, and Deliver moves PickedUp to Delivered. From Placed, a reject, a customer cancel or a sweep after 5 minutes with no answer ends the order with a full refund. From Preparing, a reject refunds everything and a customer cancel refunds the delivery fee. From Ready, a customer cancel refunds the delivery fee and a sweep after 20 minutes with no courier refunds everything. A picked up order cannot be cancelled. In Preparing and Ready, the courier track sets and clears Order.Courier and does not change the state.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .monoF { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .ws { fill: #fbe9e1; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 11.5px; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .warn { fill: #f5e6df; stroke: #9a4d30; stroke-width: 2; }
+      .band { fill: #fbf6ee; stroke: #c96f4a; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeB { fill: none; stroke: #c96f4a; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.2; marker-end: url(#ahF); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1360" height="520" fill="#fff"/>
+
+  <!-- start -->
+  <circle cx="80" cy="56" r="8" fill="#44403c"/>
+  <path class="edge" d="M80 64 L80 176"/>
+  <text class="monos" x="96" y="52">Checkout [cart not empty, restaurant open, items available]</text>
+  <text class="monos" x="96" y="68">/ copy the prices into OrderLines</text>
+
+  <!-- courier track band -->
+  <rect class="band" x="500" y="98" width="360" height="52" rx="10"/>
+  <text class="monoF" x="680" y="119" text-anchor="middle">courier track: dispatch sets Order.Courier,</text>
+  <text class="monoF" x="680" y="137" text-anchor="middle">Decline clears it; the state stays</text>
+  <path class="edgeB" d="M560 150 L560 178"/>
+  <path class="edgeB" d="M800 150 L800 178"/>
+
+  <!-- main row -->
+  <rect class="neutral" x="22" y="180" width="116" height="56" rx="28"/>
+  <text class="lblb" x="80" y="213" text-anchor="middle">Pending</text>
+  <rect class="neutral" x="262" y="180" width="116" height="56" rx="28"/>
+  <text class="lblb" x="320" y="213" text-anchor="middle">Placed</text>
+  <rect class="focus" x="502" y="180" width="116" height="56" rx="28"/>
+  <text class="w" x="560" y="206" text-anchor="middle">Preparing</text>
+  <text class="ws" x="560" y="223" text-anchor="middle">kitchen cooks</text>
+  <rect class="focus" x="742" y="180" width="116" height="56" rx="28"/>
+  <text class="w" x="800" y="206" text-anchor="middle">Ready</text>
+  <text class="ws" x="800" y="223" text-anchor="middle">food waits</text>
+  <rect class="neutral" x="982" y="180" width="116" height="56" rx="28"/>
+  <text class="lblb" x="1040" y="213" text-anchor="middle">PickedUp</text>
+  <rect class="kept" x="1222" y="180" width="116" height="56" rx="28"/>
+  <text class="w" x="1280" y="213" text-anchor="middle">Delivered</text>
+
+  <path class="edge" d="M138 208 L260 208"/>
+  <text class="monos" x="200" y="198" text-anchor="middle">charge ok</text>
+  <text class="monos" x="200" y="226" text-anchor="middle">/ clear cart</text>
+
+  <path class="edge" d="M378 208 L500 208"/>
+  <text class="monos" x="440" y="198" text-anchor="middle">Accept(prep)</text>
+  <text class="monos" x="440" y="226" text-anchor="middle">/ find courier</text>
+
+  <path class="edge" d="M618 208 L740 208"/>
+  <text class="monos" x="680" y="198" text-anchor="middle">MarkReady</text>
+  <text class="monos" x="680" y="226" text-anchor="middle">/ ReadyAt=now</text>
+
+  <path class="edge" d="M858 208 L980 208"/>
+  <text class="monos" x="920" y="198" text-anchor="middle">PickUp</text>
+  <text class="monos" x="920" y="226" text-anchor="middle">[its courier]</text>
+
+  <path class="edge" d="M1098 208 L1220 208"/>
+  <text class="monos" x="1160" y="198" text-anchor="middle">Deliver</text>
+  <text class="monos" x="1160" y="226" text-anchor="middle">/ free courier</text>
+
+  <!-- Cancelled -->
+  <rect class="warn" x="230" y="410" width="730" height="56" rx="28"/>
+  <text class="lblb" x="595" y="443" text-anchor="middle">Cancelled</text>
+
+  <path class="edgeF" d="M80 236 L80 438 L228 438"/>
+  <text class="monos" x="92" y="300">charge failed</text>
+  <text class="monos" x="92" y="316">/ refund 0,</text>
+  <text class="monos" x="92" y="332">keep the cart</text>
+
+  <path class="edgeF" d="M320 236 L320 408"/>
+  <text class="monos" x="332" y="300">Reject</text>
+  <text class="monos" x="332" y="316">CancelByCustomer</text>
+  <text class="monos" x="332" y="332">Sweep [no answer 5 min]</text>
+  <text class="monos" x="332" y="348">/ refund all</text>
+
+  <path class="edgeF" d="M560 236 L560 408"/>
+  <text class="monos" x="572" y="300">Reject / refund all</text>
+  <text class="monos" x="572" y="324">CancelByCustomer</text>
+  <text class="monos" x="572" y="340">/ refund the fee</text>
+
+  <path class="edgeF" d="M800 236 L800 408"/>
+  <text class="monos" x="812" y="300">CancelByCustomer</text>
+  <text class="monos" x="812" y="316">/ refund the fee</text>
+  <text class="monos" x="812" y="340">Sweep [no courier 20 min]</text>
+  <text class="monos" x="812" y="356">/ refund all</text>
+
+  <text class="sub" x="1040" y="268" text-anchor="middle">no cancel:</text>
+  <text class="sub" x="1040" y="285" text-anchor="middle">the food is on the way</text>
+
+  <text class="sub" x="1338" y="502" text-anchor="end">An end state frees the courier. RefundPolicy sets each refund amount.</text>
+</svg>

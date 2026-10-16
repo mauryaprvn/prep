@@ -1,31 +1,28 @@
 # Chess Game LLD
 
-> Design a chess game for two players who play online. The players take turns. Each turn is one move of a piece between squares of the board. The game enforces the rules of chess, such as castling, en passant and promotion, and it detects check, checkmate, stalemate and a draw. A chess clock limits the time of each player. A player can resign or make a draw offer. Spectators watch the game live.
-
 ## 1. Interview Positioning
 
-What the interviewer grades:
+- Pins: a bishop pins Alice's knight to her king. Which code rejects the knight move?
+- State: which facts besides the board does a rule need?
+- Castling: the king is not in check, but f1 is attacked. Can White castle kingside?
+- Draws: the same board occurs three times. Is that always a repetition?
+- Clock: Bob's move arrives 3 µs after his deadline, before the flag timer runs. Who wins?
+- Retry: Alice's phone sends `e2e4` two times. How many moves apply?
+- Proof: how do you show that the move generator is right?
 
-- A piece is a value: a colour and a kind. Movement rules are tables in one move generator, because a piece cannot see pins, castling rights or the en passant square.
-- A legal move is a pseudo-legal move after which the mover's own king is not attacked. One test covers pins, discovered checks, moves into check, and en passant on an open rank.
-- The position is an immutable value with the six FEN fields. The legality filter, the repetition rules and the snapshots then need no undo code.
-- Castling needs the right, empty squares, and no attack on the king's start square or on the square it crosses. En passant is legal for one move only. Promotion needs the client to name the piece.
-- Each way a game ends has a rule: checkmate, stalemate, dead position, threefold and fivefold repetition, 50 and 75 moves, resignation, agreement, and time. A timeout against a lone king is a draw.
-- The clock check runs before every action. The flag timer only wakes the game, so a late timer cannot let a late move through.
-- One lock per game, and each move carries a ply number. A retry or a stale client applies nothing twice.
-- Perft counts prove the move generator.
-
-**Staff signal:** A strong answer tests each move by the king's safety after the move, on an immutable position, and proves the generator with perft.
+**Staff signal:** The candidate states each guarantee with its assumptions, and shows the input on which the obvious design fails.
 
 ## 2. What Are We Designing?
 
-The server side of one game between two players. It accepts moves, enforces the rules of chess, detects the end of the game, and runs the clock. It sends each change to the players and the spectators. The examples use one game: Alice plays White, Bob plays Black, and each has 3 minutes plus 2 seconds for each move.
+> Design a chess game for two players who play online. The players take turns. Each turn is one move of a piece between squares of the board. The game enforces the rules of chess, such as castling, en passant and promotion, and it detects check, checkmate, stalemate and a draw. A game clock limits the time of each player. A player can resign or make a draw offer. Spectators watch the game live through a listener.
 
-Everything the rules need to know about a moment of the game fits in six fields. FEN, the standard text form of a position, writes them in one line:
+The design is the server side of one game. It accepts moves, enforces the rules, detects the end of the game, runs the clock, and sends each change to players and spectators. An engine, matchmaking and ratings are out of scope. The examples use one game: Alice plays White, Bob plays Black, and each has 3 minutes plus 2 seconds for each move.
+
+![The components of the chess game](assets/chess-game-lld/00-components.svg)
+
+FEN, the standard text form of a position, writes the six fields that the rules need in one line:
 
 ![Position after 1. e4 a6 2. e5 d5](assets/chess-game-lld/01-position-fields.svg)
-
-The board alone is not enough. White can capture the pawn on d5 en passant now, and never again after this move. Only the fourth field holds that fact. The game supports these actions:
 
 | Action | What it does | Writes? |
 |---|---|---|
@@ -36,8 +33,6 @@ The board alone is not enough. White can capture the pawn on d5 en passant now, 
 | `ClaimDraw` | End the game in a draw by threefold repetition or by the 50-move rule. | Yes |
 | `Abort` | Cancel a game before it starts. Nobody wins. | Yes |
 | `Snapshot` | Return an immutable copy of the game: position, clocks and status. | No |
-
-Out of scope: an engine that finds good moves, and matchmaking and ratings (HLD). Display notation (SAN) and variants such as Chess960 are extensions (see Extension Points).
 
 ## 3. Glossary
 
@@ -71,18 +66,17 @@ Out of scope: an engine that finds good moves, and matchmaking and ratings (HLD)
 
 | Question | What it changes |
 |---|---|
-| Is this a server for remote players, or one local board? | A server needs a lock per game, a ply number on each move, and notifications. A local board needs none of them. |
-| Which draw rules apply? | Repetition and the 50-move rule need the position history. A dead position needs a material test. FIDE rules are assumed. |
-| Is threefold repetition automatic or a claim? | A claim needs `ClaimDraw`. FIDE: a claim at three occurrences, automatic at five. 50 moves is a claim; 75 moves is automatic. |
-| Is there a clock? Increment or delay? | A clock adds `GameClock`, a flag timer and a timeout result. A Fischer increment is assumed; a delay is an extension. |
-| What happens when time runs out and the opponent has only a king? | A draw, because a lone king cannot mate. `GameClock` cannot decide this alone; `Game` reads the position. |
-| How does a client send a move? | As UCI text. The server matches it against its own legal moves, so the client never sets flags such as castling. |
-| Can a client send the same move two times? | Yes, on a retry. A ply number on each move lets the game see a retry and apply it once. |
-| Is undo required? | A takeback needs the other player's consent. The history of positions makes its effect two lines. Assumed out of scope (see Extension Points). |
-| Is there a computer opponent? | A bot is a client that calls `Submit`. `Game` does not change. |
+| Is this a server for remote players, or one local board? | A server needs a lock for each game, a ply number on each move, and notifications. Layer 7. |
+| Which draw rules apply? | FIDE. Repetition and the 50-move rule need the position history; a dead position needs a material test. Layer 4. |
+| Is threefold repetition automatic or a claim? | A claim at three occurrences, automatic at five. 50 moves is a claim; 75 moves is automatic. Layer 4. |
+| Is there a clock? Increment or delay? | A Fischer increment. This adds `GameClock`, a flag timer and a timeout result. Layers 5 and 6. |
+| What happens when time runs out and the opponent has only a king? | A draw, because a lone king cannot mate. `Game` reads the position. Layer 6. |
+| How does a client send a move? | As UCI text. The server matches it against its own legal moves, so the client never sets flags. |
+| Can a client send the same move two times? | Yes, on a retry. A ply number on each move lets the game apply it once. Layer 7. |
+| Is undo required? | Assumed out of scope (see Extension Points). |
 | Variants such as Chess960? | They change the start position and castling. They sit behind `Rules`. |
 
-**Assumptions:** standard FIDE rules apply. One server process holds each game in memory. Moves arrive as UCI text. The clock uses a Fischer increment and starts at `Start`. Either player can claim threefold repetition or 50 moves. Fivefold repetition, 75 moves and dead positions end the game without a claim. There are no takebacks.
+**Assumptions:** standard FIDE rules apply. One server process holds each game in memory. Moves arrive as UCI text. The clock uses a Fischer increment and starts at `Start`. There are no takebacks.
 
 ## 5. Requirements and Use Cases
 
@@ -100,20 +94,700 @@ Out of scope: an engine that finds good moves, and matchmaking and ratings (HLD)
 | Safe retry | Alice's phone sends `e2e4` two times. | The move applies once. Players get one notification. |
 | Live updates | Any change to the game. | Each player and spectator receives one `Snapshot` with a higher `Version`. |
 
-## 6. How We Derive the Entities
+**Try it yourself:** sketch the classes and their operations, then read on.
 
-**Nouns:** game, player, turn, move, piece, square, board, rule, castling, en passant, promotion, check, checkmate, stalemate, draw, chess clock, time, draw offer, spectator.
+## 6. Layer 1: Accept Only Legal Moves
+
+**Requirement:** a bishop on b4 pins Alice's knight on d2 to her king on e1. `Nf3` returns `ErrIllegalMove`, and the position does not change.
+
+**First attempt: each piece class checks its own move with `CanMove(from, to)`.**
+
+```text
+White Ke1 Nd2    Black Ke8 Bb4
+Knight.CanMove(d2, f3)   L-shape: yes; f3 empty: yes
+board after Nf3          b4 c3 d2 e1 is a clear diagonal
+result                   accepted; the king is in check
+```
+
+**Fails because:** a piece knows its own pattern only, and a pin, a check, a castling right and the en passant square depend on the whole position. That breaks Accept only legal moves.
+
+**Invariant (safety):** after any applied move, the mover's king is not attacked.
+
+**Smallest change:** a `Piece` is one byte, a colour and a kind, and movement is data. `Standard` reads offset tables with one step function and one slide function, and makes pseudo-legal moves:
+
+```go
+var (
+	knightSteps = [][2]int{{1, 2}, {2, 1}, {2, -1}, {1, -2}, {-1, -2}, {-2, -1}, {-2, 1}, {-1, 2}}
+	kingSteps   = [][2]int{{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}}
+	rookDirs    = [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+	bishopDirs  = [][2]int{{1, 1}, {1, -1}, {-1, 1}, {-1, -1}}
+	queenDirs   = append(append([][2]int{}, rookDirs...), bishopDirs...)
+	promoKinds  = []Kind{Queen, Rook, Bishop, Knight}
+)
+
+func pseudoMoves(p *Position) []Move {
+	moves := make([]Move, 0, 48)
+	for from := Square(0); from < 64; from++ {
+		pc := p.Board[from]
+		if pc == NoPiece || pc.Color() != p.Side {
+			continue
+		}
+		switch pc.Kind() {
+		case Knight:
+			moves = stepMoves(p, from, knightSteps, moves) // Layer 1
+		case King:
+			moves = stepMoves(p, from, kingSteps, moves) // Layer 1
+			moves = castleMoves(p, moves)                // Layer 3
+		case Bishop:
+			moves = slideMoves(p, from, bishopDirs, moves) // Layer 1
+		case Rook:
+			moves = slideMoves(p, from, rookDirs, moves) // Layer 1
+		case Queen:
+			moves = slideMoves(p, from, queenDirs, moves) // Layer 1
+		case Pawn:
+			moves = pawnMoves(p, from, moves) // Layer 3
+		}
+	}
+	return moves
+}
+```
+
+```go
+// Layer 1: a knight or a king moves one fixed offset. It may land on an empty
+// square or capture an enemy piece.
+func stepMoves(p *Position, from Square, steps [][2]int, moves []Move) []Move {
+	for _, d := range steps {
+		to, ok := from.Step(d[0], d[1])
+		if !ok {
+			continue
+		}
+		switch t := p.Board[to]; {
+		case t == NoPiece:
+			moves = append(moves, Move{From: from, To: to})
+		case t.Color() != p.Side:
+			moves = append(moves, Move{From: from, To: to, Flags: Capture})
+		}
+	}
+	return moves
+}
+
+// Layer 1: a bishop, rook or queen walks each ray until the edge or the first piece.
+// It may capture that piece if it is an enemy.
+func slideMoves(p *Position, from Square, dirs [][2]int, moves []Move) []Move {
+	for _, d := range dirs {
+		for to, ok := from.Step(d[0], d[1]); ok; to, ok = to.Step(d[0], d[1]) {
+			t := p.Board[to]
+			if t == NoPiece {
+				moves = append(moves, Move{From: from, To: to})
+				continue
+			}
+			if t.Color() != p.Side {
+				moves = append(moves, Move{From: from, To: to, Flags: Capture})
+			}
+			break
+		}
+	}
+	return moves
+}
+```
+
+![Legal move filter: copy, apply, test the king](assets/chess-game-lld/02-legal-filter.svg)
+
+Then one filter: apply each pseudo-legal move to a copy, and keep it when the mover's king is not attacked.
+
+![attacked(e4, Black): probes outward from the square](assets/chess-game-lld/03-attack-rays.svg)
+
+The attack test starts at the king square and looks outward, so it reads at most 18 squares and 8 rays, not about 40 enemy moves. In the figure, the up-left ray from e4 reaches the bishop on b7, so e4 is attacked:
+
+```go
+// Layer 1: keep the pseudo-legal moves after which the mover's king is not attacked.
+func (Standard) LegalMoves(p Position) []Move {
+	pseudo := pseudoMoves(&p)
+	legal := pseudo[:0]
+	for _, m := range pseudo {
+		next := apply(p, m)
+		if !attacked(&next, kingSquare(&next, p.Side), next.Side) {
+			legal = append(legal, m)
+		}
+	}
+	return legal
+}
+
+// attacked reports whether a piece of colour by attacks sq. It looks outward from
+// sq: a knight one knight step away, a pawn on the diagonal behind sq, and a slider
+// at the end of a clear ray.
+func attacked(p *Position, sq Square, by Color) bool {
+	if hits(p, sq, knightSteps, NewPiece(by, Knight)) || hits(p, sq, kingSteps, NewPiece(by, King)) {
+		return true
+	}
+	pawnRank := -1 // a white pawn attacks upward, so it stands one rank below sq
+	if by == Black {
+		pawnRank = 1
+	}
+	for _, df := range []int{-1, 1} {
+		if s, ok := sq.Step(df, pawnRank); ok && p.Board[s] == NewPiece(by, Pawn) {
+			return true
+		}
+	}
+	return rayHits(p, sq, rookDirs, NewPiece(by, Rook), NewPiece(by, Queen)) ||
+		rayHits(p, sq, bishopDirs, NewPiece(by, Bishop), NewPiece(by, Queen))
+}
+```
+
+Checkmate and stalemate both mean "no legal move", and `InCheck` separates them. A pin rule from the king fails on one input: exd6 en passant removes two pawns from rank 5, so a rook on h5 attacks a king on a5. The filter needs no special case for it.
+
+> [!IMPORTANT]
+> **P1. Test a move by the state after it, not by a rule for each hazard.** Holds when one test on the result, here the king attack, covers every hazard, and the move can be applied cheaply.
+
+## 7. Layer 2: The Position as an Immutable Value
+
+**Requirement:** the filter tries about 40 candidates in each position. After the filter, the position is exactly as it was, castling rights included.
+
+**First attempt: one mutable board with make and unmake.**
+
+```text
+start     Ke1 Rh1; rights K
+make      Rh1-h2: castleMask[h1] clears K
+unmake    Rh2-h1: the move holds no old rights
+after     rights none: e1-g1 is never generated again
+```
+
+**Fails because:** a move does not hold the old castling rights, the old en passant square, the old halfmove clock or the captured piece. That breaks Accept only legal moves, because a legal castle is lost.
+
+**Invariant (safety):** `Apply` never changes its input, and `history` holds one `Position` value for each ply that no code changes later.
+
+**Smallest change:** `Position` holds the six FEN fields as arrays and integers, with no pointers, so an assignment copies all 88 bytes. `apply` takes `p` by value, so every write changes the copy:
+
+```go
+func apply(p Position, m Move) Position {
+	pc := p.Board[m.From]
+	p.HalfMove++
+	if pc.Kind() == Pawn || m.Flags&Capture != 0 {
+		p.HalfMove = 0
+	}
+	p.Board[m.To], p.Board[m.From] = pc, NoPiece
+	switch {
+	case m.Flags&EnPassant != 0:
+		p.Board[Square(m.From.Rank()*8+m.To.File())] = NoPiece // the captured pawn stands beside the mover
+	case m.Flags&Castle != 0:
+		for _, r := range castleRules[p.Side] {
+			if r.kingTo == m.To {
+				p.Board[r.rookTo], p.Board[r.rook] = p.Board[r.rook], NoPiece
+			}
+		}
+	case m.Flags&Promotion != 0:
+		p.Board[m.To] = NewPiece(p.Side, m.Promo)
+	}
+	p.Castle &= castleMask[m.From] & castleMask[m.To]
+	p.EP = NoSquare
+	if m.Flags&DoublePush != 0 {
+		p.EP = Square((int(m.From) + int(m.To)) / 2) // the square the pawn passed over
+	}
+	if p.Side == Black {
+		p.FullMove++
+	}
+	p.Side = p.Side.Other()
+	if p.EP != NoSquare && !epLegal(p) {
+		p.EP = NoSquare // keep EP only when it changes the legal moves, so repetitions compare correctly
+	}
+	return p
+}
+```
+
+Two positions compare with `==` on their fields, so the repetition rules need no hash. A whole `Submit` with all its copies takes about 4 µs, measured in the lab; engines use make and unmake for speed that a game server does not need.
+
+> [!IMPORTANT]
+> **P2. Make the state a value that each change copies.** Holds when the state is small, the change rate is low, and callers need the old and the new state together.
+
+## 8. Layer 3: Castling, En Passant and Promotion
+
+**Requirement:** White castles only with the right, empty squares, and no attack on e1 or f1. En passant is legal on the next move only. `e7e8n` makes a knight, and `e7e8` is rejected.
+
+**First attempt: castle when the right holds and the squares between king and rook are empty.**
+
+```text
+White Ke1 Rh1, right K    Black Bc4 attacks f1
+empty f1 g1: yes          right K: yes
+e1-g1 generated           the king crosses f1, an attacked square
+filter on g1              g1 is safe: the castle is accepted
+```
+
+**Fails because:** the filter tests only the square where the king lands, and the rules also forbid castling out of check and through an attacked square. That breaks Special moves.
+
+**Invariant (safety):** a castle is generated only with the right, empty squares between king and rook, and no attack on the king's start square or on the square it crosses.
+
+**Smallest change:** a table with one row for each castle, and `castleMask`. A move from or to a corner or a king square clears the rights of that square, so one line in `apply` handles a king move, a rook move and a rook capture:
+
+![Castling: squares that must be empty and squares that must be safe](assets/chess-game-lld/07-castling-squares.svg)
+
+```go
+type castleRule struct {
+	right        CastleRights
+	king, kingTo Square
+	rook, rookTo Square
+	empty        []Square // every square between the king and the rook
+	safe         []Square // squares no enemy piece may attack
+}
+
+var castleRules = [2][2]castleRule{
+	White: {
+		{WhiteKingside, E1, G1, H1, F1, []Square{F1, G1}, []Square{E1, F1}},
+		{WhiteQueenside, E1, C1, A1, D1, []Square{D1, C1, B1}, []Square{E1, D1}},
+	},
+	Black: {
+		{BlackKingside, E8, G8, H8, F8, []Square{F8, G8}, []Square{E8, F8}},
+		{BlackQueenside, E8, C8, A8, D8, []Square{D8, C8, B8}, []Square{E8, D8}},
+	},
+}
+
+// castleMask[s] keeps the rights that survive a move from or to s. A move from e1
+// clears both white rights. A move from h1, or a capture on h1, clears white kingside.
+var castleMask = func() (m [64]CastleRights) {
+	for s := range m {
+		m[s] = WhiteKingside | WhiteQueenside | BlackKingside | BlackQueenside
+	}
+	m[E1] &^= WhiteKingside | WhiteQueenside
+	m[H1] &^= WhiteKingside
+	m[A1] &^= WhiteQueenside
+	m[E8] &^= BlackKingside | BlackQueenside
+	m[H8] &^= BlackKingside
+	m[A8] &^= BlackQueenside
+	return m
+}()
+
+// Layer 3: castling needs the right, empty squares between king and rook, and no
+// attack on the king's start square or on the square it crosses.
+func castleMoves(p *Position, moves []Move) []Move {
+	them := p.Side.Other()
+next:
+	for _, r := range castleRules[p.Side] {
+		if p.Castle&r.right == 0 {
+			continue
+		}
+		for _, s := range r.empty {
+			if p.Board[s] != NoPiece {
+				continue next
+			}
+		}
+		for _, s := range r.safe {
+			if attacked(p, s, them) {
+				continue next
+			}
+		}
+		moves = append(moves, Move{From: r.king, To: r.kingTo, Flags: Castle})
+	}
+	return moves
+}
+```
+
+`pawnMoves` holds the five pawn rules. A push to the last rank makes four moves, one for each promotion kind, so a promotion with no letter matches no legal move. The en passant capture reads `p.EP`, which `apply` resets after every move that is not a double push:
+
+```go
+// Layer 3: a pawn pushes one square, two from its start rank, captures diagonally,
+// captures en passant onto p.EP, and promotes on the last rank to one of four kinds.
+func pawnMoves(p *Position, from Square, moves []Move) []Move {
+	dir, startRank, lastRank := 1, 1, 7
+	if p.Side == Black {
+		dir, startRank, lastRank = -1, 6, 0
+	}
+	add := func(to Square, flags MoveFlag) {
+		if to.Rank() != lastRank {
+			moves = append(moves, Move{From: from, To: to, Flags: flags})
+			return
+		}
+		for _, k := range promoKinds {
+			moves = append(moves, Move{From: from, To: to, Promo: k, Flags: flags | Promotion})
+		}
+	}
+	if one, ok := from.Step(0, dir); ok && p.Board[one] == NoPiece {
+		add(one, 0)
+		if two, _ := one.Step(0, dir); from.Rank() == startRank && p.Board[two] == NoPiece {
+			moves = append(moves, Move{From: from, To: two, Flags: DoublePush})
+		}
+	}
+	for _, df := range []int{-1, 1} {
+		to, ok := from.Step(df, dir)
+		if !ok {
+			continue
+		}
+		if t := p.Board[to]; t != NoPiece && t.Color() != p.Side {
+			add(to, Capture)
+		}
+		if to == p.EP {
+			moves = append(moves, Move{From: from, To: to, Flags: Capture | EnPassant})
+		}
+	}
+	return moves
+}
+```
+
+### Your turn
+
+White queenside: d1, c1 and b1 are empty, and a black bishop attacks b1. Can White castle?
+
+<details><summary>Answer</summary>Yes. b1 is in empty, not in safe, because the king never stands on b1. Only e1 and d1 must be safe, and the filter checks c1.</details>
+
+### Perft counts
+
+A move generator can look right on ten positions and fail on the eleventh. Perft counts every leaf of the legal-move tree to a fixed depth, and published values for a few hard positions catch almost every generator bug:
+
+```go
+func perft(r Rules, p Position, depth int) int {
+	moves := r.LegalMoves(p)
+	if depth == 1 {
+		return len(moves)
+	}
+	n := 0
+	for _, m := range moves {
+		n += perft(r, r.Apply(p, m), depth-1)
+	}
+	return n
+}
+```
+
+| Position | What it tests | Depth | Count |
+|---|---|---:|---:|
+| Start | the moves from the start position | 4 | 197,281 |
+| Kiwipete | castling through attacked squares, en passant, promotions | 4 | 4,085,603 |
+| Position 3 | the en passant capture that opens a rank to the king | 5 | 674,624 |
+| Position 4 | promotions, castling rights after captures, checks | 3 | 9,467 |
+| Position 5 | a promotion with check | 3 | 62,379 |
+| Position 6 | a quiet middlegame | 3 | 89,890 |
+
+The lab checks each depth from 1. All counts match the published values. Kiwipete depth 4 takes under one second on an M1 Pro.
+
+> [!IMPORTANT]
+> **P3. Prove a generator by counts over a tree, not by examples.** Holds when published counts exist for hard inputs, and a bug changes a count.
+
+## 9. Layer 4: The End of the Game
+
+**Requirement:** the knights go out and back two times, and the start position occurs a third time: `ClaimDraw` works. The kings step out and back instead: the claim needs three later occurrences.
+
+**First attempt: a repetition compares the boards.**
+
+```text
+ply 0    start; rights KQkq
+ply 4    Ke1-e2 Ke8-e7 Ke2-e1 Ke7-e8: same board; rights none
+ply 8    same board again; rights none
+count    3 equal boards: claim accepted
+```
+
+**Fails because:** the start position had castling rights and the later ones do not, so their legal moves differ. That breaks Draw by claim.
+
+**Invariant (safety):** a repetition needs the same board, side to move, castling rights and en passant square; `EP` is set only when a legal en passant capture exists.
+
+**Smallest change:** `Repeats` compares the four fields, and `repetitions` scans the history. A pawn move or a capture cannot be undone, so only the last `HalfMove` positions can match; the scan steps by two, because the side to move must match:
+
+```go
+// repetitions counts how often the current position has occurred. Only the last
+// HalfMove positions can match it: a pawn move or a capture cannot be undone.
+func (g *Game) repetitions() int {
+	last := len(g.history) - 1
+	cur := g.history[last]
+	n := 1
+	for i := last - 2; i >= 0 && i >= last-cur.HalfMove; i -= 2 {
+		if g.history[i].Repeats(cur) {
+			n++
+		}
+	}
+	return n
+}
+```
+
+`checkEnd` holds the five rules that end the game without a claim, and `g.legal` is computed once for each move, for `Submit` and for `checkEnd`:
+
+```go
+// play applies a legal move: a new position, the clock press, the offer and the end checks.
+func (g *Game) play(m Move, now time.Time) {
+	next := g.rules.Apply(g.current(), m)
+	g.history = append(g.history, next)
+	g.moves = append(g.moves, m)
+	g.legal = g.rules.LegalMoves(next)
+	if g.drawOffer == next.Side {
+		g.drawOffer = NoColor // a move declines the opponent's open offer
+	}
+	if g.clock != nil {
+		g.clock.Press(now)
+	}
+	g.checkEnd(now)
+	if g.status == Active && g.clock != nil {
+		g.armFlag(now)
+	}
+}
+
+// checkEnd ends the game when the current position ends it without a claim.
+// Checkmate comes first: it wins even when the same move also reaches 75 moves.
+func (g *Game) checkEnd(now time.Time) {
+	pos := g.current()
+	switch {
+	case len(g.legal) == 0 && g.rules.InCheck(pos):
+		g.end(winner(pos.Side.Other()), Checkmate, now)
+	case len(g.legal) == 0:
+		g.end(Draw, Stalemate, now)
+	case g.rules.Dead(pos):
+		g.end(Draw, InsufficientMaterial, now)
+	case g.repetitions() >= 5:
+		g.end(Draw, FivefoldRepetition, now)
+	case pos.HalfMove >= 150:
+		g.end(Draw, SeventyFiveMoveRule, now)
+	}
+}
+```
+
+`ClaimDraw` accepts three occurrences or a halfmove clock of 100. `Dead` counts material: any pawn, rook or queen means mate is still possible; otherwise the position is dead with no knight and all bishops on one square colour, or with one knight and no bishop.
+
+> [!CAUTION]
+> FEN tools differ on `EP`: some write the square after every double push. If `Position` copied that, two positions with the same legal moves would differ in `EP`, and a real repetition would not count.
+
+### Your turn
+
+Alice's move mates Bob, and the same move brings the halfmove clock to 150. What is the result?
+
+<details><summary>Answer</summary>Alice wins by Checkmate. checkEnd tests checkmate first, so it wins over the 75-move rule.</details>
+
+> [!IMPORTANT]
+> **P4. Compare states by every field that changes the future, and by nothing else.** Holds when two states with equal futures must count as one, as in the repetition rules.
+
+## 10. Layer 5: The Game Clock
+
+**Requirement:** Alice takes 10 s for her first move in a 3 + 2 game. She has 2:52, and Bob's time runs.
+
+**First attempt: a ticker that subtracts one second each second.**
+
+```text
+0:00.0   White runs; ticker at 1 s steps
+0:09.6   Alice moves: the ticker charged 9 s
+         Alice used 9.6 s; 0.6 s lost
+load     a late tick charges 0 s; a goroutine for each game
+```
+
+**Fails because:** the resolution is one second, the count drifts under load, and each game holds a goroutine. That breaks Clock with increment.
+
+**Invariant (safety):** the time left of the side to move is `left[side] - (now - turnStart)`, and each action reads `now` once.
+
+**Smallest change:** a lazy clock. `GameClock` stores the time left at the start of the current turn and the instant the turn started. It reads no time itself: `Game` reads the time once under the lock and passes the same `now` to `Flag`, `Press` and the snapshot, so a move that passes `Flag` cannot fail in `Press` a microsecond later:
+
+```go
+// Left returns the time side has at now. Only the running side's time goes down.
+func (c *GameClock) Left(side Color, now time.Time) time.Duration {
+	if c.state != ClockRunning || side != c.running {
+		return c.left[side]
+	}
+	return max(c.left[side]-now.Sub(c.turnStart), 0)
+}
+
+// Deadline returns the instant the running side reaches zero.
+func (c *GameClock) Deadline() time.Time {
+	return c.turnStart.Add(c.left[c.running])
+}
+
+// Flag moves the clock to ClockFlagged when the running side has no time left at now.
+// It returns false and changes nothing when time is left.
+func (c *GameClock) Flag(now time.Time) bool {
+	if c.state != ClockRunning || c.Left(c.running, now) > 0 {
+		return false
+	}
+	c.left[c.running], c.state = 0, ClockFlagged
+	return true
+}
+
+// Press ends the running side's turn: charge the time used, add the increment,
+// and run the other side. Game calls Flag first, so the side still has time left.
+func (c *GameClock) Press(now time.Time) {
+	side := c.running
+	c.left[side] += c.inc - now.Sub(c.turnStart)
+	c.running, c.turnStart = side.Other(), now
+}
+```
+
+```text
+t      event                  left W   left B   deadline
+0:00   Start(White)           3:00     3:00     3:00
+0:10   Press: used 0:10, +2   2:52     3:00     3:10
+0:30   Press: used 0:20, +2   2:52     2:42     3:22
+```
+
+A client counts down from `Snapshot.Deadline` with its own clock. The server value decides.
+
+> [!IMPORTANT]
+> **P5. Store when a countdown started, and compute what is left on read.** Holds when a reader can tolerate a computation on each read, and the time source is a port.
+
+## 11. Layer 6: Time Before Every Action
+
+**Requirement:** Bob does not move in time: Alice wins by `Timeout`. Bob's move that arrives after his deadline, before the timer runs, loses. A timer that fires after Bob's move changes nothing.
+
+**First attempt: the flag timer ends the game when it fires.**
+
+```text
+3:10.000000  Bob's deadline; the runtime runs the timer late
+3:10.000003  Bob's move takes the lock; no flag yet: applied
+3:10.000010  timer: the game is not over; the move saved Bob
+```
+
+**Fails because:** a late timer lets a move apply after its deadline, and a stale timer can end a game after the move that saved it. That breaks Timeout.
+
+**Invariant (safety):** every action checks the clock before it changes anything, so no move applies after its deadline.
+
+**Smallest change:** every public method runs through `update`, which reads the time and calls `Flag` first. The flag timer only wakes the game: `onTimer` calls `update` with its ply, and a timer from an older ply finds a different ply:
+
+```go
+// update runs change under the lock, after the clock check that every action
+// shares. It notifies listeners after the lock is released.
+func (g *Game) update(change func(now time.Time) (bool, error)) (Snapshot, error) {
+	g.mu.Lock()
+	now := g.time.Now()
+	flagged := g.status == Active && g.clock != nil && g.clock.Flag(now)
+	if flagged {
+		g.endOnTime(now)
+	}
+	changed, err := change(now)
+	if flagged || changed {
+		g.version++
+	}
+	snap, listeners := g.snapshot(now), g.listeners
+	g.mu.Unlock()
+	if flagged || changed {
+		for _, l := range listeners {
+			l.OnUpdate(snap)
+		}
+	}
+	return snap, err
+}
+```
+
+```go
+// armFlag starts the flag timer for the current ply. The timer only wakes the
+// game; the clock check in update decides whether time ran out.
+func (g *Game) armFlag(now time.Time) {
+	if g.timer != nil {
+		g.timer.Stop()
+	}
+	ply := len(g.moves)
+	g.timer = g.time.AfterFunc(g.clock.Deadline().Sub(now), func() { g.onTimer(ply) })
+}
+
+// onTimer runs when the flag timer of ply fires. update has already flagged the
+// clock if time ran out. A timer from an older ply finds a different ply and does nothing.
+func (g *Game) onTimer(ply int) {
+	g.update(func(now time.Time) (bool, error) {
+		if g.status == Active && len(g.moves) == ply {
+			g.armFlag(now) // fired before the deadline; wait again
+		}
+		return false, nil
+	})
+}
+
+// endOnTime ends the game after the side to move ran out of time. The other side
+// wins, unless it has only its king: then it cannot mate, and the game is a draw.
+func (g *Game) endOnTime(now time.Time) {
+	pos := g.current()
+	other := pos.Side.Other()
+	if loneKing(&pos, other) {
+		g.end(Draw, TimeoutVsInsufficientMaterial, now)
+		return
+	}
+	g.end(winner(other), Timeout, now)
+}
+```
+
+![A move and the flag timer race for the lock](assets/chess-game-lld/06-flag-race.svg)
+
+In the first case of the figure, Bob's move takes the lock 2 µs before the deadline and applies; the ply-1 timer then finds ply 2 and time left for Alice. In the second case, Bob's move takes the lock 3 µs after the deadline, `Flag` ends the game first, and `Submit` returns `ErrNotActive`. If Alice had only her king, `endOnTime` would give a draw by `TimeoutVsInsufficientMaterial`.
+
+> [!WARNING]
+> `timer.Stop()` returns false when the function has already started, so a stale timer can run after a move. The ply check is safe because plies only go up while a clock runs; takebacks would need a timer generation counter.
+
+> [!IMPORTANT]
+> **P6. Check a deadline at the start of every action, and let a timer only wake the owner.** Holds when actions and the timer share one lock, and a late or stale timer is possible.
+
+## 12. Layer 7: One Move for Each Ply
+
+**Requirement:** Alice's phone sends `e2e4` two times, because the first response is lost. The move applies once, and the retry gets no error.
+
+**First attempt: `Submit(player, uci)` with no ply number.**
+
+```text
+ply 0   Alice e2e4: applied; the response is lost
+ply 1   Bob e7e5: applied
+retry   Alice e2e4: no pawn on e2: ErrIllegalMove
+app     shows "illegal move" for a move that was played
+```
+
+**Fails because:** the server cannot tell a retry from a new move, which breaks Safe retry. A premove sent for an old position can also apply to a new one.
+
+**Invariant (safety):** a move applies only when its ply equals the count of moves played; a retry of a played move changes nothing and returns no error.
+
+**Smallest change:** each `Submit` carries the ply that the client has seen. A ply that is already played is a retry of the same move or a stale request; the lock orders two clients that race for one ply:
+
+```go
+func (g *Game) Submit(player PlayerID, ply int, uci string) (Snapshot, error) {
+	return g.update(func(now time.Time) (bool, error) {
+		from, to, promo, err := ParseUCI(uci)
+		if err != nil {
+			return false, err
+		}
+		if ply < len(g.moves) {
+			m := g.moves[ply]
+			if g.players[g.history[ply].Side] == player && m.From == from && m.To == to && m.Promo == promo {
+				return false, nil // a retry of a move already played
+			}
+			return false, ErrStalePly
+		}
+		if g.status != Active {
+			return false, ErrNotActive
+		}
+		pos := g.current()
+		if g.players[pos.Side] != player {
+			return false, ErrNotYourTurn
+		}
+		if ply != len(g.moves) {
+			return false, ErrStalePly
+		}
+		for _, m := range g.legal {
+			if m.From == from && m.To == to && m.Promo == promo {
+				g.play(m, now)
+				return true, nil
+			}
+		}
+		return false, ErrIllegalMove
+	})
+}
+```
+
+The client never sends flags. If it could set the castling or en passant flag, `Apply` would move a rook or remove a pawn against the rules, so `Submit` takes every flag from its own legal move.
+
+### Your turn
+
+Alice's phone and laptop both send a move for ply 4: `d1h5` and `f1c4`. What does each get?
+
+<details><summary>Answer</summary>The lock orders them. The first legal move applies. The second names ply 4, which is now played with a different move, so it gets ErrStalePly.</details>
+
+> [!IMPORTANT]
+> **P7. Tag each command with the version the client saw.** Holds when clients retry and race, and the server keeps the history to compare a retry with what it applied.
+
+## 13. How We Derive the Entities
+
+**Nouns:** game, player, turn, move, piece, square, board, rules, castling, en passant, promotion, check, checkmate, stalemate, draw, game clock, draw offer, listener; from the requirements: position, standard, time source, real time, timer, time control, snapshot.
 
 | Noun | Becomes | Reason |
 |---|---|---|
 | Game | Entity → `Game` | It has an ID and a lifecycle: `Waiting`, `Active`, `Over`. It owns the lock for every change. |
-| Player | Attribute → `Game.players` | An ID in a seat. A human and a bot both call `Submit`, so no `Player` class is needed. |
-| Turn | Attribute → `Position.Side` | The side to move. The same board with the other side to move is a different position. |
+| Position | Value Object → `Position` | From "the game enforces the rules": a rule needs the board, the side to move, the castling rights and the en passant square together. `Game` keeps the history of positions for the repetition draw. |
 | Move | Value Object → `Move` | From, to, promotion kind and flags. Two moves with the same fields are the same move. |
+| Rules | Interface → `Rules` | A strategy that generates and applies moves. `Standard` implements it, and a variant replaces it. |
+| Standard | Implementation → `Standard` | Implements `Rules` for FIDE chess with offset tables. It has no state. |
 | Piece | Value Object → `Piece` | A colour and a kind in one byte. Two white knights are equal. Its movement is a row in a table, not a subclass. |
 | Square | Value Object → `Square` | An index from 0 to 63. |
 | Board | Attribute → `Position.Board` | 64 bytes inside the position. No board rule works without the side to move, the castling rights and the en passant square. |
-| Rule | Interface → `Rules` | A strategy: `Standard` generates and applies moves for FIDE chess, and a variant replaces it. |
+| Turn | Attribute → `Position.Side` | The side to move. The same board with the other side to move is a different position. |
+| Game clock | Entity → `GameClock` | It has its own lifecycle, from `ClockReady` to `ClockFlagged` or `ClockStopped`. `Game` creates and owns it. |
+| Time control | Value Object → `TimeControl` | The base time and the increment, for example 3 minutes + 2 seconds. `NewGameClock` reads it. |
+| Time source | Interface → `TimeSource` | From "the clock flags a side at zero": a port that gives the current time and starts the flag timer. Tests replace it with a fake. |
+| Real time | Implementation → `RealTime` | Implements `TimeSource` with `time.Now` and `time.AfterFunc`. |
+| Timer | Interface → `Timer` | A port that stops an old flag timer. `TimeSource` returns it, and `*time.Timer` implements it. |
+| Listener | Interface → `Listener` | From "spectators watch the game live": a port that receives a `Snapshot` after each change. Players and spectators use the same interface. |
+| Snapshot | Value Object → `Snapshot` | From "live updates": an immutable copy of the game for clients, with a higher `Version` after each change. |
+| Player | Attribute → `Game.players` | An ID in a seat. A human and a bot both call `Submit`, so no `Player` class is needed. |
 | Castling | Attribute → `Move.Flags` | A king move with the `Castle` flag. `Apply` also moves the rook. The permission is `Position.Castle`. |
 | En passant | Attribute → `Move.Flags` | A pawn capture with the `EnPassant` flag. Its target square is `Position.EP`. |
 | Promotion | Attribute → `Move.Promo` | The kind the pawn becomes. |
@@ -121,10 +795,7 @@ Out of scope: an engine that finds good moves, and matchmaking and ratings (HLD)
 | Checkmate | Attribute → `Game.reason` | `checkEnd` sets the reason `Checkmate` when the side to move has no legal move and is in check. |
 | Stalemate | Attribute → `Game.reason` | The reason `Stalemate`: no legal move and no check. |
 | Draw | Attribute → `Game.result` | The result `Draw`. The reason says which rule caused it. |
-| Chess clock | Entity → `GameClock` | It has its own lifecycle, from `ClockReady` to `ClockFlagged` or `ClockStopped`. `Game` creates and owns it. |
-| Time | Interface → `TimeSource` | A port: the current time and the flag timer. Tests replace it with a fake. |
 | Draw offer | Attribute → `Game.drawOffer` | The side with an open offer, or `NoColor`. A move by the other side clears it. |
-| Spectator | Interface → `Listener` | A port: anyone who receives a `Snapshot` after each change. Players and spectators use the same interface. |
 
 **Responsibilities:** each type that the design keeps, with its one responsibility.
 
@@ -139,12 +810,13 @@ Standard     implement Rules for FIDE chess with offset tables
 GameClock    keep the time of each side; charge it, add the increment, flag at zero
 TimeControl  hold the base time and the increment
 TimeSource   give the current time and start the flag timer
+RealTime     implement TimeSource with time.Now and time.AfterFunc
 Timer        stop a flag timer that is no longer needed
 Listener     receive a Snapshot after each change
 Snapshot     give clients an immutable copy of the game
 ```
 
-## 7. Core Types
+## 14. Core Types
 
 The full code, with perft tests and a test for each example in this note, is in [labs/lld/chess](../../labs/lld/chess/). Run it with `go test -race ./...`.
 
@@ -343,7 +1015,7 @@ type Standard struct{}
 type RealTime struct{}
 ```
 
-## 8. Entity and Communication Diagram
+## 15. Entity and Communication Diagram
 
 ```mermaid
 classDiagram
@@ -479,69 +1151,29 @@ classDiagram
     Listener ..> Snapshot : receives
 ```
 
-## 9. Design Patterns Used
+## 16. Design Patterns Used
 
 | Pattern | Where | Why it fits |
 |---|---|---|
-| Strategy | `Rules`: `Standard` | A variant changes the start position, castling or the end rules. `Game` keeps the turn order, the clock and the claims, and does not change. |
-| Value Object | `Position`, `Move`, `Snapshot` | A move makes a new `Position`. The legality filter, the repetition rules and the clients read values that no code changes later. |
-| Aggregate | `Game` | One move changes the history, the clock, the draw offer and maybe the status. One lock makes the four changes one step. |
-| Observer | `Listener` | Players and spectators get each `Snapshot` after the lock is released, so a slow connection cannot hold the game. |
-| Adapter | `TimeSource`, `Timer` | Production wraps `time.Now` and `time.AfterFunc`. Tests use a fake that moves only on `Advance`, so no test sleeps. |
+| Strategy | `Rules`: `Standard` | A variant changes the start position, castling or the end rules. `Game` keeps the turn order, the clock and the claims. |
+| Value Object | `Position`, `Move`, `Snapshot` | A move makes a new `Position` (Layer 2). |
+| Aggregate | `Game` | One move changes the history, the clock, the draw offer and maybe the status, under one lock. |
+| Observer | `Listener` | Players and spectators get each `Snapshot` after the lock is released. |
+| Adapter | `TimeSource`, `Timer` | Production wraps `time.Now` and `time.AfterFunc`. Tests use a fake that moves only on `Advance`. |
 
 ### SOLID in This Design
 
-**Single Responsibility:** `Standard` changes when the movement rules change. `Game` changes when the rules for turns, claims, offers or time change. `GameClock` changes when the time rule changes, for example a delay instead of an increment. A `Listener` changes with the transport.
+**Single Responsibility:** `Standard` changes when the movement rules change. `Game` changes when the rules for turns, claims, offers or time change. `GameClock` changes when the time rule changes. A `Listener` changes with the transport.
 
-**Open/Closed:** Chess960 is a new `Chess960` type that implements `Rules`. It has its own `Start` and castling generator, and it reuses `stepMoves`, `slideMoves`, `pawnMoves` and `attacked`. `Game` does not change. A new push channel is a new `Listener`.
+**Open/Closed:** Chess960 is a new `Chess960` type that implements `Rules`, with its own `Start` and castling generator. It reuses `stepMoves`, `slideMoves`, `pawnMoves` and `attacked`. `Game` does not change.
 
-**Liskov Substitution:** every `Rules` must return only moves after which the mover's king is not attacked, and its `Apply` must not change its input. Every `TimeSource` must run a timer function no earlier than the duration it got. If a source runs it early, `onTimer` finds time left and arms the timer again.
+**Liskov Substitution:** every `Rules` returns only moves after which the mover's king is not attacked, and its `Apply` does not change its input. Every `TimeSource` runs a timer function no earlier than the duration it got; if it runs early, `onTimer` finds time left and arms the timer again.
 
-**Interface Segregation:** `Rules` has five methods, and `Game` calls all five. A puzzle checker or an engine needs only `LegalMoves` and `Apply`. When the first such caller arrives, split a `MoveGen` interface out of `Rules`. `Listener` and `Timer` have one method each.
+**Interface Segregation:** `Game` calls all five methods of `Rules`. A puzzle checker needs only `LegalMoves` and `Apply`; when it arrives, split a `MoveGen` interface out of `Rules`.
 
-**Dependency Inversion:** `NewGame` receives `Rules`, `TimeSource` and the start `Position`, and `Subscribe` receives each `Listener`. `Game` creates only the `GameClock` that it owns, at construction.
+**Dependency Inversion:** `NewGame` receives `Rules`, `TimeSource` and the start `Position`, and `Subscribe` receives each `Listener`. `Game` creates only the `GameClock` that it owns.
 
-## 10. Conceptual Foundations
-
-### Legal moves from pseudo-legal moves
-
-Three properties define the move generator:
-
-1. A pseudo-legal move follows the movement pattern of its piece and the pieces on the board.
-2. A pseudo-legal move is legal when the mover's own king is not attacked after it.
-3. Checkmate and stalemate both mean "no legal move". The check test separates them.
-
-![Legal move filter: copy, apply, test the king](assets/chess-game-lld/02-legal-filter.svg)
-
-The naive alternative has a rule for each hazard: pins, check evasion, king steps and en passant. Each rule is a place for a bug, and section 14 shows one that a pin rule misses. The filter replaces all of them with one question. In Go, `LegalMoves` calls `pseudoMoves`, then keeps each move `m` for which `attacked(apply(p, m), king, enemy)` is false.
-
-### The position as an immutable value
-
-1. `Position` holds arrays and integers, and no pointers. An assignment copies it.
-2. `Apply` takes a `Position` by value and returns a new one. The input does not change.
-3. Two positions compare with `==` on their fields, so the repetition rules need no hash.
-
-The naive alternative is one mutable board with make and unmake. A move does not hold the old castling rights, the old en passant square, the old halfmove clock or the captured piece. Unmake must save and restore all four, and section 14 shows the bug when it does not. Engines accept that cost for speed. A game server checks about 40 candidate moves for each accepted move, and a whole `Submit` with all its copies takes about 4 µs.
-
-### The attack test from the target square
-
-![attacked(e4, Black): probes outward from the square](assets/chess-game-lld/03-attack-rays.svg)
-
-1. The test starts at the target square and looks outward. It does not visit the enemy pieces.
-2. Each probe uses one movement pattern. Knight steps find a knight, clear rays find a rook, bishop or queen, and the diagonal behind the square finds a pawn.
-3. Attacks are symmetric for every piece except the pawn: a knight on X attacks Y if a knight on Y attacks X. The pawn probe looks at the diagonal behind the square.
-
-The naive alternative builds every enemy move and looks for one that lands on the square. It builds about 40 moves to answer one yes-or-no question. The outward test reads at most 18 single squares and 8 rays, and each ray stops at the first piece. The same function serves `InCheck`, the castling rule and the legality filter.
-
-### The lazy clock
-
-1. The clock stores the time left at the start of the current turn, and the instant that turn started.
-2. The time left now is that stored value minus the time since the turn started.
-3. Each action reads the time once and compares it with the deadline before it changes anything.
-
-The naive alternative is a ticker that subtracts one second each second. It has a one-second resolution, it drifts under load, and it needs a goroutine for each game. A lazy clock needs one subtraction. The flag timer only ends a game in which the side to move never acts again.
-
-## 11. External Inputs
+## 17. External Inputs
 
 | Client input | Source | Game call |
 |---|---|---|
@@ -552,24 +1184,9 @@ The naive alternative is a ticker that subtracts one second each second. It has 
 | Flag timer of a ply fires | `TimeSource` | `onTimer(ply)` |
 | Match found | Matchmaker | `NewGame(id, players, rules, start, tc, ts)`, then `Start` |
 
-The connection adapter turns each message into one method call. `ParseUCI` reads the move text into a from square, a to square and a promotion kind. It returns `ErrBadMoveText` for any other text. `Submit` then looks for the legal move with the same three values:
+The connection adapter turns each message into one method call. `ParseUCI` reads the move text into a from square, a to square and a promotion kind, and returns `ErrBadMoveText` for any other text. `ParseFEN` and `Position.FEN` read and write positions for tests and snapshots. Tests call the `Game` methods directly, and `fakeTime` moves the time only when a test calls `Advance`.
 
-```go
-for _, m := range g.legal {
-	if m.From == from && m.To == to && m.Promo == promo {
-		g.play(m, now) // m carries the flags that Rules set
-		return true, nil
-	}
-}
-return false, ErrIllegalMove
-```
-
-> [!IMPORTANT]
-> The client never sends flags. If a client could set the castling or en passant flag, `Apply` would move a rook or remove a pawn against the rules. The server takes every flag from its own legal move.
-
-Tests replace the inputs on both sides. They call the `Game` methods directly, and `fakeTime` moves the time only when a test calls `Advance`.
-
-## 12. State Machine: Game
+## 18. State Machine: Game
 
 ![State machine: Game](assets/chess-game-lld/04-game-state-machine.svg)
 
@@ -594,168 +1211,9 @@ Tests replace the inputs on both sides. They call the `Game` methods directly, a
 | Active | ClaimDraw | third occurrence of the position | Over | draw by ThreefoldRepetition |
 | Active | ClaimDraw | halfmove clock at 100 or more | Over | draw by FiftyMoveRule |
 
-`Flag` is not a client message. `update` raises it before every action, and the flag timer raises it when no action comes. Every public method runs through `update`:
+`Flag` is not a client message: `update` raises it before every action (Layer 6). `Resign`, `OfferDraw`, `AcceptDraw` and `Abort` find the seat, check the status, then call `end` or set `drawOffer`. `OfferDraw` while the other side's offer is open counts as an accept.
 
-```go
-// update runs change under the lock, after the clock check that every action
-// shares. It notifies listeners after the lock is released.
-func (g *Game) update(change func(now time.Time) (bool, error)) (Snapshot, error) {
-	g.mu.Lock()
-	now := g.time.Now()
-	flagged := g.status == Active && g.clock != nil && g.clock.Flag(now)
-	if flagged {
-		g.endOnTime(now)
-	}
-	changed, err := change(now)
-	if flagged || changed {
-		g.version++
-	}
-	snap, listeners := g.snapshot(now), g.listeners
-	g.mu.Unlock()
-	if flagged || changed {
-		for _, l := range listeners {
-			l.OnUpdate(snap)
-		}
-	}
-	return snap, err
-}
-```
-
-`Submit` checks the ply before the turn. A ply that is already played is either a retry of the same move, which changes nothing, or a stale request:
-
-```go
-func (g *Game) Submit(player PlayerID, ply int, uci string) (Snapshot, error) {
-	return g.update(func(now time.Time) (bool, error) {
-		from, to, promo, err := ParseUCI(uci)
-		if err != nil {
-			return false, err
-		}
-		if ply < len(g.moves) {
-			m := g.moves[ply]
-			if g.players[g.history[ply].Side] == player && m.From == from && m.To == to && m.Promo == promo {
-				return false, nil // a retry of a move already played
-			}
-			return false, ErrStalePly
-		}
-		if g.status != Active {
-			return false, ErrNotActive
-		}
-		pos := g.current()
-		if g.players[pos.Side] != player {
-			return false, ErrNotYourTurn
-		}
-		if ply != len(g.moves) {
-			return false, ErrStalePly
-		}
-		for _, m := range g.legal {
-			if m.From == from && m.To == to && m.Promo == promo {
-				g.play(m, now)
-				return true, nil
-			}
-		}
-		return false, ErrIllegalMove
-	})
-}
-```
-
-`play` holds the first Submit row of the table, and `checkEnd` holds the five rows that end the game without a claim:
-
-```go
-// play applies a legal move: a new position, the clock press, the offer and the end checks.
-func (g *Game) play(m Move, now time.Time) {
-	next := g.rules.Apply(g.current(), m)
-	g.history = append(g.history, next)
-	g.moves = append(g.moves, m)
-	g.legal = g.rules.LegalMoves(next)
-	if g.drawOffer == next.Side {
-		g.drawOffer = NoColor // a move declines the opponent's open offer
-	}
-	if g.clock != nil {
-		g.clock.Press(now)
-	}
-	g.checkEnd(now)
-	if g.status == Active && g.clock != nil {
-		g.armFlag(now)
-	}
-}
-
-// checkEnd ends the game when the current position ends it without a claim.
-// Checkmate comes first: it wins even when the same move also reaches 75 moves.
-func (g *Game) checkEnd(now time.Time) {
-	pos := g.current()
-	switch {
-	case len(g.legal) == 0 && g.rules.InCheck(pos):
-		g.end(winner(pos.Side.Other()), Checkmate, now)
-	case len(g.legal) == 0:
-		g.end(Draw, Stalemate, now)
-	case g.rules.Dead(pos):
-		g.end(Draw, InsufficientMaterial, now)
-	case g.repetitions() >= 5:
-		g.end(Draw, FivefoldRepetition, now)
-	case pos.HalfMove >= 150:
-		g.end(Draw, SeventyFiveMoveRule, now)
-	}
-}
-```
-
-`g.legal` serves two jobs. `Submit` matches the client's move against it, and `checkEnd` reads its length. So the generator runs once for each accepted move.
-
-### Repetition from the history
-
-A pawn move or a capture cannot be undone, so no position before it can repeat a later one. The halfmove clock counts the moves since that point, so the scan stops after `HalfMove` positions. It also steps by two, because a repeated position must have the same side to move:
-
-```go
-// repetitions counts how often the current position has occurred. Only the last
-// HalfMove positions can match it: a pawn move or a capture cannot be undone.
-func (g *Game) repetitions() int {
-	last := len(g.history) - 1
-	cur := g.history[last]
-	n := 1
-	for i := last - 2; i >= 0 && i >= last-cur.HalfMove; i -= 2 {
-		if g.history[i].Repeats(cur) {
-			n++
-		}
-	}
-	return n
-}
-```
-
-The scan reads at most 75 positions, because the game ends at a halfmove clock of 150. A position whose castling rights changed does not match, because `Repeats` compares `Castle`. A test lets the kings step out and back. The start position has rights and the later ones do not, so the claim needs three later occurrences.
-
-> [!CAUTION]
-> `EP` must be set only when a legal en passant capture exists. FEN conventions differ here: some tools write the square after every double push. If `Position` copied that, two positions with the same legal moves would differ in `EP`, and a real repetition would not count. `apply` and `ParseFEN` both clear `EP` when no legal capture uses it.
-
-`ClaimDraw` and the other actions are short:
-
-```go
-// ClaimDraw ends the game in a draw when the current position has occurred three
-// times, or after 50 moves by each side without a pawn move or a capture.
-func (g *Game) ClaimDraw(player PlayerID) (Snapshot, error) {
-	return g.update(func(now time.Time) (bool, error) {
-		if _, err := g.seat(player); err != nil {
-			return false, err
-		}
-		if g.status != Active {
-			return false, ErrNotActive
-		}
-		switch {
-		case g.repetitions() >= 3:
-			g.end(Draw, ThreefoldRepetition, now)
-		case g.current().HalfMove >= 100:
-			g.end(Draw, FiftyMoveRule, now)
-		default:
-			return false, ErrNoClaim
-		}
-		return true, nil
-	})
-}
-```
-
-`Resign`, `OfferDraw`, `AcceptDraw` and `Abort` follow the same form: find the seat, check the status, then call `end` or set `drawOffer`. `OfferDraw` while the other side's offer is open counts as an accept, so two crossed offers end in a draw.
-
-## 13. Sub-Component Lifecycle: Clock
-
-The clock is the one part of a game that changes when nobody acts. Two sources can end a game at the same moment: a move from a player and the flag timer from the runtime. A timer can also fire after the move that made it useless, and the network delays every move by a different amount. The clock must give the same result for every order of these events.
+## 19. Sub-Component Lifecycle: Clock
 
 ![Sub-component lifecycle: GameClock](assets/chess-game-lld/05-clock-lifecycle.svg)
 
@@ -770,600 +1228,25 @@ The clock is the one part of a game that changes when nobody acts. Two sources c
 | ClockRunning | Stop | | ClockStopped | freeze the time of both sides |
 | ClockFlagged | Stop | | ClockFlagged | |
 
-`GameClock` reads no time itself. `update` reads the time once, under the lock, and passes the same `now` to `Flag`, `Press` and the snapshot. So a move that passes `Flag` cannot fail in `Press` a microsecond later.
-
-```go
-// Left returns the time side has at now. Only the running side's time goes down.
-func (c *GameClock) Left(side Color, now time.Time) time.Duration {
-	if c.state != ClockRunning || side != c.running {
-		return c.left[side]
-	}
-	return max(c.left[side]-now.Sub(c.turnStart), 0)
-}
-
-// Deadline returns the instant the running side reaches zero.
-func (c *GameClock) Deadline() time.Time {
-	return c.turnStart.Add(c.left[c.running])
-}
-
-// Flag moves the clock to ClockFlagged when the running side has no time left at now.
-// It returns false and changes nothing when time is left.
-func (c *GameClock) Flag(now time.Time) bool {
-	if c.state != ClockRunning || c.Left(c.running, now) > 0 {
-		return false
-	}
-	c.left[c.running], c.state = 0, ClockFlagged
-	return true
-}
-
-// Press ends the running side's turn: charge the time used, add the increment,
-// and run the other side. Game calls Flag first, so the side still has time left.
-func (c *GameClock) Press(now time.Time) {
-	side := c.running
-	c.left[side] += c.inc - now.Sub(c.turnStart)
-	c.running, c.turnStart = side.Other(), now
-}
-```
-
-### Normal path: two moves in a 3 + 2 game
-
-```text
- t = 0:00   Start(White)
- ┌────────────────────────────────┐
- │ ClockRunning   White runs      │   left  W 3:00  B 3:00    deadline 0:00 + 3:00 = 3:00
- └───────────────┬────────────────┘   armFlag(ply 0): timer at 3:00
-                 │ Press at 0:10: White used 0:10, gets +0:02
- ┌───────────────▼────────────────┐
- │ ClockRunning   Black runs      │   left  W 2:52  B 3:00    deadline 0:10 + 3:00 = 3:10
- └───────────────┬────────────────┘   armFlag(ply 1): stop the ply-0 timer, new timer at 3:10
-                 │ Press at 0:30: Black used 0:20, gets +0:02
- ┌───────────────▼────────────────┐
- │ ClockRunning   White runs      │   left  W 2:52  B 2:42    deadline 0:30 + 2:52 = 3:22
- └────────────────────────────────┘   armFlag(ply 2): new timer at 3:22
-```
-
-The snapshot after each press carries both values of `left` and the deadline. A client counts down from the deadline with its own clock. The server value decides.
-
-### Timeout: Bob does not move
-
-```text
-t = 0:10   Alice plays e2e4. Black runs: left 3:00, deadline 3:10. Timer for ply 1 at 3:10.
-t = 1:00   A spectator reads Snapshot. update: Flag(1:00) finds 2:10 left. No change.
-t = 3:10   The ply-1 timer fires: onTimer(1) → update → Flag(3:10) finds 0 left → ClockFlagged.
-           endOnTime: White has more than a king → WhiteWins by Timeout. version + 1. Notify.
-t = 3:11   Bob's move arrives. update: status is Over → ErrNotActive.
-```
-
-If Alice had only her king, `endOnTime` would give a draw by `TimeoutVsInsufficientMaterial`. A lone king cannot mate, so the side with time has nothing to win with.
-
-### Stale timers and late moves
-
-![A move and the flag timer race for the lock](assets/chess-game-lld/06-flag-race.svg)
-
-The time that `update` reads under the lock decides each case in the figure.
-
-In the first case, Bob's move takes the lock 2 µs before the deadline. `Flag` finds time left, and the move applies. The ply-1 timer fires during the move and waits for the lock, so `Stop` in `armFlag` returns false. When the timer function runs, it finds ply 2, and `Flag` finds time left for Alice. Nothing changes.
-
-In the second case, the runtime runs the ply-1 timer late. Bob's move takes the lock 3 µs after the deadline. `update` calls `Flag` before the move and ends the game on time, so `Submit` returns `ErrNotActive`. The timer function then finds the game `Over`.
-
-```go
-// armFlag starts the flag timer for the current ply. The timer only wakes the
-// game; the clock check in update decides whether time ran out.
-func (g *Game) armFlag(now time.Time) {
-	if g.timer != nil {
-		g.timer.Stop()
-	}
-	ply := len(g.moves)
-	g.timer = g.time.AfterFunc(g.clock.Deadline().Sub(now), func() { g.onTimer(ply) })
-}
-
-// onTimer runs when the flag timer of ply fires. update has already flagged the
-// clock if time ran out. A timer from an older ply finds a different ply and does nothing.
-func (g *Game) onTimer(ply int) {
-	g.update(func(now time.Time) (bool, error) {
-		if g.status == Active && len(g.moves) == ply {
-			g.armFlag(now) // fired before the deadline; wait again
-		}
-		return false, nil
-	})
-}
-
-// endOnTime ends the game after the side to move ran out of time. The other side
-// wins, unless it has only its king: then it cannot mate, and the game is a draw.
-func (g *Game) endOnTime(now time.Time) {
-	pos := g.current()
-	other := pos.Side.Other()
-	if loneKing(&pos, other) {
-		g.end(Draw, TimeoutVsInsufficientMaterial, now)
-		return
-	}
-	g.end(winner(other), Timeout, now)
-}
-```
-
-> [!WARNING]
-> Do not end a game inside the timer function without a fresh check. `timer.Stop()` returns false when the function has already started, so a stale timer can run after a move. If it ended the game on its own, Bob would lose on time with time left on his clock.
-
-The ply in the timer is safe because plies only go up while a clock runs. A takeback would make a ply repeat, so a design with takebacks needs a timer generation counter instead.
-
-### Clock configuration
+The code is in Layer 5. `Snapshot.Left` holds the time of both sides at the moment of the snapshot, and `Snapshot.Deadline` is zero when no clock runs.
 
 | Value | Too low | Too high |
 |---|---|---|
 | `TimeControl.Base` | Games end on time before the position is decided. | Games take long, and servers hold more live games. |
-| `TimeControl.Increment` | A player with a won endgame loses on time while the moves are still simple. | A player can stall without risk, because each move gives back more time than it costs. |
-| Lag credit (an extension, not in the lab) | Players far from the server lose network delay on every move. | A client can claim less time than it used. |
+| `TimeControl.Increment` | A player with a won endgame loses on time. | A player can stall without risk. |
 
-### The clock in the snapshot
+## 20. Notification Flow
 
-`Snapshot.Left` holds the time of both sides at the moment of the snapshot, and `Snapshot.Deadline` holds the deadline of the side to move. `Deadline` is zero when no clock runs, for example after the game ends. `Game` uses the clock in two places only: `update` asks `Flag` before every action, and `play` calls `Press` after each accepted move.
+![Alice submits ply 4](assets/chess-game-lld/08-submit-move.svg)
 
-## 14. Why Not the Naive Approach?
-
-### Naive 1: Each piece class checks its own move
-
-```text
-White: Ke1, Nd2      Black: Ke8, Bb4
-
-  4  . b . . . . . .      Knight.CanMove(d2, f3)?
-  3  . . . . . . . .        L-shape: yes. f3 empty: yes.     → accepted
-  2  . . . N . . . .
-  1  . . . . K . . .      Board after Nf3:
-     a b c d e f g h        b4 → c3 → d2 → e1 is a clear diagonal
-                            the bishop attacks the king      → an illegal move was accepted
-```
-
-**Fails because:** a piece knows its own pattern only. The pin, the check, the castling right and the en passant square all depend on the whole position.
-
-### Naive 2: Pin rays from the king
-
-```text
-White: Ka5, Pe5      Black: Kh1, Pd5 (just played d7-d5), Rh5
-
-  5  K . . p P . . r      Pin rule: walk from a5 toward h5.
-     a b c d e f g h        the first piece, d5, is Black   → no white piece is pinned
-                          exd6 en passant removes d5 AND e5 from rank 5:
-                            a5 . . . . . . h5               → the rook attacks the king
-```
-
-**Fails because:** a pin rule assumes that one piece leaves the line. En passant removes two pieces from the same rank. Engines with pin rays add a special case for it. Copy-make needs none, and perft position 3 tests it.
-
-### Naive 3: Generate every enemy move to find check
-
-```text
-Question: is e1 attacked after a candidate move?
-
-Enemy move generation    visit 64 squares, walk every ray of every piece,
-                         build about 40 moves, look for one that ends on e1
-Outward test from e1     8 knight squares + 8 king squares + 2 pawn squares,
-                         8 rays that each stop at the first piece
-
-About 40 candidates      about 1,600 enemy moves built   vs   40 outward tests
-for each position
-```
-
-**Fails because:** it builds about 40 moves to answer one yes-or-no question about one square, for each candidate move.
-
-### Naive 4: Make and unmake on one shared board
-
-```text
-Position: White Ke1, Rh1, right K. The filter tries each candidate in turn.
-
-make     Rh1-h2      board: rook on h2    rights: -     castleMask[h1] clears K
-unmake   Rh2-h1      board: rook on h1    rights: -     the move holds no old rights
-after the filter     the position has lost K for good
-next turn            e1-g1 is never generated again
-```
-
-**Fails because:** a move does not hold the old castling rights, the old en passant square, the old halfmove clock or the captured piece. Unmake must save all four. Copy-make keeps them in the original value.
-
-## 15. Chosen Algorithm: Visualised
-
-`LegalMoves` runs four generators, one for each movement shape, then one filter. Cases 1 to 4 make pseudo-legal moves. Case 5 removes the moves that leave the king attacked.
-
-### Case 1: Knight and king steps
-
-```text
-Knight on d4. White pawn on e2 (own). Black pawn on f5 (enemy).
-
-  6  . . x . x . . .
-  5  . x . . . X . .      X = capture: f5 holds a black pawn
-  4  . . . N . . . .
-  3  . x . . . x . .
-  2  . . x . P . . .      e2 holds a white pawn: skipped
-     a b c d e f g h
-
-knightSteps = (±1, ±2), (±2, ±1): 8 offsets → 7 moves, 1 of them a capture
-```
-
-**Result:** each step needs one bounds test and one square read. The king uses the same function with `kingSteps`, the 8 neighbours.
-
-### Case 2: Bishop, rook and queen rays
-
-```text
-Rook on d4. White bishop on d6 (own). Black knight on g4 (enemy).
-
-  6  . . . B . . . .      d6: own piece, the ray stops before it
-  5  . . . x . . . .
-  4  x x x R x x X .      g4: capture, then the ray stops
-  3  . . . x . . . .
-  2  . . . x . . . .
-  1  . . . x . . . .
-     a b c d e f g h
-
-rookDirs = (±1, 0), (0, ±1): 4 rays → 1 + 3 + 3 + 3 = 10 moves, 1 of them a capture
-```
-
-**Result:** a ray stops at the edge or at the first piece, and it includes that piece if it is an enemy. The queen walks the rook rays and the bishop rays.
-
-### Case 3: Pawn moves
-
-```text
-White pawns on a5, e2 and g7. Black pawns on b5 (just played b7-b5) and d3.
-
-  8  . . . . . . o .      g7-g8: promotion to Q, R, B or N → 4 moves
-  7  . . . . . . P .
-  6  . e . . . . . .      e = en passant square b6: a5xb6, the pawn on b5 leaves
-  5  P p . . . . . .
-  4  . . . . o . . .      e2-e4: double push through an empty e3
-  3  . . . p o . . .      e2-e3: push; e2xd3: diagonal capture
-  2  . . . . P . . .
-     a b c d e f g h
-```
-
-**Result:** a pawn is the only piece whose capture squares differ from its move squares. Its moves also depend on its colour, its rank and the last move. One function holds all five rules.
-
-### Case 4: Castling
-
-![Castling: squares that must be empty and squares that must be safe](assets/chess-game-lld/07-castling-squares.svg)
-
-```text
-Rule             Right   Empty          Safe        Destination
-White kingside   K       f1 g1          e1 f1       g1: the filter checks it
-White queenside  Q       d1 c1 b1       e1 d1       c1: the filter checks it; b1 may be attacked
-Black kingside   k       f8 g8          e8 f8       g8: the filter checks it
-Black queenside  q       d8 c8 b8       e8 d8       c8: the filter checks it; b8 may be attacked
-```
-
-**Result:** the castle generator checks the right, the empty squares, and two safe squares. The legality filter checks the destination, as for any king move.
-
-### Case 5: The legality filter
-
-```text
-for each pseudo-legal move m:
-    next = apply(p, m)                         copy-make: p does not change
-    keep m when the mover's king is not attacked in next
-
-Pinned knight    Nd2-f3      next: b4 → c3 → d2 → e1 is clear      → dropped
-En passant       exd6        next: a5 → b5 ... g5 → h5 is clear    → dropped
-King step        Ke1-f1      next: nothing attacks f1              → kept
-```
-
-**Result:** pins, discovered checks, king steps into check, and the en passant capture that opens a rank all fail the same test. No case needs its own code.
-
-## 16. Chosen Algorithm: Code
-
-Movement is data. Two tables of offsets and two of directions serve five piece kinds:
-
-```go
-var (
-	knightSteps = [][2]int{{1, 2}, {2, 1}, {2, -1}, {1, -2}, {-1, -2}, {-2, -1}, {-2, 1}, {-1, 2}}
-	kingSteps   = [][2]int{{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}}
-	rookDirs    = [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
-	bishopDirs  = [][2]int{{1, 1}, {1, -1}, {-1, 1}, {-1, -1}}
-	queenDirs   = append(append([][2]int{}, rookDirs...), bishopDirs...)
-	promoKinds  = []Kind{Queen, Rook, Bishop, Knight}
-)
-
-func pseudoMoves(p *Position) []Move {
-	moves := make([]Move, 0, 48)
-	for from := Square(0); from < 64; from++ {
-		pc := p.Board[from]
-		if pc == NoPiece || pc.Color() != p.Side {
-			continue
-		}
-		switch pc.Kind() {
-		case Knight:
-			moves = stepMoves(p, from, knightSteps, moves) // Case 1
-		case King:
-			moves = stepMoves(p, from, kingSteps, moves) // Case 1
-			moves = castleMoves(p, moves)                // Case 4
-		case Bishop:
-			moves = slideMoves(p, from, bishopDirs, moves) // Case 2
-		case Rook:
-			moves = slideMoves(p, from, rookDirs, moves) // Case 2
-		case Queen:
-			moves = slideMoves(p, from, queenDirs, moves) // Case 2
-		case Pawn:
-			moves = pawnMoves(p, from, moves) // Case 3
-		}
-	}
-	return moves
-}
-```
-
-```go
-// Case 1: a knight or a king moves one fixed offset. It may land on an empty
-// square or capture an enemy piece.
-func stepMoves(p *Position, from Square, steps [][2]int, moves []Move) []Move {
-	for _, d := range steps {
-		to, ok := from.Step(d[0], d[1])
-		if !ok {
-			continue
-		}
-		switch t := p.Board[to]; {
-		case t == NoPiece:
-			moves = append(moves, Move{From: from, To: to})
-		case t.Color() != p.Side:
-			moves = append(moves, Move{From: from, To: to, Flags: Capture})
-		}
-	}
-	return moves
-}
-
-// Case 2: a bishop, rook or queen walks each ray until the edge or the first piece.
-// It may capture that piece if it is an enemy.
-func slideMoves(p *Position, from Square, dirs [][2]int, moves []Move) []Move {
-	for _, d := range dirs {
-		for to, ok := from.Step(d[0], d[1]); ok; to, ok = to.Step(d[0], d[1]) {
-			t := p.Board[to]
-			if t == NoPiece {
-				moves = append(moves, Move{From: from, To: to})
-				continue
-			}
-			if t.Color() != p.Side {
-				moves = append(moves, Move{From: from, To: to, Flags: Capture})
-			}
-			break
-		}
-	}
-	return moves
-}
-```
-
-```go
-// Case 3: a pawn pushes one square, two from its start rank, captures diagonally,
-// captures en passant onto p.EP, and promotes on the last rank to one of four kinds.
-func pawnMoves(p *Position, from Square, moves []Move) []Move {
-	dir, startRank, lastRank := 1, 1, 7
-	if p.Side == Black {
-		dir, startRank, lastRank = -1, 6, 0
-	}
-	add := func(to Square, flags MoveFlag) {
-		if to.Rank() != lastRank {
-			moves = append(moves, Move{From: from, To: to, Flags: flags})
-			return
-		}
-		for _, k := range promoKinds {
-			moves = append(moves, Move{From: from, To: to, Promo: k, Flags: flags | Promotion})
-		}
-	}
-	if one, ok := from.Step(0, dir); ok && p.Board[one] == NoPiece {
-		add(one, 0)
-		if two, _ := one.Step(0, dir); from.Rank() == startRank && p.Board[two] == NoPiece {
-			moves = append(moves, Move{From: from, To: two, Flags: DoublePush})
-		}
-	}
-	for _, df := range []int{-1, 1} {
-		to, ok := from.Step(df, dir)
-		if !ok {
-			continue
-		}
-		if t := p.Board[to]; t != NoPiece && t.Color() != p.Side {
-			add(to, Capture)
-		}
-		if to == p.EP {
-			moves = append(moves, Move{From: from, To: to, Flags: Capture | EnPassant})
-		}
-	}
-	return moves
-}
-```
-
-`castleRules` holds the table of Case 4, and `castleMask` removes rights. A move from or to a corner or a king square clears the rights of that square. So one line in `apply` handles a king move, a rook move and a rook capture:
-
-```go
-type castleRule struct {
-	right        CastleRights
-	king, kingTo Square
-	rook, rookTo Square
-	empty        []Square // every square between the king and the rook
-	safe         []Square // squares no enemy piece may attack
-}
-
-var castleRules = [2][2]castleRule{
-	White: {
-		{WhiteKingside, E1, G1, H1, F1, []Square{F1, G1}, []Square{E1, F1}},
-		{WhiteQueenside, E1, C1, A1, D1, []Square{D1, C1, B1}, []Square{E1, D1}},
-	},
-	Black: {
-		{BlackKingside, E8, G8, H8, F8, []Square{F8, G8}, []Square{E8, F8}},
-		{BlackQueenside, E8, C8, A8, D8, []Square{D8, C8, B8}, []Square{E8, D8}},
-	},
-}
-
-// castleMask[s] keeps the rights that survive a move from or to s. A move from e1
-// clears both white rights. A move from h1, or a capture on h1, clears white kingside.
-var castleMask = func() (m [64]CastleRights) {
-	for s := range m {
-		m[s] = WhiteKingside | WhiteQueenside | BlackKingside | BlackQueenside
-	}
-	m[E1] &^= WhiteKingside | WhiteQueenside
-	m[H1] &^= WhiteKingside
-	m[A1] &^= WhiteQueenside
-	m[E8] &^= BlackKingside | BlackQueenside
-	m[H8] &^= BlackKingside
-	m[A8] &^= BlackQueenside
-	return m
-}()
-
-// Case 4: castling needs the right, empty squares between king and rook, and no
-// attack on the king's start square or on the square it crosses.
-func castleMoves(p *Position, moves []Move) []Move {
-	them := p.Side.Other()
-next:
-	for _, r := range castleRules[p.Side] {
-		if p.Castle&r.right == 0 {
-			continue
-		}
-		for _, s := range r.empty {
-			if p.Board[s] != NoPiece {
-				continue next
-			}
-		}
-		for _, s := range r.safe {
-			if attacked(p, s, them) {
-				continue next
-			}
-		}
-		moves = append(moves, Move{From: r.king, To: r.kingTo, Flags: Castle})
-	}
-	return moves
-}
-```
-
-`apply` is copy-make. `p` arrives by value, so every write below changes the copy:
-
-```go
-func apply(p Position, m Move) Position {
-	pc := p.Board[m.From]
-	p.HalfMove++
-	if pc.Kind() == Pawn || m.Flags&Capture != 0 {
-		p.HalfMove = 0
-	}
-	p.Board[m.To], p.Board[m.From] = pc, NoPiece
-	switch {
-	case m.Flags&EnPassant != 0:
-		p.Board[Square(m.From.Rank()*8+m.To.File())] = NoPiece // the captured pawn stands beside the mover
-	case m.Flags&Castle != 0:
-		for _, r := range castleRules[p.Side] {
-			if r.kingTo == m.To {
-				p.Board[r.rookTo], p.Board[r.rook] = p.Board[r.rook], NoPiece
-			}
-		}
-	case m.Flags&Promotion != 0:
-		p.Board[m.To] = NewPiece(p.Side, m.Promo)
-	}
-	p.Castle &= castleMask[m.From] & castleMask[m.To]
-	p.EP = NoSquare
-	if m.Flags&DoublePush != 0 {
-		p.EP = Square((int(m.From) + int(m.To)) / 2) // the square the pawn passed over
-	}
-	if p.Side == Black {
-		p.FullMove++
-	}
-	p.Side = p.Side.Other()
-	if p.EP != NoSquare && !epLegal(p) {
-		p.EP = NoSquare // keep EP only when it changes the legal moves, so repetitions compare correctly
-	}
-	return p
-}
-```
-
-`epLegal` tries each en passant capture onto `EP`, at most two, with `apply` and the king test. An en passant capture is not a double push, so this inner `apply` sets no `EP` and does not call `epLegal` again.
-
-The filter and the attack test complete the generator:
-
-```go
-// Case 5: keep the pseudo-legal moves after which the mover's king is not attacked.
-func (Standard) LegalMoves(p Position) []Move {
-	pseudo := pseudoMoves(&p)
-	legal := pseudo[:0]
-	for _, m := range pseudo {
-		next := apply(p, m)
-		if !attacked(&next, kingSquare(&next, p.Side), next.Side) {
-			legal = append(legal, m)
-		}
-	}
-	return legal
-}
-
-// attacked reports whether a piece of colour by attacks sq. It looks outward from
-// sq: a knight one knight step away, a pawn on the diagonal behind sq, and a slider
-// at the end of a clear ray.
-func attacked(p *Position, sq Square, by Color) bool {
-	if hits(p, sq, knightSteps, NewPiece(by, Knight)) || hits(p, sq, kingSteps, NewPiece(by, King)) {
-		return true
-	}
-	pawnRank := -1 // a white pawn attacks upward, so it stands one rank below sq
-	if by == Black {
-		pawnRank = 1
-	}
-	for _, df := range []int{-1, 1} {
-		if s, ok := sq.Step(df, pawnRank); ok && p.Board[s] == NewPiece(by, Pawn) {
-			return true
-		}
-	}
-	return rayHits(p, sq, rookDirs, NewPiece(by, Rook), NewPiece(by, Queen)) ||
-		rayHits(p, sq, bishopDirs, NewPiece(by, Bishop), NewPiece(by, Queen))
-}
-```
-
-`hits` checks one piece on each step square. `rayHits` walks each ray and reports whether the first piece is one of two pieces. `Dead` counts material: any pawn, rook or queen means mate is still possible. Otherwise the position is dead with no knight and all bishops on one square colour, or with one knight and no bishop.
-
-### Perft counts
-
-A move generator can look right on ten test positions and still be wrong on the eleventh. Perft counts every leaf of the legal-move tree to a fixed depth. Its published values for a few hard positions catch almost every generator bug:
-
-```go
-func perft(r Rules, p Position, depth int) int {
-	moves := r.LegalMoves(p)
-	if depth == 1 {
-		return len(moves)
-	}
-	n := 0
-	for _, m := range moves {
-		n += perft(r, r.Apply(p, m), depth-1)
-	}
-	return n
-}
-```
-
-| Position | What it tests | Depth | Count |
-|---|---|---:|---:|
-| Start | the moves from the start position | 4 | 197,281 |
-| Kiwipete | castling through attacked squares, en passant, promotions | 4 | 4,085,603 |
-| Position 3 | the en passant capture that opens a rank to the king | 5 | 674,624 |
-| Position 4 | promotions, castling rights after captures, checks | 3 | 9,467 |
-| Position 5 | a promotion with check | 3 | 62,379 |
-| Position 6 | a quiet middlegame | 3 | 89,890 |
-
-The lab checks each depth from 1, not only the last. All counts match the published values. Kiwipete depth 4 takes under one second on an M1 Pro. `LegalMoves` takes about 4 µs for the 48 moves of Kiwipete.
-
-## 17. Notification Flow
-
-```mermaid
-sequenceDiagram
-    participant A as Alice (client)
-    participant G as Game
-    participant C as GameClock
-    participant R as Standard
-    participant T as TimeSource
-    participant L as Listener (hub)
-    A->>G: Submit("alice", ply 4, "g1f3")
-    Note over G: lock, now = Now()
-    G->>C: Flag(now)
-    C-->>G: false (time left)
-    Note over G: ply 4 matches, Alice is to move, g1f3 is legal
-    G->>R: Apply(pos, m)
-    G->>R: LegalMoves(next)
-    G->>C: Press(now)
-    Note over G: checkEnd: the game goes on
-    G->>T: AfterFunc(deadline − now, onTimer(5))
-    Note over G: version + 1, build Snapshot, unlock
-    G->>L: OnUpdate(Snapshot, version 6)
-    G-->>A: Snapshot, nil
-    L-->>A: push to Alice, Bob and the spectators
-```
-
-`Game` calls each listener after it releases the lock, in the goroutine of the caller. A listener must not block. The hub puts the snapshot into a small buffered channel for each connection, and it closes a connection whose buffer is full. That client reconnects and reads `Snapshot` again. No snapshot is lost for a client that keeps up, and a slow one cannot hold the game.
+`Game` calls each listener after it releases the lock, in the goroutine of the caller (step 8). A listener must not block. The hub puts the snapshot into a small buffered channel for each connection (step 10), and it closes a connection whose buffer is full. That client reconnects and reads `Snapshot` again. No snapshot is lost for a client that keeps up, and a slow one cannot hold the game.
 
 Two changes can notify in the opposite order. Alice's move unlocks first, Bob resigns and notifies, and then Alice's goroutine sends its older snapshot. `Version` goes up with each change, so the hub drops a snapshot that is not newer than the last one it sent.
 
 > [!NOTE]
-> A read can end the game too. `Snapshot` runs through `update`, so a spectator who reads after Bob's deadline ends the game on time and notifies everyone. The read writes nothing that was not already true: the time had run out.
+> `Snapshot` runs through `update`, so a spectator who reads after Bob's deadline ends the game on time and notifies everyone. The time had already run out.
 
-## 18. Concurrency Model
+## 21. Concurrency Model
 
 ```text
  Alice's connection ──┐
@@ -1382,63 +1265,45 @@ Two changes can notify in the opposite order. Alice's move unlocks first, Bob re
                               Listener.OnUpdate (hub: buffered channel per connection)
 ```
 
-The game uses a mutex, not a goroutine that owns it. A game gets less than one action a second: moves, offers, reads and one timer. An accepted move holds the lock for about 4 µs, measured in the lab, so contention is close to zero. An actor costs a goroutine for each game, with at least 2 KB of stack. A server with one million correspondence games, most idle for days, would hold at least 2 GB of stacks for them. A mutex costs 8 bytes, and `time.AfterFunc` holds no goroutine until it fires.
-
-No lock order can deadlock. `update` takes only `Game.mu`, and it calls listeners and nothing else after the unlock. `TimeSource.AfterFunc` and `Timer.Stop` never wait for a timer function to finish, so `armFlag` can call them under the lock.
+The game uses a mutex, not a goroutine that owns it. A game gets less than one action a second, and an accepted move holds the lock for about 4 µs. An actor costs at least 2 KB of stack for each game, so one million idle correspondence games would hold 2 GB; a mutex costs 8 bytes, and `time.AfterFunc` holds no goroutine until it fires. `update` takes only `Game.mu`, and `AfterFunc` and `Stop` never wait for a timer function, so no lock order can deadlock.
 
 **Ownership invariant:** The state of a game is written only while its `Game.mu` is held. Every `Position` in `history` and every `Snapshot` is a value that no code changes after it is made, so readers need no lock.
 
-## 19. Key Design Decisions and Rejected Alternatives
+## 22. Key Design Decisions and Rejected Alternatives
 
 ### Movement is data, not piece subclasses
 
-**Chosen:** `Piece` is one byte, and `Standard` reads offset tables with one step function and one slide function.
-
-**Rejected: a `Piece` interface with `CanMove(from, to)` for each kind.** A piece cannot see pins, check, castling rights or the en passant square. Either each method receives the whole position, or the rules are wrong. Bishop, rook and queen would also repeat the same ray walk.
+**Chosen:** `Piece` is one byte, and `Standard` reads offset tables. **Rejected: a `Piece` interface with `CanMove`.** Layer 1.
 
 **Rejected: `Board [8][8]*Piece` with pointers.** An assignment copies only the pointers, so copy-make changes the original pieces. The board is also not comparable with `==`.
 
 ### A move is legal when the king is safe after it
 
-**Chosen:** apply each pseudo-legal move to a copy, then test the mover's king with `attacked`.
+**Chosen:** the copy-make filter. **Rejected: pin masks and check-evasion generators.** Engines use them for speed, but they need a special case for the en passant capture that opens a rank. Layer 1.
 
-**Rejected: pin masks and check-evasion generators.** They are faster and engines use them. But they need a special case for the en passant capture that opens a rank, and each special case is a source of bugs. A server does not need the speed: 4 µs a move.
-
-**Rejected: generate every enemy reply to find check.** It is correct but builds about 40 moves for each candidate.
+**Rejected: generate every enemy reply to find check.** Correct, but it builds about 40 moves for each candidate.
 
 ### The position is an immutable value
 
-**Chosen:** `Position` holds arrays and integers. `Apply` returns a new value, and `Game` keeps one value for each ply.
+**Chosen:** `Position` values in `history`. **Rejected: make and unmake, or Command objects with `Undo()`.** Each must save the same four facts that a stored value already holds. Layer 2.
 
-**Rejected: one mutable board with make and unmake.** Unmake must restore the castling rights, the en passant square, the halfmove clock and the captured piece. The move holds none of them.
+### The clock is checked on each action
 
-**Rejected: Command objects with `Undo()`.** Each command must save the same four facts. A stored value already holds them.
-
-### The clock is checked on each action; the timer only wakes the game
-
-**Chosen:** `update` calls `Flag(now)` before every action. The flag timer calls `update` and changes nothing else.
-
-**Rejected: trust the timer to end the game.** A late timer lets a move apply after its deadline. A stale timer can end a game after the move that saved it.
-
-**Rejected: a ticker that subtracts one second each second.** It has a one-second resolution, it drifts under load, and it costs a goroutine for each game.
+**Chosen:** `Flag(now)` in `update`. **Rejected: a timer that ends the game, or a ticker.** Layers 5 and 6.
 
 ### One lock for each game, and a ply number on each move
 
-**Chosen:** `Game.mu` guards all state. `Submit` takes the ply the client has seen, so a retry or a stale move is visible.
-
-**Rejected: an actor goroutine for each game.** It costs at least 2 KB of stack for each idle game. The event order it gives, a mutex also gives.
-
-**Rejected: no ply number.** A retry of `e2e4` after Bob's reply looks like a new move by Alice. A premove sent for an old position can apply to a new one.
+**Chosen:** `Game.mu` and the ply. **Rejected: an actor goroutine for each game.** It costs at least 2 KB of stack for each idle game, for the same event order. Layer 7.
 
 ### Repetition is counted from the history
 
-**Chosen:** scan the last `HalfMove` positions of `history`, two at a time, with `Repeats`.
+**Chosen:** scan the last `HalfMove` positions with `Repeats`.
 
 **Rejected: a map from position to count.** It must be kept in step with every change to the history, for example a takeback.
 
-**Rejected: Zobrist hashes.** They have collisions and need tables of random numbers. Engines need them for a transposition table. A game reads at most 75 positions, and `==` on the board is exact.
+**Rejected: Zobrist hashes.** They have collisions and need tables of random numbers. A game reads at most 75 positions, and `==` on the board is exact.
 
-## 20. Edge Cases the Interviewer Will Probe
+## 23. Edge Cases the Interviewer Will Probe
 
 | Scenario | Handling |
 |---|---|
@@ -1447,7 +1312,7 @@ No lock order can deadlock. `update` takes only `Game.mu`, and it calls listener
 | En passant one move late | `apply` resets `EP` after every move that is not a double push. |
 | Castling while in check | The king's start square is in `safe`, so `castleMoves` skips the rule. |
 | Castling through an attacked f1 | f1 is in `safe` for white kingside, so the castle is not generated. |
-| b1 is attacked during white queenside castling | Allowed. b1 is in `empty` but not in `safe`, because the king never stands on it. |
+| b1 is attacked, and White castles queenside | Allowed. b1 is in `empty` but not in `safe`, because the king never stands on it. |
 | The king would land on an attacked g1 | The legality filter drops it, as for any king move into check. |
 | A rook is captured on h8 | `castleMask[H8]` clears Black's kingside right through the `To` square. |
 | The king steps out and back | `castleMask[E1]` clears both rights for good. The board repeats, but `Repeats` sees the lost rights. |
@@ -1474,7 +1339,7 @@ No lock order can deadlock. `update` takes only `Game.mu`, and it calls listener
 | A game starts from a position that is already checkmate | `Start` calls `checkEnd`, so the game is `Over` at once. |
 | A listener blocks | Only the caller's goroutine waits, after the unlock. The hub uses buffered channels and closes a full connection. |
 
-## 21. Extension Points
+## 24. Extension Points
 
 | Extension | What changes |
 |---|---|
@@ -1490,7 +1355,7 @@ No lock order can deadlock. `update` takes only `Game.mu`, and it calls listener
 | A puzzle checker that needs only moves | Split a `MoveGen` interface with `LegalMoves` and `Apply` out of `Rules`. |
 | Many spectators | The `Listener` hub forwards to a fan-out service. That is HLD. |
 
-## 22. Staff-Level Summary
+## 25. Staff-Level Summary
 
 ```text
 INPUT     move text, buttons ──► Submit / Resign / OfferDraw / AcceptDraw / ClaimDraw
@@ -1509,16 +1374,115 @@ OUTPUT    Snapshot (Value Object) ──► Listener after unlock (Observer) ─
 
 ### Invariants
 
-1. **Legal moves only.** `Game` applies a move only if it is in `Rules.LegalMoves` for the current position. Client text gives squares and a promotion kind, never flags.
-2. **King safety.** After any applied move, the mover's king is not attacked.
-3. **Immutable history.** `history` holds one `Position` value for each ply, and no code changes a stored value.
-4. **One move per ply.** A move applies only when its ply equals the count of moves played. A retry of a played move changes nothing.
-5. **Time first.** Every action checks the clock before it changes anything, so no move applies after its deadline.
-6. **Over is final.** After `Over`, every action returns an error and changes nothing.
-7. **Notify after unlock.** Listeners run outside the game lock and receive snapshots with a higher `Version` each time.
+1. **Legal moves only.** `Game` applies a move only if it is in `Rules.LegalMoves` for the current position. Client text gives squares and a promotion kind, never flags. Safety.
+2. **King safety.** After any applied move, the mover's king is not attacked. Safety.
+3. **Immutable history.** `history` holds one `Position` value for each ply, and no code changes a stored value. Safety.
+4. **Equal positions.** A repetition needs the same board, side, castling rights and en passant square. Safety.
+5. **One move for each ply.** A move applies only when its ply equals the count of moves played. A retry of a played move changes nothing. Safety.
+6. **Time first.** Every action checks the clock before it changes anything, so no move applies after its deadline. Safety.
+7. **Over is final.** After `Over`, every action returns an error and changes nothing. Safety.
+8. **A flag ends the game.** A side that runs out of time loses, or draws against a lone king. Liveness, while the flag timer runs.
 
 ### Sources
 
 - [FIDE Laws of Chess](https://handbook.fide.com/chapter/E012023): castling, en passant, promotion, the draw rules (articles 5 and 9) and the timeout rule (article 6.9).
-- [Perft Results](https://www.chessprogramming.org/Perft_Results): the positions and counts in section 16.
+- [Perft Results](https://www.chessprogramming.org/Perft_Results): the positions and counts in Layer 3.
 - [Forsyth–Edwards Notation](https://www.chessprogramming.org/Forsyth-Edwards_Notation): the six fields of `Position`.
+
+## 26. Practice
+
+### Change One Requirement
+
+For each change, name the first decision and the smallest change. Then open the answers.
+
+1. Players may take back a move with the other player's consent.
+2. The clock uses a 2 s delay instead of an increment.
+3. The game must support Chess960.
+4. Moves are shown to spectators in SAN, such as `Nbd2`.
+
+<details><summary>Answers</summary>1. The first decision is the flag timer: a ply can now repeat, so the timer needs a generation counter. The takeback removes the last entries of history and moves; the immutable history makes that two lines. 2. GameClock.Press adds back the smaller of the delay and the time used; Game does not change. 3. A new Rules type with its own Start and castling table; Game and the perft tests do not change, and Chess960 has its own published perft counts. 4. A function over Rules.LegalMoves that adds a file or a rank when two pieces of one kind reach the same square; Move does not change.</details>
+
+### Transfer Problem
+
+Give this to someone who has not read this page, or do it yourself in 25 minutes on a blank page.
+
+> Design the server for an online game of Connect Four with a twist: a player may pop a disc of their own colour out of the bottom row, and all discs above it drop by one. A move that gives the opponent four in a row loses at once, even if it also makes four for the mover. Each player has 2 minutes with a 3 s increment. Phones retry moves on a bad network, and spectators watch live.
+
+Write the operations, the owner of each piece of state, the invariants, the method signatures, and one trace of an input on which an obvious design fails.
+
+<details><summary>Answer key: one point each</summary>1. A move is tested by the board after it: four for the opponent loses, whatever the move type. 2. The board is a value that each move copies. 3. Pop moves are generated from data, and a count over a small tree checks the generator. 4. The game end checks run in a fixed order, and the order is written down. 5. A lazy clock with the time left and the turn start. 6. Every action checks the clock first, and the timer only wakes the game. 7. Each move carries a ply. Where a rule of this note does not apply as it is: a pop changes the board in a way that a later pop can undo, so a draw by repetition needs a rule of its own, and the HalfMove shortcut in the repetition scan does not apply. A score is a diagnostic. It does not prove that the reader learned the method.</details>
+
+### Rebuild Check
+
+Two days after you read this page, take a blank page and 30 minutes, with no notes. Design the game again: the types, `LegalMoves`, `attacked`, `apply`, `castleMoves`, `repetitions`, `checkEnd`, `GameClock.Press`, `update` and `Submit`. Then check the result against each invariant of the Staff-Level Summary, and against your sketch from Try it yourself. Each invariant that your design breaks names the layer to read again.
+
+### Recall Cards
+
+<details><summary>P1. Which code rejects a pinned knight move?</summary>The filter: apply the move to a copy and test the mover's king. Counterexample: Knight.CanMove accepts Nf3 with the king in check.</details>
+
+<details><summary>P2. Why is Position a value?</summary>Apply returns a new value, so the filter and the history need no undo. Counterexample: make and unmake loses a castling right.</details>
+
+<details><summary>P3. How do you show that the generator is right?</summary>Perft counts against published values for hard positions. Counterexample: ten example positions pass, and the en passant pin bug stays.</details>
+
+<details><summary>P4. The same board occurs three times. Is that a repetition?</summary>Only with the same side, castling rights and en passant square. Counterexample: kings out and back lose the rights.</details>
+
+<details><summary>P5. How does the clock know the time left?</summary>left minus the time since the turn started, with now read once. Counterexample: a ticker loses 0.6 s on each move.</details>
+
+<details><summary>P6. Bob's move arrives 3 µs late, before the timer runs. Who wins?</summary>Alice: update flags the clock before the move. Counterexample: a timer that alone ends the game lets the move apply.</details>
+
+<details><summary>P7. Alice's phone sends e2e4 two times. How many moves apply?</summary>One: the retry names a played ply with the same move. Counterexample: with no ply, the retry gets ErrIllegalMove.</details>
+
+<details><summary>Invariant: Legal moves only</summary>Submit matches the text against g.legal. Counterexample: a client that sets the castle flag moves a rook.</details>
+
+<details><summary>Invariant: King safety</summary>The mover's king is never attacked after a move. Counterexample: a pin rule misses exd6 on an open rank.</details>
+
+<details><summary>Invariant: Immutable history</summary>No stored Position changes. Counterexample: Board [8][8]*Piece shares pieces between copies.</details>
+
+<details><summary>Invariant: Equal positions</summary>Four fields, not the move counters. Counterexample: EP after every double push hides a real repetition.</details>
+
+<details><summary>Invariant: One move for each ply</summary>A stale ply gets ErrStalePly. Counterexample: two devices for one ply both try to apply.</details>
+
+<details><summary>Invariant: Time first</summary>Flag before the action. Counterexample: a late timer lets a move apply after the deadline.</details>
+
+<details><summary>Invariant: Over is final</summary>Every action after Over returns ErrNotActive. Counterexample: a late move after a timeout.</details>
+
+<details><summary>Invariant: A flag ends the game</summary>The flag timer wakes update at the deadline. Counterexample: with no timer, a player who never moves never loses.</details>
+
+## 27. Principles and Where Else They Apply
+
+| Principle | Holds when | Other notes |
+|---|---|---|
+| P1. Test a move by the state after it, not by a rule for each hazard | One test on the result covers every hazard, and the move can be applied cheaply. | None yet |
+| P2. Make the state a value that each change copies | The state is small, the change rate is low, and callers need the old and new state together. | [Text editor](text-editor-lld.md) |
+| P3. Prove a generator by counts over a tree, not by examples | Published counts exist for hard inputs, and a bug changes a count. | None yet |
+| P4. Compare states by every field that changes the future, and by nothing else | Two states with equal futures must count as one. | None yet |
+| P5. Store when a countdown started, and compute what is left on read | A reader can compute on each read, and the time source is a port. | [Rate limiter](rate-limiter-lld.md) |
+| P6. Check a deadline at the start of every action, and let a timer only wake the owner | Actions and the timer share one lock, and a late or stale timer is possible. | [Ride hailing](ride-hailing-lld.md) |
+| P7. Tag each command with the version the client saw | Clients retry and race, and the server keeps the history to compare a retry. | [Text editor](text-editor-lld.md) |
+
+## 28. Evidence
+
+The lab is [labs/lld/chess](../../labs/lld/chess/). `go test -race ./...` passes all 35 tests.
+
+| Claim | Test | Status |
+|---|---|---|
+| A pinned knight has no moves, and the en passant capture that opens a rank is illegal (Layer 1). | `TestPinnedKnightHasNoMoves`, `TestEnPassantThatOpensTheRankIsIllegal` | Passes |
+| Fool's mate ends the game by checkmate (Layer 1). | `TestFoolsMate` | Passes |
+| A position survives a FEN round trip (Layer 2). | `TestFENRoundTrip` | Passes |
+| Castling needs the right, empty and safe squares, moves the rook, and a captured rook loses its right (Layer 3). | `TestCastling`, `TestCastlingMovesTheRook`, `TestCapturedRookLosesItsRight` | Passes |
+| En passant only on the next move, and it removes the captured pawn (Layer 3). | `TestEnPassantOnlyOnTheNextMove`, `TestEnPassantRemovesTheCapturedPawn` | Passes |
+| A promotion offers four kinds (Layer 3). | `TestPromotionOffersFourKinds` | Passes |
+| Perft counts match the published values (Layer 3). | `TestPerft`, `TestPerftDeep` | Passes |
+| Stalemate and dead positions end in a draw (Layer 4). | `TestStalemate`, `TestDeadPosition`, `TestDeadPositionEndsTheGame` | Passes |
+| Threefold is a claim, fivefold is automatic, and a repetition needs the same castling rights (Layer 4). | `TestThreefoldIsAClaim`, `TestFivefoldIsAutomatic`, `TestRepetitionNeedsTheSameCastlingRights` | Passes |
+| 50 moves is a claim, 75 is automatic, and checkmate wins over 75 (Layer 4). | `TestFiftyAndSeventyFiveMoves`, `TestCheckmateBeatsTheSeventyFiveMoveRule` | Passes |
+| The clock charges the time used and adds the increment (Layer 5). | `TestGameClockArithmetic`, `TestIncrementInSnapshot` | Passes |
+| The end of the game stops the clock (Layer 5). | `TestEndStopsTheClock` | Passes |
+| The flag timer ends the game, a late move loses before the timer runs, and a stale timer does nothing (Layer 6). | `TestFlagTimerEndsTheGame`, `TestLateMoveLosesBeforeTheTimerRuns`, `TestStaleTimerDoesNothing` | Passes |
+| A timeout against a lone king is a draw (Layer 6). | `TestTimeoutAgainstALoneKingIsADraw` | Passes |
+| A real timer flags under the race detector (Layer 6). | `TestRealTimerFlagsUnderRace` | Passes |
+| `Submit` checks the ply, the turn and the text; a retry applies once (Layer 7). | `TestSubmitChecks`, `TestRetryAppliesOnce`, `TestParseUCI` | Passes |
+| Concurrent submits for one ply apply one move (Layer 7). | `TestConcurrentSubmitsApplyOneMove` | Passes |
+| Resign, draw offers and abort follow the state machine. | `TestResign`, `TestDrawOffer`, `TestAbortOnlyBeforeStart` | Passes |
+| An accepted move holds the lock for about 4 µs. | None | Not checked |
+| The transfer-problem score shows that a reader learned the method. | None | Not checked |

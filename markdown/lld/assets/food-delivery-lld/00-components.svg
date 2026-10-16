@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1180" height="540" viewBox="0 0 1180 540" role="img" aria-labelledby="title desc">
+  <title id="title">The components of the food delivery service</title>
+  <desc id="desc">Three apps call DeliveryService. The customer app adds to the cart, checks out and cancels. The restaurant app accepts, rejects and marks food ready. The courier app sends its location, declines, picks up and delivers. DeliveryService owns the carts, orders and couriers and runs the order state machine. It calls PaymentGateway to charge at checkout and refund on a cancel. It asks Matcher to rank the free couriers, and Matcher asks RouteEstimator for travel times. It gives each event to Notifier, which pushes it to the three apps.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .r { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .m { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .mP { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .dev { fill: #f5f5f4; stroke: #78716c; stroke-width: 1.5; }
+      .ext { fill: #fff; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .core { fill: #fbf6ee; stroke: #9a4d30; stroke-width: 2; }
+      .flow { fill: none; stroke: #44403c; stroke-width: 1.8; }
+      .push { fill: none; stroke: #9a4d30; stroke-width: 2; stroke-dasharray: 7 4; }
+    </style>
+    <marker id="aC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#44403c"/></marker>
+    <marker id="aP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1180" height="540" fill="#fff"/>
+
+  <!-- Push bus above the apps -->
+  <path class="push" d="M1100,452 H1150 V24 H170 V48" marker-end="url(#aP)"/>
+  <line class="push" x1="580" y1="24" x2="580" y2="48" marker-end="url(#aP)"/>
+  <line class="push" x1="990" y1="24" x2="990" y2="48" marker-end="url(#aP)"/>
+  <rect x="285" y="14" width="190" height="20" fill="#fff"/>
+  <text class="mP" x="380" y="28" text-anchor="middle">push each event to its app</text>
+
+  <!-- Apps -->
+  <rect class="dev" x="50" y="50" width="240" height="80" rx="10"/>
+  <text class="t" x="170" y="84" text-anchor="middle">Customer app</text>
+  <text class="s" x="170" y="108" text-anchor="middle">orders food</text>
+
+  <rect class="dev" x="460" y="50" width="240" height="80" rx="10"/>
+  <text class="t" x="580" y="84" text-anchor="middle">Restaurant app</text>
+  <text class="s" x="580" y="108" text-anchor="middle">cooks the order</text>
+
+  <rect class="dev" x="870" y="50" width="240" height="80" rx="10"/>
+  <text class="t" x="990" y="84" text-anchor="middle">Courier app</text>
+  <text class="s" x="990" y="108" text-anchor="middle">carries the food</text>
+
+  <!-- Calls down -->
+  <line class="flow" x1="170" y1="130" x2="170" y2="228" marker-end="url(#aC)"/>
+  <text class="m" x="182" y="168">AddToCart, Checkout,</text>
+  <text class="m" x="182" y="184">CancelByCustomer</text>
+
+  <line class="flow" x1="580" y1="130" x2="580" y2="228" marker-end="url(#aC)"/>
+  <text class="m" x="592" y="168">Accept, Reject,</text>
+  <text class="m" x="592" y="184">MarkReady, SetItem</text>
+
+  <line class="flow" x1="990" y1="130" x2="990" y2="228" marker-end="url(#aC)"/>
+  <text class="m" x="978" y="168" text-anchor="end">GoOnline, Decline,</text>
+  <text class="m" x="978" y="184" text-anchor="end">PickUp, Deliver</text>
+
+  <!-- Core -->
+  <rect class="core" x="50" y="230" width="1060" height="100" rx="12"/>
+  <text class="t" x="580" y="266" text-anchor="middle">DeliveryService</text>
+  <text class="s" x="580" y="290" text-anchor="middle">the one entry point: owns the carts, the orders and the couriers</text>
+  <text class="r" x="580" y="312" text-anchor="middle">runs the order state machine and picks a courier for each order</text>
+
+  <!-- Calls to ports -->
+  <line class="flow" x1="145" y1="330" x2="145" y2="408" marker-end="url(#aC)"/>
+  <text class="m" x="157" y="374">Charge, Refund</text>
+
+  <line class="flow" x1="435" y1="330" x2="435" y2="408" marker-end="url(#aC)"/>
+  <text class="m" x="447" y="366">Rank the free</text>
+  <text class="m" x="447" y="382">couriers</text>
+
+  <line class="flow" x1="995" y1="330" x2="995" y2="408" marker-end="url(#aC)"/>
+  <text class="m" x="983" y="374" text-anchor="end">each event</text>
+
+  <!-- Ports -->
+  <rect class="ext" x="40" y="410" width="210" height="84" rx="10"/>
+  <text class="t" x="145" y="444" text-anchor="middle">PaymentGateway</text>
+  <text class="s" x="145" y="468" text-anchor="middle">charge, refund</text>
+
+  <rect class="box" x="330" y="410" width="210" height="84" rx="10"/>
+  <text class="t" x="435" y="444" text-anchor="middle">Matcher</text>
+  <text class="s" x="435" y="468" text-anchor="middle">puts couriers in order</text>
+
+  <rect class="ext" x="640" y="410" width="210" height="84" rx="10"/>
+  <text class="t" x="745" y="444" text-anchor="middle">RouteEstimator</text>
+  <text class="s" x="745" y="468" text-anchor="middle">maps: travel times</text>
+
+  <line class="flow" x1="540" y1="452" x2="638" y2="452" marker-end="url(#aC)"/>
+  <text class="m" x="589" y="442" text-anchor="middle">travel time</text>
+
+  <rect class="ext" x="890" y="410" width="210" height="84" rx="10"/>
+  <text class="t" x="995" y="444" text-anchor="middle">Notifier</text>
+  <text class="s" x="995" y="468" text-anchor="middle">push to phones</text>
+
+  <text class="s" x="40" y="526">Dashed boxes are outside the process. Grey boxes are the apps.</text>
+</svg>

@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="460" viewBox="0 0 1200 460" role="img" aria-labelledby="title desc">
+  <title id="title">DDIA in October 2026: two copies, three members</title>
+  <desc id="desc">A timeline from 1 October to 1 November. Copy ddia-1 is on loan to Alice from 1 October. She renews on 2 October, so the due date moves from 15 to 29 October, and she returns it on time on 29 October, when nobody waits, so it goes to the open shelf. Copy ddia-2 is on loan to Carol from 1 October, due 15 October. Bob places a hold on 3 October because both copies are out, and waits in the hold queue. On 14 October Carol cannot renew because Bob waits. She returns ddia-2 on 17 October, two days late, and pays a fine of 20 rupees. The handoff puts ddia-2 on the hold shelf for Bob, and he collects it on 18 October, due 1 November.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 18px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .lane { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 700; }
+      .lanes { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 14px; font-weight: 700; }
+      .in { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .inw { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; font-weight: 600; }
+      .ev { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; }
+      .evR { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 13px; font-weight: 600; }
+      .ax { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .lg { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12px; }
+      .loan { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .late { fill: url(#hatch); stroke: #c96f4a; stroke-width: 1.5; }
+      .shelf { fill: #c96f4a; stroke: #9a4d30; stroke-width: 1.5; }
+      .open { fill: #6f8c75; stroke: #506b56; stroke-width: 1.5; }
+      .queue { fill: #fbf6ee; stroke: #d6c9b4; stroke-width: 1.5; }
+      .guide { stroke: #e7e5e4; stroke-width: 1; stroke-dasharray: 3 4; }
+      .tick { stroke: #78716c; stroke-width: 1.5; }
+      .due { stroke: #9a4d30; stroke-width: 1.5; stroke-dasharray: 4 3; }
+      .hand { fill: none; stroke: #9a4d30; stroke-width: 2; }
+    </style>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#f3e1d6"/>
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#c96f4a" stroke-width="2"/>
+    </pattern>
+    <marker id="aH" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="460" fill="#fff"/>
+  <text class="h" x="40" y="36">DDIA in October 2026: two copies, three members</text>
+  <text class="sub" x="40" y="58">Each bar shows where one copy is. A loan lasts 14 days, and a renewal adds 14 days.</text>
+
+  <!-- legend -->
+  <rect class="loan" x="40" y="78" width="22" height="14" rx="3"/><text class="lg" x="70" y="90">on loan</text>
+  <rect class="late" x="140" y="78" width="22" height="14" rx="3"/><text class="lg" x="170" y="90">on loan, late</text>
+  <rect class="shelf" x="275" y="78" width="22" height="14" rx="3"/><text class="lg" x="305" y="90">hold shelf</text>
+  <rect class="open" x="395" y="78" width="22" height="14" rx="3"/><text class="lg" x="425" y="90">open shelf</text>
+  <rect class="queue" x="520" y="78" width="22" height="14" rx="3"/><text class="lg" x="550" y="90">waits in the hold queue</text>
+
+  <!-- date guides -->
+  <line class="guide" x1="190" y1="112" x2="190" y2="404"/>
+  <line class="guide" x1="250" y1="112" x2="250" y2="404"/>
+  <line class="guide" x1="610" y1="112" x2="610" y2="404"/>
+  <line class="guide" x1="670" y1="112" x2="670" y2="404"/>
+  <line class="guide" x1="1030" y1="112" x2="1030" y2="404"/>
+  <line class="guide" x1="1120" y1="112" x2="1120" y2="404"/>
+
+  <!-- ddia-1 -->
+  <text class="lane" x="40" y="164">ddia-1</text>
+  <rect class="loan" x="190" y="140" width="840" height="36" rx="4"/>
+  <text class="in" x="610" y="163" text-anchor="middle">on loan to Alice</text>
+  <rect class="open" x="1030" y="140" width="90" height="36" rx="4"/>
+  <text class="inw" x="1075" y="162" text-anchor="middle">open shelf</text>
+  <line class="tick" x1="220" y1="130" x2="220" y2="140"/>
+  <text class="ev" x="224" y="128">2 Oct: Alice renews, due 15 Oct → 29 Oct</text>
+  <line class="tick" x1="1030" y1="130" x2="1030" y2="140"/>
+  <text class="ev" x="1026" y="128" text-anchor="end">29 Oct: returned on time, nobody waits</text>
+
+  <!-- ddia-2 -->
+  <text class="lane" x="40" y="264">ddia-2</text>
+  <rect class="loan" x="190" y="240" width="420" height="36" rx="4"/>
+  <text class="in" x="400" y="263" text-anchor="middle">on loan to Carol</text>
+  <rect class="late" x="610" y="240" width="60" height="36"/>
+  <rect class="shelf" x="670" y="240" width="30" height="36"/>
+  <rect class="loan" x="700" y="240" width="420" height="36" rx="4"/>
+  <text class="in" x="910" y="263" text-anchor="middle">on loan to Bob, due 1 Nov</text>
+  <line class="tick" x1="580" y1="230" x2="580" y2="240"/>
+  <text class="ev" x="576" y="228" text-anchor="end">14 Oct: Carol cannot renew, Bob waits</text>
+  <line class="tick" x1="670" y1="230" x2="670" y2="240"/>
+  <text class="evR" x="674" y="228">17 Oct: returned 2 days late, fine ₹20</text>
+  <line class="due" x1="610" y1="236" x2="610" y2="286"/>
+  <text class="evR" x="606" y="300" text-anchor="end">due 15 Oct</text>
+  <text class="ev" x="706" y="300">hold shelf for Bob; he collects it on 18 Oct</text>
+
+  <!-- hold queue -->
+  <text class="lanes" x="40" y="358">hold queue</text>
+  <rect class="queue" x="250" y="340" width="420" height="26" rx="4"/>
+  <text class="in" x="460" y="358" text-anchor="middle">Bob</text>
+  <text class="ev" x="254" y="332">3 Oct: both copies are out, Bob places a hold</text>
+  <path class="hand" d="M670,353 C688,353 686,310 686,280" marker-end="url(#aH)"/>
+  <text class="evR" x="694" y="352">handOff at the return</text>
+
+  <!-- axis -->
+  <line x1="190" y1="404" x2="1120" y2="404" stroke="#a8a29e" stroke-width="1.5"/>
+  <line class="tick" x1="190" y1="404" x2="190" y2="412"/><text class="ax" x="190" y="428" text-anchor="middle">1 Oct</text>
+  <line class="tick" x1="250" y1="404" x2="250" y2="412"/><text class="ax" x="250" y="428" text-anchor="middle">3 Oct</text>
+  <line class="tick" x1="610" y1="404" x2="610" y2="412"/><text class="ax" x="610" y="428" text-anchor="middle">15 Oct</text>
+  <line class="tick" x1="670" y1="404" x2="670" y2="412"/><text class="ax" x="670" y="428" text-anchor="middle">17 Oct</text>
+  <line class="tick" x1="1030" y1="404" x2="1030" y2="412"/><text class="ax" x="1030" y="428" text-anchor="middle">29 Oct</text>
+  <line class="tick" x1="1120" y1="404" x2="1120" y2="412"/><text class="ax" x="1120" y="428" text-anchor="middle">1 Nov</text>
+</svg>

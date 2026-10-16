@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1140" height="430" viewBox="0 0 1140 430" role="img" aria-labelledby="title desc">
+  <title id="title">The components of the expense app</title>
+  <desc id="desc">The Client calls ExpenseService to add an expense or record a payment. ExpenseService asks a Splitter to turn the total into shares, then hands the expense to its Group. The Group holds the expenses, the payments and the balances under one lock. After the change, ExpenseService calls the Notifier. For reads, the Client asks the Group for balances and suggestions; the Group gives the net amounts to a Simplifier, which returns suggested payments.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .t { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .s { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .r { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 600; }
+      .m { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .box { fill: #fff; stroke: #78716c; stroke-width: 1.5; }
+      .flow { fill: none; stroke: #9a4d30; stroke-width: 2; }
+      .read { fill: none; stroke: #78716c; stroke-width: 2; stroke-dasharray: 7 4; }
+    </style>
+    <marker id="aF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a4d30"/></marker>
+    <marker id="aR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#78716c"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1140" height="430" fill="#fff"/>
+
+  <rect class="box" x="30" y="90" width="180" height="110" rx="10"/>
+  <text class="t" x="120" y="132" text-anchor="middle">Client</text>
+  <text class="s" x="120" y="156" text-anchor="middle">the app of</text>
+  <text class="s" x="120" y="174" text-anchor="middle">one member</text>
+
+  <rect class="box" x="330" y="90" width="180" height="110" rx="10"/>
+  <text class="t" x="420" y="132" text-anchor="middle">ExpenseService</text>
+  <text class="s" x="420" y="156" text-anchor="middle">the entry point</text>
+  <text class="s" x="420" y="174" text-anchor="middle">for each write</text>
+
+  <rect class="box" x="630" y="90" width="180" height="130" rx="10"/>
+  <text class="t" x="720" y="130" text-anchor="middle">Group</text>
+  <text class="s" x="720" y="154" text-anchor="middle">expenses, payments</text>
+  <text class="s" x="720" y="172" text-anchor="middle">and balances</text>
+  <text class="r" x="720" y="202" text-anchor="middle">one lock</text>
+
+  <rect class="box" x="930" y="90" width="180" height="110" rx="10"/>
+  <text class="t" x="1020" y="132" text-anchor="middle">Simplifier</text>
+  <text class="s" x="1020" y="156" text-anchor="middle">net amounts to</text>
+  <text class="s" x="1020" y="174" text-anchor="middle">suggested payments</text>
+
+  <rect class="box" x="330" y="300" width="180" height="100" rx="10"/>
+  <text class="t" x="420" y="340" text-anchor="middle">Splitter</text>
+  <text class="s" x="420" y="364" text-anchor="middle">a total to shares</text>
+
+  <rect class="box" x="630" y="300" width="180" height="100" rx="10"/>
+  <text class="t" x="720" y="340" text-anchor="middle">Notifier</text>
+  <text class="s" x="720" y="364" text-anchor="middle">tells the members</text>
+
+  <!-- writes -->
+  <line class="flow" x1="210" y1="145" x2="328" y2="145" marker-end="url(#aF)"/>
+  <text class="m" x="270" y="118" text-anchor="middle">expense,</text>
+  <text class="m" x="270" y="134" text-anchor="middle">payment</text>
+
+  <line class="flow" x1="510" y1="145" x2="628" y2="145" marker-end="url(#aF)"/>
+  <text class="m" x="570" y="118" text-anchor="middle">expense</text>
+  <text class="m" x="570" y="134" text-anchor="middle">with shares</text>
+
+  <line class="flow" x1="420" y1="200" x2="420" y2="298" marker-end="url(#aF)"/>
+  <text class="m" x="408" y="244" text-anchor="end">total in,</text>
+  <text class="m" x="408" y="260" text-anchor="end">shares out</text>
+
+  <path class="flow" d="M490,200 V250 H700 V298" marker-end="url(#aF)"/>
+  <text class="m" x="595" y="242" text-anchor="middle">after the change</text>
+
+  <!-- reads -->
+  <path class="read" d="M120,90 V40 H720 V88" marker-end="url(#aR)"/>
+  <text class="m" x="420" y="32" text-anchor="middle">reads: balances, suggested payments</text>
+
+  <line class="read" x1="810" y1="145" x2="928" y2="145" marker-end="url(#aR)"/>
+  <text class="m" x="870" y="118" text-anchor="middle">net</text>
+  <text class="m" x="870" y="134" text-anchor="middle">amounts</text>
+
+  <!-- legend -->
+  <line class="flow" x1="900" y1="330" x2="950" y2="330"/>
+  <text class="s" x="960" y="334">write</text>
+  <line class="read" x1="900" y1="360" x2="950" y2="360"/>
+  <text class="s" x="960" y="364">read, saves nothing</text>
+</svg>

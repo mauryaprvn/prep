@@ -23,7 +23,7 @@ type Catalog interface {
 	Tracks(ids []TrackID) map[TrackID]Track
 }
 
-// Playlists is called by Service outside the session lock; implemented by Library.
+// Playlists is called by Service outside the session lock; implemented by PlaylistStore.
 type Playlists interface {
 	Tracks(id PlaylistID) ([]TrackID, error)
 }

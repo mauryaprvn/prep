@@ -1,32 +1,31 @@
 # Music Streaming Service LLD
 
+## 1. Interview Positioning
+
+- Edits: Ravi removes a track from the playlist that Maya plays. What does Maya hear next?
+- Queue: Maya adds X, then turns shuffle on. When does X play?
+- Shuffle: how do you show that every order has the same chance?
+- Position: which code moves the position each second?
+- Double press: the phone and the laptop press Next at the same time. How many tracks move?
+- Lost device: the phone goes into a tunnel. Where does the playback stop?
+- Skips: a free user skips 6 tracks at 12:59. Can the user skip at 13:00?
+- Royalties: Maya seeks to 2:55 and listens 5 s. Does the play count?
+
+**Staff signal:** The candidate states each guarantee with its assumptions, and shows the input on which the obvious design fails.
+
+## 2. What Are We Designing?
+
 > Design the playback core of a music streaming service. A user plays an album or a playlist on one of their devices. The user can pause, seek, skip to the next track and go back. The user can also add a track to a queue and turn shuffle and repeat on and off.
 >
 > Every device of the user shows the playback and the tracks up next, and the user can move the playback to another device. Users edit playlists together. A free user can skip 6 tracks in an hour. A track with no license in the user's country does not play. The device that plays the audio reports when a track ends. A play counts for royalties after 30 seconds of listened time.
 
-## 1. Interview Positioning
+The design is the playback core, in one process, with one session for each user. It leaves out search, recommendations, audio delivery, ads, payments and offline downloads. The catalog, the device gateway and the play history are ports.
 
-What the interviewer grades:
+![The components of the music streaming service](assets/music-streaming-service-lld/00-components.svg)
 
-- A play order that is a permutation of positions over a copy of the album or playlist. A shuffle toggle changes the order, and never the current track or the user queue.
-- A uniform shuffle (Fisher-Yates), and one exact rule for each of Next, Previous, a track end and the three repeat modes.
-- An explicit state machine with `Buffering`, instead of an `isPlaying` flag. The position moves only in `Playing`, and no timer moves it.
-- One active device for each user. A transfer, a lost device and a late event from an old device each have a defined result.
-- Commands and events that name the play they apply to, so two devices that press Next at the same time skip one track.
-- A listened time apart from the position, so a seek cannot make a play count for royalties.
-- No slow call under the lock. Catalog reads run before it, and pushes and the play log run after it.
-
-**Staff signal:** A strong answer proves that no order of device commands, late events and shuffle toggles can skip two tracks or count one play twice.
-
-## 2. What Are We Designing?
-
-The design is the playback core of a music streaming service, in one process, with one session for each user. It covers play contexts, the play order, the user queue, the devices of a user, play counts and playlist edits. It leaves out search, recommendations, audio files and their delivery, ads, payments and offline downloads. The catalog, the device gateway and the play history are ports. Audio delivery, the catalog store and the play history pipeline are HLD topics.
-
-One example runs through the note. Maya lives in India and has a phone and a laptop. Her collaborative playlist "Road Trip" holds five tracks, A to E, each 3:00 long. Her friend Ravi can edit it. She starts it at B on her phone, then adds X to the queue:
+One example runs through the note. Maya lives in India and has a phone and a laptop. Her collaborative playlist "Road Trip" holds five tracks, A to E, each 3:00 long. Her friend Ravi can edit it. She starts it at B on her phone, then calls `AddToQueue(X)`:
 
 ![Maya plays Road Trip from B](assets/music-streaming-service-lld/01-running-example.svg)
-
-The session keeps its own copy of the playlist, the context. The play order is a list of positions in that copy, and the cursor marks the current track. X waits in the user queue, so the apps show X, C, D, E as up next. Both devices show this state; only the phone plays the audio. The service supports these actions:
 
 | Action | What it does | Writes? |
 |---|---|---|
@@ -34,12 +33,12 @@ The session keeps its own copy of the playlist, the context. The play order is a
 | `Pause` / `Resume` | Stop the play clock, or ask the active device to play again. | Yes |
 | `Seek` | Move the position inside the current play. | Yes |
 | `Next` / `Previous` | Move forward or back in the play order. `Next` is a skip. | Yes |
-| `AddToQueue` | Add a track to the user queue. It plays after the current track. | Yes |
+| `AddToQueue` | Add a licensed catalog track to the user queue of this user. It plays after the current track and after the tracks queued before it. | Yes |
 | `SetShuffle` / `SetRepeat` | Change how the play order goes on. | Yes |
 | `Connect` / `Heartbeat` / `Disconnect` | Put a device online, keep it online, or take it offline. | Yes |
 | `Transfer` | Make another online device the active device, at the current position. | Yes |
 | `Report` | Apply an event from the active device: buffer ready, buffer empty, track ended or load failed. | Yes |
-| `Create` / `Add` / `Remove` | Edit a playlist. `Remove` names an entry ID. | Yes |
+| `Create` / `Add` / `Remove` | Edit a shared playlist. `Add` puts a track at the end, and `Remove` names an entry ID. | Yes |
 | `State` | Return a copy of the playback, with the up next list and the devices. | No |
 
 ## 3. Glossary
@@ -52,7 +51,7 @@ The session keeps its own copy of the playlist, the context. The play order is a
 | Context | A copy of the playable tracks of one album or playlist, made when `Play` runs. Later edits do not change it. |
 | Play order | A permutation of the context positions. Without shuffle, it is 0, 1, 2 and so on. |
 | Cursor | The place in the play order of the newest context track that played. |
-| User queue | The tracks that the user added with `AddToQueue`. They play before the play order goes on. |
+| User queue | The tracks that the user added with `AddToQueue`. They play before the play order goes on, and only the session of that user holds them. |
 | Up next | The tracks that `Next` plays, in order: the user queue, then the play order after the cursor. |
 | Cycle | One pass through the play order. `RepeatAll` starts a new cycle after the last track. |
 | Play | One playback of one track, with its own `PlayID`. A repeat of the same track is a new play. |
@@ -71,19 +70,19 @@ The session keeps its own copy of the playlist, the context. The play order is a
 
 | Question | What it changes |
 |---|---|
-| Can two devices of one user play audio at the same time? | No: one device is active, and the others are remote controls. This adds `Session.active` and `Transfer`. |
-| What does shuffle do when the user turns it on in the middle of an album? | The current track stays, and the other tracks get a random order. This needs a permutation over a copy, not a shuffle of the playlist. |
-| Where do "add to queue" tracks go? | Into a separate user queue that plays first and that shuffle does not touch. This adds `PlayOrder.queue`. |
-| What does Previous do? | After 3 s it restarts the track; before that, it goes back one track. This sets `RestartAfter` and `PlayOrder.Previous`. |
-| What happens to the playback when someone edits the playlist? | Nothing: the session plays a copy made at `Play`. This makes `Context` a value type. |
-| Can a playlist hold the same track two times? | Yes, so edits name an entry ID, not a track or an index. This adds `Entry`. |
-| Do free users have limits? | 6 skips in any 60 minutes. This adds `Plan` and a sliding window of skip times. |
-| Who knows that a track ended? | The active device, because the session has no audio. This adds `Report` and `DeviceEvent`, which drive the state machine. |
-| What if the active device disappears? | No heartbeat for 30 s puts it offline, and the playback pauses at the time of its last heartbeat. This adds `SweepDevices`. |
-| When does a play count for royalties? | After 30 s of listened time, one time for each play. This adds `listened`, apart from the position. |
-| Must the service check licenses? | Yes: a track with no license in the user's country stays out of the context and the queue. This adds the `Access` port. |
+| What happens to the playback when someone edits the playlist? | Nothing: the session plays a copy made at `Play`. Layer 1. |
+| Can a playlist hold the same track two times? | Yes, so edits name an entry ID, and the order holds positions. Layer 1. |
+| Must the service check licenses? | Yes, for each track: a track with no license in the user's country stays out of the context and the queue. Layer 1. |
+| Does a queued track play once before the context goes on, or does it join the list? | It plays once, first, as in Spotify. Layer 2. |
+| What does shuffle do in the middle of an album? | The current track stays, and the other tracks get a random order. Layer 3. |
+| Who knows that a track ended? | The active device, because the session has no audio. Layer 4. |
+| What does Previous do? | After 3 s it restarts the track; before that, it goes back one track. Layer 4. |
+| Can two devices of one user play audio at the same time? | No: one device is active, and the others are remote controls. Layers 5 and 6. |
+| What if the active device disappears? | No heartbeat for 30 s puts it offline, and the playback pauses at its last heartbeat. Layer 6. |
+| Do free users have limits? | 6 skips in any 60 minutes. Layer 7. |
+| When does a play count for royalties? | After 30 s of listened time, one time for each play. Layer 8. |
 
-**Assumptions:** one process with one `Session` for each user; the catalog, the device gateway and the play history are ports; each device holds a connection and gets pushes; the audio server checks the license again before it sends audio; the license list of a track does not change during a play.
+**Assumptions:** one process with one `Session` for each user; the catalog, the device gateway and the play history are ports; each device holds a connection and gets pushes; the audio server checks the license again before it sends audio.
 
 ## 5. Requirements and Use Cases
 
@@ -105,67 +104,593 @@ The session keeps its own copy of the playlist, the context. The play order is a
 | License check | Ravi adds Z, which has no license in India, to Road Trip. | Z is not in Maya's context. `Play` from Z and `AddToQueue(Z)` get `ErrNotLicensed`. |
 | Playlist edit during playback | Ravi removes C while Maya listens. | Maya's up next still holds C. The next `Play` leaves C out. |
 
-## 6. How We Derive the Entities
+**Try it yourself:** sketch the classes and their operations, then read on.
 
-**Nouns:** user, album, playlist, device, track, queue, shuffle, repeat, playback, tracks up next, free user, license, country, audio, play, royalties, listened time.
+## 6. Layer 1: A Play Order Over a Copy
+
+**Requirement:** Ravi removes A while Maya plays B. Maya's next track is still C, and the next `Play` leaves A out.
+
+**First attempt: the session stores an index into the live playlist.**
+
+```text
+playlist   [A, B, C, D, E]; current index 1 (B)
+Ravi       removes A: [B, C, D, E]; index 1 is now C
+Next       index 2: D
+result     C never plays
+```
+
+**Fails because:** a collaborator's edit shifts the indices under the cursor, which breaks Playlist edit during playback.
+
+**Invariant (safety):** the context of a play never changes after `Play`, and the current track is `ctx.Tracks[order[pos]]`.
+
+**Smallest change:** `Play` copies the playable tracks into a `Context` before it takes the session lock. The play order is a permutation of the context positions, and the cursor is a place in that order:
+
+```text
+Playlists.Tracks("road-trip")  [A, B, C, D, E]
+Catalog.Tracks(ids)            duration and markets of each
+Access.Check(Maya, t)          drop each track not licensed in India
+context  [A, B, C, D, E]       never changes
+order    [0 1 2 3 4]           positions in the context
+cursor   1 (B)                 the place in the order
+```
+
+A license belongs to a track, so an album plays without its blocked tracks, and `Play` from a blocked track gets `ErrNotLicensed`. Positions also handle duplicates: B at positions 1 and 3 plays once at each. Edits to the playlist name an `Entry` ID, so two collaborators who remove two copies of one track each remove the copy they saw.
+
+| Operation | Context | What changes |
+|---|---|---|
+| `Play` | A new copy | The order and the cursor start again, and the user queue starts empty. |
+| `SetShuffle` | The same copy | `order` becomes a new permutation, such as `[1 4 0 3 2]`. |
+| `AddToQueue` | The same copy | The track goes to the end of `queue`. |
+| `Next` / `Previous` | The same copy | `cursor` moves, or `Next` takes the first track of `queue`. |
+| A playlist edit by Ravi | The same copy | Nothing in Maya's session until her next `Play`. |
+
+> [!IMPORTANT]
+> **P1. Play a copy, and keep the order as positions over it.** Holds when the source can change during the use, and the use must be stable until the user starts it again.
+
+## 7. Layer 2: The User Queue
+
+**Requirement:** Maya adds X, then skips B: X plays, then C. A shuffle toggle does not move X.
+
+**First attempt: insert X into the play order after the cursor.**
+
+```text
+order        [B, C, D, E], cursor on B; add X
+insert       [B, X, C, D, E]
+shuffle on   [B, D, E, X, C]: X now plays fourth
+shuffle off  the order is positions again: X is gone
+```
+
+**Fails because:** X is a request for "next", not a part of the context, so shuffle and repeat move it or lose it. That breaks Queue before context.
+
+**Invariant (safety):** the user queue plays first, one time for each track, in the order added; shuffle and repeat never touch it, and a queue item does not move the cursor.
+
+**Smallest change:** `PlayOrder.queue`, a separate list. `Next` takes from it first; `Previous` from a queue item goes back to the cursor track. This is the Iterator pattern: callers ask `PlayOrder` for the next item and never index the context:
+
+```go
+// Next moves to the next item after a user skip or a track end. It returns
+// false at the end of the order with RepeatOff.
+func (o *PlayOrder) Next() (Item, bool) {
+	if len(o.queue) > 0 { // the user queue plays first; the cursor stays
+		o.cur, o.queue = Item{Track: o.queue[0], Index: -1}, o.queue[1:]
+		return o.cur, true
+	}
+	if o.pos+1 < len(o.order) {
+		o.pos++
+		o.cur = o.at(o.pos)
+		return o.cur, true
+	}
+	if o.repeat == RepeatOff { // the end of the order
+		return Item{}, false
+	}
+	o.newCycle()
+	o.cur = o.at(o.pos)
+	return o.cur, true
+}
+
+// Ended moves on after the active device played the current track to its end.
+func (o *PlayOrder) Ended() (Item, bool) {
+	if o.repeat == RepeatOne { // only a track end repeats the track
+		return o.cur, true
+	}
+	return o.Next()
+}
+
+// Previous moves back one track in the play order. It returns false when the
+// cursor is on the first track of the cycle; the caller then restarts the track.
+func (o *PlayOrder) Previous() (Item, bool) {
+	if o.cur.Index < 0 { // from a user queue item, back to the cursor track
+		o.cur = o.at(o.pos)
+		return o.cur, true
+	}
+	if o.pos == 0 {
+		return o.cur, false
+	}
+	o.pos--
+	o.cur = o.at(o.pos)
+	return o.cur, true
+}
+```
+
+`Next`, `Ended` and `Previous` take O(1). `UpNext` reads the user queue, then the order after the cursor.
+
+| | `PlaylistStore.Add` | `AddToQueue` |
+|---|---|---|
+| Who calls it | Any collaborator, such as Ravi | The listener, Maya |
+| What changes | The shared playlist, for every user | Only Maya's playback |
+| Where the track goes | The end of `Playlist.Entries` | The end of the user queue |
+| When Maya hears it | After her next `Play` | After the current track and the tracks queued before it |
+| How long it stays | Until a user removes it | One play |
+
+One editable list, as in YouTube Music, is correct only when an added track joins the list.
+
+> [!IMPORTANT]
+> **P2. Keep a one-time request in a list apart from the sequence it interrupts.** Holds when the request must survive reorders of the sequence, and must not repeat with it.
+
+## 8. Layer 3: A Uniform Shuffle
+
+**Requirement:** Maya turns shuffle on during B. B goes on as the same play, and each order of the other tracks has the same chance.
+
+**First attempt: swap each position with any position.**
+
+```text
+input   [A, B, C]
+loop    for each i: j = IntN(3); swap s[i], s[j]
+draws   3 × 3 × 3 = 27 sequences for 6 orders
+counts  ABC 4  ACB 5  BAC 5  BCA 5  CAB 4  CBA 4
+```
+
+**Fails because:** 27 is not a multiple of 6, so some orders come up more often: ACB has 5/27 = 18.5% instead of 16.7%. That breaks Shuffle keeps the current track, which needs a uniform order. A random track on each `Next` fails too: a repeat in the first 10 of 50 tracks has a 62% chance.
+
+**Invariant (safety):** while shuffle stays on, each context position plays at most once in a cycle, and every order of the other positions has the same chance.
+
+**Smallest change:** Fisher-Yates around the current track. The current track goes to the front, and only the other n − 1 positions get the shuffle. Walk i from the last position down to 1, pick j uniformly in `[0, i]`, and swap; position i is then final, so the draws make n! sequences, one for each order:
+
+![Shuffle on and off during B](assets/music-streaming-service-lld/04-shuffle-toggle.svg)
+
+```go
+// SetShuffle builds a new order around the cursor track. The current track
+// and the user queue do not change.
+func (o *PlayOrder) SetShuffle(on bool) {
+	if on == o.shuffle {
+		return
+	}
+	o.shuffle = on
+	o.reorder(o.order[o.pos])
+}
+
+// reorder builds a new order that starts from the context index i and puts
+// the cursor on i.
+func (o *PlayOrder) reorder(i int) {
+	if o.shuffle {
+		o.order, o.pos = shuffled(len(o.ctx.Tracks), i, o.rnd), 0
+	} else {
+		o.order, o.pos = identity(len(o.ctx.Tracks)), i
+	}
+}
+
+// newCycle starts the order again after its last track. A shuffled cycle gets
+// a new permutation whose first track is not the last track of the old cycle.
+func (o *PlayOrder) newCycle() {
+	n := len(o.order)
+	if !o.shuffle || n == 1 {
+		o.pos = 0
+		return
+	}
+	last := o.order[n-1]
+	first := o.rnd.IntN(n - 1) // any index except last
+	if first >= last {
+		first++
+	}
+	o.order, o.pos = shuffled(n, first, o.rnd), 0
+}
+
+// shuffled returns the indices 0..n-1 with first at the front and the other
+// indices in uniform random order (Fisher-Yates).
+func shuffled(n, first int, rnd Rand) []int {
+	order := make([]int, 0, n)
+	order = append(order, first)
+	for i := range n {
+		if i != first {
+			order = append(order, i)
+		}
+	}
+	rest := order[1:]
+	for i := len(rest) - 1; i > 0; i-- {
+		j := rnd.IntN(i + 1) // j in [0, i]: a position that is not fixed yet
+		rest[i], rest[j] = rest[j], rest[i]
+	}
+	return order
+}
+```
+
+A new shuffled cycle never starts with the track that ended the old one: `IntN(n - 1)` and the `+1` step give every position except `last` the same chance. Shuffle off puts the cursor on the context position of the current track, so the context goes on in its own order.
+
+### Your turn
+
+Order `[0 1 2 3 4]`, cursor on B (1). Shuffle on: the rest is `[0 2 3 4]`, and the draws are `IntN(4) = 1`, `IntN(3) = 2`, `IntN(2) = 0`. What is the new order?
+
+<details><summary>Answer</summary>[1 4 0 3 2], which is B E A D C. i = 3 swaps rest[3] and rest[1]: [0 4 3 2]. i = 2 keeps it. i = 1 swaps rest[1] and rest[0]: [4 0 3 2]. B stays in front.</details>
+
+> [!WARNING]
+> `rnd.IntN(i)` in place of `rnd.IntN(i + 1)` is Sattolo's algorithm. It makes only cyclic permutations, so most orders never come up. `TestShuffledIsUniform` runs every draw sequence and finds this mistake.
+
+> [!IMPORTANT]
+> **P3. Prove a shuffle: count the orders that all draw sequences give.** Holds when the input is small enough to run every sequence, and the shuffle takes its random numbers from a port.
+
+## 9. Layer 4: The Play Clock and the Track End
+
+**Requirement:** B plays on the phone. The position on every device is right, and C starts when the phone has played B to its end.
+
+**First attempt: a server timer that moves the position each second and ends the track at 3:00.**
+
+```text
+0:00   BufferReady; server timer for the end at 3:00
+1:10   the phone waits 4 s for data
+3:00   timer: B ends; C starts
+phone  at 2:56: Maya loses the last 4 s of B
+```
+
+**Fails because:** the server has no audio, so its timer fires early as soon as the device waits for data. A tick each second also costs 10 million callbacks a second for 10 million users. That breaks Start a context.
+
+**Invariant (safety):** the position moves only in `Playing`, as `offset + (now − since)` up to the duration, and only a report from the active device ends a track.
+
+**Smallest change:** a lazy play clock. `offset` is the position when the clock last stopped or moved, and `since` is when it last started. `checkpoint` moves `now − since` into `offset` at every transition out of `Playing`. The active device reports `BufferReady`, `BufferEmpty`, `TrackEnded` and `LoadFailed`:
+
+```go
+// position is the position of the current play at now. The play clock runs
+// only in Playing, so no timer moves it.
+func (ss *Session) position(now time.Time) time.Duration {
+	if ss.state != Playing {
+		return ss.offset
+	}
+	return min(ss.offset+max(0, now.Sub(ss.since)), ss.duration())
+}
+```
+
+```go
+// Report applies an event from the active device. An event from another
+// device, or about an old play, gets ErrStale and changes nothing.
+func (s *Service) Report(u UserID, ev DeviceEvent) error {
+	return s.locked(u, func(ss *Session, now time.Time, fx *effects) error {
+		d, err := ss.device(ev.Device)
+		if err != nil {
+			return err
+		}
+		if ss.active != d.ID || ss.state == Idle || ev.Play != ss.play {
+			return ErrStale
+		}
+		d.seen = now // an event also shows that the device is there
+		switch {
+		case ev.Kind == BufferReady && ss.state == Buffering:
+			ss.state, ss.since, ss.failures = Playing, now, 0
+		case ev.Kind == BufferEmpty && ss.state == Playing:
+			s.checkpoint(ss, now, fx)
+			ss.state = Buffering
+		case ev.Kind == TrackEnded && (ss.state == Playing || ss.state == Buffering):
+			s.checkpoint(ss, now, fx)
+			_, ok := ss.order.Ended()
+			s.advance(ss, ok)
+		case ev.Kind == LoadFailed && ss.state == Buffering:
+			ss.failures++
+			if ss.failures >= s.cfg.MaxLoadFailures {
+				ss.state, ss.reason = Paused, TooManyFailures
+			} else {
+				_, ok := ss.order.Next() // not a user skip
+				s.advance(ss, ok)
+			}
+		default:
+			return nil // a legal event that changes nothing in this state
+		}
+		s.changed(ss, now, fx)
+		return nil
+	})
+}
+```
+
+`Buffering` keeps the clock stopped until the device plays, so one rule covers a resume, a transfer and a retry after load failures. `RepeatOne` changes only what a track end does: `Ended` returns the same track as a new play, and `Next` still moves on. Three load failures in a row pause the session with `TooManyFailures`.
+
+> [!IMPORTANT]
+> **P4. Let the component that does the work report its end, and compute the progress on read.** Holds when the server cannot observe the work, and progress is a linear function of time between reports.
+
+## 10. Layer 5: Commands That Name Their Play
+
+**Requirement:** the phone and the laptop press Next for play-1 at the same time. One `Next` succeeds, the other gets `ErrStale`, and C plays.
+
+**First attempt: `Next` means "skip the current track".**
+
+```text
+phone    Next: skip B; C starts as play-2
+laptop   Next: skip C; D starts as play-3
+result   two skips used; C never plays
+```
+
+**Fails because:** a command about the current track is not safe to apply two times, which breaks One skip for two presses.
+
+**Invariant (safety):** `Next`, `Previous`, `Seek` and every `DeviceEvent` name a play, and only the current play accepts them.
+
+**Smallest change:** each new play gets a new `PlayID`, even a repeat of the same track. `current` checks the device and the play before any change, and `Next` checks the play before the skip limit, so a stale press does not use a skip:
+
+```go
+// current checks that dev is connected and that play is the current play.
+func (ss *Session) current(dev DeviceID, play PlayID) (*Device, error) {
+	d, err := ss.device(dev)
+	if err != nil {
+		return nil, err
+	}
+	if ss.state == Idle {
+		return nil, ErrWrongState
+	}
+	if play != ss.play {
+		return nil, ErrStale
+	}
+	return d, nil
+}
+```
+
+```go
+// Next skips the play named by play. A second Next for the same play gets
+// ErrStale, so two devices that press Next together skip one track.
+func (s *Service) Next(u UserID, dev DeviceID, play PlayID) error {
+	return s.locked(u, func(ss *Session, now time.Time, fx *effects) error {
+		d, err := ss.current(dev, play)
+		if err != nil {
+			return err
+		}
+		if !ss.allowSkip(now) {
+			return ErrSkipLimit
+		}
+		ss.claim(d)
+		s.checkpoint(ss, now, fx)
+		_, ok := ss.order.Next()
+		s.advance(ss, ok)
+		s.changed(ss, now, fx)
+		return nil
+	})
+}
+```
+
+![Two Next presses and a late event on one lock](assets/music-streaming-service-lld/05-two-next-race.svg)
+
+In the figure, the phone's `Next(play-1)` takes the lock first and moves B to C as play-2. The laptop's `Next(play-1)` and the phone's late `TrackEnded(play-1)` then get `ErrStale`, with no change and no skip.
+
+Each `Session` has its own mutex, and `with` runs the effects after the unlock. A version on every command would also reject a skip after an unrelated change, such as a shuffle toggle on another device; the play ID rejects only a command about an old track.
+
+```go
+// effects holds calls that must run after the session lock is released.
+type effects []func()
+
+func (fx *effects) add(f func()) { *fx = append(*fx, f) }
+
+func (s *Service) with(ss *Session, fn func(ss *Session, now time.Time, fx *effects) error) error {
+	var fx effects
+	ss.mu.Lock()
+	err := fn(ss, s.clock.Now(), &fx)
+	ss.mu.Unlock()
+	for _, f := range fx {
+		f()
+	}
+	return err
+}
+```
+
+### Your turn
+
+`RepeatOne` is on. B ends, B starts again as play-2, and then the phone's late `TrackEnded(play-1)` arrives. What happens?
+
+<details><summary>Answer</summary>ErrStale, and nothing changes. The event names play-1, and the current play is play-2, so a late event for the first B cannot end the second B.</details>
+
+> [!IMPORTANT]
+> **P5. Make a relative command name the item it acts on.** Holds when two clients can send the same relative command, and the server can tell the current item from an old one.
+
+## 11. Layer 6: One Active Device
+
+**Requirement:** the phone goes into a tunnel at 1:40. At 2:15 the sweep puts it offline, and the session is `Paused` at 1:40.
+
+**First attempt: the sweep pauses the session at the time of the sweep.**
+
+```text
+1:40   last heartbeat from the phone; the audio stops
+2:15   sweep: phone silent for 35 s; pause at 2:15
+resume at 2:15: Maya never heard 1:40 to 2:15
+```
+
+**Fails because:** the phone stopped the audio at about its last heartbeat, so 35 s of the track are skipped. That breaks Lost device.
+
+**Invariant (safety):** a user has at most one active device, and it is online; when it is lost, the clock stops at its last heartbeat.
+
+**Smallest change:** one field, `Session.active`, names the active device, so two active devices cannot be stored. `drop` stops the play clock at `d.seen`, the last heartbeat:
+
+```go
+// drop puts a device offline. If it was the active device, the play clock
+// stops at time at, when the session last heard from the device, and the
+// session pauses.
+func (s *Service) drop(ss *Session, d *Device, at time.Time, fx *effects) {
+	d.Online = false
+	if ss.active != d.ID {
+		return
+	}
+	ss.active = ""
+	if ss.state == Playing || ss.state == Buffering {
+		s.checkpoint(ss, at, fx)
+		ss.state, ss.reason = Paused, DeviceLost
+	}
+}
+```
+
+A transfer makes the target active at the current position, in `Buffering`. `Report` accepts events only from the active device, so after a transfer with 1 s of B left, the phone's `TrackEnded` gets `ErrStale`, and C is not skipped. A lost device that comes back is `Online`, not `Active`.
+
+> [!IMPORTANT]
+> **P6. Store the one active member as one field, and stop its clock at the last time you heard from it.** Holds when members can vanish with no message, and a heartbeat bounds when they were last alive.
+
+## 12. Layer 7: The Free Skip Limit
+
+**Requirement:** Maya, on the free plan, skips 6 times in 6 minutes, then a 7th time: `ErrSkipLimit`. At 61 minutes a skip works again.
+
+**First attempt: a counter that resets at the top of each hour.**
+
+```text
+12:57 to 12:59   6 skips; counter 6
+13:00            counter reset to 0
+13:00 to 13:02   6 more skips: 12 skips in 5 minutes
+```
+
+**Fails because:** the limit is 6 skips in any 60 minutes, and a fixed window allows twice that across the reset. That breaks Free skip limit.
+
+**Invariant (safety):** a free user has at most 6 accepted skips in any 60-minute window; a refused skip changes nothing.
+
+**Smallest change:** a sliding window of skip times. `allowSkip` drops the times that left the window, refuses a skip when 6 remain, and otherwise adds `now`. A refused skip returns before `changed`, so the version stays the same:
+
+```go
+// allowSkip records a user skip at now if the plan allows one more skip in
+// the sliding window.
+func (ss *Session) allowSkip(now time.Time) bool {
+	p := ss.user.Plan
+	if p.SkipLimit == 0 {
+		return true
+	}
+	cut := now.Add(-p.SkipWindow)
+	i := 0
+	for i < len(ss.skips) && !ss.skips[i].After(cut) {
+		i++
+	}
+	ss.skips = ss.skips[i:]
+	if len(ss.skips) >= p.SkipLimit {
+		return false
+	}
+	ss.skips = append(ss.skips, now)
+	return true
+}
+```
+
+A track end, `Previous` and a load failure are not skips. `Free` and `Premium` are two values of `Plan`, not two classes.
+
+> [!IMPORTANT]
+> **P7. Enforce "N in any window" with a sliding log of times.** Holds when N is small, so the log stays short, and the limit must hold for every window, not only calendar ones.
+
+## 13. Layer 8: Play Counts
+
+**Requirement:** Maya listens 25 s, seeks to 2:00, listens 4 s, pauses, then listens 6 s more and pauses. No count at 29 s; one count with 35 s at the second pause.
+
+**First attempt: count the play when the position passes 30 s.**
+
+```text
+0:00   BufferReady; Seek(2:55)
+0:05   position 3:00, past 30 s: counted
+sound  5 s of audio for one royalty play
+```
+
+**Fails because:** a seek moves the position without sound, which breaks Play count.
+
+**Invariant (safety):** a play goes to the `PlayLog` at most once, and only after 30 s of listened time; a seek does not change the listened time.
+
+**Smallest change:** `listened`, apart from the position. `checkpoint` adds the run time to both; `Seek` sets `offset` only:
+
+```go
+// checkpoint moves the time since the play clock started into the position
+// and the listened time, then counts the play once it reaches CountAfter.
+// It changes nothing unless the state is Playing.
+func (s *Service) checkpoint(ss *Session, t time.Time, fx *effects) {
+	if ss.state != Playing {
+		return
+	}
+	run := max(0, min(t.Sub(ss.since), ss.duration()-ss.offset))
+	ss.offset += run
+	ss.listened += run
+	ss.since = t
+	if !ss.counted && ss.listened >= s.cfg.CountAfter {
+		ss.counted = true
+		e := PlayEvent{User: ss.user.ID, Play: ss.play, Track: ss.order.Current().Track.ID,
+			Context: ss.order.Context().Ref, Listened: ss.listened}
+		fx.add(func() { s.log.Record(e) })
+	}
+}
+```
+
+`run` stops at the end of the track, so a silent phone cannot add listened time past the duration. `since = t` makes a second call safe, `counted` makes the count one time for each play, and the play log keeps each `(User, Play)` pair once. A track shorter than 30 s never counts.
+
+> [!IMPORTANT]
+> **P8. Count a reward from the measured activity, not from a position the user controls.** Holds when the user can move the position for free, and the reward pays for the activity.
+
+## 14. How We Derive the Entities
 
 | Noun | Becomes | Reason |
 |---|---|---|
-| User | Value Object → `User` | The session keeps a copy of the account: ID, plan and country. The account service owns the real record. |
-| Album | Value Object → `Album` | Catalog data. The catalog owns it; this design only reads it. |
+| Session | Entity → `Session` | From "the playback": one for each user, with the state machine, the devices, the current play and the skips. The name is `Session` because it holds more than the playback. |
+| Play order | Entity → `PlayOrder` | From "shuffle keeps the current track": the order must live apart from the tracks. It holds the permutation, the cursor and the user queue, and all three change. |
+| Item | Value Object → `Item` | One track in the play order or in the user queue. |
+| Context | Value Object → `Context` | From "a playlist edit does not change the playback": `Play` copies the playable tracks. Nothing changes the copy. |
+| Context reference | Value Object → `ContextRef` | Names the album or the playlist that a context came from. The apps and the play log show it. |
+| Catalog | Interface → `Catalog` | A port. Another system owns the albums and the tracks, and `resolve` reads them before the lock. |
+| Playlists | Interface → `Playlists` | A port that gives the track IDs of a playlist. `Service` reads playlists only through it. |
+| Playlist store | Entity → `PlaylistStore` | From "users edit playlists together": one store owns every playlist under one lock. It also implements `Playlists`. |
 | Playlist | Entity → `Playlist` | Has an ID, an owner and entries that users change. `Version` goes up on each edit. |
+| Entry | Entity → `Entry` | From "a playlist can hold one track two times": each place in a playlist has its own ID, and edits name it. |
+| Service | Entity → `Service` | The one stateful component that owns the sessions. It reads the catalog before the lock and runs the effects after it. |
+| Notifier | Interface → `Notifier` | From "every device shows the playback": a port that pushes each new `StateView` to one device. |
+| State view | Derived → `StateView` | A read-only copy of a session, built for each push. Nothing stores it. |
+| Up next | Derived → `StateView.UpNext` | Calculated from the user queue and the play order for each push. Never stored. |
+| Device view | Value Object → `DeviceView` | One device as the apps show it, inside a `StateView`. |
+| Track | Value Object → `Track` | Catalog data: duration and markets. The markets are on the track, because a playlist mixes albums and one album can hold tracks with different rights. |
+| Album | Value Object → `Album` | Catalog data. `Catalog` owns it; this design only reads it. |
 | Device | Entity → `Device` | Has an ID and a lifecycle: offline, online, active. |
-| Track | Value Object → `Track` | Catalog data: duration and markets. It never changes during a play. |
-| Queue | Attribute → `PlayOrder.queue` | A list of tracks inside the play order, with no identity of its own. |
-| Shuffle | Attribute → `Session.shuffle` | A flag. When it changes, `PlayOrder.SetShuffle` builds a new order. |
-| Repeat | Attribute → `Session.repeat` | An enum, `RepeatMode`, that the next context also uses. |
-| Playback | Entity → `Session` | One for each user, with the state machine, the active device and the current play. |
-| Tracks up next | Derived → `StateView.UpNext` | Calculated from the user queue and the play order for each push. Never stored. |
-| Free user | Value Object → `Plan` | The skip limit of a subscription. `Free` and `Premium` are two values of one type, not two classes. |
-| License | Interface → `Access` | A strategy: the region rule today, and rules such as an explicit-content filter later. |
-| Country | Attribute → `User.Country` | `Access` compares it with `Track.Markets`. |
-| Audio | Event → `DeviceEvent` | The session has no audio. The active device reports buffer ready, buffer empty, track ended and load failed as immutable events. |
+| Device event | Event → `DeviceEvent` | From "the device that plays the audio reports when a track ends": the session has no audio. The active device reports buffer ready, buffer empty, track ended or load failed. |
+| User | Value Object → `User` | The session keeps a copy of the account: ID, plan and country. The account service owns the real record. |
+| Plan | Value Object → `Plan` | From "a free user can skip 6 tracks in an hour": the skip limit of a subscription. `Free` and `Premium` are two values of one type, not two classes. |
+| Access | Interface → `Access` | From "a track with no license in the user's country does not play": a strategy that decides if a user may play a track. One check can join several rules, such as region and explicit content. |
+| Region access | Implementation → `RegionAccess` | Implements `Access`: it compares the user's country with the markets of the track. |
+| Country | Value Object → `Country` | An ISO country code. `User.Country` holds it, and `Access` compares it with `Track.Markets`. |
 | Play | Attribute → `Session.play` | The current play is a `PlayID` and the clock fields in the session. Only a counted play leaves the session, as a `PlayEvent`. |
-| Royalties | Interface → `PlayLog` | A port. The royalty system reads the play log; this design only writes counted plays to it. |
+| Play event | Event → `PlayEvent` | One counted play: the user, the track, the context and the listened time. The session sends it to the play log. |
+| Play log | Interface → `PlayLog` | From "a play counts for royalties": a port. This design only writes counted plays; the royalty system reads them. |
 | Listened time | Attribute → `Session.listened` | A duration that only the play clock changes. |
-
-`Context`, `PlayOrder` and `Entry` come from requirements. A playlist edit must not change the tracks that play, so `Play` copies them into a `Context`. Shuffle and repeat need an order apart from the copy, so `PlayOrder` holds it. A playlist can hold one track two times, so each place in a playlist is an `Entry` with an ID. `Notifier` comes from "every device shows the playback".
+| Queue | Attribute → `PlayOrder.queue` | The user queue: a list of tracks inside the play order, with no identity of its own. |
+| Shuffle | Attribute → `Session.shuffle` | A flag. When it changes, `PlayOrder.SetShuffle` builds a new order. |
+| Repeat mode | Value Object → `RepeatMode` | An enum with three values. `Session.repeat` holds it, and the next context also uses it. |
+| Clock | Interface → `Clock` | A port that gives the time. Tests move it to check skips and the 30-second rule. |
+| Real clock | Implementation → `RealClock` | Implements `Clock` with the `time` package. |
+| Rand | Interface → `Rand` | A port that gives random numbers for the shuffle. Tests make the shuffle fixed. |
+| Global rand | Implementation → `GlobalRand` | Implements `Rand` with the `math/rand/v2` top-level functions. |
+| Config | Value Object → `Config` | The limits and timeouts, fixed at start. |
+| Deps | Value Object → `Deps` | The ports that `NewService` gets, in one struct. |
 
 **Responsibilities:** each type that the design keeps, with its one responsibility.
 
 ```text
-Service       owns one Session for each user; resolves contexts before the lock; runs effects after it
-Session       the playback of one user: state, active device, current play, play clock and skips
-PlayOrder     the play order over one context: cursor, user queue, shuffle and repeat rules
-Context       a copy of the playable tracks of one album or playlist
-ContextRef    names an album or a playlist
-Item          one track in the play order or in the user queue
-Device        one app of a user: online or offline, and the time of its last heartbeat
-Library       owns the playlists; edits name an entry ID
-Playlist      an ordered list of entries, with an owner and a version
-Entry         one place in a playlist, with its own ID
-Track         catalog data: duration and markets
-Album         catalog data: an ordered list of tracks
-User          a copy of the account: plan and country
-Plan          the skip limit of a subscription
-DeviceEvent   one report from the active device about one play
-DeviceView    one device as the apps show it
-StateView     a read-only copy of a session, sent in each push
-PlayEvent     one counted play, for the play log
-Config        the limits and timeouts
-Catalog       gives albums and tracks
-Playlists     gives the track IDs of a playlist
-Access        decides if a user may play a track
-RegionAccess  Access that compares the user's country with the track's markets
-Notifier      pushes a StateView to one device
-PlayLog       stores each counted play one time
-Clock         gives the time
-RealClock     Clock over the time package
-Rand          gives random numbers for the shuffle
-GlobalRand    Rand over the math/rand/v2 top-level functions
+Service        owns one Session for each user; resolves contexts before the lock; runs effects after it
+Session        the playback of one user: state, active device, current play, play clock and skips
+PlayOrder      the play order over one context: cursor, user queue, shuffle and repeat rules
+Context        a copy of the playable tracks of one album or playlist
+ContextRef     names an album or a playlist
+Item           one track in the play order or in the user queue
+Device         one app of a user: online or offline, and the time of its last heartbeat
+PlaylistStore  owns the playlists; edits name an entry ID
+Playlist       an ordered list of entries, with an owner and a version
+Entry          one place in a playlist, with its own ID
+Track          catalog data: duration and markets
+Album          catalog data: an ordered list of tracks
+User           a copy of the account: plan and country
+Plan           the skip limit of a subscription
+Country        an ISO country code
+RepeatMode     what happens after the last track or at a track end: off, all or one
+DeviceEvent    one report from the active device about one play
+DeviceView     one device as the apps show it
+StateView      a read-only copy of a session, sent in each push
+PlayEvent      one counted play, for the play log
+Config         the limits and timeouts
+Deps           the ports that NewService gets
+Catalog        gives albums and tracks
+Playlists      gives the track IDs of a playlist
+Access         decides if a user may play a track
+RegionAccess   Access that compares the user's country with the track's markets
+Notifier       pushes a StateView to one device
+PlayLog        stores each counted play one time
+Clock          gives the time
+RealClock      Clock over the time package
+Rand           gives random numbers for the shuffle
+GlobalRand     Rand over the math/rand/v2 top-level functions
 ```
 
-## 7. Core Types
+## 15. Core Types
 
 The full code, with a test for each requirement in this note, is in [labs/lld/music-streaming](../../labs/lld/music-streaming/). Run it with `go test -race ./...`.
 
@@ -367,7 +892,7 @@ type Catalog interface {
 	Tracks(ids []TrackID) map[TrackID]Track
 }
 
-// Playlists is called by Service outside the session lock; implemented by Library.
+// Playlists is called by Service outside the session lock; implemented by PlaylistStore.
 type Playlists interface {
 	Tracks(id PlaylistID) ([]TrackID, error)
 }
@@ -386,6 +911,17 @@ type Notifier interface {
 // It stores each (User, Play) pair at most once.
 type PlayLog interface {
 	Record(e PlayEvent)
+}
+
+// Deps holds the ports. NewService gets all of them; no method creates one.
+type Deps struct {
+	Clock     Clock
+	Rand      Rand
+	Catalog   Catalog
+	Playlists Playlists
+	Access    Access
+	Notifier  Notifier
+	PlayLog   PlayLog
 }
 ```
 
@@ -456,9 +992,9 @@ type Entry struct {
 	AddedBy UserID
 }
 
-// Library owns every playlist. One mutex guards them all, because users of
+// PlaylistStore owns every playlist. One mutex guards them all, because users of
 // different accounts edit the same collaborative playlist.
-type Library struct {
+type PlaylistStore struct {
 	mu        sync.Mutex
 	playlists map[PlaylistID]*Playlist
 	seq       int
@@ -479,9 +1015,19 @@ type Service struct {
 	notify    Notifier
 	log       PlayLog
 }
+
+// RegionAccess allows a track only in the countries of its license.
+type RegionAccess struct{}
+
+// RealClock is the production Clock: time.Now.
+type RealClock struct{}
+
+// GlobalRand uses the math/rand/v2 top-level source, which is safe for
+// concurrent use by many sessions.
+type GlobalRand struct{}
 ```
 
-## 8. Entity and Communication Diagram
+## 16. Entity and Communication Diagram
 
 ```mermaid
 classDiagram
@@ -539,7 +1085,7 @@ classDiagram
         +Report(u UserID, ev DeviceEvent) error
         +State(u UserID) (StateView, error)
     }
-    class Library {
+    class PlaylistStore {
         -mu sync.Mutex
         -playlists map of PlaylistID to Playlist
         -seq int
@@ -674,6 +1220,15 @@ classDiagram
         +Context ContextRef
         +Listened Duration
     }
+    class Deps {
+        +Clock Clock
+        +Rand Rand
+        +Catalog Catalog
+        +Playlists Playlists
+        +Access Access
+        +Notifier Notifier
+        +PlayLog PlayLog
+    }
     class Config {
         +RestartAfter Duration
         +CountAfter Duration
@@ -683,7 +1238,7 @@ classDiagram
     }
     %% ── Realizations ──
     RegionAccess ..|> Access
-    Library ..|> Playlists
+    PlaylistStore ..|> Playlists
     RealClock ..|> Clock
     GlobalRand ..|> Rand
     %% ── Aggregations ──
@@ -707,13 +1262,14 @@ classDiagram
     Context "1" *-- "*" Track
     Item "1" *-- "1" Track
     User "1" *-- "1" Plan
-    Library "1" *-- "*" Playlist
+    PlaylistStore "1" *-- "*" Playlist
     Playlist "1" *-- "*" Entry
     %% ── Associations ──
     Session "1" --> "0..1" Device : active
     Entry "*" --> "1" Track : track ID
     Album "*" --> "*" Track : track IDs
     %% ── Dependencies ──
+    Service ..> Deps : NewService
     Service ..> ContextRef : Play
     Service ..> DeviceEvent : Report
     Service ..> StateView : State and Push
@@ -726,131 +1282,29 @@ classDiagram
     Access ..> User : Check
 ```
 
-## 9. Design Patterns Used
+## 17. Design Patterns Used
 
 | Pattern | Where | Why it fits |
 |---|---|---|
-| Iterator | `PlayOrder` | Callers ask for `Next`, `Previous` or `Ended` and never index the context. Shuffle, repeat and the user queue stay inside one type. |
-| Strategy | `Access`, `RegionAccess` | License rules change by country and by account type. `resolve` and `AddToQueue` call `Check` in the same way for every rule. |
-| Adapter | `Catalog`, `Playlists`, `Notifier`, `PlayLog`, `Clock`, `Rand` | Each external system is behind one interface. Tests use fakes, and a scripted `Rand` makes each shuffle exact. |
-| Observer | `Notifier` | Every device of the user learns each change. A push runs after the unlock, so a slow device cannot hold the lock. |
-| Optimistic concurrency | `Session`, `DeviceEvent` | A command or event names the play that its sender saw. If the play changed, it gets `ErrStale`, so a double press or a late event changes nothing. |
+| Iterator | `PlayOrder` | Callers ask for `Next`, `Previous` or `Ended` and never index the context (Layer 2). |
+| Strategy | `Access`, `RegionAccess` | License rules change by country and by account type. `resolve` and `AddToQueue` call `Check` the same way for every rule. |
+| Adapter | `Catalog`, `Playlists`, `Notifier`, `PlayLog`, `Clock`, `Rand` | Each external system is behind one interface. A scripted `Rand` makes each shuffle exact. |
+| Observer | `Notifier` | Every device of the user gets each change, after the unlock. |
+| Optimistic concurrency | `Session`, `DeviceEvent` | A command or event names the play that its sender saw (Layer 5). |
 
 ### SOLID in This Design
 
-**Single Responsibility:** `PlayOrder` changes when the rules for next, back, shuffle or repeat change. `Session` changes when the state machine or the device rules change. `Library` changes when the playlist edit rules change. `RegionAccess` changes when the license rules change. `Service` changes when the API or the lock and effect rules change.
+**Single Responsibility:** `PlayOrder` changes when the rules for next, back, shuffle or repeat change. `Session` changes when the state machine or the device rules change. `PlaylistStore` changes when the playlist edit rules change. `RegionAccess` changes when the license rules change.
 
-**Open/Closed:** an explicit-content filter for a child account is a new `Access` that wraps `RegionAccess`. A plan with 10 skips an hour is a new `Plan` value. A push over a different protocol is a new `Notifier`. `Session` and `PlayOrder` do not change for any of them.
+**Open/Closed:** an explicit-content filter for a child account is a new `Access` type that wraps `RegionAccess`. A push over a different protocol is a new `Notifier` type. `Session` and `PlayOrder` do not change for either.
 
-**Liskov Substitution:** every `Access` returns nil or an error and never changes the track. Every `Catalog.Tracks` leaves out the IDs that do not exist and never returns a track under a different ID. Every `PlayLog` stores each `(User, Play)` pair at most once, because a retry can send the same record again. Every `Rand.IntN(n)` returns a value in `[0, n)`.
+**Liskov Substitution:** every `Access` returns nil or an error and never changes the track. Every `PlayLog` stores each `(User, Play)` pair at most once. Every `Rand.IntN(n)` returns a value in `[0, n)`.
 
-**Interface Segregation:** `Catalog` has two methods, and `Playlists` is a separate port, so the playback core never sees playlist edits. If the catalog client grows search and artist pages, put them on a different interface; playback needs only `Album` and `Tracks`. `Notifier` pushes whole states. If the gateway later needs device commands such as volume, add a separate `DeviceControl` port.
+**Interface Segregation:** `Catalog` has two methods, and `Playlists` is a separate port, so the playback core never sees playlist edits. If the gateway later needs device commands such as volume, add a separate `DeviceControl` port.
 
-**Dependency Inversion:** `NewService` gets every port in a `Deps` struct. No method calls `time.Now`, `rand.IntN` or the constructor of a port. All time comes through `Clock`, so a test can run the sweep exactly 35 s after the last heartbeat.
+**Dependency Inversion:** `NewService` gets every port in a `Deps` struct. No method calls `time.Now` or `rand.IntN`; all time comes through `Clock`, so a test can run the sweep exactly 35 s after the last heartbeat.
 
-## 10. Conceptual Foundations
-
-### A play order over a copy
-
-Maya plays Road Trip from B, and a naive session stores index 1 of the live playlist as the current track. Ravi removes A, so B moves to index 0 and index 1 is now C. Maya presses Next, and index 2 plays: D. C never plays.
-
-The fix keeps the order apart from the tracks:
-
-1. `Play` copies the playable tracks into a `Context`. Nothing changes the copy.
-2. The play order is a permutation of the context positions 0 to n − 1. Shuffle replaces the permutation; it never moves a track.
-3. The cursor is a place in the play order. The current context track is `ctx.Tracks[order[pos]]`.
-
-Positions also handle duplicates. A playlist with B at positions 1 and 3 has two different positions, so each copy of B plays once in a cycle. A track ID cannot tell the two copies apart.
-
-The user queue is a separate plain list. `Next` takes from it first and does not move the cursor. When the queue is empty, the play order goes on from the same place. This is the Iterator pattern: callers ask `PlayOrder` for the next item and never index the context.
-
-### The Fisher-Yates shuffle
-
-A uniform shuffle gives each of the n! orders the same chance. Fisher-Yates does it in one pass:
-
-1. Walk i from the last position down to 1.
-2. Pick j uniformly in `[0, i]`.
-3. Swap positions i and j. Position i is now final.
-
-The last position gets each of the n tracks with a chance of 1/n. The same step then runs on the n − 1 tracks that are left. The draws make n × (n − 1) × … × 2 = n! sequences with equal chances, and each sequence gives a different order.
-
-For a toggle, the current track goes to the front, and only the other n − 1 positions get the shuffle. `TestShuffledIsUniform` runs all 24 draw sequences for 4 other tracks and finds 24 different orders.
-
-### The play clock
-
-A timer can move the position: one tick each second for each user. For 10 million users that is 10 million timer callbacks each second. The server position also drifts from the device as soon as the device waits for data.
-
-The session stores two fields instead. `offset` is the position when the clock last stopped or moved. `since` is the time when the clock last started. In `Playing`, the position is `offset + (now − since)`, up to the track's duration. In every other state, it is `offset`:
-
-```go
-// position is the position of the current play at now. The play clock runs
-// only in Playing, so no timer moves it.
-func (ss *Session) position(now time.Time) time.Duration {
-	if ss.state != Playing {
-		return ss.offset
-	}
-	return min(ss.offset+max(0, now.Sub(ss.since)), ss.duration())
-}
-```
-
-Three rules keep the clock correct:
-
-1. The clock runs only in `Playing`. `BufferReady` from the active device starts it.
-2. Every transition out of `Playing` calls `checkpoint` first. It moves `now − since` into `offset` and into the listened time.
-3. A seek sets `offset` only. The listened time does not change, so a seek cannot make a play count.
-
-The session has no timer for the track end either. The active device plays the audio, so it reports `TrackEnded`.
-
-### Commands that name their play
-
-Maya's phone and laptop both show B. Both send Next in the same second. If Next means "skip the current track", the session skips B, then skips C. Maya used two skips and never heard C.
-
-An absolute command, such as `Pause` or `SetShuffle(true)`, gives the same result when it arrives two times. A command about the current track does not. A second `Next` moves one more track, and a late `Seek` moves the wrong track. So `Next`, `Previous`, `Seek` and every `DeviceEvent` name the play that the sender saw. Only the current play accepts them:
-
-```go
-// current checks that dev is connected and that play is the current play.
-func (ss *Session) current(dev DeviceID, play PlayID) (*Device, error) {
-	d, err := ss.device(dev)
-	if err != nil {
-		return nil, err
-	}
-	if ss.state == Idle {
-		return nil, ErrWrongState
-	}
-	if play != ss.play {
-		return nil, ErrStale
-	}
-	return d, nil
-}
-```
-
-A device that gets `ErrStale` reads the new state and shows it. Each new play gets a new ID, even a repeat of the same track. So a late `TrackEnded` for the first B cannot end the second B.
-
-### One lock for each user, effects after unlock
-
-Each `Session` has its own mutex, because two users share no playback state. Each method checks its guards, changes the state, and adds slow work to a list of effects. The effects run after the unlock:
-
-```go
-// effects holds calls that must run after the session lock is released.
-type effects []func()
-
-func (fx *effects) add(f func()) { *fx = append(*fx, f) }
-
-func (s *Service) with(ss *Session, fn func(ss *Session, now time.Time, fx *effects) error) error {
-	var fx effects
-	ss.mu.Lock()
-	err := fn(ss, s.clock.Now(), &fx)
-	ss.mu.Unlock()
-	for _, f := range fx {
-		f()
-	}
-	return err
-}
-```
-
-`locked(u, fn)` finds the session of `u` under the read lock of `Service.mu`, releases that lock, and then calls `with`. A push or a play log record never runs with a lock held. Two calls can run their effects in a different order than the order in which they held the lock. Each push carries `Version` for that reason; see Notification Flow.
-
-## 11. External Inputs
+## 18. External Inputs
 
 | Signal | Becomes |
 |---|---|
@@ -863,60 +1317,9 @@ func (s *Service) with(ss *Session, fn func(ss *Session, now time.Time, fx *effe
 | The app closes | `Disconnect` |
 | No heartbeat from a device for 30 s | `SweepDevices` puts the device offline |
 
-```go
-// DeviceEvent is one report from a device. Immutable.
-type DeviceEvent struct {
-	Device DeviceID        // the sender; it must be the active device
-	Kind   DeviceEventKind // BufferReady, BufferEmpty, TrackEnded or LoadFailed
-	Play   PlayID          // the play that the report is about
-}
-```
+The device gateway is the adapter. It holds one connection for each device and turns its messages into `Report`, `Heartbeat` and `Disconnect` calls; in the other direction it implements `Notifier`. `Report` is in Layer 4. The tests call it directly and use a fake `Notifier` that records each push.
 
-The session has no audio, so it cannot know when a track ends or when the network is too slow. A server timer at `since + duration` fires early as soon as the device waits for data. So the active device reports what happens. The session accepts a report only when it comes from the active device and names the current play.
-
-```go
-// Report applies an event from the active device. An event from another
-// device, or about an old play, gets ErrStale and changes nothing.
-func (s *Service) Report(u UserID, ev DeviceEvent) error {
-	return s.locked(u, func(ss *Session, now time.Time, fx *effects) error {
-		d, err := ss.device(ev.Device)
-		if err != nil {
-			return err
-		}
-		if ss.active != d.ID || ss.state == Idle || ev.Play != ss.play {
-			return ErrStale
-		}
-		d.seen = now // an event also shows that the device is there
-		switch {
-		case ev.Kind == BufferReady && ss.state == Buffering:
-			ss.state, ss.since, ss.failures = Playing, now, 0
-		case ev.Kind == BufferEmpty && ss.state == Playing:
-			s.checkpoint(ss, now, fx)
-			ss.state = Buffering
-		case ev.Kind == TrackEnded && (ss.state == Playing || ss.state == Buffering):
-			s.checkpoint(ss, now, fx)
-			_, ok := ss.order.Ended()
-			s.advance(ss, ok)
-		case ev.Kind == LoadFailed && ss.state == Buffering:
-			ss.failures++
-			if ss.failures >= s.cfg.MaxLoadFailures {
-				ss.state, ss.reason = Paused, TooManyFailures
-			} else {
-				_, ok := ss.order.Next() // not a user skip
-				s.advance(ss, ok)
-			}
-		default:
-			return nil // a legal event that changes nothing in this state
-		}
-		s.changed(ss, now, fx)
-		return nil
-	})
-}
-```
-
-The device gateway is the adapter. It holds one connection for each device and turns its messages into `Report`, `Heartbeat` and `Disconnect` calls. In the other direction it implements `Notifier`. The tests call `Report` directly and use a fake `Notifier` that records each push.
-
-## 12. State Machine: Playback
+## 19. State Machine: Playback
 
 ![State machine: Playback](assets/music-streaming-service-lld/02-playback-state-machine.svg)
 
@@ -958,87 +1361,11 @@ Each state means one thing:
 
 `Resume` goes to `Buffering`, not to `Playing`. The device may have dropped its audio during the pause, or a new device may be active. The clock starts only when the device says that it plays. One rule then covers a resume, a transfer and a retry after load failures.
 
-`Next` holds the guarded rows for a skip. The play ID check runs before the skip check, so a stale press does not use a skip:
-
-```go
-// Next skips the play named by play. A second Next for the same play gets
-// ErrStale, so two devices that press Next together skip one track.
-func (s *Service) Next(u UserID, dev DeviceID, play PlayID) error {
-	return s.locked(u, func(ss *Session, now time.Time, fx *effects) error {
-		d, err := ss.current(dev, play)
-		if err != nil {
-			return err
-		}
-		if !ss.allowSkip(now) {
-			return ErrSkipLimit
-		}
-		ss.claim(d)
-		s.checkpoint(ss, now, fx)
-		_, ok := ss.order.Next()
-		s.advance(ss, ok)
-		s.changed(ss, now, fx)
-		return nil
-	})
-}
-```
-
-`allowSkip` keeps the skip times of the last hour, oldest first. It drops the times that left the window, refuses a skip when 6 remain, and otherwise adds `now`. A refused skip returns before `changed`, so the version stays the same.
-
-```go
-// allowSkip records a user skip at now if the plan allows one more skip in
-// the sliding window.
-func (ss *Session) allowSkip(now time.Time) bool {
-	p := ss.user.Plan
-	if p.SkipLimit == 0 {
-		return true
-	}
-	cut := now.Add(-p.SkipWindow)
-	i := 0
-	for i < len(ss.skips) && !ss.skips[i].After(cut) {
-		i++
-	}
-	ss.skips = ss.skips[i:]
-	if len(ss.skips) >= p.SkipLimit {
-		return false
-	}
-	ss.skips = append(ss.skips, now)
-	return true
-}
-```
-
-`Previous` holds the two rows for the 3-second rule. The position decides between a restart and a move back:
-
-```go
-// Previous restarts the current track after RestartAfter. Before that, it
-// goes back one track in the play order. It is never a skip.
-func (s *Service) Previous(u UserID, dev DeviceID, play PlayID) error {
-	return s.locked(u, func(ss *Session, now time.Time, fx *effects) error {
-		d, err := ss.current(dev, play)
-		if err != nil {
-			return err
-		}
-		ss.claim(d)
-		s.checkpoint(ss, now, fx)
-		if ss.offset > s.cfg.RestartAfter {
-			ss.offset = 0 // the same play, from the start
-		} else if _, ok := ss.order.Previous(); ok {
-			s.start(ss)
-		} else {
-			ss.offset = 0 // the first track of the cycle
-		}
-		s.changed(ss, now, fx)
-		return nil
-	})
-}
-```
-
-Three helpers keep each change of play the same on every path. `start` gives the current item a new `PlayID`, resets the position, the listened time and the count flag, and sets `Buffering`. `advance` calls `start`, or clears the context and goes `Idle` at the end of the order. `claim` makes the sender the active device when no device is active.
-
-## 13. Sub-Component Lifecycle: Device
-
-The device is the part of the design with the most faults. It is the only part on a mobile network. It can disappear with no message, come back with an old view, and send events about a play that is no longer current. The session must stay correct with no help from it.
+## 20. Sub-Component Lifecycle: Device
 
 ![Sub-component lifecycle: Device](assets/music-streaming-service-lld/03-device-lifecycle.svg)
+
+`drop` is in Layer 6.
 
 | From | Event | Guard | To | Effect |
 |---|---|---|---|---|
@@ -1063,47 +1390,7 @@ The device has no state field. Two fields store the three states:
 
 One field for the active device makes "two active devices" impossible to store. A `Status` field on each device could hold `Active` on two devices after a missed update.
 
-`drop` is the path for a lost device. It stops the play clock at the time of the last heartbeat, not at the time of the sweep:
-
-```go
-// drop puts a device offline. If it was the active device, the play clock
-// stops at time at, when the session last heard from the device, and the
-// session pauses.
-func (s *Service) drop(ss *Session, d *Device, at time.Time, fx *effects) {
-	d.Online = false
-	if ss.active != d.ID {
-		return
-	}
-	ss.active = ""
-	if ss.state == Playing || ss.state == Buffering {
-		s.checkpoint(ss, at, fx)
-		ss.state, ss.reason = Paused, DeviceLost
-	}
-}
-```
-
-`SweepDevices` runs from a ticker every 5 s. It takes a list of the sessions under the read lock of `Service.mu`, releases it, and then locks one session at a time. For each online device with no heartbeat for more than `DeviceTimeout`, it calls `drop(ss, d, d.seen, fx)`.
-
-### Normal path: Maya moves B to the laptop
-
-```text
-t = 2:59   phone  ┌────────┐  Transfer(laptop)                ┌────────┐
-                  │ Active │ ───────────────────────────────▶ │ Online │
-                  └────────┘                                  └────────┘
-           laptop ┌────────┐                                  ┌────────┐
-                  │ Online │ ───────────────────────────────▶ │ Active │
-                  └────────┘                                  └────────┘
-           lock:  checkpoint: offset 2:59, listened 2:59, so play-1 counts now
-                  active = laptop; Playing → Buffering; version + 1
-           after unlock: PlayLog.Record(play-1); push to the phone (stop) and the laptop (load B at 2:59)
-t = 3:00   phone  Report(TrackEnded, play-1)   → ErrStale: the phone is not active
-t = 3:00   laptop Report(BufferReady, play-1)  → Playing; the clock starts at 2:59
-t = 3:01   laptop Report(TrackEnded, play-1)   → C as play-2, Buffering
-```
-
-The phone ended B before it read the push. Without the active-device check, both `TrackEnded` events would move the order, and C would never play.
-
-### Error path: the phone goes into a tunnel
+`SweepDevices` runs from a ticker every 5 s. It takes a list of the sessions under the read lock of `Service.mu`, releases it, and locks one session at a time.
 
 ```text
 t      event                                     phone     laptop    session
@@ -1117,324 +1404,11 @@ t      event                                     phone     laptop    session
 2:30   laptop Resume                             Online    Active    Buffering at 1:40
 ```
 
-The session pauses at 1:40, the last time that it heard from the phone. The phone stopped the audio at about that time, so a position of 2:15 would skip 35 s that Maya never heard. The phone comes back `Online`, not `Active`. The laptop sent `Resume` and no device was active, so the laptop becomes active.
+## 21. Notification Flow
 
-### Device timers and limits
+![Two devices press Next on play-1](assets/music-streaming-service-lld/06-two-next-calls.svg)
 
-| Knob | Value | Too low | Too high |
-|---|---|---|---|
-| Heartbeat interval | 10 s | Many messages from each idle app. | Fewer heartbeats fit in `DeviceTimeout`, so one lost message can drop the device. |
-| `DeviceTimeout` | 30 s | A short tunnel pauses the music. | The other apps show the phone as active long after it went silent. |
-| Sweep interval | 5 s | Each sweep locks every session, so many sweeps waste CPU. | A lost device stays active up to 5 s longer. |
-| `MaxLoadFailures` | 3 | One bad file pauses the music. | With no network, the session moves through many tracks before it pauses. |
-
-### The device in the snapshot
-
-`StateView.Device` names the active device, and `StateView.Devices` lists each device with its derived status. The apps show the online devices as transfer targets. A device that sees another ID in `Device` stops its audio. The active device compares `Play` and `Position` with what it plays, and loads or seeks when they differ.
-
-## 14. Why Not the Naive Approach?
-
-### Naive 1: Pick a random track on each Next
-
-```text
-input:  a playlist of 50 tracks, shuffle on
-naive:  each Next plays tracks[rand.IntN(50)]
-result: P(a repeat in the first 10 tracks) = 1 − (50 × 49 × … × 41) / 50^10 = 62%
-        Next presses to hear all 50 tracks: 50 × (1 + 1/2 + … + 1/50) ≈ 225 on average
-        Previous has no order to go back in
-```
-
-**Fails because:** each pick forgets the earlier picks. A shuffle must fix a whole order one time, and then walk it.
-
-### Naive 2: Shuffle the playlist in place
-
-```text
-input:  Road Trip = [A, B, C, D, E]; Maya turns shuffle on during B
-naive:  rand.Shuffle on Playlist.Entries
-result: Road Trip = [E, B, A, D, C] for Ravi and on every device
-        shuffle off: the old order is gone
-        Ravi's remove of index 2, sent before the shuffle, now removes A
-```
-
-**Fails because:** shuffle belongs to one playback, not to the playlist. The order must be a separate permutation over a copy.
-
-### Naive 3: Swap each position with any position
-
-```text
-input:  [A, B, C]
-naive:  for i := range s { j := rand.IntN(3); s[i], s[j] = s[j], s[i] }
-draws:  3 × 3 × 3 = 27 draw sequences with equal chances, for 6 orders
-result: ABC 4   ACB 5   BAC 5   BCA 5   CAB 4   CBA 4      (out of 27)
-```
-
-**Fails because:** 27 is not a multiple of 6, so some orders must come up more often. ACB comes up 5/27 = 18.5% of the time instead of 16.7%. Fisher-Yates with `IntN(i + 1)` makes 3 × 2 = 6 sequences, one for each order.
-
-### Naive 4: Put queued tracks into the play order
-
-```text
-input:  play order [B, C, D, E], cursor on B; Maya adds X
-naive:  insert X after the cursor: [B, X, C, D, E]
-then:   shuffle on  → [B, D, E, X, C]: X now plays third
-        shuffle off → the order is the context positions again, and X has no position: X is gone
-```
-
-**Fails because:** X is a request for "next", not a part of the album. The user queue must be a separate list that plays first and that shuffle does not touch.
-
-## 15. Chosen Algorithm: Visualised
-
-The play order has three parts: the context copy, the permutation with its cursor, and the user queue. Each case below changes some of them. The context of Road Trip is `0 A, 1 B, 2 C, 3 D, 4 E`.
-
-![Shuffle on and off during B](assets/music-streaming-service-lld/04-shuffle-toggle.svg)
-
-### Case 1: Next with tracks in the user queue
-
-```text
-order:   [0 1 2 3 4]   cursor 1 (B)   queue [X]
-Next  →  current X, from the queue    cursor 1   queue []
-Next  →  queue empty: cursor 2        current C
-```
-
-**Result:** X plays, then C. The cursor does not move for a queue item, so the play order goes on where it stopped.
-
-### Case 2: Next at the end of the order
-
-```text
-order [0 1 2 3 4], cursor 4 (E), queue empty
-RepeatOff              → no next item: the session goes Idle
-RepeatAll, no shuffle  → cursor 0 → A
-RepeatAll, shuffle     → last = 4 (E); first = IntN(4) is 0..3, and a value ≥ last moves up by 1,
-                         so first is never 4
-                         order = [first] + Fisher-Yates over the other 4 positions
-```
-
-**Result:** a new shuffled cycle never starts with the track that ended the old one, so E never plays two times in a row.
-
-### Case 3: Shuffle on in the middle of the context
-
-```text
-before:  order [0 1 2 3 4], cursor 1 (B), queue [X]
-build:   order = [1] + the other positions [0 2 3 4]
-draws:   i = 3: IntN(4) = 1 → swap rest[3] and rest[1] → [0 4 3 2]
-         i = 2: IntN(3) = 2 → no change                → [0 4 3 2]
-         i = 1: IntN(2) = 0 → swap rest[1] and rest[0] → [4 0 3 2]
-after:   order [1 4 0 3 2] = B E A D C, cursor 0 (B), queue [X]
-up next: X, E, A, D, C
-```
-
-**Result:** B goes on as the same play. Every other track, A too, plays one time before the cycle ends.
-
-### Case 4: Shuffle off
-
-```text
-before:  order [1 4 0 3 2], cursor 0 (B), queue [X]
-after:   order [0 1 2 3 4], cursor = the context position of B = 1
-up next: X, C, D, E
-```
-
-**Result:** the context goes on in its own order from the current track. A is before B, so A waits for the next cycle.
-
-### Case 5: Previous
-
-```text
-position over 3 s                     → restart: position 0, the same play
-current is a queue item (X)           → back to the cursor track (B); X does not come back
-cursor > 0                            → cursor − 1; that track as a new play
-cursor = 0, the first track of cycle  → restart
-```
-
-**Result:** Previous walks the same play order as Next, so the two agree after any shuffle toggle or new cycle. A queue item plays one time.
-
-### Case 6: A track end with RepeatOne
-
-```text
-RepeatOne, B ends (TrackEnded)  → B again as a new play, play-2, so it can count again
-RepeatOne, the user sends Next  → C: a skip always moves on
-```
-
-**Result:** `RepeatOne` changes only what a track end does.
-
-## 16. Chosen Algorithm: Code
-
-```go
-// Next moves to the next item after a user skip or a track end. It returns
-// false at the end of the order with RepeatOff.
-func (o *PlayOrder) Next() (Item, bool) {
-	if len(o.queue) > 0 { // Case 1: the user queue plays first; the cursor stays
-		o.cur, o.queue = Item{Track: o.queue[0], Index: -1}, o.queue[1:]
-		return o.cur, true
-	}
-	if o.pos+1 < len(o.order) {
-		o.pos++
-		o.cur = o.at(o.pos)
-		return o.cur, true
-	}
-	if o.repeat == RepeatOff { // Case 2: the end of the order
-		return Item{}, false
-	}
-	o.newCycle()
-	o.cur = o.at(o.pos)
-	return o.cur, true
-}
-
-// Ended moves on after the active device played the current track to its end.
-func (o *PlayOrder) Ended() (Item, bool) {
-	if o.repeat == RepeatOne { // Case 6: only a track end repeats the track
-		return o.cur, true
-	}
-	return o.Next()
-}
-
-// Previous moves back one track in the play order. It returns false when the
-// cursor is on the first track of the cycle; the caller then restarts the track.
-func (o *PlayOrder) Previous() (Item, bool) {
-	if o.cur.Index < 0 { // Case 5: from a user queue item, back to the cursor track
-		o.cur = o.at(o.pos)
-		return o.cur, true
-	}
-	if o.pos == 0 {
-		return o.cur, false
-	}
-	o.pos--
-	o.cur = o.at(o.pos)
-	return o.cur, true
-}
-
-// SetShuffle builds a new order around the cursor track. The current track
-// and the user queue do not change.
-func (o *PlayOrder) SetShuffle(on bool) {
-	if on == o.shuffle {
-		return
-	}
-	o.shuffle = on
-	o.reorder(o.order[o.pos]) // Case 3 and Case 4
-}
-
-// reorder builds a new order that starts from the context index i and puts
-// the cursor on i.
-func (o *PlayOrder) reorder(i int) {
-	if o.shuffle {
-		o.order, o.pos = shuffled(len(o.ctx.Tracks), i, o.rnd), 0 // Case 3
-	} else {
-		o.order, o.pos = identity(len(o.ctx.Tracks)), i // Case 4
-	}
-}
-
-// newCycle starts the order again after its last track. A shuffled cycle gets
-// a new permutation whose first track is not the last track of the old cycle.
-func (o *PlayOrder) newCycle() {
-	n := len(o.order)
-	if !o.shuffle || n == 1 {
-		o.pos = 0
-		return
-	}
-	last := o.order[n-1]
-	first := o.rnd.IntN(n - 1) // any index except last
-	if first >= last {
-		first++
-	}
-	o.order, o.pos = shuffled(n, first, o.rnd), 0
-}
-
-// shuffled returns the indices 0..n-1 with first at the front and the other
-// indices in uniform random order (Fisher-Yates).
-func shuffled(n, first int, rnd Rand) []int {
-	order := make([]int, 0, n)
-	order = append(order, first)
-	for i := range n {
-		if i != first {
-			order = append(order, i)
-		}
-	}
-	rest := order[1:]
-	for i := len(rest) - 1; i > 0; i-- {
-		j := rnd.IntN(i + 1) // j in [0, i]: a position that is not fixed yet
-		rest[i], rest[j] = rest[j], rest[i]
-	}
-	return order
-}
-```
-
-`Next`, `Ended` and `Previous` take O(1). A shuffle toggle and a new shuffled cycle take O(n) for a context of n tracks, and the order uses O(n) memory. `UpNext` reads the user queue, then the order after the cursor. It stops at the end of the cycle, because the next shuffled cycle does not exist yet.
-
-`newCycle` picks the first track of the new cycle uniformly from the n − 1 positions other than `last`. `IntN(n - 1)` gives a value in `[0, n − 2]`, and the `+1` step moves the values from `last` up by one. So every position except `last` has the same chance.
-
-> [!WARNING]
-> `rnd.IntN(i)` in place of `rnd.IntN(i + 1)` is Sattolo's algorithm. It never leaves a track in its own place, so it makes only cyclic permutations, and most orders never come up. `TestShuffledIsUniform` runs every draw sequence and finds this mistake at once.
-
-> [!CAUTION]
-> A `*rand.Rand` from `math/rand/v2` is not safe for concurrent use. Sessions shuffle under their own locks at the same time, so `GlobalRand` uses the top-level `rand.IntN`, which is safe.
-
-## 17. Play Counts
-
-A play counts after 30 s of listened time. The position cannot decide it: after a seek to 2:55, the position is past 30 s after 5 s of sound.
-
-```text
-time   event                  position   listened   counted
-0:00   BufferReady(play-1)    0:00       0 s
-0:25   Seek(play-1, 2:00)     2:00       25 s       no
-0:29   Pause                  2:04       29 s       no
-0:29   Resume, BufferReady    2:04       29 s
-0:35   Pause                  2:10       35 s       yes: PlayLog.Record(play-1, 35 s)
-0:35   Resume, BufferReady    2:10       35 s
-1:25   TrackEnded             3:00       85 s       already counted
-```
-
-`checkpoint` does the count. It runs at every transition out of `Playing`, so the count happens at the first event after 30 s of listened time:
-
-```go
-// checkpoint moves the time since the play clock started into the position
-// and the listened time, then counts the play once it reaches CountAfter.
-// It changes nothing unless the state is Playing.
-func (s *Service) checkpoint(ss *Session, t time.Time, fx *effects) {
-	if ss.state != Playing {
-		return
-	}
-	run := max(0, min(t.Sub(ss.since), ss.duration()-ss.offset))
-	ss.offset += run
-	ss.listened += run
-	ss.since = t
-	if !ss.counted && ss.listened >= s.cfg.CountAfter {
-		ss.counted = true
-		e := PlayEvent{User: ss.user.ID, Play: ss.play, Track: ss.order.Current().Track.ID,
-			Context: ss.order.Context().Ref, Listened: ss.listened}
-		fx.add(func() { s.log.Record(e) })
-	}
-}
-```
-
-`run` stops at the end of the track, so a phone that goes silent near the end cannot add listened time past the duration. `since = t` makes a second call safe: it adds only the time after the first call. `counted` makes the count one time for each play. The play log also keeps each `(User, Play)` pair once, so a retry after a crash cannot count twice.
-
-A play that goes on with no event counts at its end, when `TrackEnded` calls `checkpoint`. A track shorter than 30 s never counts.
-
-> [!CAUTION]
-> Do not count from the position. A user who seeks to the last 5 s of each track would count a play for each track with 5 s of sound.
-
-## 18. Notification Flow
-
-```mermaid
-sequenceDiagram
-    participant P as Phone (active)
-    participant L as Laptop
-    participant S as Service
-    participant G as PlayLog
-    participant N as Notifier
-    P->>S: Next(play-1)
-    Note over S: play-1 is current. B counts at 40 s. C is play-2, version 8.
-    L->>S: Next(play-1)
-    Note over S: play-2 is current, so ErrStale.
-    S-->>L: ErrStale
-    S->>G: Record(play-1, B, 40 s)
-    S->>N: push version 8 to the phone and the laptop
-    N->>P: version 8: C, play-2, Buffering
-    P->>S: Report(BufferReady, play-2)
-    Note over S: Playing, version 9.
-    S->>N: push version 9 to the phone and the laptop
-    N->>L: version 9 arrives
-    N->>L: version 8 arrives late
-    Note over L: keeps 9, drops 8
-```
-
-Every push and play log record is an effect, so it runs after the unlock. `changed` adds 1 to the version and builds one `StateView` for all devices under the lock:
+Every push and play log record is an effect, so it runs after the unlock (steps 4 and 5). `changed` adds 1 to the version and builds one `StateView` for all devices under the lock:
 
 ```go
 // changed adds 1 to the version and pushes a copy of the state to every
@@ -1451,12 +1425,9 @@ func (s *Service) changed(ss *Session, now time.Time, fx *effects) {
 }
 ```
 
-The push holds the whole state, not a command such as "load C" or "seek to 2:00". A device compares the newest state with what it plays and changes only what differs. A lost push does no harm: the next push or a `State` call after a reconnect brings the device up to date. Two effect lists can run in either order, so the device keeps the push with the highest version and drops the others.
+The push holds the whole state, not a command such as "load C" or "seek to 2:00". A device compares the newest state with what it plays and changes only what differs. A lost push does no harm: the next push or a `State` call after a reconnect brings the device up to date. Two effect lists can run in either order, so the device keeps the push with the highest version and drops the others. In steps 9 and 10, the laptop gets version 9 first and drops version 8.
 
-> [!NOTE]
-> In memory, the effect list is enough. With a database, the process can stop after the commit and before the play log record. An outbox row, written in the same transaction as the state change, closes that gap.
-
-## 19. Concurrency Model
+## 22. Concurrency Model
 
 ```text
  API goroutines, one per request          device gateway goroutines      ticker goroutine
@@ -1472,18 +1443,12 @@ The push holds the whole state, not a command such as "load C" or "seek to 2:00"
                                    ▼
  before the lock: Catalog and Playlists reads (Play, AddToQueue)
  after the unlock: Notifier pushes, PlayLog records
- Library.mu: separate; never held together with a Session.mu
+ PlaylistStore.mu: separate; never held together with a Session.mu
 ```
 
 **Ownership invariant:** only code that holds `Session.mu` changes a session, its devices or its play order. At most one device of a user is active, and only the current play accepts commands and events.
 
-The first hazard is a double skip. Both devices send `Next(play-1)`, and the lock puts the two calls in an order:
-
-![Two Next presses and a late event on one lock](assets/music-streaming-service-lld/05-two-next-race.svg)
-
-The first call moves to play-2. The second call and the late `TrackEnded` both name play-1, so they get `ErrStale` and change nothing.
-
-The second hazard is a slow call under the lock. `Play` reads the playlist and the catalog before it takes the lock, then applies the copy under it:
+`Play` reads the playlist and the catalog before it takes the session lock, then applies the copy under it:
 
 ```go
 // Play starts the track at position start of an album or a playlist.
@@ -1512,57 +1477,25 @@ func (s *Service) Play(u UserID, dev DeviceID, ref ContextRef, start int) error 
 }
 ```
 
-`resolve` reads `ss.user` without the lock, because `user` never changes after `AddUser`. Two `Play` calls can resolve at the same time. The second call to take the lock wins, as if the user pressed Play two times in that order.
+`resolve` reads `ss.user` without the lock, because `user` never changes after `AddUser`. The playlist store has its own lock and never calls the service, so no path holds both locks. A user takes the session lock less than one time each second, and users never wait for each other.
 
-The third hazard is a deadlock between the library and a session. `Play` reads the library before it takes the session lock, and the library never calls the service. No path holds both locks, so no lock order can form a cycle.
+## 23. Key Design Decisions and Rejected Alternatives
 
-One lock for each user carries the load. A user sends a few commands each minute, and each device sends a heartbeat every 10 s. A user with 5 devices takes the lock less than one time each second. Each hold is a few map reads and writes. Users never wait for each other.
+### One lock for each user
 
-Rejected: one global lock. Assume 10 million users, each with about 0.5 lock takes each second. One mutex then gets 5 million takes each second, and every user waits for every other user.
+**Chosen:** one mutex in each `Session`; slow calls run before the lock or after the unlock.
 
-Rejected: one goroutine for each session that reads commands from a channel. It is also a single-writer design and equally correct. But most sessions are idle, and 10 million goroutines need at least 20 GB for their stacks. The mutex costs nothing for an idle session.
+**Rejected: one global lock.** With 10 million users at about 0.5 lock takes each second, one mutex gets 5 million takes each second.
 
-The lab's `TestConcurrentNextSkipsOnce` sends 20 `Next(play-1)` calls from two devices at the same time, and exactly one succeeds. `TestRandomCommandsKeepInvariants` runs 6 goroutines with 400 random commands each, from 3 devices, with views that can be old. Then it checks the invariants under the lock. It also checks that each online device, which keeps only its highest version, shows the final state. All tests run with `-race`.
+**Rejected: one goroutine for each session.** Most sessions are idle, and 10 million goroutines need at least 20 GB for their stacks.
 
-## 20. Key Design Decisions and Rejected Alternatives
-
-### The play order is a permutation over a copy
-
-**Chosen:** `Play` copies the playable tracks into a `Context`, and `PlayOrder` holds a permutation of its positions with a cursor.
-
-**Rejected: walk the live playlist by index.** A collaborator's remove shifts the indices, so the cursor points at a different track.
-
-**Rejected: shuffle the playlist in place.** Every user of the playlist sees the new order, and shuffle off cannot bring back the old one.
+The layers cover the other decisions: the copy (Layer 1), the separate queue (Layer 2), Fisher-Yates (Layer 3), the device reports and the lazy clock (Layer 4), the play ID (Layer 5), the pause at the last heartbeat (Layer 6), the sliding window (Layer 7), and the listened time (Layer 8).
 
 ### Previous walks the play order, not a history
 
 **Chosen:** `Previous` moves the cursor back one place. From a queue item, it goes back to the cursor track.
 
-**Rejected: a stack of played tracks.** After a shuffle toggle or a new cycle, the stack and the play order disagree. Previous, then Next, can then play a track that up next did not show.
-
-### Commands and events name their play
-
-**Chosen:** `Next`, `Previous`, `Seek` and every `DeviceEvent` carry a `PlayID`. A mismatch gets `ErrStale`.
-
-**Rejected: "skip the current track".** Two devices that press Next together skip two tracks.
-
-**Rejected: a version number on every command.** Any other change, such as a shuffle toggle on another device, then rejects the skip. The play ID rejects only a command about an old track.
-
-### The device reports the track end; the session calculates the position
-
-**Chosen:** the session stores `offset` and `since`, and the active device sends `TrackEnded`.
-
-**Rejected: a server timer for each play.** It fires early when the device waits for data, and every pause, seek and skip must cancel it.
-
-**Rejected: a position report from the device every second.** It sends millions of messages each second for a value that the session can calculate.
-
-### A lost device pauses the playback at its last heartbeat
-
-**Chosen:** the sweep puts a device offline after 30 s with no heartbeat, and the play clock stops at the last heartbeat.
-
-**Rejected: keep the session in `Playing`.** The other devices show playback that nobody hears, and the position runs past the real one.
-
-**Rejected: move the playback to another device.** The user did not ask for audio on the laptop, which can be in another room.
+**Rejected: a stack of played tracks.** After a shuffle toggle or a new cycle, the stack and the play order disagree, so Previous, then Next, can play a track that up next did not show.
 
 ### Push the whole state with a version
 
@@ -1570,7 +1503,7 @@ The lab's `TestConcurrentNextSkipsOnce` sends 20 `Next(play-1)` calls from two d
 
 **Rejected: push commands such as "load C" and "seek to 2:00".** A lost or late command leaves the device wrong, and the device cannot see that.
 
-## 21. Edge Cases the Interviewer Will Probe
+## 24. Edge Cases the Interviewer Will Probe
 
 | Scenario | Handling |
 |---|---|
@@ -1599,11 +1532,12 @@ The lab's `TestConcurrentNextSkipsOnce` sends 20 `Next(play-1)` calls from two d
 | The phone stops before it reports `TrackEnded` | The sweep pauses the session at the last heartbeat. `position` never goes past the track's duration. |
 | `AddToQueue` while `Idle` | `ErrWrongState`. The user queue belongs to a play order, and `Idle` has none. |
 
-## 22. Extension Points
+## 25. Extension Points
 
 | Extension | What changes |
 |---|---|
 | Explicit-content filter for a child account | A new `Access` that wraps `RegionAccess` and checks a new `Track.Explicit` field. `Session` and `PlayOrder` do not change. |
+| Play a licensed version of the same song | One recording can have several track IDs, such as the single and the album version, with different markets. A new `Catalog` method maps a blocked track to a licensed version, and `resolve` puts that one in the `Context`; Spotify calls this track relinking. |
 | Autoplay after the context ends | A `Recommender` port, called after the unlock when the order ends with `RepeatOff`. Its tracks start a new `Context` in place of `Idle`. |
 | Ads for free users | `Item` gets a `Kind` field. `PlayOrder.Next` adds an ad item every N plays when the `Plan` says so, and `Next` refuses a skip during an ad. |
 | Offline downloads | A `Download` record on the device with a license expiry, and an offline `Access`. The session does not change, because the device still reports events. |
@@ -1612,7 +1546,7 @@ The lab's `TestConcurrentNextSkipsOnce` sends 20 `Next(play-1)` calls from two d
 | Podcast resume points | A new `ContextKind`, and `checkpoint` writes the position to a `ResumeStore` port after the unlock. |
 | Durable sessions | Each `with` block becomes a transaction on the session row, with `version` as the optimistic lock, and each effect becomes an outbox row. |
 
-## 23. Staff-Level Summary
+## 26. Staff-Level Summary
 
 ```text
 DEVICES   phone, laptop, speaker ──► Service API          one lock for each user; play ID on track commands
@@ -1627,16 +1561,121 @@ OUTSIDE   Notifier, PlayLog, Clock, Rand                   Observer with version
 
 ### Invariants
 
-1. **One active device.** A user has at most one active device, and it is online. The state is `Playing` or `Buffering` only when a device is active.
-2. **One move for each skip.** `Next`, `Previous`, `Seek` and every device event name a play. Only the current play accepts them.
-3. **Shuffle keeps the current track.** A shuffle toggle changes only the order. The play, the position and the user queue stay.
-4. **Each position once in a cycle.** While shuffle stays on, each context position plays at most once before the cycle ends.
-5. **The clock runs only in `Playing`.** Only `checkpoint` moves the position and the listened time, and the position never passes the track's duration.
-6. **Each play counts once.** A play goes to the `PlayLog` at most once, and only after 30 s of listened time.
-7. **The newest state wins.** Each change adds 1 to the version, and a device ignores a push with a lower version.
+1. **A stable context.** The context of a play never changes after `Play`. Safety.
+2. **Queue first, once.** The user queue plays first, one time for each track, and shuffle and repeat never touch it. Safety.
+3. **Shuffle keeps the current track.** A shuffle toggle changes only the order. The play, the position and the user queue stay. Safety.
+4. **Each position once in a cycle.** While shuffle stays on, each context position plays at most once before the cycle ends. Safety.
+5. **The clock runs only in `Playing`.** Only `checkpoint` moves the position and the listened time, and the position never passes the track's duration. Safety.
+6. **One move for each skip.** `Next`, `Previous`, `Seek` and every device event name a play. Only the current play accepts them. Safety.
+7. **One active device.** A user has at most one active device, and it is online. Safety.
+8. **Skip limit.** A free user has at most 6 accepted skips in any 60 minutes. Safety.
+9. **Each play counts once.** A play goes to the `PlayLog` at most once, and only after 30 s of listened time. Safety.
+10. **The newest state wins.** Each change adds 1 to the version, and a device ignores a push with a lower version. Safety.
 
 ### Sources
 
 - [Fisher-Yates shuffle](https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle): the algorithm, the biased naive swap, and Sattolo's variant.
 - [Go `math/rand/v2`](https://pkg.go.dev/math/rand/v2): the top-level functions are safe for concurrent use; a `*Rand` is not.
 - [Spotify Web API: Get Playback State](https://developer.spotify.com/documentation/web-api/reference/get-information-about-the-users-current-playback): a real playback state with the active device, shuffle, repeat and progress fields.
+
+## 27. Practice
+
+### Change One Requirement
+
+For each change, name the first decision and the smallest change. Then open the answers.
+
+1. When the context ends, play recommended tracks.
+2. Free users hear an ad every 4 tracks, and cannot skip it.
+3. Several users share one session at a party.
+4. Podcasts resume where the user stopped.
+
+<details><summary>Answers</summary>1. A Recommender port called after the unlock when the order ends with RepeatOff; its tracks start a new Context in place of Idle, so A stable context still holds. 2. Item gets a Kind field; PlayOrder.Next adds an ad item every N plays when the Plan says so, and Next refuses a skip during an ad. 3. Session gets a member list; each member's Next uses the same play ID check, so One move for each skip holds across users. 4. A new ContextKind; checkpoint writes the position to a ResumeStore port after the unlock.</details>
+
+### Transfer Problem
+
+Give this to someone who has not read this page, or do it yourself in 25 minutes on a blank page.
+
+> Design the playback core of a video course app. A learner plays a course of lessons on a phone, a tablet or a TV, and can move between them. The learner can shuffle a practice set and add a lesson to "watch next". Instructors reorder lessons while learners watch. A lesson counts as complete after 80% of its length is watched. Free learners can unlock 3 lessons a day.
+
+Write the operations, the owner of each piece of state, the invariants, the method signatures, and one trace of an input on which an obvious design fails.
+
+<details><summary>Answer key: one point each</summary>1. A session plays a copy of the course; instructor edits apply at the next start. 2. "Watch next" is a separate list. 3. The practice set uses Fisher-Yates around the current lesson. 4. The device reports the end, and the server computes the position on read. 5. Seek and next commands name the lesson play. 6. One active device, paused at its last heartbeat. 7. A sliding window for unlocks. 8. Completion counts watched time, not the position. Where a rule of this note does not apply as it is: 80% of a lesson is a fraction of its length, not a fixed 30 s, and a learner may rewatch a part, so watched time must count each second of the lesson once. A score is a diagnostic. It does not prove that the reader learned the method.</details>
+
+### Rebuild Check
+
+Two days after you read this page, take a blank page and 30 minutes, with no notes. Design the core again: the types, `PlayOrder.Next`, `Previous`, `SetShuffle`, `shuffled`, `position`, `Report`, `current`, `Next`, `drop`, `allowSkip` and `checkpoint`. Then check the result against each invariant of the Staff-Level Summary, and against your sketch from Try it yourself. Each invariant that your design breaks names the layer to read again.
+
+### Recall Cards
+
+<details><summary>P1. Ravi removes A while Maya plays B. What plays next?</summary>C: the session plays a copy, with positions in the order. Counterexample: an index into the live playlist plays D.</details>
+
+<details><summary>P2. Maya adds X, then turns shuffle on. When does X play?</summary>Next, from the separate user queue. Counterexample: X inserted into the order moves to fourth place.</details>
+
+<details><summary>P3. How do you show that the shuffle is uniform?</summary>Run every draw sequence and count one order for each. Counterexample: swap with any position gives ACB 5 of 27.</details>
+
+<details><summary>P4. Which code moves the position each second?</summary>None: position is offset + (now − since), and the device reports the end. Counterexample: a server timer ends B 4 s early.</details>
+
+<details><summary>P5. Two devices press Next at once. How many tracks move?</summary>One: the second names an old play and gets ErrStale. Counterexample: "skip the current track" skips C too.</details>
+
+<details><summary>P6. The phone goes into a tunnel at 1:40. Where does the playback stop?</summary>At 1:40, the last heartbeat. Counterexample: a pause at the sweep time skips 35 s.</details>
+
+<details><summary>P7. Six skips at 12:59. Can the user skip at 13:00?</summary>No: the window slides. Counterexample: a reset each hour allows 12 skips in 5 minutes.</details>
+
+<details><summary>P8. Seek to 2:55 and listen 5 s. Does the play count?</summary>No: the count reads listened time. Counterexample: a count from the position.</details>
+
+<details><summary>Invariant: A stable context</summary>Play makes a copy that nothing changes. Counterexample: a live playlist index.</details>
+
+<details><summary>Invariant: Queue first, once</summary>A separate list that shuffle and repeat skip. Counterexample: RepeatAll plays an inserted X in each cycle.</details>
+
+<details><summary>Invariant: Shuffle keeps the current track</summary>The current track goes to the front of the new order. Counterexample: a full reshuffle restarts B as a new play.</details>
+
+<details><summary>Invariant: Each position once in a cycle</summary>A permutation, walked once. Counterexample: a random track on each Next.</details>
+
+<details><summary>Invariant: The clock runs only in Playing</summary>checkpoint at each transition out of Playing. Counterexample: a clock that runs in Buffering.</details>
+
+<details><summary>Invariant: One move for each skip</summary>The play ID check. Counterexample: two Next presses skip two tracks.</details>
+
+<details><summary>Invariant: One active device</summary>One field, Session.active. Counterexample: a Status on each device holds Active on two.</details>
+
+<details><summary>Invariant: Skip limit</summary>A sliding log of skip times. Counterexample: a counter reset at the top of the hour.</details>
+
+<details><summary>Invariant: Each play counts once</summary>counted and the (User, Play) key. Counterexample: a retry after a crash counts twice.</details>
+
+<details><summary>Invariant: The newest state wins</summary>A device keeps the highest version. Counterexample: two effect lists arrive out of order.</details>
+
+## 28. Principles and Where Else They Apply
+
+| Principle | Holds when | Other notes |
+|---|---|---|
+| P1. Play a copy, and keep the order as positions over it | The source can change during the use. | [Food delivery](food-delivery-lld.md): order lines |
+| P2. Keep a one-time request in a list apart from the sequence it interrupts | The request must survive reorders, and must not repeat. | None yet |
+| P3. Prove a shuffle: count the orders that all draw sequences give | The input is small enough to run every sequence, and the random numbers come from a port. | [Chess](chess-game-lld.md): perft |
+| P4. Let the component that does the work report its end, and compute the progress on read | The server cannot observe the work. | [Chess](chess-game-lld.md): lazy clock |
+| P5. Make a relative command name the item it acts on | Two clients can send the same relative command. | [Chess](chess-game-lld.md): ply number |
+| P6. Store the one active member as one field, and stop its clock at the last heartbeat | Members can vanish with no message. | None yet |
+| P7. Enforce "N in any window" with a sliding log of times | N is small, and the limit must hold for every window. | [Rate limiter](rate-limiter-lld.md) |
+| P8. Count a reward from the measured activity, not from a position the user controls | The user can move the position for free. | None yet |
+
+## 29. Evidence
+
+The lab is [labs/lld/music-streaming](../../labs/lld/music-streaming/). `go test -race ./...` passes all 30 tests.
+
+| Claim | Test | Status |
+|---|---|---|
+| A playlist edit does not change the context; edits name entry IDs; only editors edit (Layer 1). | `TestPlaylistEditDoesNotChangeTheContext`, `TestRemoveByEntryID`, `TestOnlyEditorsEdit` | Passes |
+| Licenses are checked for each track, and an album plays without blocked tracks (Layer 1). | `TestLicensing`, `TestAlbumContext` | Passes |
+| The user queue plays first and the cursor stays (Layer 2). | `TestQueuePlaysFirstAndCursorStays`, `TestQueueThenContext` | Passes |
+| Previous walks the play order (Layer 2). | `TestPreviousWalksTheOrder`, `TestPrevious` | Passes |
+| The end of the order goes `Idle`, or a new cycle with `RepeatAll` (Layer 2). | `TestEndOfOrder`, `TestEndOfContext` | Passes |
+| Fisher-Yates is uniform, and the naive swap is biased (Layer 3). | `TestShuffledIsUniform`, `TestNaiveShuffleIsBiased` | Passes |
+| A shuffle toggle keeps the current track; a new cycle does not start with the last track (Layer 3). | `TestShuffleToggle`, `TestShuffleCycles` | Passes |
+| The position is computed on read, and the example of this note plays as described (Layer 4). | `TestLazyPosition`, `TestRunningExample` | Passes |
+| `RepeatOne` repeats only on a track end (Layer 4). | `TestRepeatOne`, `TestRepeatOneRepeatsOnlyOnTrackEnd` | Passes |
+| Three load failures pause the session (Layer 4). | `TestLoadFailures` | Passes |
+| Two Next presses skip one track, also under concurrent calls (Layer 5). | `TestTwoDevicesPressNext`, `TestConcurrentNextSkipsOnce` | Passes |
+| Events for old plays are stale; a track end while paused changes nothing (Layer 5). | `TestEventsForOldPlaysAreStale`, `TestTrackEndedWhilePaused` | Passes |
+| A transfer moves the playback; a lost device pauses at its last heartbeat (Layer 6). | `TestTransfer`, `TestDeviceLost` | Passes |
+| The free skip limit uses a sliding window (Layer 7). | `TestFreeSkipLimit` | Passes |
+| A play counts once after 30 s of listened time; a seek to the end does not count (Layer 8). | `TestPlayCount`, `TestSeekToEndDoesNotCount` | Passes |
+| Random commands from three devices keep every invariant. | `TestRandomCommandsKeepInvariants` | Passes |
+| The transfer-problem score shows that a reader learned the method. | None | Not checked |

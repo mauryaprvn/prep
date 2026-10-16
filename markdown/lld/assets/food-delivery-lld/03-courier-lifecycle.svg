@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="410" viewBox="0 0 1200 410" role="img" aria-labelledby="title desc">
+  <title id="title">Sub-component lifecycle: Courier</title>
+  <desc id="desc">AddCourier creates a courier in Offline. GoOnline moves it to Available and GoOffline moves it back. Dispatch moves an Available courier that the order has not skipped to Assigned. Decline moves it back to Available, and the order skips it from then on. An order cancel also moves an Assigned courier back to Available. PickUp of Ready food moves Assigned to Delivering, and Deliver moves Delivering back to Available. GoOffline in Assigned or Delivering returns ErrBusy.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 12.5px; }
+      .lblb { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .monos { fill: #57534e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .w { fill: #fff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 15px; font-weight: 600; }
+      .ws { fill: #fbe9e1; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; font-size: 11.5px; }
+      .neutral { fill: #fff; stroke: #78716c; stroke-width: 2; }
+      .focus { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .kept { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .edge { fill: none; stroke: #78716c; stroke-width: 2; marker-end: url(#ah); }
+      .edgeF { fill: none; stroke: #c96f4a; stroke-width: 2.2; marker-end: url(#ahF); }
+    </style>
+    <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#78716c"/></marker>
+    <marker id="ahF" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L11,6 L0,12 z" fill="#c96f4a"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="410" fill="#fff"/>
+
+  <!-- start -->
+  <circle cx="110" cy="64" r="8" fill="#44403c"/>
+  <path class="edge" d="M110 72 L110 176"/>
+  <text class="monos" x="124" y="128">AddCourier</text>
+
+  <!-- states -->
+  <rect class="neutral" x="40" y="180" width="140" height="56" rx="28"/>
+  <text class="lblb" x="110" y="213" text-anchor="middle">Offline</text>
+  <rect class="kept" x="360" y="180" width="140" height="56" rx="28"/>
+  <text class="w" x="430" y="206" text-anchor="middle">Available</text>
+  <text class="ws" x="430" y="223" text-anchor="middle">a candidate</text>
+  <rect class="focus" x="680" y="180" width="140" height="56" rx="28"/>
+  <text class="w" x="750" y="206" text-anchor="middle">Assigned</text>
+  <text class="ws" x="750" y="223" text-anchor="middle">drives to the food</text>
+  <rect class="neutral" x="1000" y="180" width="140" height="56" rx="28"/>
+  <text class="lblb" x="1070" y="213" text-anchor="middle">Delivering</text>
+
+  <!-- Offline and Available -->
+  <path class="edge" d="M180 196 L358 196"/>
+  <text class="monos" x="270" y="186" text-anchor="middle">GoOnline</text>
+  <path class="edge" d="M360 222 L182 222"/>
+  <text class="monos" x="270" y="244" text-anchor="middle">GoOffline</text>
+
+  <!-- Available and Assigned -->
+  <path class="edge" d="M500 196 L678 196"/>
+  <text class="monos" x="590" y="168" text-anchor="middle">dispatch</text>
+  <text class="monos" x="590" y="186" text-anchor="middle">[Available, not skipped]</text>
+  <path class="edgeF" d="M680 222 L502 222"/>
+  <text class="monos" x="590" y="244" text-anchor="middle">Decline</text>
+  <text class="monos" x="590" y="260" text-anchor="middle">/ skip it, search again</text>
+  <text class="monos" x="590" y="284" text-anchor="middle">order cancelled</text>
+  <text class="monos" x="590" y="300" text-anchor="middle">/ free the courier</text>
+
+  <!-- Assigned and Delivering -->
+  <path class="edge" d="M820 208 L998 208"/>
+  <text class="monos" x="910" y="198" text-anchor="middle">PickUp</text>
+  <text class="monos" x="910" y="226" text-anchor="middle">[food Ready]</text>
+
+  <!-- Delivering back to Available -->
+  <path class="edge" d="M1070 236 L1070 350 L430 350 L430 240"/>
+  <text class="monos" x="750" y="342" text-anchor="middle">Deliver / free the courier</text>
+
+  <text class="sub" x="910" y="120" text-anchor="middle">GoOffline in Assigned or Delivering</text>
+  <text class="sub" x="910" y="137" text-anchor="middle">returns ErrBusy</text>
+
+  <text class="sub" x="1160" y="392" text-anchor="end">A courier holds at most one order: Courier.Order is set only in Assigned and Delivering.</text>
+</svg>
