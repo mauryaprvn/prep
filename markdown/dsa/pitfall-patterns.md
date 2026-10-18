@@ -286,6 +286,7 @@ This catalog is shared across every tutorial's decision-archaeology note. A patt
 **Why it fails:** the cache answers "where was this last true," not "is that still inside what I currently consider the window." Once the window's own boundary has moved past the cached position for an unrelated reason, the cached value is stale (it points outside the current window), and using it to move a boundary can drag that boundary *backward* into territory it had already correctly left behind.
 **Seen in:** Longest Substring Without Repeating Characters (`decision-archaeology-sliding-window.md`, Beat 1) — jumping `left` to `lastSeen[char] + 1` without checking `lastSeen[char] >= left` moves `left` backward on `"abba"`, reporting length `3` (a window containing a repeat) instead of the true `2`; clamping with `idx >= left` fixes it, and the alternative set-eviction implementation never has the bug at all because it only ever consults positions still inside the window.
 **The tell:** before using a cached position to move a boundary, ask "was this position recorded before or after the boundary last moved past it?" If it could be before, clamp the jump against the boundary's current value instead of trusting the cache outright.
+**Also seen in:** `sliding-window-decision-audit.md`, row 1. The search found `abba` as the smallest failing input; the set-eviction version (rows 8, 9) never consults a stale position.
 
 ### P19 — A repair loop bounded by an invariant needs a while, not an if
 
@@ -293,6 +294,8 @@ This catalog is shared across every tutorial's decision-archaeology note. A patt
 **Why it fails:** the outer scan moving one element at a time says nothing about how large a single new element's effect on the invariant can be. Adding one new element can push the aggregate arbitrarily far past the threshold, and a single corrective step only removes one contributor, leaving the structure still invalid (or valid-but-far-from-minimal) as soon as more than one correction is needed to catch up.
 **Seen in:** Minimum Size Subarray Sum (`decision-archaeology-sliding-window.md`, Beat 2) — shrinking with `if sum >= target` instead of `for sum >= target` on `nums=[1,1,1,1,1,100], target=100` takes exactly one shrink step after the sum jumps to `105`, reports length `6`, and never notices the window could still shrink four more times down to the true answer, `1`.
 **The tell:** ask "could a single new element move the aggregate past the threshold by more than one unit's worth of correction?" If yes, the repair has to be a loop that re-checks the invariant after every step, not a one-shot conditional.
+**Also seen in:** `sliding-window-decision-audit.md`, rows 10, 32, 44 (Min Size Subarray Sum, Min Window Substring, Subarray Product < K).
+**Exception:** a longest-window answer can use `if`, because only the window length is the answer and a window one element longer than the best is the only candidate. This holds when validity is monotone and the state stays correct for an invalid window (rows 21, 22, 28, 29). It fails for a set (row 8) and for any shortest or counting answer.
 
 ### P20 — Combine the branch, not the bare predecessor state
 
