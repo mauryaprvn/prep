@@ -12,9 +12,9 @@ The current repository has strong foundations and three bucket-style notes:
 
 | Bucket | Current Artifact |
 |---|---|
-| Geo-spatial / proximity | `markdown/system-design/buckets/ride-matching-hld.md` |
-| Distributed coordination | `markdown/system-design/buckets/distributed-rate-limiter-hld.md` |
-| Notification / scheduler | `markdown/system-design/buckets/workflow-engine-as-a-service-hld.md` |
+| Geo-spatial / proximity | `markdown/system-design/10-problems/04-ride-matching.md` |
+| Distributed coordination | `markdown/system-design/10-problems/01-distributed-rate-limiter.md` |
+| Notification / scheduler | `markdown/system-design/10-problems/11-workflow-engine-as-a-service.md` |
 
 Everything below is still missing as a dedicated HLD bucket.
 
@@ -38,7 +38,7 @@ Everything below is still missing as a dedicated HLD bucket.
 
 ## 1. Read-Heavy Feeds
 
-This bucket is missing a dedicated note such as `markdown/system-design/buckets/read-heavy-feeds-hld.md`.
+This bucket is missing a dedicated note such as `markdown/system-design/10-problems/02-read-heavy-feeds.md`.
 
 | What To Cover | Detail |
 |---|---|

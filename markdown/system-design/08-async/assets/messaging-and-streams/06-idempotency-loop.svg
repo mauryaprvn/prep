@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .lbl      { font-size: 13px; font-weight: 700; fill: #111827; }
+    .desc     { font-size: 12px; fill: #374151; }
+    .ok       { fill: #dcfce7; stroke: #047857; stroke-width: 2; }
+    .neutral  { fill: #ffffff; stroke: #1f2937; stroke-width: 2; }
+    .qbox     { fill: #f9fafb; stroke: #1f2937; stroke-width: 2; }
+    .skip     { fill: #f3f4f6; stroke: #6b7280; stroke-width: 1.5; }
+    .work     { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+    .effect   { fill: #fef3c7; stroke: #b45309; stroke-width: 2; }
+    .arr      { stroke: #1f2937; stroke-width: 1.8; fill: none; marker-end: url(#a); }
+    .arr-loop { stroke: #b45309; stroke-width: 1.8; fill: none; marker-end: url(#al); stroke-dasharray: 5 3; }
+    .branchlbl{ font-size: 12px; font-weight: 700; fill: #374151; }
+    .punch    { font-size: 13px; font-weight: 700; fill: #047857; }
+    .looplbl  { font-size: 12px; font-weight: 700; fill: #b45309; }
+  </style>
+  <defs>
+    <marker id="a"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
+    </marker>
+    <marker id="al" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#b45309"/>
+    </marker>
+  </defs>
+
+  <text x="600" y="26" text-anchor="middle" class="title">Idempotent consumer with a dedup store</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">The broker can redeliver. The consumer's job is to make that safe.</text>
+
+  <!-- 1. Broker re-delivers -->
+  <rect x="20"  y="180" width="180" height="80" rx="8" class="neutral"/>
+  <text x="110" y="208" text-anchor="middle" class="lbl">Broker</text>
+  <text x="110" y="230" text-anchor="middle" class="desc">re-delivers the same</text>
+  <text x="110" y="246" text-anchor="middle" class="desc">event (event_id = E)</text>
+
+  <!-- 2. Consumer -->
+  <rect x="240" y="180" width="160" height="80" rx="8" class="neutral"/>
+  <text x="320" y="208" text-anchor="middle" class="lbl">Consumer</text>
+  <text x="320" y="232" text-anchor="middle" class="desc">receives event E</text>
+
+  <!-- 3. Dedupe check (diamond) -->
+  <polygon points="500,180 640,220 500,260 360,220" class="qbox" stroke-width="2"/>
+  <text x="500" y="215" text-anchor="middle" class="lbl">event_id seen?</text>
+  <text x="500" y="233" text-anchor="middle" class="desc">(dedup store)</text>
+
+  <!-- 4. Skip path -->
+  <rect x="700" y="100" width="180" height="70" rx="8" class="skip"/>
+  <text x="790" y="128" text-anchor="middle" class="lbl">skip</text>
+  <text x="790" y="148" text-anchor="middle" class="desc">already processed</text>
+  <text x="790" y="163" text-anchor="middle" class="desc">commit offset</text>
+
+  <!-- 5. Work path -->
+  <rect x="700" y="280" width="200" height="80" rx="8" class="work"/>
+  <text x="800" y="308" text-anchor="middle" class="lbl">record event_id +</text>
+  <text x="800" y="327" text-anchor="middle" class="lbl">do work atomically</text>
+  <text x="800" y="347" text-anchor="middle" class="desc">in ONE transaction</text>
+
+  <!-- 6. Side effect -->
+  <rect x="960" y="280" width="220" height="80" rx="8" class="effect"/>
+  <text x="1070" y="308" text-anchor="middle" class="lbl">Side effect:</text>
+  <text x="1070" y="327" text-anchor="middle" class="lbl">idempotent by key</text>
+  <text x="1070" y="347" text-anchor="middle" class="desc">UPSERT, conditional update</text>
+
+  <!-- arrows -->
+  <path class="arr" d="M200,220 L240,220"/>
+  <path class="arr" d="M400,220 L500,220"/>
+
+  <!-- Yes branch up -->
+  <path class="arr" d="M580,195 C640,170 670,150 700,135"/>
+  <text x="610" y="180" class="branchlbl">yes</text>
+
+  <!-- No branch down -->
+  <path class="arr" d="M580,245 C640,270 670,290 700,305"/>
+  <text x="610" y="285" class="branchlbl">no</text>
+
+  <path class="arr" d="M900,320 L960,320"/>
+
+  <!-- Loop back: redelivery from broker happens repeatedly -->
+  <path class="arr-loop" d="M110,260 C110,400 50,400 50,220 L20,220"/>
+  <text x="135" y="395" class="looplbl">redeliver loop on transient errors</text>
+
+  <!-- Punchline -->
+  <rect x="350" y="410" width="560" height="36" rx="6" fill="#dcfce7" stroke="#047857"/>
+  <text x="630" y="434" text-anchor="middle" class="punch">at-least-once delivery + idempotent consumer = effectively-once</text>
+</svg>

@@ -44,10 +44,10 @@ TOPIC_LABELS = {
 
 GROUP_LABELS = {
     "ai-foundations": "AI Foundations",
-    "buckets": "Buckets",
-    "data-structures-for-scale": "Data Structures For Scale",
-    "drills": "Drills",
-    "foundations": "Foundations",
+    "async": "Async Messaging",
+    "identity-and-access": "Identity and Access",
+    "problems": "Design Problems",
+    "specialized-structures": "Specialized Data Structures",
 }
 
 ORDER_PREFIX = re.compile(r"^(\d+)-")
@@ -73,6 +73,8 @@ WORDS_PER_MINUTE = 220
 
 
 def label_for(slug: str, table: dict) -> str:
+    # "03-data-modeling" is labelled "Data Modeling"; the prefix only sets order.
+    slug = ORDER_PREFIX.sub("", slug)
     if slug in table:
         return table[slug]
     return slug.replace("-", " ").title()
@@ -321,9 +323,12 @@ def build() -> int:
     def sort_key(n):
         # A numeric file-name prefix ("03-strings.md") sets the reading order
         # inside a folder; other notes keep sorting by title.
+        # The same prefix on a group folder ("03-data-modeling/") orders the groups.
         hit = ORDER_PREFIX.match(n["path"].rsplit("/", 1)[-1])
         order = int(hit.group(1)) if hit else float("inf")
-        return (n["topic"], n["group"], order, n["title"].lower())
+        group_hit = ORDER_PREFIX.match(n["group"])
+        group_order = int(group_hit.group(1)) if group_hit else float("inf")
+        return (n["topic"], n["group"] != "", group_order, n["group"], order, n["title"].lower())
 
     notes.sort(key=sort_key)
     labs = find_labs(notes, bodies)

@@ -17,7 +17,7 @@
 
 > Design a ride hailing service for one city. A rider gets a quote for a car type, then requests a ride from a pickup to a drop. The service offers the ride to one nearby driver at a time, shortest drive time first, and each offer has a 15-second timer. The driver accepts, picks the rider up and drives to the drop. The service meters the trip from GPS pings, computes the fare from a rate card and the surge, takes the payment and sends notifications. A rider or a driver can cancel.
 
-The design is the core of the service for one city, in one process. It leaves out ratings, pooled rides, scheduled rides and driver payouts. The maps service and the payment provider are ports. The distributed version is in [Ride Matching HLD](../system-design/ride-matching-hld.md).
+The design is the core of the service for one city, in one process. It leaves out ratings, pooled rides, scheduled rides and driver payouts. The maps service and the payment provider are ports. The distributed version is in [Ride Matching HLD](../system-design/10-problems/04-ride-matching.md).
 
 ![The components of the ride hailing service](assets/ride-hailing-lld/00-components.svg)
 
@@ -1484,7 +1484,7 @@ OUTSIDE  Notifier, PaymentGateway, Clock                     Ports; after unlock
 
 ### Sources
 
-- [Ride Matching HLD](../system-design/ride-matching-hld.md): the distributed version, with sharded location data, batch assignment and the offer store.
+- [Ride Matching HLD](../system-design/10-problems/04-ride-matching.md): the distributed version, with sharded location data, batch assignment and the offer store.
 - [H3: Uber's hexagonal hierarchical spatial index](https://www.uber.com/blog/h3/): the index that replaces a uniform grid at city scale.
 - [Go `time.Timer.Stop`](https://pkg.go.dev/time#Timer.Stop): why a stopped timer can still run its callback.
 
