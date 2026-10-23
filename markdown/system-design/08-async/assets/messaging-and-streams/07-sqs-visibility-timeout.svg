@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
+    .sub      { font-size: 12px; fill: #6b7280; }
+    .lbl      { font-size: 13px; font-weight: 700; fill: #111827; }
+    .desc     { font-size: 12px; fill: #374151; }
+    .crash    { font-size: 12px; font-weight: 700; fill: #b91c1c; }
+    .step     { font-size: 11px; font-weight: 700; fill: #6b7280; }
+    .qbox     { fill: #fde68a; stroke: #b45309; stroke-width: 2; }
+    .msgbox   { fill: #fef3c7; stroke: #b45309; stroke-width: 2; }
+    .consumer { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+    .dead     { fill: #fee2e2; stroke: #b91c1c; stroke-width: 2; }
+    .dlq      { fill: #1f2937; stroke: #111827; stroke-width: 2; }
+    .dlqtxt   { font-size: 13px; font-weight: 700; fill: #ffffff; }
+    .arr      { stroke: #1f2937; stroke-width: 1.8; fill: none; marker-end: url(#a); }
+    .arr-bad  { stroke: #b91c1c; stroke-width: 1.8; fill: none; marker-end: url(#abd); stroke-dasharray: 5 3; }
+    .arr-back { stroke: #b45309; stroke-width: 1.8; fill: none; marker-end: url(#ay); stroke-dasharray: 5 3; }
+  </style>
+  <defs>
+    <marker id="a"   viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
+    </marker>
+    <marker id="abd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#b91c1c"/>
+    </marker>
+    <marker id="ay"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#b45309"/>
+    </marker>
+  </defs>
+
+  <text x="600" y="26" text-anchor="middle" class="title">SQS visibility timeout and redrive to a DLQ</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">Each failed delivery bumps receiveCount. Past maxReceiveCount, the message moves to the DLQ.</text>
+
+  <!-- Queue (left) -->
+  <rect x="40" y="180" width="160" height="100" rx="10" class="qbox"/>
+  <text x="120" y="208" text-anchor="middle" class="lbl">SQS queue</text>
+  <text x="120" y="232" text-anchor="middle" class="desc">visibility timeout</text>
+  <text x="120" y="250" text-anchor="middle" class="desc">while in-flight;</text>
+  <text x="120" y="268" text-anchor="middle" class="desc">returns on no-ack</text>
+
+  <!-- Attempt 1: consumer A -->
+  <text x="290" y="100" text-anchor="middle" class="step">Attempt 1 &#8226; receiveCount = 0</text>
+  <rect x="240" y="110" width="120" height="60" rx="8" class="msgbox"/>
+  <text x="300" y="132" text-anchor="middle" class="lbl">message</text>
+  <text x="300" y="153" text-anchor="middle" class="desc">rc = 0</text>
+  <rect x="240" y="200" width="120" height="60" rx="8" class="consumer"/>
+  <text x="300" y="222" text-anchor="middle" class="lbl">consumer A</text>
+  <text x="300" y="243" text-anchor="middle" class="crash">crash, no ack</text>
+
+  <path class="arr"      d="M300,170 L300,198"/>
+  <path class="arr-back" d="M242,230 C170,260 130,280 130,280"/>
+  <text x="170" y="310" class="desc" fill="#b45309">timeout, message returns</text>
+
+  <!-- Attempt 2: consumer B -->
+  <text x="540" y="100" text-anchor="middle" class="step">Attempt 2 &#8226; receiveCount = 1</text>
+  <rect x="490" y="110" width="120" height="60" rx="8" class="msgbox"/>
+  <text x="550" y="132" text-anchor="middle" class="lbl">message</text>
+  <text x="550" y="153" text-anchor="middle" class="desc">rc = 1</text>
+  <rect x="490" y="200" width="120" height="60" rx="8" class="consumer"/>
+  <text x="550" y="222" text-anchor="middle" class="lbl">consumer B</text>
+  <text x="550" y="243" text-anchor="middle" class="crash">processing fails</text>
+
+  <path class="arr"      d="M550,170 L550,198"/>
+  <path class="arr-back" d="M492,230 C400,280 250,300 200,290"/>
+
+  <!-- Attempt 3: consumer C -->
+  <text x="790" y="100" text-anchor="middle" class="step">Attempt 3 &#8226; receiveCount = 2</text>
+  <rect x="740" y="110" width="120" height="60" rx="8" class="msgbox"/>
+  <text x="800" y="132" text-anchor="middle" class="lbl">message</text>
+  <text x="800" y="153" text-anchor="middle" class="desc">rc = 2</text>
+  <rect x="740" y="200" width="120" height="60" rx="8" class="consumer"/>
+  <text x="800" y="222" text-anchor="middle" class="lbl">consumer C</text>
+  <text x="800" y="243" text-anchor="middle" class="crash">fails again</text>
+
+  <path class="arr"      d="M800,170 L800,198"/>
+
+  <!-- DLQ -->
+  <rect x="970" y="180" width="180" height="100" rx="10" class="dlq"/>
+  <text x="1060" y="220" text-anchor="middle" class="dlqtxt">DLQ</text>
+  <text x="1060" y="245" text-anchor="middle" fill="#e5e7eb" font-size="11">orders.dlq</text>
+  <text x="1060" y="263" text-anchor="middle" fill="#e5e7eb" font-size="11">human investigates</text>
+
+  <path class="arr-bad" d="M860,260 C920,300 950,290 968,250"/>
+  <text x="935" y="320" text-anchor="middle" class="crash">rc &gt; max &#8594; route to DLQ</text>
+
+  <!-- bottom punchline -->
+  <rect x="200" y="380" width="800" height="60" rx="6" fill="#fef3c7" stroke="#b45309"/>
+  <text x="600" y="402" text-anchor="middle" class="lbl">Two failure modes to know.</text>
+  <text x="600" y="421" text-anchor="middle" class="desc">Visibility timeout too short &#8594; same message delivered to two consumers in parallel (double-process).</text>
+  <text x="600" y="437" text-anchor="middle" class="desc">No DLQ configured &#8594; poison message loops forever, burns the consumer fleet.</text>
+</svg>

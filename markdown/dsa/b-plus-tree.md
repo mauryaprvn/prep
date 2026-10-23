@@ -867,7 +867,7 @@ Section 9 showed that splitting in half leaves sequential inserts with half-empt
 
 Random keys, such as UUIDv4 primary keys, spread inserts over every leaf. Once the index is larger than the buffer pool, most inserts first read a leaf from disk, and splits happen all over the tree instead of at one edge. Time-ordered keys (auto-increment, UUIDv7, ULID) send new rows to the rightmost leaf, which stays in memory.
 
-A split on disk changes several pages: the old leaf, the new leaf, the parent, and, in engines with doubly linked leaves, the next leaf's back pointer. The engine writes these changes to the write-ahead log (WAL) before any of the pages reach disk, so recovery after a crash never leaves half a split (question 18 has the details). [Database storage engines](../system-design/database-storage-engines.md) covers the WAL and the buffer pool.
+A split on disk changes several pages: the old leaf, the new leaf, the parent, and, in engines with doubly linked leaves, the next leaf's back pointer. The engine writes these changes to the write-ahead log (WAL) before any of the pages reach disk, so recovery after a crash never leaves half a split (question 18 has the details). [Database storage engines](../system-design/04-storage/02-database-storage-engines.md) covers the WAL and the buffer pool.
 
 ---
 
@@ -982,7 +982,7 @@ A merge rewrites and logs several pages. Merging at exactly half full can also p
 
 ### Q20. When would you choose an LSM tree over a B+ tree?
 
-A B+ tree updates pages in place. A read is one descent, but each small write dirties a whole page and adds a WAL record. An LSM tree buffers writes in memory, writes them out as sorted files, and merges the files in the background (compaction). It sustains much higher write throughput, but a read may check several files (Bloom filters skip most of them), and compaction costs background I/O. Choose a B+ tree for read-heavy and range-heavy transactional workloads, and an LSM tree for write-heavy ingest; RocksDB and Cassandra are LSM engines. See [LSM trees](../system-design/lsm-trees.md).
+A B+ tree updates pages in place. A read is one descent, but each small write dirties a whole page and adds a WAL record. An LSM tree buffers writes in memory, writes them out as sorted files, and merges the files in the background (compaction). It sustains much higher write throughput, but a read may check several files (Bloom filters skip most of them), and compaction costs background I/O. Choose a B+ tree for read-heavy and range-heavy transactional workloads, and an LSM tree for write-heavy ingest; RocksDB and Cassandra are LSM engines. See [LSM trees](../system-design/04-storage/03-lsm-trees.md).
 
 ### Q21. Why are B-trees also used in memory?
 

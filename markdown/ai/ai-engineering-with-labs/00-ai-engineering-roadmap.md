@@ -201,7 +201,7 @@ The existing notes on [core agent patterns](../core-agent-patterns-week-2-sessio
 | 4 | [Core agent patterns](../core-agent-patterns-week-2-session-1.md) for reactive, planned, checkpointed, and approval-gated loops | Start with one loop pattern. |
 | 5 | [MCP client/server in Go](../call-an-mcp-server-from-go.md) for the protocol shape | Its wire example uses an older MCP revision; use the current SDK for new code. |
 | 7 | [RAG in Go](../rag-in-go-from-scratch.md) and [production retrieval](../tool-use-and-rag-production-week-1-session-2.md) for vector storage, the two pipelines, and evidence gates | Build from a small corpus before scaling. |
-| 9–10 | [Evals](../../system-design/ai-foundations/evals.md), [context economics](../../system-design/ai-foundations/context-window-economics.md), and [guardrails](../../system-design/ai-foundations/guardrails.md) for reliability tradeoffs | Treat examples as mechanisms, then verify current vendor APIs. |
+| 9–10 | [Evals](../ai-foundations/evals.md), [context economics](../ai-foundations/context-window-economics.md), and [guardrails](../ai-foundations/guardrails.md) for reliability tradeoffs | Treat examples as mechanisms, then verify current vendor APIs. |
 
 ## The suggested sequence
 

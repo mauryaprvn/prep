@@ -13,7 +13,7 @@
 ## File Structure
 
 - Create `markdown/system-design/foundations/geospatial-indexes-geohash-quadtree-s2-h3.md`: the F13 comparative foundation note.
-- Modify `markdown/system-design/foundations/index.md`: link F13 to the new foundation note.
+- Modify `markdown/system-design/index.md`: link F13 to the new foundation note.
 - Create `markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2-h3/continuous-discrete-filter.svg`: candidate-generation mental model.
 - Create `markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2-h3/geohash-boundary-trap.svg`: prefix-boundary miss and neighbor expansion.
 - Create `markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2-h3/quadtree-adaptive-density.svg`: adaptive subdivision under skew.
@@ -249,7 +249,7 @@ Expected: command exits successfully with no output.
 ## Task 5: Link F13 From The Foundation Index
 
 **Files:**
-- Modify: `markdown/system-design/foundations/index.md`
+- Modify: `markdown/system-design/index.md`
 
 - [ ] **Step 1: Update the F13 line**
 
@@ -270,7 +270,7 @@ to:
 Run:
 
 ```bash
-rg -n "Geospatial Indexes: Geohash, Quadtree, S2, And H3" markdown/system-design/foundations/index.md
+rg -n "Geospatial Indexes: Geohash, Quadtree, S2, And H3" markdown/system-design/index.md
 ```
 
 Expected output includes the F13 line with `geospatial-indexes-geohash-quadtree-s2-h3.md`.
@@ -279,7 +279,7 @@ Expected output includes the F13 line with `geospatial-indexes-geohash-quadtree-
 
 **Files:**
 - Verify: `markdown/system-design/foundations/geospatial-indexes-geohash-quadtree-s2-h3.md`
-- Verify: `markdown/system-design/foundations/index.md`
+- Verify: `markdown/system-design/index.md`
 - Verify: `markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2-h3/*.svg`
 
 - [ ] **Step 1: Check for unresolved placeholders**
@@ -347,7 +347,7 @@ markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2
 markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2-h3/s2-vs-h3-intuition.svg
 markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2-h3/workload-decision-map.svg
 markdown/system-design/foundations/geospatial-indexes-geohash-quadtree-s2-h3.md
-markdown/system-design/foundations/index.md
+markdown/system-design/index.md
 ```
 
 Pre-existing untracked files such as `markdown/system-design/foundations/database-storage-engines-sample.md` and `tmp/` may still appear in `git status`; they must not be staged or edited for this task.
@@ -362,7 +362,7 @@ Pre-existing untracked files such as `markdown/system-design/foundations/databas
 Run:
 
 ```bash
-git diff -- markdown/system-design/foundations/geospatial-indexes-geohash-quadtree-s2-h3.md markdown/system-design/foundations/index.md markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2-h3
+git diff -- markdown/system-design/foundations/geospatial-indexes-geohash-quadtree-s2-h3.md markdown/system-design/index.md markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2-h3
 ```
 
 Expected: diff shows only the new F13 note, the F13 index link, and the five SVGs.
@@ -372,7 +372,7 @@ Expected: diff shows only the new F13 note, the F13 index link, and the five SVG
 Run:
 
 ```bash
-git add markdown/system-design/foundations/geospatial-indexes-geohash-quadtree-s2-h3.md markdown/system-design/foundations/index.md markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2-h3
+git add markdown/system-design/foundations/geospatial-indexes-geohash-quadtree-s2-h3.md markdown/system-design/index.md markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2-h3
 ```
 
 Expected: command succeeds with no output.
@@ -394,7 +394,7 @@ markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2
 markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2-h3/s2-vs-h3-intuition.svg
 markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2-h3/workload-decision-map.svg
 markdown/system-design/foundations/geospatial-indexes-geohash-quadtree-s2-h3.md
-markdown/system-design/foundations/index.md
+markdown/system-design/index.md
 ```
 
 - [ ] **Step 4: Commit the implementation**

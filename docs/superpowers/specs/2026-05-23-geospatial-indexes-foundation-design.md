@@ -29,7 +29,7 @@ The note should answer:
 ## Files To Touch
 
 - `markdown/system-design/foundations/geospatial-indexes-geohash-quadtree-s2-h3.md`
-- `markdown/system-design/foundations/index.md`
+- `markdown/system-design/index.md`
 - `markdown/system-design/foundations/assets/geospatial-indexes-geohash-quadtree-s2-h3/*.svg`
 
 No other files should be edited unless implementation discovers a direct link or consistency issue in the foundation index.

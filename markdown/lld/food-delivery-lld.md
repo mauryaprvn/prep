@@ -1313,7 +1313,7 @@ OUTSIDE  PaymentGateway, Notifier, Clock                            Ports; after
 ### Sources
 
 - [Ride Hailing LLD](ride-hailing-lld.md): the grid search, offers with timers, and the same one-lock design.
-- [Idempotency tokens](../system-design/idempotency-tokens.md): why the checkout key and the payment keys make retries safe.
+- [Idempotency tokens](../system-design/06-consistency/04-idempotency-tokens.md): why the checkout key and the payment keys make retries safe.
 
 ## 26. Practice
 

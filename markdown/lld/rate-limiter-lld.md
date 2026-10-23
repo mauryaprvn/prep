@@ -16,7 +16,7 @@
 
 > Design a rate limiter for an HTTP API. Each rule limits a client by API key, tenant or IP address. Some requests cost more than others. A request over the limit of a rule gets HTTP 429 and the time to retry. Support token bucket, fixed window, sliding log and sliding window.
 
-The rate limiter is a library inside one API process. A middleware calls `Limiter.Allow` once for each request, before the handler. Limits that several instances share need a remote store, which sits behind the same `Algorithm` interface; [the HLD note](../system-design/distributed-rate-limiter-hld.md) covers it.
+The rate limiter is a library inside one API process. A middleware calls `Limiter.Allow` once for each request, before the handler. Limits that several instances share need a remote store, which sits behind the same `Algorithm` interface; [the HLD note](../system-design/10-problems/01-distributed-rate-limiter.md) covers it.
 
 ![The components of the rate limiter](assets/rate-limiter-lld/00-components.svg)
 
