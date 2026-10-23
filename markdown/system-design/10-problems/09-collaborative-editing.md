@@ -504,4 +504,4 @@ All are the same bucket. The differences are knobs: **data model** (sequence vs 
 - Yjs (YATA) and Automerge docs — local-first CRDT editors; columnar encoding and delta sync.
 - Litt et al., "Peritext: A CRDT for Rich-Text Collaboration" (2022) — marks anchored to character identities.
 - Kleppmann et al., "Interleaving anomalies in collaborative text editors" (2019); "Moving elements in list CRDTs" (2020).
-- Foundations in this repo: [F16 consensus/leases/fencing](../06-consistency/05-consensus-leases-and-fencing.md) (coordinator placement), [connections-protocols-and-realtime](../01-request-path/01-connections-protocols-and-realtime.md) ("collaboration is chat with a convergence algorithm on top"), [presigned-urls](../02-identity-and-access/02-presigned-urls.md) (asset upload).
+- Foundations in this repo: [F16 consensus/leases/fencing](../06-consistency/05-consensus-leases-and-fencing.md) (coordinator placement), [websockets-and-sse](../01-request-path/03-websockets-and-sse.md) (collaboration as the chat shape plus a convergence algorithm), [presigned-urls](../02-identity-and-access/02-presigned-urls.md) (asset upload).
