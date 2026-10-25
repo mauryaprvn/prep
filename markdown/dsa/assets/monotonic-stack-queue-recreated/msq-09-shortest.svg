@@ -23,7 +23,7 @@
   <polyline class="curve" points="120,170 220,118 320,144 420,92 520,66"/>
 
   <line class="thr" x1="96" y1="144" x2="548" y2="144"/>
-  <text class="t kb" x="96" y="134">P[i] &#8722; K = 1  (a start is valid on or below)</text>
+  <text class="t kb" x="345" y="164">P[i] &#8722; K = 1  (a start is valid on or below)</text>
 
   <g class="dim"><circle class="own" cx="120" cy="170" r="9"/></g>
   <g class="dim"><circle class="dot" cx="220" cy="118" r="9"/></g>
