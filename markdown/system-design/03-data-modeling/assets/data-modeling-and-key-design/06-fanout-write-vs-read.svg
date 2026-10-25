@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" font-family="system-ui, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="13">
   <style>
     .title    { font-size: 16px; font-weight: 700; fill: #111827; }
     .sub      { font-size: 12px; fill: #6b7280; }
@@ -30,8 +30,8 @@
     </marker>
   </defs>
 
-  <text x="600" y="26" text-anchor="middle" class="title">Fan-out on write vs read &#8212; the hybrid timeline</text>
-  <text x="600" y="46" text-anchor="middle" class="sub">Median users: write-fan-out is cheap. Celebrities: write-fan-out is fatal. Real systems mix at a tuned threshold.</text>
+  <text x="600" y="26" text-anchor="middle" class="title">Fan-out on write and fan-out on read for a home timeline</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">Write cost grows with follower count. Above a threshold, the read path merges the author&#8217;s posts instead.</text>
 
   <!-- LEFT: Write fan-out -->
   <rect x="20" y="70" width="540" height="500" rx="10" class="frame"/>
@@ -40,7 +40,7 @@
 
   <circle cx="290" cy="160" r="32" class="author"/>
   <text x="290" y="165" text-anchor="middle" class="lbl">author</text>
-  <text x="290" y="200" text-anchor="middle" class="desc">~500 followers</text>
+  <text x="345" y="150" text-anchor="start" class="desc">~500 followers</text>
 
   <!-- Followers -->
   <g>
@@ -83,11 +83,11 @@
   <!-- RIGHT: Read fan-out -->
   <rect x="600" y="70" width="580" height="500" rx="10" class="frame"/>
   <text x="890" y="92" text-anchor="middle" class="panel">Fan-out on READ &#8226; for the celebrity</text>
-  <text x="890" y="110" text-anchor="middle" class="desc">100M followers &#8594; can't push 100M writes per tweet. Keep it in the author's box.</text>
+  <text x="890" y="110" text-anchor="middle" class="desc">100M followers would mean 100M timeline writes per tweet. The tweet stays in the author timeline.</text>
 
   <circle cx="890" cy="160" r="40" class="celeb"/>
   <text x="890" y="160" text-anchor="middle" class="lbl">celebrity</text>
-  <text x="890" y="178" text-anchor="middle" class="desc">100M followers</text>
+  <text x="945" y="150" text-anchor="start" class="desc">100M followers</text>
 
   <!-- Author's own timeline (kept) -->
   <rect x="800" y="230" width="180" height="50" rx="6" class="author"/>
@@ -114,9 +114,9 @@
 
   <text x="890" y="495" text-anchor="middle" class="good">WRITE COST: cheap &#8226; one write</text>
   <text x="890" y="515" text-anchor="middle" class="bad">READ COST: extra merge step per page load</text>
-  <text x="890" y="540" text-anchor="middle" class="quote">For 100M followers, that's the only option.</text>
+  <text x="890" y="540" text-anchor="middle" class="quote">Write cost no longer depends on follower count.</text>
 
   <!-- Threshold callout -->
   <rect x="200" y="585" width="800" height="12" rx="3" fill="#fef3c7"/>
-  <text x="600" y="595" text-anchor="middle" class="lbl" fill="#92400e">Hybrid: write-fan-out below threshold, read-fan-out above. Threshold ~ 10,000 followers, tunable per workload.</text>
+  <text x="600" y="595" text-anchor="middle" class="lbl" fill="#92400e">Hybrid: write-fan-out below threshold, read-fan-out above. Threshold (example: 10,000 followers) is a tuned setting.</text>
 </svg>

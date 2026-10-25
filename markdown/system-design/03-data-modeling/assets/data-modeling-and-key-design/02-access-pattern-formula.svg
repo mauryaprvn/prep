@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" font-family="system-ui, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="13">
   <style>
     .title    { font-size: 16px; font-weight: 700; fill: #111827; }
     .sub      { font-size: 12px; fill: #6b7280; }
@@ -25,7 +25,7 @@
   </defs>
 
   <text x="600" y="26" text-anchor="middle" class="title">From English requirement to access pattern</text>
-  <text x="600" y="46" text-anchor="middle" class="sub">Until this transformation happens, every key, index, and cache decision below it is a guess.</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">Keys, indexes, and caches are chosen from the rewritten form, not the product sentence.</text>
 
   <!-- English requirement -->
   <rect x="120" y="80" width="960" height="80" rx="10" class="english-box"/>
@@ -88,5 +88,5 @@
   </g>
 
   <!-- Punchline -->
-  <text x="600" y="465" text-anchor="middle" class="punch">The key shape falls out: PK = channel_id, SK = (ts DESC, msg_id), cursor for pagination &#8212; no database named yet.</text>
+  <text x="600" y="465" text-anchor="middle" class="punch">Resulting key: partition = channel_id, sort = (ts DESC, msg_id), cursor = last (ts, msg_id). No database chosen yet.</text>
 </svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" font-family="system-ui, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="13">
   <style>
     .title    { font-size: 16px; font-weight: 700; fill: #111827; }
     .sub      { font-size: 12px; fill: #6b7280; }
@@ -19,8 +19,8 @@
     </marker>
   </defs>
 
-  <text x="600" y="26" text-anchor="middle" class="title">The loop &#8212; the same fourteen steps for every system</text>
-  <text x="600" y="46" text-anchor="middle" class="sub">Arrows only run one direction. Skip any step and a later step becomes a guess.</text>
+  <text x="600" y="26" text-anchor="middle" class="title">The data modeling loop: fourteen steps in order</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">Each step uses the answers of the steps before it.</text>
 
   <!-- Phase 1 banner -->
   <text x="170" y="80" text-anchor="middle" class="phase">PHASE 1 &#8226; READ THE PRODUCT</text>
@@ -89,7 +89,7 @@
     <rect x="720" y="170" width="260" height="64" rx="6" class="box-c"/>
     <text x="736" y="190" class="stepnum">7</text>
     <text x="760" y="191" class="step">Secondary indexes</text>
-    <text x="760" y="210" class="desc">only for access patterns you actually have</text>
+    <text x="760" y="210" class="desc">only for listed access patterns</text>
     <text x="760" y="225" class="desc">each one is a write tax</text>
   </g>
   <g>
@@ -115,14 +115,14 @@
   <path class="arr" d="M850,384 L850,420"/>
 
   <!-- Phase 4 banner -->
-  <text x="600" y="440" text-anchor="middle" class="phase">PHASE 4 &#8226; SURVIVE CONTACT WITH SCALE</text>
+  <text x="600" y="440" text-anchor="middle" class="phase">PHASE 4 &#8226; SCALE AND LIFECYCLE</text>
 
   <g>
     <rect x="40"   y="455" width="180" height="70" rx="6" class="box-d"/>
     <text x="56"   y="476" class="stepnum">10</text>
     <text x="84"   y="477" class="step">Hot keys</text>
-    <text x="84"   y="495" class="desc">identify before the</text>
-    <text x="84"   y="510" class="desc">interviewer asks</text>
+    <text x="84"   y="495" class="desc">largest tenant, user,</text>
+    <text x="84"   y="510" class="desc">channel, today's bucket</text>
   </g>
   <g>
     <rect x="240"  y="455" width="180" height="70" rx="6" class="box-d"/>
@@ -159,6 +159,6 @@
   <path class="arr" d="M820,490 L840,490"/>
 
   <!-- footer hint -->
-  <text x="600" y="565" text-anchor="middle" class="phase">Say which step you are on out loud.</text>
-  <text x="600" y="583" text-anchor="middle" class="sub">&#8220;I'm on step 8, picking a partition key for messages&#8221; signals you are running a process, not improvising one.</text>
+  <text x="600" y="565" text-anchor="middle" class="phase">In an interview, name the step you are on.</text>
+  <text x="600" y="583" text-anchor="middle" class="sub">Example: &#8220;Step 8: the partition key for messages.&#8221;</text>
 </svg>

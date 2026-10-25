@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" font-family="system-ui, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="13">
   <style>
     .title    { font-size: 16px; font-weight: 700; fill: #111827; }
     .sub      { font-size: 12px; fill: #6b7280; }
@@ -15,7 +15,7 @@
     .balanced { fill: #dcfce7; stroke: #047857; stroke-width: 2; }
     .fine     { fill: #fef3c7; stroke: #b45309; stroke-width: 2; }
     .playbox  { fill: #f9fafb; stroke: #6b7280; stroke-width: 1; }
-    .codeblock { font-size: 11px; font-family: ui-monospace, monospace; fill: #111827; }
+    .codeblock { font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #111827; }
   </style>
   <defs>
     <marker id="al" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
@@ -26,21 +26,21 @@
     </marker>
   </defs>
 
-  <text x="600" y="26" text-anchor="middle" class="title">Partition key &#8212; the highest-leverage decision</text>
-  <text x="600" y="46" text-anchor="middle" class="sub">Coarse keys give locality and burn one partition. Fine keys spread load and fragment the read. The right answer lives in between.</text>
+  <text x="600" y="26" text-anchor="middle" class="title">Partition key: read locality versus write spread</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">Coarse keys keep related rows together and concentrate load. Fine keys spread load and split one read across many partitions.</text>
 
   <!-- Forces banner -->
   <text x="200" y="100" text-anchor="middle" class="force">READ LOCALITY</text>
-  <text x="200" y="118" text-anchor="middle" class="desc">&#8220;I want my data close together&#8221;</text>
+  <text x="200" y="118" text-anchor="middle" class="desc">one query reads one partition</text>
 
   <text x="1000" y="100" text-anchor="middle" class="force-g">WRITE DISTRIBUTION</text>
-  <text x="1000" y="118" text-anchor="middle" class="desc">&#8220;I want load spread evenly&#8221;</text>
+  <text x="1000" y="118" text-anchor="middle" class="desc">no partition gets most of the traffic</text>
 
   <!-- Spectrum axis -->
   <line x1="140" y1="170" x2="1060" y2="170" class="axis"/>
 
   <text x="200" y="200" text-anchor="middle" class="lbl">coarse PK</text>
-  <text x="600" y="200" text-anchor="middle" class="lbl">balanced</text>
+  <text x="600" y="200" text-anchor="middle" class="lbl">middle</text>
   <text x="1000" y="200" text-anchor="middle" class="lbl">fine PK</text>
 
   <line x1="200"  y1="160" x2="200"  y2="180" class="tick"/>
@@ -52,13 +52,13 @@
   <text x="200" y="244" text-anchor="middle" class="panel">PK = country</text>
   <text x="200" y="265" text-anchor="middle" class="desc">200 distinct values, billions of rows.</text>
   <text x="200" y="282" text-anchor="middle" class="desc">Nice locality, terrible distribution.</text>
-  <text x="200" y="300" text-anchor="middle" class="quote">&#8220;US&#8221; partition is on fire.</text>
+  <text x="200" y="300" text-anchor="middle" class="quote">The "US" partition takes most writes.</text>
 
   <rect x="460" y="220" width="280" height="90" rx="8" class="balanced"/>
-  <text x="600" y="244" text-anchor="middle" class="panel">PK = (tenant_id, user_id)</text>
-  <text x="600" y="265" text-anchor="middle" class="desc">Millions of tenants, billions of users.</text>
-  <text x="600" y="282" text-anchor="middle" class="desc">Per-tenant locality, good spread.</text>
-  <text x="600" y="300" text-anchor="middle" class="quote">&#8220;list tenant T's users&#8221; = 1 partition.</text>
+  <text x="600" y="244" text-anchor="middle" class="panel">PK = user_id</text>
+  <text x="600" y="265" text-anchor="middle" class="desc">Millions of distinct values.</text>
+  <text x="600" y="282" text-anchor="middle" class="desc">One user&#8217;s rows sit together.</text>
+  <text x="600" y="300" text-anchor="middle" class="quote">Risk: one celebrity user is one hot partition.</text>
 
   <rect x="860" y="220" width="280" height="90" rx="8" class="fine"/>
   <text x="1000" y="244" text-anchor="middle" class="panel">PK = (user_id, hour_bucket)</text>
@@ -68,7 +68,7 @@
 
   <!-- Hot key playbook -->
   <rect x="40" y="350" width="1120" height="270" rx="10" class="playbox"/>
-  <text x="600" y="375" text-anchor="middle" class="panel">When the obvious PK has a hot key &#8212; the playbook</text>
+  <text x="600" y="375" text-anchor="middle" class="panel">Mitigations when one key value is hot</text>
 
   <g>
     <rect x="60" y="395" width="260" height="200" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5"/>
@@ -77,12 +77,9 @@
     <rect x="78" y="450" width="224" height="60" rx="4" fill="#f9fafb"/>
     <text x="88" y="468" class="codeblock">before:</text>
     <text x="88" y="484" class="codeblock">  PK = celebrity_id</text>
-    <text x="88" y="500" class="codeblock">after:</text>
-    <text x="98" y="488" class="codeblock"/>
-    <text x="88" y="500" class="codeblock"/>
-    <text x="88" y="500" class="codeblock">after:  PK = (celebrity_id, bucket)</text>
+    <text x="88" y="500" class="codeblock">after:  PK = (celebrity_id, b)</text>
     <text x="190" y="540" text-anchor="middle" class="desc">Writes spread over N buckets.</text>
-    <text x="190" y="558" text-anchor="middle" class="desc">Reads must query all N + merge.</text>
+    <text x="190" y="558" text-anchor="middle" class="desc">Reads query all N buckets and merge.</text>
     <text x="190" y="582" text-anchor="middle" class="quote">Cost: fan-out on read.</text>
   </g>
 
@@ -102,26 +99,26 @@
   <g>
     <rect x="620" y="395" width="260" height="200" rx="8" fill="#ffffff" stroke="#047857" stroke-width="1.5"/>
     <text x="750" y="418" text-anchor="middle" class="lbl">Lead with tenant_id</text>
-    <text x="750" y="438" text-anchor="middle" class="desc">SaaS default for both spread + locality.</text>
+    <text x="750" y="438" text-anchor="middle" class="desc">Hash and range stores behave differently.</text>
     <rect x="638" y="450" width="224" height="60" rx="4" fill="#f9fafb"/>
-    <text x="648" y="468" class="codeblock">PK = (tenant_id, document_id)</text>
-    <text x="648" y="484" class="codeblock">  spread across tenants</text>
-    <text x="648" y="500" class="codeblock">  locality within tenant</text>
-    <text x="750" y="540" text-anchor="middle" class="desc">Makes the authz check structural.</text>
-    <text x="750" y="558" text-anchor="middle" class="desc">Localizes noisy-neighbor damage.</text>
-    <text x="750" y="582" text-anchor="middle" class="quote">Cost: null-tenant trap.</text>
+    <text x="648" y="468" class="codeblock">hash  PK=tenant_id: 1 part.</text>
+    <text x="648" y="484" class="codeblock">hash  PK=(tenant,doc): spread</text>
+    <text x="648" y="500" class="codeblock">range tenant#doc: contiguous</text>
+    <text x="750" y="540" text-anchor="middle" class="desc">Range stores keep a tenant together</text>
+    <text x="750" y="558" text-anchor="middle" class="desc">and split a hot range by load.</text>
+    <text x="750" y="582" text-anchor="middle" class="quote">Cost: choose locality or spread.</text>
   </g>
 
   <g>
     <rect x="900" y="395" width="240" height="200" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
-    <text x="1020" y="418" text-anchor="middle" class="lbl">Move load to write</text>
-    <text x="1020" y="438" text-anchor="middle" class="desc">Fan out on write, not on read.</text>
+    <text x="1020" y="418" text-anchor="middle" class="lbl">Replicate a hot read key</text>
+    <text x="1020" y="438" text-anchor="middle" class="desc">Keep N copies, read any one.</text>
     <rect x="918" y="450" width="204" height="60" rx="4" fill="#f9fafb"/>
-    <text x="928" y="468" class="codeblock">tweet by celeb &#8594;</text>
-    <text x="928" y="484" class="codeblock">push into each follower's</text>
-    <text x="928" y="500" class="codeblock">inbox at write time</text>
-    <text x="1020" y="540" text-anchor="middle" class="desc">Hot read becomes many cool writes.</text>
-    <text x="1020" y="558" text-anchor="middle" class="desc">Used by every social feed.</text>
-    <text x="1020" y="582" text-anchor="middle" class="quote">Cost: write amplification.</text>
+    <text x="928" y="468" class="codeblock">post:42#r0 .. post:42#r7</text>
+    <text x="928" y="484" class="codeblock">read: pick r = rand() % 8</text>
+    <text x="928" y="500" class="codeblock">write: update all 8 copies</text>
+    <text x="1020" y="540" text-anchor="middle" class="desc">Read load splits N ways.</text>
+    <text x="1020" y="558" text-anchor="middle" class="desc">Fits read-heavy, rarely updated keys.</text>
+    <text x="1020" y="582" text-anchor="middle" class="quote">Cost: N writes per update.</text>
   </g>
 </svg>

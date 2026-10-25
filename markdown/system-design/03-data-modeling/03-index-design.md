@@ -17,7 +17,7 @@ weak answers come from. Pull them apart before you touch a schema.
 │  LAYER 1 — Access-pattern & key design                             │
 │  "What query do I even have?"                                      │
 │  entities · access patterns · primary / partition / sort keys      │
-│  → data-modeling-and-key-design.md  (§6–§8)                        │
+│  → data-modeling-and-key-design.md  (§4, steps 5–9)                │
 ├────────────────────────────────────────────────────────────────────┤
 │  LAYER 2 — Index design        ◄────────  THIS NOTE                │
 │  "Given the query, which index — which type, which columns,        │
@@ -779,7 +779,7 @@ that per-entry difference into gigabytes of pure overhead.
 > pressure is far lower: the heap absorbs random inserts and indexes store fixed-size
 > TIDs regardless of PK width — though a random PK still hurts *index* locality.
 
-This is the storage-layer "why" behind §6 of the key-design note, where ULID/Snowflake
+This is the storage-layer "why" behind step 6 of the key-design note, where ULID/Snowflake
 were called the modern default. Naming the clustered-index mechanism is the staff move —
 it shows the ID choice was reasoned from physics, not copied.
 
@@ -1488,7 +1488,7 @@ concurrent build is not fire-and-forget; it needs a watch.
 `CREATE INDEX CONCURRENTLY` builds a *local* `btree` index. A **global secondary index** (§9), a
 **search projection** (Elasticsearch), or any cross-store derived index cannot be built by
 one `CREATE` statement — it is populated by the same **dual-write + backfill** migration
-the key-design note uses for online schema change ([§13](01-data-modeling-and-key-design.md)):
+the key-design note uses for online schema change ([§4, step 13](01-data-modeling-and-key-design.md)):
 
 ```
 1. Create the new index / projection structure, empty.
@@ -1613,7 +1613,7 @@ back to a section above.
 | 10 | Find orders by `status`, table sharded by `hash(customer_id)`, high QPS | global index, key `(status, bucket)` | local index = 16-way scatter-gather; GSI on bare `status` = hot partition — salt it (§9) |
 | 11 | InnoDB, hot `WHERE customer_id=?` returning many columns | covering secondary index | a plain secondary lookup is two B+ tree descents; covering skips the PK B+ tree hop (§6, §7) |
 | 12 | `WHERE status='shipped'` — matches 25% of the table | **no index** | the planner will seq-scan anyway; an index here is pure write tax (§3) |
-| 13 | `ORDER BY created_at DESC LIMIT 50 OFFSET 100000` | `(created_at)` + **keyset pagination** | do not index your way out of `OFFSET`; switch to `WHERE created_at < ?` cursor ([key-design §8](01-data-modeling-and-key-design.md)) |
+| 13 | `ORDER BY created_at DESC LIMIT 50 OFFSET 100000` | `(created_at)` + **keyset pagination** | do not index your way out of `OFFSET`; switch to `WHERE created_at < ?` cursor ([key-design §4, step 8](01-data-modeling-and-key-design.md)) |
 | 14 | `WHERE created_at>? AND total>?` (two ranges) | `(created_at)` *or* `(total)` — the more selective | only one range column is efficient; the other is a residual filter (§5) |
 | 15 | `(a, b, c)` exists; teammate proposes adding `(a)` | reject it | redundant — leftmost-prefix means `(a,b,c)` already serves `WHERE a=?` (§4, §11) |
 | 16 | "Restaurants within 2 km of a lat/lng" | geospatial index (geohash / S2 / quadtree) | linearize 2-D space so proximity becomes a range scan ([ride-matching §4](../10-problems/04-ride-matching.md)) |
