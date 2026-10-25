@@ -114,7 +114,7 @@ Output: 3
 
 Each variation below changes one thing about that return value: the operator, what it holds, how many values it has, or what it means.
 
-### Variation 1 — Flip the combining operator
+### Variation 1: Flip the combining operator
 
 **What we tweak:** `max` becomes `min`.
 
@@ -165,7 +165,7 @@ Correct diff from `maxDepth`:
 
 **Problem set created:** Minimum Depth of Binary Tree (and, by the same shape, "smallest" variants where the missing side must be ignored).
 
-### Variation 2 — Carry a failure flag next to the return
+### Variation 2: Carry a failure flag next to the return
 
 **What we tweak:** `up` becomes `(height, ok)`. The height is still the useful payload; `ok` is a local validity check attached to it.
 
@@ -220,7 +220,7 @@ Diff from `maxDepth`: the return type gained a flag, and a short-circuit reads i
 
 **Problem set created:** Balanced Binary Tree; the same "value + validity" return is the shape behind [Maximum Sum BST in Binary Tree](https://leetcode.com/problems/maximum-sum-bst-in-binary-tree/) (Variation 7).
 
-### Variation 3 — A path can bend at a node: return one side, record both
+### Variation 3: A path can bend at a node: return one side, record both
 
 **What we tweak:** `maxDepth` still returns the height. Each node now also works out `l + r`: the length of the path that goes down its left side, passes through the node, and goes down its right side. The largest such length is kept in a variable `best` outside the recursion.
 
@@ -278,7 +278,7 @@ best         = the longest path that bends at this node (the parent cannot exten
 
 **Problem set created:** Diameter of Binary Tree; [Longest Univalue Path](https://leetcode.com/problems/longest-univalue-path/) and [Longest ZigZag Path in a Binary Tree](https://leetcode.com/problems/longest-zigzag-path-in-a-binary-tree/) are the same picture with an extra constraint on which edges may extend.
 
-### Variation 4 — Heights become sums; a negative branch is dropped
+### Variation 4: Heights become sums; a negative branch is dropped
 
 **What we tweak:** the payload changes from "height" to "gain", and `max(0, child)` clamps a branch that makes the path worse than empty.
 
@@ -334,7 +334,7 @@ There are two traps here: `max(0, child)` (never extend into a branch that only 
 
 **Problem set created:** Binary Tree Maximum Path Sum.
 
-### Variation 5 — Restrict which edges may extend
+### Variation 5: Restrict which edges may extend
 
 **What we tweak:** before extending into a child, check a relation between `node.Val` and `child.Val`. Only the qualifying child contributes to the return; both qualifying children contribute to the global.
 
@@ -387,7 +387,7 @@ Diff from Diameter: the child's contribution is gated by an equality test instea
 
 **Problem set created:** Longest Univalue Path; Longest ZigZag Path is the same gating idea where the rule is "alternate direction" instead of "equal value", so the return becomes a pair `(longestEndingGoingLeft, longestEndingGoingRight)`.
 
-### Variation 6 — Return a tuple of competing states (tree DP)
+### Variation 6: Return a tuple of competing states (tree DP)
 
 **What we tweak:** the return value changes from one number to a pair `(rob, skip)`. One number isn't enough, because the parent's best choice depends on whether each child was used or skipped.
 
@@ -497,7 +497,7 @@ Maximum Sum BST:   root = [1,4,3,2,4,2,5,null,null,null,null,null,null,4,6]  -> 
 
 **Problem set created:** House Robber III, Binary Tree Cameras, Distribute Coins in Binary Tree, Maximum Sum BST in Binary Tree.
 
-### Variation 7 — Return a canonical fingerprint of the subtree
+### Variation 7: Return a canonical fingerprint of the subtree
 
 **What we tweak:** the return value becomes an integer id for the subtree's shape and values, so two subtrees can be compared in O(1).
 
@@ -573,7 +573,7 @@ The seven variations differ only in the two jobs:
 
 So far `dfs` took only `node`. Now add `down`: `dfs(node)` becomes `dfs(node, ctx)`. Every problem that needs information about ancestors uses that extra argument. Preorder and postorder can be combined, and most of these still return something up too.
 
-### Variation 1 — Carry one scalar fact about the ancestors
+### Variation 1: Carry one scalar fact about the ancestors
 
 **What we tweak:** add a scalar `down` summarizing the root-to-parent path; each child receives its **own copy**, so siblings can't corrupt each other.
 
@@ -645,7 +645,7 @@ func hasPathSum(root *TreeNode, target int) bool {
 
 "Root to leaf" means you only score at a **leaf**, so the nil base case must return false, not true.
 
-### Variation 2 — Carry the path itself, with backtracking
+### Variation 2: Carry the path itself, with backtracking
 
 **What we tweak:** the scalar `down` becomes a *mutable slice* representing the current root-to-node path. Because all branches share that slice, you must pop on the way out.
 
@@ -690,9 +690,9 @@ Diff from Variation 1: scalar `down` → shared slice + explicit pop.
 + path = path[:len(path)-1]   // must pop, or siblings see stale entries
 ```
 
-Go trap: if you store `path` into `ans` (for `[][]int` output), **copy it first** — `append([]int(nil), path...)` — otherwise later mutations corrupt your saved answer.
+Go trap: if you store `path` into `ans` (for `[][]int` output), copy it first with `append([]int(nil), path...)`. Otherwise later mutations corrupt your saved answer.
 
-### Variation 3 — Carry a prefix sum plus a backtracked map
+### Variation 3: Carry a prefix sum plus a backtracked map
 
 **What we tweak:** instead of scoring only root-to-leaf paths, we score paths from any ancestor down to the current node. Such a path sums to `currentPrefix - oldPrefix`. So carry the running prefix down, keep a map of ancestor prefixes, and remove each prefix from the map when you leave its node, because a sibling's prefix is not an ancestor.
 
@@ -805,9 +805,9 @@ Do not memorize that formula. Remember the handoff: **collect what is below, the
 
 ## Break The Downward-Only Rule: Tree As A Graph
 
-Every variation so far moved information along existing edges, parent→child or child→parent. The next family needs to move **up** the tree from an arbitrary node — the original pointers don't allow that, so we either add parent links or let recursion bubble *evidence*.
+Every variation so far moved information along existing edges, parent→child or child→parent. The next family needs to move up the tree from an arbitrary node. The original pointers don't allow that, so we either add parent links or let recursion bubble *evidence*.
 
-### Variation 1 — Bubble target evidence (LCA)
+### Variation 1: Bubble target evidence (LCA)
 
 **What we tweak:** the return value is the target found in this subtree, or `nil`. The first node that gets a non-nil result from both children is the lowest common ancestor; if only one side found something, pass that result up unchanged.
 
@@ -840,7 +840,7 @@ func lowestCommonAncestor(root, p, q *TreeNode) *TreeNode {
 }
 ```
 
-This is mostly postorder (the parent needs both child results to detect a split); the `root == p || root == q` short-circuit is justified *only* by the "both present" guarantee. **Do not delete that check** — without it, a leaf target returns `nil` and its parent never learns the target exists.
+This is mostly postorder (the parent needs both child results to detect a split); the `root == p || root == q` short-circuit is justified *only* by the "both present" guarantee. Do not delete that check: without it, a leaf target returns `nil` and its parent never learns the target exists.
 
 **If a node may be missing**, the early return is unsound (it would return `p` when `q` is absent). Switch to a postorder proof: return whether `p` was seen and whether `q` was seen, and snapshot the first node where both are true.
 
@@ -887,7 +887,7 @@ If parent pointers exist (or you build a parent map first), LCA becomes "mark ev
 
 **Problem set created:** LCA of a Binary Tree; LCA II/III/IV (missing nodes, parent pointers, a set of nodes); Lowest Common Ancestor of Deepest Leaves; [Step-By-Step Directions](https://leetcode.com/problems/step-by-step-directions-from-a-binary-tree-node-to-another/) (find root→start and root→dest paths, drop the common prefix).
 
-### Variation 2 — Add parent links, then BFS the undirected tree
+### Variation 2: Add parent links, then BFS the undirected tree
 
 **What we tweak:** build `child -> parent` edges so the tree becomes an undirected graph, then BFS from a node. Distance is now layers, not depth.
 
@@ -1142,7 +1142,7 @@ func levelOrder(root *TreeNode) [][]int {
 }
 ```
 
-### Variation 1 — Re-read the same wave
+### Variation 1: Re-read the same wave
 
 | Tweak inside the level loop | Problem |
 | --- | --- |
@@ -1162,7 +1162,7 @@ The diff for Right Side View is one line:
 + if i == size-1 { ans = append(ans, n.Val) }   // collect only the last per level
 ```
 
-### Variation 2 — Carry a heap index alongside the node
+### Variation 2: Carry a heap index alongside the node
 
 **What we tweak:** each queued entry is `(node, idx)` where `left = 2*idx`, `right = 2*idx+1` (the slot in a *full* binary tree). Width counts the missing slots; normalize per level so the index doesn't overflow.
 
@@ -1223,7 +1223,7 @@ Diff from plain level order: the queue carries an index, and the answer is `last
 + base := q[0].idx; idx := it.idx - base // keep indices small
 ```
 
-### Variation 3 — Carry (row, col) and group by column
+### Variation 3: Carry (row, col) and group by column
 
 **What we tweak:** the carried coordinate is 2-D: `left -> (row+1, col-1)`, `right -> (row+1, col+1)`. Grouping by `col` gives vertical views; grouping by `row` gives side views; first/last seen per `col` gives top/bottom views.
 
@@ -1367,7 +1367,7 @@ These are really array or string parsing problems. Decide two things: **what ide
 | postorder + inorder | next postorder token *from the end* | root's index in inorder |
 | preorder + postorder | preorder head | ambiguous unless the tree is full |
 | serialized string with nulls | next token | null markers are the boundaries |
-| sorted array | middle index | index range *(this is a BST — see the BST note)* |
+| sorted array | middle index | index range *(this is a BST; see the BST note)* |
 
 > **Problem statement.** *[Construct Binary Tree from Preorder and Inorder Traversal](https://leetcode.com/problems/construct-binary-tree-from-preorder-and-inorder-traversal/).* Given both arrays (all values distinct), rebuild the tree.
 
@@ -1637,7 +1637,7 @@ Each row changes one thing from the row above. To practice, say the change out l
 
 | Step | What changes | Becomes | Representative problems |
 | --- | --- | --- | --- |
-| 0 | — | `dfs(node) -> height` | [Maximum Depth](https://leetcode.com/problems/maximum-depth-of-binary-tree/) |
+| 0 | none | `dfs(node) -> height` | [Maximum Depth](https://leetcode.com/problems/maximum-depth-of-binary-tree/) |
 | 1 | combining operator (`max`→`min`, with the nil-child guard) | shortest path | [Minimum Depth](https://leetcode.com/problems/minimum-depth-of-binary-tree/) |
 | 2 | add a validity flag to `up` | value + validity | [Balanced Binary Tree](https://leetcode.com/problems/balanced-binary-tree/) |
 | 3 | return one side, record the path that bends here | extendable vs. turning | [Diameter](https://leetcode.com/problems/diameter-of-binary-tree/), [Longest Univalue](https://leetcode.com/problems/longest-univalue-path/)/[ZigZag Path](https://leetcode.com/problems/longest-zigzag-path-in-a-binary-tree/) |
@@ -1696,9 +1696,9 @@ Without preprocessing, recursive DFS uses `O(h)` stack space (`O(log n)` for a b
 
 ## Common Pitfalls
 
-- Using `1 + min(left, right)` for Minimum Depth without the nil-child guard — a half-leaf is reported at depth 1.
+- Using `1 + min(left, right)` for Minimum Depth without the nil-child guard reports a half-leaf at depth 1.
 - Returning a two-branch value to the parent when only one branch can extend upward (Diameter / Max Path Sum).
-- Initializing `best = 0` for Max Path Sum when all values may be negative — use `math.MinInt`.
+- Initializing `best = 0` for Max Path Sum when all values may be negative. Use `math.MinInt`.
 - Deleting the `root == p || root == q` base case in LCA, or using classic LCA when a target may be absent.
 - Forgetting to backtrack the prefix map in Path Sum III, so sibling subtrees see each other's prefixes.
 - Forgetting to backtrack a shared path slice, or appending it into the answer without copying.
@@ -1732,7 +1732,7 @@ Before writing anything, answer these questions. The code follows from the answe
 ```text
 1. What does dfs RETURN, and what does dfs(nil) mean?
 2. What does dfs CARRY DOWN (nothing / scalar / slice / prefix+map)?
-3. Where is the answer recorded — before children, at leaves, after children, or per level?
+3. Where is the answer recorded: before children, at leaves, after children, or per level?
 4. Can the answer use BOTH children, or must the returned value extend through ONE child?
 5. Do I need order, coordinates, a heap index, parent links, or mutation-safe ordering?
 6. Does every node need information from BOTH inside and outside its subtree?
