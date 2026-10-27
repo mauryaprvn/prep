@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-labelledby="t d">
+  <title id="t">Who keeps a denormalized copy in step with its source</title>
+  <desc id="d">Four ways a copy is maintained, ordered by the lag window between a source write and the copy: database in the same statement, application code in the same transaction, database on refresh, and an asynchronous pipeline. Each row lists when the copy updates, the lag window, example techniques, and who repairs drift.</desc>
+  <defs><style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
+    .title { font-size: 20px; font-weight: 700; }
+    .sub { font-size: 13px; fill: #475569; }
+    .col { font-size: 12px; font-weight: 700; fill: #334155; letter-spacing: 0.02em; }
+    .h { font-size: 14px; font-weight: 700; }
+    .c { font-size: 13px; fill: #1e293b; }
+  </style>
+  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1e3a8a"/></marker></defs>
+  <rect width="1200" height="560" fill="#f8fafc"/>
+  <text x="40" y="40" class="title">Who keeps a copy in step with its source</text>
+  <text x="40" y="62" class="sub">Rows are ordered by the window in which a copy can disagree with the source. Lower rows need more machinery you own.</text>
+  <text x="70" y="100" class="col">MAINTAINED BY</text>
+  <text x="300" y="100" class="col">WHEN IT UPDATES</text>
+  <text x="550" y="100" class="col">LAG WINDOW</text>
+  <text x="780" y="100" class="col">TECHNIQUES</text>
+  <text x="1010" y="100" class="col">DRIFT REPAIR</text>
+  <rect x="60" y="115" width="1100" height="90" rx="8" fill="#eff6ff" stroke="#94a3b8"/>
+  <text x="70" y="165" class="h">Database, same statement</text>
+  <text x="300" y="156" class="c">Commits with the source</text>
+  <text x="300" y="174" class="c">row</text>
+  <text x="550" y="165" class="c">0 (no lag window)</text>
+  <text x="780" y="156" class="c">Covering index (INCLUDE</text>
+  <text x="780" y="174" class="c">columns)</text>
+  <text x="1010" y="156" class="c">Engine. No drift</text>
+  <text x="1010" y="174" class="c">possible.</text>
+  <rect x="60" y="215" width="1100" height="90" rx="8" fill="#dbeafe" stroke="#94a3b8"/>
+  <text x="70" y="256" class="h">Your code, same</text>
+  <text x="70" y="274" class="h">transaction</text>
+  <text x="300" y="256" class="c">Commits with the source</text>
+  <text x="300" y="274" class="c">row</text>
+  <text x="550" y="256" class="c">0, if every writer follows</text>
+  <text x="550" y="274" class="c">the rule</text>
+  <text x="780" y="247" class="c">Pre-computed column,</text>
+  <text x="780" y="265" class="c">counter cache, mirrored</text>
+  <text x="780" y="283" class="c">column</text>
+  <text x="1010" y="247" class="c">Reconciliation</text>
+  <text x="1010" y="265" class="c">recount for missed</text>
+  <text x="1010" y="283" class="c">paths</text>
+  <rect x="60" y="315" width="1100" height="90" rx="8" fill="#bfdbfe" stroke="#94a3b8"/>
+  <text x="70" y="365" class="h">Batch recompute</text>
+  <text x="300" y="356" class="c">Recomputed on a schedule</text>
+  <text x="300" y="374" class="c">or command</text>
+  <text x="550" y="365" class="c">Up to one refresh interval</text>
+  <text x="780" y="356" class="c">Materialized view refresh,</text>
+  <text x="780" y="374" class="c">scheduled rollup job</text>
+  <text x="1010" y="356" class="c">Next refresh; full</text>
+  <text x="1010" y="374" class="c">recompute</text>
+  <rect x="60" y="415" width="1100" height="90" rx="8" fill="#93c5fd" stroke="#94a3b8"/>
+  <text x="70" y="465" class="h">Pipeline you operate</text>
+  <text x="300" y="456" class="c">Event log → projector →</text>
+  <text x="300" y="474" class="c">separate store</text>
+  <text x="550" y="456" class="c">Seconds to hours</text>
+  <text x="550" y="474" class="c">(projection lag)</text>
+  <text x="780" y="456" class="c">Read model, search index,</text>
+  <text x="780" y="474" class="c">cache, fan-out, warehouse</text>
+  <text x="1010" y="447" class="c">Idempotent replay,</text>
+  <text x="1010" y="465" class="c">reconciliation,</text>
+  <text x="1010" y="483" class="c">rebuild</text>
+  <path d="M40,120 L40,500" stroke="#1e3a8a" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="30" y="310" class="col" transform="rotate(-90 30 310)" text-anchor="middle">LONGER LAG, MORE OPERATIONS</text>
+  <text x="60" y="540" class="sub">Pick the highest row that meets the read requirement. Each step down adds a lag metric, a drift check, and a rebuild procedure.</text>
+</svg>
