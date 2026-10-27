@@ -6,8 +6,8 @@ Goal: learn priority queues as a sequence of small changes, then practice with c
 
 This tutorial has two halves:
 
-1. **Incremental pattern builder**: each variation shows only what changed from the previous pattern.
-2. **Full problem solutions**: proper problem statement, pattern fit, and complete Go code live after the pattern sections.
+1. Incremental pattern builder: each variation shows only what changed from the previous pattern.
+2. Full problem solutions: the problem statement, pattern fit, and complete Go code, after the pattern sections.
 
 Source scan used for this tutorial:
 
@@ -30,7 +30,7 @@ What invariant must remain true after every push/pop?
 
 ### 0. Heap Invariant
 
-A binary heap is a **complete binary tree** stored in a flat array. For a min-heap, every parent is ordered before its children, so the global minimum is at index `0`.
+A binary heap is a complete binary tree stored in a flat array. For a min-heap, every parent is ordered before its children, so the global minimum is at index `0`.
 
 ```text
 Array:  [1,  3,  5,  7,  9,  8,  6]
@@ -54,8 +54,8 @@ right(i)  = 2i+2
 
 Two local repairs maintain the invariant:
 
-- **Sift up** after push: the new leaf may outrank its parent.
-- **Sift down** after pop: the replacement root may be worse than one of its children.
+- Sift up after push: the new leaf may outrank its parent.
+- Sift down after pop: the replacement root may be worse than one of its children.
 
 ![Push 2 swaps up past 7 and 3 and stops under 1; pop moves 6 to the root and swaps it down past 3](assets/priority-queue/sift-operations.svg)
 
@@ -104,7 +104,7 @@ That one line changes what the root proves:
 | Min-heap | smallest active item | get/evict minimum |
 | Max-heap | largest active item | get/evict maximum |
 
-Interview trap: to keep the **k largest** values, you usually use a **min-heap** of size `k`, because the root is the smallest value you are willing to keep. To keep the **k smallest**, use a **max-heap** of size `k`.
+Interview trap: to keep the k largest values, you usually use a min-heap of size `k`, because the root is the smallest value you are willing to keep. To keep the k smallest, use a max-heap of size `k`.
 
 ### 3. Variation: Scalar Priority To Structured Entry
 
@@ -157,7 +157,7 @@ Root meaning: kth largest, also the weakest kept value
 
 The figure traces [LC 215](https://leetcode.com/problems/kth-largest-element-in-an-array/) Example 1.
 
-The root isn't always the answer to return. Sometimes it is the boundary that tells you what to evict.
+The root is sometimes the answer and sometimes the boundary that tells you what to evict.
 
 ### 5. Variation: One Heap To Two Heaps
 
@@ -223,7 +223,7 @@ for heap not empty:
 
 ![Three sorted lists, one cursor each: the heap root is the next value to output, and popping it pushes the next value from the same list](assets/priority-queue/k-way-merge-cursors.svg)
 
-The invariant: **one active cursor per stream**. The root is the next globally smallest candidate across all streams.
+The invariant: one active cursor per stream. The root is the next globally smallest candidate across all streams.
 
 A sorted matrix is the same loop with each row as a stream. Start with one cursor per row and stop at the kth pop ([LC 378](https://leetcode.com/problems/kth-smallest-element-in-a-sorted-matrix/)).
 
@@ -245,7 +245,7 @@ A plain top-k or k-way merge heap assumes every heap entry is already a valid ca
 - a room cannot be reused before its previous meeting ends;
 - a task type cannot be reused until its cooldown expires.
 
-**Delta from previous step:** add an **unlock step** before every greedy choice. The heap contains only candidates that are valid *right now*.
+**Delta from previous step:** add an unlock step before every greedy choice. The heap contains only candidates that are valid *right now*.
 
 ```text
 sort or queue candidates by the condition that makes them available
@@ -266,7 +266,7 @@ time=10:   task 2 becomes available
 
 ![The heap only ever holds tasks that have arrived: waiting tasks are unlocked into the heap at each decision time](assets/priority-queue/available-now-heap.svg)
 
-If you put all tasks into the heap immediately by duration, you would incorrectly run the duration-1 task before it has arrived. The heap finds the **best among currently eligible candidates**, not the best overall.
+If you put all tasks into the heap immediately by duration, you would incorrectly run the duration-1 task before it has arrived. The heap finds the best candidate among those currently eligible.
 
 Examples:
 
@@ -296,7 +296,7 @@ That shows up in:
 - skyline: a building may have ended, but a taller building may still sit above it;
 - shortest path with stale states: an older worse distance may remain in the heap after a better one is found.
 
-**Delta from previous step:** separate **logical deletion** from **physical deletion**.
+**Delta from previous step:** separate logical deletion from physical deletion.
 
 ```text
 when x expires:
@@ -333,7 +333,7 @@ delayed[7] > 0, so pop and discard it
 
 ![7 leaves while buried, so it is only marked; after 9 pops, 7 reaches the root, is found marked, and is discarded](assets/priority-queue/lazy-deletion.svg)
 
-The heap may contain stale values, but the root is cleaned before use. So the invariant is **the root is valid after pruning**, not that every value in the heap is valid.
+The heap may contain stale values, but the root is cleaned before use. So the invariant is that the root is valid after pruning; other values in the heap may be stale.
 
 Use lazy deletion when:
 
@@ -569,15 +569,17 @@ The array solution counts everything first, then builds one heap. The common int
 
 Reusing the size-k heap from the array version directly breaks in three ways:
 
-- **Duplicates.** Pushing `(x, freq)` on every occurrence leaves several stale entries for the same `x`, so the heap stops representing distinct elements.
-- **Stale priority.** Even one entry per element goes wrong: an `x` sitting in the heap at frequency 2 that later climbs to 9 stays ordered as 2 until you re-sift it, and re-sifting needs `x`'s current index.
-- **Evicted then hot.** An `x` you dropped while it was rare can later become the most frequent thing in the stream. A bare size-k heap threw it away and has no way to bring it back.
+- Duplicates. Pushing `(x, freq)` on every occurrence leaves several stale entries for the same `x`, so the heap stops representing distinct elements.
+- Stale priority. Even one entry per element goes wrong: an `x` sitting in the heap at frequency 2 that later climbs to 9 stays ordered as 2 until you re-sift it, and re-sifting needs `x`'s current index.
+- Evicted then hot. An `x` you dropped while it was rare can later become the most frequent thing in the stream. A bare size-k heap threw it away and has no way to bring it back.
 
-The last failure decides the design: you must keep a count for **every** distinct element, not just the k in the heap. The heap becomes a *view* onto those counts, not the source of truth.
+The last failure decides the design: you must keep a count for every distinct element, not just the k in the heap. The heap is a view onto those counts; the counts are the source of truth.
 
 ![Counts a=5, b=4, c=2, d=1 with k = 2: three more adds of c raise it to 5, which beats the root b, so b leaves the heap but stays counted](assets/priority-queue/frequency-stream-view.svg)
 
-**Exact, insert-only stream.** Keep `count[x]` for all elements and a size-`k` min-heap of just the current top-k values, ordered by their live count. The root is the weakest kept element. The heap stores only values and reads each value's frequency from the shared `count` map, so a bump is visible to `Less` immediately and `heap.Fix` can re-sift in place.
+#### Exact, insert-only stream
+
+Keep `count[x]` for all elements and a size-`k` min-heap of just the current top-k values, ordered by their live count. The root is the weakest kept element. The heap stores only values and reads each value's frequency from the shared `count` map, so a bump is visible to `Less` immediately and `heap.Fix` can re-sift in place.
 
 ```go
 // imports: container/heap, sort
@@ -655,9 +657,13 @@ func (fs *FreqStream) TopK() []int {
 
 This stays exact because a counting stream only ever increments. An outside element can cross into the top-k only through its own `Add`, and that add compares it against the current weakest, so it enters exactly when it first passes the boundary. `heap.Fix` keeps an already-tracked element ordered when its count rises. `Add` is O(log k); the count map is O(D) for D distinct elements, which you can't avoid if the answer must be exact. This is the indexed heap from the Lazy Deletion section applied to a live frequency: `heap.Fix` at a tracked index replaces the array version's "push once, never update."
 
-**O(1) increment.** If adds dominate and you want no `log k` per element, drop the heap for frequency buckets: `count[x]` plus a doubly linked list of frequency nodes, each holding the set of elements at that frequency. `Add(x)` unlinks `x` from bucket `f` and moves it to bucket `f+1`, creating that bucket next to `f` if it's missing. That is amortized O(1), because you only ever move to the adjacent bucket. Reading the top k walks from the highest-frequency bucket downward, O(k). This is the same mechanism as the LFU cache ([LC 460](https://leetcode.com/problems/lfu-cache/)); a trending-topics feed reads the top bucket instead of evicting the bottom one.
+#### O(1) increment
 
-**Unbounded stream, bounded memory.** Exact top-k needs O(D) space. When D is very large (every URL, every search query), you can't afford a counter per distinct element, so you trade exactness for a fixed number of counters. **Space-Saving** keeps `m` counters (`m` a small multiple of `k`) plus an overestimate per counter:
+If adds dominate and you want no `log k` per element, drop the heap for frequency buckets: `count[x]` plus a doubly linked list of frequency nodes, each holding the set of elements at that frequency. `Add(x)` unlinks `x` from bucket `f` and moves it to bucket `f+1`, creating that bucket next to `f` if it's missing. That is amortized O(1), because you only ever move to the adjacent bucket. Reading the top k walks from the highest-frequency bucket downward, O(k). This is the same mechanism as the LFU cache ([LC 460](https://leetcode.com/problems/lfu-cache/)); a trending-topics feed reads the top bucket instead of evicting the bottom one.
+
+#### Unbounded stream, bounded memory
+
+Exact top-k needs O(D) space. When D is very large (every URL, every search query), you can't afford a counter per distinct element, so you trade exactness for a fixed number of counters. Space-Saving keeps `m` counters (`m` a small multiple of `k`) plus an overestimate per counter:
 
 ```text
 on x:
@@ -673,7 +679,9 @@ answer: the k highest counters
 
 Any element whose true frequency exceeds `total/m` is guaranteed to still be monitored, and each stored count is an overestimate no larger than the current minimum counter. The min-count lookup is a min-heap (O(log m)) or the Stream-Summary bucket list (O(1)), the same "root is the item to evict" idea as the fixed-size top-k pattern. Count-Min Sketch plus a size-k heap is the other standard sketch: hash-based approximate counts in sublinear space, with a size-k min-heap tracking the heavy hitters.
 
-**Sliding window ("top k in the last W").** Now counts also *decrease* as items leave the window, so the insert-only argument fails and the size-k min-heap is no longer exact: an evicted element's true count can drop below a stale heap entry. Keep per-window counts and fall back to lazy deletion, or rebuild a fresh structure per window.
+#### Sliding window ("top k in the last W")
+
+Now counts also *decrease* as items leave the window, so the insert-only argument fails and the size-k min-heap is no longer exact: an evicted element's true count can drop below a stale heap entry. Keep per-window counts and fall back to lazy deletion, or rebuild a fresh structure per window.
 
 ### [LC 295](https://leetcode.com/problems/find-median-from-data-stream/): Find Median From Data Stream
 
