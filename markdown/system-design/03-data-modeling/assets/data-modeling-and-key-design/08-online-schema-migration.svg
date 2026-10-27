@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" font-family="system-ui, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="13">
   <style>
     .title    { font-size: 16px; font-weight: 700; fill: #111827; }
     .sub      { font-size: 12px; fill: #6b7280; }
@@ -14,7 +14,7 @@
     .box      { fill: #ffffff; stroke: #1f2937; stroke-width: 1.5; }
     .arr      { stroke: #1f2937; stroke-width: 2; fill: none; marker-end: url(#a); }
     .arr-back { stroke: #b45309; stroke-width: 1.5; fill: none; marker-end: url(#aw); stroke-dasharray: 4 3; }
-    .codeblock { font-size: 11px; font-family: ui-monospace, monospace; fill: #111827; }
+    .codeblock { font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #111827; }
     .tagold   { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.2; }
     .tagnew   { fill: #dcfce7; stroke: #047857; stroke-width: 1.2; }
     .tagdual  { fill: #fef3c7; stroke: #b45309; stroke-width: 1.2; }
@@ -29,8 +29,8 @@
     </marker>
   </defs>
 
-  <text x="600" y="26" text-anchor="middle" class="title">Online schema migration &#8212; rename a column without downtime</text>
-  <text x="600" y="46" text-anchor="middle" class="sub">Every step is reversible. The system serves traffic correctly throughout.</text>
+  <text x="600" y="26" text-anchor="middle" class="title">Online schema migration: renaming a column without downtime</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">Steps 1 to 5 can be rolled back. Step 6 is the only one-way step.</text>
 
   <!-- 6 steps in a row -->
   <g>
@@ -133,11 +133,11 @@
   </g>
 
   <!-- Reversibility bracket -->
-  <path class="arr-back" d="M1050,330 C800,360 400,360 100,330"/>
-  <text x="600" y="380" text-anchor="middle" class="reverse">Every step is reversible. Pause, roll back, or extend the soak as long as needed.</text>
+  <path class="arr-back" d="M860,330 C700,360 400,360 100,330"/>
+  <text x="600" y="380" text-anchor="middle" class="reverse">Steps 1 to 5: pause, roll back, or extend the soak. Take a backup before step 6.</text>
 
   <!-- Bottom banner -->
   <rect x="120" y="405" width="960" height="50" rx="6" fill="#dcfce7" stroke="#047857"/>
   <text x="600" y="425" text-anchor="middle" class="strong">Throughout all six steps, the application is serving traffic correctly.</text>
-  <text x="600" y="442" text-anchor="middle" class="desc">No maintenance window. No coordinated deploy. The whole sequence can take days or weeks &#8212; and that's fine.</text>
+  <text x="600" y="442" text-anchor="middle" class="desc">No maintenance window. Each step is its own deploy; old and new app versions must both work at every step.</text>
 </svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" font-family="system-ui, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="13">
   <style>
     .title    { font-size: 16px; font-weight: 700; fill: #111827; }
     .sub      { font-size: 12px; fill: #6b7280; }
@@ -30,8 +30,8 @@
     </marker>
   </defs>
 
-  <text x="600" y="26" text-anchor="middle" class="title">Pick the store from the access shape, not the logo</text>
-  <text x="600" y="46" text-anchor="middle" class="sub">Each family is great at one or two shapes. The marketing is mostly noise.</text>
+  <text x="600" y="26" text-anchor="middle" class="title">Storage families by query shape</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">Each family serves one or two query shapes cheaply. Placement is approximate; the SoT line is the important part.</text>
 
   <!-- Axes -->
   <line x1="120" y1="540" x2="1100" y2="540" class="axis"/>
@@ -91,7 +91,7 @@
     <rect x="690" y="180" width="180" height="70" rx="10" class="search"/>
     <text x="780" y="208" text-anchor="middle" class="panel">Search index</text>
     <text x="780" y="226" text-anchor="middle" class="desc">Elasticsearch, OpenSearch</text>
-    <text x="780" y="242" text-anchor="middle" class="sot-no">SoT: NO &#8212; projection only</text>
+    <text x="780" y="242" text-anchor="middle" class="sot-no">SoT: no, projection only</text>
   </g>
 
   <g>
@@ -111,7 +111,7 @@
   <g>
     <rect x="920" y="300" width="170" height="70" rx="10" class="sql"/>
     <text x="1005" y="328" text-anchor="middle" class="panel">Columnar / warehouse</text>
-    <text x="1005" y="346" text-anchor="middle" class="desc">Snowflake, BigQuery, ClickHouse</text>
+    <text x="1005" y="346" text-anchor="middle" class="desc">BigQuery, ClickHouse</text>
     <text x="1005" y="362" text-anchor="middle" class="sot-some">SoT: derived from OLTP</text>
   </g>
 

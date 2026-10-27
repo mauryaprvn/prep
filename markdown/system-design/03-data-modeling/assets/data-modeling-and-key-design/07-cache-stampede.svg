@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" font-family="system-ui, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="13">
   <style>
     .title    { font-size: 16px; font-weight: 700; fill: #111827; }
     .sub      { font-size: 12px; fill: #6b7280; }
@@ -31,12 +31,12 @@
     </marker>
   </defs>
 
-  <text x="600" y="26" text-anchor="middle" class="title">Cache stampede &#8212; one expiry, ten thousand misses</text>
-  <text x="600" y="46" text-anchor="middle" class="sub">A hot key expires at midnight. Three mitigations stack &#8212; use all of them.</text>
+  <text x="600" y="26" text-anchor="middle" class="title">Cache stampede on one hot key</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">A hot key expires and every concurrent request misses at once. Three mitigations address different parts.</text>
 
   <!-- LEFT: the failure -->
   <rect x="20" y="70" width="540" height="525" rx="10" class="frame"/>
-  <text x="290" y="92" text-anchor="middle" class="panel">The failure &#8212; naive TTL</text>
+  <text x="290" y="92" text-anchor="middle" class="panel">Without mitigation: plain TTL</text>
 
   <!-- Hot key expires -->
   <rect x="200" y="115" width="180" height="40" rx="6" class="cache-x"/>
@@ -61,7 +61,7 @@
   <rect x="400" y="220" width="50" height="24" rx="3" class="req"/>
   <text x="425" y="237" text-anchor="middle" class="desc">req</text>
   <rect x="460" y="220" width="80" height="24" rx="3" class="req"/>
-  <text x="500" y="237" text-anchor="middle" class="desc">&#8230; 10k of</text>
+  <text x="500" y="237" text-anchor="middle" class="desc">&#8230; 10k</text>
 
   <!-- Arrows all pointing to DB -->
   <path class="arr-bad" d="M65,247  L260,380"/>
@@ -80,11 +80,11 @@
   <text x="290" y="456" text-anchor="middle" class="crash">the same value</text>
 
   <text x="290" y="500" text-anchor="middle" class="crash">DB CPU pegged &#8226; latency spikes &#8226; cascading failure</text>
-  <text x="290" y="525" text-anchor="middle" class="desc">The cache was supposed to protect the DB. Now it triggers an outage.</text>
+  <text x="290" y="525" text-anchor="middle" class="desc">The database receives the full read load of the hot key for one rebuild period.</text>
 
   <!-- RIGHT: the fix -->
   <rect x="600" y="70" width="580" height="525" rx="10" class="frame"/>
-  <text x="890" y="92" text-anchor="middle" class="panel">The fix &#8212; three mitigations, layered</text>
+  <text x="890" y="92" text-anchor="middle" class="panel">Mitigations</text>
 
   <!-- Mitigation 1: Singleflight -->
   <rect x="620" y="115" width="280" height="135" rx="8" fill="#ffffff" stroke="#047857" stroke-width="1.5"/>
@@ -114,8 +114,8 @@
 
   <rect x="930" y="175" width="220" height="14" rx="3" fill="#fde68a"/>
   <rect x="930" y="175" width="170" height="14" rx="3" fill="#dcfce7"/>
-  <text x="945" y="186" class="desc" fill="#065f46">soft TTL: still serving</text>
-  <text x="1115" y="186" text-anchor="end" class="desc" fill="#92400e">hard TTL</text>
+  <text x="945" y="186" class="desc" fill="#065f46">fresh</text>
+  <text x="1146" y="186" text-anchor="end" class="desc" fill="#92400e">refresh</text>
 
   <text x="1040" y="215" text-anchor="middle" class="desc">Background refresh runs during soft window</text>
   <text x="1040" y="232" text-anchor="middle" class="desc">while the live cache is still answering.</text>
@@ -145,17 +145,17 @@
     <circle cx="1085" cy="345" r="3"/>
     <circle cx="1120" cy="345" r="3"/>
   </g>
-  <text x="900" y="390" text-anchor="middle" class="desc">Ten thousand expirations spread over five minutes = a non-event.</text>
+  <text x="900" y="390" text-anchor="middle" class="desc">10,000 keys over 300 s: about 33 expiries per second instead of 10,000 at once.</text>
 
   <!-- Bonus: negative caching -->
   <rect x="620" y="425" width="560" height="120" rx="8" fill="#ffffff" stroke="#6b7280" stroke-width="1.5"/>
-  <text x="900" y="448" text-anchor="middle" class="lbl">Bonus &#8226; negative caching</text>
+  <text x="900" y="448" text-anchor="middle" class="lbl">4. Negative caching</text>
   <text x="900" y="466" text-anchor="middle" class="desc">Cache the not-found answer briefly so scrapers and broken clients</text>
-  <text x="900" y="482" text-anchor="middle" class="desc">don't make the cache a thin layer in front of a doomed database.</text>
+  <text x="900" y="482" text-anchor="middle" class="desc">do not turn every miss into a database query.</text>
 
   <rect x="710" y="498" width="380" height="32" rx="4" fill="#f9fafb" stroke="#6b7280"/>
   <text x="900" y="520" text-anchor="middle" class="desc" font-family="ui-monospace, monospace">neg:user:99999 &#8594; "not found" (TTL = 30 s)</text>
 
   <!-- Final punchline -->
-  <text x="890" y="575" text-anchor="middle" class="good">Use all three together. Each one alone is not enough at scale.</text>
+  <text x="890" y="575" text-anchor="middle" class="good">Singleflight caps rebuilds per key; jitter spreads expiries; soft TTL hides rebuild latency.</text>
 </svg>

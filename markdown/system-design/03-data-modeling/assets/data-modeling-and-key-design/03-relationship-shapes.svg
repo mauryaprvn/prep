@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" font-family="system-ui, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="13">
   <style>
     .title    { font-size: 16px; font-weight: 700; fill: #111827; }
     .sub      { font-size: 12px; fill: #6b7280; }
     .panel    { font-size: 14px; font-weight: 700; fill: #111827; }
     .desc     { font-size: 11px; fill: #374151; }
-    .key      { font-size: 11px; font-weight: 700; fill: #1d4ed8; font-family: ui-monospace, monospace; }
+    .key      { font-size: 11px; font-weight: 700; fill: #1d4ed8; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
     .frame    { fill: none; stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 3; }
     .node     { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
     .leaf     { fill: #fde68a; stroke: #b45309; stroke-width: 2; }
@@ -12,7 +12,7 @@
     .blobtxt  { fill: #ffffff; font-size: 11px; font-weight: 700; }
     .table    { fill: #ffffff; stroke: #6b7280; stroke-width: 1.5; }
     .row      { fill: #f9fafb; stroke: #d1d5db; stroke-width: 0.8; }
-    .rowtxt   { font-size: 11px; fill: #111827; font-family: ui-monospace, monospace; }
+    .rowtxt   { font-size: 11px; fill: #111827; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
     .edge     { stroke: #6b7280; stroke-width: 1.5; fill: none; marker-end: url(#a); }
     .edge-bi  { stroke: #6b7280; stroke-width: 1.5; fill: none; marker-start: url(#a); marker-end: url(#a); }
   </style>
@@ -22,8 +22,8 @@
     </marker>
   </defs>
 
-  <text x="600" y="26" text-anchor="middle" class="title">Relationship shapes &#8212; each one has a key shape</text>
-  <text x="600" y="46" text-anchor="middle" class="sub">Pick the relationship; the key, the table count, and the access cost fall out.</text>
+  <text x="600" y="26" text-anchor="middle" class="title">Relationship shapes and their keys</text>
+  <text x="600" y="46" text-anchor="middle" class="sub">Each relationship shape sets the key shape, the number of tables, and the cost of the common read.</text>
 
   <!-- One-to-one -->
   <rect x="20" y="70" width="380" height="200" rx="8" class="frame"/>
@@ -148,7 +148,7 @@
   <!-- Large blobs -->
   <rect x="20" y="530" width="380" height="210" rx="8" class="frame"/>
   <text x="210" y="552" text-anchor="middle" class="panel">Large blobs &#8226; videos, images</text>
-  <text x="210" y="568" text-anchor="middle" class="desc">The database NEVER sees the bytes. Just the pointer.</text>
+  <text x="210" y="568" text-anchor="middle" class="desc">The database stores the object key, not the bytes.</text>
 
   <rect x="60" y="590" width="140" height="80" rx="6" class="node"/>
   <text x="130" y="611" text-anchor="middle" class="panel">videos (DB)</text>
@@ -168,8 +168,8 @@
 
   <!-- Counters -->
   <rect x="420" y="530" width="380" height="210" rx="8" class="frame"/>
-  <text x="610" y="552" text-anchor="middle" class="panel">Counters &#8226; the hot-row landmine</text>
-  <text x="610" y="568" text-anchor="middle" class="desc">Updating one row N times/sec is lock contention. Three escapes.</text>
+  <text x="610" y="552" text-anchor="middle" class="panel">Counters &#8226; one hot row</text>
+  <text x="610" y="568" text-anchor="middle" class="desc">N updates/s to one row serialize on its lock. Three options.</text>
 
   <rect x="445" y="600" width="100" height="100" rx="6" class="table"/>
   <text x="495" y="620" text-anchor="middle" class="panel">sharded</text>
@@ -181,9 +181,9 @@
 
   <rect x="565" y="600" width="100" height="100" rx="6" class="table"/>
   <text x="615" y="620" text-anchor="middle" class="panel">approx</text>
-  <text x="615" y="640" text-anchor="middle" class="rowtxt">HyperLogLog</text>
-  <text x="615" y="657" text-anchor="middle" class="rowtxt">Count-Min</text>
-  <text x="615" y="673" text-anchor="middle" class="desc">when &#177;1% OK</text>
+  <text x="615" y="640" text-anchor="middle" class="rowtxt">HLL: distinct</text>
+  <text x="615" y="657" text-anchor="middle" class="rowtxt">CMS: per-key</text>
+  <text x="615" y="673" text-anchor="middle" class="desc">error is bounded</text>
   <text x="615" y="690" text-anchor="middle" class="rowtxt">tiny memory</text>
 
   <rect x="685" y="600" width="100" height="100" rx="6" class="table"/>
@@ -209,5 +209,5 @@
   <line x1="990" y1="625" x2="1020" y2="625" class="edge"/>
 
   <text x="1000" y="685" text-anchor="middle" class="desc">Joining permissions into the resource model</text>
-  <text x="1000" y="703" text-anchor="middle" class="desc">looks like a shortcut, becomes a nightmare.</text>
+  <text x="1000" y="703" text-anchor="middle" class="desc">couples every resource schema to authz changes.</text>
 </svg>

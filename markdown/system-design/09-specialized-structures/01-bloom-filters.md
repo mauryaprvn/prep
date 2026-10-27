@@ -518,7 +518,7 @@ Cassandra ships per-SSTable filters; a distributed crawler keeps a filter per sh
 
 **Cross-links:**
 
-- [See: Consistent Hashing](../03-data-modeling/01-data-modeling-and-key-design.md) — how you decide which shard a URL lands on before you build the filter.
+- [See: Consistent Hashing](../05-scaling-data/02-partitioning-and-sharding.md) — how you decide which shard a URL lands on before you build the filter.
 - [See: LSM Trees](../04-storage/03-lsm-trees.md) — where the per-SSTable Bloom filter shows up in Cassandra and RocksDB.
 
 ---

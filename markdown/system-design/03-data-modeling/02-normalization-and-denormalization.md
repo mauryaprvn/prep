@@ -1,8 +1,19 @@
 # Normalization and Denormalization
 
-## The Receipt Isn't a Live Price Tag
+## 1. Interview Positioning
 
-A customer buys a pair of running shoes for $20. Here is what the order record looks like the moment checkout completes:
+- Which key owns each column, and how do you show it with functional dependencies?
+- What are the update, insert, and delete anomalies, and which schema shape causes each one?
+- What does each normal form (1NF to 5NF) test for, and why do most OLTP schemas stop at 3NF or BCNF?
+- When is a copied value a correct historical snapshot, and when is it a second owner of a live fact?
+- When does the normalized join stop being enough, and which denormalization technique costs least?
+- Who keeps each copy in step with its source, how far behind can it fall, and how do you rebuild it?
+- How do relational databases, DynamoDB, and Cassandra differ in who maintains the copies?
+- Why do analytics models denormalize on purpose, and how do they keep history correct?
+
+## 2. The Problem
+
+A customer, Priya (customer `C-9`), buys a pair of running shoes for $20. The simplest schema stores the whole checkout in one row:
 
 | order_id | customer_id | product_id | product_name    | quantity | price_paid | created_at           |
 |----------|-------------|------------|-----------------|----------|------------|----------------------|
@@ -14,24 +25,117 @@ Six hours later, the merchant updates the catalog price to $25:
 UPDATE products SET current_price = 25 WHERE product_id = 'P-1';
 ```
 
-Should the order row change? Of course not. The customer agreed to pay $20. That agreement is a historical fact that belongs to the order, not to the product catalog.
+The order row must not change. Priya agreed to pay $20, and that agreement belongs to the order. But in the flat row, `price_paid` and `product_name` sit next to `product_id`, so they look like product attributes. They are two different facts with similar values:
 
-But in the flat table above, `price_paid` and `product_name` sit right next to `product_id`, which implies they belong to the product. They don't. There are two different facts that look like one:
-
-```
-products.current_price         = $25   (what the product costs right now)
+```text
+products.current_price         = $25   (what the product costs now)
 order_items.price_at_purchase  = $20   (what Priya agreed to pay on Jan 15)
 ```
 
-Same-looking number, completely different meaning. Normalization is not a war against repeated values. It is the discipline of putting each fact where its meaning cannot drift.
+The product name has the same split. When the merchant renames "Acme Trail Shoe" to "Acme Trail Shoe V2", the product page must show the new name and the old receipt must keep the old one. One column cannot hold both values.
 
-The same problem hits `product_name`. When the merchant renames "Acme Trail Shoe" to "Acme Trail Shoe V2":
-- A product detail page should show the new name.
-- An old receipt should keep the name the customer saw at checkout.
+```text
+Live fact       → the current state of something
+Historical fact → what was true at a specific moment
+```
 
-A flat order table cannot honor both. It can only store one value for the product name, and that value will either lie to the receipt or lie to the catalog.
+### Repeated live facts
 
-The clean shape separates the concerns:
+The flat table also repeats live facts. Store the customer's name on every order line, and one rename becomes a multi-row write. Illustrative numbers: a customer with 200 orders of 3 lines each has 600 rows that hold the name. With a `customers` table, the rename writes 1 row.
+
+A single SQL `UPDATE` is atomic, so one statement does not leave half the rows changed. The copies still diverge, by these paths:
+
+- A backfill job updates the 600 rows in batches of 100 to keep locks short. The job dies after batch 4, and 200 rows keep the old name.
+- A checkout reads the old name from a cache, then inserts a new order line after the rename commits. The new row has the old name.
+- The copies live in another service or a store without multi-row transactions, so the rename is several independent writes.
+
+The result is two current names for one customer:
+
+```text
+orders_flat (after the job died)
+| order_id | customer_id | customer_name | product_id |
+|----------|-------------|---------------|------------|
+| O-1001   | C-9         | Priya Rao     | P-1        |   ← updated
+| O-1001   | C-9         | Priya Rao     | P-2        |   ← updated
+| O-1002   | C-9         | Priya Rao     | P-4        |   ← updated
+| O-1003   | C-9         | Priya Shah    | P-7        |   ← missed
+```
+
+The schema allows disagreement about a fact that has one correct answer. That is the update anomaly.
+
+### Insert and delete anomalies
+
+The merchant adds product `P-99` before anyone orders it. Every row in the flat table needs an `order_id`, so the product has nowhere to live:
+
+```sql
+INSERT INTO orders_flat (product_id, product_name, current_price)
+VALUES ('P-99', 'New Shoe', 45);
+-- fails: order_id is NOT NULL
+```
+
+The table claims that a product cannot exist until someone orders it. Products and customers exist before orders; order lines cannot exist without an order. One table erases those lifecycles. That is the insert anomaly.
+
+Now the only order that contains product `P-88` is cancelled and deleted:
+
+```text
+orders_flat (before delete)
+| order_id | customer_id | product_id | product_name | current_price |
+|----------|-------------|------------|--------------|---------------|
+| O-2001   | C-4         | P-88       | Velvet Kick  | $60           |   ← only row with P-88
+```
+
+```sql
+DELETE FROM orders_flat WHERE order_id = 'O-2001';
+-- P-88 is now gone from the database
+```
+
+Deleting an order destroyed catalog data. That is the delete anomaly.
+
+| Anomaly | What breaks | Cause |
+|---------|-------------|-------|
+| Update | One fact gets two values | The fact is repeated on rows at the wrong grain |
+| Insert | One entity cannot be added without inventing another | Two entities share one table |
+| Delete | Removing one thing erases another | Two lifecycles share one row |
+
+### The opposite limit
+
+Split everything into small tables and the read side pays. The order history page now joins `orders` to `order_items` for every request. Section 9 works the numbers: at 2,000 page loads per second the join costs about 100,000 index lookups per second. If orders, products, and customers belong to different services, each join becomes a network call. The design must decide, fact by fact, where the single owner lives and which copies are allowed to exist for reads.
+
+## 3. Alternatives
+
+| Approach | What it fixes | Why it is not enough on its own |
+|---|---|---|
+| One flat table per screen | One read, no joins | All three anomalies; every live fact is copied once per row |
+| Normalize fully and always join at read time | One owner per fact; constraints are local | Read cost grows with join width and request rate; joins across services become network calls |
+| Cache the joined result with a TTL | Hot reads | Stale for up to one TTL after every change; no rule for what to invalidate; nothing to rebuild from if the cache logic was wrong |
+| One document per aggregate (embed children) | The parent and its children read and write as one unit | Correct only for children with no life outside the parent; shared entities (products) are copied into every document |
+| Normalized source of truth plus derived copies, each with an owner, a lag budget, and a rebuild path | Reads served from the shape they need without a second owner | The mechanism below |
+
+## 4. The Mechanism
+
+The mechanism has two halves. First, normalize: put each fact under the one key that determines it. Then denormalize on purpose: add copies for reads, and give each copy a maintenance path.
+
+### Functional dependencies: which key owns which fact
+
+A functional dependency `X → Y` means: one value of `X` always gives exactly one value of `Y`. The test is the question "if I know X, can I always find Y?"
+
+![Order schema with each column under the key that determines it](assets/normalization-and-denormalization/01-fact-ownership.svg)
+
+```text
+product_id              → current_name, current_price
+order_id                → customer_id, created_at, order_status
+order_id + product_id   → quantity, price_at_purchase, product_name_at_purchase
+```
+
+`order_id` alone does not give the quantity, because one order has many products. `product_id` alone does not give it either, because one product is in many orders. The pair does.
+
+| I know... | I can always find... | So the fact lives in... |
+|-----------|----------------------|-------------------------|
+| product_id = P-1 | current_name, current_price | `products` |
+| order_id = O-1001 | customer_id, created_at, order_status | `orders` |
+| order_id = O-1001, product_id = P-1 | quantity, price_at_purchase | `order_items` |
+
+The rule: each fact belongs to the smallest key that determines it. That gives this schema:
 
 ```sql
 products (
@@ -52,64 +156,34 @@ order_items (
   product_id                FK → products,
   quantity,
   product_name_at_purchase,
-  price_at_purchase
+  price_at_purchase,
+  PRIMARY KEY (order_id, product_id)
 )
 ```
 
-`products` owns the live catalog facts. `order_items` owns the historical purchase facts. The name and price were copied into the order item at checkout—not as bad duplicates, but as deliberate snapshots of a permanent record.
+`products` owns the live catalog facts. `order_items` owns the historical purchase facts. Checkout copies the name and price into `order_items` once, inside the checkout transaction. After that, the copy is a separate fact with its own owner, and catalog changes do not flow into it.
 
-This is how every e-commerce receipt in the world works. The product price changes; your receipt does not.
+> [!IMPORTANT]
+> If you cannot name the key that determines a column, you do not know what the column means. Ask this, and ask "live or historical?", for every column before you add it.
 
-The underlying split:
+### Candidate keys, surrogate keys, and natural keys
 
-```
-Live fact       → reflects the current state of something
-Historical fact → preserves what was true at a specific moment
-```
+A key is a set of columns that identifies one row. A candidate key is a minimal one: remove any column and it stops being unique. A table can have several. You choose one as the primary key and enforce the others with `UNIQUE` constraints. BCNF (below) is defined over all candidate keys, not only the primary key.
 
-Before designing any table, ask which kind of fact each column represents. If you cannot answer that, you do not yet understand the column.
+The choice of primary key is the surrogate-versus-natural decision:
 
-## Which Key Owns Which Fact
+| Key type | Example | Strength | Risk |
+|---|---|---|---|
+| Surrogate | `user_id = 1001`, `order_id = UUID` | Never changes, so foreign keys stay valid | Has no business meaning; needs a separate uniqueness rule |
+| Natural | `email`, `(country_code, phone_number)` | Readable, enforces business identity | Changes: users update emails, companies change tax IDs |
 
-From the receipt example, a generalizable rule emerges: every fact belongs to the smallest key that determines it.
+When a natural key changes, every table that holds it as a foreign key must change too. That is the same multi-row update as `customer_name` in the flat table. Most production schemas use a surrogate primary key and add a `UNIQUE` constraint on the natural key.
 
-If you know a `product_id`, you can always find the product's current name and price. Those facts are determined by `product_id` alone.
+### Grain: one row per what
 
-If you know an `order_id`, you can find who placed the order and when. Those facts are determined by `order_id` alone.
+The grain of a table is what one row represents. `orders` is one row per checkout. `order_items` is one row per product line in a checkout.
 
-If you want to know the quantity of a specific product in a specific order, you need both. `order_id` alone is not enough because one order can contain many products. `product_id` alone is not enough because the same product can appear in many orders.
-
-```
-product_id              → current_name, current_price
-order_id                → customer_id, created_at, order_status
-order_id + product_id   → quantity, price_at_purchase, product_name_at_purchase
-```
-
-Database theory calls these **functional dependencies**: if knowing X always lets you determine Y, then Y depends on X. In practice, it is the question: *"If I know X, can I always determine Y?"*
-
-As a table:
-
-| I know... | I can always find... | So this fact lives in... |
-|-----------|----------------------|--------------------------|
-| product_id = P-1 | current_name, current_price | `products` |
-| order_id = O-1001 | customer_id, created_at, order_status | `orders` |
-| order_id = O-1001, product_id = P-1 | quantity, price_at_purchase | `order_items` |
-
-If you cannot state which key determines a column, you do not yet understand what that column means. That is where bad schemas begin.
-
-A table often has more than one set of attributes that could uniquely identify a row. All of these are **candidate keys**. You pick one as the primary key; the rest become alternate keys enforced as UNIQUE constraints. This distinction matters because BCNF—the strictest of the commonly used normal forms—is formally defined in terms of candidate keys, not just the one you promoted to primary.
-
-The choice of which candidate key to use as primary is the **surrogate vs natural key** decision. A **surrogate key** is generated with no business meaning—`user_id = 1001`, `order_id = UUID`. It never changes, which keeps foreign key references stable even as business data evolves. A **natural key** uses a real-world attribute—`email`, `(country_code, phone_number)`—which is readable and meaningful, but can change: a customer updates their email; a company changes its tax ID.
-
-When a natural key changes, every table that holds it as a foreign key must also update. That creates the same multi-row update risk we saw with `customer_name` spread across `orders_flat`. Most production schemas use a surrogate as the primary key and enforce the natural key as a UNIQUE constraint on the side—stable references, correct business identity.
-
-## Grain: One Row Per What
-
-There is an `orders` table and an `order_items` table because they operate at different **grains**.
-
-`orders` is one row per checkout event. `order_items` is one row per product line inside that checkout. If an order contains three products:
-
-```
+```text
 orders
 | order_id | customer_id | created_at          | order_status |
 |----------|-------------|---------------------|--------------|
@@ -123,9 +197,9 @@ order_items
 | O-1001   | P-3        | 1        | $40               |
 ```
 
-Now suppose you collapse both grains into one flat table:
+Collapse both grains into one table and the order-level columns repeat on every line:
 
-```
+```text
 orders_flat
 | order_id | customer_id | created_at          | order_status | product_id | quantity | price_at_purchase |
 |----------|-------------|---------------------|--------------|------------|----------|-------------------|
@@ -134,15 +208,10 @@ orders_flat
 | O-1001   | C-9         | 2024-01-15 10:03 AM | PAID         | P-3        | 1        | $40               |
 ```
 
-The order-level columns (`customer_id`, `created_at`, `order_status`) are repeated on every item row. That is not just waste—it creates a structural problem. When the order ships and you update `order_status`:
+Shipping the order now writes three rows. Any of the divergence paths in section 2 can leave a row behind:
 
-```sql
-UPDATE orders_flat SET order_status = 'SHIPPED' WHERE order_id = 'O-1001';
--- Must hit all 3 rows. What if one row is missed due to a timeout?
-```
-
-```
-orders_flat (after partial update)
+```text
+orders_flat (one row missed)
 | order_id | customer_id | order_status | product_id | quantity |
 |----------|-------------|--------------|------------|----------|
 | O-1001   | C-9         | SHIPPED      | P-1        | 1        |
@@ -150,171 +219,289 @@ orders_flat (after partial update)
 | O-1001   | C-9         | PAID         | P-3        | 1        |   ← missed
 ```
 
-The database now says this order is simultaneously SHIPPED and PAID depending on which row you read. This is not a hypothetical edge case—it is what happens in production when an update touches 999 rows out of 1000.
+The order is SHIPPED or PAID depending on which row a query reads. The cause: `order_status` is determined by `order_id` alone, but it is stored under the key `(order_id, product_id)`.
 
-The root cause: `order_status` is determined by `order_id` alone, but it is stored under a key of `(order_id, product_id)`. It is at the wrong grain.
+> [!IMPORTANT]
+> Store each fact at the grain where it is true exactly once. `order_id → order_status`, so `order_status` lives in `orders`. `(order_id, product_id) → quantity`, so `quantity` lives in `order_items`.
 
-**Rule: store each fact at the grain where it is true exactly once.**
+### Normal forms as tests
 
-`order_id` determines `order_status` → `order_status` lives in `orders`.
-`(order_id, product_id)` determines `quantity` → `quantity` lives in `order_items`.
+Each normal form names one kind of dependency mistake. Apply them in order; each assumes the ones before it.
 
-When you can name the grain, name the key, and name which facts belong at that grain, table boundaries stop feeling arbitrary.
-
-## How a Flat Table Lies
-
-Mixing facts at different grains produces three categories of failure. These are the classic **update, insert, and delete anomalies**.
-
-### Update Anomaly
-
-Customer C-9 (Priya Shah) changes her name to Priya Rao. If her name is copied into every order row:
-
-```
-orders_flat (before update)
-| order_id | customer_id | customer_name | product_id |
-|----------|-------------|---------------|------------|
-| O-1001   | C-9         | Priya Shah    | P-1        |
-| O-1001   | C-9         | Priya Shah    | P-2        |
-| O-1002   | C-9         | Priya Shah    | P-4        |
-| O-1003   | C-9         | Priya Shah    | P-7        |
+```text
+1NF  → each cell holds one value (no lists in a cell)
+2NF  → each non-key column depends on the whole of every candidate key
+3NF  → no non-key column depends on another non-key column
+BCNF → the left side of every dependency is a candidate key (or contains one)
+4NF  → no key holds two independent sets of values in one table
+5NF  → no table that is the join of three or more smaller tables
 ```
 
-An `UPDATE` hits the first three rows but times out before the fourth:
+#### 1NF: one value per cell
 
-```
-orders_flat (after partial update)
-| order_id | customer_id | customer_name | product_id |
-|----------|-------------|---------------|------------|
-| O-1001   | C-9         | Priya Rao     | P-1        |   ← updated
-| O-1001   | C-9         | Priya Rao     | P-2        |   ← updated
-| O-1002   | C-9         | Priya Rao     | P-4        |   ← updated
-| O-1003   | C-9         | Priya Shah    | P-7        |   ← missed
+```text
+| order_id | product_ids | quantities | prices   |
+|----------|-------------|------------|----------|
+| O-1001   | P-1,P-2,P-3 | 1,2,1      | 20,15,40 |
 ```
 
-The database now has two current names for the same customer. The model allows disagreement about a fact that should have exactly one answer.
+You cannot index `product_ids`, so "all orders that contain P-2" parses every row. Application code must keep the three lists aligned. One row per item fixes both:
 
-The fix: `customer_name` lives in a `customers` table keyed by `customer_id`. Update one row there; every join reflects it automatically.
+```text
+| order_id | product_id | quantity | price_at_purchase |
+|----------|------------|----------|-------------------|
+| O-1001   | P-1        | 1        | $20               |
+| O-1001   | P-2        | 2        | $15               |
+| O-1001   | P-3        | 1        | $40               |
+```
 
-### Insert Anomaly
+Each row can now be addressed, joined, and indexed on its own.
 
-A merchant adds a new product P-99 before anyone orders it. In a flat `orders` table, every row requires an `order_id`. There is no place to store a product without inventing a fake order:
+> [!NOTE]
+> Array and JSONB columns do not break 1NF in practice when the database treats the value as one unit you never query inside. They break it when you filter, join, or update by element.
+
+#### 2NF: depends on the whole key
+
+A 2NF violation needs a composite candidate key: some non-key column depends on only part of it. A table whose candidate keys are all single columns is in 2NF already.
+
+In `order_items` the key is `(order_id, product_id)`:
+
+```text
+order_items (problem version)
+| order_id | product_id | created_at          | order_status | quantity | price_at_purchase |
+|----------|------------|---------------------|--------------|----------|-------------------|
+| O-1001   | P-1        | 2024-01-15 10:03 AM | PAID         | 1        | $20               |
+| O-1001   | P-2        | 2024-01-15 10:03 AM | PAID         | 2        | $15               |
+| O-1001   | P-3        | 2024-01-15 10:03 AM | PAID         | 1        | $40               |
+```
+
+`created_at` and `order_status` depend on `order_id` only. Shipping the order updates three rows:
 
 ```sql
--- Cannot do this cleanly:
-INSERT INTO orders_flat (product_id, product_name, current_price)
-VALUES ('P-99', 'New Shoe', 45);
--- order_id NOT NULL constraint fails
+UPDATE order_items SET order_status = 'SHIPPED' WHERE order_id = 'O-1001';
+-- 3 rows; any divergence path leaves one order with two statuses
 ```
 
-The table has created a false dependency: a product cannot exist until it has been ordered. That reverses the actual lifecycle. Products exist before orders. Customers exist before orders. Order items cannot exist before orders. Collapsing them into one table erases these boundaries.
+Move the order-level columns to `orders`:
 
-### Delete Anomaly
+```text
+orders
+| order_id | customer_id | created_at          | order_status |
+|----------|-------------|---------------------|--------------|
+| O-1001   | C-9         | 2024-01-15 10:03 AM | SHIPPED      |   ← one row to update
 
-A customer's only order is cancelled and deleted. That order contained the only row storing facts about product P-88:
-
+order_items
+| order_id | product_id | quantity | price_at_purchase |
+|----------|------------|----------|-------------------|
+| O-1001   | P-1        | 1        | $20               |
+| O-1001   | P-2        | 2        | $15               |
+| O-1001   | P-3        | 1        | $40               |
 ```
-orders_flat (before delete)
-| order_id | customer_id | product_id | product_name | current_price |
-|----------|-------------|------------|--------------|---------------|
-| O-2001   | C-4         | P-88       | Velvet Kick  | $60           |   ← only row with P-88
 
-DELETE FROM orders_flat WHERE order_id = 'O-2001';
--- P-88 now gone from the database entirely
+#### 3NF: non-key columns do not determine each other
+
+```text
+customers
+| customer_id | name  | zip   | city          | state |
+|-------------|-------|-------|---------------|-------|
+| C-1         | Priya | 10001 | New York      | NY    |
+| C-2         | Rahul | 10001 | New York      | NY    |
+| C-3         | Asel  | 94102 | San Francisco | CA    |
 ```
 
-Deleting an order accidentally destroyed catalog knowledge. With a separate `products` table, P-88 survives independently of whether any orders reference it.
-
----
-
-The three anomalies share one root cause:
-
-| Anomaly | What breaks | Root cause |
-|---------|-------------|------------|
-| Update  | Same fact gets two different values | Fact duplicated across rows at the wrong grain |
-| Insert  | Cannot add one entity without fabricating another | Two entities collapsed into one table |
-| Delete  | Removing one thing erases another | Lifecycles of two entities entangled |
-
-Normal forms are systematic names for catching these mistakes before production does.
-
-## Safe Copies vs Dangerous Copies
-
-After seeing anomalies, it is tempting to conclude that all duplication is dangerous. That is too blunt.
-
-The real question: does this copy pretend to be the same fact, or has it become a genuinely different fact?
-
-`products.current_price = $25` and `order_items.price_at_purchase = $20` both hold a dollar amount, but they answer different questions:
-
+```text
+customer_id → zip
+zip         → city, state
 ```
+
+`city` and `state` depend on the customer only through `zip` (a transitive dependency). A correction to the city for zip 10001 must update two rows; miss one and one zip maps to two cities. Split the mapping out:
+
+```text
+customers                          zip_codes
+| customer_id | name  | zip   |    | zip   | city          | state |
+|-------------|-------|-------|    |-------|---------------|-------|
+| C-1         | Priya | 10001 |    | 10001 | New York      | NY    |
+| C-2         | Rahul | 10001 |    | 94102 | San Francisco | CA    |
+| C-3         | Asel  | 94102 |
+```
+
+Update `zip_codes` once; both customers see the fix through the join.
+
+> [!NOTE]
+> Real postal data does not satisfy `zip → city` everywhere: some US ZIP codes span more than one place name. The example shows the pattern. Before you split a table on a dependency, check that the dependency holds for all of your data.
+
+#### BCNF: every determinant is a candidate key
+
+A determinant is the left side of a functional dependency. BCNF requires that for every non-trivial `X → Y`, `X` is a candidate key or contains one. 3NF allows one exception: `Y` may be part of some candidate key. BCNF removes that exception.
+
+The standard case is a teaching assignment:
+
+```text
+enrollments(student, subject, teacher)
+
+{student, subject} → teacher    each student has one teacher per subject
+teacher            → subject    each teacher teaches one subject
+```
+
+```text
+| student | subject | teacher  |
+|---------|---------|----------|
+| Alice   | Math    | Dr. Rao  |
+| Bob     | Math    | Dr. Rao  |
+| Carol   | Math    | Dr. Lim  |
+| Alice   | Physics | Dr. Chen |
+```
+
+The candidate keys are `{student, subject}` and `{student, teacher}`. The dependency `teacher → subject` has a determinant that is not a candidate key, so the table is not in BCNF. It is in 3NF, because `subject` is part of a candidate key. The cost: "Dr. Rao teaches Math" is stored once per student of Dr. Rao.
+
+The BCNF decomposition:
+
+```text
+teacher_subject(teacher PK, subject)
+student_teacher(student, teacher)      PK (student, teacher)
+```
+
+The split is lossless, because `teacher` (the shared column) is the key of `teacher_subject`. But the rule `{student, subject} → teacher` now spans two tables. Nothing local stops Alice from getting a second Math teacher: insert `(Alice, Dr. Lim)` into `student_teacher`, and both tables accept it. Enforcing the rule needs a trigger or an application check that joins the tables.
+
+> [!IMPORTANT]
+> For every schema, a decomposition into 3NF exists that is both lossless and dependency-preserving. For BCNF, one does not always exist. That is why many OLTP schemas stop at 3NF when BCNF would make an important constraint unenforceable.
+
+#### 4NF: independent multi-valued facts
+
+BCNF handles dependencies where `X` gives exactly one `Y`. A table can be in BCNF and still repeat data when one key has two independent sets of values. A course has several instructors and several textbooks, and the two lists have no relation:
+
+```text
+courses
+| course_id | instructor | textbook |
+|-----------|------------|----------|
+| CS101     | Prof A     | Book X   |
+| CS101     | Prof A     | Book Y   |
+| CS101     | Prof B     | Book X   |
+| CS101     | Prof B     | Book Y   |
+```
+
+No column determines another, so all three columns form the key and the table is in BCNF. But 2 instructors and 2 textbooks need 4 rows, the cross product. These are multi-valued dependencies: `course_id ↠ instructor` (a course maps to a set of instructors) and `course_id ↠ textbook`, independent of each other. If Prof B drops the course, you delete 2 rows; miss one and the data is inconsistent.
+
+```text
+course_instructors              course_textbooks
+| course_id | instructor |      | course_id | textbook |
+|-----------|------------|      |-----------|----------|
+| CS101     | Prof A     |      | CS101     | Book X   |
+| CS101     | Prof B     |      | CS101     | Book Y   |
+```
+
+Adding an instructor no longer touches textbooks. The smell: one key with two lists that have no relation to each other.
+
+#### 5NF: when two-way splits are not enough
+
+5NF (project-join normal form) handles a table that cannot be split losslessly into any two tables but can be split into three. The cause is a join dependency: a business rule that ties three pairwise facts together.
+
+```text
+supplies(supplier, part, project)
+
+Rule: if a supplier supplies a part, and the supplier works on a project,
+      and the project uses that part, then the supplier supplies that part
+      to that project.
+```
+
+Under that rule, the three-column table equals the join of `(supplier, part)`, `(supplier, project)`, and `(part, project)`. Storing the three pairs is smaller and cannot contradict the rule. Without the rule, the three-column table is already correct, and splitting it would invent rows.
+
+5NF violations are rare. Know what triggers one; in practice 4NF is the last form most schemas check.
+
+### Two properties every split must have
+
+Every decomposition must be checked for two properties, whatever normal form it targets.
+
+A lossless decomposition gives back the original table, with no extra rows and no lost rows, when you join the parts on their shared columns. For a split into two tables, the test: the shared columns must be a key of at least one part. Otherwise the join invents rows.
+
+A lossy split, where the shared column `subject` is a key of neither part:
+
+```text
+original
+| student | subject | room |
+|---------|---------|------|
+| Alice   | Math    | R101 |
+| Carol   | Math    | R103 |
+| Bob     | Physics | R102 |
+
+split into (student, subject) and (subject, room); join back on subject:
+| student | subject | room |
+|---------|---------|------|
+| Alice   | Math    | R101 |
+| Alice   | Math    | R103 |   ← invented: Alice was never in R103
+| Carol   | Math    | R101 |   ← invented: Carol was never in R101
+| Carol   | Math    | R103 |
+| Bob     | Physics | R102 |
+```
+
+The join produced rows that never existed. The original pairing of student and room is lost.
+
+A dependency-preserving decomposition lets you check every original functional dependency inside one table. If a rule needs two tables to verify, a `UNIQUE` constraint cannot enforce it; only a trigger or application code can, and those are slower and easier to bypass. The BCNF example above loses this property.
+
+### Snapshots versus duplicates
+
+Anomalies can suggest that every repeated value is a defect. The test is narrower: does the copy claim to be the same fact as its source, or has it become a different fact?
+
+```text
 products.current_price         → what does this product cost today?
-order_items.price_at_purchase  → what did this customer commit to paying on Jan 15?
+order_items.price_at_purchase  → what did this customer agree to pay on Jan 15?
 ```
 
-Different questions, different answers, no conflict. The copy was not a mistake—it was a snapshot that became its own permanent fact.
-
-Now compare that to `customer_name` copied into every order row to avoid a join. Both copies answer the same question: *what is this customer's name right now?* When the customer renames themselves, both copies must change or the system contradicts itself.
+Different questions, so no conflict. `customer_name` copied into every order row answers the same question as `customers.name`: what is this customer called now? A rename must change both.
 
 | Copy | Meaning | Safe? | Why |
 |------|---------|-------|-----|
-| `price_at_purchase` copied from product price | The price this customer agreed to pay | Yes | It became a new historical fact at checkout time |
-| `product_name_at_purchase` copied from catalog | The name shown on the receipt | Yes | Snapshot of a different moment in time |
-| `customer_name` in every order row | "What is this customer called right now" | No | Two places claim to own the same live fact |
-| `order_total` stored on the order | Final charged amount | Depends | Safe if the order service owns it as a committed fact; risky if it is just a cached sum |
-| `order_history_by_customer` read table | Denormalized view for fast reads | Depends | Safe if it is labeled as derived and can be rebuilt from source |
+| `price_at_purchase` copied from the product price | The price this customer agreed to pay | Yes | It became a new historical fact at checkout |
+| `product_name_at_purchase` copied from the catalog | The name shown on the receipt | Yes | Snapshot of a different moment |
+| `customer_name` on every order row | What this customer is called now | No | Two places own the same live fact |
+| `order_total` stored on the order | Final charged amount | Depends | Safe if the order service owns it as a committed fact; risky if it is only a cached sum of lines |
+| `order_history_by_customer` read table | Denormalized view for fast reads | Depends | Safe if it is labelled derived and can be rebuilt from the source |
 
-When in doubt about a copy, answer these:
+For every copy, answer:
+
 - Is it authoritative or derived?
 - Is it a historical snapshot or a live value?
 - Who repairs it when it drifts?
-- Can it be rebuilt from the original source?
+- Can it be rebuilt from the source?
 
-If you cannot answer those questions, the copy is hiding future pain.
+A copy without those answers will drift with no one responsible for it.
 
-## Source of Truth and Derived Views
+### Source of truth and derived views
 
-Once a value exists in more than one place, the most important question is not where it is stored.
+When a value exists in more than one place, exactly one copy defines it. That copy is the source of truth. For the product price, it is the catalog. For the purchase price, it is the order line. A page that shows status, product names, quantities, and totals together can read from a derived read model, but that model reads from the sources and does not define anything.
 
-The question is: **which copy is allowed to define truth?**
+| Source of truth answers | Derived view answers |
+|---|---|
+| What is the value now? | Which read is this shape for? |
+| Who may change it? | How stale may it be? |
+| Which invariants must hold? | Can it be rebuilt entirely from the source? |
+| | Which process updates it when the source changes? |
 
-For the product price, the product catalog is authoritative. For the purchase price, the order item is authoritative. For a customer order-history page that shows order status, product names, quantities, and totals in one shape, you might build a **derived read model**—but that model does not define truth. It reads from truth.
-
-**Source of truth answers:**
-- What is the real value right now?
-- Who is allowed to change it?
-- What invariants must always hold?
-
-**Derived view answers:**
-- What read pattern is this optimized for?
-- How stale is it allowed to be?
-- Can it be rebuilt completely from the source?
-- What process updates it when the source changes?
-
-The architecture:
-
-```
+```text
 Product catalog ──┐
                   ├──→ Change events / CDC ──→ order_history_by_customer ──→ Order history page
 Orders DB ────────┘
 ```
 
-If the read model is wrong, rebuild it from the source—not manually correct individual rows in place. That is the difference between a projection and a second source of truth.
+If the read model is wrong, rebuild or replay it from the source. Do not correct its rows by hand: a hand-edited projection has become a second source of truth.
 
-A derived view must be able to complete this sentence:
+A derived view must fill in this contract:
 
-```
+```text
 This copy exists so that given _____, we can return _____
 ordered by _____ within _____ ms, while tolerating _____ of staleness.
 ```
 
-For an order history read model:
+For the order history read model:
 
-```
+```text
 This copy exists so that given customer_id, we can return the last 50 orders
-ordered by created_at DESC within 50ms, while tolerating a few seconds of lag.
+ordered by created_at DESC within 50 ms, while tolerating a few seconds of lag.
 ```
 
-If you cannot fill in that sentence, the copy probably should not exist.
+If you cannot fill in the contract, do not build the copy.
 
-## When to Denormalize
+### When the join becomes the limit
 
 The normalized model:
 
@@ -324,7 +511,7 @@ orders(order_id, customer_id, created_at, order_status)
 order_items(order_id, product_id, quantity, product_name_at_purchase, price_at_purchase)
 ```
 
-For a small system, serving the order history page with a join is straightforward:
+At low volume, the order history page is one join:
 
 ```sql
 SELECT o.order_id, o.created_at, o.order_status,
@@ -336,108 +523,114 @@ ORDER BY o.created_at DESC
 LIMIT 50;
 ```
 
-That works until one of these becomes a real problem:
+With an index on `orders(customer_id, created_at DESC)` and the primary key on `order_items`, this is one index range scan plus about 50 index lookups. A single database serves it well.
 
-1. **The read is hot.** Thousands of customers loading order history per second, each triggering this join.
-2. **The data spans service boundaries.** Orders, products, and customers live in separate microservices. The "join" is now multiple network calls.
-3. **The read shape is stable.** The page has been in production for two years and is not changing.
+The join becomes the limit when these are true together:
 
-When all three are true, a denormalized read model earns its existence:
+1. The read is hot: thousands of page loads per second, each running the join.
+2. The data crosses service boundaries: orders, products, and customers belong to different services, so the join is several network calls.
+3. The read shape is stable: the page has not changed in a long time and is not expected to.
 
-```
+Then a denormalized read model is worth its cost:
+
+```text
 order_history_by_customer
-| customer_id | created_at | order_id | order_status | items                                        | total |
-|-------------|------------|----------|--------------|----------------------------------------------|-------|
-| C-9         | 2024-03-01 | O-1003   | DELIVERED    | [{P-3, "Carbon Spike", qty:1, price:$40}]    | $40   |
-| C-9         | 2024-01-15 | O-1001   | DELIVERED    | [{P-1, "Acme Trail Shoe", qty:1, price:$20}, | $70   |
-|             |            |          |              |  {P-2, "Foam Runner", qty:2, price:$15}]     |       |
+| customer_id | created_at | order_id | order_status | items                                         | total |
+|-------------|------------|----------|--------------|-----------------------------------------------|-------|
+| C-9         | 2024-03-01 | O-1003   | DELIVERED    | [{P-3, "Carbon Spike", qty:1, price:$40}]     | $40   |
+| C-9         | 2024-01-15 | O-1001   | DELIVERED    | [{P-1, "Acme Trail Shoe", qty:1, price:$20},  | $90   |
+|             |            |          |              |  {P-2, "Foam Runner", qty:2, price:$15},      |       |
+|             |            |          |              |  {P-3, "Carbon Spike", qty:1, price:$40}]     |       |
 ```
 
-The page now does a single key lookup by `customer_id`, sorted by `created_at`. No join. No cross-service call. The shape already matches what the UI needs.
+The page does one range read by `customer_id`, ordered by `created_at`. No join and no cross-service call. The cost moves to the write side.
 
-The tradeoff is on the write side.
+> [!TIP]
+> Before you build a read model, try a covering index (below). It often makes the join fast enough, and the database keeps it consistent in the same transaction.
 
-### Denormalization Techniques
+### Denormalization techniques
 
-Read models and star schemas are the most visible forms of denormalization, but the category covers a range of techniques. They sort into four families by what gets duplicated:
+The techniques fall into four families by what they copy:
 
-| Family | What gets duplicated | Techniques |
-|--------|---------------------|------------|
-| **Precomputed answers** | The result of a query | Read model / projection, pre-computed column, counter cache, summary table, materialized view, external read store, fan-out on write |
-| **Physical reshaping** | Nothing—same facts, different layout | Vertical splitting, horizontal partitioning, covering index |
-| **Join elimination** | Individual attributes copied next to their consumers | Lookup flattening, mirrored columns, document embedding, hierarchy flattening |
-| **Analytics shapes** | The whole model, restructured for scans | Star schema, one big table |
+| Family | What is copied | Techniques |
+|--------|----------------|------------|
+| Precomputed answers | The result of a query | Read model, pre-computed column, counter cache, summary table, materialized view, external read store, fan-out on write |
+| Physical reshaping | Nothing, or only index entries the database maintains | Vertical splitting, horizontal partitioning, covering index |
+| Join elimination | Single attributes, copied next to where they are read | Lookup flattening, mirrored columns, document embedding, hierarchy flattening |
+| Analytics shapes | The whole model, restructured for scans | Star schema, one big table |
 
-The family determines the maintenance burden. Precomputed answers need a pipeline. Physical reshaping needs none—the database maintains it. Join elimination needs a propagation rule per copied attribute. Analytics shapes need a batch or streaming ETL.
+The family sets who keeps the copy correct and how far behind it can fall:
 
-#### Precomputed Answers
+![Four ways a copy is maintained, ordered by lag window](assets/normalization-and-denormalization/02-copy-maintenance.svg)
 
-These store the result of a query so reads become lookups. All of them need the propagation machinery from the next section: an owner, a durable event path, and a rebuild story.
+Physical reshaping needs no propagation. Pre-computed columns and mirrors need a rule in every write path. Projections, external stores, and analytics shapes need a pipeline you operate.
 
-**Read model / projection.** A table pre-assembled for one specific page or API response, like `order_history_by_customer` above. The defining property: its schema matches a read shape, not an entity. When the page changes, the projection changes with it.
+#### Precomputed answers
 
-**Pre-computed column.** A derived value stored next to the raw data it derives from: `orders.order_total` instead of summing `order_items` on every read. Cheapest of the family because the copy lives in the same row's transaction—compute it in the same `INSERT`/`UPDATE` and there is no lag window.
+These store a query result so that a read becomes a lookup. Except for pre-computed columns written in the same transaction, they all need the propagation machinery described next: an owner, a durable event path, and a rebuild procedure.
 
-**Counter cache.** A pre-computed column specialized for counts: `products.review_count` instead of `COUNT(*)` over reviews. Worth naming separately because the failure mode is distinct—increments and decrements drift under retries and races unless the update is atomic (`SET review_count = review_count + 1` inside the same transaction as the review insert), and a periodic reconciliation recount catches whatever slips through.
+Read model (projection). A table built for one page or API response, like `order_history_by_customer`. Its schema follows a read shape, not an entity. When the page changes, the projection changes with it.
 
-**Summary / rollup table.** Pre-aggregated rows at a coarser grain than the source:
+Pre-computed column. A derived value stored in the same row as, or next to, the data it comes from: `orders.order_total` instead of summing `order_items` on every read. Compute it in the same transaction as the lines and there is no lag window.
+
+Counter cache. A pre-computed count: `products.review_count` instead of `COUNT(*)` over reviews. Increments and decrements drift under retries and races unless the update is atomic and in the same transaction as the change it counts (`SET review_count = review_count + 1` with the review insert). A periodic recount catches what still slips through.
+
+Summary (rollup) table. Pre-aggregated rows at a coarser grain than the source:
 
 ```sql
 daily_sales(sale_date, product_id, units_sold, revenue)
 ```
 
-One row per product per day instead of one per order item. Dashboards read this instead of scanning `order_items`. Usually maintained by a scheduled job or incremental aggregation, which means it is honestly stale—yesterday's rollup is final, today's is in flight—and the staleness contract should be explicit.
+One row per product per day instead of one per order line. Dashboards read it instead of scanning `order_items`. A scheduled job or an incremental aggregation maintains it, so it is stale by design: yesterday's rows are final, today's are in progress. State the staleness in the contract.
 
-**Materialized view.** A summary table or projection the *database* maintains instead of application code. Same data shape, different owner: the view definition is declarative, and refresh is either on a schedule (`REFRESH MATERIALIZED VIEW`) or incremental where the engine supports it. The tradeoff is control—you get less code to write but also less say over refresh timing and cost.
+Materialized view. A stored query result that the database maintains from a declared definition. In PostgreSQL, `REFRESH MATERIALIZED VIEW` recomputes and replaces the whole contents; there is no built-in incremental refresh. `REFRESH ... CONCURRENTLY` lets reads continue during the refresh, but it needs a unique index on the view (plain column names, no `WHERE` clause), is slower than a plain refresh, and runs at most once at a time per view. Some other engines maintain certain views incrementally or synchronously, so check the engine. You write less code and give up control of refresh timing and cost.
 
-**External read store.** The read model lives in a different system entirely: a search index (Elasticsearch documents built from `products` plus category and inventory data) or a cache keyed by query shape (Redis holding the rendered order-history payload). Everything about projections applies, plus cross-system consistency—no shared transaction, so the outbox/CDC path stops being optional. The Product Search example later works through this.
+External read store. The read model lives in another system: a search index (Elasticsearch documents built from products, categories, and inventory) or a cache keyed by query shape (Redis holding the rendered order-history payload). There is no shared transaction with the source, so an outbox or CDC path is required. The product search prompt in section 10 works through this.
 
-**Fan-out on write.** The write is duplicated per *reader* rather than per query shape: publishing a post inserts one row into each follower's feed timeline. This is the extreme end of the family—write amplification scales with audience size, which is why real systems cap it (celebrities fan out on read instead). The Social Feed example later covers the hybrid.
+Fan-out on write. The write is copied once per reader instead of once per query shape: a new post inserts one row into each follower's timeline. Write cost grows with audience size, which is why real systems cap it and switch large accounts to fan-out on read. Section 9 shows the arithmetic.
 
-#### Physical Reshaping
+#### Physical reshaping
 
-These change how bytes are laid out without creating a second copy of any fact. No propagation, no drift, no rebuild story—the database keeps them consistent transactionally. That makes them the cheapest wins and the ones to reach for first.
+These change how bytes are laid out without creating a second owner of any fact. The database keeps them consistent in the same transaction. They are the cheapest options, so try them first.
 
-**Vertical splitting.** Move wide, rarely-read columns (product descriptions, audit JSON blobs) into a side table sharing the same key. The hot path reads narrow rows; the detail page pays one extra lookup. This is still a lossless decomposition—it just optimizes I/O instead of removing redundancy.
+Vertical splitting. Move wide, rarely read columns (product descriptions, audit JSON) into a side table with the same key. The hot path reads narrow rows; the detail page pays one extra lookup. This is a lossless decomposition that reduces I/O instead of redundancy.
 
-**Horizontal partitioning.** Split rows by date, tenant, or region so queries scan one partition instead of the whole table. `orders` partitioned by month means "this customer's recent orders" touches one or two partitions, and dropping old data is a partition drop instead of a mass delete.
+Horizontal partitioning. Split rows by date, tenant, or region so a query scans one partition. With `orders` partitioned by month, "this customer's recent orders" touches one or two partitions, and deleting old data is a partition drop instead of a mass `DELETE`.
 
-**Covering index.** An index that carries extra columns so the query never touches the table:
+Covering index. An index that carries extra columns so the query can be answered from the index:
 
 ```sql
 CREATE INDEX idx_order_history ON orders (customer_id, created_at)
   INCLUDE (order_status, order_total);
 ```
 
-This *is* a denormalized copy—the same values now live in the heap and the index—but the database maintains it synchronously, so it costs write amplification without costing correctness. Often a covering index makes the join fast enough that a read model is unnecessary; check this before building a pipeline.
+The `INCLUDE` columns (PostgreSQL 11 and later, and SQL Server) are stored in the index leaves but are not part of the search key and do not count for uniqueness. This is a copy: the values live in the table and the index. The database updates both in the same transaction, so it costs write amplification and index size, not correctness. In PostgreSQL an index-only scan still checks the table for pages not yet marked all-visible by vacuum, so a frequently updated table gets less benefit. See [Index Design](03-index-design.md) for leaf layout and planner behaviour.
 
-#### Join Elimination
+#### Join elimination
 
-These copy individual attributes to where they are read, removing a join at the cost of a propagation rule per copy. The Safe Copies vs Dangerous Copies distinction earlier is the governing test for every one of them.
+These copy single attributes to where they are read, removing a join at the cost of one propagation rule per copied attribute. The snapshot-versus-duplicate test above decides whether each one is safe.
 
-**Lookup table flattening.** Store `status = 'SHIPPED'` instead of `status_id = 3` joined to a status table. Safe when the value set is small and effectively frozen; a `CHECK` constraint or enum type replaces the foreign key as the guardrail.
+Lookup table flattening. Store `status = 'SHIPPED'` instead of `status_id = 3` joined to a status table. Safe when the value set is small and does not change; a `CHECK` constraint or enum type replaces the foreign key as the guard.
 
-**Mirrored columns.** Copy an attribute from a parent table into a child that is read with it: `orders.customer_email` copied from `customers` so shipping notifications skip a join. Unlike `price_at_purchase` (a snapshot that *should* freeze), a mirror is supposed to track the source—so every mirror needs an answer to "what updates this when the source changes?" A mirror without that answer is a dangerous copy waiting to be discovered.
+Mirrored columns. Copy a parent attribute into a child that is read with it: `orders.customer_email` copied from `customers` so shipping notifications skip a join. Unlike `price_at_purchase`, which must not change, a mirror must follow its source. Every mirror needs an answer to "what updates this when the source changes?" A mirror without one is a duplicate that will drift.
 
-**Document embedding.** Nest child rows inside the parent record: the `items` array inside an order document in MongoDB or a JSONB column in Postgres. The parent and children now read and write as one unit, which is exactly right when children have no life outside the parent (order items) and exactly wrong when they do (products embedded per order would duplicate a product into millions of documents). The NoSQL section develops this.
+Document embedding. Nest child rows inside the parent: an `items` array inside an order document in MongoDB, or a JSONB column in PostgreSQL. Parent and children read and write as one unit. That is correct when the children have no life outside the parent (order lines) and wrong when they do (embedding the full product in every order copies it into millions of documents). Section 5 covers stores that model each read shape as its own table.
 
-**Hierarchy flattening.** Trees are miserable to query normalized (recursive joins per level), so denormalize the traversal: a materialized path (`category_path = 'sports/running/shoes'`, prefix-searchable) or a closure table (one row per ancestor–descendant pair). Moving a subtree now rewrites many rows—cheap reads purchased with expensive restructures, fine for hierarchies that rarely change.
+Hierarchy flattening. A tree stored as parent pointers needs one join per level (or a recursive query). Store the traversal instead: a materialized path (`category_path = 'sports/running/shoes'`, searchable by prefix) or a closure table (one row per ancestor-descendant pair). Moving a subtree now rewrites many rows. Reads are cheap and restructures are expensive, which suits hierarchies that rarely change.
 
-#### Analytics Shapes
+#### Analytics shapes
 
-These restructure the whole model for scan-heavy workloads, maintained by ETL from the OLTP source rather than by transactional writes.
+These restructure the whole model for scans. An ETL or streaming job builds them from the OLTP source; transactional writes do not touch them.
 
-**Star schema.** A fact table at a declared grain (one row per order item sold) surrounded by wide, flat dimension tables (`dim_product`, `dim_customer`, `dim_date`). Dimensions are deliberately denormalized—brand and category live directly in `dim_product` rather than in their own tables—because dimension tables are small and one join per dimension is the budget. The OLTP vs Analytics section covers why the update-anomaly argument doesn't apply here.
+Star schema. A fact table at a declared grain (one row per order line sold) joined to wide, flat dimension tables (`dim_product`, `dim_customer`, `dim_date`). Brand and category sit directly in `dim_product` instead of in their own tables, because dimensions are small and one join per dimension is the budget. Section 6 explains why the update-anomaly argument does not apply.
 
-**One big table.** Skip even the dimension joins: pre-join everything into a single wide table, one row per fact with every attribute inlined. Columnar engines only read the columns a query touches, so the width is nearly free, and BI users get a table they can query without understanding the model. The cost is rigidity—a late-arriving dimension change means rewriting fact rows—so this usually sits *downstream* of a star schema as a final serving layer, not instead of one.
+One big table. Join everything in advance into one wide table, one row per fact with every attribute inline. Columnar engines read only the columns a query names, so width costs little, and analysts query one table without learning the model. A late dimension change means rewriting fact rows, so this usually sits downstream of a star schema as a serving layer, not in place of one.
 
-Every technique carries the same core cost: any data that exists in more than one representation needs a clear owner, a propagation path, and a repair story. The families just change who pays—the database (reshaping, covering indexes, materialized views), your transaction (pre-computed columns, mirrors), or a pipeline you now operate (projections, external stores, analytics shapes).
+### Propagating copies safely
 
-## What Denormalization Actually Costs
+With a read model in place, one checkout writes to more places than the source tables:
 
-With a read model in place, a single checkout event must do more than write to the source tables:
-
-```
+```text
 Checkout write ──→ Source tables (orders, order_items)
                       └──→ CDC / event stream
                                 ├──→ order_history_by_customer  (read model)
@@ -450,332 +643,126 @@ Each arrow is a cost and a failure point:
 
 | Cost | What it means |
 |------|---------------|
-| Write amplification | One checkout writes to 4+ places instead of 2 |
-| Projection lag | Read model may be seconds behind the source |
-| Drift | Source and read model disagree; customer sees the wrong order status |
-| Backfill | A new read model needs all historical data loaded before launch |
-| Rebuild | After a bug, the entire read model must be recreated from source |
-| Out-of-order events | A delayed PAID event arrives after SHIPPED; overwrites the status backward |
-| Partial writes | Source succeeds, read model update fails; inconsistency until retry |
+| Write amplification | One checkout writes to 4 or more places instead of 2 |
+| Projection lag | The read model can be seconds behind the source |
+| Drift | Source and read model disagree; the customer sees the wrong status |
+| Backfill | A new read model needs all historical data before launch |
+| Rebuild | After a projector bug, the read model must be recreated from the source |
+| Out-of-order events | A delayed PAID event arrives after SHIPPED and moves the status backward |
+| Partial writes | The source write succeeds and the read model write fails |
 
-The naive approach:
+Writing each store from the request handler (a dual write) is the simplest design, and it fails:
 
 ```python
-# Not atomic, not safely retryable
+# Not atomic, not safe to retry
 write_orders(order)
 write_order_items(items)
-write_order_history_cache(order, items)   # if this fails, cache is stale
+write_order_history_cache(order, items)   # if this fails, the cache is stale
 ```
 
-The safe approach uses a durable event log so the projector can restart and catch up:
+A crash between the lines leaves the stores disagreeing, and nothing records that the third write is owed. The fix puts a durable log between the source and every copy:
 
-```
-1. Write source tables in one transaction
-2. Emit event to durable log (outbox in same transaction, or CDC from DB log)
-3. Projector reads from log, updates derived views idempotently
-4. Reconciliation job periodically checks derived views against source
-```
-
-Denormalization is worth paying for when the read savings (fewer joins, lower latency, no cross-service calls) exceed the operational burden (pipeline maintenance, lag budgets, backfill tooling, drift monitoring).
-
-When that math does not work out—usually because access patterns are still evolving or the system is small—the normalized model with good indexes is almost always cheaper to maintain and easier to reason about.
-
-## Normal Forms as Debugging Tools
-
-Normal forms are not rules to memorize for their own sake. They are names for the types of dependency mistakes that produce anomalies.
-
-Each form catches one more type of problem:
-
-```
-1NF → values are atomic (no hidden lists in a cell)
-2NF → every non-key column depends on the whole key (not just part of it)
-3NF → non-key columns depend on the key, not on each other
-BCNF → every determinant is a candidate key
+```text
+1. Write the source tables in one transaction.
+2. Record the change durably: an outbox row in the same transaction, or CDC from the database log.
+3. A projector reads the log and updates each derived view idempotently.
+4. A reconciliation job compares derived views with the source on a schedule.
 ```
 
-Here is each one shown with actual data.
+![Order-history read model fed from an outbox through a log and a projector](assets/normalization-and-denormalization/03-derived-view-pipeline.svg)
 
-### 1NF: One Value Per Cell
+Follow `OrderShipped` for `O-1001` through the figure. The checkout service commits the status change and the outbox row `E-77` (version 3) together. The relay appends the event to `orders.events` at offset 42, in the partition chosen by `order_id`. The projector checks that `E-77` is new, checks that version 3 is newer than the stored version 2, and upserts the read-model row. The page's next range read shows SHIPPED. If any process crashes along the way, the event is still in the outbox or the log, and the checks make the retry harmless. The figure's bottom panel lists each crash point. Section 7 covers each defence in detail.
 
-**Bad — multiple values hidden in one cell:**
+Denormalization pays when the read savings (fewer joins, lower latency, no cross-service calls) exceed the operating cost (pipeline, lag budget, backfill tooling, drift monitoring). While access patterns are still changing or the system is small, the normalized model with good indexes is usually cheaper to run and easier to reason about.
 
-```
-| order_id | product_ids  | quantities | prices   |
-|----------|-------------|------------|----------|
-| O-1001   | P-1,P-2,P-3 | 1,2,1      | 20,15,40 |
-```
+### Rebuilding a derived view
 
-Problems: you cannot index `product_ids` for lookups. Finding "all orders containing P-2" requires parsing every row. The three arrays must stay in sync in application code.
+A derived view must be rebuildable from the source. The rebuild has to cope with live changes that keep arriving while it runs.
 
-**Good — one row per item:**
+![Rebuild timeline with live projection, backfill, comparison, and cutover](assets/normalization-and-denormalization/04-rebuild-timeline.svg)
 
-```
-| order_id | product_id | quantity | price_at_purchase |
-|----------|------------|----------|-------------------|
-| O-1001   | P-1        | 1        | $20               |
-| O-1001   | P-2        | 2        | $15               |
-| O-1001   | P-3        | 1        | $40               |
+```text
+1. Create the new view, empty.
+2. Start the live projector into the new view; record the log position P where it starts.
+3. Backfill from the source tables in batches, through the same idempotent, versioned upsert.
+4. Shadow-read the old and new views and compare the results.
+5. Move traffic to the new view gradually.
+6. Keep reconciliation running; remove the old view after a quiet period.
 ```
 
-Each row is independently addressable, joinable, and indexable.
+Starting live projection before the backfill closes the gap: every change after `P` reaches the new view through the log, and every row that existed before the backfill reads it reaches the view through the backfill. The two overlap, so one key can be written by both. The version check decides: in the figure, the backfill reads `O-1001` at version 2, the live projector then writes version 3, and the backfill's later write of version 2 is rejected.
 
-### 2NF: Depends on the Whole Key
+> [!WARNING]
+> If you backfill first and then start the projector "from now", changes made during the backfill are in neither path. Those rows stay wrong until their next change, and nothing reports them.
 
-2NF only applies when the primary key is composite—two or more columns together form the key.
+If you cannot rebuild a derived view, it is not derived. It has become a second source of truth, and it needs the backups and change control that a source of truth needs. [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md) walks through the rebuild with code.
 
-In `order_items`, the key is `(order_id, product_id)`. Every non-key column should depend on *both parts*.
+## 5. Logical vs Physical
 
-**Bad — order-level facts stored at the item level:**
+A logical fact ("Priya's current name") has one owner. Physically it can exist in many places. The design question is which of those places are maintained by the database in the same transaction, and which are maintained by code you own.
 
-```
-order_items (problem version)
-| order_id | product_id | created_at          | order_status | quantity | price_at_purchase |
-|----------|------------|---------------------|--------------|----------|-------------------|
-| O-1001   | P-1        | 2024-01-15 10:03 AM | PAID         | 1        | $20               |
-| O-1001   | P-2        | 2024-01-15 10:03 AM | PAID         | 2        | $15               |
-| O-1001   | P-3        | 2024-01-15 10:03 AM | PAID         | 1        | $40               |
-```
+| Logical fact | Physical location | Kept in step by |
+|---|---|---|
+| Customer's current name | `customers.name` row (source) | Itself |
+| | B-tree entry in an index on `customers(name)` | Database, same transaction |
+| | `comment_thread_view.author_display_name` | Projector, after the commit |
+| | Search document field | Indexer, after the commit |
+| Price Priya agreed to pay | `order_items.price_at_purchase` | Itself (a separate fact, never updated from the catalog) |
+| Order status | `orders.order_status` (source) | Itself |
+| | `order_history_by_customer.order_status` | Projector, versioned |
 
-`created_at` is the same for all three rows. It depends only on `order_id`, not on `product_id`. When the order ships:
+### Relational: the engine keeps indexes and the table together
 
-```sql
-UPDATE order_items SET order_status = 'SHIPPED' WHERE order_id = 'O-1001';
--- Must update 3 rows. If one is missed, the same order has two statuses.
-```
-
-**Good — order-level facts in the order table:**
-
-```
-orders
-| order_id | customer_id | created_at          | order_status |
-|----------|-------------|---------------------|--------------|
-| O-1001   | C-9         | 2024-01-15 10:03 AM | SHIPPED      |   ← one update, always consistent
-
-order_items
-| order_id | product_id | quantity | price_at_purchase |
-|----------|------------|----------|-------------------|
-| O-1001   | P-1        | 1        | $20               |
-| O-1001   | P-2        | 2        | $15               |
-| O-1001   | P-3        | 1        | $40               |
-```
-
-### 3NF: Non-Key Columns Don't Determine Each Other
-
-3NF says non-key columns should not derive from other non-key columns.
-
-**Bad — zip code determines city and state inside the customers table:**
-
-```
-customers
-| customer_id | name  | zip   | city          | state |
-|-------------|-------|-------|---------------|-------|
-| C-1         | Priya | 10001 | New York      | NY    |
-| C-2         | Rahul | 10001 | New York      | NY    |
-| C-3         | Asel  | 94102 | San Francisco | CA    |
-```
-
-The dependency chain:
-```
-customer_id → zip
-zip         → city, state
-```
-
-`city` and `state` depend on `zip`, not directly on the customer. If the city name for zip 10001 is ever corrected, you must update two rows. Miss one and the same zip maps to two different cities.
-
-**Good — separate the zip-to-city mapping:**
-
-```
-customers
-| customer_id | name  | zip   |
-|-------------|-------|-------|
-| C-1         | Priya | 10001 |
-| C-2         | Rahul | 10001 |
-| C-3         | Asel  | 94102 |
-
-zip_codes
-| zip   | city          | state |
-|-------|---------------|-------|
-| 10001 | New York      | NY    |
-| 94102 | San Francisco | CA    |
-```
-
-Update `zip_codes` once; both customers get the fix through a join.
-
-### BCNF: Every Determinant Is a Candidate Key
-
-Recall that a **candidate key** is any minimal set of attributes that could uniquely identify a row—a table can have more than one. BCNF is defined in terms of all of them, not just the one you chose as primary.
-
-BCNF says: for every functional dependency X → Y, X must be a candidate key (or contain one).
-
-The most common violation occurs when a non-key attribute can determine other attributes on its own:
-
-```
-room_bookings(student, subject, room)
-
-{student, subject} → room    (student enrolled in a subject has an assigned room)
-{room, subject}    → student (a room running a subject seats exactly one student)
-```
-
-Both `{student, subject}` and `{room, subject}` are candidate keys—fine so far. But suppose each subject is always held in the same room: `subject → room`. Now `subject` alone determines `room`, yet `subject` is not a candidate key. That is a BCNF violation: move `subject → room` into its own `subject_rooms` table.
-
-One cost of pushing to BCNF: it can produce a decomposition where a functional dependency can no longer be enforced on a single table. Checking it would require joining two tables, which a UNIQUE constraint cannot do—only a trigger or application-level check can. **3NF always produces a dependency-preserving decomposition; BCNF does not.** This is why most production schemas stop at 3NF: it eliminates the most common anomalies while keeping every constraint enforceable on individual tables without joins.
-
-### 4NF: Independent Multi-Valued Facts
-
-BCNF handles functional dependencies—cases where knowing X always tells you exactly one Y. But a table can hold redundancy even in BCNF when the same key independently determines two *sets* of values.
-
-Consider a course that can have multiple instructors and multiple textbooks, where the two sets have no relationship with each other:
-
-```
-courses
-| course_id | instructor | textbook  |
-|-----------|------------|-----------|
-| CS101     | Prof A     | Book X    |
-| CS101     | Prof A     | Book Y    |
-| CS101     | Prof B     | Book X    |
-| CS101     | Prof B     | Book Y    |
-```
-
-There are no functional dependencies—no single attribute determines another. The table is in BCNF. But it has 4 rows for 2 instructors and 2 textbooks because it encodes a Cartesian product of two independent one-to-many relationships. These are **multi-valued dependencies**: `course_id ↠ instructor` (a course maps to a *set* of instructors) and `course_id ↠ textbook` (a course maps to a *set* of textbooks), independent of each other.
-
-The update anomaly returns: if Prof B drops the course, you must delete 2 rows. Miss one and the data is inconsistent.
-
-4NF splits the independent relationships apart:
-
-```
-course_instructors              course_textbooks
-| course_id | instructor |      | course_id | textbook |
-|-----------|------------|      |-----------|----------|
-| CS101     | Prof A     |      | CS101     | Book X   |
-| CS101     | Prof B     |      | CS101     | Book Y   |
-```
-
-Adding or removing an instructor does not touch the textbooks table. Same information, no cross-product redundancy.
-
-The smell: a table where the same key independently determines two sets of values that have no relationship with each other. Separate them.
-
-### 5NF: When Two-Way Splits Are Not Enough
-
-5NF (project-join normal form) handles an edge case that 4NF does not: a table that cannot be split losslessly into two tables but can be split into three or more.
-
-This arises from **join dependencies**—constraints not expressible as functional or multi-valued dependencies. The classic scenario involves three-way relationships (suppliers, parts, projects) where knowing any pair of the three does not determine the third.
-
-In practice, 5NF violations are rare enough that most production schemas never encounter one. Knowing it exists and what triggers it is enough for interviews; 4NF is the practical stopping point beyond BCNF for almost all real systems.
-
-### Two Properties Every Table Split Must Have
-
-When normalization decomposes a table into two, both properties below should hold. Violating either means the decomposition is incorrect regardless of which normal form it was targeting.
-
-**Lossless decomposition** means joining the two resulting tables on their shared column must reproduce the original table exactly—no spurious rows, no lost rows. The practical test: the join column must be a candidate key in at least one of the two resulting tables. If it is not, the join will generate row combinations that never existed.
-
-Example of a lossy split—the shared column `subject` is not a key in either half:
-
-```
-original
-| student | subject | room  |
-|---------|---------|-------|
-| Alice   | Math    | R101  |
-| Carol   | Math    | R103  |
-| Bob     | Physics | R102  |
-
-bad split: (student, subject) and (subject, room)
--- `subject` is not unique in either table
-
-Joining back on `subject`:
-| student | subject | room  |
-|---------|---------|-------|
-| Alice   | Math    | R101  |
-| Alice   | Math    | R103  |   ← spurious: Alice was never in R103
-| Carol   | Math    | R101  |   ← spurious: Carol was never in R101
-| Carol   | Math    | R103  |
-| Bob     | Physics | R102  |
-```
-
-The join manufactured rows that never existed. Information was destroyed.
-
-**Dependency preservation** means every functional dependency from the original table can be enforced on one of the resulting tables without joining. If a constraint requires querying two tables together to verify, a UNIQUE constraint cannot enforce it—only a trigger or application-level check can, which is expensive and easy to miss.
-
-3NF guarantees dependency preservation. BCNF does not. When a correct BCNF decomposition would make an important constraint unenforceable on a single table, 3NF is the practical compromise.
-
----
-
-**Cheat sheet:**
-
-| Form | Catches | Example smell |
-|------|---------|---------------|
-| 1NF | Multiple values in one cell | `product_ids = "P-1,P-2,P-3"` |
-| 2NF | Fact depends on only part of a composite key | `created_at` in `order_items` |
-| 3NF | Non-key column determines another non-key column | `zip → city` inside `customers` |
-| BCNF | A determinant that is not a candidate key | `subject → room` when `subject` alone is not a key |
-| 4NF | Two independent multi-valued facts in one table | `course_id ↠ instructor` and `course_id ↠ textbook` together |
-| 5NF | Join dependency not reducible to two-table splits | Three-way supplier-part-project where no pair determines the third |
-
-When a schema feels wrong, work through these in order:
-1. Is any column storing a list where each element should be its own row? (1NF)
-2. Does any column depend on only part of the composite key? (2NF)
-3. Does any non-key column determine another non-key column? (3NF)
-4. Does any determinant fail to be a candidate key? (BCNF)
-5. Does the same key independently determine two unrelated sets of values? (4NF)
-
-Then check the decomposition itself: can you reconstruct the original table by joining the pieces? Can every original functional dependency still be enforced on a single table without a join?
-
-The forms are a diagnostic checklist, not a religion.
-
-## NoSQL: Same Discipline, Fewer Guardrails
-
-A common shortcut is to think: *SQL means normalized, NoSQL means denormalized.*
-
-That is not how it works. The same questions about source of truth, grain, ownership, and repair apply in any system. What NoSQL changes is where you model the read shape and how explicitly you pay for it.
-
-In a relational database, you start with normalized tables and add indexes:
+In a relational database you keep the tables normalized and add indexes:
 
 ```sql
 CREATE INDEX idx_orders_customer_date ON orders(customer_id, created_at DESC);
 ```
 
-A query for "last 50 orders by customer" uses the index and the query planner handles the join. The database hides the mechanics.
+"Last 50 orders for a customer" uses the index, and the planner chooses the join. An index entry commits with its row or not at all, so there is no partial state between the table and its indexes.
 
-In DynamoDB or Cassandra, you often model the read shape directly as a table:
+### DynamoDB and Cassandra: you model the read shape as a table
 
-```
+In DynamoDB or Cassandra you often store the read shape directly:
+
+```text
 order_history_by_customer
-PK = customer_id
-SK = created_at DESC
+partition key = customer_id
+sort key      = created_at (descending)
 
 | customer_id | created_at | order_id | order_status | items_json | total |
 |-------------|------------|----------|--------------|------------|-------|
 | C-9         | 2024-03-01 | O-1003   | DELIVERED    | [...]      | $40   |
-| C-9         | 2024-01-15 | O-1001   | DELIVERED    | [...]      | $70   |
+| C-9         | 2024-01-15 | O-1001   | DELIVERED    | [...]      | $90   |
 ```
 
 The read is mechanical:
-```
+
+```text
 Partition: customer_id = C-9
 Sort:      created_at DESC
 Limit:     50
 ```
 
-No join planning. No runtime index selection. Predictable latency at any volume because the data is physically organized the way the read wants it.
+There is no join and no planner choice. Latency stays flat as data grows, because the rows the read needs are stored together in sorted order.
 
-But multiple access patterns mean multiple tables:
+Each additional access pattern is another table:
 
-```
+```text
 orders_by_customer(customer_id, created_at, order_id, ...)
 orders_by_status(status, created_at, order_id, ...)
 orders_by_product(product_id, created_at, order_id, ...)
 ```
 
-One business event—a new order—must write to all of them. The write fanout is your responsibility, not the database's:
+One new order writes all of them:
 
-```
+```text
 Order created ──→ orders_by_customer  (write 1)
               ──→ orders_by_status    (write 2)
               ──→ orders_by_product   (write 3)
 ```
 
-The explicit write cost:
-
-```
+```text
 total write cost = base item write
                  + one write per query table
                  + one write per secondary index
@@ -784,52 +771,73 @@ total write cost = base item write
                  + storage for every copy
 ```
 
-If `orders_by_status` times out, that access pattern loses the row until the retry lands. In a relational database with a normalized table and an index, the index either commits with the row or it does not—there is no partial state across three separate writes. In NoSQL, you have three separate writes that can partially succeed.
+What the stores give you, and what they do not:
 
-So serious NoSQL designs use the same propagation patterns as distributed SQL read models: durable event logs, idempotent projectors, versioned writes, and reconciliation jobs. The discipline does not disappear; the database just stops enforcing it for you.
+| Mechanism | Guarantee | Limit |
+|---|---|---|
+| DynamoDB local secondary index | Maintained with the base item; supports strongly consistent reads | Same partition key as the table |
+| DynamoDB global secondary index | Maintained by DynamoDB from the base table | Updated asynchronously; GSI reads are always eventually consistent |
+| DynamoDB `TransactWriteItems` | Up to 100 write actions, all or nothing, across tables in one account and Region | Higher cost per write; GSIs and streams still update after the commit |
+| Cassandra logged batch | All statements are eventually applied, or none (via the batch log) | Isolated only within one partition; a reader can see half of a multi-partition batch; slower than separate writes |
+| Separate writes from application code | None across tables | `orders_by_status` can miss a row until a retry lands |
 
-**The actual comparison:**
+Without a transaction, `orders_by_status` can time out while the other two writes succeed, and that access pattern misses the row until a retry. So NoSQL designs at scale use the same machinery as relational read models: a durable event log, idempotent projectors, versioned writes, and reconciliation. The database no longer enforces the copies; your code does.
 
-| Question | Relational | NoSQL |
+| Question | Relational | DynamoDB / Cassandra |
 |----------|-----------|-------|
-| Where do facts live? | Normalized tables; engine serves reads via indexes | Often pre-modeled per access pattern as query tables |
+| Where do facts live? | Normalized tables; the engine serves reads through indexes | Often one table per access pattern |
 | What is expensive? | Large joins, lock contention, cross-shard queries | Cross-partition queries, ad hoc reads, multi-table transactions |
-| Who maintains read shapes? | Database engine (indexes, materialized views) | Application code + projectors |
-| What must you still model explicitly? | Source of truth, constraints, read freshness | Source of truth, projection ownership, drift repair |
+| Who maintains read shapes? | The engine (indexes, some materialized views) | Application code and projectors (plus GSIs, asynchronously) |
+| What must you still model? | Source of truth, constraints, read freshness | Source of truth, projection ownership, drift repair |
 
-SQL lets the database serve many read shapes from a normalized truth model. NoSQL asks you to prebuild the shapes you need and makes those specific shapes scale predictably. If you remove any of the following—known access pattern, good partition key choice, precomputed shape, relaxed need for ad hoc joins—NoSQL may not be a gain. It may just be a more manual database with fewer guardrails.
+A relational database serves many read shapes from one normalized model. A wide-column or key-value store asks you to build each shape in advance, and in return those shapes scale predictably. If you lack a known access pattern, a good partition key, a precomputed shape, or freedom from ad hoc joins, the NoSQL design may gain nothing and lose the guards.
 
-Choose relational when query patterns are still evolving, joins and ad hoc reads matter, or strong transactional guarantees are central. Choose NoSQL when access patterns are known and stable, the primary paths are key-based, horizontal write/read scale matters more than query flexibility, and you can design around aggregate boundaries and eventual projections.
+Choose relational when query patterns are still changing, joins and ad hoc reads matter, or strong transactional guarantees are central. Choose a NoSQL store when access patterns are known and stable, the main paths are key lookups, horizontal scale matters more than query flexibility, and you can design around aggregate boundaries and eventually consistent projections. See [Storage Families](../04-storage/01-storage-families.md) for the embed-or-reference decision in document stores.
 
-## OLTP vs Analytics: Two Different Problems
+## 6. Variants and Settings
 
-The checkout system is OLTP: online transaction processing. It protects business events as they happen. It cares about correctness under concurrent writes, clear ownership, and transactions. Reads are mostly point lookups or small joins.
+### Choosing a technique
 
-Analytics is the opposite. It asks questions like:
+| Technique | Lag | Maintained by | Write cost | Use when |
+|---|---|---|---|---|
+| Covering index | None | Database | One more index entry per write | A query needs a few extra columns |
+| Partitioning / vertical split | None | Database (no copy) | None extra | Scans touch a subset of rows or columns |
+| Pre-computed column, counter cache | None if every writer follows the rule | Your transaction | One more column write | A value is derived from rows in the same database |
+| Mirrored column | None if updated in the same transaction; otherwise pipeline lag | Your code | One write per mirror per source change | A parent attribute is read with every child |
+| Materialized view, rollup | Up to one refresh interval | Database or job | Full or partial recompute | Aggregates where minutes of staleness are acceptable |
+| Read model, external store | Seconds (pipeline lag) | Projector | One write per view per event | Hot, stable read shape; data across services |
+| Fan-out on write | Seconds to minutes | Fan-out workers | One write per follower | Many readers per writer, bounded audience size |
+| Star schema, one big table | Minutes to a day | ETL or stream job | Batch | Scans, grouping, history |
 
-```
+### OLTP and analytics
+
+The checkout system is OLTP (online transaction processing). It records business events as they happen and must stay correct under concurrent writes. Reads are mostly point lookups or small joins.
+
+Analytics asks different questions:
+
+```text
 What was revenue by product category and region last quarter?
 Which brands grew fastest among returning customers this year?
-What is the average order value by month, segmented by first-time vs. repeat buyers?
+What is the average order value by month, for first-time vs repeat buyers?
 ```
 
-These questions scan millions of rows, group and aggregate, and report on history. They are not well served by a transactional model optimized for single-row writes.
+These scan millions of rows, group them, and aggregate. A model built for single-row writes serves them poorly. Analytics models denormalize on purpose into fact tables and dimension tables:
 
-Analytics models denormalize deliberately into **fact tables** and **dimension tables**:
-
-```
+```text
 fact_sales
 | date_key | product_key | customer_key | quantity | revenue |
 |----------|-------------|--------------|----------|---------|
 | 20240115 | 1001        | 9001         | 1        | $20     |
 | 20240115 | 1002        | 9001         | 2        | $30     |
+| 20240115 | 1003        | 9001         | 1        | $40     |
 | 20240301 | 1003        | 9001         | 1        | $40     |
 
 dim_product
-| product_key | product_name     | category | brand |
-|-------------|------------------|----------|-------|
-| 1001        | Acme Trail Shoe  | Running  | Acme  |
-| 1002        | Foam Runner      | Running  | Acme  |
+| product_key | product_name    | category | brand |
+|-------------|-----------------|----------|-------|
+| 1001        | Acme Trail Shoe | Running  | Acme  |
+| 1002        | Foam Runner     | Running  | Acme  |
+| 1003        | Carbon Spike    | Running  | Velo  |
 
 dim_customer
 | customer_key | region    | segment   |
@@ -843,7 +851,7 @@ dim_date
 | 20240301 | 1   | 3     | Q1      | 2024 |
 ```
 
-The query for "Q1 revenue by running shoe brand":
+The first three fact rows are the three lines of `O-1001`; the fourth is `O-1003`. "Q1 revenue for running shoes, by brand":
 
 ```sql
 SELECT dp.brand, SUM(fs.revenue) AS total_revenue
@@ -854,58 +862,77 @@ WHERE dp.category = 'Running'
   AND dd.quarter = 'Q1'
   AND dd.year = 2024
 GROUP BY dp.brand;
+-- Acme $50, Velo $80
 ```
 
-The wide dimension tables—category, brand, region all in one row—avoid the deep normalization that OLTP demands because analytics queries need to filter on many attributes quickly. Column-oriented warehouses (BigQuery, Snowflake, Redshift) are purpose-built for this shape.
+The update-anomaly argument does not apply in the same way: the warehouse is loaded by one ETL process, not by many concurrent writers, and every row can be reloaded from the OLTP source. Wide dimension rows (category, brand, and region in one row) let queries filter on many attributes with one join per dimension. Column-oriented warehouses (BigQuery, Snowflake, Redshift) are built for this shape.
 
-The source-of-truth question still applies here. If a customer moved from California to Texas, which region gets their historical purchases? Probably where they were when they bought—not where they are now. Analytics handles this through **slowly changing dimensions**: the historical record preserves the attribute value at event time, not the current profile value. It is the same live-vs-historical distinction the receipt example introduced.
+The live-versus-historical question returns. If a customer moves from California to Texas, which region gets their past purchases? Usually the region at the time of purchase. Warehouses handle this with slowly changing dimensions:
 
-```
-Architecture:
+| SCD type | On change | History |
+|---|---|---|
+| Type 1 | Overwrite the attribute in place | Lost: past facts appear to have always had the new value |
+| Type 2 | Add a new dimension row with a new surrogate key, effective and expiry dates, and a current-row flag | Kept: old fact rows point to the old key, new fact rows to the new key |
+
+Type 2 is why `customer_key` is a surrogate, separate from the OLTP `customer_id`: one customer can have several dimension rows over time. It is the receipt pattern again: the fact row keeps the attribute value from event time.
+
+```text
 OLTP sources → ETL / CDC / streaming → Data warehouse (star schema)
 ```
 
 | Workload | Optimizes for | Typical shape |
 |----------|---------------|---------------|
 | OLTP | Correct writes, point reads, transactions | Normalized tables or carefully bounded aggregates |
-| Read API | Low-latency, known access paths | Indexes, caches, materialized views, read models |
-| Analytics | Large scans, grouping, historical reporting | Fact tables, wide dimensions, denormalized summaries |
+| Read API | Low latency on known access paths | Indexes, caches, materialized views, read models |
+| Analytics | Large scans, grouping, historical reporting | Fact tables, wide dimensions, summaries |
 
-## Failure Modes and How to Repair Them
+## 7. Failure Modes
 
-Derived views—read models, projections, caches, analytics tables—have a lifecycle. The source can be correct while the view is stale, missing rows, duplicated, or built from a version of the code that had a bug.
+A derived view can be stale, missing rows, duplicated, or built by buggy code while the source stays correct.
 
-Naming the failure modes before production names them for you:
+| Failure | Cause | Detect with | Defence |
+|---------|-------|-------------|---------|
+| Projection lag | Projector slower than the event rate, or stopped | `log end offset − committed offset`; age of the oldest unprocessed event | Lag budget and alert; scale projectors; read the source for time-critical reads |
+| Drift | A missed event, a projector bug, a manual edit | Reconciliation: sample source rows, recompute the expected view row, count mismatches | Replay from the log or rebuild |
+| Out-of-order events | Retry or partition change delivers PAID after SHIPPED | Count of rejected stale versions (a spike means reordering upstream) | Version on every event; reject versions not newer than the stored one |
+| Duplicate events | At-least-once delivery after a crash | Count of skipped duplicate `event_id`s | Dedupe by `event_id`, or an upsert that lands in the same state |
+| Partial projection | One view updated, another missed the event | Per-view lag and drift metrics | Durable log, retries, dead-letter queue with an owner |
+| Backfill race | Backfill writes an older row over a newer live update | Mismatches in shadow-read comparison | Start live first, record the start position, version checks |
+| Schema mismatch | Projector writes the old shape; readers expect the new one | Reader parse errors; shadow-read mismatches | Expand-contract migration, versioned events, shadow reads before cutover |
+| Poison event | One event always fails, blocking its partition | Lag on one partition only; repeated errors for the same offset | Bounded retries, then dead-letter queue and alert |
+| Counter drift | Increment outside the transaction, retried increment | Periodic recount differs from the stored count | Atomic increment in the same transaction; scheduled recount |
 
-| Failure | What happens | Defense |
-|---------|-------------|---------|
-| Projection lag | Source changed; view has not caught up yet | Lag metric, freshness budget, fallback to source for time-sensitive reads |
-| Drift | View and source permanently disagree | Reconciliation job; sample source rows, recompute expected view, alert on difference |
-| Out-of-order events | A delayed PAID event arrives after SHIPPED; old status overwrites new | Version numbers on every update; reject events older than stored version |
-| Duplicate events | Projector processes the same event twice | Idempotency key; upsert semantics keyed on event ID or entity ID |
-| Partial projection | One read table updated; another missed the event | Durable event log; at-least-once delivery with retry; dead-letter queue for failures |
-| Backfill race | Historical backfill overwrites a newer live update | Watermark; compare timestamps before applying; dual-read validation |
-| Schema mismatch | Projector writes old shape; readers expect new shape | Expand-contract migration; versioned events; shadow reads before cutover |
+### Durable input
 
-A robust derived-view pipeline needs four properties:
+If the projector crashes, the event must still exist. Write it to an outbox table in the same transaction as the source change, or read it from the database log with CDC. Either way: if the source changed, the projector can learn about it later. See [Messaging and Streams](../08-async/01-messaging-and-streams.md) for the outbox relay and CDC.
 
-**Durable input.** If the projector crashes, the event must not disappear. Write the event to an outbox table in the same transaction as the source write (outbox pattern), or capture it from the database log (CDC). Either way, the guarantee is: if the source changed, the projector can eventually learn about it.
+### Idempotent projector
 
-**Idempotent projector.** Processing the same event twice must land in the same final state.
+Processing the same event twice must give the same final state.
 
 ```python
-# Bad: appends on every processing
+# Bad: appends on every delivery
 on OrderCreated:
     append_to_history(order)
 
-# Good: upserts on entity ID, ignores duplicates
+# Good: upsert keyed by entity; skip events already applied
 on OrderCreated(event_id, order_id):
-    if already_processed(event_id):
-        return
-    upsert_history(order_id, order)
+    begin transaction
+        if already_processed(event_id):
+            return
+        upsert_history(order_id, order)
+        mark_processed(event_id)
+    commit
 ```
 
-**Versioned writes.** The view should reject old facts overwriting newer ones.
+> [!WARNING]
+> Record `event_id` in the same transaction as the upsert. If they are separate writes, a crash between them either applies the event twice or marks it done without applying it.
+
+An upsert keyed by `order_id` that writes absolute values (not increments) is idempotent without a dedupe table. Increments, appends, and counters need the dedupe record.
+
+### Versioned writes
+
+The view must reject an older fact that arrives after a newer one:
 
 ```python
 if incoming_version > stored_version:
@@ -914,47 +941,117 @@ else:
     pass  # stale event, ignore it
 ```
 
-Without this, a delayed PAID event can overwrite a SHIPPED status—rolling the order status backward.
+The version must come from the source (a per-row counter incremented on every change, or the log position of the change), not from the projector's clock. Without it, a delayed PAID event overwrites SHIPPED and the status moves backward.
 
-**Observable and rebuildable.** You need two monitoring signals:
-- *Lag:* how far behind is the projection? Measured from event timestamps or log offsets.
-- *Drift:* does the projection agree with the source? Sample source rows, recompute expected view output, alert on mismatch.
+### Observable and rebuildable
 
-And the view must be rebuildable from scratch:
+Monitor two signals:
 
+- Lag: how far behind is the view? Measure from log offsets or event timestamps.
+- Drift: does the view agree with the source? Sample source rows, recompute the expected view row, alert on mismatch.
+
+And keep the rebuild procedure in section 4 tested, not only written down.
+
+## 8. What This Does Not Solve
+
+- Normalization removes anomalies inside one database. It does not make reads fast, and it does not coordinate facts owned by different services.
+- 3NF and BCNF are about functional dependencies only. Rules like "an account balance never goes negative" or "a seat is sold once" need constraints, transactions, or locks. See [Concurrency Control](../06-consistency/02-concurrency-control.md).
+- A BCNF decomposition can leave a rule that no single-table constraint enforces. You then need a trigger, an application check, or a deliberate step back to 3NF.
+- A derived view is at most as correct as its source and its pipeline. It is eventually consistent by design; a read that must see the user's own write (read-your-writes) needs the source or a version check.
+- An outbox or CDC makes the event durable. It does not make the projector correct: a projector bug writes wrong rows durably until reconciliation finds them.
+- Snapshots are only as correct as the moment they were taken. If checkout copied the wrong price, the receipt keeps the wrong price; fixing it is a business correction (a new ledger entry), not a re-sync.
+
+Fail open or fail closed:
+
+| Copy | When it is stale or unavailable | Why |
+|---|---|---|
+| Search index, feed, recommendations | Fail open: serve the stale copy | Discovery tolerates minutes of lag |
+| Order history page | Fail open with a freshness limit; read the source for the order just placed | Users check the order they just made |
+| Price and inventory at checkout | Fail closed: validate against the source; reject if it is unreachable | A wrong answer costs money or oversells stock |
+| Account balance for a withdrawal | Fail closed: compute from the ledger in the same transaction | The projection may lag behind a debit |
+
+## 9. Numbers
+
+The workloads below are illustrative assumptions, chosen to show which quantity forces each change.
+
+```text
+Order history read (normalized join)
+  2,000 page loads/s, 50 orders per page, 3 lines per order
+  per request: 1 range scan on orders + 50 index lookups into order_items
+             = 51 index descents, 200 rows
+  per second:  ≈ 100,000 index descents, 400,000 rows
+
+Order history read (read model)
+  per request: 1 range scan, 50 rows
+  per second:  2,000 range scans, 100,000 rows
+  same database: the join is usually fine; a covering index narrows the gap
+  across 3 services: 3 network calls per request, and p99 latency follows the slowest call
+
+Write amplification per checkout (3 lines)
+  source transaction: 1 order + 3 lines + 1 outbox row         = 5 row writes
+  derived: 1 read-model upsert + 3 search docs + 1 cache entry
+           + 3 warehouse fact rows                              = 8 writes
+  at 100 checkouts/s peak: 500 source writes/s + 800 derived writes/s
+
+Live fact copied onto rows (the flat table)
+  customer with 200 orders × 3 lines = 600 rows per rename, vs 1 row normalized
+
+Fan-out on write
+  one post by an account with 50 M followers
+  fan-out capacity 100,000 timeline inserts/s
+  50,000,000 ÷ 100,000 = 500 s ≈ 8 min before the last follower sees it
+  at ~100 bytes per timeline row: 50 M × 100 B ≈ 5 GB written for one post
+  → large accounts switch to fan-out on read
+
+Projection lag after an outage
+  events: 300/s (100 checkouts/s × 3 events each)
+  projector down 30 min: 300 × 1,800 = 540,000 events behind
+  projector capacity 2,000/s; net catch-up 2,000 − 300 = 1,700/s
+  540,000 ÷ 1,700 ≈ 320 s ≈ 5.3 min to catch up
+
+Rebuild
+  500 M historical orders, backfill at 20,000 rows/s
+  500,000,000 ÷ 20,000 = 25,000 s ≈ 7 h, while live projection runs alongside
+  read-model storage at ~1 KB per order: ≈ 500 GB per copy
 ```
-1. Create the new view empty
-2. Backfill from source tables / event log
-3. Start live projection from a checkpoint (not from the beginning)
-4. Shadow-read old and new paths; compare results
-5. Cut traffic gradually to the new path
-6. Keep reconciliation running after cutover
-7. Decommission the old path only after sustained confidence
-```
 
-If you cannot rebuild a derived view, it is not actually derived—it has quietly become a second source of truth. Treat it accordingly.
+| Constant | Value |
+|---|---|
+| DynamoDB `TransactWriteItems` | Up to 100 actions, all or nothing |
+| DynamoDB GSI reads | Eventually consistent only |
+| PostgreSQL `REFRESH MATERIALIZED VIEW` | Full recompute; `CONCURRENTLY` needs a unique index |
+| PostgreSQL `INCLUDE` columns | PostgreSQL 11 and later |
+| Cassandra logged batch | Atomic (eventually all applied); isolated only within one partition |
+| Lag alert | Set from the view's contract, for example "older than 30 s for 5 min" |
 
-## Applying This to Other Systems
+## 10. Interview Use
 
-The order example teaches the pattern. Here is the same set of questions applied to five other systems that come up frequently in system design interviews.
+Introduce normalization when you draw the data model: name each entity's key, the grain of each table, and which facts are snapshots. Introduce denormalization only after you name the read that the normalized model cannot serve, with a rate or a latency target.
 
-For each one:
-- What is the grain?
-- What is the source of truth?
-- Which copies are historical snapshots?
-- Which copies are derived views?
-- How are views repaired when they drift?
+A short spoken frame:
 
-### Comments and User Profiles
+1. Source: "Orders, order lines, and products are normalized; `order_items` snapshots the price and name at checkout."
+2. Pressure: "Order history is 2,000 reads per second and crosses the orders and catalog services."
+3. Copy: "So I add `order_history_by_customer`, keyed by customer and sorted by time."
+4. Maintenance: "An outbox feeds a projector that dedupes by event ID and rejects stale versions."
+5. Contract: "It may lag a few seconds; the page reads the source for an order placed in the last minute. Lag and drift are alerted, and the view can be rebuilt from the source."
 
-```
+Mistakes that cost points:
+
+- Calling every repeated value a defect, or calling every copy "a cache" without saying who updates it.
+- Adding a read model before trying an index.
+- Validating checkout against the search index or a projection.
+
+For each prompt below, answer the same questions: what is the grain, what is the source of truth, which copies are snapshots, which copies are derived views, and how are views repaired when they drift?
+
+### Comments and user profiles
+
+```text
 comments(comment_id, post_id, author_id, body, created_at)
 users(user_id, current_display_name, current_avatar_url)
 ```
 
-If a user changes their display name, should old comments change?
-
-Usually yes. Most products show the current profile name beside comments. The normalized read:
+If a user changes their display name, should old comments change? Usually yes: most products show the current name. The normalized read:
 
 ```sql
 SELECT c.body, u.current_display_name, u.current_avatar_url
@@ -964,85 +1061,77 @@ WHERE c.post_id = 'P-500'
 ORDER BY c.created_at;
 ```
 
-For a hot thread, you might denormalize into a view:
+For a hot thread, you can denormalize into a view:
 
-```
+```text
 comment_thread_view
 | post_id | comment_id | author_display_name | author_avatar_url  | body |
 |---------|------------|---------------------|--------------------|------|
 | P-500   | CMT-1      | Priya Rao           | /avatars/priya.jpg | ...  |
 ```
 
-This view copies the current display name. When Priya renames herself, every cached name needs refresh. The `UserRenamed` event must propagate to the thread view:
+This view copies the current display name, so a rename must reach it:
 
-```
+```text
 User profile source ──→ UserRenamed event ──→ Thread view projector ──→ comment_thread_view
 ```
 
-Without that propagation, the view drifts—some comments show "Priya Shah" while the profile shows "Priya Rao."
+Without that path, some comments show "Priya Shah" while the profile shows "Priya Rao". A popular user may have comments in thousands of threads, so one rename is thousands of view updates; bound it or join to `users` at read time for the name only.
 
-If the product instead needs to preserve the name at comment-time (for moderation, legal reasons, or showing historical audit trails), that is a different fact:
+If the product must keep the name as it was at comment time (moderation, legal records, audit trails), that is a different fact with a different lifecycle:
 
-```
+```text
 comments(..., author_name_at_comment_time)
 ```
 
-Same copied value, completely different meaning and lifecycle.
+### Social feed
 
-### Social Feed
-
-```
+```text
 posts(post_id, author_id, body, created_at)
 follows(follower_id, followee_id)
 ```
 
-The hard read: given a viewer, show a ranked feed of posts from people they follow.
+The hard read: for a viewer, show a ranked feed of posts from accounts they follow. The normalized approach fetches followees, fetches their recent posts, merges, and ranks at read time. That works for small graphs.
 
-A normalized approach fetches followees, fetches their posts, merges, and ranks at read time. That works for small graphs.
+At scale, fan-out on write precomputes feeds:
 
-At scale, the write-fanout pattern precomputes feeds:
-
-```
+```text
 home_feed
-| viewer_id | rank_time  | post_id | author_id | preview_text |
-|-----------|------------|---------|-----------|--------------|
+| viewer_id | rank_time  | post_id | author_id | preview_text  |
+|-----------|------------|---------|-----------|---------------|
 | C-9       | 2024-03-01 | P-7711  | U-44      | "Just ran..." |
 | C-9       | 2024-02-28 | P-7699  | U-12      | "Race day..." |
 ```
 
-When a user posts, a fanout worker writes one row per follower:
-
-```
+```text
 Author creates post ──→ Fanout worker ──→ home_feed (viewer A)
                                       ──→ home_feed (viewer B)
                                       ──→ home_feed (viewer C)
 ```
 
-The read becomes a single partition lookup by `viewer_id` sorted by `rank_time`. No fan-in at read time.
+The read becomes one partition lookup by `viewer_id`, sorted by `rank_time`. Section 9 shows why an account with 50 M followers cannot fan out on write. Real systems use a hybrid: push posts from ordinary accounts into follower feeds at write time, pull posts from very large accounts at read time, and merge. See [Read-Heavy Feeds](../10-problems/02-read-heavy-feeds.md).
 
-The hot-key problem: a user with 50 million followers cannot synchronously fan out to 50 million feed rows. Real systems use a hybrid—push posts from normal authors into follower feeds at write time, pull posts from celebrity authors at read time and merge them in.
+### Payments ledger
 
-### Payments Ledger
+The simple model stores the balance directly:
 
-The naive model stores balance directly:
-
-```
+```text
 accounts
 | account_id | balance |
 |------------|---------|
 | ACC-1      | $450    |
 ```
 
-Balance is mutable. If a bug miscalculates it, there is no way to verify or recover the correct value.
+The balance is mutable. If a bug computes it wrong, nothing records how it got there, so you cannot verify or recover it.
 
-The correct model treats the ledger as source of truth and balance as a derived view:
+Make the ledger the source of truth and the balance a derived view:
 
-```
+```text
 ledger_entries
 | entry_id | account_id | amount | idempotency_key | created_at          |
 |----------|------------|--------|-----------------|---------------------|
 | E-1      | ACC-1      | +500   | charge-101      | 2024-01-15 10:03 AM |
-| E-2      | ACC-1      | -50    | refund-202      | 2024-01-15 14:22 PM |
+| E-2      | ACC-1      | -50    | refund-202      | 2024-01-15 2:22 PM  |
 
 account_balance_projection
 | account_id | balance | last_entry_id |
@@ -1050,26 +1139,24 @@ account_balance_projection
 | ACC-1      | $450    | E-2           |
 ```
 
-The flow:
-
-```
+```text
 Append ledger entry ──→ Ledger source ──→ Balance projector ──→ account_balance_projection
 ```
 
-If the balance projection is wrong, recompute it by summing `ledger_entries`. If ledger entries are wrong or missing, you have a much deeper problem—which is exactly the point. Protect the ledger at all costs; treat the balance as a convenience view.
+If the projection is wrong, recompute it by summing `ledger_entries` (500 − 50 = 450). If ledger entries are wrong or missing, the problem is much deeper, which is why the ledger gets the strongest protection: append-only, idempotency keys, no updates. A withdrawal that must not overdraw checks the balance in the same transaction as the ledger append, not against an asynchronous projection. See [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md).
 
-### Product Search
+### Product search
 
-Search is almost always a derived view. Source facts live across multiple services:
+Search is almost always a derived view. The source facts live in several services:
 
-```
-Product catalog: title, description, category, brand
-Pricing service: current_price
-Inventory service: in_stock flag
+```text
+Product catalog:     title, description, category, brand
+Pricing service:     current_price
+Inventory service:   in_stock flag
 Permissions service: visible_to_regions
 ```
 
-The search index copies all of them into a document:
+The search index copies them into one document:
 
 ```json
 {
@@ -1083,28 +1170,20 @@ The search index copies all of them into a document:
 }
 ```
 
-Search helps with discovery. It must not serve as truth at checkout. When a customer adds a product to their cart, inventory and price must be validated against their source systems—not against a search document that may be minutes stale:
+Search serves discovery. It must not serve as truth at checkout. When a customer checks out, validate price and inventory against their source services, not against a document that may be minutes old:
 
-```
+```text
 Search ──→ product page ──→ checkout ──→ validate against inventory source
                                      └──→ validate against pricing source
 ```
 
-A search index that says "in_stock" does not guarantee the item is actually available. The source does.
+A document that says `in_stock` does not mean the item is available. Only the inventory service can say that.
 
 ### Dashboards
 
-The source facts span many tables. The dashboard wants:
+The dashboard wants revenue by day, product category, region, and customer segment. Against normalized OLTP tables, that is several joins over millions of rows per request. A pre-aggregated table changes the query:
 
-```
-Revenue by day, product category, region, and customer segment
-```
-
-That query against normalized OLTP tables hits multiple joins and potentially scans millions of rows per request.
-
-A pre-aggregated warehouse table changes the query shape:
-
-```
+```text
 daily_revenue_summary
 | date       | category | region    | segment   | revenue | order_count |
 |------------|----------|-----------|-----------|---------|-------------|
@@ -1112,12 +1191,53 @@ daily_revenue_summary
 | 2024-01-15 | Running  | Southeast | New       | $1,100  | 55          |
 ```
 
-The query is now a filter and sum on a pre-aggregated table. The dashboard returns in milliseconds.
+The query is now a filter and a sum over small rows, and the dashboard answers in milliseconds. The question is how the summary is corrected when a refund arrives, a sale is corrected, or a category is reclassified. Batch ETL, CDC, or streaming can do it; the correction path must exist and must be written down.
 
-The operational question remains the same: when source facts change—a refund arrives, a sale is corrected, a category is reclassified—how does the summary table get corrected? The mechanism can be batch ETL, CDC, or streaming. The contract is not optional.
+## 11. Quick Reference
 
----
+| Form | Catches | Example smell |
+|------|---------|---------------|
+| 1NF | Several values in one cell | `product_ids = "P-1,P-2,P-3"` |
+| 2NF | Column depends on part of a composite key | `created_at` in `order_items` |
+| 3NF | Non-key column determines another non-key column | `zip → city` inside `customers` |
+| BCNF | Determinant that is not a candidate key | `teacher → subject` in `(student, subject, teacher)` |
+| 4NF | Two independent multi-valued facts in one table | `course_id ↠ instructor` and `course_id ↠ textbook` together |
+| 5NF | Join dependency that needs a three-way split | Supplier, part, project tied by a cyclic business rule |
 
-The principle that runs through every one of these examples is the same one the receipt revealed at the start:
+When a schema looks wrong, check in order:
 
-**A copied value is safe only when its meaning, owner, freshness budget, and repair path are explicit. A copy without those things is not an optimization—it is a disagreement waiting to surface.**
+1. Does any column hold a list whose elements should be rows? (1NF)
+2. Does any column depend on only part of a composite key? (2NF)
+3. Does any non-key column determine another non-key column? (3NF)
+4. Is any determinant not a candidate key? (BCNF)
+5. Does one key hold two unrelated sets of values? (4NF)
+
+Then check the split: does joining the parts give back exactly the original rows (lossless)? Can every original dependency still be checked in one table (dependency-preserving)?
+
+```text
+For every copy:
+  authoritative or derived?    snapshot or live?
+  who repairs drift?           can it be rebuilt from the source?
+  contract: given ___, return ___ ordered by ___ within ___ ms, ___ stale
+
+Pipeline:
+  source tx + outbox (or CDC) → log → projector (dedupe event_id, reject stale version) → view
+  monitor lag and drift; rebuild = start live at P, backfill, compare, cut over
+
+Cheapest first:
+  index / covering index → pre-computed column → materialized view → read model → external store
+```
+
+> [!IMPORTANT]
+> A copied value is safe only when its meaning, owner, freshness budget, and repair path are written down. A copy without them is a second source of truth that no one maintains.
+
+## 12. Related Notes
+
+- [Data Modeling and Key Design](01-data-modeling-and-key-design.md): access patterns, partition and sort keys, and secondary indexes as projections.
+- [Index Design](03-index-design.md): covering indexes, `INCLUDE` columns, and planner behaviour.
+- [SQL Queries](04-sql-queries.md): writing the joins and aggregates that this note normalizes for.
+- [Storage Families](../04-storage/01-storage-families.md): document, wide-column, and relational stores, and the embed-or-reference choice.
+- [Messaging and Streams](../08-async/01-messaging-and-streams.md): outbox, CDC, idempotent consumers, and partition keys.
+- [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md): projector code, lag and drift detection, backfill, and dead letters in depth.
+- [Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md): why a single statement is atomic and what concurrent transactions can still see.
+- [Read-Heavy Feeds](../10-problems/02-read-heavy-feeds.md): fan-out on write versus read in a full design.
