@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="470" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Reconnects after restarting a node with 200,000 sockets</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">Same total work. The jitter window decides the peak the rest of the fleet must absorb.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<text class="h" x="40.0" y="114.0" text-anchor="start">fixed 2 s retry</text>
+<line x1="140.0" y1="240.0" x2="1040.0" y2="240.0" stroke="#1f2328" stroke-width="1.2"/>
+<rect x="143.0" y="125.0" width="24.0" height="115.0" rx="2" fill="#fdeceb" stroke="#b42318" stroke-width="1"/>
+<rect x="173.0" y="125.0" width="24.0" height="115.0" rx="2" fill="#fdeceb" stroke="#b42318" stroke-width="1"/>
+<text class="lb" x="1040.0" y="114.0" text-anchor="end" style="fill:#b42318">200,000 in 2 s = 100,000 reconnects/s</text>
+<text class="h" x="40.0" y="284.0" text-anchor="start">drain hint + full jitter over 30 s</text>
+<line x1="140.0" y1="410.0" x2="1040.0" y2="410.0" stroke="#1f2328" stroke-width="1.2"/>
+<rect x="143.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="173.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="203.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="233.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="263.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="293.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="323.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="353.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="383.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="413.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="443.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="473.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="503.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="533.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="563.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="593.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="623.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="653.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="683.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="713.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="743.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="773.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="803.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="833.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="863.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="893.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="923.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="953.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="983.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="1013.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<text class="lb" x="1040.0" y="284.0" text-anchor="end" style="fill:#1a7f37">200,000 over 30 s ≈ 6,700 reconnects/s</text>
+<text class="m" x="140.0" y="430.0" text-anchor="middle">0 s</text>
+<text class="m" x="440.0" y="430.0" text-anchor="middle">10 s</text>
+<text class="m" x="740.0" y="430.0" text-anchor="middle">20 s</text>
+<text class="m" x="1040.0" y="430.0" text-anchor="middle">30 s</text>
+<text class="l" x="590.0" y="452.0" text-anchor="middle">seconds after the node starts closing sockets</text>
+</svg>

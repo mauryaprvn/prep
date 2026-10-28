@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="420" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Choosing a transport</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">Start at the left. Most server-push features end at SSE.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="40.0" y="170.0" width="170.0" height="70.0" rx="6" fill="#0a58b8" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="h" x="125.0" y="200.0" text-anchor="middle" style="fill:#ffffff">need updates</text>
+<text class="l" x="125.0" y="220.0" text-anchor="middle" style="fill:#ffffff">from the server</text>
+<rect x="270.0" y="160.0" width="220.0" height="90.0" rx="6" fill="#f6f8fa" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="380.0" y="200.0" text-anchor="middle">App closed or phone</text>
+<text class="l" x="380.0" y="220.0" text-anchor="middle">asleep?</text>
+<rect x="270.0" y="300.0" width="220.0" height="70.0" rx="6" fill="#f3eefb" stroke="#8250df" stroke-width="1.2"/>
+<text class="h" x="380.0" y="330.0" text-anchor="middle">APNs / FCM push</text>
+<text class="l" x="380.0" y="350.0" text-anchor="middle">plus fetch on open</text>
+<rect x="560.0" y="160.0" width="270.0" height="90.0" rx="6" fill="#f6f8fa" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="695.0" y="190.0" text-anchor="middle">Client also sends often?</text>
+<text class="l" x="695.0" y="210.0" text-anchor="middle">typing, cursors, game input,</text>
+<text class="l" x="695.0" y="230.0" text-anchor="middle">or binary frames</text>
+<rect x="900.0" y="110.0" width="260.0" height="70.0" rx="6" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="h" x="1030.0" y="150.0" text-anchor="middle">WebSocket</text>
+<rect x="900.0" y="230.0" width="260.0" height="70.0" rx="6" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.2"/>
+<text class="h" x="1030.0" y="260.0" text-anchor="middle">SSE</text>
+<text class="l" x="1030.0" y="280.0" text-anchor="middle">actions go over normal POST</text>
+<rect x="900.0" y="330.0" width="260.0" height="60.0" rx="6" fill="#fff" stroke="#8c959f" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text class="h" x="1030.0" y="355.0" text-anchor="middle">long polling</text>
+<text class="l" x="1030.0" y="375.0" text-anchor="middle">when a proxy breaks both</text>
+<line x1="210.0" y1="205.0" x2="268.0" y2="205.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<line x1="380.0" y1="250.0" x2="380.0" y2="298.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<text class="l" x="392.0" y="280.0" text-anchor="start">yes</text>
+<line x1="490.0" y1="205.0" x2="558.0" y2="205.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<text class="l" x="524.0" y="196.0" text-anchor="middle">no</text>
+<path d="M830,190 C865,190 865,145 898,145" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<text class="l" x="856.0" y="150.0" text-anchor="end">yes</text>
+<path d="M830,220 C865,220 865,265 898,265" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<text class="l" x="856.0" y="262.0" text-anchor="end">no</text>
+<path d="M1030,300 V328" fill="none" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#af)"/>
+</svg>

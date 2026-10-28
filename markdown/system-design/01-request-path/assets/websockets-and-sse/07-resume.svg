@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="500" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Reconnecting with the last applied event ID</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">The server keeps a per-room log. A client asks for everything after its cursor, or gets a snapshot if the log was trimmed past it.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<text class="h" x="210.0" y="152.0" text-anchor="end">room r9 log</text>
+<rect x="230.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#f6f8fa" stroke="#8c959f" stroke-width="1" stroke-dasharray="4 3"/>
+<text class="ml" x="260.0" y="153.0" text-anchor="middle" style="fill:#8c959f">097</text>
+<rect x="294.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#f6f8fa" stroke="#8c959f" stroke-width="1" stroke-dasharray="4 3"/>
+<text class="ml" x="324.0" y="153.0" text-anchor="middle" style="fill:#8c959f">098</text>
+<rect x="358.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#f6f8fa" stroke="#8c959f" stroke-width="1" stroke-dasharray="4 3"/>
+<text class="ml" x="388.0" y="153.0" text-anchor="middle" style="fill:#8c959f">099</text>
+<rect x="422.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#f6f8fa" stroke="#8c959f" stroke-width="1" stroke-dasharray="4 3"/>
+<text class="ml" x="452.0" y="153.0" text-anchor="middle" style="fill:#8c959f">100</text>
+<rect x="486.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#fff" stroke="#1f2328" stroke-width="1"/>
+<text class="ml" x="516.0" y="153.0" text-anchor="middle">101</text>
+<rect x="550.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#fff" stroke="#1f2328" stroke-width="1"/>
+<text class="ml" x="580.0" y="153.0" text-anchor="middle">102</text>
+<rect x="614.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#fff" stroke="#1f2328" stroke-width="1"/>
+<text class="ml" x="644.0" y="153.0" text-anchor="middle">103</text>
+<rect x="678.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#fff" stroke="#1f2328" stroke-width="1"/>
+<text class="ml" x="708.0" y="153.0" text-anchor="middle">104</text>
+<rect x="742.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#fff" stroke="#1f2328" stroke-width="1"/>
+<text class="ml" x="772.0" y="153.0" text-anchor="middle">105</text>
+<rect x="806.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#fff" stroke="#1f2328" stroke-width="1"/>
+<text class="ml" x="836.0" y="153.0" text-anchor="middle">106</text>
+<rect x="870.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#fff" stroke="#1f2328" stroke-width="1"/>
+<text class="ml" x="900.0" y="153.0" text-anchor="middle">107</text>
+<rect x="934.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#fff" stroke="#1f2328" stroke-width="1"/>
+<text class="ml" x="964.0" y="153.0" text-anchor="middle">108</text>
+<rect x="998.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#fff" stroke="#1f2328" stroke-width="1"/>
+<text class="ml" x="1028.0" y="153.0" text-anchor="middle">109</text>
+<rect x="1062.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#fff" stroke="#1f2328" stroke-width="1"/>
+<text class="ml" x="1092.0" y="153.0" text-anchor="middle">110</text>
+<text class="l" x="358.0" y="190.0" text-anchor="middle" style="fill:#8c959f">trimmed (MAXLEN)</text>
+<text class="l" x="774.0" y="190.0" text-anchor="middle">retained</text>
+<text class="h" x="210.0" y="260.0" text-anchor="end">client A</text>
+<text class="m" x="210.0" y="278.0" text-anchor="end">cursor 104</text>
+<rect x="486.0" y="240.0" width="252.0" height="30.0" rx="4" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<text class="l" x="612.0" y="260.0" text-anchor="middle" style="fill:#1f2328">applied before the drop</text>
+<rect x="742.0" y="240.0" width="252.0" height="30.0" rx="4" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1"/>
+<text class="l" x="868.0" y="260.0" text-anchor="middle" style="fill:#1f2328">replay after 104</text>
+<rect x="998.0" y="240.0" width="124.0" height="30.0" rx="4" fill="#fff" stroke="#0a58b8" stroke-width="1"/>
+<text class="l" x="1060.0" y="260.0" text-anchor="middle" style="fill:#1f2328">live</text>
+<text class="h" x="210.0" y="350.0" text-anchor="end">client B</text>
+<text class="m" x="210.0" y="368.0" text-anchor="end">cursor 098</text>
+<circle cx="322" cy="345" r="7" fill="#b42318"/>
+<line x1="332.0" y1="345.0" x2="480.0" y2="345.0" stroke="#b42318" stroke-width="1.4" marker-end="url(#ab)"/>
+<rect x="486.0" y="330.0" width="636.0" height="30.0" rx="4" fill="#fdeceb" stroke="#b42318" stroke-width="1"/>
+<text class="l" x="806.0" y="350.0" text-anchor="middle" style="fill:#1f2328">098 &lt; oldest kept 101: send a snapshot + cursor 110, client shows a gap notice</text>
+<text class="lb" x="40.0" y="420.0" text-anchor="start">Client rules: apply the event, then save the cursor. Drop events whose ID it has already applied.</text>
+<text class="l" x="40.0" y="444.0" text-anchor="start">A crash between apply and save causes one duplicate on reconnect, which the dedupe absorbs. Saving first would lose the event.</text>
+</svg>

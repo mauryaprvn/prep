@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="560" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Four ways to get updates from a server</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">Time runs down. Blue arrows carry an event; grey arrows carry nothing new.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="32.0" y="112.0" text-anchor="start">SHORT POLLING</text>
+<text class="h" x="72.0" y="140.0" text-anchor="middle">client</text>
+<line x1="72.0" y1="150.0" x2="72.0" y2="470.0" stroke="#d1d9e0" stroke-width="2"/>
+<text class="h" x="262.0" y="140.0" text-anchor="middle">server</text>
+<line x1="262.0" y1="150.0" x2="262.0" y2="470.0" stroke="#d1d9e0" stroke-width="2"/>
+<text class="l" x="167.0" y="500.0" text-anchor="middle">load grows with clients</text>
+<text class="l" x="167.0" y="520.0" text-anchor="middle">delay up to the interval</text>
+<line x1="72.0" y1="170.0" x2="262.0" y2="182.0" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<text class="ml halo" x="82.0" y="163.0" text-anchor="start">GET /updates</text>
+<line x1="262.0" y1="200.0" x2="72.0" y2="212.0" stroke="#8c959f" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#af)"/>
+<text class="ml halo" x="252.0" y="193.0" text-anchor="end" style="fill:#8c959f">204</text>
+<line x1="72.0" y1="260.0" x2="262.0" y2="272.0" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<text class="ml halo" x="82.0" y="253.0" text-anchor="start">GET /updates</text>
+<line x1="262.0" y1="290.0" x2="72.0" y2="302.0" stroke="#8c959f" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#af)"/>
+<text class="ml halo" x="252.0" y="283.0" text-anchor="end" style="fill:#8c959f">204</text>
+<line x1="72.0" y1="350.0" x2="262.0" y2="362.0" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<text class="ml halo" x="82.0" y="343.0" text-anchor="start">GET /updates</text>
+<line x1="262.0" y1="380.0" x2="72.0" y2="392.0" stroke="#0a58b8" stroke-width="1.5" marker-end="url(#aa)"/>
+<text class="ml halo" x="252.0" y="373.0" text-anchor="end" style="fill:#0a58b8">200 event</text>
+<line x1="72.0" y1="440.0" x2="262.0" y2="452.0" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<text class="ml halo" x="82.0" y="433.0" text-anchor="start">GET /updates</text>
+<line x1="262.0" y1="470.0" x2="72.0" y2="482.0" stroke="#8c959f" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#af)"/>
+<text class="ml halo" x="252.0" y="463.0" text-anchor="end" style="fill:#8c959f">204</text>
+<circle cx="262" cy="315" r="6" fill="#0a58b8"/>
+<text class="l" x="272.0" y="319.0" text-anchor="start">event</text>
+<text class="k" x="324.0" y="112.0" text-anchor="start">LONG POLLING</text>
+<text class="h" x="364.0" y="140.0" text-anchor="middle">client</text>
+<line x1="364.0" y1="150.0" x2="364.0" y2="470.0" stroke="#d1d9e0" stroke-width="2"/>
+<text class="h" x="554.0" y="140.0" text-anchor="middle">server</text>
+<line x1="554.0" y1="150.0" x2="554.0" y2="470.0" stroke="#d1d9e0" stroke-width="2"/>
+<text class="l" x="459.0" y="500.0" text-anchor="middle">one request per event</text>
+<text class="l" x="459.0" y="520.0" text-anchor="middle">works through any proxy</text>
+<line x1="364.0" y1="170.0" x2="554.0" y2="182.0" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<text class="ml halo" x="374.0" y="163.0" text-anchor="start">GET ?since=103</text>
+<rect x="549.0" y="184.0" width="10.0" height="106.0" rx="3" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1"/>
+<text class="l" x="542.0" y="240.0" text-anchor="end">held</text>
+<circle cx="554" cy="290" r="6" fill="#0a58b8"/>
+<line x1="554.0" y1="296.0" x2="364.0" y2="308.0" stroke="#0a58b8" stroke-width="1.5" marker-end="url(#aa)"/>
+<text class="ml halo" x="544.0" y="289.0" text-anchor="end" style="fill:#0a58b8">200 event 104</text>
+<line x1="364.0" y1="330.0" x2="554.0" y2="342.0" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<text class="ml halo" x="374.0" y="323.0" text-anchor="start">GET ?since=104</text>
+<rect x="549.0" y="344.0" width="10.0" height="76.0" rx="3" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1"/>
+<line x1="554.0" y1="426.0" x2="364.0" y2="438.0" stroke="#8c959f" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#af)"/>
+<text class="ml halo" x="544.0" y="419.0" text-anchor="end" style="fill:#8c959f">204 after 25 s</text>
+<line x1="364.0" y1="458.0" x2="554.0" y2="468.0" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<text class="ml halo" x="374.0" y="451.0" text-anchor="start">GET ?since=104</text>
+<text class="k" x="616.0" y="112.0" text-anchor="start">SERVER-SENT EVENTS</text>
+<text class="h" x="656.0" y="140.0" text-anchor="middle">client</text>
+<line x1="656.0" y1="150.0" x2="656.0" y2="470.0" stroke="#d1d9e0" stroke-width="2"/>
+<text class="h" x="846.0" y="140.0" text-anchor="middle">server</text>
+<line x1="846.0" y1="150.0" x2="846.0" y2="470.0" stroke="#d1d9e0" stroke-width="2"/>
+<text class="l" x="751.0" y="500.0" text-anchor="middle">one long response</text>
+<text class="l" x="751.0" y="520.0" text-anchor="middle">server to client only</text>
+<line x1="656.0" y1="170.0" x2="846.0" y2="182.0" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<text class="ml halo" x="666.0" y="163.0" text-anchor="start">GET /events</text>
+<line x1="846.0" y1="206.0" x2="656.0" y2="218.0" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<text class="ml halo" x="836.0" y="199.0" text-anchor="end">200 event-stream</text>
+<rect x="652.0" y="222.0" width="8.0" height="248.0" rx="3" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1"/>
+<line x1="846.0" y1="270.0" x2="656.0" y2="282.0" stroke="#0a58b8" stroke-width="1.5" marker-end="url(#aa)"/>
+<text class="ml halo" x="836.0" y="263.0" text-anchor="end" style="fill:#0a58b8">id: 104</text>
+<line x1="846.0" y1="330.0" x2="656.0" y2="342.0" stroke="#0a58b8" stroke-width="1.5" marker-end="url(#aa)"/>
+<text class="ml halo" x="836.0" y="323.0" text-anchor="end" style="fill:#0a58b8">id: 105</text>
+<line x1="846.0" y1="390.0" x2="656.0" y2="402.0" stroke="#0a58b8" stroke-width="1.5" marker-end="url(#aa)"/>
+<text class="ml halo" x="836.0" y="383.0" text-anchor="end" style="fill:#0a58b8">id: 106</text>
+<line x1="846.0" y1="446.0" x2="656.0" y2="458.0" stroke="#8c959f" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#af)"/>
+<text class="ml halo" x="836.0" y="439.0" text-anchor="end" style="fill:#8c959f">: ping</text>
+<text class="k" x="908.0" y="112.0" text-anchor="start">WEBSOCKET</text>
+<text class="h" x="948.0" y="140.0" text-anchor="middle">client</text>
+<line x1="948.0" y1="150.0" x2="948.0" y2="470.0" stroke="#d1d9e0" stroke-width="2"/>
+<text class="h" x="1138.0" y="140.0" text-anchor="middle">server</text>
+<line x1="1138.0" y1="150.0" x2="1138.0" y2="470.0" stroke="#d1d9e0" stroke-width="2"/>
+<text class="l" x="1043.0" y="500.0" text-anchor="middle">one upgraded connection</text>
+<text class="l" x="1043.0" y="520.0" text-anchor="middle">both directions</text>
+<line x1="948.0" y1="170.0" x2="1138.0" y2="182.0" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<text class="ml halo" x="958.0" y="163.0" text-anchor="start">GET Upgrade</text>
+<line x1="1138.0" y1="206.0" x2="948.0" y2="218.0" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<text class="ml halo" x="1128.0" y="199.0" text-anchor="end">101 Switching</text>
+<line x1="1138.0" y1="270.0" x2="948.0" y2="282.0" stroke="#0a58b8" stroke-width="1.5" marker-end="url(#aa)"/>
+<text class="ml halo" x="1128.0" y="263.0" text-anchor="end" style="fill:#0a58b8">event</text>
+<line x1="948.0" y1="320.0" x2="1138.0" y2="332.0" stroke="#0a58b8" stroke-width="1.5" marker-end="url(#aa)"/>
+<text class="ml halo" x="958.0" y="313.0" text-anchor="start" style="fill:#0a58b8">send</text>
+<line x1="1138.0" y1="370.0" x2="948.0" y2="382.0" stroke="#0a58b8" stroke-width="1.5" marker-end="url(#aa)"/>
+<text class="ml halo" x="1128.0" y="363.0" text-anchor="end" style="fill:#0a58b8">event</text>
+<line x1="1138.0" y1="404.0" x2="948.0" y2="414.0" stroke="#8c959f" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#af)"/>
+<text class="ml halo" x="1128.0" y="397.0" text-anchor="end" style="fill:#8c959f">ping</text>
+<line x1="948.0" y1="446.0" x2="1138.0" y2="456.0" stroke="#8c959f" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#af)"/>
+<text class="ml halo" x="958.0" y="439.0" text-anchor="start" style="fill:#8c959f">pong</text>
+</svg>
