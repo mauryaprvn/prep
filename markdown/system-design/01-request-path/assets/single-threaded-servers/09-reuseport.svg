@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker></defs>
+<rect width="1200" height="500" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Four loop processes accepting on port 443</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">Left: one shared listening socket. Right: SO_REUSEPORT gives each process its own socket and accept queue.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="32.0" y="114.0" text-anchor="start">SHARED LISTENING SOCKET</text>
+<text class="k" x="616.0" y="114.0" text-anchor="start">SO_REUSEPORT</text>
+<rect x="52.0" y="140.0" width="140.0" height="60.0" rx="6" fill="#f6f8fa" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="122.0" y="175.0" text-anchor="middle">new connection</text>
+<rect x="230.0" y="140.0" width="300.0" height="60.0" rx="6" fill="#eef1f5" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="380.0" y="175.0" text-anchor="middle">one accept queue</text>
+<line x1="192.0" y1="170.0" x2="228.0" y2="170.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<rect x="52.0" y="300.0" width="118.0" height="70.0" rx="6" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.2"/>
+<text class="h" x="111.0" y="330.0" text-anchor="middle">loop 1</text>
+<text class="l" x="111.0" y="350.0" text-anchor="middle">accepts</text>
+<path d="M380,200 C380,250 111,250 111,298" fill="none" stroke="#1a7f37" stroke-width="1.4" marker-end="url(#ao)"/>
+<rect x="182.0" y="300.0" width="118.0" height="70.0" rx="6" fill="#fdeceb" stroke="#b42318" stroke-width="1.2"/>
+<text class="h" x="241.0" y="330.0" text-anchor="middle">loop 2</text>
+<text class="lb" x="241.0" y="350.0" text-anchor="middle" style="fill:#b42318">EAGAIN</text>
+<path d="M380,200 C380,250 241,250 241,298" fill="none" stroke="#b42318" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#ab)"/>
+<rect x="312.0" y="300.0" width="118.0" height="70.0" rx="6" fill="#fdeceb" stroke="#b42318" stroke-width="1.2"/>
+<text class="h" x="371.0" y="330.0" text-anchor="middle">loop 3</text>
+<text class="lb" x="371.0" y="350.0" text-anchor="middle" style="fill:#b42318">EAGAIN</text>
+<path d="M380,200 C380,250 371,250 371,298" fill="none" stroke="#b42318" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#ab)"/>
+<rect x="442.0" y="300.0" width="118.0" height="70.0" rx="6" fill="#fdeceb" stroke="#b42318" stroke-width="1.2"/>
+<text class="h" x="501.0" y="330.0" text-anchor="middle">loop 4</text>
+<text class="lb" x="501.0" y="350.0" text-anchor="middle" style="fill:#b42318">EAGAIN</text>
+<path d="M380,200 C380,250 501,250 501,298" fill="none" stroke="#b42318" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#ab)"/>
+<text class="l" x="308.0" y="404.0" text-anchor="middle">One connection wakes all 4 waiters; 3 find nothing.</text>
+<text class="l" x="308.0" y="426.0" text-anchor="middle">EPOLLEXCLUSIVE (Linux 4.5) wakes one.</text>
+<rect x="636.0" y="140.0" width="140.0" height="60.0" rx="6" fill="#f6f8fa" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="706.0" y="175.0" text-anchor="middle">new connection</text>
+<rect x="816.0" y="140.0" width="330.0" height="60.0" rx="6" fill="#eef1f5" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="981.0" y="175.0" text-anchor="middle">kernel: hash(4-tuple) % 4</text>
+<line x1="776.0" y1="170.0" x2="814.0" y2="170.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<rect x="636.0" y="250.0" width="118.0" height="44.0" rx="6" fill="#eef1f5" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="695.0" y="277.0" text-anchor="middle">queue 1</text>
+<rect x="636.0" y="324.0" width="118.0" height="46.0" rx="6" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.2"/>
+<text class="h" x="695.0" y="352.0" text-anchor="middle">loop 1</text>
+<line x1="695.0" y1="294.0" x2="695.0" y2="322.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<path d="M981,200 C981,225 695,225 695,248" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#af)"/>
+<rect x="766.0" y="250.0" width="118.0" height="44.0" rx="6" fill="#eef1f5" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="825.0" y="277.0" text-anchor="middle">queue 2</text>
+<rect x="766.0" y="324.0" width="118.0" height="46.0" rx="6" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.2"/>
+<text class="h" x="825.0" y="352.0" text-anchor="middle">loop 2</text>
+<line x1="825.0" y1="294.0" x2="825.0" y2="322.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<path d="M981,200 C981,225 825,225 825,248" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#af)"/>
+<rect x="896.0" y="250.0" width="118.0" height="44.0" rx="6" fill="#eef1f5" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="955.0" y="277.0" text-anchor="middle">queue 3</text>
+<rect x="896.0" y="324.0" width="118.0" height="46.0" rx="6" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.2"/>
+<text class="h" x="955.0" y="352.0" text-anchor="middle">loop 3</text>
+<line x1="955.0" y1="294.0" x2="955.0" y2="322.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<path d="M981,200 C981,225 955,225 955,248" fill="none" stroke="#1a7f37" stroke-width="1.4" marker-end="url(#ao)"/>
+<rect x="1026.0" y="250.0" width="118.0" height="44.0" rx="6" fill="#eef1f5" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="1085.0" y="277.0" text-anchor="middle">queue 4</text>
+<rect x="1026.0" y="324.0" width="118.0" height="46.0" rx="6" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.2"/>
+<text class="h" x="1085.0" y="352.0" text-anchor="middle">loop 4</text>
+<line x1="1085.0" y1="294.0" x2="1085.0" y2="322.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<path d="M981,200 C981,225 1085,225 1085,248" fill="none" stroke="#8c959f" stroke-width="1.4" marker-end="url(#af)"/>
+<text class="l" x="892.0" y="404.0" text-anchor="middle">Each connection goes to one queue; one process wakes.</text>
+<text class="l" x="892.0" y="426.0" text-anchor="middle">Skews with few client IPs or long-lived connections.</text>
+<text class="l" x="892.0" y="448.0" text-anchor="middle">A closed listener resets its queued connections</text>
+<text class="l" x="892.0" y="470.0" text-anchor="middle">unless net.ipv4.tcp_migrate_req=1 (Linux 5.14).</text>
+</svg>

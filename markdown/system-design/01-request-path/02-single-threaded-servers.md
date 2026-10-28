@@ -16,15 +16,16 @@
 
 A chat server holds 100,000 connections. Most are idle; each must stay open so the server can push messages. The direct design gives each connection a thread that calls `read` and waits.
 
-![Thread-per-connection: each wait is a parked thread with its own stack](assets/single-threaded-servers/14-thread-memory-wait-queues.svg)
+![Three idle connections: parked threads vs saved records](assets/single-threaded-servers/01-parked-vs-saved.svg)
 
 ```text
-stack memory     100,000 × ~256 KB resident  ≈ 25 GB
-kernel objects   100,000 × ~4 KB             ≈ 400 MB
-scheduler        100,000 entities to track; a fanout wakes thousands at once
+kernel memory    100,000 × (16 KB kernel stack + ~10 KB task_struct)   ≈ 2.6 GB
+user stacks      100,000 × 8 KB to 256 KB touched                      ≈ 0.8 to 25 GB
+mappings         2 per thread stack; vm.max_map_count = 65,530         → about 32,000 threads per process
+scheduler        100,000 entities; a fanout wakes thousands at once
 ```
 
-A pthread reserves 8 MB of virtual address space and commits pages as it touches them. A JVM platform thread has a 1 MB stack by default. A goroutine starts at 2 KB.
+A pthread reserves 8 MB of virtual address space for its stack, but only the pages it touches use RAM. A thread blocked in a shallow `read` touches 8 to 16 KB; a JVM thread deep in a framework can touch hundreds of KB. A JVM platform thread reserves 1 MB by default. A goroutine starts at 2 KB. A process often hits `vm.max_map_count` before it runs out of memory, then `pid_max` or `kernel.threads-max`.
 
 The threads are almost always waiting. One request's timeline:
 
@@ -35,7 +36,7 @@ render JSON             ~100 µs   CPU
 write response          ~100 µs   mostly kernel
 ```
 
-The thread uses about 300 µs of CPU in a 20.3 ms request, about 1.5%. 100,000 threads do the work of about 1,500 busy ones. When many become runnable together, each context switch (1 to 5 µs plus cold caches) adds tail latency to every request on the machine.
+The thread uses about 300 µs of CPU in a 20.3 ms request, about 1.5%; for the other 98.5% it holds its stacks and does nothing. An idle chat connection is worse: it waits minutes between messages. CPU demand comes from the request rate, not from the thread count, so the extra threads cost memory, limits, and scheduler work. When many become runnable together, each context switch (1 to 5 µs plus cold caches) adds tail latency to every request on the machine.
 
 > [!IMPORTANT]
 > A request needs a thread only while it uses the CPU. While it waits, it needs only a record of where it stopped. An event loop stores that record as data and runs one thread over all connections.
@@ -49,8 +50,6 @@ The thread uses about 300 µs of CPU in a 20.3 ms request, about 1.5%. 100,000 t
 | Pre-forked processes (classic Apache) | Isolation between requests | Each process is even more expensive than a thread |
 | Event loop with non-blocking I/O | Cost scales with active work, not open connections | Callbacks must never block; per-connection state is explicit |
 | Virtual threads, goroutines (M:N scheduling) | Blocking-style code at event-loop cost | The runtime runs an event loop underneath; you still need backpressure, and pinned or CPU-heavy tasks still stall carriers |
-
-![Thread per connection vs event loop](assets/single-threaded-servers/01-thread-per-connection-vs-event-loop.svg)
 
 Go has always worked like the last row: `net` sockets are non-blocking, and a goroutine that would block is parked while the runtime's netpoller (epoll, kqueue) waits. Java 21 added virtual threads with the same model, and Java 24 removed most pinning from `synchronized` blocks. The mechanism below is what those runtimes do for you, and what nginx, Node.js, Redis, Envoy, and Netty expose directly.
 
@@ -123,11 +122,9 @@ With `epoll`, 100,000 idle connections and 10 active ones return a 10-element li
 | Readiness (`epoll`, `kqueue`) | "fd 42 may have bytes" | You call `read`; it can still return `EAGAIN` |
 | Completion (`io_uring`, IOCP) | "Your read on fd 42 finished; 1,400 bytes are in your buffer" | You use the bytes |
 
-![Readiness vs completion: where the operation runs](assets/single-threaded-servers/10-readiness-completion-shared-rings.svg)
+![Reading 3 ready sockets: epoll vs io_uring](assets/single-threaded-servers/02-readiness-vs-completion.svg)
 
-`io_uring` (Linux 5.1, 2019) puts a submission queue (SQ) and completion queue (CQ) in memory shared by the process and the kernel. The process writes submission entries (SQEs) describing operations, calls `io_uring_enter` once for the batch, and later reads completion entries (CQEs). Writing an SQE or reading a CQE is a memory access, not a syscall.
-
-![Syscall crossings for the same work: epoll vs io_uring](assets/single-threaded-servers/10-epoll-vs-iouring-syscalls.svg)
+`io_uring` (Linux 5.1, 2019) puts a submission queue (SQ) and completion queue (CQ) in memory shared by the process and the kernel. The process writes submission entries (SQEs) describing operations, then makes one `io_uring_enter` call that submits the batch and can also wait for completions. It reads completion entries (CQEs) from the CQ. Writing an SQE or reading a CQE is a memory access, not a syscall. epoll needs 1 + N syscalls for N ready sockets; io_uring needs one per batch.
 
 ```text
 // readiness: register, wait, then do the I/O yourself
@@ -137,9 +134,10 @@ for event in events:
     conn = connections[event.fd]
     while conn.read_budget_remaining:
         n = read(conn.fd, conn.input_buffer)     // you call read()
-        if n > 0:          parser.consume(n)
-        elif n == EAGAIN:  break                  // drained; wait for the next event
-        else:              close_connection(conn); break
+        if n > 0:                parser.consume(n)
+        elif n == 0:             close_connection(conn); break   // peer closed
+        elif errno == EAGAIN:    break                            // drained; wait for the next event
+        else:                    close_connection(conn); break   // error
 ```
 
 ```text
@@ -147,9 +145,9 @@ for event in events:
 sqe = io_uring_get_sqe(ring)
 io_uring_prep_recv(sqe, conn_fd, conn.input_buffer, buf_len, 0)
 sqe.user_data = conn_id
-io_uring_submit(ring)
+io_uring_submit_and_wait(ring, 1)          // one syscall: submit, then sleep for a CQE
 
-cqe = io_uring_wait_cqe(ring)
+cqe = io_uring_peek_cqe(ring)
 conn = connections[cqe.user_data]
 if cqe.res > 0:    parser.consume(cqe.res); rearm_recv(conn)   // bytes already in the buffer
 elif cqe.res == 0: close_connection(conn)                       // peer closed
@@ -157,14 +155,14 @@ else:              handle_error(conn, cqe.res)
 io_uring_cqe_seen(ring, cqe)
 ```
 
-With completion, the buffer belongs to the kernel from submission until the CQE arrives; the code must not reuse it in between.
+With completion, the buffer belongs to the kernel from submission until the CQE arrives; the code must not reuse it in between. The kernel still copies socket data into that buffer. Registered buffers (`IORING_REGISTER_BUFFERS`) only save pinning the pages on every operation; zero-copy send (`IORING_OP_SEND_ZC`, Linux 6.0) is a separate feature.
 
 > [!CAUTION]
 > `io_uring` has had many kernel privilege-escalation bugs. Google disabled it on its production servers in 2023, Docker's default seccomp profile blocks it, and Linux 6.6 added the `kernel.io_uring_disabled` sysctl. Check that the target environment allows it before you design around it; `epoll` is available everywhere on Linux.
 
 ### The event loop
 
-![Single-threaded server architecture](assets/single-threaded-servers/02-single-threaded-server-architecture.svg)
+![One event-loop turn](assets/single-threaded-servers/03-loop-turn.svg)
 
 ```text
 while server_running:
@@ -182,60 +180,55 @@ while server_running:
             write_until_eagain_or_budget(conn)
         update_interest(conn)                # readable, writable, or neither
 
-    run_ready_continuations()                # completed DB calls, worker results
+    run_ready_continuations()                # promises resolved this turn: DB replies, worker results
     record_loop_lag()
 ```
 
-- `epoll_wait` is the only wait, and it covers every connection.
+- `epoll_wait` is the only wait, and it covers every connection, the DB connections, and the eventfd that worker threads use to wake the loop.
 - `_or_budget` stops one busy connection from using the whole turn.
 - `start_handler` must not block. A database call is sent on a non-blocking socket, and the handler returns.
 - `update_interest` registers for writable events only while output is pending.
 
-![epoll loop: one turn traced through kernel and user space](assets/single-threaded-servers/11-epoll-loop-trace.svg)
-
-The `io_uring` version has no `read` or `write` in the loop body. It drains the CQ, advances connection state, queues new SQEs, and enters the kernel once:
+The `io_uring` version has no `read` or `write` in the loop body. Each turn enters the kernel once to submit the SQEs queued in the last turn and wait for completions, then drains the CQ and queues new SQEs:
 
 ```text
-submit_accept_sqe(ring, listen_fd)
+queue_accept_sqe(ring, listen_fd)
 while server_running:
+    io_uring_submit_and_wait_timeout(ring, 1, time_until_next_timer())   # the only wait and the only syscall
     run_due_timers()
-    n = io_uring_wait_cqe_nr(ring, cqes, max_batch)
-    for cqe in cqes[:n]:
+    for cqe in drain_cq(ring, max_batch):
         if cqe.user_data == ACCEPT:
             conn = new_connection(cqe.res)       # cqe.res is the new fd
-            submit_recv_sqe(ring, conn)
-            submit_accept_sqe(ring, listen_fd)   # re-arm accept
+            queue_recv_sqe(ring, conn)
+            queue_accept_sqe(ring, listen_fd)    # re-arm accept
         elif cqe.user_data is RECV(conn):
             if cqe.res > 0:
                 parser.consume(cqe.res)
                 if conn.has_complete_request: start_handler(conn)
-                submit_recv_sqe(ring, conn)      # re-arm read
+                queue_recv_sqe(ring, conn)       # re-arm read
             else:
-                close_or_error(conn, cqe.res)
+                close_or_error(conn, cqe.res)    # 0 = peer closed, < 0 = -errno
         elif cqe.user_data is SEND(conn):
             conn.output_buffer.advance(cqe.res)
-            if conn.output_buffer.has_more: submit_send_sqe(ring, conn)
+            if conn.output_buffer.has_more: queue_send_sqe(ring, conn)
         io_uring_cqe_seen(ring, cqe)
-    io_uring_submit(ring)                        # one crossing for all new SQEs
     record_loop_lag()
 ```
 
-![io_uring loop: one turn, phased](assets/single-threaded-servers/13-io-uring-loop-trace.svg)
+The `queue_*` calls only write SQEs into the ring. They reach the kernel at the top of the next turn, so the accept queued before the loop is submitted by the first wait. Multishot accept (Linux 5.19) and multishot recv (Linux 6.0) stay armed after each completion, which removes the re-arm lines.
 
 | epoll loop | io_uring loop |
 |---|---|
 | Readable event, then `read()`, handle `EAGAIN` | Submit `recv` SQE, harvest CQE with byte count |
 | Writable event, then `write()`, handle `EAGAIN` | Submit `send` SQE, harvest CQE with bytes sent |
-| `update_interest` changes what epoll watches | Re-arming means submitting the next SQE |
-| One syscall per `read`/`write` | One `io_uring_enter` per batch |
+| `update_interest` changes what epoll watches | Re-arming means queuing the next SQE |
+| 1 + N syscalls for N ready sockets | One `io_uring_enter` per turn |
 
-Every runtime orders its phases differently (Node.js runs timers, pending callbacks, poll, check, close), but each turn has the same shape:
-
-![One event-loop turn](assets/single-threaded-servers/05-event-loop-turn.svg)
+Runtimes order the phases differently (Node.js runs timers, pending callbacks, poll, check, close), but each turn waits once and then runs bounded work.
 
 ### Many requests in flight on one thread
 
-![Readiness timeline for three overlapping requests](assets/single-threaded-servers/04-readiness-timeline.svg)
+![Requests A, B, C on one loop thread](assets/single-threaded-servers/04-overlapping-requests.svg)
 
 ```text
 t0  accept A
@@ -258,14 +251,14 @@ connections[fd] = {
     input_buffer,       partial bytes received
     parse_state,        header line reached, Content-Length seen
     output_buffer,      bytes queued, bytes already sent
-    handler_state,      WAITING_FOR_DB | WRITING_RESPONSE | KEEPALIVE_IDLE
+    state,              READING | HANDLING | WAITING_UPSTREAM | WRITING | KEEPALIVE_IDLE
     pending_op,         correlation ID of the in-flight upstream call
     deadlines,          read_by, write_by, idle_until, request_by
     interest_mask,      what the poller watches for this fd
 }
 ```
 
-![Connection state machine](assets/single-threaded-servers/03-connection-state-machine.svg)
+![States of one HTTP connection in the loop](assets/single-threaded-servers/05-connection-states.svg)
 
 The HTTP lifecycle on this state:
 
@@ -284,8 +277,8 @@ A readable socket has data, a pending error, or a closed peer (`read` returns 0)
 ```text
 while conn.output_buffer.not_empty and conn.write_budget_remaining:
     n = write(conn.fd, conn.output_buffer.next_chunk)
-    if n > 0:          conn.output_buffer.discard_prefix(n); continue
-    if n == EAGAIN:    poller.update(conn.fd, READABLE | WRITABLE); return
+    if n > 0:                conn.output_buffer.discard_prefix(n); continue
+    if errno == EAGAIN:      poller.update(conn.fd, READABLE | WRITABLE); return
     close_connection(conn); return
 if conn.output_buffer.empty:
     poller.update(conn.fd, READABLE)    # stop watching writable
@@ -302,12 +295,12 @@ With edge-triggered mode, read or write until `EAGAIN` within the budget; if the
 
 ### The queues
 
-![Where the queues live](assets/single-threaded-servers/12-queue-location-map.svg)
+![Queues on one request's path and what happens when each is full](assets/single-threaded-servers/06-queue-map.svg)
 
 | Queue | Pushed by | Popped by | When full |
 |---|---|---|---|
 | NIC RX ring | NIC | Kernel | Packets dropped |
-| Accept queue | Kernel (completed handshakes) | `accept` | New SYNs dropped; size from `listen` backlog and `somaxconn` |
+| Accept queue | Kernel (completed handshakes) | `accept` | New SYNs and final ACKs dropped, so clients retry after 1 s or more; size is min(`listen` backlog, `somaxconn`) |
 | Socket receive buffer | Kernel TCP | `read` | TCP window shrinks; the sender slows |
 | Socket send buffer | `write` | Kernel TCP as ACKs arrive | `write` returns `EAGAIN` |
 | epoll ready list | Kernel | `epoll_wait` | Bounded by watched fds |
@@ -316,27 +309,19 @@ With edge-triggered mode, read or write until `EAGAIN` within the budget; if the
 | Ready callbacks | Async completions | Loop | Bounded by in-flight work |
 | Timer heap or wheel | `set_timer` | Loop, by deadline | Bounded by in-flight requests |
 | Worker submission queue | Loop | Workers | Reject the job |
-| Worker completion queue | Workers | Loop | Workers wait |
+| Worker completion queue | Workers, then a write to the loop's eventfd | Loop | Workers wait |
 
-Under `io_uring`, the epoll ready list is replaced by the CQ, and a SQ is added. If the process falls behind and the CQ fills, the kernel keeps extra completions in an overflow list; that is the same overload in a new place.
-
-![epoll vs io_uring queue inventory](assets/single-threaded-servers/11-epoll-vs-iouring-queues.svg)
+Under `io_uring`, the CQ replaces the epoll ready list and the SQ is added; the socket buffers, input and output buffers, and worker queues stay. If the process falls behind and the CQ fills, the kernel keeps extra completions in an overflow list; that is the same overload in a new place.
 
 In an incident, the question is which queue is growing and why its consumer is slow.
 
 ### Backpressure
 
-Backpressure is a signal from a slow consumer that makes a faster producer slow down. TCP does it without application code:
+Backpressure is a signal from a slow consumer that makes a faster producer slow down. Across a TCP connection the kernel does it once the application stops reading:
 
-```text
-handler slow → input buffer full → stop calling read → kernel receive buffer fills
-  → advertised TCP window shrinks → sender's kernel stops sending
-  → sender's send buffer fills → sender's write returns EAGAIN
-```
+![Backpressure from a slow handler to the sender](assets/single-threaded-servers/07-tcp-backpressure.svg)
 
-![Backpressure from a slow consumer to the producer](assets/single-threaded-servers/06-backpressure-flow-control.svg)
-
-The application must do the same for every queue it owns:
+Only step 2 is application code: dropping read interest when the input buffer is full. The application must do the same for every queue it owns:
 
 | Pressure point | Control |
 |---|---|
@@ -367,7 +352,7 @@ Event-loop lag is how late a timer fires compared with when it was scheduled. Su
 
 ### Worker pools
 
-![Offloading CPU-bound work to a worker pool](assets/single-threaded-servers/07-offload-cpu-bound-work.svg)
+![Offloading a CPU job and getting the result back to the loop](assets/single-threaded-servers/08-worker-pool.svg)
 
 ```text
 on_request(req):
@@ -378,7 +363,7 @@ on_request(req):
     conn.state = WAITING_FOR_WORKER(job.id)
     return                                   # back to the loop
 
-on_worker_done(job_id, result):
+on_worker_done(job_id, result):           # run by the loop when the eventfd is readable
     conn = waiting[job_id]
     conn.output_buffer.append(result)
     poller.update(conn.fd, WRITABLE)
@@ -389,6 +374,7 @@ Workers are OS threads, so the kernel runs them on all cores. The pool brings ba
 - Size it near the core count for CPU work; larger only for blocking calls that have no async version.
 - Bound the submission queue and reject when it is full.
 - Give jobs deadlines and cancellation; a job whose client left is wasted work.
+- A worker pushes its result to the completion queue and writes to an eventfd in the loop's epoll set; that makes the loop wake (libuv's `uv_async_send` does this).
 - The loop drains completions, so a busy loop delays results that are already done.
 
 > [!WARNING]
@@ -398,16 +384,14 @@ Workers are OS threads, so the kernel runs them on all cores. The pool brings ba
 
 Concurrency is many tasks in progress. Parallelism is many tasks running at the same instant on different cores. One event loop has high concurrency and no parallelism for callbacks. "Single-threaded" describes the thread that advances requests. The kernel network stack, the NIC, worker pools, and background threads still use other cores. Redis runs commands on one thread but persists and replicates in background threads, and can use I/O threads for socket reads and writes (Redis 6+, reworked in Valkey 8).
 
-To use N cores, run N loops:
+To use N cores, run N loops, usually one process or thread per core. They must accept on one port:
 
-![Scaling across cores with one loop per core](assets/single-threaded-servers/08-scale-across-cores.svg)
+![Four loop processes accepting on port 443](assets/single-threaded-servers/09-reuseport.svg)
 
-N processes need to accept on one port. If they share one listening socket and each watches it with `epoll`, one new connection wakes all N and N−1 find nothing (thundering herd). Two kernel fixes:
-
-- `EPOLLEXCLUSIVE` (Linux 4.5) wakes one waiter per event on a shared fd.
+- A shared listening socket watched by every loop's `epoll` wakes all N on each new connection, and N−1 find nothing (thundering herd). `EPOLLEXCLUSIVE` (Linux 4.5) wakes one waiter instead.
 - `SO_REUSEPORT` (Linux 3.9) gives each process its own listening socket and accept queue on the same port; the kernel hashes the 4-tuple to choose one.
 
-`SO_REUSEPORT` distribution skews when a few clients or a NAT pool produce similar 4-tuples, and with long-lived connections (a worker that accepted many WebSockets at startup keeps them). When a process closes its listener, connections waiting in its accept queue are reset unless `net.ipv4.tcp_migrate_req` (Linux 5.14) is enabled, which matters during rolling restarts.
+`SO_REUSEPORT` hashing is blind to load. It skews when few client IPs (a NAT pool, a few upstream proxies) send most connections, and with long-lived connections: a worker that accepted many WebSockets at startup keeps them. During a rolling restart, a closing listener resets the connections waiting in its accept queue unless `net.ipv4.tcp_migrate_req` is set.
 
 What the loops share:
 
@@ -440,12 +424,12 @@ The loop thread removes data races on loop-owned memory: an in-process map or LR
 | Logical | Physical |
 |---|---|
 | Connection | A non-blocking fd plus a record in the loop's connection table |
-| Waiting request | A `handler_state` value and a correlation ID, not a thread |
+| Waiting request | A `state` value and a correlation ID, not a thread |
 | Interest in readiness | An entry in the kernel's epoll interest list (`epoll_ctl`), with `EPOLLIN`/`EPOLLOUT` bits |
 | Ready event | A `struct epoll_event` returned by `epoll_wait`, carrying the fd or a pointer |
 | io_uring operation | An SQE in a shared ring, tagged with `user_data`; its result is a CQE in another ring |
 | Timer | An entry in a min-heap or timer wheel keyed by deadline; the loop's `epoll_wait` timeout is the earliest one |
-| Worker job | An item in a bounded in-memory queue read by a pool of OS threads |
+| Worker job | An item in a bounded in-memory queue read by a pool of OS threads; completion signalled through an eventfd |
 | Multiple loops | N processes (or threads), each with its own epoll instance and, with `SO_REUSEPORT`, its own listening socket |
 | Goroutine or virtual thread waiting on I/O | A parked user-space task registered with the runtime's netpoller (epoll or kqueue underneath) |
 
@@ -551,9 +535,9 @@ A 10× increase in CPU per request is a 10× drop in capacity per loop, even if 
 
 ```text
 Memory for 100,000 mostly idle connections
-  thread per connection    ≈ 25 GB of stacks
-  event loop               100,000 × (~4 KB state + kernel socket ~2.5 KB + small buffers) ≈ 1 GB
-  goroutine per connection 100,000 × 2–8 KB stacks + state ≈ 1 GB
+  thread per connection    100,000 × (26 KB kernel + 8 to 256 KB user stack)              ≈ 3 to 28 GB
+  event loop               100,000 × (~4 KB state + ~2.5 KB kernel socket + small buffers) ≈ 1 GB
+  goroutine per connection 100,000 × (2 to 8 KB stack + state + kernel socket)            ≈ 1 GB
 ```
 
 | Number | Value |
@@ -561,6 +545,8 @@ Memory for 100,000 mostly idle connections
 | Syscall crossing | ~100 ns to 1 µs |
 | Context switch | ~1 to 5 µs plus cache refill |
 | pthread default stack | 8 MB virtual |
+| Kernel stack per thread (x86-64) | 16 KB |
+| `vm.max_map_count` default | 65,530 (about 32,000 threads) |
 | JVM thread stack default | 1 MB |
 | Goroutine initial stack | 2 KB |
 | Callback budget at 10k events/s on one core | ~100 µs average |
@@ -582,8 +568,6 @@ A two-minute answer:
 > Single-threaded servers are event-driven. Sockets are non-blocking, and an OS poller such as epoll tells one loop thread which sockets can make progress. The loop accepts, reads what is available, advances a parser and handler, writes what the socket will take, and stores everything else as per-connection state. It never waits on slow I/O: a database call is sent and the handler returns; the reply arrives as another event. That gives high concurrency for I/O-bound work, because only short CPU slices use the thread. It breaks when code blocks the loop, runs heavy CPU, or buffers without limit. To use many cores you run one loop per core with `SO_REUSEPORT`, move CPU work to a bounded worker pool, and keep shared state in an external store.
 
 For a longer discussion, follow this order:
-
-![Order of topics for a long interview discussion](assets/single-threaded-servers/09-one-hour-interview-map.svg)
 
 1. Mechanics: non-blocking sockets, `EAGAIN`, readiness and completion.
 2. Lifecycle: accept, read, parse, async wait, write, keepalive.
@@ -608,11 +592,12 @@ For a longer discussion, follow this order:
 blocking read      thread parked on the socket wait queue
 non-blocking read  returns EAGAIN; thread continues
 epoll              register once, epoll_wait returns ready fds, O(ready)
-io_uring           submit SQEs, harvest CQEs, shared rings, one syscall per batch
+io_uring           write SQEs, one io_uring_enter submits and waits, read CQEs
 loop rule          only epoll_wait waits; every callback is short
 state              per-connection record replaces the call stack
 queues             every queue: bound + defined behaviour when full
 lag                timer fire delay; the metric for a blocked loop
+workers            bounded queue, reject when full, wake the loop with an eventfd
 cores              one loop per core; SO_REUSEPORT or EPOLLEXCLUSIVE; no shared memory
 ```
 
