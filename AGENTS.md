@@ -15,7 +15,7 @@ This repository is for personal preparation and leveling up as a software develo
 - Rules for writing notes live in `AGENTS.md` files, not in any one agent's private memory, so every agent and machine follows the same rules. This file holds the rules for all notes. A folder can add its own `AGENTS.md` with stricter or topic-specific rules, and those win inside that folder:
   - `markdown/lld/AGENTS.md`: LLD section order, diagrams, code, and the ASD-STE100 writing style.
   - `markdown/dsa/AGENTS.md`: the DSA tutorial playbook.
-  - `markdown/system-design/AGENTS.md`: HLD and curriculum rules.
+  - `markdown/system-design/AGENTS.md`: HLD study-note rules and the curriculum layout. It is the only `AGENTS.md` for `system-design/` and covers every subfolder.
   - `markdown/ai/ai-engineering-with-labs/AGENTS.md`: the AI engineering labs track.
 - Read the `AGENTS.md` of a folder before you create or edit a note in it.
 
@@ -119,7 +119,7 @@ Typora's live editor is a primary reading surface, and it does not give raw HTML
 
 ### Prose rules
 
-Notes are reread the night before interviews. Every sentence must teach something.
+Notes are study notes: a reader learns from them on first read and comes back to them at any time. Every sentence must teach something.
 
 - Open a note with content: a list, table, schema, or the first concept. No scene-setting first paragraph, and no "not X, but Y" framing. An "Interview Positioning" section is fine as a bare list of graded signals. Keep section openers to one functional line.
 - Explain the mechanism, not the shape of the explanation. Cut framing such as "everything after this is filling two blanks" or "two independent dials", tables whose columns only restate the coming section headings, and splitting a problem's name into words as if that were insight.
