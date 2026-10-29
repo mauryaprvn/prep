@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 262" width="1200" height="262" role="img" aria-label="Compaction: L1 file 50–74 merges with the three L2 files it overlaps into four new L2 files" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .f-ram { fill: #f4f6fa; stroke: #d5dbe6; }
+  .f-disk { fill: #f5f6f0; stroke: #d9dccf; }
+  .band { font-size: 14px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .ghost { fill: none; stroke: #5b6573; stroke-width: 1.5; stroke-dasharray: 6 5; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-hl { fill: #fbe0c2; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .chk { fill: #eef0f3; stroke: #c8741f; stroke-width: 2.5; }
+  .blk { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.2; }
+  .blk.chk { stroke: #c8741f; stroke-width: 2.5; }
+  .bit1 { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; stroke-dasharray: 7 5; }
+  .guide { stroke: #c9ced6; stroke-width: 1.2; stroke-dasharray: 3 4; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .tick { fill: #c8741f; }
+  .dot { fill: #1f2933;  }
+  .dot-t { fill: #ffffff; font-size: 14px; font-weight: 700; }
+  .pr1 { fill: #2f8a4a; }
+  .pr0 { fill: #c8741f; }
+  .pr-t { fill: #fff; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .ring { fill: none; stroke: #c8741f; stroke-width: 0; stroke-opacity: 0.45;  }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="262" fill="#ffffff"/>
+<text x="80" y="36" font-size="17" font-weight="600">Before</text>
+        <text x="690" y="36" font-size="17" font-weight="600">After</text>
+        <g font-size="16" font-weight="600">
+          <text x="40" y="108">L1</text><text x="40" y="188">L2</text>
+          <text x="650" y="108">L1</text><text x="650" y="188">L2</text>
+        </g>
+
+        <g class="mono" font-size="14" text-anchor="middle">
+          <rect class="cell-hl" x="172" y="82" width="221" height="40" rx="5"/><text x="282" y="108">50–74</text>
+          <rect class="box" x="82" y="162" width="86" height="40" rx="5"/><text x="125" y="188">40–49</text>
+          <rect class="cell-hl" x="172" y="162" width="86" height="40" rx="5"/><text x="215" y="188">50–59</text>
+          <rect class="cell-hl" x="262" y="162" width="86" height="40" rx="5"/><text x="305" y="188">60–69</text>
+          <rect class="cell-hl" x="352" y="162" width="86" height="40" rx="5"/><text x="395" y="188">70–79</text>
+          <rect class="box" x="442" y="162" width="86" height="40" rx="5"/><text x="485" y="188">80–89</text>
+        </g>
+
+        <rect class="ghost" x="782" y="82" width="221" height="40" rx="5"/>
+        <text class="muted" x="892" y="108" text-anchor="middle" font-size="15">merged into L2</text>
+        <g class="mono" font-size="14" text-anchor="middle">
+          <rect class="box" x="692" y="162" width="86" height="40" rx="5"/><text x="735" y="188">40–49</text>
+          <rect class="blk" x="782" y="162" width="59" height="40" rx="5"/><text x="811" y="188">50–56</text>
+          <rect class="blk" x="845" y="162" width="59" height="40" rx="5"/><text x="874" y="188">57–63</text>
+          <rect class="blk" x="908" y="162" width="68" height="40" rx="5"/><text x="942" y="188">64–71</text>
+          <rect class="blk" x="980" y="162" width="68" height="40" rx="5"/><text x="1014" y="188">72–79</text>
+          <rect class="box" x="1052" y="162" width="86" height="40" rx="5"/><text x="1095" y="188">80–89</text>
+        </g>
+
+        <text class="muted" x="80" y="240" font-size="15">inputs: one L1 file and the three L2 files it overlaps</text>
+        <text class="muted" x="690" y="240" font-size="15">outputs: new L2 files of about 64 MB each</text>
+
+        <g class="step" data-step="1">
+          <circle class="dot" cx="282" cy="62" r="12"/>
+          <text class="dot-t" x="282" y="67" text-anchor="middle">1</text>
+        </g>
+        <g class="step" data-step="2">
+          <circle class="dot" cx="305" cy="142" r="12"/>
+          <text class="dot-t" x="305" y="147" text-anchor="middle">2</text>
+        </g>
+        <g class="step" data-step="3">
+          <line class="ln" x1="548" y1="142" x2="632" y2="142" marker-end="url(#h)"/>
+          <circle class="dot" cx="590" cy="118" r="12"/>
+          <text class="dot-t" x="590" y="123" text-anchor="middle">3</text>
+        </g>
+        <g class="step" data-step="4">
+          <circle class="dot" cx="915" cy="142" r="12"/>
+          <text class="dot-t" x="915" y="147" text-anchor="middle">4</text>
+        </g>
+</svg>

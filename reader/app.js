@@ -392,7 +392,10 @@
         item.className = 'note-item';
         item.dataset.id = note.id;
         item.textContent = note.railTitle || note.title;
-        item.addEventListener('click', function () { go(note.id); });
+        item.addEventListener('click', function () {
+          if (state.current && state.current.id === note.id && toggleRailSections()) return;
+          go(note.id);
+        });
         list.appendChild(item);
 
         var lab = note.lab && state.labById[note.lab];
@@ -487,6 +490,7 @@
   }
 
   function markRailActive(id) {
+    el.topics.querySelectorAll('.rail-sections').forEach(function (n) { n.remove(); });
     el.topics.querySelectorAll('.note-item.on').forEach(function (n) { n.classList.remove('on'); });
     var item = el.topics.querySelector('.note-item[data-id="' + CSS.escape(id) + '"]');
     if (!item) return;
@@ -546,7 +550,7 @@
       }
 
       var slab = document.createElement('div');
-      slab.className = 'slab';
+      slab.className = lang === 'text' ? 'slab slab-text' : 'slab';
       pre.replaceWith(slab);
       slab.appendChild(pre);
 
@@ -695,8 +699,190 @@
     });
 
     makeCallouts(host);
+    if (note && note.topic === 'system-design') studyLayout(host, note);
     renderContract(host, note);
     return host;
+  }
+
+  /* System-design notes follow markdown/system-design/AGENTS.md, so their
+     plain Markdown carries enough shape for a study layout:
+     - "[!CAUTION] Breaks when:" closes a design section; it gets its own box.
+     - NOTE, TIP and WARNING alerts are side topics. On a wide column each
+       floats beside the paragraph above it; otherwise it shows one line under
+       that paragraph and opens in place on a click.
+     - The <details> under "### Check yourself" become question cards with
+       got-it / missed-it marks kept in this browser.
+     - The first column of a "Step" table becomes a numbered marker. */
+  var WIDE = { FIGURE: 1, H2: 1, H3: 1 };
+
+  function isWide(node) {
+    return WIDE[node.tagName] || node.classList.contains('table-scroll') || node.classList.contains('mermaid-figure');
+  }
+
+  function studyLayout(host, note) {
+    host.querySelectorAll(':scope > .callout').forEach(function (q) {
+      var kind = q.dataset.alert;
+      if (kind === 'caution') {
+        var p = q.querySelector('.callout-label + p');
+        var lead = p && p.firstChild;
+        if (lead && lead.nodeType === 3 && /^\s*Breaks when:\s*/.test(lead.nodeValue)) {
+          lead.nodeValue = lead.nodeValue.replace(/^\s*Breaks when:\s*/, '');
+          lead.nodeValue = lead.nodeValue.charAt(0).toUpperCase() + lead.nodeValue.slice(1);
+          q.querySelector('.callout-label').textContent = 'Breaks when';
+          q.classList.add('callout-next');
+        }
+        return;
+      }
+      if (kind !== 'note' && kind !== 'tip' && kind !== 'warning') return;
+      q.classList.add('side');
+      // A side note belongs to the paragraph above it: placeSides() floats it
+      // beside that paragraph on a wide column and leaves it under it otherwise.
+      var anchor = q.previousElementSibling;
+      if (anchor && !isWide(anchor) && !anchor.classList.contains('callout')) q._anchor = anchor;
+      else q.classList.add('side-solo');
+      compactSide(q);
+    });
+
+    host.querySelectorAll(':scope > .table-scroll table').forEach(function (table) {
+      var th = table.querySelector('thead th');
+      if (!th || th.textContent.trim() !== 'Step') return;
+      table.classList.add('step-table');
+      table.querySelectorAll('tbody tr > td:first-child').forEach(function (td) {
+        if (/^\d+$/.test(td.textContent.trim())) td.innerHTML = '<span class="num">' + td.textContent.trim() + '</span>';
+      });
+    });
+
+    var missed = [];
+    host.querySelectorAll(':scope > h3').forEach(function (h) {
+      if (headingText(h).trim() !== 'Check yourself') return;
+      var grid = document.createElement('div');
+      grid.className = 'qgrid';
+      var sec = h.previousElementSibling;
+      while (sec && sec.tagName !== 'H2') sec = sec.previousElementSibling;
+      var secNo = sec ? (headingText(sec).trim().match(/^(\d+)\./) || [])[1] : '';
+      var node = h.nextElementSibling;
+      var n = 0;
+      while (node && node.tagName === 'DETAILS') {
+        var next = node.nextElementSibling;
+        var card = questionCard(node, note.id + '#' + h.id + ':' + (++n), missed);
+        card.dataset.label = (secNo ? 'section ' + secNo + ', ' : '') + 'question ' + n;
+        grid.appendChild(card);
+        node = next;
+      }
+      if (n) h.after(grid);
+    });
+
+    if (missed.length) {
+      var review = document.createElement('p');
+      review.className = 'q-review';
+      review.append('Missed last time: ');
+      missed.forEach(function (card, i) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = card.dataset.label;
+        b.addEventListener('click', function () {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          card.classList.add('flash');
+          setTimeout(function () { card.classList.remove('flash'); }, 1600);
+        });
+        if (i) review.append(', ');
+        review.append(b);
+      });
+      host.insertBefore(review, host.firstChild);
+    }
+  }
+
+  /* A side note shows one line in the text column: its label and the start
+     of its text. A click opens the rest in place. */
+  function compactSide(q) {
+    var body = document.createElement('div');
+    body.className = 'side-body';
+    Array.prototype.slice.call(q.children).forEach(function (n) {
+      if (!n.classList.contains('callout-label')) body.appendChild(n);
+    });
+    var more = document.createElement('span');
+    more.className = 'side-more';
+    more.textContent = 'more';
+    q.appendChild(body);
+    q.appendChild(more);
+    q.tabIndex = 0;
+    q.setAttribute('role', 'button');
+    q.setAttribute('aria-expanded', 'false');
+    function toggle(event) {
+      if (event.target.closest('a')) return;
+      if (el.doc.classList.contains('study-wide') && !q.classList.contains('side-solo')) return;
+      if (!q.classList.contains('clipped') && !q.classList.contains('open')) return;
+      var open = q.classList.toggle('open');
+      q.setAttribute('aria-expanded', String(open));
+      more.textContent = open ? 'less' : 'more';
+    }
+    q.addEventListener('click', toggle);
+    q.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(event); }
+    });
+  }
+
+  /* Wide enough for prose, gutter and side column (the widths in app.css):
+     move each side note in front of its paragraph so it floats beside it.
+     Otherwise put it back under the paragraph and mark the notes whose
+     one-line form cuts the text off; only those open on a click. */
+  function placeSides() {
+    if (el.doc.dataset.topic !== 'system-design') return;
+    if (!placeSides.watch && window.ResizeObserver) {
+      placeSides.watch = new ResizeObserver(function () { placeSides(); });
+      placeSides.watch.observe(el.doc);
+    }
+    var fs = parseFloat(getComputedStyle(el.doc).fontSize);
+    var wide = el.doc.clientWidth >= fs * (38 + 2 + 16) + 56;
+    el.doc.classList.toggle('study-wide', wide);
+    el.doc.querySelectorAll(':scope > .callout.side').forEach(function (q) {
+      var a = q._anchor;
+      if (a && a.isConnected) {
+        if (wide) { if (a.previousElementSibling !== q) a.before(q); }
+        else if (a.nextElementSibling !== q) a.after(q);
+      }
+      var floated = wide && !q.classList.contains('side-solo');
+      if (floated) { q.classList.remove('clipped'); return; }
+      if (q.classList.contains('open')) return;
+      var body = q.querySelector('.side-body');
+      q.classList.toggle('clipped', body.scrollWidth > body.clientWidth + 1);
+    });
+  }
+
+  function questionCard(details, key, missed) {
+    var summary = details.querySelector('summary');
+    var card = document.createElement('div');
+    card.className = 'q';
+    var text = document.createElement('p');
+    text.className = 'q-text';
+    text.innerHTML = summary.innerHTML;
+    summary.remove();
+
+    var ans = document.createElement('div');
+    ans.className = 'q-ans';
+    while (details.firstChild) ans.appendChild(details.firstChild);
+    details.innerHTML = '<summary>Show answer</summary>';
+    details.appendChild(ans);
+
+    var mark = document.createElement('div');
+    mark.className = 'q-mark';
+    mark.innerHTML = 'Did you get it? <button type="button" data-v="got">Got it</button><button type="button" data-v="missed">Missed it</button>';
+    details.appendChild(mark);
+
+    var state = '';
+    try { state = localStorage.getItem('study:' + key) || ''; } catch (e) {}
+    if (state) card.dataset.state = state;
+    if (state === 'missed') missed.push(card);
+    mark.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        card.dataset.state = b.dataset.v;
+        try { localStorage.setItem('study:' + key, b.dataset.v); } catch (e) {}
+      });
+    });
+
+    card.appendChild(text);
+    card.appendChild(details);
+    return card;
   }
 
   /* Blockquotes that open with a bold label ("**Model answer:**", "**Interview
@@ -727,6 +913,7 @@
       var lead = p.firstChild;
       var alert = lead && lead.nodeType === 3 && lead.nodeValue.match(/^\s*\[!(\w+)\]/);
       if (alert) {
+        q.dataset.alert = alert[1].toLowerCase();
         label = alert[1].charAt(0) + alert[1].slice(1).toLowerCase();
         lead.nodeValue = lead.nodeValue.slice(alert[0].length);
       } else {
@@ -2268,7 +2455,83 @@
     });
     el.outline.querySelector('.outline-close').addEventListener('click', closeOutlineAll);
 
+    buildRailSections(note);
     markSpy();
+  }
+
+  /* The open note lists its sections under its entry in the library rail:
+     the section being read with its h3s, and two sections either side. The
+     window follows the scroll; "All sections" shows every h2. A click on a
+     section scrolls to it; a click on the open note folds or unfolds the list. */
+  function buildRailSections(note) {
+    var item = el.topics.querySelector('.note-item[data-id="' + CSS.escape(note.id) + '"]');
+    if (!item) return;
+    var box = document.createElement('div');
+    box.className = 'rail-sections';
+    var group = null;
+    state.headings.forEach(function (h) {
+      if (h.tagName !== 'H3' || !group) {
+        group = document.createElement('div');
+        group.className = 'rail-sec-group';
+        box.appendChild(group);
+        group.insertAdjacentHTML('beforeend', outlineLink(note, h, 'rail-sec'));
+        return;
+      }
+      group.insertAdjacentHTML('beforeend', outlineLink(note, h, 'rail-sec rail-sub'));
+    });
+    box.querySelectorAll('[data-outline-target]').forEach(function (a) {
+      a.addEventListener('click', function () {
+        var target = document.getElementById(a.dataset.outlineTarget);
+        if (target) reveal(target);
+        history.replaceState(null, '', '#/' + note.id + '::' + a.dataset.outlineTarget);
+        document.body.classList.remove('rail-open');
+      });
+    });
+    var all = document.createElement('button');
+    all.type = 'button';
+    all.className = 'rail-sec-all';
+    all.textContent = 'All ' + box.children.length + ' sections';
+    all.addEventListener('click', function () {
+      var on = box.classList.toggle('all');
+      all.textContent = on ? 'Nearby sections' : 'All ' + box.querySelectorAll('.rail-sec-group').length + ' sections';
+      updateRailSections(markSpy.last);
+    });
+    box.appendChild(all);
+    item.after(box);
+  }
+
+  function toggleRailSections() {
+    var box = el.topics.querySelector('.rail-sections');
+    if (!box) return false;
+    box.hidden = !box.hidden;
+    return true;
+  }
+
+  function updateRailSections(active) {
+    var box = el.topics.querySelector('.rail-sections');
+    if (!box || !active) return;
+    var parent = outlineParent(active);
+    var current = null;
+    box.querySelectorAll('.rail-sec').forEach(function (a) {
+      var id = a.dataset.outlineTarget;
+      a.classList.toggle('on', id === parent.id || id === active.id);
+      if (id === parent.id) current = a.parentNode;
+    });
+    var groups = Array.prototype.slice.call(box.querySelectorAll('.rail-sec-group'));
+    var at = groups.indexOf(current);
+    var everything = box.classList.contains('all');
+    groups.forEach(function (g, i) {
+      var d = Math.abs(i - at);
+      g.classList.toggle('current', g === current);
+      g.classList.toggle('far', !everything && d === 2);
+      g.hidden = !everything && d > 2;
+    });
+    // Keep the current section in view inside the rail without moving the page.
+    var on = box.querySelector('.rail-sec.on:last-of-type') || box.querySelector('.rail-sec.on');
+    if (on && !box.hidden) {
+      var r = on.getBoundingClientRect(), v = el.rail.getBoundingClientRect();
+      if (r.top < v.top + 60 || r.bottom > v.bottom - 20) el.rail.scrollTop += r.top - v.top - v.height / 3;
+    }
   }
 
   function outlineLink(note, h, className) {
@@ -2484,6 +2747,7 @@
     if (crumbSec) crumbSec.textContent = started ? headingText(active) : '';
 
     updateOutlineCompact(active);
+    updateRailSections(active);
   }
 
   /* ───────────────────────── routing ───────────────────────── */
@@ -2584,6 +2848,7 @@
         return new Promise(function (resolve) { mount(el.doc, nodes, token, function () {
           if (token !== state.token) return resolve();
           setupFolds(note);
+          placeSides();
           el.doc.appendChild(finishBar());
           el.doc.appendChild(pager(note));
           paintMarkButtons();

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 410" width="1200" height="410" role="img" aria-label="A 16-bit Bloom filter: three keys set bits 0, 2, 5, 9 and 13; user:57 hits a 0 bit; user:31 hits only 1 bits" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .f-ram { fill: #f4f6fa; stroke: #d5dbe6; }
+  .f-disk { fill: #f5f6f0; stroke: #d9dccf; }
+  .band { font-size: 14px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .ghost { fill: none; stroke: #5b6573; stroke-width: 1.5; stroke-dasharray: 6 5; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-hl { fill: #fbe0c2; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .chk { fill: #eef0f3; stroke: #c8741f; stroke-width: 2.5; }
+  .blk { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.2; }
+  .blk.chk { stroke: #c8741f; stroke-width: 2.5; }
+  .bit1 { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; stroke-dasharray: 7 5; }
+  .guide { stroke: #c9ced6; stroke-width: 1.2; stroke-dasharray: 3 4; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .tick { fill: #c8741f; }
+  .dot { fill: #1f2933;  }
+  .dot-t { fill: #ffffff; font-size: 14px; font-weight: 700; }
+  .pr1 { fill: #2f8a4a; }
+  .pr0 { fill: #c8741f; }
+  .pr-t { fill: #fff; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .ring { fill: none; stroke: #c8741f; stroke-width: 0; stroke-opacity: 0.45;  }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="410" fill="#ffffff"/>
+<text class="muted" x="30" y="40" font-size="14">position</text>
+        <text x="30" y="81" font-size="17" font-weight="600">bit array</text>
+        <g class="mono muted" font-size="14" text-anchor="middle">
+          <text x="200" y="40">0</text><text x="246" y="40">1</text><text x="292" y="40">2</text><text x="338" y="40">3</text>
+          <text x="384" y="40">4</text><text x="430" y="40">5</text><text x="476" y="40">6</text><text x="522" y="40">7</text>
+          <text x="568" y="40">8</text><text x="614" y="40">9</text><text x="660" y="40">10</text><text x="706" y="40">11</text>
+          <text x="752" y="40">12</text><text x="798" y="40">13</text><text x="844" y="40">14</text><text x="890" y="40">15</text>
+        </g>
+        <g id="bits"><rect class="bit1" x="179" y="52" width="42" height="44" rx="4"/><text class="mono" x="200" y="80" text-anchor="middle" font-size="16" font-weight="700">1</text><rect class="cell" x="225" y="52" width="42" height="44" rx="4"/><text class="mono muted" x="246" y="80" text-anchor="middle" font-size="16" font-weight="400">0</text><rect class="bit1" x="271" y="52" width="42" height="44" rx="4"/><text class="mono" x="292" y="80" text-anchor="middle" font-size="16" font-weight="700">1</text><rect class="cell" x="317" y="52" width="42" height="44" rx="4"/><text class="mono muted" x="338" y="80" text-anchor="middle" font-size="16" font-weight="400">0</text><rect class="cell" x="363" y="52" width="42" height="44" rx="4"/><text class="mono muted" x="384" y="80" text-anchor="middle" font-size="16" font-weight="400">0</text><rect class="bit1" x="409" y="52" width="42" height="44" rx="4"/><text class="mono" x="430" y="80" text-anchor="middle" font-size="16" font-weight="700">1</text><rect class="cell" x="455" y="52" width="42" height="44" rx="4"/><text class="mono muted" x="476" y="80" text-anchor="middle" font-size="16" font-weight="400">0</text><rect class="cell" x="501" y="52" width="42" height="44" rx="4"/><text class="mono muted" x="522" y="80" text-anchor="middle" font-size="16" font-weight="400">0</text><rect class="cell" x="547" y="52" width="42" height="44" rx="4"/><text class="mono muted" x="568" y="80" text-anchor="middle" font-size="16" font-weight="400">0</text><rect class="bit1" x="593" y="52" width="42" height="44" rx="4"/><text class="mono" x="614" y="80" text-anchor="middle" font-size="16" font-weight="700">1</text><rect class="cell" x="639" y="52" width="42" height="44" rx="4"/><text class="mono muted" x="660" y="80" text-anchor="middle" font-size="16" font-weight="400">0</text><rect class="cell" x="685" y="52" width="42" height="44" rx="4"/><text class="mono muted" x="706" y="80" text-anchor="middle" font-size="16" font-weight="400">0</text><rect class="cell" x="731" y="52" width="42" height="44" rx="4"/><text class="mono muted" x="752" y="80" text-anchor="middle" font-size="16" font-weight="400">0</text><rect class="bit1" x="777" y="52" width="42" height="44" rx="4"/><text class="mono" x="798" y="80" text-anchor="middle" font-size="16" font-weight="700">1</text><rect class="cell" x="823" y="52" width="42" height="44" rx="4"/><text class="mono muted" x="844" y="80" text-anchor="middle" font-size="16" font-weight="400">0</text><rect class="cell" x="869" y="52" width="42" height="44" rx="4"/><text class="mono muted" x="890" y="80" text-anchor="middle" font-size="16" font-weight="400">0</text></g>
+
+        <text class="muted" x="30" y="128" font-size="14" font-weight="700" letter-spacing="1">ADD</text>
+        <line class="axis" x1="30" y1="262" x2="1170" y2="262"/>
+        <text class="muted" x="30" y="292" font-size="14" font-weight="700" letter-spacing="1">PROBE</text>
+        <g id="bloom-rows"><text class="mono" x="30" y="157" font-size="16">user:07</text><line class="guide" x1="292" y1="98" x2="292" y2="138"/><line class="guide" x1="614" y1="98" x2="614" y2="138"/><circle class="dot" cx="292" cy="152" r="9"/><circle class="dot" cx="614" cy="152" r="9"/><text x="940" y="157" font-size="16" class="muted">sets bits 2 and 9</text><text class="mono" x="30" y="197" font-size="16">user:42</text><line class="guide" x1="430" y1="98" x2="430" y2="178"/><line class="guide" x1="614" y1="98" x2="614" y2="178"/><circle class="dot" cx="430" cy="192" r="9"/><circle class="dot" cx="614" cy="192" r="9"/><text x="940" y="197" font-size="16" class="muted">sets bits 5 and 9</text><text class="mono" x="30" y="237" font-size="16">user:88</text><line class="guide" x1="200" y1="98" x2="200" y2="218"/><line class="guide" x1="798" y1="98" x2="798" y2="218"/><circle class="dot" cx="200" cy="232" r="9"/><circle class="dot" cx="798" cy="232" r="9"/><text x="940" y="237" font-size="16" class="muted">sets bits 0 and 13</text><text class="mono" x="30" y="321" font-size="16">user:57</text><line class="guide" x1="384" y1="98" x2="384" y2="302"/><line class="guide" x1="798" y1="98" x2="798" y2="302"/><circle class="pr0" cx="384" cy="316" r="13"/><text class="pr-t" x="384" y="321" text-anchor="middle">0</text><circle class="pr1" cx="798" cy="316" r="13"/><text class="pr-t" x="798" y="321" text-anchor="middle">1</text><text x="940" y="311" font-size="16" class="okt" font-weight="600">bit 4 is 0: not in file</text><text x="940" y="332" font-size="16" class="muted">the engine skips the file</text><text class="mono" x="30" y="371" font-size="16">user:31</text><line class="guide" x1="292" y1="98" x2="292" y2="352"/><line class="guide" x1="430" y1="98" x2="430" y2="352"/><circle class="pr1" cx="292" cy="366" r="13"/><text class="pr-t" x="292" y="371" text-anchor="middle">1</text><circle class="pr1" cx="430" cy="366" r="13"/><text class="pr-t" x="430" y="371" text-anchor="middle">1</text><text x="940" y="361" font-size="16" class="hlt" font-weight="600">all bits 1: maybe</text><text x="940" y="382" font-size="16" class="muted">the block read finds nothing:</text><text x="940" y="403" font-size="16" class="muted">a false positive</text></g>
+</svg>

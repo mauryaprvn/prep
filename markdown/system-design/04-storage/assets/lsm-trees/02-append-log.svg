@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; fill: #1f2328; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="400" fill="#ffffff"/>
+<text class="t" x="32" y="42" text-anchor="start">An append-only log of key-value records</text>
+<text class="s" x="32" y="66" text-anchor="start">PUT appends at the end. GET scans backward from the end until it meets the key.</text>
+<line x1="32" y1="84" x2="1168" y2="84" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="60" y="150" width="132" height="52" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="126.0" y="181.0" text-anchor="middle">PUT k1=a</text>
+<text class="ms" x="66" y="142" text-anchor="start">0</text>
+<rect x="200" y="150" width="132" height="52" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="266.0" y="181.0" text-anchor="middle">PUT k2=b</text>
+<text class="ms" x="206" y="142" text-anchor="start">1</text>
+<rect x="340" y="150" width="132" height="52" rx="6" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.2"/>
+<text class="m" x="406.0" y="181.0" text-anchor="middle">PUT k1=c</text>
+<text class="ms" x="346" y="142" text-anchor="start">2</text>
+<rect x="480" y="150" width="132" height="52" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="546.0" y="181.0" text-anchor="middle">PUT k3=d</text>
+<text class="ms" x="486" y="142" text-anchor="start">3</text>
+<rect x="620" y="150" width="132" height="52" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="686.0" y="181.0" text-anchor="middle">DEL k2</text>
+<text class="ms" x="626" y="142" text-anchor="start">4</text>
+<rect x="760" y="150" width="132" height="52" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="826.0" y="181.0" text-anchor="middle">PUT k4=e</text>
+<text class="ms" x="766" y="142" text-anchor="start">5</text>
+<rect x="900" y="150" width="132" height="52" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="966.0" y="181.0" text-anchor="middle">PUT k5=f</text>
+<text class="ms" x="906" y="142" text-anchor="start">6</text>
+<rect x="1040" y="150" width="110" height="52" rx="6" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text class="l" x="1095.0" y="181.0" text-anchor="middle">next</text>
+<line x1="1095" y1="110" x2="1095" y2="148" stroke="#0a58b8" stroke-width="1.4" marker-end="url(#aa)"/>
+<text class="m" x="1095" y="104" text-anchor="middle" style="fill:#0a58b8">PUT k6=g</text>
+<path d="M1030,240 H410" fill="none" stroke="#b42318" stroke-width="1.4" marker-end="url(#ab)"/>
+<text class="l" x="1030" y="262" text-anchor="end" style="fill:#b42318">GET k1 reads offsets 6, 5, 4, 3, 2 and stops at the newest k1</text>
+<text class="lb" x="60" y="310" text-anchor="start">PUT</text>
+<text class="l" x="160" y="310" text-anchor="start">one sequential append</text>
+<text class="l" x="560" y="310" text-anchor="start" style="fill:#1a7f37">cheap</text>
+<text class="lb" x="60" y="336" text-anchor="start">GET</text>
+<text class="l" x="160" y="336" text-anchor="start">scan from the end: O(n) records</text>
+<text class="l" x="560" y="336" text-anchor="start" style="fill:#b42318">grows with the log</text>
+<text class="lb" x="60" y="362" text-anchor="start">space</text>
+<text class="l" x="160" y="362" text-anchor="start">every old version and every delete stays</text>
+<text class="l" x="560" y="362" text-anchor="start" style="fill:#b42318">grows forever</text>
+</svg>

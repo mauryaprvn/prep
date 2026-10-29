@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; fill: #1f2328; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="470" fill="#ffffff"/>
+<text class="t" x="32" y="42" text-anchor="start">Searching a skiplist for 38</text>
+<text class="s" x="32" y="66" text-anchor="start">Each node has a random height. Search moves right while the next key is smaller, and drops a level otherwise.</text>
+<line x1="32" y1="84" x2="1168" y2="84" stroke="#d1d9e0" stroke-width="1"/>
+<text class="lb" x="40" y="145" text-anchor="start">level 3</text>
+<text class="lb" x="40" y="205" text-anchor="start">level 2</text>
+<text class="lb" x="40" y="265" text-anchor="start">level 1</text>
+<text class="lb" x="40" y="325" text-anchor="start">level 0</text>
+<rect x="103.0" y="124.0" width="54" height="32" rx="6" fill="#e7f0fb" stroke="#0a58b8" stroke-width="2"/>
+<text class="m" x="130.0" y="145.0" text-anchor="middle"></text>
+<rect x="875.0" y="124.0" width="54" height="32" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="902.0" y="145.0" text-anchor="middle">44</text>
+<line x1="157.0" y1="140" x2="873.0" y2="140" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<line x1="929.0" y1="140" x2="1072" y2="140" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<text class="ms" x="1094" y="145" text-anchor="middle">NIL</text>
+<rect x="103.0" y="184.0" width="54" height="32" rx="6" fill="#e7f0fb" stroke="#0a58b8" stroke-width="2"/>
+<text class="m" x="130.0" y="205.0" text-anchor="middle"></text>
+<rect x="491.0" y="184.0" width="54" height="32" rx="6" fill="#e7f0fb" stroke="#0a58b8" stroke-width="2"/>
+<text class="m" x="518.0" y="205.0" text-anchor="middle">19</text>
+<rect x="875.0" y="184.0" width="54" height="32" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="902.0" y="205.0" text-anchor="middle">44</text>
+<line x1="157.0" y1="200" x2="489.0" y2="200" stroke="#0a58b8" stroke-width="2.2" marker-end="url(#aa)"/>
+<line x1="545.0" y1="200" x2="873.0" y2="200" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<line x1="929.0" y1="200" x2="1072" y2="200" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<text class="ms" x="1094" y="205" text-anchor="middle">NIL</text>
+<rect x="103.0" y="244.0" width="54" height="32" rx="6" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.2"/>
+<text class="m" x="130.0" y="265.0" text-anchor="middle"></text>
+<rect x="299.0" y="244.0" width="54" height="32" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="326.0" y="265.0" text-anchor="middle">7</text>
+<rect x="491.0" y="244.0" width="54" height="32" rx="6" fill="#e7f0fb" stroke="#0a58b8" stroke-width="2"/>
+<text class="m" x="518.0" y="265.0" text-anchor="middle">19</text>
+<rect x="683.0" y="244.0" width="54" height="32" rx="6" fill="#e7f0fb" stroke="#0a58b8" stroke-width="2"/>
+<text class="m" x="710.0" y="265.0" text-anchor="middle">31</text>
+<rect x="875.0" y="244.0" width="54" height="32" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="902.0" y="265.0" text-anchor="middle">44</text>
+<line x1="157.0" y1="260" x2="297.0" y2="260" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<line x1="353.0" y1="260" x2="489.0" y2="260" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<line x1="545.0" y1="260" x2="681.0" y2="260" stroke="#0a58b8" stroke-width="2.2" marker-end="url(#aa)"/>
+<line x1="737.0" y1="260" x2="873.0" y2="260" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<line x1="929.0" y1="260" x2="1072" y2="260" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<text class="ms" x="1094" y="265" text-anchor="middle">NIL</text>
+<rect x="103.0" y="304.0" width="54" height="32" rx="6" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.2"/>
+<text class="m" x="130.0" y="325.0" text-anchor="middle"></text>
+<rect x="203.0" y="304.0" width="54" height="32" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="230.0" y="325.0" text-anchor="middle">3</text>
+<rect x="299.0" y="304.0" width="54" height="32" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="326.0" y="325.0" text-anchor="middle">7</text>
+<rect x="395.0" y="304.0" width="54" height="32" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="422.0" y="325.0" text-anchor="middle">12</text>
+<rect x="491.0" y="304.0" width="54" height="32" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="518.0" y="325.0" text-anchor="middle">19</text>
+<rect x="587.0" y="304.0" width="54" height="32" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="614.0" y="325.0" text-anchor="middle">25</text>
+<rect x="683.0" y="304.0" width="54" height="32" rx="6" fill="#e7f0fb" stroke="#0a58b8" stroke-width="2"/>
+<text class="m" x="710.0" y="325.0" text-anchor="middle">31</text>
+<rect x="779.0" y="304.0" width="54" height="32" rx="6" fill="#e6f4ea" stroke="#1a7f37" stroke-width="2"/>
+<text class="m" x="806.0" y="325.0" text-anchor="middle">38</text>
+<rect x="875.0" y="304.0" width="54" height="32" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="902.0" y="325.0" text-anchor="middle">44</text>
+<rect x="971.0" y="304.0" width="54" height="32" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="998.0" y="325.0" text-anchor="middle">50</text>
+<line x1="157.0" y1="320" x2="201.0" y2="320" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<line x1="257.0" y1="320" x2="297.0" y2="320" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<line x1="353.0" y1="320" x2="393.0" y2="320" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<line x1="449.0" y1="320" x2="489.0" y2="320" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<line x1="545.0" y1="320" x2="585.0" y2="320" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<line x1="641.0" y1="320" x2="681.0" y2="320" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<line x1="737.0" y1="320" x2="777.0" y2="320" stroke="#0a58b8" stroke-width="2.2" marker-end="url(#aa)"/>
+<line x1="833.0" y1="320" x2="873.0" y2="320" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<line x1="929.0" y1="320" x2="969.0" y2="320" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<line x1="1025.0" y1="320" x2="1072" y2="320" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<text class="ms" x="1094" y="325" text-anchor="middle">NIL</text>
+<text class="ms" x="130" y="360" text-anchor="middle">HEAD</text>
+<line x1="130" y1="156.0" x2="130" y2="182.0" stroke="#0a58b8" stroke-width="2.2" marker-end="url(#aa)"/>
+<line x1="518" y1="216.0" x2="518" y2="242.0" stroke="#0a58b8" stroke-width="2.2" marker-end="url(#aa)"/>
+<line x1="710" y1="276.0" x2="710" y2="302.0" stroke="#0a58b8" stroke-width="2.2" marker-end="url(#aa)"/>
+<text class="m" x="40" y="404" text-anchor="start">Compares: 44 &gt; 38 down,  19 &lt; 38 right,  44 &gt; 38 down,  31 &lt; 38 right,  44 &gt; 38 down,  38 found.</text>
+<text class="l" x="40" y="432" text-anchor="start" style="fill:#1f2328">Expected cost O(log n). LevelDB and RocksDB promote a node one more level with probability 1/4, maximum height 12.</text>
+</svg>

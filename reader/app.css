@@ -978,10 +978,6 @@ body.rail-closed .rail, body.outline-closed .outline { opacity: 0; pointer-event
   body:not(.code-mode).outline-closed #shell { grid-template-columns: var(--rail) minmax(0, 1fr) 0; }
   body:not(.code-mode).rail-closed.outline-closed #shell,
   body:not(.code-mode).focus #shell { grid-template-columns: 0 minmax(0, 1fr) 0; }
-  body:not(.code-mode):not(.outline-closed):not(.focus) .pane {
-    border-right-color: transparent;
-    border-radius: 12px 0 0 12px;
-  }
   .outline.note-outline {
     grid-column: 3;
     align-self: stretch;
@@ -1913,4 +1909,197 @@ body.code-mode .topbar .crumb b { opacity: 1; }
 @media (hover: none) {
   .doc .slab .copy { opacity: 1; }
   .doc .slab .lang { display: none; }
+}
+
+
+/* ─────────── study layout for system-design notes (studyLayout in app.js) ───────────
+   Each element takes the width it needs: prose keeps a readable line, and
+   figures, tables and question cards use the whole column. */
+.doc[data-topic="system-design"] {
+  /* in units of --fs, not em: custom properties resolve on each element, and
+     an em would follow the element's own font size (an h3 is larger) */
+  /* in units of --fs, not em: custom properties resolve on each element, and
+     an em would follow the element's own font size (an h3 is larger) */
+  --prose: calc(var(--fs) * 38);
+  --side: calc(var(--fs) * 16);
+  --gutter: calc(var(--fs) * 2);
+  --col: min(calc(var(--prose) + var(--gutter) + var(--side)), calc(100% - 56px));
+  display: flow-root;
+}
+.doc[data-topic="system-design"] > * {
+  margin-left: calc((100% - var(--col)) / 2);
+  margin-right: calc((100% - var(--col)) / 2);
+}
+.doc[data-topic="system-design"] > :is(p, ul, ol, h2, h3, h4, blockquote, .slab, details, .q-review) {
+  max-width: min(var(--prose), var(--col));
+  margin-right: auto;
+}
+.doc[data-topic="system-design"] .figure img { background: #fff; padding: 0; border: 0; border-radius: 4px; }
+
+/* napkin math: a formula with a rule on its left, not a code block */
+.doc[data-topic="system-design"] .slab-text { background: none; border: 0; border-left: 3px solid var(--line-2); border-radius: 0; }
+.doc[data-topic="system-design"] .slab-text pre { padding: 2px 0 2px 16px; color: var(--ink); font-size: 13.5px; }
+
+/* A side note. On a narrow column it is one line under its paragraph, and a
+   click opens it in place. On a wide column (.study-wide, set by placeSides
+   in app.js) it floats beside its paragraph in full. */
+.doc[data-topic="system-design"] > .callout.side {
+  display: flex;
+  align-items: baseline;
+  gap: .7em;
+  margin-top: -.5em;
+  padding: .1em 0 .1em .8em;
+  background: none;
+  border-left-width: 2px;
+  border-radius: 0;
+  font-size: .9em;
+}
+.doc[data-topic="system-design"] > .callout.side.clipped,
+.doc[data-topic="system-design"] > .callout.side.open { cursor: pointer; }
+.doc[data-topic="system-design"] > .callout.side:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.doc[data-topic="system-design"] .callout.side .callout-label { margin: 0; flex: none; }
+.doc[data-topic="system-design"] .callout.side .side-body {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+.doc[data-topic="system-design"] .callout.side .side-body > * { display: inline; margin: 0; }
+.doc[data-topic="system-design"] .callout.side:not(.open) .side-body * { white-space: nowrap; }
+.doc[data-topic="system-design"] .callout.side .side-more { display: none; flex: none; font: 600 12px var(--sans); color: var(--topic); }
+.doc[data-topic="system-design"] .callout.side.clipped .side-more,
+.doc[data-topic="system-design"] .callout.side.open .side-more { display: inline; }
+.doc[data-topic="system-design"] .callout.side.open { align-items: start; }
+.doc[data-topic="system-design"] .callout.side.open .side-body { white-space: normal; color: var(--ink-2); }
+
+.doc[data-topic="system-design"].study-wide > :is(h2, h3, .figure, .table-scroll, .qgrid, .mermaid-figure, .callout-next) { clear: right; }
+.doc[data-topic="system-design"].study-wide > .callout.side:not(.side-solo) {
+  display: block;
+  float: right;
+  clear: right;
+  width: var(--side);
+  margin-top: .2em;
+  margin-left: var(--gutter);
+  margin-right: calc((100% - var(--col)) / 2);
+  padding: 0 0 0 14px;
+  border-left-width: 3px;
+  line-height: 1.55;
+  cursor: auto;
+}
+.doc[data-topic="system-design"].study-wide > .callout.side:not(.side-solo) .callout-label { margin: 0 0 .3em; }
+.doc[data-topic="system-design"].study-wide > .callout.side:not(.side-solo) .side-body { white-space: normal; color: var(--ink-2); }
+.doc[data-topic="system-design"].study-wide > .callout.side:not(.side-solo) .side-body * { white-space: normal; }
+.doc[data-topic="system-design"].study-wide > .callout.side:not(.side-solo) .side-more { display: none; }
+
+/* the hand-off to the next section */
+.doc[data-topic="system-design"] .callout-next {
+  margin-top: 2.4em;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: none;
+  padding: .8em 1.1em .9em;
+}
+
+/* step tables keyed to the numbers in the figure */
+.doc .step-table .num {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  font: 600 12px var(--sans);
+}
+
+/* check-yourself questions as cards */
+.doc .qgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17em, 1fr));
+  gap: 14px;
+  align-items: start;
+  margin-bottom: 1.9em;
+}
+.doc .q {
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  padding: 14px 18px;
+  font-size: .95em;
+  scroll-margin-top: 30vh;
+}
+.doc .q.flash { outline: 3px solid var(--caution); }
+.doc .q .q-text { margin: 0; }
+.doc .q details { margin-top: 10px; }
+.doc .q summary { cursor: pointer; font: 600 13px var(--sans); color: var(--topic); }
+.doc .q .q-ans { margin-top: 8px; }
+.doc .q .q-mark { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; font: 13px var(--sans); color: var(--muted); }
+.doc .q .q-mark button { font: 600 13px var(--sans); border: 1px solid var(--line-2); background: var(--bg); color: var(--ink); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.doc .q[data-state="got"] .q-mark button[data-v="got"] { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+.doc .q[data-state="missed"] .q-mark button[data-v="missed"] { border-color: var(--caution); color: var(--caution); background: color-mix(in srgb, var(--caution) 10%, transparent); }
+.doc .q-review { font: 14px var(--sans); color: var(--ink-2); border: 1px solid var(--caution); border-radius: 8px; padding: 10px 14px; }
+.doc .q-review button { font: inherit; color: var(--topic); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+
+@media print {
+  .doc[data-topic="system-design"] > .callout.side { float: none !important; width: auto !important; display: block; }
+  .doc[data-topic="system-design"] .callout.side .side-body, .doc[data-topic="system-design"] .callout.side .side-body * { white-space: normal; }
+  .doc[data-topic="system-design"] .callout.side .side-more { display: none !important; }
+  .doc .q .q-mark, .doc .q-review { display: none; }
+}
+
+
+/* ─────────── sections of the open note, in the library rail ───────────
+   Notes list their sections in the rail (buildRailSections in app.js), so the
+   right column is used only by the code view, and the article takes its width. */
+body:not(.code-mode) #shell,
+body:not(.code-mode).outline-closed #shell { grid-template-columns: var(--rail) minmax(0, 1fr) 0; }
+body:not(.code-mode).rail-closed #shell,
+body:not(.code-mode).focus #shell { grid-template-columns: 0 minmax(0, 1fr) 0; }
+@media (min-width: 1181px) {
+  body:not(.code-mode) #shell,
+  body:not(.code-mode).outline-closed #shell { grid-template-columns: var(--rail) minmax(0, 1fr) 0; }
+  body:not(.code-mode).rail-closed #shell,
+  body:not(.code-mode).rail-closed.outline-closed #shell,
+  body:not(.code-mode).focus #shell { grid-template-columns: 0 minmax(0, 1fr) 0; }
+}
+body:not(.code-mode) .outline,
+body:not(.code-mode) #t-outline { display: none; }
+
+.rail-sections {
+  margin: 2px 0 8px 11px;
+  padding-left: 8px;
+  border-left: 1px solid color-mix(in srgb, var(--topic) 35%, transparent);
+}
+.rail-sec-group[hidden] { display: none; }
+.rail-sec-group.far { opacity: .55; }
+.rail-sec {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: 12px/1.35 var(--sans);
+  color: var(--muted);
+  padding: 4px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.rail-sec:hover { color: var(--ink); background: var(--panel); }
+.rail-sec .outline-num { flex: none; min-width: 1.4em; font-family: var(--mono); font-size: 10.5px; padding-top: 1px; color: var(--muted); }
+.rail-sec.on { color: var(--topic); font-weight: 600; }
+.rail-sec.on .outline-num { color: var(--topic); }
+.rail-sub { display: none; padding-left: 26px; font-size: 11.5px; }
+.rail-sec-group.current .rail-sub { display: flex; }
+.rail-sections.all .rail-sub { display: none; }
+.rail-sections.all .rail-sec-group.current .rail-sub { display: flex; }
+.rail-sec-all {
+  margin: 4px 0 0 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 600 11px var(--sans);
+  color: var(--topic);
+  cursor: pointer;
 }

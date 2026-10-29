@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 372" width="1200" height="372" role="img" aria-label="Key ranges of SST files in L0 to L3 and the files a GET for user:57 checks: all four L0 files and one file in each lower level" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .f-ram { fill: #f4f6fa; stroke: #d5dbe6; }
+  .f-disk { fill: #f5f6f0; stroke: #d9dccf; }
+  .band { font-size: 14px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .ghost { fill: none; stroke: #5b6573; stroke-width: 1.5; stroke-dasharray: 6 5; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-hl { fill: #fbe0c2; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .chk { fill: #eef0f3; stroke: #c8741f; stroke-width: 2.5; }
+  .blk { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.2; }
+  .blk.chk { stroke: #c8741f; stroke-width: 2.5; }
+  .bit1 { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; stroke-dasharray: 7 5; }
+  .guide { stroke: #c9ced6; stroke-width: 1.2; stroke-dasharray: 3 4; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .tick { fill: #c8741f; }
+  .dot { fill: #1f2933;  }
+  .dot-t { fill: #ffffff; font-size: 14px; font-weight: 700; }
+  .pr1 { fill: #2f8a4a; }
+  .pr0 { fill: #c8741f; }
+  .pr-t { fill: #fff; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .ring { fill: none; stroke: #c8741f; stroke-width: 0; stroke-opacity: 0.45;  }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="372" fill="#ffffff"/>
+<text class="mono newt" x="717" y="28" text-anchor="middle" font-size="15">GET user:57</text>
+        <text class="muted" x="1150" y="28" text-anchor="middle" font-size="14">checked</text>
+
+        <text x="30" y="86" font-size="17" font-weight="600">L0</text>
+        <text class="muted" x="30" y="106" font-size="14">overlapping files,</text>
+        <text class="muted" x="30" y="124" font-size="14">same as section 5</text>
+        <rect class="cell" x="218" y="56" width="864" height="14" rx="3"/>
+        <rect class="cell" x="200" y="76" width="900" height="14" rx="3"/>
+        <rect class="cell" x="209" y="96" width="882" height="14" rx="3"/>
+        <rect class="cell" x="200" y="116" width="873" height="14" rx="3"/>
+        <text class="hlt" x="1150" y="98" text-anchor="middle" font-size="17" font-weight="700">4</text>
+
+        <text x="30" y="172" font-size="17" font-weight="600">L1</text>
+        <g class="mono" font-size="14" text-anchor="middle">
+          <rect class="blk" x="202" y="150" width="221" height="32" rx="4"/><text x="312" y="171">00–24</text>
+          <rect class="blk" x="427" y="150" width="221" height="32" rx="4"/><text x="537" y="171">25–49</text>
+          <rect class="blk chk" x="652" y="150" width="221" height="32" rx="4"/><text x="762" y="171">50–74</text>
+          <rect class="blk" x="877" y="150" width="221" height="32" rx="4"/><text x="987" y="171">75–99</text>
+        </g>
+        <text class="hlt" x="1150" y="172" text-anchor="middle" font-size="17" font-weight="700">1</text>
+
+        <text x="30" y="222" font-size="17" font-weight="600">L2</text>
+        <g id="l2" class="mono" font-size="14" text-anchor="middle"><rect class="blk" x="202" y="200" width="86" height="32" rx="4"/><text x="245" y="221">00–09</text><rect class="blk" x="292" y="200" width="86" height="32" rx="4"/><text x="335" y="221">10–19</text><rect class="blk" x="382" y="200" width="86" height="32" rx="4"/><text x="425" y="221">20–29</text><rect class="blk" x="472" y="200" width="86" height="32" rx="4"/><text x="515" y="221">30–39</text><rect class="blk" x="562" y="200" width="86" height="32" rx="4"/><text x="605" y="221">40–49</text><rect class="blk chk" x="652" y="200" width="86" height="32" rx="4"/><text x="695" y="221">50–59</text><rect class="blk" x="742" y="200" width="86" height="32" rx="4"/><text x="785" y="221">60–69</text><rect class="blk" x="832" y="200" width="86" height="32" rx="4"/><text x="875" y="221">70–79</text><rect class="blk" x="922" y="200" width="86" height="32" rx="4"/><text x="965" y="221">80–89</text><rect class="blk" x="1012" y="200" width="86" height="32" rx="4"/><text x="1055" y="221">90–99</text></g>
+        <text class="hlt" x="1150" y="222" text-anchor="middle" font-size="17" font-weight="700">1</text>
+
+        <text x="30" y="272" font-size="17" font-weight="600">L3</text>
+        <g id="l3" class="mono" font-size="12" text-anchor="middle"><rect class="blk" x="202" y="250" width="41" height="32" rx="4"/><text x="222.5" y="271">00–04</text><rect class="blk" x="247" y="250" width="41" height="32" rx="4"/><text x="267.5" y="271">05–09</text><rect class="blk" x="292" y="250" width="41" height="32" rx="4"/><text x="312.5" y="271">10–14</text><rect class="blk" x="337" y="250" width="41" height="32" rx="4"/><text x="357.5" y="271">15–19</text><rect class="blk" x="382" y="250" width="41" height="32" rx="4"/><text x="402.5" y="271">20–24</text><rect class="blk" x="427" y="250" width="41" height="32" rx="4"/><text x="447.5" y="271">25–29</text><rect class="blk" x="472" y="250" width="41" height="32" rx="4"/><text x="492.5" y="271">30–34</text><rect class="blk" x="517" y="250" width="41" height="32" rx="4"/><text x="537.5" y="271">35–39</text><rect class="blk" x="562" y="250" width="41" height="32" rx="4"/><text x="582.5" y="271">40–44</text><rect class="blk" x="607" y="250" width="41" height="32" rx="4"/><text x="627.5" y="271">45–49</text><rect class="blk" x="652" y="250" width="41" height="32" rx="4"/><text x="672.5" y="271">50–54</text><rect class="blk chk" x="697" y="250" width="41" height="32" rx="4"/><text x="717.5" y="271">55–59</text><rect class="blk" x="742" y="250" width="41" height="32" rx="4"/><text x="762.5" y="271">60–64</text><rect class="blk" x="787" y="250" width="41" height="32" rx="4"/><text x="807.5" y="271">65–69</text><rect class="blk" x="832" y="250" width="41" height="32" rx="4"/><text x="852.5" y="271">70–74</text><rect class="blk" x="877" y="250" width="41" height="32" rx="4"/><text x="897.5" y="271">75–79</text><rect class="blk" x="922" y="250" width="41" height="32" rx="4"/><text x="942.5" y="271">80–84</text><rect class="blk" x="967" y="250" width="41" height="32" rx="4"/><text x="987.5" y="271">85–89</text><rect class="blk" x="1012" y="250" width="41" height="32" rx="4"/><text x="1032.5" y="271">90–94</text><rect class="blk" x="1057" y="250" width="41" height="32" rx="4"/><text x="1077.5" y="271">95–99</text></g>
+        <text class="hlt" x="1150" y="272" text-anchor="middle" font-size="17" font-weight="700">1</text>
+
+        <line class="ln-new" x1="717" y1="38" x2="717" y2="296"/>
+        <circle class="tick" cx="717" cy="63" r="5"/><circle class="tick" cx="717" cy="83" r="5"/>
+        <circle class="tick" cx="717" cy="103" r="5"/><circle class="tick" cx="717" cy="123" r="5"/>
+        <text class="muted" x="200" y="318" font-size="15">L4 to L6 follow the same pattern, each 10× larger, with one file checked per level.</text>
+
+        <line class="axis" x1="200" y1="334" x2="1100" y2="334"/>
+        <g class="mono muted" font-size="14" text-anchor="middle">
+          <line class="axis" x1="200" y1="329" x2="200" y2="339"/><text x="200" y="358">user:00</text>
+          <line class="axis" x1="425" y1="329" x2="425" y2="339"/><text x="425" y="358">user:25</text>
+          <line class="axis" x1="650" y1="329" x2="650" y2="339"/><text x="650" y="358">user:50</text>
+          <line class="axis" x1="875" y1="329" x2="875" y2="339"/><text x="875" y="358">user:75</text>
+          <line class="axis" x1="1100" y1="329" x2="1100" y2="339"/><text x="1100" y="358">user:99</text>
+        </g>
+</svg>

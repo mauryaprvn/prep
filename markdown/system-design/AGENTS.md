@@ -73,7 +73,7 @@ Use the parts that apply, in this order:
 3. The walkthrough: a step table keyed to numbered markers when the figure is dense, or labels on the figure when it is light.
 4. The general rule, after the worked example. Add a second example when one example cannot show the rule, for example one Bloom filter, then a GET across ten files.
 5. Napkin math in a `text` fence, next to the claim it supports.
-6. At most one alert per `###` block, for a related side topic. An unrelated topic goes in its own note, linked.
+6. At most one side note per `###` block: a `[!NOTE]`, `[!TIP]` or `[!WARNING]` alert on a related side topic, placed directly after the paragraph it comments on. Keep it to two sentences, about 200 characters. Longer material, or anything the section needs, is main content: write it as a paragraph or a table. An unrelated topic goes in its own note, linked. The rule from item 4 may be an `[!IMPORTANT]` alert; it is not a side note.
 7. Check yourself: two or three single-block `<details>` questions with hidden answers. Each applies the mechanism to new numbers or a new key instead of asking for a definition.
 8. A `[!CAUTION]` alert that starts "Breaks when:" and names the problem the next section fixes. The last design section has none.
 

@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 250" width="1200" height="250" role="img" aria-label="Layout of one SST file: data blocks, an empty filter block, the index and the footer; a lookup of user:42 reads block 4" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .f-ram { fill: #f4f6fa; stroke: #d5dbe6; }
+  .f-disk { fill: #f5f6f0; stroke: #d9dccf; }
+  .band { font-size: 14px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .ghost { fill: none; stroke: #5b6573; stroke-width: 1.5; stroke-dasharray: 6 5; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-hl { fill: #fbe0c2; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .chk { fill: #eef0f3; stroke: #c8741f; stroke-width: 2.5; }
+  .blk { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.2; }
+  .blk.chk { stroke: #c8741f; stroke-width: 2.5; }
+  .bit1 { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; stroke-dasharray: 7 5; }
+  .guide { stroke: #c9ced6; stroke-width: 1.2; stroke-dasharray: 3 4; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .tick { fill: #c8741f; }
+  .dot { fill: #1f2933;  }
+  .dot-t { fill: #ffffff; font-size: 14px; font-weight: 700; }
+  .pr1 { fill: #2f8a4a; }
+  .pr0 { fill: #c8741f; }
+  .pr-t { fill: #fff; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .ring { fill: none; stroke: #c8741f; stroke-width: 0; stroke-opacity: 0.45;  }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="250" fill="#ffffff"/>
+<text class="muted" x="30" y="42" font-size="15">data blocks, 4 KB each, sorted by key</text>
+        <path class="axis" d="M780,60 V50 H1170 V60"/>
+        <text class="muted" x="975" y="40" text-anchor="middle" font-size="15">in RAM after the file is opened</text>
+
+        <rect class="cell" x="30" y="70" width="118" height="80" rx="4"/><text x="89" y="102" text-anchor="middle" font-size="15" font-weight="600">block 1</text><text class="mono muted" x="89" y="126" text-anchor="middle" font-size="14">user:00–11</text>
+        <rect class="cell" x="150" y="70" width="118" height="80" rx="4"/><text x="209" y="102" text-anchor="middle" font-size="15" font-weight="600">block 2</text><text class="mono muted" x="209" y="126" text-anchor="middle" font-size="14">user:12–23</text>
+        <rect class="cell" x="270" y="70" width="118" height="80" rx="4"/><text x="329" y="102" text-anchor="middle" font-size="15" font-weight="600">block 3</text><text class="mono muted" x="329" y="126" text-anchor="middle" font-size="14">user:24–35</text>
+        <rect class="cell-hl" x="390" y="70" width="118" height="80" rx="4"/><text x="449" y="102" text-anchor="middle" font-size="15" font-weight="600">block 4</text><text class="mono" x="449" y="126" text-anchor="middle" font-size="14">user:36–47</text>
+        <rect class="cell" x="510" y="70" width="48" height="80" rx="4"/><text class="muted" x="534" y="116" text-anchor="middle" font-size="18">…</text>
+        <rect class="cell" x="560" y="70" width="118" height="80" rx="4"/><text x="619" y="102" text-anchor="middle" font-size="15" font-weight="600">block n</text><text class="mono muted" x="619" y="126" text-anchor="middle" font-size="14">user:88–99</text>
+
+        <rect class="ghost" x="682" y="72" width="94" height="76" rx="4"/>
+        <text class="muted" x="729" y="100" text-anchor="middle" font-size="15" font-weight="600">filter</text>
+        <text class="muted" x="729" y="121" text-anchor="middle" font-size="14">empty until</text>
+        <text class="muted" x="729" y="139" text-anchor="middle" font-size="14">section 5</text>
+
+        <rect class="box" x="780" y="70" width="228" height="80" rx="4"/>
+        <text x="824" y="97" font-size="15" font-weight="600">index</text>
+        <text class="mono" x="824" y="121" font-size="14">11 23 35 47 … 99</text>
+        <text class="muted" x="824" y="141" font-size="14">last key of each block</text>
+
+        <rect class="box" x="1010" y="70" width="160" height="80" rx="4"/>
+        <text x="1052" y="97" font-size="15" font-weight="600">footer</text>
+        <text class="muted" x="1052" y="121" font-size="14">index offset</text>
+        <text class="muted" x="1052" y="141" font-size="14">magic number</text>
+
+        <g class="step" data-step="1">
+          <circle class="dot" cx="1032" cy="92" r="11"/>
+          <text class="dot-t" x="1032" y="97" text-anchor="middle" font-size="13">1</text>
+        </g>
+        <g class="step" data-step="2">
+          <circle class="dot" cx="802" cy="92" r="11"/>
+          <text class="dot-t" x="802" y="97" text-anchor="middle" font-size="13">2</text>
+        </g>
+        <g class="step" data-step="3">
+          <path class="ln" d="M860,150 V200 H449 V156" marker-end="url(#h)"/>
+          <circle class="dot" cx="655" cy="200" r="11"/>
+          <text class="dot-t" x="655" y="205" text-anchor="middle" font-size="13">3</text>
+          <text x="680" y="232" font-size="15">GET user:42 reads block 4: one 4 KB read</text>
+        </g>
+</svg>

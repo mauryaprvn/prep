@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 615" width="1200" height="615" role="img" aria-label="A full memtable becomes immutable, a new memtable and WAL take writes, and a background thread writes the immutable memtable to SST 4" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .f-ram { fill: #f4f6fa; stroke: #d5dbe6; }
+  .f-disk { fill: #f5f6f0; stroke: #d9dccf; }
+  .band { font-size: 14px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .ghost { fill: none; stroke: #5b6573; stroke-width: 1.5; stroke-dasharray: 6 5; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-hl { fill: #fbe0c2; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .chk { fill: #eef0f3; stroke: #c8741f; stroke-width: 2.5; }
+  .blk { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.2; }
+  .blk.chk { stroke: #c8741f; stroke-width: 2.5; }
+  .bit1 { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; stroke-dasharray: 7 5; }
+  .guide { stroke: #c9ced6; stroke-width: 1.2; stroke-dasharray: 3 4; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .tick { fill: #c8741f; }
+  .dot { fill: #1f2933;  }
+  .dot-t { fill: #ffffff; font-size: 14px; font-weight: 700; }
+  .pr1 { fill: #2f8a4a; }
+  .pr0 { fill: #c8741f; }
+  .pr-t { fill: #fff; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .ring { fill: none; stroke: #c8741f; stroke-width: 0; stroke-opacity: 0.45;  }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="615" fill="#ffffff"/>
+<rect class="f-ram" x="240" y="40" width="940" height="220" rx="14"/>
+        <text class="band" x="1162" y="66" text-anchor="end">RAM · LOST ON CRASH</text>
+        <rect class="f-disk" x="240" y="320" width="940" height="200" rx="14"/>
+        <text class="band" x="1162" y="346" text-anchor="end">DISK · SURVIVES CRASH</text>
+
+                <rect class="box-ink" x="30" y="115" width="170" height="100" rx="10"/>
+        <text x="115" y="150" text-anchor="middle" font-size="18" font-weight="600">Client</text>
+        <text class="mono" x="115" y="180" text-anchor="middle" font-size="15">PUT user:61</text>
+        <path class="ln-grey" d="M200,165 H266" marker-end="url(#hm)"/>
+        <path class="ln-grey" d="M115,215 V430 H266" marker-end="url(#hm)"/>
+
+                <rect class="box" x="270" y="85" width="280" height="155" rx="10"/>
+        <text class="muted" x="290" y="114" font-size="18" font-weight="600">Active memtable</text>
+        <rect class="cell" x="290" y="132" width="80" height="40" rx="5"/><text class="mono" x="330" y="158" text-anchor="middle" font-size="14">user:13</text>
+        <rect class="cell" x="378" y="132" width="80" height="40" rx="5"/><text class="mono" x="418" y="158" text-anchor="middle" font-size="14">user:61</text>
+        <text class="muted" x="290" y="216" font-size="15">writes since the seal</text>
+
+                <rect class="box" x="270" y="360" width="280" height="140" rx="10"/>
+        <text class="muted" x="290" y="389" font-size="18" font-weight="600">WAL 8</text>
+        <rect class="cell" x="290" y="404" width="80" height="40" rx="5"/><text class="mono" x="330" y="430" text-anchor="middle" font-size="14">user:13</text>
+        <rect class="cell" x="378" y="404" width="80" height="40" rx="5"/><text class="mono" x="418" y="430" text-anchor="middle" font-size="14">user:61</text>
+        <text class="muted" x="290" y="480" font-size="15">log of the active memtable</text>
+
+                <rect class="box-new" x="620" y="85" width="260" height="155" rx="10"/>
+        <text x="640" y="114" font-size="18" font-weight="600">Immutable memtable</text>
+        <rect class="cell" x="636" y="132" width="74" height="40" rx="5"/><text class="mono" x="673" y="158" text-anchor="middle" font-size="14">user:07</text>
+        <rect class="cell" x="715" y="132" width="74" height="40" rx="5"/><text class="mono" x="752" y="158" text-anchor="middle" font-size="14">user:42</text>
+        <rect class="cell" x="794" y="132" width="74" height="40" rx="5"/><text class="mono" x="831" y="158" text-anchor="middle" font-size="14">user:88</text>
+        <text class="muted" x="640" y="216" font-size="15">64 MB, sorted, read only</text>
+
+                <rect class="box-new" x="620" y="360" width="260" height="140" rx="10"/>
+        <text x="640" y="389" font-size="18" font-weight="600">SST files</text>
+        <rect class="cell-new" x="638" y="402" width="52" height="54" rx="5"/><text class="mono" x="664" y="434" text-anchor="middle" font-size="14">SST 4</text>
+        <rect class="cell" x="696" y="402" width="52" height="54" rx="5"/><text class="mono" x="722" y="434" text-anchor="middle" font-size="14">SST 3</text>
+        <rect class="cell" x="754" y="402" width="52" height="54" rx="5"/><text class="mono" x="780" y="434" text-anchor="middle" font-size="14">SST 2</text>
+        <rect class="cell" x="812" y="402" width="52" height="54" rx="5"/><text class="mono" x="838" y="434" text-anchor="middle" font-size="14">SST 1</text>
+        <text class="muted" x="640" y="484" font-size="15">newest first, never changed</text>
+
+                <rect class="box" x="910" y="360" width="250" height="140" rx="10"/>
+        <text class="muted" x="930" y="389" font-size="18" font-weight="600">WAL 7</text>
+        <text class="muted" x="930" y="418" font-size="15">log of the immutable</text>
+        <text class="muted" x="930" y="438" font-size="15">memtable</text>
+        <text class="hlt" x="930" y="480" font-size="15" font-weight="600">deleted in step 3</text>
+
+                <rect class="box" x="30" y="460" width="26" height="18" rx="4"/><text class="muted" x="66" y="475" font-size="15">from section 3</text>
+        <rect class="box-new" x="30" y="494" width="26" height="18" rx="4"/><text x="66" y="509" font-size="15">new here</text>
+
+                <g class="step" data-step="1">
+          <line class="ln" x1="550" y1="162" x2="616" y2="162" marker-end="url(#h)"/>
+          <circle class="dot" cx="583" cy="140" r="12"/>
+          <text class="dot-t" x="583" y="145" text-anchor="middle">1</text>
+        </g>
+        <g class="step" data-step="2">
+          <line class="ln" x1="750" y1="240" x2="750" y2="356" marker-end="url(#h)"/>
+          <circle class="dot" cx="773" cy="290" r="12"/>
+          <text class="dot-t" x="773" y="295" text-anchor="middle">2</text>
+          <text x="795" y="296" font-size="16">write in key order, fsync</text>
+        </g>
+        <g class="step" data-step="3">
+          <circle class="dot" cx="1132" cy="386" r="12"/>
+          <text class="dot-t" x="1132" y="391" text-anchor="middle">3</text>
+        </g>
+        <g class="step" data-step="4">
+          <circle class="dot" cx="45" cy="568" r="12"/>
+          <text class="dot-t" x="45" y="573" text-anchor="middle">4</text>
+          <text class="mono" x="70" y="574" font-size="15">GET user:42  →  active memtable  →  immutable memtable  →  SST 4  →  SST 3  →  SST 2  →  SST 1</text>
+          <text class="muted" x="70" y="600" font-size="15">stops at the first record it finds for the key</text>
+        </g>
+</svg>

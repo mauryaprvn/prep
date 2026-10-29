@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 412" width="1200" height="412" role="img" aria-label="GET user:57 across 10 SST files: every filter answers no, so the GET reads no block" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .f-ram { fill: #f4f6fa; stroke: #d5dbe6; }
+  .f-disk { fill: #f5f6f0; stroke: #d9dccf; }
+  .band { font-size: 14px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .ghost { fill: none; stroke: #5b6573; stroke-width: 1.5; stroke-dasharray: 6 5; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-hl { fill: #fbe0c2; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .chk { fill: #eef0f3; stroke: #c8741f; stroke-width: 2.5; }
+  .blk { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.2; }
+  .blk.chk { stroke: #c8741f; stroke-width: 2.5; }
+  .bit1 { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; stroke-dasharray: 7 5; }
+  .guide { stroke: #c9ced6; stroke-width: 1.2; stroke-dasharray: 3 4; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .tick { fill: #c8741f; }
+  .dot { fill: #1f2933;  }
+  .dot-t { fill: #ffffff; font-size: 14px; font-weight: 700; }
+  .pr1 { fill: #2f8a4a; }
+  .pr0 { fill: #c8741f; }
+  .pr-t { fill: #fff; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .ring { fill: none; stroke: #c8741f; stroke-width: 0; stroke-opacity: 0.45;  }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="412" fill="#ffffff"/>
+<text x="30" y="28" font-size="16">GET <tspan class="mono">user:57</tspan>, a key in no file. Both memtables miss, so the engine checks the files newest first, left to right.</text>
+
+        <rect class="f-ram" x="180" y="46" width="1000" height="168" rx="14"/>
+        <rect class="f-disk" x="180" y="262" width="1000" height="96" rx="14"/>
+
+        <text x="30" y="98" font-size="16" font-weight="600">Index</text>
+        <text class="muted" x="30" y="118" font-size="14">RAM, section 4</text>
+        <text class="newt" x="30" y="164" font-size="16" font-weight="600">Bloom filter</text>
+        <text class="muted" x="30" y="184" font-size="14">RAM, new here</text>
+        <text x="30" y="306" font-size="16" font-weight="600">SST files</text>
+        <text class="muted" x="30" y="326" font-size="14">disk</text>
+
+        <g id="ten-cols"><rect class="cell" x="200" y="80" width="88" height="40" rx="5"/><rect class="box-new" x="200" y="138" width="88" height="56" rx="5"/><text class="okt" x="244" y="172" text-anchor="middle" font-size="17" font-weight="700">no</text><rect class="box" x="200" y="280" width="88" height="60" rx="5"/><text x="244" y="316" text-anchor="middle" font-size="16" font-weight="600">SST 10</text><rect class="cell" x="296" y="80" width="88" height="40" rx="5"/><rect class="box-new" x="296" y="138" width="88" height="56" rx="5"/><text class="okt" x="340" y="172" text-anchor="middle" font-size="17" font-weight="700">no</text><rect class="box" x="296" y="280" width="88" height="60" rx="5"/><text x="340" y="316" text-anchor="middle" font-size="16" font-weight="600">SST 9</text><rect class="cell" x="392" y="80" width="88" height="40" rx="5"/><rect class="box-new" x="392" y="138" width="88" height="56" rx="5"/><text class="okt" x="436" y="172" text-anchor="middle" font-size="17" font-weight="700">no</text><rect class="box" x="392" y="280" width="88" height="60" rx="5"/><text x="436" y="316" text-anchor="middle" font-size="16" font-weight="600">SST 8</text><rect class="cell" x="488" y="80" width="88" height="40" rx="5"/><rect class="box-new" x="488" y="138" width="88" height="56" rx="5"/><text class="okt" x="532" y="172" text-anchor="middle" font-size="17" font-weight="700">no</text><rect class="box" x="488" y="280" width="88" height="60" rx="5"/><text x="532" y="316" text-anchor="middle" font-size="16" font-weight="600">SST 7</text><rect class="cell" x="584" y="80" width="88" height="40" rx="5"/><rect class="box-new" x="584" y="138" width="88" height="56" rx="5"/><text class="okt" x="628" y="172" text-anchor="middle" font-size="17" font-weight="700">no</text><rect class="box" x="584" y="280" width="88" height="60" rx="5"/><text x="628" y="316" text-anchor="middle" font-size="16" font-weight="600">SST 6</text><rect class="cell" x="680" y="80" width="88" height="40" rx="5"/><rect class="box-new" x="680" y="138" width="88" height="56" rx="5"/><text class="okt" x="724" y="172" text-anchor="middle" font-size="17" font-weight="700">no</text><rect class="box" x="680" y="280" width="88" height="60" rx="5"/><text x="724" y="316" text-anchor="middle" font-size="16" font-weight="600">SST 5</text><rect class="cell" x="776" y="80" width="88" height="40" rx="5"/><rect class="box-new" x="776" y="138" width="88" height="56" rx="5"/><text class="okt" x="820" y="172" text-anchor="middle" font-size="17" font-weight="700">no</text><rect class="box" x="776" y="280" width="88" height="60" rx="5"/><text x="820" y="316" text-anchor="middle" font-size="16" font-weight="600">SST 4</text><rect class="cell" x="872" y="80" width="88" height="40" rx="5"/><rect class="box-new" x="872" y="138" width="88" height="56" rx="5"/><text class="okt" x="916" y="172" text-anchor="middle" font-size="17" font-weight="700">no</text><rect class="box" x="872" y="280" width="88" height="60" rx="5"/><text x="916" y="316" text-anchor="middle" font-size="16" font-weight="600">SST 3</text><rect class="cell" x="968" y="80" width="88" height="40" rx="5"/><rect class="box-new" x="968" y="138" width="88" height="56" rx="5"/><text class="okt" x="1012" y="172" text-anchor="middle" font-size="17" font-weight="700">no</text><rect class="box" x="968" y="280" width="88" height="60" rx="5"/><text x="1012" y="316" text-anchor="middle" font-size="16" font-weight="600">SST 2</text><rect class="cell" x="1064" y="80" width="88" height="40" rx="5"/><rect class="box-new" x="1064" y="138" width="88" height="56" rx="5"/><text class="okt" x="1108" y="172" text-anchor="middle" font-size="17" font-weight="700">no</text><rect class="box" x="1064" y="280" width="88" height="60" rx="5"/><text x="1108" y="316" text-anchor="middle" font-size="16" font-weight="600">SST 1</text></g>
+
+        <text class="okt" x="200" y="396" font-size="16" font-weight="600">10 filter probes in RAM, 0 block reads. Section 4 read 10 blocks here.</text>
+</svg>

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; fill: #1f2328; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="540" fill="#ffffff"/>
+<text class="t" x="32" y="42" text-anchor="start">Restart: CURRENT, MANIFEST, and WAL replay</text>
+<text class="s" x="32" y="66" text-anchor="start">The MANIFEST is a log of edits to the set of live files. Replaying it gives the file list; replaying the WAL rebuilds the memtable.</text>
+<line x1="32" y1="84" x2="1168" y2="84" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="32" y="104" width="300" height="330" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.2"/>
+<text class="h" x="52" y="132" text-anchor="start">/db directory</text>
+<rect x="52" y="148" width="130" height="28" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1"/>
+<text class="m" x="60" y="167.0" text-anchor="start">CURRENT</text>
+<rect x="52" y="182" width="130" height="28" rx="6" fill="#fff8e6" stroke="#9a6700" stroke-width="1"/>
+<text class="m" x="60" y="201.0" text-anchor="start">MANIFEST-000045</text>
+<rect x="52" y="216" width="130" height="28" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1"/>
+<text class="m" x="60" y="235.0" text-anchor="start">000118.sst</text>
+<rect x="52" y="250" width="130" height="28" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1"/>
+<text class="m" x="60" y="269.0" text-anchor="start">000120.sst</text>
+<rect x="52" y="284" width="130" height="28" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1"/>
+<text class="m" x="60" y="303.0" text-anchor="start">000121.sst</text>
+<rect x="52" y="318" width="130" height="28" rx="6" fill="#ffebe9" stroke="#b42318" stroke-width="1"/>
+<text class="m" x="60" y="337.0" text-anchor="start">000122.sst</text>
+<text class="ms" x="192" y="337" text-anchor="start">no edit lists it</text>
+<rect x="52" y="352" width="130" height="28" rx="6" fill="#f3eefb" stroke="#8250df" stroke-width="1"/>
+<text class="m" x="60" y="371.0" text-anchor="start">000123.log</text>
+<rect x="52" y="386" width="130" height="28" rx="6" fill="#f3eefb" stroke="#8250df" stroke-width="1"/>
+<text class="m" x="60" y="405.0" text-anchor="start">000124.log</text>
+<rect x="380" y="104" width="420" height="330" rx="8" fill="#fff8e6" stroke="#9a6700" stroke-width="1.2"/>
+<text class="h" x="400" y="132" text-anchor="start">MANIFEST-000045: VersionEdits</text>
+<rect x="400" y="152" width="380" height="34" rx="4" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="414" y="174" text-anchor="start">add L0 000118 [a–x]</text>
+<rect x="400" y="198" width="380" height="54" rx="4" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="414" y="220" text-anchor="start">add L1 000120 [a–m], 000121 [m–z]</text>
+<text class="m" x="414" y="240" text-anchor="start">delete L1 000110, 000111</text>
+<rect x="400" y="264" width="380" height="74" rx="4" fill="#ffffff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="414" y="286" text-anchor="start">log_number = 123</text>
+<text class="m" x="414" y="306" text-anchor="start">next_file = 125</text>
+<text class="m" x="414" y="326" text-anchor="start">last_sequence = 15001</text>
+<text class="ms" x="400" y="420" text-anchor="start">One edit per flush or compaction, appended + fsynced.</text>
+<rect x="848" y="104" width="320" height="150" rx="8" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="h" x="868" y="132" text-anchor="start">Version after replay</text>
+<text class="m" x="868" y="162" text-anchor="start">L0: 000118</text>
+<text class="m" x="868" y="184" text-anchor="start">L1: 000120, 000121</text>
+<text class="m" x="868" y="206" text-anchor="start">L2 … L6: …</text>
+<text class="ms" x="868" y="236" text-anchor="start">the file list GETs and compaction use</text>
+<rect x="848" y="284" width="320" height="150" rx="8" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.2"/>
+<text class="h" x="868" y="312" text-anchor="start">Memtable rebuilt</text>
+<text class="m" x="868" y="342" text-anchor="start">replay 000123.log, 000124.log</text>
+<text class="ms" x="868" y="364" text-anchor="start">(log numbers ≥ log_number 123)</text>
+<text class="ms" x="868" y="394" text-anchor="start">records with seq &gt; 15001 come</text>
+<text class="ms" x="868" y="412" text-anchor="start">only from the WAL</text>
+<path d="M182,163 C260,163 300,140 378,140" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<circle cx="280" cy="150" r="11" fill="#0a58b8"/>
+<text class="n" x="280" y="154.5" text-anchor="middle">1</text>
+<line x1="800" y1="180" x2="846" y2="180" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<circle cx="823" cy="166" r="11" fill="#0a58b8"/>
+<text class="n" x="823" y="170.5" text-anchor="middle">2</text>
+<path d="M182,382 C240,382 250,452 340,452 H790 C830,452 840,420 846,410" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<circle cx="590" cy="452" r="11" fill="#0a58b8"/>
+<text class="n" x="590" y="456.5" text-anchor="middle">3</text>
+<text class="l" x="40" y="494" text-anchor="start" style="fill:#1f2328">1  CURRENT names the MANIFEST.  2  Replay its edits into a Version.  3  Replay WAL files numbered ≥ log_number.</text>
+<text class="l" x="40" y="516" text-anchor="start" style="fill:#1f2328">4  Delete files no Version lists: 000122.sst is output of a compaction that crashed before its edit was written.</text>
+</svg>
