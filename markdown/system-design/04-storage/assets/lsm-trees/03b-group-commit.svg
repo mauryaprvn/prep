@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 330" width="1200" height="330" role="img" aria-label="Group commit: three writers share one WAL write and one fsync" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .f-ram { fill: #f4f6fa; stroke: #d5dbe6; }
+  .f-disk { fill: #f5f6f0; stroke: #d9dccf; }
+  .band { font-size: 14px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .ghost { fill: none; stroke: #5b6573; stroke-width: 1.5; stroke-dasharray: 6 5; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .chk { fill: #eef0f3; stroke: #c8741f; stroke-width: 2.5; }
+  .blk { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 14px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="330" fill="#ffffff"/>
+<rect class="box" x="30" y="40" width="180" height="56" rx="8"/>
+<text font-size="15" font-weight="600" x="46" y="64">writer A</text>
+<text class="mono muted" font-size="14" x="46" y="85">PUT user:42</text>
+<path class="ln-grey" d="M210,68 C240,68 240,148 266,148" marker-end="url(#hm)"/>
+<rect class="box" x="30" y="120" width="180" height="56" rx="8"/>
+<text font-size="15" font-weight="600" x="46" y="144">writer B</text>
+<text class="mono muted" font-size="14" x="46" y="165">PUT user:88</text>
+<path class="ln-grey" d="M210,148 C240,148 240,148 266,148" marker-end="url(#hm)"/>
+<rect class="box" x="30" y="200" width="180" height="56" rx="8"/>
+<text font-size="15" font-weight="600" x="46" y="224">writer C</text>
+<text class="mono muted" font-size="14" x="46" y="245">PUT user:07</text>
+<path class="ln-grey" d="M210,228 C240,228 240,148 266,148" marker-end="url(#hm)"/>
+<rect class="box-ink" x="272" y="108" width="170" height="80" rx="8"/>
+<text font-size="16" font-weight="600" text-anchor="middle" x="357" y="140">write group</text>
+<text class="muted" font-size="14" text-anchor="middle" x="357" y="166">leader: A</text>
+<path class="ln" d="M442,148 H500" marker-end="url(#h)"/>
+<circle class="dot" cx="471" cy="124" r="12"/>
+<text class="dot-t" font-size="14" text-anchor="middle" x="471" y="129">1</text>
+<rect class="box" x="506" y="60" width="300" height="176" rx="10"/>
+<text font-size="16" font-weight="600" x="526" y="88">WAL 7: one write()</text>
+<rect class="cell" x="526" y="102" width="260" height="34" rx="5"/>
+<text class="mono" font-size="14" x="540" y="125">seq 900 PUT user:42</text>
+<rect class="cell" x="526" y="144" width="260" height="34" rx="5"/>
+<text class="mono" font-size="14" x="540" y="167">seq 901 PUT user:88</text>
+<rect class="cell" x="526" y="186" width="260" height="34" rx="5"/>
+<text class="mono" font-size="14" x="540" y="209">seq 902 PUT user:07</text>
+<path class="ln" d="M806,148 H864" marker-end="url(#h)"/>
+<circle class="dot" cx="835" cy="124" r="12"/>
+<text class="dot-t" font-size="14" text-anchor="middle" x="835" y="129">2</text>
+<rect class="box-hl" x="870" y="108" width="130" height="80" rx="8"/>
+<text class="hlt" font-size="17" font-weight="600" text-anchor="middle" x="935" y="141">fsync</text>
+<text class="hlt" font-size="15" text-anchor="middle" x="935" y="166">once</text>
+<path class="ln" d="M1000,148 H1054" marker-end="url(#h)"/>
+<circle class="dot" cx="1027" cy="124" r="12"/>
+<text class="dot-t" font-size="14" text-anchor="middle" x="1027" y="129">3</text>
+<rect class="box" x="1060" y="108" width="115" height="80" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1117" y="141">memtable</text>
+<text class="muted" font-size="14" text-anchor="middle" x="1117" y="166">3 inserts</text>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1117" y="216">ack A, B, C</text>
+<text class="muted" font-size="15" x="30" y="300">Writers that arrive while an fsync runs queue up. The first in the queue leads the next group.</text>
+</svg>

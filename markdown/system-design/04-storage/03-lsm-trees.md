@@ -4,65 +4,91 @@
 
 > "Design the storage engine for one node of a key-value store. It takes 100,000 writes per second of ~200-byte records, serves point reads in a few milliseconds, and must not lose an acknowledged write when the power fails."
 
-This note builds the answer in seven versions. Each version fixes what broke in the one before it. This is where it ends:
+Sections 2 to 8 build the answer one step at a time. Each section fixes the problem the one before it ends on. This is the finished design:
 
-![An LSM tree: write path, levels, and read order](assets/lsm-trees/01-architecture.svg)
+![The finished LSM tree: memtables, WAL, MANIFEST, levels, and the order a GET checks them](assets/lsm-trees/01-architecture.svg)
 
 Engines built this way: LevelDB, RocksDB, Pebble (CockroachDB), TiKV and YugabyteDB (both on RocksDB), Cassandra, ScyllaDB, HBase, and Bigtable.
 
-Try these before you read. Each one is answered in the version named after it.
+Try these before you read. The section in brackets answers each one.
 
-1. Why not update B-tree pages in place at this write rate? (v0)
-2. What makes a write durable, and how do 100,000 writes per second share one fsync? (v1)
-3. Why is the memtable a skiplist and not a hash map? (v1)
-4. How does a GET for a missing key avoid reading ten files? (v3)
-5. Why does a delete write a record, and when is the disk space freed? (v5)
-6. After a crash in the middle of a compaction, how does the engine know which files are live? (v6)
+1. Why not update B-tree pages in place at this write rate? (section 2)
+2. When is a write durable, and how do 100,000 writes per second share one fsync? (section 3)
+3. Why is the memtable a skiplist and not a hash map? (section 3)
+4. How does a GET for a missing key avoid reading one block from every file? (section 5)
+5. Why does a delete write a record, and when is the disk space freed? (section 7)
+6. After a crash in the middle of a compaction, how does the engine know which files are live? (section 8)
 
-## 2. v0: An append-only log
+## 2. An append-only log
 
-![An append-only log of key-value records](assets/lsm-trees/02-append-log.svg)
+The simplest store appends every write to the end of one file and never changes what it wrote.
 
-A B-tree updates pages in place. A 200-byte write dirties a whole page (8 KB in PostgreSQL, 16 KB in InnoDB) somewhere in the file, so writes to random keys become random page writes:
+### Appending instead of updating in place
+
+A B-tree updates pages in place. A 200-byte write dirties a whole page (8 KB in PostgreSQL, 16 KB in InnoDB) somewhere in the file, so writes to random keys become random page writes. Appending turns the same writes into one sequential stream:
 
 ```text
-100,000 writes/s, each on a different 16 KB page  = 1.6 GB/s of random page writes
-100,000 writes/s × 200 B appended to one file      = 20 MB/s sequential
+100,000 writes/s, each on a different 16 KB page  =  1.6 GB/s of random page writes
+100,000 writes/s × 200 B appended to one file      =  20 MB/s sequential
 ```
 
-Sequential writes are cheaper on every device. A 7,200 RPM disk does 100 to 200 random writes per second but streams 150 to 250 MB/s. On an SSD, small random writes force the flash translation layer to garbage-collect erase blocks, which multiplies physical writes and wears the drive. [Database Storage Engines](02-database-storage-engines.md) covers the B-tree path and the full B-tree vs LSM comparison.
+Sequential writes are cheaper on every device. A 7,200 RPM disk does 100 to 200 random writes per second but streams 150 to 250 MB/s. On an SSD, small random writes make the flash translation layer garbage-collect erase blocks, which multiplies the physical writes and wears the drive. [Database Storage Engines](02-database-storage-engines.md) covers the B-tree write path and the full B-tree vs LSM comparison.
 
-v0 appends every write to one file. A DELETE appends a DEL record. A GET scans backward from the end, and the first record for the key is the newest one.
+### Reading the log
 
-Bitcask (Riak) adds an in-memory hash map from key to file offset, so a GET is one seek. Every key must then fit in RAM, and a hash map cannot serve range scans.
+![An append-only log: PUT appends at the end; GET user:42 scans back from the end to offset 2](assets/lsm-trees/02-append-log.svg)
+
+A PUT appends a record, so the log holds every version of a key: `user:42` appears at offsets 0 and 2. A DELETE appends a DEL record, like `DEL user:13` at offset 4. A GET scans backward from the end. `GET user:42` reads offsets 6, 5, 4 and 3, which hold other keys, and stops at offset 2, the newest `user:42`, without reading offset 0.
+
+> [!IMPORTANT]
+> Scanning backward, the first record found for a key is its newest version. A DEL record found first means the key is deleted.
+
+A GET for a key that is not in the log reads every record. At the prompt's rate:
+
+```text
+log after 1 hour   100,000/s × 3,600 s × 200 B  =  72 GB
+GET for user:57    reads all 72 GB; at 2 GB/s   ≈  36 s
+```
+
+Bitcask (Riak's storage engine) keeps the log and adds a hash map in RAM from each key to its newest offset, so a GET is one disk read. Every key must then fit in RAM: Riak's sizing guide puts the overhead at about 45 B per key plus the key, so 1 TB of 200 B records (5 × 10⁹ keys) needs over 225 GB of RAM. A hash map also cannot serve a range scan.
+
+### Check yourself
+
+<details><summary>1. The log holds <code>PUT user:42=a</code> at offset 0, <code>DEL user:42</code> at offset 5, and <code>PUT user:42=c</code> at offset 8, the last record. What does <code>GET user:42</code> return, and how many records does it read?</summary><code>c</code>. The scan starts at offset 8, the end, and the first record it meets is <code>PUT user:42=c</code>, so it reads one record. The DEL at offset 5 is older than the PUT at 8, so it no longer applies.</details>
+
+<details><summary>2. Writes run at the prompt's rate for 10 minutes. How large is the log, and how long does a GET for a missing key take at 2 GB/s?</summary>100,000 × 600 × 200 B = 12 GB, so the GET reads 12 GB in about 6 s. The cost grows with every write.</details>
 
 > [!CAUTION]
-> Breaks when: the log grows. A GET costs O(n) records, and old versions stay forever. Keep recent writes sorted by key so a lookup can search instead of scan.
+> Breaks when: the log grows. A GET costs O(n) records, and old versions stay forever. The engine needs recent writes sorted by key so a lookup can search instead of scan.
 
-## 3. v1: WAL and a sorted memtable
+## 3. A WAL and a sorted memtable
 
-![One write group: three PUTs, one fsync](assets/lsm-trees/03-group-commit.svg)
+Writes still append to the log, now called the write-ahead log (WAL), and also go into the memtable: a structure in RAM that keeps keys sorted. GETs search the memtable.
 
-v1 keeps the log from v0 only for recovery and calls it the write-ahead log (WAL). Reads go to the memtable, a sorted structure in RAM. A write:
+### The write path
 
-```text
-1. encode {seq, type, key, value}; append it to the WAL
-2. fsync the WAL, if the write asks for durability
-3. insert into the memtable
-4. acknowledge the client
-```
+![PUT user:42: append to WAL 7 and fsync, insert into the sorted memtable, then acknowledge](assets/lsm-trees/03-wal-and-memtable.svg)
 
-On restart, replaying the WAL rebuilds the memtable.
+WAL 7 is the log from section 2. It keeps records in arrival order and is now read only at restart. The memtable is new: it holds the same records sorted by key.
+
+| Step | What happens | Why |
+|---|---|---|
+| 1 | The engine gives the write the next sequence number, 900, and appends `seq 900 PUT user:42` to WAL 7. | The WAL is the only copy that survives a crash. |
+| 2 | It calls fsync on WAL 7, if the write asks for durability. | Until fsync returns, the record may sit in the OS page cache, which a power cut erases. |
+| 3 | It inserts `user:42` into the memtable. | The memtable keeps keys sorted, so a GET searches it in O(log n). |
+| 4 | It acknowledges the client. | The record is on disk and visible to reads. |
+
+A GET searches only the memtable. On restart the memtable is empty, and replaying the WAL rebuilds it.
 
 ### What makes a write durable
 
-A write survives a power loss only when its WAL record has been fsynced. The defaults do not always do that:
+A write survives a power cut only when its WAL record has been fsynced (step 2). The defaults do not always do that:
 
-| Engine | Default | Effect |
+| Engine | Setting | Effect |
 |---|---|---|
-| RocksDB, LevelDB | `WriteOptions.sync = false` | WAL goes to the OS page cache. Survives a process crash, not a power loss. |
+| RocksDB, LevelDB | `WriteOptions.sync = false` (default) | The WAL write goes to the OS page cache. It survives a process crash, not a power cut. |
 | RocksDB, LevelDB | `sync = true` | fsync (fdatasync) before the ack, once per write group |
-| Cassandra | `commitlog_sync: periodic`, every 10 s | Acks before the fsync and relies on other replicas to cover one node's power loss |
+| Cassandra | `commitlog_sync: periodic` (default), every 10 s | Acks before the fsync and relies on other replicas to cover one node's power cut |
 | Cassandra | `batch` or `group` | fsyncs before the ack |
 
 > [!WARNING]
@@ -74,34 +100,41 @@ One fsync per write caps throughput at the fsync rate:
 
 ```text
 fsync on NVMe          ≈ 20 µs with power-loss protection; up to a few ms without
-at 100 µs per fsync    → at most 10,000 synced writes/s per WAL
+at 100 µs per fsync    → at most 10,000 fsyncs/s per WAL
 100,000 writes/s       → each fsync must cover ≥ 10 writes
 ```
 
-RocksDB groups writers. Writers that arrive while a sync is running queue up. The first one in the queue becomes the leader, appends all queued records in one write, and syncs once. Then each writer inserts into the memtable (concurrently when `allow_concurrent_memtable_write = true`, the default) and is acknowledged. Each writer waits a little longer; the WAL does one fsync per group instead of one per write. PostgreSQL's `commit_delay` grows groups the same way by waiting briefly before the flush.
+![Group commit: three writers share one WAL write and one fsync](assets/lsm-trees/03b-group-commit.svg)
+
+RocksDB groups writers. Writers that arrive while an fsync runs queue up, and the first one in the queue becomes the leader of the next group. The leader appends every queued record to the WAL in one write (step 1), syncs once (step 2), and then each writer inserts its record into the memtable and is acknowledged (step 3). Each writer waits a little longer, and the WAL does one fsync per group instead of one per write. PostgreSQL's `commit_delay` grows groups the same way, by waiting briefly before the WAL flush.
+
+> [!NOTE]
+> RocksDB inserts the group's records into the memtable in parallel when `allow_concurrent_memtable_write = true`, the default. That needs a memtable that takes concurrent inserts, which the next block covers.
 
 ### Why the memtable is a skiplist
 
-The memtable must stay sorted (a flush writes keys in order; range scans walk them in order) and accept many concurrent inserts.
+The memtable must stay sorted, because a flush writes keys in order and a range scan walks them in order, and it must accept many concurrent inserts.
 
 | Structure | Sorted | Concurrent insert | Result |
 |---|---|---|---|
 | Hash map | No | Easy | Cannot flush in order or scan a range |
-| Red-black tree | Yes | Rotations change nodes far from the insert; needs locks | Contention on every write |
-| Sorted array | Yes | O(n) shift | Too slow |
-| Skiplist | Yes | Changes only the predecessors' `next` pointers; lock-free with CAS | Used by LevelDB, RocksDB, Cassandra |
+| Red-black tree | Yes | Rotations change nodes far from the insert, so it needs locks | Contention on every write |
+| Sorted array | Yes | O(n) shift per insert | Too slow |
+| Skiplist | Yes | Changes only the predecessors' `next` pointers; lock-free with compare-and-swap (CAS) | Used by LevelDB, RocksDB, Cassandra |
 
 ![Searching a skiplist for 38](assets/lsm-trees/04-skiplist.svg)
 
-A skiplist is a sorted linked list with extra levels of links. Each new node gets a random height: it rises one more level with probability p. Level i then holds about n·pⁱ nodes, so a search skips about 1/p nodes per level and takes O(log n) expected steps. Search starts at HEAD's top level, moves right while the next key is smaller than the target, and drops a level otherwise.
+A skiplist is a sorted linked list with extra levels of links. Each new node gets a random height: it rises one more level with probability p. In the figure, a search for 38 starts at HEAD's top level, moves right while the next key is smaller than 38, and drops a level otherwise. It takes six comparisons and touches 19 and 31 before it reaches 38.
 
-Insert runs the same search and records the last node visited on each level, the predecessors. It draws the new node's height, then links the node bottom-up: at each level, `new.next = pred.next`, then `pred.next = new` (a CAS in the lock-free version). Because level 0 is linked first, a reader that finds the node on a higher level can always reach it on level 0. Nothing is rebalanced, and inserts at different keys change different pointers.
+Level i holds about n·pⁱ nodes, so a search skips about 1/p nodes per level and takes O(log n) expected steps.
+
+Insert runs the same search and records the last node visited on each level, the predecessors. It draws the new node's height, then links the node bottom-up: at each level, `new.next = pred.next`, then `pred.next = new` (a CAS in the lock-free version). Level 0 is linked first, so a reader that finds the node on a higher level can always reach it on level 0. Nothing is rebalanced, and inserts at different keys change different pointers.
 
 LevelDB and RocksDB use p = 1/4 and a maximum height of 12:
 
 ```text
-expected pointers per node   1/(1−p)            p = 1/2: 2      p = 1/4: 1.33
-expected search comparisons  (1/p)·log_{1/p} n  p = 1/2: 2·log₂ n   p = 1/4: 2·log₂ n
+expected pointers per node   1/(1−p)              p = 1/2: 2         p = 1/4: 1.33
+expected search comparisons  (1/p)·log_{1/p} n    p = 1/2: 2·log₂ n   p = 1/4: 2·log₂ n
 ```
 
 p = 1/4 saves a third of the pointer memory at the same expected search cost, with more variance per search.
@@ -114,8 +147,16 @@ p = 1/4 saves a third of the pointer memory at the same expected search cost, wi
 
 RocksDB's `write_buffer_size` (memtable size) defaults to 64 MB. At 20 MB/s of user data plus per-entry overhead, it fills in about 3 s.
 
+### Check yourself
+
+<details><summary>1. fsync takes 2 ms on a drive without power-loss protection, and writes arrive at 100,000/s. How many writes must one group hold, and how long can one write wait?</summary>One WAL does at most 1 / 2 ms = 500 fsyncs/s, so each group must hold at least 100,000 / 500 = 200 writes. A write that arrives just after an fsync starts waits up to 2 ms for it to end and 2 ms for its own group: close to 4 ms.</details>
+
+<details><summary>2. RocksDB runs with defaults. The process crashes and restarts; later the host loses power. What does each event lose?</summary>The process crash loses nothing: the WAL records were written to the OS page cache, which outlives the process. The power cut can lose every record not yet fsynced, because <code>sync = false</code> never calls fsync before the ack.</details>
+
+<details><summary>3. A memtable holds 1 million keys. About how many comparisons does a skiplist search make with p = 1/4, and how many pointers does the list hold?</summary>2·log₂(10⁶) ≈ 2 × 20 = 40 comparisons. Pointers: 10⁶ × 1.33 ≈ 1.33 million, against 2 million with p = 1/2.</details>
+
 > [!CAUTION]
-> Breaks when: the memtable reaches its size limit. RAM is finite, and a large WAL makes restart slow. Write the memtable to disk as a sorted file.
+> Breaks when: the memtable reaches its size limit. RAM is finite, and a large WAL makes restart slow. The engine needs to write the memtable to disk as a sorted file.
 
 ## 4. Flush to immutable SSTables
 
@@ -368,27 +409,43 @@ Cassandra's default is size-tiered (STCS). The other strategies worth knowing:
 > [!CAUTION]
 > Breaks when: a key is deleted. Files are immutable, so a DELETE cannot remove the record from disk. Dropping only the newest copy during a compaction would expose an older copy in a lower level. Section 7 adds tombstones.
 
-## 7. v5: Tombstones, sequence numbers, and snapshots
+## 7. Tombstones and snapshots
 
-![Deleting user:42: a tombstone and the versions it hides](assets/lsm-trees/10-tombstones.svg)
+A DELETE writes a tombstone, a record that says the key is gone. Compaction removes the versions it hides, and later the tombstone itself.
 
-An overwrite takes the normal write path. Its higher sequence number shadows the older record, which stays on disk until compaction drops it.
+### Deleting a key
 
-A DELETE writes a tombstone: `{key, seq, type = DELETE}` with no value. A GET that finds a tombstone as the newest record returns not found.
+![Deleting user:42: the tombstone hides seq 900 and seq 120; compaction drops seq 900 first and the rest at the last level](assets/lsm-trees/10-tombstones.svg)
 
-A snapshot is a sequence number. A read at snapshot S returns the newest version with seq ≤ S. RocksDB snapshots and iterators work this way; TiKV and CockroachDB instead put an MVCC timestamp in the key. For each live snapshot, compaction keeps the version that snapshot sees. Open iterators hold an implicit snapshot.
+`user:42` has two versions on disk from the earlier sections: seq 900 in L1 and seq 120 in L2, here the last level. The tombstone is the only new part: `{key, seq, type = DELETE}` with no value.
 
-Compaction frees space in two steps:
+| Step | What happens | Why |
+|---|---|---|
+| 1 | `DELETE user:42` writes `DEL seq 1500` through the normal write path (section 3). A GET finds it first and returns not found. | Files are immutable, so the delete is one more record that shadows the older ones. |
+| 2 | The memtable flushes, and compaction merges the tombstone into L1. It drops seq 900 and keeps the tombstone. | L2 still holds seq 120. Without the tombstone, a GET would find seq 120 there. |
+| 3 | Compaction merges L1 into L2, the last level. It drops the tombstone and seq 120. | Nothing older can exist below the last level. |
 
-1. It drops versions shadowed by a newer record, once no live snapshot needs them.
-2. It drops the tombstone only when no older version can exist below it: at the last level, or when no lower-level file's range overlaps the key.
+An overwrite works the same way without a tombstone: the new record's higher sequence number shadows the old one, and compaction drops the old one.
+
+> [!IMPORTANT]
+> Compaction drops a shadowed version once no snapshot needs it. It drops a tombstone only when no older version of the key can exist below it: at the last level, or when no file in a lower level has a key range that covers the key.
+
+### Snapshots
+
+A snapshot is a sequence number. A read at snapshot S returns the newest version with seq ≤ S and ignores everything newer.
+
+Example: a backup job takes a snapshot at seq 1000, before the DELETE at seq 1500. A GET at that snapshot skips `DEL seq 1500` and returns seq 900. While that snapshot is open, step 2 must keep seq 900, so compaction keeps, for each live snapshot, the newest version that snapshot can see. An open iterator holds an implicit snapshot the same way.
+
+RocksDB snapshots and iterators work this way. TiKV and CockroachDB put an MVCC timestamp in the key instead; [Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md) covers how isolation levels build on snapshots.
 
 > [!WARNING]
-> A tombstone dropped early lets an older version in a lower level reappear.
+> A snapshot or iterator left open for hours pins every version newer than it, so deleted and overwritten data keeps using disk.
 
-Deleted data keeps using disk until compaction reaches its files. RocksDB's `CompactOnDeletionCollector` marks files dense with tombstones for compaction, and `CompactRange` forces it.
+### Freeing space after deletes
 
-`DeleteRange(start, end)` writes one range tombstone that covers `[start, end)`. RocksDB stores range tombstones in a separate block of each SST file, and reads and compaction consult them. One record replaces millions of point tombstones, for example when deleting one tenant's keys.
+Deleted data keeps using disk until compaction reaches its files. RocksDB's `CompactOnDeletionCollector` marks files with many tombstones for compaction, and `CompactRange` forces a compaction over a key range.
+
+`DeleteRange(start, end)` writes one range tombstone that covers `[start, end)`. RocksDB stores range tombstones in a separate block of each SST file, and reads and compaction check them. One record replaces millions of point tombstones, for example when deleting one tenant's keys.
 
 ### Tombstones in a replicated store
 
@@ -397,37 +454,74 @@ In Cassandra, a replica that was down during a DELETE still holds the old value.
 > [!IMPORTANT]
 > Run a full repair on every Cassandra table more often than its `gc_grace_seconds`.
 
-Scans also pay for tombstones. A table used as a queue (insert, read the oldest, delete) builds a prefix of tombstones that every scan reads before it reaches live rows. Cassandra warns at 1,000 tombstones read by one query (`tombstone_warn_threshold`) and aborts at 100,000 (`tombstone_failure_threshold`).
+Scans also pay for tombstones. A table used as a queue (insert, read the oldest, delete) builds a run of tombstones at its head that every scan reads before it reaches live rows. Cassandra warns at 1,000 tombstones read by one query (`tombstone_warn_threshold`) and aborts the query at 100,000 (`tombstone_failure_threshold`). [Replication](../05-scaling-data/01-replication.md) covers repair.
+
+### Check yourself
+
+<details><summary>1. A snapshot is open at seq 1000. <code>user:42</code> has seq 900 in L1, seq 120 in L2 (the last level), and <code>DEL seq 1500</code> in the memtable. The memtable flushes and compacts into L1. What does L1 hold for <code>user:42</code>, and what does a GET at the snapshot return?</summary>L1 holds <code>DEL seq 1500</code> and seq 900. Seq 900 stays because it is the newest version the snapshot can see. A GET at the snapshot ignores seq 1500 and returns seq 900; a GET without a snapshot returns not found.</details>
+
+<details><summary>2. A Cassandra table has <code>gc_grace_seconds</code> of 10 days, and repair runs every 14 days. Replica C is down during a DELETE. What happens, and what is the fix?</summary>After 10 days compaction may purge the tombstone on the replicas that have it. The repair on day 14 finds the old value on C and no tombstone anywhere, so it copies the old value back: the deleted row returns. Run repair at least every 10 days, or raise <code>gc_grace_seconds</code> above the repair interval.</details>
+
+<details><summary>3. A queue table has 40,000 consumed rows at its head, and consumers delete 5,000 more each hour. When does a scan from the head start to fail?</summary>Each scan already reads 40,000 tombstones, past the 1,000 warning. It aborts at 100,000, which the table reaches after 60,000 / 5,000 = 12 hours. Compaction cannot help in time: it keeps each tombstone for <code>gc_grace_seconds</code>, 10 days by default.</details>
 
 > [!CAUTION]
-> Breaks when: the process crashes during a flush or compaction. The directory then holds finished files, half-written files, and obsolete inputs, and nothing records which ones form the database.
+> Breaks when: the process crashes during a flush or compaction. The directory then holds finished files, half-written files, and obsolete inputs, and nothing records which ones form the database. Section 8 adds the MANIFEST.
 
-## 8. v6: MANIFEST and recovery
+## 8. MANIFEST and recovery
 
-![Restart: CURRENT, MANIFEST, and WAL replay](assets/lsm-trees/11-manifest-recovery.svg)
+A log of changes to the set of live files, the MANIFEST, tells the engine at restart which files form the database.
 
-The MANIFEST is an append-only log of VersionEdits. Each flush or compaction appends one edit and fsyncs it before the change becomes visible, so that append is the commit point. An edit lists:
+### The MANIFEST
+
+The MANIFEST is an append-only log of VersionEdits. Each flush or compaction appends one edit and fsyncs it before the change becomes visible, so that append is the commit point of the flush or compaction. An edit lists:
 
 - Files added: level, file number, size, smallest and largest key, sequence number range.
 - Files deleted.
-- `log_number`: WAL files older than this are fully flushed.
+- `log_number`: WAL files numbered below it are fully flushed.
 - `next_file_number` and `last_sequence`.
 
 Replaying every edit produces a Version: the live files per level that GETs and compaction use. Older Versions stay alive while an iterator or a compaction still references them, so an input file is deleted only after its last reader finishes.
 
-`CURRENT` is a small file holding the name of the active MANIFEST. When the MANIFEST grows past `max_manifest_file_size` (RocksDB default 1 GB), and when RocksDB opens the database, the engine writes a new MANIFEST that starts with a snapshot of the current Version, then switches `CURRENT` by writing a temporary file and renaming it over the old one. POSIX rename is atomic; an fsync of the directory makes it durable.
+> [!IMPORTANT]
+> A file is part of the database only after a MANIFEST edit that adds it is on disk. A file that no edit lists is garbage, whatever it contains.
 
-Recovery:
+### Switching MANIFEST files
+
+`CURRENT` is a small file that holds the name of the active MANIFEST. When the MANIFEST grows past `max_manifest_file_size` (RocksDB default 1 GB), and each time RocksDB opens the database, the engine writes a new MANIFEST that starts with a snapshot of the current Version. It then switches `CURRENT` by writing a temporary file and renaming it over the old one. POSIX rename is atomic, and an fsync of the directory makes it durable, so `CURRENT` always names a complete MANIFEST.
+
+### Recovery
+
+![Restart: CURRENT names the MANIFEST, its edits give the live files, WAL 8 rebuilds the memtable, and an orphan file is deleted](assets/lsm-trees/11-manifest-recovery.svg)
+
+The `.sst` and `.log` files are the SST files and WALs from sections 3 to 6; RocksDB numbers every file from one counter. CURRENT, the MANIFEST and the Version are new.
+
+| Step | What happens | Why |
+|---|---|---|
+| 1 | The engine reads `CURRENT` and opens `MANIFEST-000006`. | `CURRENT` is switched by an atomic rename, so it names a complete MANIFEST. |
+| 2 | It replays the edits into a Version: L0 holds 000003.sst and 000004.sst, L1 holds 000001.sst and 000002.sst, and `log_number` is 8. | The last edit is the last flush or compaction that committed. |
+| 3 | It replays WAL files numbered 8 or higher, here `000008.log`, into a new memtable. `DEL user:42 seq 1500` comes back. | Writes in WAL 8 were acknowledged but not yet flushed. WAL 7 was deleted after its flush (step 3 in section 4). |
+| 4 | It deletes `000005.sst`, which no edit lists. | It is the output of a compaction that crashed before its edit; the inputs, 000003.sst among them, are still live. |
+
+After step 4 the engine accepts reads and writes.
+
+### Torn records and restart time
+
+A crash can leave a torn record at the end of the WAL. RocksDB's default `wal_recovery_mode`, `kPointInTimeRecovery`, stops replay at the first corrupt record and keeps everything before it; with `sync = true`, the torn record was never acknowledged. `kAbsoluteConsistency` refuses to open the database on any corruption instead.
+
+Restart time grows with the WAL to replay, which `max_total_wal_size` bounds (by default 4 × the total memtable memory), and with the number of files opened at startup (`max_open_files = -1`, the default, opens them all).
 
 ```text
-1. read CURRENT                   → name of the MANIFEST
-2. replay its VersionEdits        → Version, log_number, last_sequence
-3. replay WAL files numbered ≥ log_number into memtables
-4. delete files the Version does not list (output of an interrupted compaction)
-5. accept reads and writes
+memtable memory   64 MB × 2 (max_write_buffer_number)  =  128 MB
+WAL bound         4 × 128 MB                           =  512 MB to replay at most
 ```
 
-A crash can leave a torn record at the end of the WAL. RocksDB's default `wal_recovery_mode` (`kPointInTimeRecovery`) stops replay at the first corrupt record and keeps everything before it. Restart time grows with WAL size, which `max_total_wal_size` bounds (by default 4× the total memtable memory), and with the number of files opened at startup (`max_open_files = -1` opens them all).
+### Check yourself
+
+<details><summary>1. A compaction writes its outputs, and the process crashes before the MANIFEST edit is fsynced. What does the engine find at restart, and is any data lost?</summary>Replay ends at the last committed edit, so the Version still lists the compaction's inputs. The outputs appear in no edit and are deleted in step 4. No data is lost; the compaction runs again later.</details>
+
+<details><summary>2. The crash comes after the edit is fsynced but before the input files are deleted. What happens to the inputs?</summary>The edit deletes them from the Version, so no edit lists them as live. Step 4 deletes them as garbage, and the outputs serve reads.</details>
+
+<details><summary>3. The MANIFEST says <code>log_number = 8</code>, and the directory holds <code>000007.log</code> and <code>000008.log</code>. Which WALs does recovery replay, and why can it skip the other?</summary>Only <code>000008.log</code>. A log number below 8 means every record in that WAL is already in an SST file that an edit lists, so <code>000007.log</code> is obsolete and can be deleted.</details>
 
 ## 9. Incidents
 
@@ -437,51 +531,71 @@ Read the symptom, guess the cause, then open the answer.
 
 p99 write latency jumps; the RocksDB LOG shows "Stalling writes because of too many level-0 files".
 
-<details><summary>Cause and fix</summary>Compaction cannot keep up with write rate × write amplification. Raise `max_background_jobs`, give compaction more disk bandwidth, lower write amplification with larger memtables or tiered compaction for ingest-heavy data, or rate-limit writers upstream (v4).</details>
+<details><summary>Cause and fix</summary>Compaction cannot keep up with write rate × write amplification. Raise <code>max_background_jobs</code>, give compaction more disk bandwidth, lower write amplification with larger memtables or tiered compaction for ingest-heavy data, or rate-limit writers upstream. Section 6.</details>
 
 ### Read latency rises as the data grows
 
 p99 GET latency and disk reads per GET climb; the block cache hit rate falls.
 
-<details><summary>Cause and fix</summary>Filters and index blocks no longer fit in memory, or L0 holds many files. Use partitioned index and filters, pin L0 filter and index blocks, set `optimize_filters_for_hits`, and keep L0 small (v2, v3, v4).</details>
+<details><summary>Cause and fix</summary>Filters and index blocks no longer fit in memory, or L0 holds many files. Use partitioned index and filters, pin L0 filter and index blocks, set <code>optimize_filters_for_hits</code>, and keep L0 small. Sections 4, 5 and 6.</details>
 
 ### Disk usage does not drop after deleting a tenant
 
 The delete returned quickly; days later the disk is as full as before.
 
-<details><summary>Cause and fix</summary>Tombstones have not reached the last level, or a long-lived snapshot or iterator keeps old versions. Release snapshots, use `DeleteRange`, and run `CompactRange` over the deleted range (v5).</details>
+<details><summary>Cause and fix</summary>Tombstones have not reached the last level, or a long-lived snapshot or iterator keeps old versions. Release snapshots, use <code>DeleteRange</code>, and run <code>CompactRange</code> over the deleted range. Section 7.</details>
 
 ### Disk fills up during a compaction
 
 Free space falls to zero while one large compaction runs.
 
-<details><summary>Cause and fix</summary>A size-tiered merge of the largest tier needs free space equal to its inputs. Keep about 50% of the disk free with STCS, or move to leveled compaction or UCS, or cap space with universal `max_size_amplification_percent` (v4).</details>
+<details><summary>Cause and fix</summary>A size-tiered merge of the largest tier needs free space equal to its inputs. Keep about 50% of the disk free with STCS, move to leveled compaction or UCS, or cap space with universal <code>max_size_amplification_percent</code>. Section 6.</details>
 
 ### Deleted rows reappear in Cassandra
 
 Rows deleted weeks ago come back after a repair.
 
-<details><summary>Cause and fix</summary>Repair did not run within `gc_grace_seconds`. Compaction purged the tombstone, and repair copied the old value back from a replica that missed the delete. Run repair more often than `gc_grace_seconds` (v5).</details>
+<details><summary>Cause and fix</summary>Repair did not run within <code>gc_grace_seconds</code>. Compaction purged the tombstone, and repair copied the old value back from a replica that missed the delete. Run repair more often than <code>gc_grace_seconds</code>. Section 7.</details>
 
 ### Range scans time out on a queue-like table
 
-Cassandra logs tombstone warnings, then `TombstoneOverwhelmingException`.
+Cassandra logs tombstone warnings, then <code>TombstoneOverwhelmingException</code>.
 
-<details><summary>Cause and fix</summary>Each scan reads the tombstones of every consumed item before it reaches live rows. Bucket keys by time and drop whole buckets, use range deletes, or use TTL with time-window compaction (v4, v5).</details>
+<details><summary>Cause and fix</summary>Each scan reads the tombstones of every consumed item before it reaches live rows. Bucket keys by time and drop whole buckets, use range deletes, or use TTL with time-window compaction. Sections 6 and 7.</details>
 
 ### Acknowledged writes are missing after a power cut
 
 The client received success; after the host rebooted, the last writes are gone.
 
-<details><summary>Cause and fix</summary>The WAL was in the OS page cache: RocksDB `sync = false` or Cassandra `commitlog_sync: periodic`. Use `sync = true` with group commit, or acknowledge only after a quorum of replicas has the write (v1).</details>
+<details><summary>Cause and fix</summary>The WAL was in the OS page cache: RocksDB <code>sync = false</code> or Cassandra <code>commitlog_sync: periodic</code>. Use <code>sync = true</code> with group commit, or acknowledge only after a quorum of replicas has the write. Section 3.</details>
 
 ### Restart takes minutes
 
 The process is up, but the database takes minutes to open.
 
-<details><summary>Cause and fix</summary>A large WAL to replay, or thousands of files opened at startup. Bound `max_total_wal_size`, flush memtables before a planned shutdown, and limit `max_open_files` (v6).</details>
+<details><summary>Cause and fix</summary>A large WAL to replay, or thousands of files opened at startup. Bound <code>max_total_wal_size</code>, flush memtables before a planned shutdown, and limit <code>max_open_files</code>. Section 8.</details>
 
-## 10. Interview Use
+## 10. What this does not solve
+
+- One node only. Replication, failover and sharding sit above the engine: [Replication](../05-scaling-data/01-replication.md) and [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md).
+- Transactions across keys. A RocksDB `WriteBatch` applies several writes atomically on one node; isolation between concurrent transactions needs snapshots and conflict checks on top ([Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md)).
+- Flat write latency. Flushes and compactions compete for disk bandwidth, and a stall stops writes for seconds. A B-tree has no compaction bursts, though it pays for page splits and checkpoints.
+- Fast range scans. A scan merges every file whose key range overlaps it; Bloom filters do not help, and prefix filters help only within one prefix.
+- Prompt space reclaim. Deleted and overwritten data stays on disk until compaction reaches it, and size-tiered compaction can use up to twice the live data.
+
+Exact and approximate:
+
+- A Bloom filter's "no" is exact; its "maybe" is wrong about 1% of the time at 10 bits per key.
+- Write amplification (10 to 30) and space amplification (1.1 to 2) are workload averages, not limits.
+
+Fail closed or fail open:
+
+- A write stall fails closed: the engine stops taking writes rather than fall further behind.
+- `sync = false` fails open: the engine acknowledges writes that a power cut can still lose.
+- `kPointInTimeRecovery` drops a torn WAL tail and opens; `kAbsoluteConsistency` refuses to open.
+- Cassandra's `tombstone_failure_threshold` fails the query closed instead of reading without limit.
+
+## 11. Interview Use
 
 Bring this in for write-heavy storage: telemetry, logs, time series, message history, feeds, and any key-value store at high ingest. It also explains Cassandra, ScyllaDB, HBase, Bigtable, and RocksDB-based systems when the interviewer asks how they work.
 
@@ -489,10 +603,10 @@ Bring this in for write-heavy storage: telemetry, logs, time series, message his
 |---|---|---|
 | "Why an LSM tree here?" | Writes are sequential | Write amplification as a disk bandwidth and SSD endurance budget; compaction throughput as a capacity input |
 | "When is a write durable?" | After the WAL write | After the WAL fsync, shared by group commit; RocksDB defaults to `sync = false`; Cassandra's periodic commit log relies on replicas |
-| "How are reads fast?" | Bloom filters | 10 bits per key ≈ 1%, 10 files → 0.1 wasted reads; 6.25 GB of filters per TB of 200 B records; no help for range scans |
+| "How are reads fast?" | Bloom filters | 10 bits per key ≈ 0.8% false positives; 10 files → 0.08 wasted reads; 6.25 GB of filters per TB of 200 B records; no help for range scans |
 | "How do deletes work?" | Tombstones | Dropped only at the last level and after snapshots release; range tombstones; `gc_grace_seconds` and repair in Cassandra |
 | "Leveled or tiered?" | Depends on the workload | Leveled for reads and space, tiered for ingest, TWCS for TTL data; UCS in Cassandra 5.0 |
-| "What happens on a crash?" | Replay the WAL | MANIFEST edit as the commit point, `CURRENT` switched by rename, orphan files deleted |
+| "What happens on a crash?" | Replay the WAL | MANIFEST edit as the commit point, `CURRENT` switched by rename, orphan files deleted, WALs replayed from `log_number` |
 
 | Problem | What this note supplies |
 |---|---|
@@ -507,30 +621,27 @@ Mistakes that cost points:
 - Treating LSM writes as free and ignoring compaction bandwidth.
 - Claiming Bloom filters speed up range scans.
 - Saying a delete frees space at once.
-- Assuming default WAL settings survive a power loss.
+- Assuming default WAL settings survive a power cut.
 
-## 11. Cheat card
+## 12. Quick Reference
 
 ```text
-v0 append-only log    sequential appends; GET scans O(n)                    → keep keys sorted
-v1 WAL + memtable     ack after WAL fsync; group commit (≥10 writes/fsync    → memtable fills RAM
-                      at 100k/s); skiplist p=1/4, O(log n), CAS inserts;
-                      RocksDB sync=false by default; memtable 64 MB
-v2 SSTables           seal + background flush to L0; WAL deleted after flush; → too many files
-                      4 KB blocks, index (separator → block), footer;
-                      internal key = key + (seq, type), newest first
-v3 Bloom filters      10 bits/key ≈ 1%; 10 files → 0.1 wasted reads;         → files pile up
-                      not for scans; RocksDB needs filter_policy set
-v4 levels+compaction  L0 overlaps; L1 256 MB, ×10 per level, 7 levels;       → deletes
-                      leveled WA 10-30, tiered WA ~5-10 and up to 2× space;
-                      stall at 20 / stop at 36 L0 files
-v5 tombstones         drop at last level after snapshots release; DeleteRange;
-                      Cassandra gc_grace 10 days, repair more often           → crash mid-change
-v6 MANIFEST           VersionEdit append = commit point; CURRENT via rename;
-                      recovery = MANIFEST replay + WAL ≥ log_number + orphan cleanup
+2 append-only log      sequential appends; GET scans O(n): 72 GB/hour at 100k × 200 B
+3 WAL + memtable       ack after WAL fsync; group commit ≥ 10 writes/fsync at 100k/s;
+                       skiplist p = 1/4, height 12; RocksDB sync = false by default
+4 SSTables             seal + background flush; WAL deleted after flush; 64 MB memtable ≈ 3 s;
+                       4 KB blocks, index ≈ 0.75% of data; internal key = key + seq + type
+5 Bloom filters        FP ≈ 0.6185^(bits/key): 10 bits ≈ 0.8%; 10 files → 0.08 wasted reads;
+                       6.25 GB per TB; no help for scans; RocksDB needs filter_policy
+6 levels + compaction  L0 overlaps, L1 256 MB, ×10 per level, 7 levels; leveled WA 10–30,
+                       tiered 5–10 and up to 2× space; slow at 20 L0 files, stop at 36
+7 tombstones           dropped at the last level once no snapshot needs older versions;
+                       DeleteRange; Cassandra gc_grace 10 days, repair more often
+8 MANIFEST             VersionEdit fsync = commit point; CURRENT switched by rename;
+                       recovery = MANIFEST replay + WALs ≥ log_number + delete orphans
 ```
 
-## 12. Related Notes
+## 13. Related Notes
 
 - [Database Storage Engines](02-database-storage-engines.md): the B-tree read and write path, and B-tree vs LSM trade-offs.
 - [Storage Families](01-storage-families.md): where LSM-based stores fit among database types.
