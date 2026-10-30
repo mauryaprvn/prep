@@ -2,37 +2,28 @@
 
 ## 1. The prompt
 
-> "Design the storage engine for one node of a key-value store. It takes 100,000 writes per second of ~200-byte records, serves point reads in a few milliseconds, and must not lose an acknowledged write when the power fails."
+> "A write-heavy service sends one node 100,000 records a second, about 200 bytes each, keyed by user id. Design its storage engine. A point read must return in a few milliseconds, and a write the engine has acknowledged must survive a power cut."
 
-Sections 2 to 8 build the answer one step at a time. Each section fixes the problem the one before it ends on. This is the finished design:
+A storage engine does not move single records between memory and disk. It moves fixed-size pages, 8 KB in PostgreSQL and 16 KB in InnoDB, and it changes a record by reading that record's page, editing the bytes in memory, and writing the whole page back where it came from. [Database Storage Engines](02-database-storage-engines.md) builds an engine of that kind: pages and the heap file in its section 2, the B+tree that finds the page for a key in its section 3, and the buffer pool that holds the edited pages in its section 4.
+
+Put this workload through it. The user ids arrive in no order, so two records that arrive together almost never share a page, and each one sends its own 16 KB page back to a different place in the file:
+
+```text
+user data             100,000/s × 200 B    =  20 MB/s
+pages written back    100,000/s × 16 KB    =  1.6 GB/s, to scattered offsets
+```
+
+The engine moves eighty times what the user sent, and it moves it in scattered 16 KB pieces. A 7,200 RPM disk does 100 to 200 writes a second that way but streams 150 to 250 MB/s in one place; an SSD absorbs far more, but small scattered writes make its flash translation layer garbage-collect erase blocks, which multiplies the physical writes again and wears the drive. No drive serves 1.6 GB/s of scattered pages.
+
+An LSM tree gives up the assumption that causes this: that a record stays where it was first written. It appends every record to the end of a file and puts the keys in order later. The finished design:
 
 ![The finished LSM tree: memtables, WAL, MANIFEST, levels, and the order a GET checks them](assets/lsm-trees/01-architecture.svg)
 
 Engines built this way: LevelDB, RocksDB, Pebble (CockroachDB), TiKV and YugabyteDB (both on RocksDB), Cassandra, ScyllaDB, HBase, and Bigtable.
 
-Try these before you read. The section in brackets answers each one.
-
-1. Why not update B-tree pages in place at this write rate? (section 2)
-2. When is a write durable, and how do 100,000 writes per second share one fsync? (section 3)
-3. Why is the memtable a skiplist and not a hash map? (section 3)
-4. How does a GET for a missing key avoid reading one block from every file? (section 5)
-5. Why does a delete write a record, and when is the disk space freed? (section 7)
-6. After a crash in the middle of a compaction, how does the engine know which files are live? (section 8)
-
 ## 2. An append-only log
 
-The simplest store appends every write to the end of one file and never changes what it wrote.
-
-### Appending instead of updating in place
-
-A B-tree updates pages in place. A 200-byte write dirties a whole page (8 KB in PostgreSQL, 16 KB in InnoDB) somewhere in the file, so writes to random keys become random page writes. Appending turns the same writes into one sequential stream:
-
-```text
-100,000 writes/s, each on a different 16 KB page  =  1.6 GB/s of random page writes
-100,000 writes/s × 200 B appended to one file      =  20 MB/s sequential
-```
-
-Sequential writes are cheaper on every device. A 7,200 RPM disk does 100 to 200 random writes per second but streams 150 to 250 MB/s. On an SSD, small random writes make the flash translation layer garbage-collect erase blocks, which multiplies the physical writes and wears the drive. [Database Storage Engines](02-database-storage-engines.md) covers the B-tree write path and the full B-tree vs LSM comparison.
+The whole engine, for now, is that one file. A write is appended to its end, and nothing already written changes. The disk takes the 20 MB/s of user data as one stream, a rate any device serves, and the 1.6 GB/s is gone with the page updates that caused it. [Database Storage Engines](02-database-storage-engines.md) has the B-tree write path and the full B-tree vs LSM comparison.
 
 ### Reading the log
 
@@ -58,12 +49,9 @@ Bitcask (Riak's storage engine) keeps the log and adds a hash map in RAM from ea
 
 <details><summary>2. Writes run at the prompt's rate for 10 minutes. How large is the log, and how long does a GET for a missing key take at 2 GB/s?</summary>100,000 × 600 × 200 B = 12 GB, so the GET reads 12 GB in about 6 s. The cost grows with every write.</details>
 
-> [!CAUTION]
-> Breaks when: the log grows. A GET costs O(n) records, and old versions stay forever. The engine needs recent writes sorted by key so a lookup can search instead of scan.
-
 ## 3. A WAL and a sorted memtable
 
-Writes still append to the log, now called the write-ahead log (WAL), and also go into the memtable: a structure in RAM that keeps keys sorted. GETs search the memtable.
+The cost of a GET grows with every write, because the scan has no order to exploit, and old versions stay in the file forever. Keeping only the recent writes in RAM, sorted by key, costs far less memory than Bitcask's entry per key and lets a lookup search them instead of scanning. Writes still append to the log, now called the write-ahead log (WAL), and each one also goes into the memtable: a structure in RAM that keeps keys sorted. GETs search the memtable.
 
 ### The write path
 
@@ -109,7 +97,7 @@ at 100 µs per fsync    → at most 10,000 fsyncs/s per WAL
 RocksDB groups writers. Writers that arrive while an fsync runs queue up, and the first one in the queue becomes the leader of the next group. The leader appends every queued record to the WAL in one write (step 1), syncs once (step 2), and then each writer inserts its record into the memtable and is acknowledged (step 3). Each writer waits a little longer, and the WAL does one fsync per group instead of one per write. PostgreSQL's `commit_delay` grows groups the same way, by waiting briefly before the WAL flush.
 
 > [!NOTE]
-> RocksDB inserts the group's records into the memtable in parallel when `allow_concurrent_memtable_write = true`, the default. That needs a memtable that takes concurrent inserts, which the next block covers.
+> RocksDB inserts the group's records into the memtable in parallel when `allow_concurrent_memtable_write = true`, the default. That needs a memtable that takes concurrent inserts.
 
 ### Why the memtable is a skiplist
 
@@ -155,12 +143,9 @@ RocksDB's `write_buffer_size` (memtable size) defaults to 64 MB. At 20 MB/s of u
 
 <details><summary>3. A memtable holds 1 million keys. About how many comparisons does a skiplist search make with p = 1/4, and how many pointers does the list hold?</summary>2·log₂(10⁶) ≈ 2 × 20 = 40 comparisons. Pointers: 10⁶ × 1.33 ≈ 1.33 million, against 2 million with p = 1/2.</details>
 
-> [!CAUTION]
-> Breaks when: the memtable reaches its size limit. RAM is finite, and a large WAL makes restart slow. The engine needs to write the memtable to disk as a sorted file.
-
 ## 4. Flush to immutable SSTables
 
-The engine writes each full memtable to disk as a sorted, read-only file called an SSTable, then deletes the WAL that covered it. At the prompt's 20 MB/s, a 64 MB memtable (RocksDB's default `write_buffer_size`) fills about every 3 s.
+RAM is finite, so the memtable reaches a size limit, and a WAL that holds hours of writes makes restart slow. Both end when the memtable's keys reach disk: the engine writes each full memtable to a sorted, read-only file called an SSTable, then deletes the WAL that covered it. At the prompt's 20 MB/s, a 64 MB memtable (RocksDB's default `write_buffer_size`) fills about every 3 s.
 
 ### Sealing and flushing a memtable
 
@@ -232,14 +217,11 @@ Because nothing rewrites a file once it exists, readers take no lock on it, a ca
 
 ### Check yourself
 
-<details><summary>1. Writes arrive at 20 MB/s, <code>write_buffer_size</code> is 64 MB, and one flush takes 5 s. What happens with <code>max_write_buffer_number = 2</code>?</summary>A memtable fills about every 3 s, so the next one is full before the 5 s flush ends. With two full memtables, RocksDB stops writes until the flush finishes. Sustained write throughput falls to the flush rate, 64 MB per 5 s, about 13 MB/s.</details>
-
-<details><summary>2. <code>user:42</code> has seq 120 in SST 1 and seq 900 in SST 4. Neither memtable holds it. Which value does a GET return, and which files does it read?</summary>The seq 900 value. The GET checks both memtables, then SST 4, the newest file, finds the key there and stops. SST 3, SST 2 and SST 1 are not read.</details>
-
-> [!CAUTION]
-> Breaks when: a GET asks for `user:57`, which is in no file. Each memtable held keys from the whole key space, so every file's key range covers `user:57` and its index always points to a block. The GET reads one block from each file: after 30 s that is 10 files, 10 reads, about 1 ms. A new file arrives every 3 s. The engine needs to rule out a file without reading it.
+<details><summary>Writes arrive at 20 MB/s, <code>write_buffer_size</code> is 64 MB, and one flush takes 5 s. What happens with <code>max_write_buffer_number = 2</code>?</summary>A memtable fills about every 3 s, so the next one is full before the 5 s flush ends. With two full memtables, RocksDB stops writes until the flush finishes. Sustained write throughput falls to the flush rate, 64 MB per 5 s, about 13 MB/s.</details>
 
 ## 5. A Bloom filter per SSTable
+
+A GET for `user:57`, a key in no file, reads a block from every file that exists. Each memtable held keys from the whole key space, so every file's key range covers `user:57` and its index points to the block that would hold it; only the block itself shows that the key is not there. After 30 s that is 10 files and 10 reads, about 1 ms, and a new file arrives every 3 s. Ruling a file out without reading it needs a summary of the file's keys small enough to keep in RAM.
 
 Each SST file gets a Bloom filter. The filter is kept in RAM and answers "is this key in the file?" with no or maybe.
 
@@ -317,12 +299,11 @@ Filters and indexes take RAM that the block cache could otherwise use.
 
 <details><summary>3. Why can the filters not skip files for a scan of <code>user:50</code> to <code>user:59</code>?</summary>A probe tests one exact key, and the hashes of neighbouring keys land on unrelated bits. The engine cannot probe every possible key in a range of strings, so it reads every file whose key range overlaps the scan.</details>
 
-> [!CAUTION]
-> Breaks when: files keep arriving, one every 3 s, about 1,100 an hour. A GET for a missing key then probes 1,100 filters and still pays 1,100 × 0.008 ≈ 9 wasted block reads, close to the 10 reads per GET without filters. Every file adds filter and index RAM, and a key overwritten 1,000 times keeps 1,000 records on disk. The engine needs to merge files in the background.
-
 ## 6. Levels and compaction
 
-Compaction merges files in the background into levels. L0 is the pile of flushed files from section 5. From L1 down, each level is one sorted run: its files have key ranges that do not overlap.
+Filters lower the cost per file, but nothing bounds the number of files. One arrives every 3 s, about 1,100 an hour, so a GET for a missing key probes 1,100 filters and still pays 1,100 × 0.008 ≈ 9 wasted block reads, close to the 10 it paid before the filters existed. Every file also adds filter and index RAM, and a key overwritten 1,000 times keeps 1,000 records on disk. Merging files in the background bounds all three.
+
+Compaction merges files into levels. L0 is the pile of flushed files from section 4. From L1 down, each level is one sorted run: its files have key ranges that do not overlap.
 
 ### Key ranges by level
 
@@ -406,12 +387,9 @@ Cassandra's default is size-tiered (STCS). The other strategies worth knowing:
 
 <details><summary>2. Users write 50 MB/s, and leveled write amplification is 25. What disk write bandwidth does compaction need, and what happens if the disk delivers less?</summary>50 × 25 = 1.25 GB/s. If the disk delivers less, compaction falls behind and L0 files pile up. RocksDB slows writes at 20 L0 files and stops them at 36.</details>
 
-> [!CAUTION]
-> Breaks when: a key is deleted. Files are immutable, so a DELETE cannot remove the record from disk. Dropping only the newest copy during a compaction would expose an older copy in a lower level. Section 7 adds tombstones.
-
 ## 7. Tombstones and snapshots
 
-A DELETE writes a tombstone, a record that says the key is gone. Compaction removes the versions it hides, and later the tombstone itself.
+Files are immutable, so a DELETE cannot remove a record from disk, and dropping only the newest copy during a compaction would expose an older copy in a lower level. A DELETE writes a tombstone instead, a record that says the key is gone. Compaction removes the versions it hides, and later the tombstone itself.
 
 ### Deleting a key
 
@@ -464,12 +442,9 @@ Scans also pay for tombstones. A table used as a queue (insert, read the oldest,
 
 <details><summary>3. A queue table has 40,000 consumed rows at its head, and consumers delete 5,000 more each hour. When does a scan from the head start to fail?</summary>Each scan already reads 40,000 tombstones, past the 1,000 warning. It aborts at 100,000, which the table reaches after 60,000 / 5,000 = 12 hours. Compaction cannot help in time: it keeps each tombstone for <code>gc_grace_seconds</code>, 10 days by default.</details>
 
-> [!CAUTION]
-> Breaks when: the process crashes during a flush or compaction. The directory then holds finished files, half-written files, and obsolete inputs, and nothing records which ones form the database. Section 8 adds the MANIFEST.
-
 ## 8. MANIFEST and recovery
 
-A log of changes to the set of live files, the MANIFEST, tells the engine at restart which files form the database.
+A crash during a flush or compaction leaves the directory holding finished files, half-written files, and inputs that a finished compaction made obsolete. The file names do not say which of them hold the current data. The MANIFEST, a log of every change to the set of live files, answers that at restart.
 
 ### The MANIFEST
 
