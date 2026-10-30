@@ -38,7 +38,7 @@
   </defs>
 
   <rect class="bg" width="1600" height="1000"/>
-  <text class="title" x="56" y="54">A TLS 1.3 handshake: agree on a secret first, then prove who you are</text>
+  <text class="title" x="56" y="54">A TLS 1.3 handshake, message by message</text>
 
   <!-- encrypted band -->
   <rect class="band" x="56" y="450" width="1488" height="455"/>
@@ -70,8 +70,8 @@
   <text class="h" x="76" y="266">The client's key pair</text>
   <text class="small" x="76" y="291">Generated right here, one per</text>
   <text class="small" x="76" y="311">connection, thrown away at close.</text>
-  <text class="small" x="76" y="331">It has no certificate, and needs</text>
-  <text class="small" x="76" y="351">none: it claims to be nobody.</text>
+  <text class="small" x="76" y="331">It carries no certificate: the</text>
+  <text class="small" x="76" y="351">client does not identify itself.</text>
 
   <!-- 3. ServerHello -->
   <circle class="badge" cx="1180" cy="400" r="15"/><text class="step" x="1180" y="405" text-anchor="middle">3</text>
@@ -113,7 +113,7 @@
   <text class="small" x="76" y="648">key usage allows server auth</text>
   <text class="small" x="76" y="672">verify(leaf public key, transcript,</text>
   <text class="small" x="76" y="692">CertificateVerify) is valid</text>
-  <text class="small" x="76" y="716">any one of these fails, connection dies</text>
+  <text class="small" x="76" y="716">if any one fails, the connection closes</text>
 
   <!-- 7. Finished client -->
   <circle class="badge" cx="420" cy="812" r="15"/><text class="step" x="420" y="817" text-anchor="middle">7</text>
@@ -128,6 +128,6 @@
 
   <!-- MITM footnote -->
   <rect class="warn" x="56" y="924" width="1488" height="60"/>
-  <text class="h" x="76" y="950">Why a man in the middle cannot sit here</text>
-  <text class="small" x="76" y="972">It can run steps 2 and 3 with the client all day. Step 5 is where it dies: it has no leaf private key, and the signature covers the key share the client actually saw, so the real server's signature cannot be replayed.</text>
+  <text class="h" x="76" y="950">An attacker between the client and the server</text>
+  <text class="small" x="76" y="972">An attacker can complete steps 2 and 3 with the client. Step 5 fails: it holds no leaf private key, and the signature covers the key share the client saw, so the real server's signature cannot be replayed.</text>
 </svg>
