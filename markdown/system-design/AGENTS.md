@@ -4,18 +4,20 @@ These rules apply to every note under `markdown/system-design/`, in every subfol
 
 ## What a Note Is
 
-A note is a tutorial that a student writes as study material. The student is a software engineer with about ten years of experience who is preparing for staff-level roles. A reader learns the topic from the note on first read and comes back to it at any time.
+A note is a tutorial that a student writes as study material. The student is a software engineer with about ten to eleven years of experience who is learning for career growth and preparing for staff-level roles. Assume programming experience, but teach unfamiliar domain concepts before relying on them. A reader learns the topic from the note on first read and comes back to it at any time.
 
 A note has three goals, in this order. When two of them conflict, the earlier one wins.
 
 1. Correct: every fact, number, default, figure, and answer is right.
-2. Complete: the note covers everything in Coverage below.
-3. Simple to read: the note follows the shape, order, and figure rules below.
+2. Coherent and simple to read: the reader can follow the mechanism and its consequences without repeated interruptions.
+3. Complete within scope: cover the stated learning objective and the relevant items in Coverage below. Move supporting detail out of the main explanation when it interrupts learning.
+
+The shape and figure rules serve these goals. Do not add a diagram, calculation, quiz, or subsection merely to satisfy a template.
 
 ## Correctness
 
 - Check every number, default, and limit against the official documentation or the source code of the system it describes. When a default changed between versions, name the version ("the default since RocksDB 8.4").
-- Work out every piece of napkin math, and check its units.
+- Verify every calculation included, its assumptions, and its units. This is a correctness requirement for selected calculations, not a requirement to add math to every section.
 - Never use a mechanism before the section that adds it. A section counts only what exists so far: a section about filters counts a pile of files, because levels arrive in a later section.
 - Keep a figure and its prose in agreement: the same keys, numbers, and step numbers.
 - When a simpler statement would be wrong, keep the correct one and explain it.
@@ -23,28 +25,37 @@ A note has three goals, in this order. When two of them conflict, the earlier on
 
 ## Coverage
 
-Put each item in the section where it matters. Leave one out only when the topic has nothing to say about it, and then say so in one line.
+Use these items as a relevance checklist, not a mandatory section inventory. Include an item where it helps explain the mechanism, prevents a likely misconception, or changes a meaningful design decision. Omit irrelevant items without adding a sentence about their omission. Do not enumerate every variant, setting, or failure just because it exists.
 
-- The problem: the limit a simpler design hits, with numbers (a rate, a latency, a failure).
+- The problem: the limit a simpler design hits. Add numbers when they establish that limit or affect the design decision.
 - Alternatives: each simpler approach and the specific reason it falls short.
 - The mechanism, built in steps.
 - Logical vs physical: how the concept is stored or run (files, keys, messages, processes). Name pairs that are easy to confuse, such as rule vs descriptor vs Redis key, or slot ownership vs replication.
 - Non-functional requirements: how the mechanism meets latency, availability, consistency, durability, scale, memory, and operability targets.
 - Settings and variants that matter, with their trade-offs.
-- Failure modes: each failure, its cause, and the metric or alert that catches it.
+- Failure modes: the important failures, their causes, and the metrics or alerts that catch them.
 - Limits: what the mechanism does not solve, what is approximate and what is exact, and which choices fail open or fail closed.
-- Numbers: capacity math and the constants worth remembering.
+- Numbers: capacity math and constants that affect a conclusion. Do not calculate quantities merely because they can be calculated.
 - Interview use: when to bring the topic up, the questions interviewers ask, and what a staff-level answer adds.
-- Terms: define each new term (slot, quorum, lease, shard) where it first appears, with an example and the reason it exists.
+- Terms: explain the operation in plain language before introducing its technical name. Define necessary terms where they first appear. Introduce one representative algorithm name when recognition is useful; add alternatives only when their differences affect a decision. Do not invent substitute names for established terms.
 
 Keep a dependency's internals in its own note. A rate-limiter note uses Redis; Redis internals belong in a Redis note, linked. Include a lesson from an engineering blog only when it teaches a reusable pattern, and link the post inline.
 
+## Continuity and Detail
+
+- Build the main explanation around one concrete question or running example. Each paragraph explains what happens, why it happens, or why the next concept is needed.
+- Keep a detail in the main explanation only if the reader needs it to understand the mechanism, avoid a likely misconception, or make a meaningful design decision. Put useful field inventories, algorithm variants, policy schedules, and command walkthroughs in optional reference material or a separate linked note.
+- Teach the mental model before implementation commands. Put a runnable lab after the conceptual walkthrough when hands-on work is useful.
+- Use calculations when their result changes a conclusion, such as a capacity limit or an exposure window. State straightforward scaling relationships in prose; do not add pair-count or renewal arithmetic when the conclusion is already clear.
+- Explain straightforward facts in a paragraph. For example, a server needs a separately provisioned shared secret for each client; that fact alone does not need a many-to-one diagram.
+- Before finishing, read the main explanation continuously across headings. Check that new terms have been taught, the running example remains recognizable, and quizzes, callouts, reference details, or repeated summaries do not interrupt the reasoning.
+
 ## Note Shape
 
-Foundation notes in `01-` to `09-` use this shape. Design-problem notes in `10-problems/` use the 13 writing beats from the ADR (see Curriculum) and every other rule in this file.
+Foundation notes in `01-` to `09-` use this as a default organization, adapting or omitting parts that do not help the learning objective. Design-problem notes in `10-problems/` use the 13 writing beats from the ADR (see Curriculum) and every other rule in this file.
 
-1. The prompt: one interview question in a quote block, the final architecture as one figure, and a pre-quiz of 4 to 6 questions, each tagged with the section that answers it.
-2. Design sections: one numbered `##` section per step of the design, titled by what the step adds ("## 4. Flush to immutable SSTables"). The first is the simplest design that works. Each later section fixes the problem that the section above it ends on.
+1. The prompt: one concrete learning or interview question in a quote block. Add an overview figure only when it helps orient the reader. A pre-quiz is optional; do not front-load unfamiliar terminology before the explanation.
+2. Design sections: numbered `##` sections for coherent stages of understanding, titled by what each adds ("## 4. Flush to immutable SSTables"). Start with the simplest relevant design. Later sections resolve a demonstrated limitation or introduce a clearly stated additional requirement; do not split every small fact into its own section.
 3. Incidents: one `###` per failure, named by its symptom, with one line of observable signal and a single-block `<details><summary>Cause and fix</summary>…</details>` that names the section holding the fix.
 4. What this does not solve: the limits, and the choices that fail open or fail closed.
 5. Interview Use: a table of interviewer questions with a good answer and what a staff answer adds, the problems that use the note, and the mistakes that cost points.
@@ -60,24 +71,24 @@ Rules for the shape:
 
 ## Building on Earlier Sections
 
-- Each design section adds to the design built so far. Its problem is the "Breaks when" alert of the section above, so do not restate that problem.
-- Add a short recap only when a section depends on something far back in the note or in another note. State the one fact the section needs and link its source.
+- Each design section builds on what the reader already understands. Use a short prose bridge to explain the remaining limitation or the additional requirement that motivates the next section.
+- Distinguish a missing guarantee from an optional extension. For example, mTLS adds client identity when a system requires it; its absence does not make ordinary server-authenticated TLS a broken design.
+- Add a brief recap when it helps connect the reasoning, without repeating a full explanation. Link prerequisite material from other notes.
 - Refer to other parts of the note by section number ("step 2 in section 4", "section 7 adds tombstones").
 
-## Order Inside a Design Section
+## Teaching Within a Design Section
 
-Use the parts that apply, in this order:
+Choose the structure that makes the explanation easiest to follow. These are tools, not required slots or a fixed sequence:
 
-1. One line on what the section adds.
-2. The figure.
-3. The walkthrough: a step table keyed to numbered markers when the figure is dense, or labels on the figure when it is light.
-4. The general rule, after the worked example. Add a second example when one example cannot show the rule, for example one Bloom filter, then a GET across ten files.
-5. Napkin math in a `text` fence, next to the claim it supports.
-6. At most one side note per `###` block: a `[!NOTE]`, `[!TIP]` or `[!WARNING]` alert on a related side topic, placed directly after the paragraph it comments on. Keep it to two sentences, about 200 characters. Longer material, or anything the section needs, is main content: write it as a paragraph or a table. An unrelated topic goes in its own note, linked. The rule from item 4 may be an `[!IMPORTANT]` alert; it is not a side note.
-7. Check yourself: two or three single-block `<details>` questions with hidden answers. Each applies the mechanism to new numbers or a new key instead of asking for a definition.
-8. A `[!CAUTION]` alert that starts "Breaks when:" and names the problem the next section fixes. The last design section has none.
+- Explain the mechanism with connected prose and a concrete example; derive the general rule once the reader has enough context.
+- Add a figure only when it clarifies relationships, sequence, or state that prose alone makes difficult. Use numbered walkthroughs for dense figures, not for simple ones.
+- Add a second example only when it teaches something the first cannot.
+- Place any necessary napkin math beside the claim it supports, using a `text` fence when that makes the calculation easier to follow.
+- Use callouts sparingly for a rule or failure the reader might otherwise miss. Keep supporting asides short; put longer optional material after the main explanation or in a linked note.
+- Place application questions after a coherent group of concepts, with hidden answers in single-block `<details>` elements. There is no per-section question quota. Do not repeat pre-quiz questions verbatim simply to fill a section.
+- Use a "Breaks when:" caution only for an actual failure with a consequence worth highlighting. Ordinary transitions and optional extensions belong in prose; do not manufacture a failure to connect sections.
 
-One `###` block holds one idea. Split a block that explains two mechanisms.
+Keep related ideas together when separating them would interrupt the explanation. Add a `###` heading when it helps the reader navigate a distinct subtopic, not for every small fact.
 
 ## One Running Example
 
@@ -87,8 +98,8 @@ Carry one concrete example through the note when the topic allows it: the same k
 
 The root `AGENTS.md` rules for diagrams still apply. In addition:
 
-- Every mechanism gets a figure. The prose explains what the figure cannot show: what changed and why.
-- When a mechanism grows across sections, redraw the same figure in each section. Draw the parts from earlier sections in grey and the parts this section adds in the accent colour, with a legend ("from section 3", "new here"). Do not use before/after pairs or toggles to show an addition.
+- A mechanism gets a figure only when the visual makes it substantially easier to understand. Omit figures that restate a simple paragraph. The prose explains the reasoning and consequences the figure cannot show.
+- When another figure is needed as a mechanism grows, reuse the layout so the reader can recognize existing parts. Draw earlier parts in grey and additions in the accent colour, with a legend ("from section 3", "new here"). Do not redraw an unchanged diagram at every section or use before/after pairs or toggles merely to show an addition.
 - Put labels inside the figure. The prose under it names the change and refers only to elements the figure shows.
 - Give each colour one meaning: the accent for new parts, orange for the highlighted path or a cost, green for a good outcome, and grey for existing parts. Do not repeat a colour's meaning with a second marker such as a "NEW" badge.
 - Keep figure text at 14px or more in a figure 1200 units wide.
