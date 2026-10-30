@@ -10,18 +10,18 @@
     .foot  { fill:#344054; font-size:15px; }
   </style>
   <rect width="1200" height="440" rx="14" fill="#ffffff"/>
-  <text x="32" y="40" class="title">Four partitions, each with one leader and two followers, over four nodes</text>
+  <text x="32" y="40" class="title">Four shards, each with one leader and two followers, over four machines</text>
   <rect x="902" y="24" width="18" height="12" rx="3" fill="#2563eb"/>
   <text x="928" y="35" class="leg">leader</text>
   <rect x="1012" y="24" width="18" height="12" rx="3" fill="#f2f4f7" stroke="#d0d5dd"/>
   <text x="1038" y="35" class="leg">follower</text>
 
-  <text x="380"  y="92" text-anchor="middle" class="hd">node 1</text>
-  <text x="580"  y="92" text-anchor="middle" class="hd">node 2</text>
-  <text x="780"  y="92" text-anchor="middle" class="hd">node 3</text>
-  <text x="980"  y="92" text-anchor="middle" class="hd">node 4</text>
+  <text x="380"  y="92" text-anchor="middle" class="hd">machine 1</text>
+  <text x="580"  y="92" text-anchor="middle" class="hd">machine 2</text>
+  <text x="780"  y="92" text-anchor="middle" class="hd">machine 3</text>
+  <text x="980"  y="92" text-anchor="middle" class="hd">machine 4</text>
 
-  <text x="60" y="144" class="rw">partition 0</text>
+  <text x="60" y="144" class="rw">shard 0</text>
   <rect x="300" y="112" width="160" height="50" rx="8" fill="#2563eb"/>
   <text x="380" y="143" text-anchor="middle" class="ld">leader</text>
   <rect x="500" y="112" width="160" height="50" rx="8" fill="#f2f4f7" stroke="#d0d5dd"/>
@@ -29,7 +29,7 @@
   <rect x="700" y="112" width="160" height="50" rx="8" fill="#f2f4f7" stroke="#d0d5dd"/>
   <text x="780" y="143" text-anchor="middle" class="fo">follower</text>
 
-  <text x="60" y="204" class="rw">partition 1</text>
+  <text x="60" y="204" class="rw">shard 1</text>
   <rect x="500" y="172" width="160" height="50" rx="8" fill="#2563eb"/>
   <text x="580" y="203" text-anchor="middle" class="ld">leader</text>
   <rect x="700" y="172" width="160" height="50" rx="8" fill="#f2f4f7" stroke="#d0d5dd"/>
@@ -37,7 +37,7 @@
   <rect x="900" y="172" width="160" height="50" rx="8" fill="#f2f4f7" stroke="#d0d5dd"/>
   <text x="980" y="203" text-anchor="middle" class="fo">follower</text>
 
-  <text x="60" y="264" class="rw">partition 2</text>
+  <text x="60" y="264" class="rw">shard 2</text>
   <rect x="700" y="232" width="160" height="50" rx="8" fill="#2563eb"/>
   <text x="780" y="263" text-anchor="middle" class="ld">leader</text>
   <rect x="900" y="232" width="160" height="50" rx="8" fill="#f2f4f7" stroke="#d0d5dd"/>
@@ -45,7 +45,7 @@
   <rect x="300" y="232" width="160" height="50" rx="8" fill="#f2f4f7" stroke="#d0d5dd"/>
   <text x="380" y="263" text-anchor="middle" class="fo">follower</text>
 
-  <text x="60" y="324" class="rw">partition 3</text>
+  <text x="60" y="324" class="rw">shard 3</text>
   <rect x="900" y="292" width="160" height="50" rx="8" fill="#2563eb"/>
   <text x="980" y="323" text-anchor="middle" class="ld">leader</text>
   <rect x="300" y="292" width="160" height="50" rx="8" fill="#f2f4f7" stroke="#d0d5dd"/>
@@ -54,5 +54,5 @@
   <text x="580" y="323" text-anchor="middle" class="fo">follower</text>
 
   <rect x="32" y="364" width="1136" height="56" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
-  <text x="600" y="398" text-anchor="middle" class="foot">Every node holds one leader and two followers, so every node takes writes and no node holds two copies of one partition.</text>
+  <text x="600" y="398" text-anchor="middle" class="foot">Every machine holds one leader and two followers, so every machine takes writes and none holds two copies of one shard.</text>
 </svg>

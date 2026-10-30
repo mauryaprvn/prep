@@ -17,22 +17,22 @@
     .leg   { fill:#667085; font-size:14px; }
   </style>
   <rect width="1200" height="430" rx="14" fill="#ffffff"/>
-  <text x="32" y="40" class="title">A read that names the partition key, and a read that does not</text>
+  <text x="32" y="40" class="title">A read that names the shard key, and a read that does not</text>
 
   <rect x="32" y="64" width="544" height="266" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
   <text x="304" y="96" text-anchor="middle" class="ptl">WHERE account_id = 42</text>
   <rect x="124" y="120" width="360" height="44" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
-  <text x="304" y="148" text-anchor="middle" class="bt">the router knows the partition</text>
+  <text x="304" y="148" text-anchor="middle" class="bt">the router knows the shard</text>
   <line x1="304" y1="170" x2="304" y2="204" stroke="#15803d" stroke-width="2" marker-end="url(#sv)"/>
   <rect x="236" y="212" width="136" height="48" rx="10" fill="#ecfdf5" stroke="#86efac"/>
-  <text x="304" y="242" text-anchor="middle" class="bt">partition 23</text>
+  <text x="304" y="242" text-anchor="middle" class="bt">shard 23</text>
   <rect x="124" y="280" width="360" height="40" rx="8" fill="#ecfdf5" stroke="#86efac"/>
   <text x="304" y="306" text-anchor="middle" class="good">p50 2 ms  ·  p99 20 ms</text>
 
   <rect x="624" y="64" width="544" height="266" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
   <text x="896" y="96" text-anchor="middle" class="ptl">WHERE status = 'failed'</text>
   <rect x="716" y="120" width="360" height="44" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
-  <text x="896" y="148" text-anchor="middle" class="bt">every partition has to be asked</text>
+  <text x="896" y="148" text-anchor="middle" class="bt">every shard has to be asked</text>
   <line x1="896" y1="170" x2="896" y2="186" stroke="#c2410c" stroke-width="2"/>
   <line x1="672" y1="186" x2="1120" y2="186" stroke="#c2410c" stroke-width="2"/>
   <g>
@@ -59,5 +59,5 @@
   <text x="896" y="306" text-anchor="middle" class="bad">the answer waits for the slowest of 64</text>
 
   <rect x="32" y="352" width="1136" height="56" rx="10" fill="#fff7ed" stroke="#fdba74"/>
-  <text x="600" y="387" text-anchor="middle" class="foot">1 − 0.99^64 ≈ 47%  of these reads meet at least one slow partition</text>
+  <text x="600" y="387" text-anchor="middle" class="foot">1 − 0.99^64 ≈ 47%  of these reads meet at least one slow shard</text>
 </svg>

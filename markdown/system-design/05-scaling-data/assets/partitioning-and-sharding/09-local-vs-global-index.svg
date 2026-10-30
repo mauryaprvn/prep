@@ -20,15 +20,15 @@
   <text x="32" y="40" class="title">The support lookup by payment_id, through a local index and through a global index</text>
 
   <rect x="32" y="64" width="1136" height="266" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
-  <text x="600" y="96" text-anchor="middle" class="ptl">local index: the entry sits in the partition that holds the row</text>
+  <text x="600" y="96" text-anchor="middle" class="ptl">local index: the entry sits in the shard that holds the row</text>
   <rect x="300" y="116" width="180" height="110" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
   <rect x="510" y="116" width="180" height="110" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
   <rect x="720" y="116" width="180" height="110" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
   <rect x="930" y="116" width="180" height="110" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
-  <text x="390"  y="140" text-anchor="middle" class="bt">partition 0</text>
-  <text x="600"  y="140" text-anchor="middle" class="bt">partition 1</text>
-  <text x="810"  y="140" text-anchor="middle" class="bt">partition 2</text>
-  <text x="1020" y="140" text-anchor="middle" class="bt">partition 3</text>
+  <text x="390"  y="140" text-anchor="middle" class="bt">shard 0</text>
+  <text x="600"  y="140" text-anchor="middle" class="bt">shard 1</text>
+  <text x="810"  y="140" text-anchor="middle" class="bt">shard 2</text>
+  <text x="1020" y="140" text-anchor="middle" class="bt">shard 3</text>
   <rect x="312" y="152" width="156" height="28" rx="6" fill="#ffffff" stroke="#e4e7ec"/>
   <rect x="522" y="152" width="156" height="28" rx="6" fill="#ffffff" stroke="#e4e7ec"/>
   <rect x="732" y="152" width="156" height="28" rx="6" fill="#ffffff" stroke="#e4e7ec"/>
@@ -54,20 +54,20 @@
   <line x1="600"  y1="258" x2="600"  y2="232" stroke="#c2410c" stroke-width="2" marker-end="url(#io)"/>
   <line x1="810"  y1="258" x2="810"  y2="232" stroke="#c2410c" stroke-width="2" marker-end="url(#io)"/>
   <line x1="1020" y1="258" x2="1020" y2="232" stroke="#c2410c" stroke-width="2" marker-end="url(#io)"/>
-  <text x="600" y="312" text-anchor="middle" class="bad">the read asks all 64 partitions; the write stays inside one, in one transaction</text>
+  <text x="600" y="312" text-anchor="middle" class="bad">the read asks all 64 shards; the write stays inside one, in one transaction</text>
 
   <rect x="32" y="350" width="1136" height="258" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
-  <text x="600" y="382" text-anchor="middle" class="ptl">global index: a partitioned table of its own, keyed by payment_id</text>
+  <text x="600" y="382" text-anchor="middle" class="ptl">global index: a sharded table of its own, keyed by payment_id</text>
 
   <text x="60" y="414" class="tag">READ</text>
   <rect x="116" y="398" width="150" height="48" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
   <text x="191" y="428" text-anchor="middle" class="bt">read p-7fa3</text>
   <line x1="268" y1="422" x2="300" y2="422" stroke="#15803d" stroke-width="2" marker-end="url(#iv)"/>
   <rect x="308" y="398" width="230" height="48" rx="10" fill="#ecfdf5" stroke="#86efac"/>
-  <text x="423" y="428" text-anchor="middle" class="bt">index partition 2</text>
+  <text x="423" y="428" text-anchor="middle" class="bt">index shard 2</text>
   <line x1="540" y1="422" x2="572" y2="422" stroke="#15803d" stroke-width="2" marker-end="url(#iv)"/>
   <rect x="580" y="398" width="230" height="48" rx="10" fill="#ecfdf5" stroke="#86efac"/>
-  <text x="695" y="428" text-anchor="middle" class="bt">data partition 0</text>
+  <text x="695" y="428" text-anchor="middle" class="bt">data shard 0</text>
   <text x="1140" y="428" text-anchor="end" class="good">two reads, one partition each</text>
 
   <text x="60" y="516" class="tag">WRITE</text>
@@ -76,8 +76,8 @@
   <line x1="268" y1="520" x2="328" y2="498" stroke="#c2410c" stroke-width="2" marker-end="url(#io)"/>
   <line x1="268" y1="530" x2="328" y2="554" stroke="#c2410c" stroke-width="2" marker-end="url(#io)"/>
   <rect x="340" y="472" width="230" height="44" rx="10" fill="#fff7ed" stroke="#fdba74"/>
-  <text x="455" y="500" text-anchor="middle" class="bt">data partition 0</text>
+  <text x="455" y="500" text-anchor="middle" class="bt">data shard 0</text>
   <rect x="340" y="534" width="230" height="44" rx="10" fill="#fff7ed" stroke="#fdba74"/>
-  <text x="455" y="562" text-anchor="middle" class="bt">index partition 2</text>
-  <text x="1140" y="528" text-anchor="end" class="bad">two partitions, and the index entry can lag</text>
+  <text x="455" y="562" text-anchor="middle" class="bt">index shard 2</text>
+  <text x="1140" y="528" text-anchor="end" class="bad">two shards, and the index entry can lag</text>
 </svg>

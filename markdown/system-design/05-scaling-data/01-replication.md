@@ -1,559 +1,290 @@
 # Replication
 
-## 1. The prompt
+Your service runs on one database and it has been completely fine. Backups run nightly, the disk is healthy, and nobody has had to think about it in a year.
 
-> "One Postgres node holds the `payments` table of a payment service. It takes 4,000 writes a second, serves 40,000 reads a second, and holds 1.2 TB. Two product rules apply: a payment that returned `201 Created` must never disappear, and the payer must see the new balance on the next read. What does a second copy of the data buy, when does the client hear `201`, and what does that next read see?"
+Then one of three things happens. The machine dies at 3 a.m. and you discover that "nightly backup" means you just lost up to a day of orders. Or reads grow until the database burns all its CPU serving them and writes start queueing behind. Or someone asks how you'll do a minor version upgrade without a maintenance window, and the honest answer is that you can't.
 
-One transaction carries the whole note. Account 42 pays 25.00, so the balance moves from 100000 cents to 97500 cents.
+All three have the same fix: keep more than one copy of the data, on more than one machine. That's replication. It's the foundation under almost everything else in distributed systems, and it introduces a specific family of bugs that this note is mostly about.
 
-```sql
-BEGIN;
-INSERT INTO payments (id, account_id, amount_cents) VALUES ('p-7fa3', 42, 2500);
-UPDATE accounts SET balance_cents = balance_cents - 2500 WHERE id = 42;
-COMMIT;
-```
+## 1. One leader, many followers
 
-The node answers the current write rate. It still fails three separate requirements.
+The obvious way to keep two copies in sync is to let both machines accept writes. That turns out to be the hardest design in the whole topic, for reasons we'll get to in section 7, so almost nobody starts there.
 
-| Requirement | One node |
-|---|---|
-| Durability | the node and its disk fail together, so the data has one failure domain |
-| Read capacity | every read competes with every write for the same cores |
-| Availability | a minor version upgrade is a write outage |
+Instead you nominate one machine as the **leader** (you'll also see "primary" or "master"). Every write goes to the leader. The other machines are **followers** (also "replicas", "standbys", "secondaries"), and they never accept writes from clients. They get their data from the leader and from nowhere else.
 
-Replication keeps the same data on more than one node. Each section adds one mechanism and ends at the limit that forces the next one.
+The leader sends every change it makes to each follower, and each follower applies those changes in the same order the leader did. Because the order is identical and the starting point was identical, the followers end up in the same state. Order is doing real work in that sentence: if two followers applied the same set of changes in different orders, they'd disagree about a row that was written twice.
 
-| Section | What it adds | Limit that forces the next section |
-|---|---|---|
-| 2 | a second copy, and the unit that the leader ships | nothing yet says when the copy arrives |
-| 3 | one asynchronous follower | a confirmed write can disappear at failover |
-| 4 | reads from the follower | the payer reads a balance older than their own payment |
-| 5 | the commit waits for a follower | one slow follower stalls every commit |
-| 6 | automatic failover and fencing | one leader is still a single point of coordination |
-| 7 | quorum writes with no leader | concurrent writes have no order between them |
-| 8 | two leaders that both accept writes | conflicts need an explicit resolution rule |
-| 9 | logical copies for other systems | the copy is a derived system with its own failures |
+This buys you all three things from the opening. If the leader's disk dies, a follower still has the data. If reads are drowning you, followers can serve them. And an upgrade becomes a staged operation: upgrade a follower, promote it, upgrade the old leader.
 
-## 2. One copy, and the unit the leader ships
+It also raises the question this whole note answers: when the leader tells a client "saved", what has actually happened on the other machines? Before we can get there, we need to know what the leader is actually sending.
 
-A read on the single node costs about 0.3 ms of CPU, because it is an index lookup that the buffer cache answers. A write transaction costs about 0.5 ms.
+## 2. What actually gets sent
 
-```text
-reads   0.3 ms × 40,000/s = 12 cores
-writes  0.5 ms ×  4,000/s =  2 cores
-                            ────────
-                            14 of the 16 cores on the node
-```
+You have a few options for what to put on the wire, and the choice has consequences that show up much later.
 
-Reads use six times the CPU that writes use. A second copy that serves reads therefore buys more capacity than a bigger node does, and it also removes the single failure domain.
+**Send the SQL statement.** The leader forwards `UPDATE accounts SET balance = balance - 25 WHERE id = 42` and the follower runs it. Simple, compact, and subtly broken. Any statement calling `NOW()`, `RANDOM()` or `UUID()` produces a different result on each machine, so the copies silently diverge. Statements with side effects and triggers can diverge too. MySQL supported this for years and it caused enough grief that row-based replication became the default.
 
-A copy needs a source of truth for the order of changes. Postgres already has one: every change goes into the write-ahead log (WAL) before it reaches a data page. The WAL is an ordered byte stream, and a position in it is a log sequence number (LSN). The pay transaction above occupies one range of that stream.
+**Send the write-ahead log.** Every serious database already writes each change to an append-only log before touching the data files, so it can recover from a crash. That log is an exact, ordered record of every byte that changed, and it's already on disk. So just ship it. The follower replays the log and reaches a byte-identical state. This is **physical replication**, and it's what Postgres streaming replication does.
 
-Four units are in common use, and the choice sets what the copy can do.
+Physical replication is fast because the follower isn't re-deciding anything, it's applying changes that the leader already computed and validated. The cost is that the log describes changes at the level of disk pages, so both machines must run the same major version and the same page layout. A Postgres 16 follower cannot replay a Postgres 17 leader's WAL.
 
-| Unit | What travels | Cost of the choice |
-|---|---|---|
-| SQL statement | the text of the statement | `now()` and `random()` give a different result on each node |
-| Write-ahead log | byte-level page changes | the copy must run the same major version and page layout |
-| Logical row change | the row before and after, per table | more CPU to decode, and no copy of index files |
-| Command stream | the client command, as Redis replicas receive it | the copy must apply commands in the same order |
+**Send logical row changes.** Decode the log into a stream of "row X in table Y changed from this to that". This costs more CPU to produce, but it decouples the two sides: different versions, different storage engines, even an entirely different system on the receiving end. This is how you feed a search index or a data warehouse, how you do a major version upgrade with seconds of downtime, and what change data capture tools like Debezium consume.
 
-Physical replication of the WAL is the default for a database such as Postgres, because the receiver applies bytes that the sender already proved valid. Logical replication costs more CPU, and section 9 shows what that extra cost buys.
+For keeping replicas of your database, use physical replication; it's the default for good reason. Use logical replication when the receiver isn't an identical copy of the sender. Section 8 of [Derived Data: Failure Modes and Repair](../08-async/03-derived-data-failure-modes.md) covers what happens to those downstream copies when they drift.
 
-> [!IMPORTANT]
-> A replica that applies the WAL is a copy of the storage, not a copy of the queries. It therefore reproduces corruption that the leader wrote, and it reproduces `DELETE FROM payments` in about the time the leader took. Replication protects against lost hardware. It does not protect against a bad command or a bad deployment. Only a backup with point-in-time recovery does, and section 3 of [Multi-Region and Disaster Recovery](03-multi-region-and-disaster-recovery.md) covers it.
+A warning that applies to all three, and it's the most important sentence in this section: **a replica is not a backup.** Replication faithfully copies whatever the leader did, including `DROP TABLE orders`. That statement reaches your replicas in milliseconds and destroys the data there too. Replication protects you from a machine dying. Only a backup protects you from a command.
 
-## 3. One asynchronous follower
+Now, the actual question: how long does the leader wait for the followers before it answers the client?
 
-The leader keeps a sender process per follower. The sender reads the WAL and writes it to a receiver on the follower. The receiver writes the bytes to its own WAL, flushes them, and a separate process replays them into data pages.
+## 3. Asynchronous replication, and the window it leaves open
 
-![The path of one WAL record from the leader's commit to a visible row on the follower, with the four positions that Postgres reports](assets/replication/01-wal-path.svg)
+The default almost everywhere is to not wait at all. The leader writes the change to its own log, flushes it to its own disk, tells the client "saved", and separately, on its own schedule, ships the change to followers. That's **asynchronous replication**.
 
-Four positions on that path have names, because each one answers a different question.
+It's fast, because the client's latency doesn't include a network round trip to anyone. It's also resilient in a specific way people undervalue: if a follower is slow, or down, or someone forgot to turn it back on after maintenance, the leader doesn't care. Writes keep working at full speed.
 
-| Position | Means | Survives |
-|---|---|---|
-| `sent_lsn` | the leader's sender wrote the bytes to the socket | nothing; the bytes may still be in flight |
-| `write_lsn` | the follower gave the bytes to its operating system | a crash of the follower's Postgres process |
-| `flush_lsn` | the follower flushed the bytes to its disk | a crash of the follower's host |
-| `replay_lsn` | the follower applied the bytes, so a reader there sees the row | a crash of the follower's host |
+The change doesn't reach a follower instantly, though, and the gap is **replication lag**. It's worth being precise about what you're measuring, because a change passes through four distinct states on its way, and each one means something different.
 
-`pg_stat_replication` on the leader reports all four, plus `write_lag`, `flush_lag` and `replay_lag` as time intervals. The time form is the useful one for an alert. Seconds of lag translate into lost writes and stale reads, and a byte count does not.
+![One change travelling from the leader's commit to a visible row on the follower, with the four positions Postgres reports](assets/replication/01-wal-path.svg)
 
-Asynchronous means the leader does not wait for any of those four positions. It flushes its own WAL, commits, and returns `201 Created`. The pay transaction reaches account 42 on the follower a short time later.
+In Postgres you can watch all four in `pg_stat_replication`. The leader has **sent** the bytes to the socket; the follower has **written** them to its operating system; the follower has **flushed** them to its disk; the follower has **replayed** them into its data files. Only after that last step can a query on the follower see the row.
 
-```text
-healthy, same availability zone        1 to 5 ms of replay lag
-during a 4 GB bulk load               30 to 60 s, because replay is one process
-```
+The distinction between flushed and replayed is the one that catches people. A follower can hold every byte safely on disk and still answer queries with data from ten seconds ago, because it hasn't applied them yet. When someone quotes you a lag number, ask which one they mean.
 
-Replay is the ceiling that surprises people. One Postgres process applies the WAL on a follower, so a follower cannot use eight cores to catch up with a leader that used eight cores to write. At 4,000 transactions a second and 0.2 ms of replay work each, replay needs 0.8 of one core and keeps up. At 40,000 writes a second it cannot. MySQL applies the relay log with several worker threads and raises that ceiling, at the cost of extra rules to keep the apply order safe.
+Healthy lag on a local network is a few milliseconds. It is not bounded, though, and it blows out exactly when you'd least like it to: during a bulk import, a long-running `VACUUM`, or a network hiccup. One structural reason, specific to Postgres, is that replay is single-threaded. One process applies the log on the follower, so a follower cannot use eight cores to keep up with a leader that used eight cores to generate the work. MySQL applies its relay log with several worker threads and raises that ceiling.
 
-> [!WARNING]
-> A follower that falls behind needs WAL that the leader has not yet recycled. A replication slot gives that guarantee by design, so the leader keeps the WAL until the follower consumes it. A follower that stays down therefore fills the leader's disk and stops the leader. Cap the slot with `max_slot_wal_keep_size` and alert on slot size, or accept that one dead follower takes the primary with it.
+Here's the part that matters. Say account 42 just paid 25.00, the balance went from 100000 to 97500, the customer saw a confirmation, and the leader's host dies before that change ships.
 
-### The window that async replication leaves open
+![Commits on the leader, the follower's position behind them, and the commits that exist on only one machine](assets/replication/02-lag-window.svg)
 
-![Six commits on the leader, the follower's replay position behind them, and the commits that no other node holds when the leader dies](assets/replication/02-lag-window.svg)
+Every change the leader confirmed but hadn't yet shipped exists on exactly one machine, and that machine is gone. You promote a follower, and the balance there still reads 100000. The payment is not pending or queued anywhere; it never existed outside the dead machine. The customer holds a receipt for it.
 
-The leader confirmed the pay transaction at `0x1A/40` and died with the follower at `0x1A/18`. Two commits sit between those positions, so they exist on exactly one node, and that node is gone. A promotion of the follower loses both, and the payer already holds a `201 Created` for `p-7fa3`.
+**The amount of data you can lose equals the replication lag at the instant of failure.** Not the average lag, the worst lag, because failures don't wait for a convenient moment. If lag spikes to 40 seconds during your nightly import, then for that window you're risking 40 seconds of writes.
 
-The size of the window is `flush_lag` at the moment of failure, which is 20 ms in the figure. Nothing bounds that number. A follower that pauses for 40 s during a bulk load holds a 40 s window at that moment. The exposure therefore follows the worst lag, not the average one.
+For a lot of systems that's an acceptable trade and you should say so out loud rather than pretend otherwise. For anything involving money, it isn't. Section 5 closes the window. But first there's a bug waiting in the thing we built replicas for in the first place.
 
-That breaks the first product rule from section 1. Section 5 closes the window, and the next section shows why the second rule needs an answer first.
+## 4. Reading from a replica, and the bug it creates
 
-### Check yourself
+Point your read traffic at the followers and the leader is suddenly doing almost no work. This is the single most effective scaling move available to most applications, because most applications read far more than they write.
 
-<details><summary>1. A dashboard shows <code>replay_lag</code> of 12 s and <code>flush_lag</code> of 20 ms. Which number bounds the data loss at failover, and which bounds the stale read?</summary>Data loss is bounded by <code>flush_lag</code>, so 20 ms of commits exist on one node only. The stale read is bounded by <code>replay_lag</code>, so a reader on the follower sees the world as it was 12 s ago. The gap between the two numbers means the follower has the bytes on disk but has not applied them. A long query on the follower is the usual cause.</details>
+Then you ship it, and support forwards a complaint. A customer paid 25.00, saw the confirmation, went straight to their account page, and the balance still showed the old 100000. They refreshed a second later and it was correct.
 
-<details><summary>2. Why does a second follower not raise the write rate the cluster accepts?</summary>Every follower replays every write, so each one carries the full 4,000 transactions a second. Followers divide the read load and never divide the write load. Only partitions do that, which is the subject of the <a href="02-partitioning-and-sharding.md">Partitioning and Sharding</a> note.</details>
+![The customer writes through the leader and reads through a follower a few milliseconds later, getting the balance from before their own payment](assets/replication/03-read-your-writes.svg)
 
-## 4. Reads from the follower
+Nothing is broken, which is the maddening part. The write went to the leader. The read went to a follower that hadn't replayed it yet, and that follower returned a perfectly accurate picture of the world as it was a few milliseconds earlier, which happened to be just before the customer's own payment.
 
-Point read traffic at the follower and the leader keeps 2 cores of write work plus its own share of reads. Three followers serve 40,000 reads a second with room to grow, and the leader no longer competes with them.
+This is a **read-your-writes** violation, and it's the first of four guarantees you silently gave up when you added a replica:
 
-The payer now breaks. Their browser writes through the leader and reads through the follower, and the read arrives before the replay does.
+- **Read your writes**: after you write something, you can read it back. Broken above.
+- **Monotonic reads**: you never see time go backwards. If two consecutive reads hit two different followers, one further behind than the other, a user watches their change appear and then disappear. This one generates furious bug reports.
+- **Consistent prefix**: you see causally related writes in the order they happened. Otherwise you can see a reply to a comment that doesn't exist yet.
+- **Bounded staleness**: the data you read is at most N seconds old. Without a limit, a badly lagging follower can serve data from last Tuesday with no indication anything is wrong.
 
-![The payer writes through the leader and reads through a follower 8 ms later, so the balance reads as the value before the payment](assets/replication/03-read-your-writes.svg)
+A single database gives you all four for free, which is why nobody thinks about them until the day they add a replica.
 
-The client holds a `201 Created` for payment `p-7fa3` and reads `balance_cents = 100000`. Nothing is corrupt. The follower is a correct copy of an earlier moment.
+There are three fixes, and the right choice depends on the read.
 
-Four separate guarantees fail in this setup, and each one needs its own fix.
+**Send the read to the leader.** The simplest thing that works. The catch is that it gives back the capacity you were trying to gain, so apply it surgically: route the handful of reads that immediately follow a write to the leader, and leave everything else on followers. The account page straight after a payment goes to the leader. The transaction history from last March doesn't.
 
-| Guarantee | What the client sees without it | Fix |
-|---|---|---|
-| Read your writes | the balance before their own payment | route the client to the leader, or wait for an LSN |
-| Monotonic reads | 97500, then 100000 again on the next read | pin the client to one follower |
-| Consistent prefix | the payment row before the account row that pays for it | one ordered log, so one partition or one leader |
-| Bounded staleness | an unknown age, with no limit | eject a follower from the pool above a lag threshold |
-
-A single-node design gives all four for free. That is the real cost of the second copy, and it is why the second product rule in section 1 needs an explicit mechanism.
-
-### Three ways to keep read-your-writes
-
-The first way sends the read to the leader. Simple, correct, and it gives back the read capacity that the follower was supposed to add. Apply it to the account balance alone, and leave the payment history on followers.
-
-The second way passes the write position with the client. The leader returns the LSN that the commit reached, the client sends it with the next read, and the follower waits for its own replay to pass that position.
+**Carry the write position with the user.** When the leader commits, it knows the exact log position of that commit. Hand that position back to the client, have the client send it with the next read, and have the follower wait until it has replayed past that position before answering.
 
 ```sql
--- on the leader, in the same transaction as the pay
-SELECT pg_current_wal_lsn();          -- 0x1A/40, returned to the client
+-- on the leader, right after the write
+SELECT pg_current_wal_lsn();            -- returns e.g. 1A/40, hand this to the client
 
--- on the follower, before the read, outside any transaction block
-CALL pg_wal_replay_wait('1A/40', 50); -- Postgres 18 and later, 50 ms timeout
-SELECT pg_last_wal_replay_lsn();      -- any version: compare, then retry or read the leader
+-- on the follower, before serving that client's next read
+CALL pg_wal_replay_wait('1A/40');       -- Postgres 18+, blocks until replay passes it
 ```
 
-This keeps the read on the follower and moves the wait to the one request that needs it. The token travels in a cookie, a header, or a session row. `pg_wal_replay_wait` is a procedure and it must run outside a transaction block, because an open snapshot would block the replay it waits for. The cost is a client that must carry the position, and a policy for the case where the wait expires.
+This is precise: you pay the wait only on the one request that actually needs it, and it costs nothing when lag is low. The price is plumbing, since the position has to ride along in a cookie, header or session, and you need a policy for when the wait takes too long. (`pg_wal_replay_wait` is a procedure and must run outside a transaction block, because an open snapshot would block the very replay it's waiting for.)
 
-The third way pins a session to one node for a short period. It gives monotonic reads cheaply and gives read-your-writes only while the pin holds. A deployment that moves the session breaks it silently, so treat it as a cheap improvement rather than a guarantee.
+**Pin the session to one replica.** Route a given user to the same follower for a few minutes. This gets you monotonic reads cheaply, and read-your-writes only as long as the pin holds. It's a decent cheap improvement, not a guarantee.
 
-### Two failure modes the follower adds
-
-A long read on the follower blocks replay, because replay wants to remove a row version that the read still needs. Postgres waits for `max_standby_streaming_delay`, 30 s by default, and then cancels the query with `ERROR: canceling statement due to conflict with recovery`. Raise the delay and reads win at the cost of lag. Lower it and lag wins at the cost of cancelled reports.
-
-`hot_standby_feedback = on` solves the same conflict from the other end. The follower tells the leader which row versions its readers still need, and the leader's vacuum leaves them alone. The cost moves to the leader as table bloat, and one forgotten analytics query on a follower can bloat the leader's tables for hours.
+One thing never to do: add a `sleep(100ms)` after writes and hope. Lag is unbounded, so the sleep is useless precisely when it matters, and it slows down every write that was fine anyway.
 
 > [!CAUTION]
-> Do not route a read to a follower when the next write depends on its result. A balance check that passes on a stale follower and then authorizes a payment is an overdraft that the database never saw. Read the row that a write depends on through the leader, or take the lock the [Concurrency Control](../06-consistency/02-concurrency-control.md) note describes.
+> Never read from a replica when the next write depends on the result. Check a balance on a stale follower, approve a payment based on it, and you've authorized an overdraft the database never saw. Reads that guard a write go to the leader, or take a proper lock.
 
-### Check yourself
+Replicas now serve reads safely. The data loss window from section 3 is still open, and closing it means changing what "saved" means.
 
-<details><summary>1. A team adds a 50 ms sleep after each write so the follower has time to replay. What is wrong with it?</summary>It is a guess at a value that nothing bounds. Replay lag is 2 ms when healthy and 40 s during a bulk load, so the sleep is useless exactly when it matters. It also adds 50 ms to every write that did not need it. The LSN wait above costs nothing when lag is low and still works when lag is high.</details>
+## 5. Synchronous replication, and what it costs
 
-<details><summary>2. A report runs for 10 minutes on a follower with <code>max_standby_streaming_delay = 30s</code> and <code>hot_standby_feedback = off</code>. What breaks?</summary>The report gets cancelled when replay needs a row version that the report holds. Nothing breaks on the leader. Turn on <code>hot_standby_feedback</code> and the report survives, but the leader keeps those row versions and its tables bloat. A dedicated follower with a long delay and no production reads is the usual answer.</details>
+Make the leader wait. Before telling the client "saved", it waits for a follower to confirm it has the change too. Now a confirmed write exists on two machines, and losing one machine loses nothing.
 
-## 5. The commit waits for a follower
+What exactly should it wait for? That's the four-stage path from section 3 again, and Postgres lets you pick your stopping point with `synchronous_commit`:
 
-Section 3 left a window of lost commits that nothing bounds. Close it by moving the ACK later: the leader holds the commit until a follower confirms a chosen position.
+![Where each synchronous_commit level returns to the client](assets/replication/04-sync-levels.svg)
 
-![The same path as section 3, with the position each synchronous_commit level waits for before the client hears 201](assets/replication/04-sync-levels.svg)
+- `off` doesn't even wait for the leader's own disk flush. You can lose recent commits in a crash of just the leader.
+- `local` waits for the leader's disk only. This is asynchronous replication.
+- `remote_write` waits for the follower's OS to have the bytes. Survives the follower's process crashing, not its host losing power.
+- `on` waits for the follower to flush to disk. **This is the default**, and it's the one that closes the window.
+- `remote_apply` waits for the follower to actually apply the change, so a read there will see it. This is the only level that fixes section 4's stale read, and it makes every write pay the replay time.
 
-| `synchronous_commit` | The commit waits for | Loss if the leader's host dies now |
-|---|---|---|
-| `off` | nothing, not even its own flush | up to 3 × `wal_writer_delay`, so 600 ms by default |
-| `local` | its own WAL flush | every commit the follower has not received |
-| `remote_write` | the follower's operating system | commits lost only if both hosts die |
-| `on` (the default) | the follower's disk flush | none, as long as one copy survives |
-| `remote_apply` | the follower's replay | none, and a read on that follower sees the commit |
+The cost is a network round trip plus a remote disk flush on every commit: roughly half a millisecond to two milliseconds inside one datacentre. That sounds trivial and mostly is, but notice the second-order effect. Each commit holds its connection open longer, so the number of in-flight transactions rises proportionally, and at high write rates you'll need a bigger connection pool before you need a bigger database.
 
-`on` is the default and it closes the section 3 window. The cost is one network round trip plus one remote flush on every commit.
+Now the trap, and it's a good one.
 
-```text
-same availability zone     0.5 to 1 ms added per commit
-across zones               1 to 2 ms added per commit
-across regions           > 60 ms added per commit, so not this
-```
+If you configure exactly one synchronous follower, you have built a chain. When that follower's disk stalls, your leader's commits stall with it. You added a replica for availability and made write availability strictly worse than a single machine, because now two machines have to be healthy instead of one.
 
-The payment service commits 4,000 times a second, and each commit now holds its connection about 1 ms longer.
-
-```text
-before   4,000/s × 0.5 ms = 2 commits in flight
-after    4,000/s × 1.5 ms = 6 commits in flight
-```
-
-Six concurrent commits is still small. The ratio is the part to carry forward: the connections the write path needs rise with the commit time, and section 6 of [Multi-Region and Disaster Recovery](03-multi-region-and-disaster-recovery.md) applies the same ratio to a 70 ms round trip.
-
-> [!IMPORTANT]
-> Synchronous commit changes durability, and it does not change what a reader sees. `on` guarantees that the bytes are on the follower's disk. A read on that follower can still miss the row, because replay has not applied it. Only `remote_apply` ties the two together, and it pays the replay time on every commit.
-
-### One slow follower stalls every commit
-
-A single synchronous follower turns the cluster into a chain. The follower's disk stall becomes the leader's commit stall, and write availability drops below what one node had.
-
-Name more than one candidate and require a quorum of them.
+The fix is to name several candidates and require any one of them:
 
 ```ini
-# any one of the three must flush, so one slow follower does not matter
+# wait for whichever of the three answers first
 synchronous_standby_names = 'ANY 1 (follower_a, follower_b, follower_c)'
 synchronous_commit = on
 ```
 
-`ANY 1 (a, b, c)` waits for the fastest of the three. `FIRST 1 (a, b, c)` waits for `a` while `a` is connected, and moves to `b` only when `a` disconnects. That names a predictable copy, and a slow `a` still stalls every commit. The quorum form is the usual production choice, because it tolerates one slow node without an operator.
+`ANY 1 (a, b, c)` waits for the fastest. One slow follower is now irrelevant, and you still guarantee every confirmed write is on at least two machines. `FIRST 1 (a, b, c)` instead insists on `a` whenever `a` is connected, which gives you a predictable second copy and reintroduces the stall. Use the quorum form.
 
-Other systems express the same trade with their own names.
-
-| System | Durable write |
-|---|---|
-| Postgres | `synchronous_commit = on` with `ANY 1 (…)` over three followers |
-| MySQL | semi-synchronous replication, wait point `AFTER_SYNC`, which acknowledges after a relay-log write and before an apply |
-| Kafka | `acks=all` with `min.insync.replicas=2` and replication factor 3 |
-| MongoDB | `w: "majority"`, the implicit default since MongoDB 5.0 |
-| Cassandra | `QUORUM`, or `LOCAL_QUORUM` inside one datacenter |
-| Redis | asynchronous by default; `WAIT 1 100` asks after the fact and does not make the commit durable |
-
-Kafka states the trade most plainly. With replication factor 3 and `min.insync.replicas=2`, a producer that sets `acks=all` needs two copies. Lose two brokers and the partition rejects writes rather than accept a write it cannot keep. `unclean.leader.election.enable` is `false` by default, so Kafka prefers an unavailable partition over a leader that lacks committed records.
+Other systems express the identical trade in their own vocabulary. Kafka is the clearest: with replication factor 3 and `min.insync.replicas=2`, a producer using `acks=all` needs two copies before the write counts, and if too many brokers are down the partition **refuses writes rather than accept one it might lose**. That's the choice stated honestly, and `unclean.leader.election.enable` defaults to `false` to enforce it. MongoDB's `w: "majority"` has been the implicit default since 5.0. MySQL calls it semi-synchronous replication. Redis replicates asynchronously and offers `WAIT`, which only reports after the fact and doesn't make the write durable.
 
 > [!WARNING]
-> `synchronous_commit = on` with an empty `synchronous_standby_names` waits for nothing remote. The remote levels silently degrade to local behaviour. A cluster that lost the setting during a failover looks configured and is asynchronous. Alert on `sync_state` in `pg_stat_replication`, not on the config file.
+> `synchronous_commit = on` with an empty `synchronous_standby_names` waits for nothing remote. The remote levels quietly degrade to local behaviour. A cluster that lost this setting during a failover looks configured and is running fully asynchronous. Alert on `sync_state` in `pg_stat_replication`, not on what the config file says.
 
-### What the three choices cost each other
+Your writes are durable and your reads scale. The leader is still a single machine, and single machines die.
 
-```text
-durability     every extra copy in the ACK path adds latency
-latency        every removed copy widens the loss window
-availability   every required copy is one more node that can block a commit
-```
+## 6. Failover, and the two leaders problem
 
-A quorum of three followers with `ANY 1` buys durability and availability at a cost of about 1 ms. That is the usual answer for a payment service, and section 6 of [Multi-Region and Disaster Recovery](03-multi-region-and-disaster-recovery.md) shows why the same answer across regions is not.
+Failover is promoting a follower when the leader dies. Conceptually it's four steps, and each one hides a decision.
 
-### Check yourself
+**Detect.** Something notices the leader stopped answering. The only knob that really matters is how long you wait before deciding, and it's a genuine dilemma: wait 2 seconds and a brief network blip triggers an unnecessary failover; wait 60 seconds and every real failure costs a minute of downtime. Ten to thirty seconds is the usual compromise, and in an interview you should name a number and say why.
 
-<details><summary>1. With <code>synchronous_commit = on</code> and one synchronous follower, the follower's disk slows to 50 ms per flush. What does the client see?</summary>Commit latency on the leader becomes about 50 ms, so write throughput collapses although the leader is healthy. The leader is not in trouble and its own disk is idle. <code>ANY 1</code> over three followers removes this, because the fastest follower answers. Watch commit latency against the follower's flush time to find it.</details>
+**Elect.** Pick a follower. You want the one with the most data, meaning the highest flushed log position, because every change it's missing is a change that's about to be lost forever.
 
-<details><summary>2. A team sets <code>remote_apply</code> to fix the stale read in section 4. What does that cost, and what does it still not give?</summary>Every commit waits for one follower to replay, so write latency now includes replay time, which rises under load exactly when writes are busiest. It also guarantees nothing about the other two followers, so a read routed to either of them can still be stale. The per-request LSN wait from section 4 costs less and covers every follower.</details>
+**Promote.** That follower stops following and starts accepting writes.
 
-## 6. Automatic failover and fencing
+**Reroute.** Clients have to find the new leader, through a proxy, a virtual IP, or DNS.
 
-The copies are durable and they serve reads. The leader is still one node, and a node fails. Failover is the move of the leader role to a follower, and it has four steps.
+Something outside the database has to run this, because a machine can't reliably diagnose that it is the one that failed. Patroni with etcd is the standard Postgres answer; MySQL has Orchestrator and Group Replication; Kafka has its controller quorum. That coordinator needs to survive failure itself, which is what [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md) is about.
 
-```text
-1  detect     health checks fail for N intervals
-2  elect      the external manager picks the follower with the highest flush_lsn
-3  promote    that follower ends recovery and starts a new timeline
-4  reroute    clients send writes to the new address
-```
+Now the interesting failure. The old leader didn't actually die. It lost the network for forty seconds, and it's back.
 
-A manager outside the database runs those steps, because a node cannot decide on its own that it is the one that failed. Patroni with etcd is the common Postgres answer, Orchestrator or Group Replication for MySQL, and a controller quorum for Kafka. The store that holds the decision must itself tolerate failure, which is the subject of [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md).
+![A promoted follower taking writes while the old leader returns, still believing it is the leader](assets/replication/05-failover-fencing.svg)
 
-```text
-detect   10 s   three failed 3 s health checks
-elect     2 s
-promote   5 s   end recovery, open for writes
-reroute   5 s   proxy or DNS points at the new leader
-         ────
-         22 s   of write downtime, with no lost commits
-```
+From its own point of view nothing happened. It still thinks it's the leader. It still holds writes it accepted that nobody else has. And some client with a cached connection is still sending it traffic. You now have two machines accepting writes for the same rows, which is **split brain**, and every write either of them takes during this window has to be reconciled by a human afterwards.
 
-Detection sets the floor and nothing else does. Shorten it and a 2 s network blip promotes a healthy cluster for no reason. Lengthen it and every real failure costs that much write downtime. Ten to thirty seconds is the usual compromise, and a staff answer states the number and the reason.
+Stopping it takes three mechanisms together, and teams routinely implement one and assume they're covered.
 
-### The old leader comes back
+**One authoritative record of who the leader is.** A lease in etcd, held by exactly one machine, carrying a **term number** that only ever increases. When B is promoted it takes the lease at term 8; A held term 7.
 
-![A promoted follower takes writes while the old leader returns with commits that no other node holds, and the fencing check that stops it](assets/replication/05-failover-fencing.svg)
+**Fencing at the data path.** This is the piece people miss, and it's the one that actually saves you. Every write carries the term of the machine that issued it, and whatever sits in front of the data (the proxy, or the storage layer) rejects any write carrying a term older than the one it has seen. A's writes now arrive stamped term 7, the proxy knows about term 8, and it refuses them. The old leader can believe whatever it likes; it can't land data. A token like this is called a **fencing token**, and the property that makes it work is simply that the number never goes backwards.
 
-The old leader lost the network, not its disk. It still believes it is the leader, and it still holds the 20 ms of commits that nothing replicated. A client that caches its address still sends writes to it. Both nodes now accept writes for account 42, which is split brain.
+**Self-demotion.** A machine that can't renew its lease must stop accepting writes *before* the lease expires. The timing has to be deliberate: the old leader has to go read-only before the new one goes writable, or there's a window where both are live. Patroni does this by demoting a primary that loses its etcd key.
 
-Three mechanisms stop it, and a production cluster needs all three.
+What about the writes the old leader took and nobody else has? They can't be merged back; its history diverged from the moment of promotion. Postgres gives the promoted machine a new timeline so the old one can't rejoin by accident, and `pg_rewind` rolls it back to the divergence point and discards them. That's only acceptable because of section 5: with synchronous replication, no client was ever told those writes succeeded.
 
-| Mechanism | What it does |
-|---|---|
-| A single source of truth for the role | one lease in etcd, held by one node, with a term number |
-| Fencing at the data path | the proxy rejects a write that carries an old term, so a late write cannot land |
-| Self-demotion | a node that cannot renew its lease stops accepting writes before the lease expires |
+Which is the point worth carrying: **automatic failover on an asynchronous cluster is a silent data loss machine**, and the amount lost is the lag at that moment. Pick deliberately and write the choice down.
 
-Self-demotion is the step teams forget. Patroni demotes a primary that loses its etcd lease, and a node that is only slow still has to lose. The timing rule is that the old leader must stop writes before the new leader starts them, so the demotion deadline must be shorter than the promotion delay.
+Everything so far funnels every write through one machine. Two situations make that impossible.
 
-The 20 ms of unreplicated commits cannot be merged back. The old leader has a diverged history from the promotion point, so Postgres rejects it as a follower on the new timeline. `pg_rewind` rolls it back to the divergence point and discards those commits. Section 5 is the reason that choice is acceptable: with `synchronous_commit = on`, no client ever heard `201` for a discarded commit.
+## 7. When one leader isn't enough
 
-> [!CAUTION]
-> Failover that cannot lose data needs synchronous replication under it. Automatic failover on an asynchronous cluster converts every leader failure into silent data loss, and the loss equals the lag at that moment. Choose deliberately, and write the choice down: lose writes, or lose write availability.
+**Multi-leader replication** means two or more machines accept writes and replicate to each other. It has the worst failure mode in this note and exactly three situations where you need it:
 
-### Check yourself
+- Writes in two regions, where a cross-region round trip of 70 ms on every write is unacceptable.
+- Clients that work offline. A phone editing a calendar with no signal is a leader; your server is another.
+- Two systems being merged, where neither can stop taking writes during the migration.
 
-<details><summary>1. Health checks fail for 10 s because of a network blip, the manager promotes a follower, and the old leader returns 3 s later. With fencing and <code>synchronous_commit = on</code>, what did the cluster lose?</summary>Write availability for the length of the failover, about 22 s, and no committed data. Writes in flight at the cut fail and the clients retry them. The old leader demotes itself and <code>pg_rewind</code> discards anything it held alone, which no client was told about. The cost of a false promotion is downtime, which is why detection is not set to 2 s.</details>
+The problem is immediate. Two leaders accept a write to the same row at the same time, neither knows about the other, and when their logs meet there's no "later" write, only two writes that happened concurrently. Someone has to decide which one survives, and the database cannot work that out for you.
 
-<details><summary>2. Why does the manager pick the follower with the highest <code>flush_lsn</code> rather than the highest <code>replay_lsn</code>?</summary><code>flush_lsn</code> is the most WAL any follower holds on disk, so that node loses the fewest commits. Replay is only how far it has applied, and it catches up on its own after promotion. A node with a high <code>replay_lsn</code> and a low <code>flush_lsn</code> is simply behind.</details>
+The default most systems offer is **last write wins**: compare timestamps, keep the higher one, silently discard the other. It converges, and it loses data. In the figure below, two payments land on two leaders against the same 100000 balance, one for 25.00 and one for 40.00. Last write wins keeps one balance and throws the other away, so one of those payments is now a row in your ledger that no balance reflects. It also depends on clocks agreeing, so a machine whose clock runs 200 ms behind loses every race for 200 ms of real time regardless of which write really happened first.
 
-## 7. Quorum writes with no leader
+![Two leaders each accepting a payment against the same balance, the value last-write-wins discards, and the version vector that keeps both](assets/replication/07-concurrent-writes.svg)
 
-Every section so far routes all writes through one node. That node is a bottleneck for writes, and its failover is a write outage of about 22 s. A leaderless design removes both: any replica takes a write, and the client decides how many copies make the write count.
+The alternative is to stop pretending there's an order. A **version vector** records what each replica had seen when it made its write, so the system can distinguish "this one came after that one" from "these two are concurrent". Concurrent values are kept as **siblings** and handed to the application to merge. Riak does this. For a shopping cart the merge is obvious: take the union, and a removed item reappearing is a much better outcome than a purchase vanishing.
 
-Three numbers set the behaviour. `N` is the number of replicas for a key, `W` is the copies that must confirm a write, and `R` is the copies that must answer a read.
+For a balance, there is no merge. And that constraint is why serious financial systems don't store a mutable balance at all: they store immutable rows, one per transaction, and derive the balance by summing them. Immutable rows can't conflict, which sidesteps the entire problem. [CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md) covers data types built to merge safely by construction.
 
-![Two quorum settings over three replicas, with the overlap that guarantees a fresh read and the gap that does not](assets/replication/06-quorum.svg)
+One hard constraint to remember: **uniqueness cannot hold across two leaders.** Both can accept the same username, and you find out at merge time instead of insert time. Allocate unique values from one owner, or use identifiers that are unique by construction like a UUID.
 
-With `R + W > N` the read set and the write set share at least one replica, so a read sees the newest confirmed write. `N=3, W=2, R=2` is the standard choice: it tolerates one dead replica for both reads and writes.
+## 8. Leaderless replication and quorums
 
-| Setting | Property |
-|---|---|
-| `W=3, R=1` | cheap fast reads, and writes fail when any replica is down |
-| `W=2, R=2` | one replica may be down, for reads and for writes |
-| `W=1, R=1` | lowest latency, and a read can miss the newest write |
-| `W=2, R=1` with `N=3` | `R + W = N`, so no overlap is guaranteed and reads go stale |
+There's a third design, popularised by Amazon's Dynamo paper and used by Cassandra and Riak. Drop the leader entirely. Any replica accepts any write, and the client decides how many copies constitute success.
 
-Three repair mechanisms keep the copies together, because a quorum write leaves one replica without the value.
+Three numbers define it:
 
-- Hinted handoff: a coordinator that cannot reach replica C stores the write for C and delivers it when C returns. Cassandra keeps hints for three hours by default and drops them after that.
-- Read repair: a read that collects different values for account 42 returns the newest and writes it back to the stale replica. Frequently read keys therefore converge quickly and cold keys do not.
-- Anti-entropy: a background comparison of key ranges with Merkle trees finds the differences that reads never touched. Cassandra's `nodetool repair` runs it, and a cluster that never runs it accumulates divergence.
+- **N**: how many replicas hold each key.
+- **W**: how many must acknowledge a write before it counts.
+- **R**: how many must answer a read.
+
+The rule that makes it work is **R + W > N**.
+
+![Two quorum settings over three replicas, showing the overlap that guarantees a fresh read and the gap that does not](assets/replication/06-quorum.svg)
+
+The reasoning is pigeonhole arithmetic, and it's worth doing once. With N=3 and W=2, a write lands on two of three replicas. With R=2, a read asks two of three. Two subsets of a three-element set, of size two each, must share at least one member. So the read is guaranteed to touch at least one replica that has the latest write, and by comparing version numbers across the replicas it heard from, it returns the newest. Set R=1 instead and R+W=3, which doesn't exceed N, so the single replica you asked might be the one that missed the write.
+
+The appeal is that there's no failover and no single machine to lose. With N=3, W=2, R=2, any one replica can be down and both reads and writes keep working at full speed, with no promotion, no election, and no downtime window.
+
+The catch is that a quorum write deliberately leaves one replica behind, so three mechanisms exist to catch it up:
+
+**Hinted handoff.** When the coordinator can't reach replica C, it writes the data anyway on some other node, tagged "this really belongs to C", and delivers it when C comes back. Cassandra keeps these hints for three hours by default and drops them after that, so a replica down for longer comes back genuinely missing data.
+
+**Read repair.** When a read collects different values from different replicas, the coordinator returns the newest and writes it back to the stale ones. Elegant, and it only fixes keys somebody reads. Cold keys stay wrong.
+
+**Anti-entropy.** A background process compares replicas and fixes the differences. Comparing millions of keys directly would be hopeless, so replicas exchange a **Merkle tree**: a tree where each leaf hashes one small key range and each parent hashes its children. Two replicas compare root hashes; if they match, everything below matches and they're done in one comparison. If not, they compare the two children, recurse into whichever subtree differs, and converge on exactly the ranges that disagree, exchanging a logarithmic number of hashes instead of the whole dataset. Cassandra runs this as `nodetool repair`, and a cluster that never runs it accumulates divergence forever.
+
+That last one has a sharp edge. Deletes in these systems are **tombstones**, markers that say "this was deleted", because an absent row and a deleted row look identical during a comparison. Tombstones expire. If a replica misses a delete and repair doesn't run before the tombstone expires, anti-entropy sees one replica with a row and one without, concludes the row is missing, and resurrects deleted data. Run repair inside the tombstone window.
 
 > [!WARNING]
-> `R + W > N` is not a consistency guarantee. A sloppy quorum counts a hinted write on the wrong replica toward `W`, so the overlap argument no longer holds. Concurrent writes, a read that interleaves with an incomplete write, and a coordinator failure between replicas all break it too. Quorums give high durability and availability, not linearizability.
+> `R + W > N` is a durability and availability property, not a consistency guarantee. A **sloppy quorum**, where W is satisfied by whichever nodes happen to be reachable rather than the ones that own the key, breaks the overlap argument entirely. Concurrent writes, a read that interleaves with a partially-completed write, and a coordinator failing mid-write all break it too. Quorums are not linearizability.
 
-### Writes with no order between them
+## 9. What your database already does for you
 
-A partition separates replica A from replica C. One client pays 25.00 against A and another pays 40.00 against C, and no replica saw both writes. There is no later write here, only two writes that are concurrent.
+You won't build most of this. What you need is to know which model you're using, because the failure modes differ completely.
 
-![Two concurrent writes to account 42, the value that last-write-wins discards, and the version vector that keeps both](assets/replication/07-concurrent-writes.svg)
+- **Postgres and MySQL**: single leader, physical replication, asynchronous by default. Failover needs an external tool (Patroni, Orchestrator). You own the sync-versus-async decision.
+- **MongoDB**: a replica set with one primary and automatic elections, with `w: "majority"` as the default write concern since 5.0.
+- **Cassandra**: leaderless, tunable per query. `QUORUM` and `LOCAL_QUORUM` are the settings you actually choose.
+- **DynamoDB**: leaderless underneath, exposed as a choice between eventually consistent and strongly consistent reads.
+- **Managed services** (RDS Multi-AZ, Aurora, Cloud SQL): synchronous replication and automatic failover configured for you. Know your provider's RPO and failover time, because you're now relying on their numbers.
 
-Last-write-wins keeps the write with the higher timestamp and discards the other one in silence. It needs clocks that agree. Replica C has a clock 200 ms behind, so its write carries the lower timestamp although it happened later, and the 40.00 payment disappears. Nothing reports an error, because the rule worked as written.
+## 10. In an interview
 
-A version vector instead records what each replica had seen, so the database can tell "newer than" from "concurrent with". Concurrent values survive as siblings and the application resolves them. Riak returns siblings, and a shopping cart merges them by union. A balance cannot be merged that way, which is the real reason a payment ledger stores immutable payment rows and derives the balance from them.
+Replication comes up the moment you draw a database, and the mistake that costs points isn't forgetting it, it's saying "we'll add a read replica" and moving on. The follow-up is always about what the next read sees.
 
-| Resolution | Use it for | Cost |
-|---|---|---|
-| Last-write-wins | immutable rows, or a value where loss is acceptable | silent loss under clock skew |
-| Version vector plus merge | carts, sets, counters, presence | the application must handle siblings |
-| Immutable events plus a derived total | ledgers, balances, audit trails | the read path must sum or snapshot |
-| One leader per key | anything that needs a single order | the section 6 failover cost |
+A strong answer names the model, the durability setting, and the consequence, in that order:
 
-[CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md) covers merge rules that always converge.
+> "Single leader with two synchronous followers across availability zones, using a quorum so one slow follower can't stall writes. Reads go to followers, except reads that immediately follow a write, which go to the leader. That costs about a millisecond per write and means we lose nothing if we lose a machine."
 
-### Check yourself
+Specific things worth volunteering, because they separate a good answer from a strong one:
 
-<details><summary>1. A team runs <code>N=3, W=2, R=1</code> for speed and asks why reads go stale.</summary><code>R + W = 3</code>, which does not exceed <code>N</code>, so the single replica a read touches need not be one of the two the write reached. The read is stale until read repair or anti-entropy copies the value. Either move to <code>R=2</code>, or accept staleness and state the bound.</details>
+- Name which lag you mean when you say "a few milliseconds of lag".
+- Say the quiet part about async failover: the data loss equals the lag.
+- Mention fencing when you mention failover. Most candidates stop at "promote a replica".
+- Say "a replica is not a backup" before someone asks you about an accidental `DELETE`.
+- If you propose multi-leader or a quorum, state the conflict resolution rule in the same breath.
 
-<details><summary>2. Cassandra runs with <code>LOCAL_QUORUM</code> and no repair for six months. Reads look correct. What is the risk?</summary>Keys that nobody reads never get read repair, so divergence accumulates on cold keys and in deleted rows. Deletes are the dangerous part: a tombstone that expires before repair lets the old value return as a live row. Scheduled repair inside the tombstone window is the fix, not a read-path setting.</details>
-
-## 8. Two leaders that both accept writes
-
-A second leader looks like the answer to the write bottleneck in section 7 and to the write outage in section 6. It is the design with the worst failure mode in this note, and it has exactly three justified uses.
-
-| Case | Why one leader fails |
-|---|---|
-| Writes in two regions, each with local latency | a cross-region commit costs more than 60 ms |
-| An offline client that edits and then syncs | the device is a leader without a network |
-| Two systems joined by a migration | neither side can stop writes during the move |
-
-Both leaders accept a write to account 42, and the conflict appears when the two logs meet. One leader took the 25.00 payment and wrote a balance of 97500. The other took a 40.00 payment and wrote 96000. Both succeeded locally, and neither balance counts the other payment.
-
-The resolution rule is the design. No default is safe to accept.
-
-| Rule | Behaviour |
-|---|---|
-| Last-write-wins by timestamp | converges, and discards one real payment |
-| One home leader per key | no conflicts for that key, at the cost of remote latency for its owner |
-| Append-only rows plus derived totals | no conflict exists, because no row is ever updated twice |
-| Application merge on read | correct, and every reader must hold the rule |
-
-> [!CAUTION]
-> A uniqueness constraint cannot hold across two leaders. Two leaders both accept `payments.id = 'p-7fa3'`, or two accounts with the same email, and the conflict surfaces at merge time rather than at insert time. Allocate the unique value from one owner, or make the key globally unique by construction, such as a UUIDv7 that carries the node identity.
-
-Multi-leader across regions has its own note, because its cost is latency and its failure mode is a partition. Section 7 of [Multi-Region and Disaster Recovery](03-multi-region-and-disaster-recovery.md) covers it.
-
-## 9. Logical copies for other systems
-
-The payment service needs a search index of payments, a data warehouse table, and a cache. None of them can replay Postgres WAL pages, because none of them stores Postgres pages.
-
-Logical replication decodes the WAL into row changes and publishes them per table.
-
-```sql
--- on the leader
-CREATE PUBLICATION payments_pub FOR TABLE payments, accounts;
-
--- on the receiver
-CREATE SUBSCRIPTION payments_sub
-  CONNECTION 'host=leader dbname=pay'
-  PUBLICATION payments_pub;
-```
-
-The same decoded stream feeds a change data capture pipeline. Debezium reads the replication slot and writes the row changes to Kafka, and each consumer builds its own copy.
-
-| Property | Physical (section 3) | Logical |
-|---|---|---|
-| Unit | WAL pages | row changes per table |
-| Scope | the whole cluster | chosen tables and columns |
-| Versions | the same major version on both sides | different versions, and different databases |
-| Writes on the receiver | none, the copy is read-only | allowed, which is how multi-leader works |
-| Cost | low; the receiver applies bytes | decode CPU on the leader, and no index files travel |
-| Receiver builds indexes | no, they arrive in the WAL | yes, from the rows it applies |
-
-Three uses pay for the extra cost. A major version upgrade replicates logically from the old version to the new one and switches clients with seconds of downtime. A schema migration runs on the receiver first. A search index or warehouse table consumes the row stream and never queries the primary.
-
-The copy is now a separate system with its own failures. An index that falls behind is silently stale. A retried message applies a row change twice, and a consumer that reorders two changes to one row ends with the older value. [Derived Data: Failure Modes and Repair](../08-async/03-derived-data-failure-modes.md) covers detection and repair, and [Messaging and Streams](../08-async/01-messaging-and-streams.md) covers the delivery guarantees underneath.
-
-> [!IMPORTANT]
-> Logical replication in Postgres does not copy DDL. Add a column on the publisher and the subscriber keeps the old table definition. The next change to that table then fails to apply, and the slot stops. The leader then keeps WAL for a slot that never moves, which is the section 3 disk failure. Apply DDL on the subscriber first, in the compatible order.
-
-## 10. Logical and physical
-
-| Logical | Physical |
-|---|---|
-| A write that is durable | a WAL record flushed on at least two hosts |
-| Replication lag | a difference between two LSNs, reported as a time |
-| A follower | a Postgres instance in recovery, plus a slot on the leader |
-| A synchronous follower | a name in `synchronous_standby_names` that the leader waits for |
-| The leader role | one lease in etcd with a term number |
-| A fencing token | the term number carried in a write, checked by the proxy |
-| A promotion | the end of recovery plus a new timeline ID |
-| A quorum write | `W` acknowledgements out of `N` replicas for that key |
-| A hinted write | a row stored by a coordinator for a replica that is down |
-| A logical subscription | a replication slot plus a worker that applies row changes |
-| A read-your-writes token | an LSN in a cookie or a header |
-
-## 11. Incidents
-
-### A promotion loses confirmed payments
-
-Signal: payment IDs in the application log have no row after failover, and `flush_lag` was non-zero before the failure.
-
-<details><summary>Cause and fix</summary>The cluster replicated asynchronously, so commits existed on the old leader alone. Section 3 shows the window, and section 5 closes it with <code>synchronous_commit = on</code> over a quorum of followers. Check <code>sync_state</code> in <code>pg_stat_replication</code>, because an empty <code>synchronous_standby_names</code> makes a configured cluster asynchronous.</details>
-
-### The payer does not see their own payment
-
-Signal: a read right after a `201` returns the previous balance, and a reload a second later is correct.
-
-<details><summary>Cause and fix</summary>The read went to a follower that had not replayed the commit. Section 4 gives three fixes: route that read to the leader, carry the commit LSN and wait for it, or pin the session. Do not add a sleep, because lag is unbounded exactly when it matters.</details>
-
-### Replication lag grows with no change in write rate
-
-Signal: `replay_lag` climbs while `flush_lag` stays flat, and the follower's CPU sits on one core.
-
-<details><summary>Cause and fix</summary>Replay is one process and it has saturated that core, or a long query on the follower blocks it. Section 3 states the single-process limit, and section 4 covers the query conflict and <code>max_standby_streaming_delay</code>. Move heavy reads to a separate follower with its own delay.</details>
-
-### The leader's disk fills while write volume is normal
-
-Signal: `pg_wal` grows steadily, and a replication slot's `restart_lsn` has not advanced for hours.
-
-<details><summary>Cause and fix</summary>A follower or a logical subscriber stopped consuming, and the slot holds the WAL for it. Section 3 names <code>max_slot_wal_keep_size</code> as the cap, and section 9 names a schema change on a subscriber as the usual reason a logical slot stalls. Drop the dead slot or cap it, then fix the consumer.</details>
-
-### Two nodes both accept writes after a network event
-
-Signal: a sequence or an identity column issues values that already exist, and two nodes report themselves as primary.
-
-<details><summary>Cause and fix</summary>Split brain, because the old leader did not demote itself or the data path did not reject its writes. Section 6 names the three required mechanisms: one lease with a term, fencing at the proxy, and self-demotion before the lease expires. Fix the demotion deadline against the promotion delay, not the health check interval.</details>
-
-### Commit latency triples with no change on the leader
-
-Signal: `pg_stat_replication` shows one follower with a high `flush_lag`, and the leader's own disk is idle.
-
-<details><summary>Cause and fix</summary>A single synchronous follower put its disk in the commit path. Section 5 replaces <code>FIRST 1</code> or a single name with <code>ANY 1 (a, b, c)</code>, so the fastest of three answers. Alert on commit latency against each follower's flush time.</details>
-
-### A deleted row comes back
-
-Signal: a row that a `DELETE` removed appears in later reads on a leaderless cluster.
-
-<details><summary>Cause and fix</summary>A replica that missed the delete kept the old value, the tombstone expired, and anti-entropy then treated the old value as current. Section 7 requires repair inside the tombstone window. Shorten nothing in the read path; schedule the repair.</details>
-
-### The search index is behind the database by hours
-
-Signal: payments appear in `payments` and not in search results, and the consumer reports no errors.
-
-<details><summary>Cause and fix</summary>The logical subscription or the change data capture consumer stopped advancing, often after a schema change as section 9 describes. Check the slot's position, not the consumer's health check. Repair needs a backfill from the primary, which <a href="../08-async/03-derived-data-failure-modes.md">Derived Data: Failure Modes and Repair</a> covers.</details>
-
-## 12. What this does not solve
-
-- Replication copies every write, so it copies a bad `DELETE` and a corrupt page too. Only backups with point-in-time recovery undo those.
-- A synchronous follower bounds data loss and not read staleness. A read on another follower is still behind.
-- `R + W > N` does not give linearizability. Section 7 lists the four cases that break the overlap argument.
-- Followers scale reads and never scale writes, because each one replays every write. Partitions scale writes.
-- Automatic failover costs write availability for the detection interval. Nothing removes that floor.
-- A conflict between two leaders cannot be resolved correctly by the database alone. The application supplies the rule.
-- Nothing here makes a retry safe. A client that retries after a timeout can pay twice. See [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md).
-
-| Situation | Choice |
-|---|---|
-| The synchronous follower is down | fail closed: reject writes, or demote the quorum deliberately |
-| Follower lag above the threshold | fail closed for reads: take it out of the read pool |
-| No in-sync replica holds the data (Kafka) | fail closed by default: the partition stops rather than lose records |
-| Two nodes claim the leader role | fail closed: the proxy rejects the old term |
-| A quorum read finds siblings | fail open: return them and let the application merge |
-| Logical subscriber cannot apply a change | fail closed: the slot stops and the leader keeps WAL |
-
-## 13. Interview Use
-
-Bring this material in when a design states a durability rule, or when read volume is many times write volume. It also applies whenever an interviewer asks what happens if a database node fails. Any answer that says "we add a read replica" needs the staleness answer with it.
-
-| Question | Good answer | What staff adds |
-|---|---|---|
-| How do you scale this database? | followers for reads, partitions for writes | the CPU split that shows reads dominate, and the single-process replay limit |
-| What does the ACK mean? | the leader flushed its own WAL | names the level, and the loss window each level leaves |
-| Read replica staleness? | the read can be older than the write | picks a fix per read: leader route, LSN wait, or session pin |
-| What happens when the leader dies? | a follower is promoted | the four steps, the detection floor, and that the data loss equals the lag |
-| How do you stop split brain? | one node holds the leader lease | adds fencing at the data path and self-demotion before lease expiry |
-| Is `R + W > N` consistent? | the read set overlaps the write set | names sloppy quorums and concurrent writes as the cases that break it |
-| Multi-leader for two regions? | each region takes local writes | states the conflict rule first, and that uniqueness cannot hold |
-| How does the search index stay current? | change data capture from the WAL | treats the index as a derived system with lag, repair, and a backfill plan |
-
-Mistakes that cost points:
-
-- "Add a read replica" with no statement about what the next read sees
-- Automatic failover on an asynchronous cluster, presented as no data loss
-- A quorum described as strong consistency
-- Multi-leader replication with no conflict rule
-- A number for lag with no statement of which lag, flush or replay
-
-## 14. Quick Reference
+## 11. Quick Reference
 
 ```text
-§2  unit        WAL pages (same version) · logical rows (any receiver) · statements (unsafe)
-§3  async       sent → write → flush → replay ; loss window = flush_lag ; replay is one process
-§4  reads       followers scale reads ; fix read-your-writes per read, not with a sleep
-§5  sync        on = follower flushed ; ANY 1 (a,b,c) so one slow node cannot stall commits
-§6  failover    detect → elect (highest flush_lsn) → promote → reroute ; ~22 s, fence the old leader
-§7  quorum      R + W > N overlaps ; hinted handoff, read repair, anti-entropy ; repair before tombstones expire
-§8  two leaders conflict rule first ; no cross-leader uniqueness
-§9  logical     per table, cross version, feeds search and warehouse ; DDL does not travel
+what travels      statements (unsafe) · WAL pages (same version) · logical rows (anything)
+the four stages   sent → written → flushed → replayed ; only replayed is visible
+
+async             no wait, fast, data loss window = lag at the moment of failure
+sync (on)         waits for a follower's disk flush ; ~0.5-2 ms ; closes the window
+ANY 1 (a,b,c)     quorum, so one slow follower cannot stall every commit
+remote_apply      also fixes stale reads, pays replay time on every write
+
+read your writes  route to leader · carry the LSN and wait · pin the session (never sleep)
+four guarantees   read-your-writes · monotonic reads · consistent prefix · bounded staleness
+
+failover          detect (10-30 s) → elect highest flushed → promote → reroute
+split brain       one lease with a term + fencing at the data path + self-demotion
+                  async failover = silent data loss equal to the lag
+
+multi-leader      only for multi-region writes, offline clients, migrations
+                  LWW loses data silently · version vectors keep siblings · no uniqueness
+
+leaderless        R + W > N overlaps the read and write sets
+                  hinted handoff (3 h default) · read repair (hot keys only) · Merkle repair
+                  repair before tombstones expire or deletes come back
 ```
 
-| Setting | System | Effect |
-|---|---|---|
-| `synchronous_commit` | Postgres | `off`, `local`, `remote_write`, `on` (default), `remote_apply` |
-| `synchronous_standby_names` | Postgres | `ANY n (…)` for quorum, `FIRST n (…)` for priority; empty means local |
-| `max_standby_streaming_delay` | Postgres | 30 s by default; how long replay waits for a conflicting query |
-| `hot_standby_feedback` | Postgres | off by default; on protects follower reads and bloats the leader |
-| `max_slot_wal_keep_size` | Postgres | caps the WAL a stalled slot can hold |
-| `min.insync.replicas` + `acks=all` | Kafka | 2 with replication factor 3; `acks=all` is the producer default since 3.0 |
-| `unclean.leader.election.enable` | Kafka | `false`; an unavailable partition over a leader without the records |
-| `w: "majority"` | MongoDB | the implicit default since 5.0 |
-| `LOCAL_QUORUM` | Cassandra | a quorum inside one datacenter; `num_tokens` defaults to 16 since 4.0 |
-| `WAIT` | Redis | counts replicas after the write; replication stays asynchronous |
+## 12. Related Notes
 
-| Term | Means |
-|---|---|
-| LSN | a position in the write-ahead log |
-| Lag | the difference between two positions, as bytes or as time |
-| Timeline | a history ID that changes at promotion, so a diverged node cannot rejoin |
-| Fencing token | a term number that lets the data path reject an old leader |
-| Sloppy quorum | `W` acknowledgements from any live nodes, not from the key's replicas |
-| Sibling | two concurrent values for one key, kept for the application to merge |
-
-## 15. Related Notes
-
-- [Partitioning and Sharding](02-partitioning-and-sharding.md): the mechanism that scales writes, with replication inside each partition.
-- [Multi-Region and Disaster Recovery](03-multi-region-and-disaster-recovery.md): the same choices when the round trip is 70 ms and a whole region fails.
-- [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md): how the manager in section 6 decides, and why it needs a quorum.
-- [Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md): the row versions behind the follower conflicts in section 4.
-- [Derived Data: Failure Modes and Repair](../08-async/03-derived-data-failure-modes.md): the copies in section 9 once they drift.
-- [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md): the read layer in front of the followers.
+- [Partitioning and Sharding](02-partitioning-and-sharding.md): what to do when one machine can't hold the data at all.
+- [Multi-Region and Disaster Recovery](03-multi-region-and-disaster-recovery.md): these same choices when the round trip is 70 ms.
+- [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md): how the coordinator in section 6 decides, and why it needs a quorum of its own.
+- [Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md): the row versions behind the replica read conflicts in section 4.
+- [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md): making the retries in section 6 safe to repeat.
 - [CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md): merge rules for the siblings in section 7.

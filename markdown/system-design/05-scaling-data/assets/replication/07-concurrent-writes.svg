@@ -20,22 +20,22 @@
   <text x="32" y="40" class="title">Two concurrent writes to account 42, and what each resolution rule keeps</text>
 
   <line x1="600" y1="70" x2="600" y2="262" stroke="#98a2b3" stroke-width="2.5" stroke-dasharray="8 6"/>
-  <text x="600" y="284" text-anchor="middle" class="part">A AND C CANNOT REACH EACH OTHER</text>
+  <text x="600" y="284" text-anchor="middle" class="part">THE TWO LEADERS CANNOT REACH EACH OTHER</text>
 
   <rect x="60" y="76" width="300" height="56" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
   <text x="210" y="110" text-anchor="middle" class="box">client 1 pays 25.00</text>
   <line x1="210" y1="138" x2="210" y2="166" stroke="#475467" stroke-width="2" marker-end="url(#cg)"/>
   <rect x="60" y="174" width="300" height="80" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
-  <text x="210" y="202" text-anchor="middle" class="box">replica A</text>
+  <text x="210" y="202" text-anchor="middle" class="box">leader A</text>
   <text x="210" y="230" text-anchor="middle" class="mono">97500  ·  ts 12:00:00.120</text>
 
   <rect x="840" y="76" width="300" height="56" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
   <text x="990" y="110" text-anchor="middle" class="box">client 2 pays 40.00</text>
   <line x1="990" y1="138" x2="990" y2="166" stroke="#475467" stroke-width="2" marker-end="url(#cg)"/>
   <rect x="840" y="174" width="300" height="80" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
-  <text x="990" y="202" text-anchor="middle" class="box">replica C</text>
+  <text x="990" y="202" text-anchor="middle" class="box">leader B</text>
   <text x="990" y="230" text-anchor="middle" class="mono">96000  ·  ts 12:00:00.090</text>
-  <text x="990" y="276" text-anchor="middle" class="sub">this write is later in real time, and C's clock is 200 ms behind</text>
+  <text x="990" y="276" text-anchor="middle" class="sub">this write is later in real time, and leader B's clock is 200 ms behind</text>
 
   <rect x="32" y="318" width="552" height="160" rx="12" fill="#ffffff" stroke="#fdba74"/>
   <text x="308" y="352" text-anchor="middle" class="ptl">last-write-wins by timestamp</text>
@@ -50,6 +50,6 @@
   <rect x="648" y="370" width="220" height="48" rx="8" fill="#ecfdf5" stroke="#86efac"/>
   <text x="758" y="400" text-anchor="middle" class="mono">97500  [A:1]</text>
   <rect x="916" y="370" width="220" height="48" rx="8" fill="#ecfdf5" stroke="#86efac"/>
-  <text x="1026" y="400" text-anchor="middle" class="mono">96000  [C:1]</text>
+  <text x="1026" y="400" text-anchor="middle" class="mono">96000  [B:1]</text>
   <text x="892" y="452" text-anchor="middle" class="good">neither vector covers the other, so the application merges them</text>
 </svg>

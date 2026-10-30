@@ -12,10 +12,10 @@
     .foot  { fill:#344054; font-size:15px; }
   </style>
   <rect width="1200" height="500" rx="14" fill="#ffffff"/>
-  <text x="32" y="40" class="title">The marketplace account on one partition, and the same load split into sixteen buckets</text>
+  <text x="32" y="40" class="title">One celebrity account on one shard, and the same load split into sixteen buckets</text>
 
   <rect x="32" y="64" width="1136" height="176" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
-  <text x="600" y="96" text-anchor="middle" class="ptl">one key, one partition: account 9 writes 18,000 times a second</text>
+  <text x="600" y="96" text-anchor="middle" class="ptl">one key, one shard: this account takes 18,000 writes a second</text>
   <rect x="48"   y="116" width="129" height="64" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
   <rect x="185"  y="116" width="129" height="64" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
   <rect x="322"  y="116" width="129" height="64" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
@@ -40,10 +40,10 @@
   <text x="797"  y="166" text-anchor="middle" class="rate">690/s</text>
   <text x="934"  y="166" text-anchor="middle" class="rate">655/s</text>
   <text x="1071" y="166" text-anchor="middle" class="rate">670/s</text>
-  <text x="600" y="218" text-anchor="middle" class="bad">a higher partition count does not help: one key hashes to one partition at any count</text>
+  <text x="600" y="218" text-anchor="middle" class="bad">a higher shard count does not help: one key hashes to one shard at any count</text>
 
   <rect x="32" y="260" width="1136" height="150" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
-  <text x="600" y="292" text-anchor="middle" class="ptl">sixteen partition keys for account 9, chosen at random on each write</text>
+  <text x="600" y="292" text-anchor="middle" class="ptl">sixteen shard keys for that account, chosen at random on each write</text>
   <g>
     <rect x="48"   y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
     <rect x="116"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
@@ -78,8 +78,8 @@
   <text x="963"  y="340" text-anchor="middle" class="bkt">9#13</text>
   <text x="1031" y="340" text-anchor="middle" class="bkt">9#14</text>
   <text x="1099" y="340" text-anchor="middle" class="bkt">9#15</text>
-  <text x="600" y="388" text-anchor="middle" class="good">1,125 writes a second each, over sixteen different partitions</text>
+  <text x="600" y="388" text-anchor="middle" class="good">1,125 writes a second each, over sixteen different shards</text>
 
   <rect x="32" y="430" width="1136" height="56" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
-  <text x="600" y="464" text-anchor="middle" class="foot">The statement for account 9 now reads sixteen partitions and merges them. Only the accounts on the split list pay that.</text>
+  <text x="600" y="464" text-anchor="middle" class="foot">Reads for that account now query sixteen shards and merge them. Only the accounts on the split list pay that.</text>
 </svg>

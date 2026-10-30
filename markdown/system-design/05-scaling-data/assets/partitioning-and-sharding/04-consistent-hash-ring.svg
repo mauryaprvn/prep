@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="cw" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#98a2b3"/></marker>
+    <style>
+      .title { fill:#101828; font-size:20px; font-weight:700; }
+      .node  { fill:#101828; font-size:15px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .key   { fill:#475467; font-size:14px; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .keyh  { fill:#9a3412; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .tick  { fill:#98a2b3; font-size:14px; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .lg    { fill:#475467; font-size:14px; }
+      .lgb   { fill:#101828; font-size:15px; font-weight:700; }
+      .note  { fill:#344054; font-size:15px; }
+      .bad   { fill:#9a3412; font-size:15px; font-weight:600; }
+    </style>
+  </defs>
+  <rect width="1200" height="700" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">A key belongs to the first node clockwise from it</text>
+
+  <circle cx="400" cy="345" r="185" fill="none" stroke="#e4e7ec" stroke-width="22"/>
+  <circle cx="400.0" cy="160.0" r="5" fill="#667085"/>
+  <text x="400.0" y="136.0" text-anchor="middle" class="tick">0 / 1000</text>
+  <path d="M457.4,121.3 A231,231 0 0 1 547.2,167.0" fill="none" stroke="#98a2b3" stroke-width="2" marker-end="url(#cw)"/>
+  <text x="514.9" y="124.6" text-anchor="middle" class="tick">clockwise</text>
+  <path d="M250.3,453.7 A185,185 0 1 1 558.6,249.8" fill="none" stroke="#93c5fd" stroke-width="22" stroke-linecap="butt"/>
+  <path d="M558.6,249.8 A185,185 0 0 1 270.8,477.4" fill="none" stroke="#3b82f6" stroke-width="22" stroke-linecap="butt"/>
+  <path d="M270.8,477.4 A185,185 0 0 1 250.3,453.7" fill="none" stroke="#1d4ed8" stroke-width="22" stroke-linecap="butt"/>
+  <circle cx="558.6" cy="249.8" r="9" fill="#101828" stroke="#ffffff" stroke-width="3"/>
+  <circle cx="270.8" cy="477.4" r="9" fill="#101828" stroke="#ffffff" stroke-width="3"/>
+  <circle cx="250.3" cy="453.7" r="9" fill="#101828" stroke="#ffffff" stroke-width="3"/>
+  <circle cx="581.3" cy="381.9" r="5" fill="#ffffff" stroke="#475467" stroke-width="2.5"/>
+  <circle cx="557.4" cy="442.2" r="5" fill="#ffffff" stroke="#475467" stroke-width="2.5"/>
+  <circle cx="549.7" cy="453.7" r="5" fill="#ffffff" stroke="#475467" stroke-width="2.5"/>
+  <circle cx="246.3" cy="448.0" r="5" fill="#ffffff" stroke="#475467" stroke-width="2.5"/>
+  <circle cx="257.5" cy="227.1" r="5" fill="#ffffff" stroke="#475467" stroke-width="2.5"/>
+  <circle cx="312.9" cy="181.8" r="5" fill="#ffffff" stroke="#475467" stroke-width="2.5"/>
+  <path d="M558.6,249.8 L625.0,236.5" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="635.0" y="241.5" text-anchor="start" class="node">node-a · 164</text>
+  <path d="M581.3,381.9 L625.0,387.1" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="635.0" y="392.1" text-anchor="start" class="key">account:9 · 282</text>
+  <path d="M557.4,442.2 L625.0,455.8" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="635.0" y="460.8" text-anchor="start" class="key">account:63 · 338</text>
+  <path d="M549.7,453.7 L625.0,479.8" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="635.0" y="484.8" text-anchor="start" class="key">account:42 · 350</text>
+  <path d="M312.9,181.8 L175.0,158.8" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="165.0" y="163.8" text-anchor="end" class="key">account:17 · 922</text>
+  <path d="M257.5,227.1 L175.0,210.5" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="165.0" y="215.5" text-anchor="end" class="key">account:88 · 860</text>
+  <path d="M246.3,448.0 L175.0,462.5" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="165.0" y="467.5" text-anchor="end" class="key">account:104 · 656</text>
+  <path d="M250.3,453.7 L175.0,486.5" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="165.0" y="491.5" text-anchor="end" class="node">node-c · 650</text>
+  <path d="M270.8,477.4 L175.0,510.5" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="165.0" y="515.5" text-anchor="end" class="node">node-b · 623</text>
+  <text x="860" y="100" class="lgb">who owns what</text>
+  <rect x="860" y="122" width="16" height="16" rx="3" fill="#93c5fd"/>
+  <text x="888" y="136" class="key">650&#8594;164  (514 of 1000)</text>
+  <rect x="860" y="152" width="16" height="16" rx="3" fill="#3b82f6"/>
+  <text x="888" y="166" class="key">164&#8594;623  (459 of 1000)</text>
+  <rect x="860" y="182" width="16" height="16" rx="3" fill="#1d4ed8"/>
+  <text x="888" y="196" class="key">623&#8594;650  (27 of 1000)</text>
+  <text x="860" y="250" class="lgb">keys</text>
+  <text x="860" y="278" class="key">account:9 &#8594; node-b</text>
+  <text x="860" y="306" class="key">account:63 &#8594; node-b</text>
+  <text x="860" y="334" class="key">account:42 &#8594; node-b</text>
+  <text x="860" y="362" class="key">account:104 &#8594; node-a</text>
+  <text x="860" y="390" class="key">account:88 &#8594; node-a</text>
+  <text x="860" y="418" class="key">account:17 &#8594; node-a</text>
+  <rect x="32" y="622" width="1136" height="56" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="600" y="656" text-anchor="middle" class="note">Positions are md5(name) mod 1000. node-c owns only 27 of 1000, and none of the six keys land on it.</text>
+</svg>

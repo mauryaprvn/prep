@@ -1,438 +1,459 @@
 # Partitioning and Sharding
 
-## 1. The prompt
+Your payments service has run on a single Postgres instance for two years and it has been fine. Every time it got slow you bought your way out: more cores, more memory, faster disks. That worked, and it kept working for longer than you expected.
 
-> "The payment service grew. It now takes 60,000 writes a second and holds 20 TB, and every follower replays all 60,000 writes. The two reads that matter are the account statement, `WHERE account_id = 42`, and the support lookup by `payment_id`. Split the data so that writes scale, and say what each of those two reads costs after the split."
+It isn't working now. The table is 20 TB, you're taking 60,000 writes a second, and the instance size you'd want next doesn't exist. Even Amazon Aurora, which stretches further than almost anything you can rent, [caps a cluster volume at 256 TiB](https://aws.amazon.com/about-aws/whats-new/2025/07/amazon-aurora-postgresql-database-clusters-256-tib-storage-volume/). Read replicas don't help, because every replica holds the whole dataset and replays every write, so they add read capacity and nothing else.
 
-[Replication](01-replication.md) gave three copies of the same data. Every copy holds all of it and replays every write, so replication scales reads and leaves the write path where it was. Partitioning splits the data into disjoint pieces, so each piece takes a share of the writes.
+When one machine can't hold your data or keep up with your writes, there is one honest answer left: split the data across many machines. That's sharding, and this note is about how to do it and what it takes away from you.
 
-The same account carries through this note. Account 42 is an ordinary payer, and account 9 is a marketplace that collects payments from thousands of buyers.
+## 1. Partitioning and sharding are not the same word
 
-| Section | What it adds | Limit that forces the next section |
-|---|---|---|
-| 2 | the three limits of one node | a split needs a rule for which row goes where |
-| 3 | the partition key | the key alone does not say range or hash |
-| 4 | range and hash assignment | the client still has to find the right partition |
-| 5 | routing | a read that does not use the key has no partition |
-| 6 | secondary indexes | one key can still take most of the traffic |
-| 7 | hot partitions | growth changes the number of partitions |
-| 8 | rebalance and resharding | some queries touch every partition anyway |
-| 9 | cross-partition reads and writes | a partition is still a single copy |
-| 10 | replication inside each partition | |
+People use these two words as if they were interchangeable, and most of the time it doesn't matter. It matters enough to get straight once, because the two things solve different problems.
 
-## 2. What one node runs out of
+**Partitioning** means breaking one large table into smaller pieces. The pieces can live on the same machine. Nothing about partitioning says anything about a second server.
 
-Three separate limits arrive at different times, and each one alone forces the split.
+**Sharding** means spreading those pieces across separate machines, each with its own CPU, memory, disk and connection pool. The dataset is the union of the shards, and no machine holds all of it.
 
-![The write CPU, the data volume, and the recovery time of one node against the load in section 1](assets/partitioning-and-sharding/01-three-walls.svg)
+So every shard is a partition, but a partition is only a shard when it sits on its own machine. The useful question isn't which word someone used, it's this: **is your data on one machine or many?** Partitioning makes one machine work more efficiently. Sharding gives you more machines. If you're out of CPU or out of disk, only the second one helps.
 
-```text
-write CPU     0.5 ms × 60,000/s      = 30 cores needed, 16 on the node
-data          20 TB                   on one volume, and one vacuum, one backup
-recovery      20 TB ÷ 1 GB/s         ≈ 5.5 h to rebuild a replica from a backup
-```
+The vocabulary is inconsistent across products, so don't let it trip you up. Cassandra, Kafka and DynamoDB all say "partition" for pieces that definitely live on different machines. MongoDB and Vitess say "shard". Nobody is wrong, and an interviewer who says "partition" when they mean "shard" is not testing you.
 
-The CPU wall is the one most designs hit first. The recovery wall decides how large a single partition may get. It sets how long the system runs with one copy fewer after a failure.
+Before you reach for more machines, it's worth knowing what the cheaper option buys you, because a surprising number of teams shard when partitioning alone would have held them for another two years.
 
-A fourth reason is independent of load. One node is one blast radius. A bad migration, a hot row, or a corrupt page takes down every account at once. Eight partitions make that one eighth of the accounts, if nothing else couples them.
+## 2. What partitioning alone buys you
 
-> [!NOTE]
-> Partition only after the cheaper moves are gone: an index that removes a sequential scan, a cache in front of the hot reads, a bigger instance, and old rows moved to cold storage. Partitioning adds a routing layer, cross-partition queries, and a resharding project. Reach for it when the write rate or the data volume has no other answer.
+Take an `orders` table with 500 million rows and 2 TB of data, all on one instance. A query for last month's orders scans the whole thing. The index on `created_at` is enormous, so it no longer fits comfortably in memory and every lookup drags pages off disk. `VACUUM` has to walk 500 million rows. Rebuilding an index locks you out for hours.
 
-Choose a partition count that fits the recovery wall, not the current node count.
+Partitioning splits that one table into many child tables by some rule, and the database tracks which rows went where. The data hasn't moved off the machine. But now the query for last month touches one child table of 15 million rows instead of 500 million, because the planner can prove the other children can't contain matching rows. That's called **partition pruning**, and it's most of the win.
 
-```text
-20 TB ÷ 64 partitions = 312 GB each   → a replica rebuilds in about 5 minutes
-60,000 writes ÷ 64    = 940 writes/s each
-64 partitions ÷ 8 nodes = 8 per node
-```
+The rest of the win is operational, and it's the part people underrate:
 
-Sixty-four partitions on eight nodes leaves room to grow to sixteen or thirty-two nodes with no change to the partition count. Section 8 shows what that fixed count buys.
+- Each partition has its own indexes, so each index is small enough to stay in memory and fast to rebuild.
+- `VACUUM` and `ANALYZE` run per partition, so maintenance stops being one enormous job.
+- Deleting old data becomes `DROP TABLE orders_2023_01`, which is instant and reclaims disk immediately. The `DELETE` it replaces would have taken hours, generated enormous WAL, and left the space to be vacuumed later.
 
-## 3. The partition key
-
-The partition key is the column the system hashes or ranges to decide which partition owns the row. It is the single most expensive decision in the note, because it sets which queries stay cheap and which ones become a fan-out to every partition.
-
-Pick it from the access path, not from the table definition.
-
-| Read | Frequency | Needs |
-|---|---|---|
-| the account statement, `WHERE account_id = 42` | 40,000/s | all payments of one account, together |
-| the support lookup, `WHERE payment_id = 'p-7fa3'` | 50/s | one row, from anywhere |
-| the daily settlement by merchant | 1/day | a scan of one merchant's payments |
-
-`account_id` wins. The statement is the hot read and it touches one partition, and the write for a payment lands in the same partition as the account it belongs to.
-
-![How account 42 reaches a partition and then a node, with the two mappings that this note keeps separate](assets/partitioning-and-sharding/02-key-to-partition.svg)
-
-Two mappings exist and they change at different times. Key to partition is fixed by the key and the partition count. Partition to node changes whenever a node joins, leaves, or takes over for a failed one. Section 8 moves the second one and never the first.
-
-The row key inside the partition is a separate choice. `(account_id, created_at, payment_id)` keeps one account's payments together and in time order, so the statement is one ordered range read.
-
-> [!CAUTION]
-> `payment_id` as the partition key spreads writes perfectly and destroys the statement. The 40,000 statement reads a second would each touch 64 partitions, which multiplies the load by 64 and ties every read to the slowest partition. Optimise the key for the read you do most, then pay for the rare read in another way.
-
-That leaves the support lookup with no partition. Two answers exist, and section 6 covers the second one.
-
-- Put the partition in the identifier. `p-23-7fa3` carries the partition number `23`, so the lookup needs no index at all. The identifier must then be issued where the row is written.
-- Keep a global index from `payment_id` to `account_id`, which is one extra read.
-
-### Check yourself
-
-<details><summary>1. A team picks <code>created_at</code> as the partition key so that old data can be dropped a partition at a time. What happens?</summary>Every write goes to the partition that holds the current time, so the write rate of the whole system lands on one partition and the other 63 are idle. This is the monotonic key problem in section 4. Partition by account and keep time as the row key, or add a time dimension on top of a hashed key.</details>
-
-<details><summary>2. Why is the partition key hard to change later?</summary>It decides the physical home of every row, so a change rewrites all 20 TB into a new layout. It also changes which queries are single-partition, so application code and index design move with it. That is a migration of the kind in section 8, not a configuration change.</details>
-
-## 4. Range and hash assignment
-
-The key says which value decides, and the assignment rule says which partition that value lands in.
-
-![The same eight accounts under range assignment and under hash assignment, with the query each one makes cheap](assets/partitioning-and-sharding/03-range-vs-hash.svg)
-
-Range assignment gives each partition a contiguous interval of the key. Keys stay in order, so a scan across a range of keys reads a few adjacent partitions. HBase, Bigtable, MongoDB with ranged keys, and any Postgres table with `PARTITION BY RANGE` work this way.
-
-Hash assignment applies a hash to the key and uses the result to pick the partition. The spread is even for any key distribution, and the order is gone. Cassandra, DynamoDB, Redis Cluster, Kafka, and Citus work this way.
-
-| | Range | Hash |
-|---|---|---|
-| Ordered scan across keys | one or a few partitions | every partition |
-| Even spread | only when the keys are even | yes, by construction |
-| A key that grows with time | all writes on the last partition | spread |
-| Split a partition that grew | split the interval in place | the partition count is fixed, so move whole partitions |
-
-The payment service hashes `account_id`. Accounts arrive in rough time order, so a range on the account identifier would put every new account on the last partition. The statement read needs one account and not a range of accounts, so nothing is lost.
-
-A compound choice gets both: hash the account and keep `created_at` as the row key. Cassandra states this directly, with a partition key and clustering columns.
+In Postgres you declare it and the planner does the rest:
 
 ```sql
-CREATE TABLE payments (
-  account_id  bigint,
-  created_at  timestamp,
-  payment_id  text,
-  amount_cents int,
-  PRIMARY KEY ((account_id), created_at, payment_id)
-) WITH CLUSTERING ORDER BY (created_at DESC);
+CREATE TABLE orders (
+    id          bigint,
+    customer_id bigint,
+    created_at  timestamptz NOT NULL,
+    total_cents int
+) PARTITION BY RANGE (created_at);
+
+CREATE TABLE orders_2026_01 PARTITION OF orders
+    FOR VALUES FROM ('2026-01-01') TO ('2026-02-01');
 ```
 
-The double parentheses mark the partition key. Rows for account 42 live together on one partition, in time order, so the statement reads the newest twenty with one seek.
+Here's the limit, and it's absolute. Those partitions share one set of cores, one disk, one WAL, one connection limit. Partitioning makes each query cheaper, so you get more headroom out of the machine you already own. It does not give you a second machine. When the bottleneck is total write throughput or total storage, partitioning cannot help you, and that's the moment sharding becomes the answer rather than an over-engineering mistake.
 
-> [!IMPORTANT]
-> Use the hash of the key only to choose a partition. Do not use `hash(key) % node_count` to choose a node. The node count changes, and that formula moves almost every key when it does. Section 8 explains the arithmetic.
+## 3. Two directions to cut a table
 
-## 5. Routing
+Whether you stay on one machine or spread across many, there are only two ways to cut a table, and it's worth being precise about which one you mean.
 
-The client holds `account_id = 42` and needs a connection to one of 64 partitions. Three designs answer that, and they differ in who holds the map.
+![One orders table cut by row into horizontal partitions, and cut by column into vertical partitions](assets/partitioning-and-sharding/01-horizontal-vs-vertical.svg)
 
-![A client that reaches partition 23 through a routing table, through a proxy, and through a node that redirects it](assets/partitioning-and-sharding/04-routing.svg)
+**Horizontal partitioning** splits by row. Every piece has the identical schema and holds a disjoint subset of rows: orders 1 to 10 million here, 10 to 20 million there. This is the one that scales, because rows are what you have 500 million of, and it's what people mean 95% of the time they say sharding.
 
-| Design | The map lives in | Cost |
-|---|---|---|
-| Client-side routing | the driver, refreshed from the cluster | every client language needs the logic |
-| Proxy | one hop in front of the data nodes | one more network hop and one more thing to run |
-| Redirect | the data nodes, which answer with the right address | the first request to a moved key pays two round trips |
+**Vertical partitioning** splits by column. Same rows, fewer columns per piece. You keep the columns you read constantly in the main table and move the bulky, rarely-read ones somewhere else.
 
-Cassandra drivers route on the client, after they learn the token ranges from gossip. Vitess puts `vtgate` in front, and the application sees one MySQL endpoint. Redis Cluster redirects: a node that does not own the slot answers `MOVED 2116 10.0.0.7:6379`, and the client updates its map.
+Vertical partitioning is less famous and genuinely useful in one specific case. Suppose your `payments` table carries a `gateway_response` JSON column averaging 40 KB, which you read only when a dispute comes in. Postgres stores rows in 8 KB pages, so a wide row means fewer rows per page, and a query reading ten small columns still drags all that JSON through the buffer cache. Move the blob to a `payment_responses` table keyed by `payment_id` and the main table's rows shrink dramatically, so far more of them fit per page and in memory. Common queries get faster without any new hardware.
 
-The map itself must come from one place that survives a node failure. A cluster that lets every node hold its own opinion of ownership accepts writes for the same key in two places. The store behind it is the one in [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md).
+What you pay is a join or a second lookup on the rare path that does want the blob. That's usually an easy trade, but notice it's a one-time improvement: you've made rows smaller, not given yourself more machines. Run out of capacity again and you're back to splitting rows.
 
-Redis Cluster shows the two-level mapping as plain numbers. It hashes the key into one of 16,384 slots with CRC16, and assigns slots to nodes. The slot count never changes, and slot ownership moves during a resharding.
+So horizontal is the direction that scales. The rest of this note is about doing it across machines.
+
+## 4. Sharding is two decisions, not one
+
+Once you've decided to shard, people tend to collapse the whole thing into one sentence: "I'll shard by user ID." That sentence is only half an answer, and the missing half is where the failures come from.
+
+There are two separate decisions:
+
+1. **What you shard by.** A field in your data, called the **shard key**. It decides how rows get grouped: all of user 42's rows belong together because they share a shard key value.
+2. **How you distribute those groups.** The rule that assigns a shard key value to an actual machine. This is a function you choose, and it decides how evenly data lands and how painful it is to add machines later.
+
+Choosing `user_id` as the shard key says nothing about whether you're using ranges, a hash, or a lookup table to place those users. You need both, they fail in different ways, and we'll take them in order.
+
+## 5. Choosing the shard key
+
+This is the decision that's hard to undo. Change it later and you rewrite every row into a new layout, which is a migration measured in weeks. So it's worth getting right, and getting it right means looking at your queries rather than at your schema.
+
+A good shard key does three things.
+
+**It has high cardinality.** Cardinality is just the number of distinct values the field can take. You need many, because the number of distinct values is a hard ceiling on the number of shards you can ever have. Shard by `is_premium` and you get two shards, forever, no matter how many machines you buy. Shard by `country` and you get roughly 200, except they're wildly uneven. Shard by `user_id` with 50 million users and you'll never run out of room to split.
+
+**Its values spread evenly.** High cardinality isn't sufficient, because what matters is how rows and traffic actually distribute. `country` has 200 values and is still a poor key when 70% of your users are American: that one shard holds most of the data and takes most of the load while the others idle.
+
+**It matches how you query.** This is the one people skip, and it's the one that quietly ruins designs. If a query names the shard key, the router knows exactly which machine to ask and sends one query to one shard. If it doesn't, the router has no idea where the answer lives, so it asks every shard and merges the results. The difference between those two is the difference between a 2 ms query and a query that costs you 64 network round trips and waits for the slowest one.
+
+Some concrete calls:
+
+- `user_id` for a social app is close to perfect. Millions of distinct values, naturally even, and nearly every query is already scoped to one user: their feed, their posts, their notifications.
+- `order_id` for an order-lookup service works well. Huge cardinality, even by construction, and the common query is "fetch this order".
+- `tenant_id` for a B2B SaaS product is the standard choice, and it's the one case where range sharding shines, which section 6 gets to. Each customer's data stays together, which is exactly what their queries want and often what their compliance team wants too.
+- `is_premium` or any boolean is a non-answer. Two shards, permanently, and one of them holds 95% of your users.
+- `created_at` on a growing table is the classic trap. It has millions of distinct values and spreads evenly *across history*, but all new writes carry today's date, so every insert lands on whichever shard owns the present. You've built a system where one machine takes 100% of the write load and the rest serve old reads.
+
+There's a tension here you can't always escape. In our payments service, the heaviest read is "show me this account's payments", which wants `account_id`. But support staff look up payments by `payment_id`, which under an `account_id` key could live on any shard. You can't optimize for both with one key, so you optimize for the frequent query and buy your way out of the rare one, which section 11 covers.
+
+With the key chosen, the question becomes how to turn a key value into a machine.
+
+## 6. Range-based sharding
+
+The simplest rule is to hand each shard a contiguous interval of key values.
 
 ```text
-CRC16("account:42") mod 16384 = 2116   → slot 2116
-slot 2116                              → node 10.0.0.7
+shard 1 → user_id 1 to 10,000,000
+shard 2 → user_id 10,000,001 to 20,000,000
+shard 3 → user_id 20,000,001 to 30,000,000
 ```
 
-A hash tag forces two keys into the same slot: `{account:42}:payments` and `{account:42}:balance` hash only `account:42`, so both land in slot 2116. That is how a multi-key command stays legal after the split, and it is the same idea as a compound partition key.
+To route a query you compare the key against the boundaries and you're done. The boundaries live in a small table that every router holds.
 
-### Check yourself
+![The same accounts placed by range and by hash, and the query each layout makes cheap](assets/partitioning-and-sharding/02-range-vs-hash.svg)
 
-<details><summary>1. A client caches the partition map and a resharding moves slot 2116. What does the client see?</summary>Its next request goes to the old node, which no longer owns the slot. With redirect routing it receives <code>MOVED</code> with the new address and retries, so one request pays an extra round trip and the map is corrected. With client-side routing it depends on the refresh, which is why those drivers also handle a per-request redirect.</details>
+Ranges have a real advantage that hashing can never give you: **order is preserved**, so a query for a span of keys touches a small number of adjacent shards instead of all of them. "Every order between IDs 500,000 and 600,000" is one shard. If you shard a time-series table by timestamp, "everything from last Tuesday" is one shard. Ranges also split gracefully. When one gets too big, you cut it in two at a midpoint and only that range's data moves.
 
-<details><summary>2. Why can a proxy not remove the need for a consistent map?</summary>The proxy holds the map rather than the client, so the question of who may change it is unchanged. Two proxies with different maps send writes for one key to two nodes. The map still needs one owner with a quorum behind it.</details>
+The problem is that real access patterns are almost never uniform across a range. Shard by `created_at` and you get the trap from the last section in its purest form: the shard holding the current month absorbs every write while the other shards sit nearly idle, holding data nobody reads. Even by `user_id`, if IDs are assigned sequentially then your newest users are your most active users and they're all crowded onto the last shard.
 
-## 6. Secondary indexes
+Range sharding earns its place when different users genuinely query different ranges. Multi-tenant SaaS is the clean case: give each customer a range, and customer A's queries never touch customer B's shards, so load spreads by customer activity instead of by recency. It's also a good fit when range scans dominate your workload and you'd lose too much by scattering keys.
 
-The support lookup has `payment_id` and no `account_id`, so nothing in sections 3 to 5 tells it where to go. A secondary index on a partitioned table can be built two ways, and the choice decides whether the read or the write pays.
+For most workloads, though, you want the opposite property: you'd rather give up ordered scans and get even distribution for free. That's what hashing does.
 
-![A local index inside each partition against a global index partitioned by its own key](assets/partitioning-and-sharding/05-local-vs-global-index.svg)
+## 7. Hash-based sharding, and the problem with modulo
 
-A local index indexes the rows of its own partition. The write is cheap, because the row and its index entry are in the same partition and the same transaction. The read is a fan-out to all 64 partitions, because any of them could hold the entry. Cassandra calls this a secondary index, and DynamoDB calls it a local secondary index.
+Run the shard key through a hash function and use the result to pick a shard. A hash scrambles its input, so neighbouring keys land in completely different places and any input distribution comes out roughly uniform. You stop caring whether user IDs are sequential or clustered.
 
-A global index is its own partitioned table, keyed by the indexed column. The read goes to one partition, and the write now touches two partitions: one for the row and one for the index entry. DynamoDB calls this a global secondary index and updates it asynchronously, so the index can lag behind the table by a short time.
-
-| | Local index | Global index |
-|---|---|---|
-| Read by the indexed column | asks every partition | asks one partition |
-| Write cost | one partition | two partitions |
-| Consistency | with the row, in one transaction | eventual, unless a distributed transaction pays for it |
-| Fits | a filter inside one account's payments | the support lookup by `payment_id` |
-
-For 50 support lookups a second, a global index is the right choice and its cost is small. For 40,000 statement reads a second, the lookup must stay inside one partition, which is why `account_id` is the partition key.
-
-> [!WARNING]
-> A global index that updates asynchronously can return a row identifier that the table no longer matches, and it can miss a row that was just written. Treat it as a derived copy with lag, in the sense of [Derived Data: Failure Modes and Repair](../08-async/03-derived-data-failure-modes.md). Never resolve a uniqueness constraint with it.
-
-## 7. Hot partitions
-
-Hash assignment spreads keys evenly. It does not spread traffic evenly, because traffic per key is not even.
-
-Account 9 is a marketplace that takes 18,000 payments a second, which is 30% of the system. Its partition takes 30% of the write load however many partitions exist, and the other 63 partitions share the rest.
-
-![Write rate per partition with the marketplace account on partition 23, then the same load after the account is split into sixteen buckets](assets/partitioning-and-sharding/06-hot-partition.svg)
+The obvious implementation is modulo:
 
 ```text
-before   partition 23   18,000 writes/s   the other 63 average  660 writes/s
-after    16 buckets      1,125 writes/s each, spread over 16 partitions
+shard = hash(user_id) % 4
+
+user 42  → hash → 2938471  % 4 = 3  → shard 3
+user 43  → hash → 8172633  % 4 = 1  → shard 1
+user 44  → hash → 1029384  % 4 = 0  → shard 0
 ```
 
-Split the hot key itself. Write to `account_id#bucket`, where the bucket is a random number from 0 to 15 at write time.
+This is genuinely good. Distribution is even without you doing anything, routing is one cheap computation with no lookup table, and new users spread themselves automatically. If somebody says "hash sharding" with no further detail, this is what they mean, and it's the default most interviewers assume.
 
-```sql
--- write: one of sixteen buckets, chosen at random
-INSERT INTO payments (account_bucket, created_at, payment_id, amount_cents)
-VALUES ('9#07', now(), 'p-7fa3', 2500);
+Now add a fifth shard, and watch what happens.
 
--- read: the statement for account 9 now reads sixteen partitions and merges
-SELECT * FROM payments
-WHERE account_bucket IN ('9#00','9#01', ... ,'9#15')
-ORDER BY created_at DESC LIMIT 20;
-```
+Every key is recomputed as `% 5` instead of `% 4`. A key keeps its home only if `h % 5` happens to equal `h % 4`, which is rare. Work it out for the general case of going from `N` shards to `N+1`: a key stays put only when `h % (N+1) == h % N`, which holds for roughly one key in `N+1`. So about `N/(N+1)` of your keys move. Going from 4 shards to 5 relocates about 80% of your data. Going from 8 to 9 relocates about 89%.
 
-The write is spread and the read costs sixteen partition reads plus a merge. Apply the split to the few keys that need it, and keep a list of which accounts are split, because a read must know how many buckets to ask.
+![Keys under hash modulo when a fifth shard is added, with the keys that change home highlighted](assets/partitioning-and-sharding/03-modulo-remap.svg)
 
-Two other answers exist and both have narrower uses. A write-through cache or a counter in Redis absorbs a hot read, but not a hot write that must be durable. A per-key write buffer that batches many payments into one write reduces the rate, at the cost of a delay and a batch that can be lost.
+That's not merely slow, it's dangerous, and the reason is subtle. During the migration, a key's data is still on its old shard while the routing function already points at the new one. Reads miss. For a cache, that means your hit rate collapses to near zero and all that traffic lands on the database behind it, which is how a routine capacity increase turns into an outage. For a database, it means moving 20 TB while serving traffic that can't find its own rows.
 
-Managed systems do part of this automatically. DynamoDB splits a partition that exceeds about 10 GB, and it moves throughput toward a hot partition with adaptive capacity. Neither mechanism splits a single partition key. One key above the per-partition ceiling, roughly 3,000 read units or 1,000 write units, still throttles, and the application has to bucket it.
+You could freeze writes, move everything, and restart. At 20 TB that's a maintenance window measured in days, which nobody will give you.
 
-> [!IMPORTANT]
-> Measure traffic per partition, not traffic per node and not an average. A node that serves eight partitions hides one hot partition inside an average that looks healthy. The alert that catches this is the ratio of the busiest partition to the median partition.
+What you actually want is a distribution rule where adding a machine moves only the data that machine will own, and leaves every other key exactly where it is. That rule exists, it's called consistent hashing, and it's the next section.
 
-### Check yourself
+## 8. Consistent hashing
 
-<details><summary>1. The marketplace account is split into sixteen buckets. What did the statement read cost before, and what does it cost now?</summary>Before: one partition read with an ordered range scan, about 2 ms. Now: sixteen reads in parallel, each returning its newest twenty rows, and a merge of 320 rows to find the top twenty. Latency is set by the slowest of the sixteen, which is the tail effect in section 9. Only the split accounts pay it.</details>
+Consistent hashing was invented for web caches at MIT in 1997, where the problem was sharper than in a database: a cache node dies, and with modulo routing every client suddenly disagrees about where everything lives. The goal was a rule with this property:
 
-<details><summary>2. A team raises the partition count from 64 to 256 to fix the hot partition. Does it work?</summary>No. The marketplace is one key, so it hashes to exactly one partition at any partition count, and that partition still takes 18,000 writes a second. More partitions help with an uneven spread of many keys, not with one key that is hot. The fix has to split the key.</details>
+> When the number of nodes changes from `N` to `N+1`, about `1/N` of the keys move, and only between neighbours. Every other key stays exactly where it was.
 
-## 8. Rebalance and resharding
+Here's how it gets there.
 
-Eight nodes now serve 60,000 writes a second. Volume grows, and the cluster needs a ninth node. The question is how many keys move.
+### The ring
 
-![Key movement when the node count changes under hash modulo, under consistent hashing, and under a fixed partition count](assets/partitioning-and-sharding/07-rebalance.svg)
+Start with the output space of your hash function, say the integers from 0 to 2³²−1. Bend it into a circle, so the number after the maximum wraps around to 0. That circle is the **ring**, and it's fixed forever. It doesn't change when machines come and go, which is the whole trick.
 
-`hash(key) % 8` to `hash(key) % 9` moves about 89% of all keys, because the remainder changes for almost every key. The cluster copies most of 20 TB while it still serves traffic. Growth to sixteen nodes moves only half, which hides the problem until the first addition of a single node.
+Now place things on it:
 
-Two designs avoid that.
+1. **Hash each node's identity** (its hostname, say) to get a position on the ring.
+2. **Hash each key** the same way to get its position.
+3. **A key belongs to the first node you meet going clockwise** from the key's position, wrapping past 0 if you run off the end.
 
-Consistent hashing places nodes and keys on one ring, and a key belongs to the next node clockwise. Add a node and only the keys between it and its predecessor move, which is about `1/N` of the data. Each physical node takes many positions on the ring, called virtual nodes, so the load stays even and a departure spreads over all the others. Cassandra sets this with `num_tokens`, which has defaulted to 16 since Cassandra 4.0 and was 256 before that.
+That's the entire algorithm. There's no shard count in it anywhere, which is why adding a node doesn't recompute everybody.
 
-A fixed partition count decides the partitions once and moves whole partitions between nodes. Sixty-four partitions over eight nodes is eight each; over sixteen nodes it is four each. The key to partition mapping never changes, and only the partition to node mapping does. Kafka, Elasticsearch, Riak, and Citus work this way.
+Let's do it with real numbers. The ring below runs 0 to 999 instead of 0 to 2³²−1 so the arithmetic stays readable, and positions are `md5(name) mod 1000`, so you can reproduce every value here.
 
-| | Consistent hashing | Fixed partition count |
-|---|---|---|
-| Data moved when a node joins | about `1/N` | whole partitions, about `1/N` |
-| Partition count | implied by the tokens | chosen once, at creation |
-| Split a partition that grew | add tokens | needs a resharding, as below |
-| Operational shape | a ring to reason about | a count to plan |
-
-Pick a partition count that covers several years of growth. Too few and a single partition grows past the recovery wall in section 2. Too many and every scatter-gather read in section 9 pays for each one.
-
-### The resharding itself
-
-A partition count that was set too low needs a true resharding, and so does a change of the partition key. It runs online, in five steps.
+![Three nodes and six keys placed on a 0 to 999 ring, with each node's arc of ownership](assets/partitioning-and-sharding/04-consistent-hash-ring.svg)
 
 ```text
-1  create the new partitions and their replicas
-2  double-write every change to the old and the new layout
+nodes                        keys
+  node-a   164                 account:63    338
+  node-b   623                 account:42    350
+  node-c   650                 account:9     282
+                               account:104   656
+                               account:88    860
+                               account:17    922
+```
+
+Walk clockwise from each key to find its owner. `account:63` sits at 338, and the next node clockwise is `node-b` at 623. Same for `account:42` at 350 and `account:9` at 282. `account:104` at 656 finds nothing above it before the ring ends, so it wraps around to `node-a` at 164. So do `account:88` and `account:17`.
+
+To look this up you don't walk anything. Keep the node positions in a sorted array and binary search for the first position greater than the key's, which is `O(log N)` and runs in nanoseconds. Each router holds a copy; the array is tiny.
+
+### What happens when you add a node
+
+Now bring up `node-d`, which hashes to 831.
+
+![The same ring after node-d joins at position 831, with the single arc that changes hands](assets/partitioning-and-sharding/05-consistent-hash-add-node.svg)
+
+`node-d` claims the arc from 650 to 831, the span between it and the node before it. That arc used to belong to `node-a`, because `node-a` owned everything from 650 all the way round past 0 up to 164.
+
+Count what moved. `account:104` at 656 is now inside `node-d`'s arc, so it transfers from `node-a` to `node-d`. That's it. `account:88` and `account:17` stay on `node-a`. All three keys on `node-b` never move, and `node-b` isn't even involved in the operation. One key of six moved, and exactly one pair of machines exchanged data.
+
+Removing a node is the mirror image. Take `node-c` away and its arc merges into the next node clockwise, which inherits those keys. Nobody else is affected.
+
+Compare that to modulo, where adding a fifth shard rewrote 80% of everything and every machine shipped data to every other machine.
+
+### Why the plain ring is unbalanced
+
+Look at that first ring again and you'll notice something uncomfortable. `node-c` at 650 owns the arc from 623 to 650. That's 27 units out of 1000, so it owns 2.7% of the key space while `node-b` owns 46%. In the worked example, `node-c` holds **none** of the six keys.
+
+This isn't bad luck with my example, it's what random placement does. Drop `N` points at random on a circle and the gaps between them vary enormously; some are several times the average. Simulating it with real hashes, the busiest node's share compared to a perfectly fair share comes out like this:
+
+```text
+nodes   busiest node holds
+   3    1.8x its fair share
+  10    2.9x
+  50    4.5x
+```
+
+A system where one machine out of fifty carries four and a half times its share has not solved the problem it set out to solve.
+
+### Virtual nodes
+
+The fix is to stop giving each machine one position and give it many. Instead of hashing `node-a` once, hash `node-a#0`, `node-a#1`, `node-a#2` and so on, placing each result on the ring as a separate point that all route back to the same physical machine. These points are **virtual nodes**, or **vnodes**.
+
+![node-a, node-b and node-c each placed at three points on the ring instead of one](assets/partitioning-and-sharding/06-virtual-nodes.svg)
+
+Each machine now owns many small arcs scattered around the ring rather than one large arc of random size. Averaging many independent draws is far more stable than taking one, and the imbalance shrinks roughly as 1/√V. Running the same simulation with `V` positions per machine:
+
+```text
+          V=1     V=10    V=50    V=100   V=256
+ 10 nodes 2.90x   1.55x   1.23x   1.16x   1.10x
+ 50 nodes 4.50x   1.84x   1.35x   1.24x   1.14x
+```
+
+At 100 to 256 virtual nodes each, the busiest machine carries 10 to 25% more than its share, which is a normal thing to operate. That's why real implementations use numbers in that range: the classic memcached `ketama` client uses 160 points per server.
+
+Virtual nodes buy a second thing that matters more during an incident. With one position each, a dead machine dumps its entire load onto the single node clockwise from it, which may well tip that one over too. With 200 positions, its load splits into 200 pieces that scatter across every surviving machine, so each one absorbs a small increase.
+
+Cassandra exposes this directly as `num_tokens`, which has defaulted to 16 since Cassandra 4.0 and was 256 before that. The reduction looks like it contradicts everything above, and it doesn't: 4.0 also ships an allocation algorithm that *places* tokens deliberately to balance the ring instead of hashing them at random, and a smart placement of 16 beats a random 256.
+
+### What consistent hashing does not fix
+
+It distributes *keys* evenly. It knows nothing about how much traffic each key gets, so a single celebrity key still lands on exactly one machine and hammers it. It also doesn't equalize bytes, so a shard that happens to own a few enormous rows stays large. Those are separate problems, handled in section 12.
+
+So consistent hashing solves resizing beautifully. But it's not the only way to solve it, and it's not what most systems you'll actually use have chosen.
+
+## 9. The fixed partition count, and when to prefer it
+
+Here's the alternative, and it's worth understanding because Kafka, Elasticsearch, Citus, Riak and Couchbase all work this way.
+
+Go back to plain modulo and notice precisely what went wrong: we computed `hash(key) % number_of_machines`, which tied the key's identity to a number that changes. So don't do that. Use a number that never changes.
+
+Pick a partition count `P` up front, much larger than your machine count, and keep it forever:
+
+```text
+key → partition       hash(key) % 64        fixed for the life of the system
+partition → machine   a lookup table         changed whenever you like
+```
+
+With 64 partitions on 8 machines, each machine owns 8 partitions. Add a ninth machine and you move 7 whole partitions onto it, one from most of the existing machines. Every key keeps the same partition number it always had. Only the second map changed.
+
+![The two maps: keys to a fixed set of 64 partitions, and partitions to the machines that currently hold them](assets/partitioning-and-sharding/07-fixed-partitions.svg)
+
+This moves roughly the same *fraction* of data as consistent hashing, about `1/N`. What differs is everything around the move:
+
+- The unit of movement is a whole partition, so it's a bulk sequential file transfer rather than a scattered key-by-key copy.
+- A controller can assign partitions by **measured** size and load, instead of hoping hash positions come out even. If partition 23 is twice the size of the others, put it alone on a machine. The ring can't express that.
+- The map is a small explicit table you can read, audit and hand-edit during an incident.
+
+The cost is that `P` is a commitment. Too few partitions and a single partition eventually grows past the point where you can rebuild a replica of it in reasonable time. Too many and you pay per-partition overhead on every machine (file handles, memory, metadata) and every query that fans out pays for each one. Pick `P` so that a single partition stays small enough to move and rebuild comfortably, and so that `P` divides nicely by the machine counts you expect to run. Powers of two between 64 and 4096 cover most systems. Kafka makes this concrete and slightly painful: you can increase a topic's partition count later, but doing so changes which partition a key hashes to, so key-based ordering breaks across the change.
+
+**So when do you use which?** It comes down to whether a central authority exists.
+
+Consistent hashing shines where there is **no coordinator**. Nodes join and leave on their own, and every participant must independently agree on where a key lives using only a list of members. That's peer-to-peer systems, gossip-based clusters like Cassandra and Riak, and client-side sharding of a memcached pool where fifty application servers must agree without talking to each other. Each client computes the ring and gets the same answer.
+
+The fixed partition count wins where a **control plane already exists**: a Kafka controller, an Elasticsearch master, a Vitess topology service. Once something authoritative is already tracking cluster state, an explicit partition map is simpler to reason about and balances better, because it can act on real measurements instead of hash geometry.
+
+If you're designing a system in an interview and you've already got a coordinator in your diagram, reach for fixed partitions. If you're sharding a cache from the client side, reach for consistent hashing.
+
+There's a third option that throws out formulas entirely, and it's the right answer more often than its reputation suggests.
+
+## 10. Directory-based sharding
+
+Keep a lookup table that says where each key lives, and consult it on every request.
+
+```text
+user_to_shard
+  user 15    → shard 1
+  user 87    → shard 4
+  user 204   → shard 2
+```
+
+No formula, which means no constraints. You can put one enormous customer on their own dedicated hardware. You can migrate a single tenant to a different shard overnight without touching anyone else. You can honour "this customer's data must stay in Germany" by pinning their row. No hash function will ever let you do any of that.
+
+What you pay is a lookup before every query, which adds latency to the hot path and makes the directory a dependency that can fail. If the directory is down, your perfectly healthy shards are unreachable, because nothing knows where anything is. In practice you cache the directory aggressively in every application process and accept a small staleness window during migrations, which removes most of the latency cost but adds the complication of invalidating those caches when a key moves.
+
+The usual compromise is to use the directory at a coarse grain: map *partitions* to machines through a directory rather than individual keys. That's exactly what section 9 described, and it's why the fixed partition count is really directory sharding with the key-to-partition step done by a hash.
+
+Use a true per-key directory when tenants differ by orders of magnitude in size, or when individual customers need guarantees about placement. Otherwise take the hash. And be aware that in an interview a per-key directory invites a long detour about single points of failure, so if you propose it, say in the same breath that it's replicated and cached.
+
+You now have a shard key and a way to place it. The remaining sections are about what sharding broke.
+
+## 11. The queries that no longer work
+
+Sharding quietly takes away three things you've relied on for your whole career, and it's better to meet them here than in production.
+
+**Queries that don't name the shard key.** You sharded by `account_id`, and support asks for payment `p-7fa3`. The router has no idea which machine holds it, so it asks all 64 and waits. This is a **scatter-gather**, and the cost isn't the extra network calls, it's the tail. If a single shard answers in 2 ms typically but takes 20 ms one percent of the time, then the probability that at least one of 64 shards is slow is `1 − 0.99⁶⁴`, which is about 47%. Half your scatter-gather queries run at the slow shard's speed. Adding shards makes this worse, not better.
+
+![A query that names the shard key against one that must ask all 64 shards](assets/partitioning-and-sharding/08-scatter-gather.svg)
+
+You fix it by not doing it. Keep a **global secondary index**: a second sharded table mapping `payment_id → account_id`, itself sharded by `payment_id`. The lookup becomes two single-shard queries instead of 64. The cost is that writing a payment now writes to two shards, and the index is updated asynchronously in most systems, so it can briefly lag. That's an easy trade at 50 lookups a second and a bad one at 50,000.
+
+![A local index inside each shard against a global index sharded by its own key](assets/partitioning-and-sharding/09-local-vs-global-index.svg)
+
+The alternative, a **local index** inside each shard, makes writes cheap and keeps the index consistent with its rows, but a lookup still has to ask every shard because any of them might hold a match. Local indexes are for narrowing a query you've already routed to one shard, not for finding the shard.
+
+**Aggregations across everything.** "Total payment volume today" has to touch every shard by definition. Don't try to make it fast; make it rare. Cache it with a short TTL, or precompute it with a background job that writes a summary row, or push it to an analytics system fed by change data capture. A dashboard refreshed every five minutes doesn't need a live 64-way fan-out.
+
+**Joins.** A join between two tables sharded differently means pulling rows across the network to meet. The real fix is upstream: choose shard keys so the tables you join share a key, and the join stays local. Vitess, Citus and friends do support cross-shard joins, and they work, and they're slow enough that you should treat them as a signal you got the key wrong.
+
+The pattern across all three is the same. When a query doesn't fit your sharding, you either reshape the data to fit it or you precompute the answer. What you don't do is hope the database is clever.
+
+Queries are the easy half. Writes are worse.
+
+## 12. Transactions that cross shards
+
+On one machine, moving money between two accounts is a transaction and you don't think about it. Either both rows change or neither does, and the database guarantees it.
+
+Shard by `account_id` and those two accounts sit on different machines, which have no idea the other exists. There is no transaction that spans them.
+
+The textbook answer is **two-phase commit**. A coordinator asks every participating shard to *prepare*, meaning do the work, take the locks, and promise you can commit. Once all of them say yes, the coordinator tells everyone to commit. It's correct, and it has two properties that keep it out of most production systems. It's slow, because every write waits for the slowest participant across two full round trips. And it blocks: if the coordinator dies after the prepare and before the commit, every participant sits holding locks on rows it can neither commit nor release, and your shards freeze one at a time as other transactions queue behind those locks.
+
+The practical answer has three parts, in order of preference.
+
+**Design the transaction away.** This is the real fix and it goes back to the shard key. If both sides of your common transaction live under the same key, the transaction is local and nothing above applies. For a payments ledger, that means keeping all of one account's rows on one shard, which is what `account_id` already gives you. Most systems that "need" distributed transactions chose the wrong key.
+
+**Use a saga when you truly can't.** A saga breaks the operation into a sequence of local transactions, each with a compensating action that undoes it. Transfer money: debit A on shard 1, credit B on shard 2, and if the credit fails, run a compensating credit back to A. You get eventual consistency instead of atomicity, and you must handle the window where the money has left A and not yet arrived at B, usually by modelling it explicitly as a pending transfer the user can see. [Distributed Transactions](../06-consistency/03-distributed-transactions.md) covers the failure modes properly.
+
+**Accept eventual consistency where it's genuinely fine.** A denormalized follower count that's briefly wrong on one shard is not worth a distributed transaction. Decide deliberately which values need to be exactly right at all times, and you'll find the list is shorter than you assumed.
+
+Both of these sections assumed the load spreads evenly across your shards. It won't.
+
+## 13. Hot shards
+
+A good shard key gives you even *data* distribution. It does not give you even *traffic*, because traffic per key is never uniform.
+
+The canonical case is the celebrity problem. Shard a social network by `user_id` and Taylor Swift's row is on exactly one machine. Every profile view, every like, every reply on her posts hits that machine. It can be taking a thousand times the traffic of a typical shard while your dashboards, which average across shards, show nothing wrong at all.
+
+![Write rate per shard with one celebrity account, and the same load after that key is split into sixteen buckets](assets/partitioning-and-sharding/10-hot-shard.svg)
+
+Hashing does not help here and neither does adding shards. One key hashes to one shard at any shard count, so 18,000 writes a second to a single key stay on one machine whether you run 8 shards or 800. People reach for "more shards" instinctively and it accomplishes nothing.
+
+Three things actually work.
+
+**Split the key itself.** Add a suffix so one logical key becomes many physical ones: write to `user_42#0` through `user_42#15`, picking the suffix at random. Sixteen keys hash to sixteen different shards and the write load divides by sixteen. Reads now have to query all sixteen and merge, so apply this only to the handful of keys that need it and keep a list of which ones are split. Compound keys do the same job along a natural dimension, like `hash(user_id + date)`, which spreads one user across shards by day.
+
+**Isolate the key.** Give the celebrity account its own dedicated shard, which is directory-based sharding earning its keep for a specific row. Simple to reason about and genuinely common at large companies.
+
+**Put a cache in front of it.** A hot *read* key is the easiest version of this problem, because a cache absorbs it entirely. This does nothing for a hot write, which still has to be durable.
+
+Managed systems automate part of this. DynamoDB splits a partition that grows past roughly 10 GB and shifts throughput toward busy partitions with adaptive capacity. MongoDB's balancer splits and migrates chunks on its own. But none of them can split a *single* key, so one key above the per-partition ceiling still throttles and the bucketing is still your job.
+
+The thing to take away operationally: monitor per-shard metrics, never the average. Watch the ratio of the busiest shard to the median. An average across 64 shards will hide a shard at 100% CPU until it starts timing out.
+
+## 14. Resharding without downtime
+
+Eventually you need more shards. You picked 8 and you need 16, or you picked the wrong key and have to redo it.
+
+If you chose consistent hashing or a fixed partition count, adding capacity is routine: the system moves roughly `1/N` of the data and keeps serving. Changing the shard key is a different animal, because every row has to be rewritten into a new layout, and that runs online in five steps.
+
+```text
+1  stand up the new shards, empty
+2  dual-write every change to both the old and the new layout
 3  backfill the history in the background
-4  verify, by comparison of row counts and checksums per key range
-5  cut reads over, watch, then stop the old writes
+4  verify: compare row counts and checksums per key range
+5  cut reads over, watch, then stop writing to the old layout
 ```
 
-Vitess runs this as `Reshard` with VReplication, and Citus moves shards with `citus_move_shard_placement`. The dangerous step is 4. A cutover before verification turns a silent copy error into missed payments, and the old layout is the only thing that can prove the new one. Keep the old layout readable until the comparison is clean.
+Step 4 is the one people skip under deadline pressure, and it's the only step that can catch a silent error. The old layout is the only thing in the world that can prove the new one is correct, so keep it readable and fully written until the comparison comes back clean. A cutover before verification turns a copy bug into missing payments you'll discover from a customer complaint six weeks later.
 
-> [!CAUTION]
-> Never rebalance automatically on a failure signal alone. A node that is slow gets removed, its partitions move, the copy traffic slows its neighbours, and they get removed too. Automatic rebalance plus automatic failure detection is the standard shape of a cascade. Let failover handle a dead node, as in section 6 of [Replication](01-replication.md), and keep the data move under an operator's control.
+Vitess runs this as `Reshard` on top of VReplication; Citus moves shards with `citus_move_shard_placement`. Use the tooling if you have it.
 
-## 9. Cross-partition reads and writes
+One hard-won rule: **never let rebalancing trigger automatically on a failure signal.** A slow machine gets marked dead, the system starts copying its data elsewhere, the copy traffic saturates its neighbours, they get marked dead too, and you've turned one sick node into a cluster-wide outage. Let failover handle a dead machine. Keep data movement under a human's control.
 
-Most reads name the key and touch one partition. The rest fan out, and that changes their latency distribution rather than their average.
+## 15. Every shard still needs replicas
 
-![A single-partition read against a read that asks all 64 partitions and waits for the slowest](assets/partitioning-and-sharding/08-scatter-gather.svg)
+Worth stating plainly, because it's easy to lose sight of after thirteen sections about splitting: a shard is a *slice* of your data, not a *copy* of it. Sharding solved capacity and solved nothing about durability. Lose a shard with no replicas and you've lost that slice permanently, and since your rows are spread evenly, you've lost 1/64th of every customer's history rather than one customer's.
 
-A scatter-gather read waits for the slowest answer, so the slow tail of each partition becomes the typical case for the whole query.
+So each shard is its own replicated cluster, with a leader and followers, and everything in [Replication](01-replication.md) applies inside it.
+
+![Four shards, each with one leader and two followers, spread so no machine holds two copies of one shard](assets/partitioning-and-sharding/11-shards-and-replicas.svg)
+
+Two placement rules matter. Never put two replicas of the same shard on one machine or in one availability zone, or a single failure costs you two copies. And spread the leaders: 64 shards with three replicas is 192 processes and 64 leaders, and if those leaders cluster onto two machines, those two take every write and the sharding bought you nothing.
+
+There's a bonus you get for free. Failures are now smaller. When a leader dies, one shard's worth of accounts pauses for the few seconds it takes to promote a follower, instead of your whole service going down.
+
+## 16. What your database already does for you
+
+Good news after all that: you almost certainly won't implement any of this yourself.
+
+Modern distributed databases shard for you, and the main thing to know is that they don't do it the same way:
+
+- **Cassandra** hashes your partition key with Murmur3 onto a token ring and uses virtual nodes, which is consistent hashing as described in section 8.
+- **DynamoDB** hashes the partition key to place items, and splits partitions as they grow. It's hash-based, but it's managed internally and isn't a ring you interact with.
+- **MongoDB** splits data into chunks over the shard key, either by range or over hashed values, and a background balancer moves chunks between shards to keep them even.
+- **Vitess** and **Citus** put a sharding layer in front of MySQL and Postgres, handling routing, cross-shard queries and online resharding, so you keep SQL and your existing engine.
+
+Your job is to pick the shard key, understand the query patterns it makes cheap and expensive, and know what happens when you need to grow. The implementation is bought, not built.
+
+## 17. In an interview
+
+Sharding comes up whenever you talk about scale, and the single most common mistake is reaching for it too early. A well-tuned single Postgres instance handles far more than most candidates assume, and proposing shards before you've shown the need reads as pattern-matching rather than engineering.
+
+Establish the bottleneck first, with numbers:
+
+> "500 million users at 5 KB each is 2.5 TB, which one instance handles fine. But we're projecting 50,000 writes a second at peak, and that's past what a single primary will do, so we need to shard."
+
+Then walk through it in the order this note did:
+
+1. **Name the shard key and justify it from the queries.** "Most reads are user-scoped: their feed, their posts, their notifications. So I'll shard by `user_id`, which gives high cardinality and even distribution, and keeps the common read on one shard."
+2. **Name the distribution strategy.** "Hash-based. I'll use a fixed partition count of 256 mapped to machines through the coordinator, so adding capacity moves whole partitions and the key-to-partition map never changes."
+3. **Volunteer what you've made expensive.** "The cost is that global queries like trending posts now fan out to every shard, so I'll precompute trending in a background job and cache it rather than compute it live."
+4. **Say how you grow.** "At 256 partitions we can scale to 256 machines before we have to think about it again, and adding a machine moves about `1/N` of the data."
+5. **Mention hot keys before they ask.** "A celebrity account will still hotspot one shard, so for the top few thousand accounts I'd split the key into buckets or isolate them."
+
+Point five is what separates a good answer from a strong one. Most candidates describe the happy path; few volunteer the failure mode and arrive with a fix.
+
+## 18. Quick Reference
 
 ```text
-one partition        p50 2 ms      p99 20 ms
-64 partitions, each with a 1% chance of a 20 ms answer:
-P(at least one slow) = 1 − 0.99^64 ≈ 47%
+partitioning     split a table into pieces, possibly on one machine
+sharding         horizontal partitioning across machines
+horizontal       split by row, scales, what people mean by sharding
+vertical         split by column, shrinks rows, a one-time win
+
+shard key        high cardinality · even spread · matches your queries
+  good           user_id, order_id, tenant_id
+  bad            booleans (two shards), country (skewed), created_at (hot tail)
+
+range            ordered scans cheap, hot tail on growing keys, good for tenants
+hash % N         even spread, but N→N+1 moves ~N/(N+1) of keys
+consistent hash  ring, key goes to first node clockwise, N→N+1 moves ~1/N
+  vnodes         100-256 points per node → busiest node ~1.1-1.2x fair share
+fixed count P    key→partition fixed, partition→machine moves; needs a coordinator
+directory        explicit map, total flexibility, lookup on every request
+
+scatter-gather   1 − 0.99^64 ≈ 47% of 64-way reads hit a slow shard
+global index     2 single-shard reads, 2 shards written, usually eventual
+cross-shard txn  avoid by key choice > saga > 2PC
+hot key          split the key into buckets · isolate it · cache reads
+resharding       dual-write → backfill → verify → cut over
 ```
 
-Nearly half of these reads land on at least one slow partition. The fix is not a faster partition. Remove the fan-out: make the query name the partition key, add a global index as in section 6, or keep a separate derived table that answers it in one partition.
+## 19. Related Notes
 
-A write that spans partitions is the harder case. A transfer from account 42 to account 9 touches two partitions, and no single-node transaction covers it.
-
-| Approach | What it gives |
-|---|---|
-| Keep related rows in one partition | a local transaction, and a partition key that groups them |
-| Two-phase commit | atomicity across partitions, with a coordinator and blocked locks |
-| An outbox and an idempotent consumer | eventual consistency, with no distributed lock |
-| A saga with compensations | a long business action, with explicit reversal steps |
-
-[Distributed Transactions](../06-consistency/03-distributed-transactions.md) covers the last three. The design move is the first one: choose a partition key that puts the rows a transaction touches in the same partition, so the common case needs no protocol at all.
-
-## 10. Replication inside each partition
-
-A partition is a slice of the data and not a copy of it. The three limits in section 2 are now solved, and the durability from [Replication](01-replication.md) is not. Each partition needs its own replica group.
-
-![Four partitions, each with one leader and two followers, spread over four nodes so no node holds two copies of one partition](assets/partitioning-and-sharding/09-partitions-and-replicas.svg)
-
-Two rules govern the placement.
-
-- No two replicas of one partition on one node, and in a cloud, not in one availability zone. A single failure must cost at most one copy of any partition.
-- Leaders spread across nodes. Sixty-four partitions with three replicas is 192 replicas and 64 leaders. If the leaders cluster on two nodes, those nodes take every write and the split achieved nothing.
-
-Everything from the replication note now applies per partition: the synchronous commit setting, the failover with a fencing token, and the lag. Failover is also smaller. One partition's leader fails, and 1/64 of the accounts pause for the detection interval rather than all of them.
-
-```text
-64 partitions × 3 replicas = 192 replicas
-8 nodes                    → 24 replicas per node, of which 8 are leaders
-one node fails             → 8 partitions elect a new leader, 1/8 of writes pause
-```
-
-A replica that is a follower for one partition and a leader for another is normal, and it is how a cluster uses every node for writes.
-
-## 11. Logical and physical
-
-| Logical | Physical |
-|---|---|
-| A partition | a key range or a hash range, with its own files and its own replica group |
-| The partition key | the column that the hash or the range is applied to |
-| A shard | a partition plus its replicas, often as one database instance |
-| Key to partition | a fixed function of the key and the partition count |
-| Partition to node | a map held by a quorum store, which changes on every move |
-| A Redis Cluster slot | one of 16,384 numbers, owned by one node at a time |
-| A virtual node | one of many token positions that one physical node owns |
-| A global index entry | a row in another partitioned table, keyed by the indexed column |
-| A salted hot key | sixteen partition keys that the read path has to merge |
-| A resharding | double-write, backfill, verify, cut over |
-
-## 12. Incidents
-
-### One node is at 90% CPU while the others are at 20%
-
-Signal: write latency rises on a subset of accounts, and the node's CPU is flat at the top.
-
-<details><summary>Cause and fix</summary>One hot partition, almost always one hot key, as in section 7. Check the write rate per partition rather than per node, because an average over eight partitions hides it. Split that key into buckets and keep a list of the split keys for the read path.</details>
-
-### Reads got slower after the partition count went up
-
-Signal: p99 of one query class rose with the partition count, while p50 did not move.
-
-<details><summary>Cause and fix</summary>That query is a scatter-gather, so it waits for the slowest of N partitions, and N went up. Section 9 gives the arithmetic. Make the query name the partition key, or serve it from a global index or a derived table.</details>
-
-### A resharding finished and some payments are missing
-
-Signal: row counts per key range differ between the old and the new layout, and support finds a payment the new layout cannot return.
-
-<details><summary>Cause and fix</summary>Step 4 of section 8 did not run or did not cover the ranges that drifted. The usual cause is a double-write that did not cover every path, such as a batch job that writes directly. Keep the old layout readable, compare per key range, and cut over only on a clean comparison.</details>
-
-### The cluster rebalances during an incident and gets worse
-
-Signal: a slow node is marked down, data copies start, and the nodes beside it slow down and are marked down too.
-
-<details><summary>Cause and fix</summary>Automatic rebalance on a failure signal, which section 8 warns about. The copy traffic competes with production traffic and widens the failure. Disable automatic data movement, let failover promote a replica, and move data under an operator's control.</details>
-
-### A key stops working after the cluster grows
-
-Signal: a lookup returns no row, and the row is present on another node.
-
-<details><summary>Cause and fix</summary>Something used <code>hash(key) % node_count</code> to place data, so the node count change moved the key's home, as section 8 shows. The usual place is a cache or a queue beside the database rather than the database itself. Move it to consistent hashing or to a fixed partition count.</details>
-
-### A multi-key command fails after the split
-
-Signal: `CROSSSLOT Keys in request don't hash to the same slot` from Redis Cluster.
-
-<details><summary>Cause and fix</summary>The two keys landed in different slots, so no single node can run the command. Section 5 gives the answer: a hash tag, so <code>{account:42}:balance</code> and <code>{account:42}:payments</code> share a slot. The general form is a partition key that groups the rows one operation touches.</details>
-
-## 13. What this does not solve
-
-- Partitioning does not make a copy. Each partition is one copy of its own data until section 10 replicates it.
-- It does not spread one hot key. Only an explicit split of that key does.
-- It does not keep a transaction atomic across two partitions. A protocol does, at a cost.
-- It does not keep ordered scans cheap under hash assignment. The scan becomes a fan-out.
-- It does not remove the partition key decision. The key is fixed in practice once 20 TB sit in it.
-- A global index does not give a uniqueness constraint across partitions. Allocate unique values from one owner.
-
-| Situation | Choice |
-|---|---|
-| A read without the partition key | fail open: fan out, and cap the concurrency |
-| One partition unavailable in a scatter-gather | fail closed: a partial answer is a wrong answer for a statement |
-| A write to a partition whose leader is in election | fail closed: reject it, and let the client retry |
-| A key over the per-partition throughput limit | fail closed: throttle it, which DynamoDB does |
-| A resharding verification that does not match | fail closed: do not cut over |
-
-## 14. Interview Use
-
-Bring this up when the write rate or the data volume exceeds one node, when a single table dominates, or when a prompt says "hundreds of millions of users". The partition key belongs in the first five minutes of the data section, because everything else follows from it.
-
-| Question | Good answer | What staff adds |
-|---|---|---|
-| How do you shard this? | by the key the hottest read uses | states the second read it makes expensive, and what pays for it |
-| Range or hash? | hash for spread, range for scans | names the monotonic key trap, and the compound key that gets both |
-| How does a client find a shard? | a routing layer holds the map | names the two mappings, and who owns the second one |
-| What about a celebrity user? | split that key into buckets | gives the read cost of the split, and only for listed keys |
-| How do you add nodes? | consistent hashing or fixed partitions | gives the key movement under modulo, and why rebalance stays manual |
-| Secondary indexes? | local or global | picks per query by read rate, and calls the global index a derived copy |
-| Cross-shard transactions? | avoid them by key choice | names two-phase commit and the outbox, with their costs |
-| How many shards? | enough for the write rate | sizes from the recovery time per partition, not from the node count |
-
-Mistakes that cost points:
-
-- A partition key chosen from the primary key of the table rather than from the reads
-- "Consistent hashing" as an answer with no statement of what it fixes
-- More partitions offered as a fix for a hot key
-- A shard count equal to the node count, so every node addition is a resharding
-- No mention of replication inside each partition
-
-## 15. Quick Reference
-
-```text
-§2  when        write CPU · data volume · recovery time per partition · blast radius
-§3  key         from the hottest read ; row key orders inside the partition
-§4  rule        hash spreads and loses order · range scans and goes hot on a growing key
-§5  routing     key → partition (fixed) · partition → node (moves) ; one owner for the map
-§6  index       local = cheap write, fan-out read · global = one-partition read, two-partition write
-§7  hot key     split into buckets ; measure per partition, not per node
-§8  growth      % N moves ~half ; ring or fixed count moves ~1/N ; reshard = write, backfill, verify, cut
-§9  fan-out     1 − 0.99^64 ≈ 47% of 64-way reads hit a slow partition
-§10 copies      no two replicas of one partition on one node ; spread the leaders
-```
-
-| System | Unit | Assignment | Growth |
-|---|---|---|---|
-| Cassandra | token range | hash, `num_tokens` 16 since 4.0 | tokens on a ring |
-| Redis Cluster | 1 of 16,384 slots | CRC16 of the key, hash tags to group | slots move, `MOVED` and `ASK` |
-| Kafka | partition | `murmur2` of the key, modulo the count | the count may only grow, and keys then move |
-| DynamoDB | partition | hash of the partition key | automatic, about 10 GB per partition |
-| Elasticsearch | shard | hash of the routing value | fixed at index creation |
-| Vitess | keyspace shard | a vindex | `Reshard` with VReplication |
-| Citus | shard table | hash of the distribution column | `citus_move_shard_placement` |
-
-| Term | Means |
-|---|---|
-| Partition key | the column that decides which partition owns the row |
-| Row key | the order of rows inside a partition |
-| Virtual node | one of many ring positions that one physical node owns |
-| Scatter-gather | a read sent to every partition, merged by the caller |
-| Salting | extra bits added to a hot key so it spans several partitions |
-| Hash tag | the part of a Redis key, inside braces, that the hash uses |
-
-## 16. Related Notes
-
-- [Replication](01-replication.md): the copies inside each partition, and the failover that section 10 inherits.
-- [Multi-Region and Disaster Recovery](03-multi-region-and-disaster-recovery.md): the same split when the partitions sit in different regions.
-- [Data Modeling and Key Design](../03-data-modeling/01-data-modeling-and-key-design.md): how the key and the row key are chosen before any split.
-- [Distributed Transactions](../06-consistency/03-distributed-transactions.md): the protocols for the cross-partition write in section 9.
-- [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md): the store that owns the partition map.
-- [Messaging and Streams](../08-async/01-messaging-and-streams.md): Kafka partitions, and ordering inside one of them.
-- [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md): the layer that absorbs a hot read before a split is needed.
+- [Replication](01-replication.md): the copies inside each shard, and the failover you inherit.
+- [Multi-Region and Disaster Recovery](03-multi-region-and-disaster-recovery.md): the same data when the machines are 70 ms apart.
+- [Data Modeling and Key Design](../03-data-modeling/01-data-modeling-and-key-design.md): choosing keys before any of this comes up.
+- [Distributed Transactions](../06-consistency/03-distributed-transactions.md): two-phase commit and sagas in full.
+- [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md): the layer that absorbs hot reads before you split anything.
+- [Messaging and Streams](../08-async/01-messaging-and-streams.md): Kafka partitions, and ordering within one.
