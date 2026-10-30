@@ -2,62 +2,62 @@
      font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
   <defs>
     <linearGradient id="gAccSoft" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#eef4ff"/><stop offset="100%" stop-color="#c3d8fe"/>
+      <stop offset="0%" stop-color="#f2f7ff"/><stop offset="100%" stop-color="#e2ecfd"/>
     </linearGradient>
     <linearGradient id="gAccBar" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#5a93f7"/><stop offset="100%" stop-color="#1b4fd8"/>
+      <stop offset="0%" stop-color="#4b8bf7"/><stop offset="100%" stop-color="#2563eb"/>
     </linearGradient>
     <linearGradient id="gInk" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#f7fafe"/><stop offset="100%" stop-color="#d4e1f2"/>
+      <stop offset="0%" stop-color="#f3f7fc"/><stop offset="100%" stop-color="#e6edf6"/>
     </linearGradient>
 
     <marker id="ink" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#5b7596"/></marker>
+      <path d="M0,0 L0,6 L8,3 z" fill="#7389a6"/></marker>
     <marker id="acc" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#2f6bf0"/></marker>
+      <path d="M0,0 L0,6 L8,3 z" fill="#3b82f6"/></marker>
 
     <style>
-      .t   { fill: #16243d; font-size: 21px; font-weight: 700; }
-      .h   { fill: #16243d; font-size: 17px; font-weight: 700; }
-      .l   { fill: #2f4663; font-size: 15px; font-weight: 600; }
-      .s   { fill: #5b7596; font-size: 14px; }
-      .m   { fill: #2f4663; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .mb  { fill: #16243d; font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .t   { fill: #0f1b2e; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
+      .h   { fill: #0f1b2e; font-size: 16px; font-weight: 700; }
+      .l   { fill: #3d5570; font-size: 15px; font-weight: 600; }
+      .s   { fill: #7389a6; font-size: 14px; }
+      .m   { fill: #3d5570; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .mb  { fill: #0f1b2e; font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
       .mw  { fill: #ffffff;  font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
       .lw  { fill: #ffffff;  font-size: 15px; font-weight: 600; }
-      .a   { fill: #10306e; font-size: 15px; font-weight: 600; }
-      .am  { fill: #10306e; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .key { fill: #2f4663; font-size: 14px; }
+      .a   { fill: #13316f; font-size: 15px; font-weight: 600; }
+      .am  { fill: #13316f; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .key { fill: #3d5570; font-size: 14px; }
     </style>
   </defs>
-  <rect width="1200" height="358" rx="14" fill="#f5f9ff"/>
+  <rect width="1200" height="358" rx="14" fill="#ffffff"/>
   <text x="32" y="40" class="t">The request path, and what each hop costs</text>
-  <rect x="52" y="106" width="196" height="70" rx="8" fill="#ffffff" stroke="#8fa6c2" stroke-width="1.5"/>
+  <rect x="52" y="106" width="196" height="70" rx="10" fill="#ffffff" stroke="#dce4ee" stroke-width="1"/>
   <text x="150" y="135" text-anchor="middle" class="l">phone</text>
   <text x="150" y="157" text-anchor="middle" class="s">Bangalore</text>
-  <rect x="352" y="106" width="196" height="70" rx="8" fill="#ffffff" stroke="#8fa6c2" stroke-width="1.5"/>
+  <rect x="352" y="106" width="196" height="70" rx="10" fill="#ffffff" stroke="#dce4ee" stroke-width="1"/>
   <text x="450" y="135" text-anchor="middle" class="l">edge</text>
   <text x="450" y="157" text-anchor="middle" class="s">Virginia</text>
-  <rect x="652" y="106" width="196" height="70" rx="8" fill="#ffffff" stroke="#8fa6c2" stroke-width="1.5"/>
+  <rect x="652" y="106" width="196" height="70" rx="10" fill="#ffffff" stroke="#dce4ee" stroke-width="1"/>
   <text x="750" y="135" text-anchor="middle" class="l">order service</text>
   <text x="750" y="157" text-anchor="middle" class="s">us-east</text>
-  <rect x="952" y="106" width="196" height="70" rx="8" fill="#ffffff" stroke="#8fa6c2" stroke-width="1.5"/>
+  <rect x="952" y="106" width="196" height="70" rx="10" fill="#ffffff" stroke="#dce4ee" stroke-width="1"/>
   <text x="1050" y="135" text-anchor="middle" class="l">catalog service</text>
   <text x="1050" y="157" text-anchor="middle" class="s">us-east</text>
-  <line x1="254" y1="141" x2="346" y2="141" stroke="#2f6bf0" stroke-width="2.5" marker-end="url(#acc)"/>
+  <line x1="254" y1="141" x2="346" y2="141" stroke="#3b82f6" stroke-width="2.5" marker-end="url(#acc)"/>
   <text x="300" y="130" text-anchor="middle" class="am">200 ms RTT</text>
   <text x="300" y="200" text-anchor="middle" class="s">mobile network: 1–2% loss, the IP can change</text>
-  <line x1="554" y1="141" x2="646" y2="141" stroke="#8fa6c2" stroke-width="2.5" marker-end="url(#ink)"/>
+  <line x1="554" y1="141" x2="646" y2="141" stroke="#a9bcd2" stroke-width="2.5" marker-end="url(#ink)"/>
   <text x="600" y="130" text-anchor="middle" class="m">1 ms RTT</text>
   <text x="600" y="200" text-anchor="middle" class="s">datacenter network: loss is rare</text>
-  <line x1="854" y1="141" x2="946" y2="141" stroke="#8fa6c2" stroke-width="2.5" marker-end="url(#ink)"/>
+  <line x1="854" y1="141" x2="946" y2="141" stroke="#a9bcd2" stroke-width="2.5" marker-end="url(#ink)"/>
   <text x="900" y="130" text-anchor="middle" class="m">1 ms RTT</text>
   <text x="900" y="200" text-anchor="middle" class="s">2,000 calls a second over this hop</text>
   <text x="52" y="250" class="l">The two calls this note follows</text>
-  <rect x="52" y="268" width="496" height="58" rx="8" fill="url(#gAccSoft)" stroke="#2f6bf0" stroke-width="1.5"/>
+  <rect x="52" y="268" width="496" height="58" rx="10" fill="url(#gAccSoft)" stroke="#a9c8fb" stroke-width="1"/>
   <text x="300" y="291" text-anchor="middle" class="mb">GET /v1/orders/4217</text>
   <text x="300" y="313" text-anchor="middle" class="s">ten of these when the order screen opens</text>
-  <rect x="652" y="268" width="496" height="58" rx="8" fill="url(#gAccSoft)" stroke="#2f6bf0" stroke-width="1.5"/>
+  <rect x="652" y="268" width="496" height="58" rx="10" fill="url(#gAccSoft)" stroke="#a9c8fb" stroke-width="1"/>
   <text x="900" y="291" text-anchor="middle" class="mb">GetItem(sku-91)</text>
   <text x="900" y="313" text-anchor="middle" class="s">2,000 a second, 25 ms each</text>
 </svg>

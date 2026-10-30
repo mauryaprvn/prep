@@ -2,53 +2,53 @@
      font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
   <defs>
     <linearGradient id="gAccSoft" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#eef4ff"/><stop offset="100%" stop-color="#c3d8fe"/>
+      <stop offset="0%" stop-color="#f2f7ff"/><stop offset="100%" stop-color="#e2ecfd"/>
     </linearGradient>
     <linearGradient id="gAccBar" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#5a93f7"/><stop offset="100%" stop-color="#1b4fd8"/>
+      <stop offset="0%" stop-color="#4b8bf7"/><stop offset="100%" stop-color="#2563eb"/>
     </linearGradient>
     <linearGradient id="gInk" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#f7fafe"/><stop offset="100%" stop-color="#d4e1f2"/>
+      <stop offset="0%" stop-color="#f3f7fc"/><stop offset="100%" stop-color="#e6edf6"/>
     </linearGradient>
 
     <marker id="ink" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#5b7596"/></marker>
+      <path d="M0,0 L0,6 L8,3 z" fill="#7389a6"/></marker>
     <marker id="acc" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#2f6bf0"/></marker>
+      <path d="M0,0 L0,6 L8,3 z" fill="#3b82f6"/></marker>
 
     <style>
-      .t   { fill: #16243d; font-size: 21px; font-weight: 700; }
-      .h   { fill: #16243d; font-size: 17px; font-weight: 700; }
-      .l   { fill: #2f4663; font-size: 15px; font-weight: 600; }
-      .s   { fill: #5b7596; font-size: 14px; }
-      .m   { fill: #2f4663; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .mb  { fill: #16243d; font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .t   { fill: #0f1b2e; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
+      .h   { fill: #0f1b2e; font-size: 16px; font-weight: 700; }
+      .l   { fill: #3d5570; font-size: 15px; font-weight: 600; }
+      .s   { fill: #7389a6; font-size: 14px; }
+      .m   { fill: #3d5570; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .mb  { fill: #0f1b2e; font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
       .mw  { fill: #ffffff;  font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
       .lw  { fill: #ffffff;  font-size: 15px; font-weight: 600; }
-      .a   { fill: #10306e; font-size: 15px; font-weight: 600; }
-      .am  { fill: #10306e; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .key { fill: #2f4663; font-size: 14px; }
+      .a   { fill: #13316f; font-size: 15px; font-weight: 600; }
+      .am  { fill: #13316f; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .key { fill: #3d5570; font-size: 14px; }
     </style>
   </defs>
-  <rect width="1200" height="580" rx="14" fill="#f5f9ff"/>
+  <rect width="1200" height="580" rx="14" fill="#ffffff"/>
   <text x="32" y="40" class="t">A half-open connection: the client still holds state that nothing else does</text>
-  <rect x="32" y="76" width="330" height="200" rx="8" fill="#ffffff" stroke="#8fa6c2" stroke-width="1.5"/>
+  <rect x="32" y="76" width="330" height="200" rx="10" fill="#ffffff" stroke="#dce4ee" stroke-width="1"/>
   <text x="56" y="108" class="h">phone</text>
   <text x="56" y="130" class="s">kernel state: ESTABLISHED</text>
-  <rect x="56" y="146" width="282" height="52" rx="8" fill="url(#gInk)" stroke="#c2d2e6" stroke-width="1.5"/>
+  <rect x="56" y="146" width="282" height="52" rx="10" fill="url(#gInk)" stroke="none" stroke-width="0"/>
   <text x="197" y="166" text-anchor="middle" class="m">write() returns success</text>
   <text x="197" y="188" text-anchor="middle" class="s">the kernel queued the bytes</text>
-  <rect x="56" y="208" width="282" height="52" rx="8" fill="url(#gInk)" stroke="#c2d2e6" stroke-width="1.5"/>
+  <rect x="56" y="208" width="282" height="52" rx="10" fill="url(#gInk)" stroke="none" stroke-width="0"/>
   <text x="197" y="228" text-anchor="middle" class="m">read() blocks</text>
   <text x="197" y="250" text-anchor="middle" class="s">no bytes and no FIN ever arrive</text>
-  <line x1="368" y1="176" x2="520" y2="176" stroke="#2f6bf0" stroke-width="2.5" marker-end="url(#acc)"/>
-  <rect x="540" y="146" width="230" height="62" rx="8" fill="url(#gAccSoft)" stroke="#2f6bf0" stroke-width="1.5"/>
+  <line x1="368" y1="176" x2="520" y2="176" stroke="#3b82f6" stroke-width="2.5" marker-end="url(#acc)"/>
+  <rect x="540" y="146" width="230" height="62" rx="10" fill="url(#gAccSoft)" stroke="#a9c8fb" stroke-width="1"/>
   <text x="655" y="171" text-anchor="middle" class="l">carrier NAT</text>
   <text x="655" y="193" text-anchor="middle" class="am">mapping dropped</text>
-  <line x1="790" y1="176" x2="836" y2="176" stroke="#c2d2e6" stroke-width="2.5" stroke-dasharray="6 5"/>
-  <line x1="800" y1="158" x2="812" y2="194" stroke="#2f6bf0" stroke-width="3"/>
-  <line x1="814" y1="158" x2="826" y2="194" stroke="#2f6bf0" stroke-width="3"/>
-  <rect x="850" y="76" width="318" height="200" rx="8" fill="url(#gInk)" stroke="#c2d2e6" stroke-width="1.5"/>
+  <line x1="790" y1="176" x2="836" y2="176" stroke="#dce4ee" stroke-width="2.5" stroke-dasharray="6 5"/>
+  <line x1="800" y1="158" x2="812" y2="194" stroke="#3b82f6" stroke-width="3"/>
+  <line x1="814" y1="158" x2="826" y2="194" stroke="#3b82f6" stroke-width="3"/>
+  <rect x="850" y="76" width="318" height="200" rx="10" fill="url(#gInk)" stroke="none" stroke-width="0"/>
   <text x="874" y="108" class="h">order service</text>
   <text x="874" y="130" class="s">holds no state for this 4-tuple</text>
   <text x="874" y="168" class="s">It either closed long ago, or the</text>
@@ -57,25 +57,25 @@
   <text x="874" y="234" class="s">to reset.</text>
   <text x="32" y="314" class="a">No side is at fault and no error is raised, so only something that expects a reply can notice.</text>
   <text x="32" y="356" class="l">Detection time</text>
-  <line x1="300" y1="368" x2="300" y2="548" stroke="#dbe6f4"/>
+  <line x1="300" y1="368" x2="300" y2="548" stroke="#e8eef7"/>
   <text x="300" y="362" text-anchor="middle" class="m">0</text>
-  <line x1="593" y1="368" x2="593" y2="548" stroke="#dbe6f4"/>
+  <line x1="593" y1="368" x2="593" y2="548" stroke="#e8eef7"/>
   <text x="593" y="362" text-anchor="middle" class="m">50</text>
-  <line x1="886" y1="368" x2="886" y2="548" stroke="#dbe6f4"/>
+  <line x1="886" y1="368" x2="886" y2="548" stroke="#e8eef7"/>
   <text x="886" y="362" text-anchor="middle" class="m">100</text>
-  <line x1="1179" y1="368" x2="1179" y2="548" stroke="#dbe6f4"/>
+  <line x1="1179" y1="368" x2="1179" y2="548" stroke="#e8eef7"/>
   <text x="1179" y="362" text-anchor="end" class="m">150 s</text>
   <text x="32" y="404" class="l">application heartbeat</text>
   <text x="32" y="424" class="s">ping, and 2 to 3 missed replies</text>
-  <rect x="300" y="380" width="175" height="38" rx="4" fill="url(#gInk)" stroke="#8fa6c2" stroke-width="1.5"/>
+  <rect x="300" y="380" width="175" height="38" rx="4" fill="url(#gInk)" stroke="#a9bcd2" stroke-width="1.5"/>
   <text x="387" y="405" text-anchor="middle" class="mb">10–30 s</text>
   <text x="491" y="405" class="s">crosses the application on both ends, so it also catches a stuck process</text>
   <text x="32" y="464" class="l">HTTP/2 PING</text>
-  <rect x="300" y="440" width="234" height="38" rx="4" fill="url(#gInk)" stroke="#8fa6c2" stroke-width="1.5"/>
+  <rect x="300" y="440" width="234" height="38" rx="4" fill="url(#gInk)" stroke="#a9bcd2" stroke-width="1.5"/>
   <text x="417" y="465" text-anchor="middle" class="mb">tens of seconds</text>
   <text x="550" y="465" class="s">echoed by the peer's HTTP/2 layer</text>
   <text x="32" y="524" class="l">TCP keepalive</text>
-  <rect x="300" y="500" width="351" height="38" rx="4" fill="url(#gAccBar)" stroke="#2f6bf0" stroke-width="1.5"/>
+  <rect x="300" y="500" width="351" height="38" rx="4" fill="url(#gAccBar)" stroke="#3b82f6" stroke-width="1.5"/>
   <text x="475" y="525" text-anchor="middle" class="mw">60 s tuned</text>
   <text x="667" y="525" class="a">over 2 h with Linux defaults, and proves only that a kernel answers</text>
 </svg>

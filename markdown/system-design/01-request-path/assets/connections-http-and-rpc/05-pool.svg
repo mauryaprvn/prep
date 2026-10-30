@@ -2,51 +2,51 @@
      font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
   <defs>
     <linearGradient id="gAccSoft" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#eef4ff"/><stop offset="100%" stop-color="#c3d8fe"/>
+      <stop offset="0%" stop-color="#f2f7ff"/><stop offset="100%" stop-color="#e2ecfd"/>
     </linearGradient>
     <linearGradient id="gAccBar" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#5a93f7"/><stop offset="100%" stop-color="#1b4fd8"/>
+      <stop offset="0%" stop-color="#4b8bf7"/><stop offset="100%" stop-color="#2563eb"/>
     </linearGradient>
     <linearGradient id="gInk" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#f7fafe"/><stop offset="100%" stop-color="#d4e1f2"/>
+      <stop offset="0%" stop-color="#f3f7fc"/><stop offset="100%" stop-color="#e6edf6"/>
     </linearGradient>
 
     <marker id="ink" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#5b7596"/></marker>
+      <path d="M0,0 L0,6 L8,3 z" fill="#7389a6"/></marker>
     <marker id="acc" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#2f6bf0"/></marker>
+      <path d="M0,0 L0,6 L8,3 z" fill="#3b82f6"/></marker>
 
     <style>
-      .t   { fill: #16243d; font-size: 21px; font-weight: 700; }
-      .h   { fill: #16243d; font-size: 17px; font-weight: 700; }
-      .l   { fill: #2f4663; font-size: 15px; font-weight: 600; }
-      .s   { fill: #5b7596; font-size: 14px; }
-      .m   { fill: #2f4663; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .mb  { fill: #16243d; font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .t   { fill: #0f1b2e; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
+      .h   { fill: #0f1b2e; font-size: 16px; font-weight: 700; }
+      .l   { fill: #3d5570; font-size: 15px; font-weight: 600; }
+      .s   { fill: #7389a6; font-size: 14px; }
+      .m   { fill: #3d5570; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .mb  { fill: #0f1b2e; font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
       .mw  { fill: #ffffff;  font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
       .lw  { fill: #ffffff;  font-size: 15px; font-weight: 600; }
-      .a   { fill: #10306e; font-size: 15px; font-weight: 600; }
-      .am  { fill: #10306e; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .key { fill: #2f4663; font-size: 14px; }
+      .a   { fill: #13316f; font-size: 15px; font-weight: 600; }
+      .am  { fill: #13316f; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .key { fill: #3d5570; font-size: 14px; }
     </style>
   </defs>
-  <rect width="1200" height="398" rx="14" fill="#f5f9ff"/>
+  <rect width="1200" height="398" rx="14" fill="#ffffff"/>
   <text x="32" y="40" class="t">The connection pool, and the one habit that empties it</text>
-  <rect x="32" y="64" width="700" height="300" rx="10" fill="#ffffff" stroke="#dbe6f4"/>
+  <rect x="32" y="64" width="700" height="300" rx="14" fill="#f5f8fd"/>
   <text x="56" y="96" class="h">One Transport, shared by the whole process</text>
-  <rect x="56" y="110" width="652" height="42" rx="8" fill="url(#gInk)" stroke="#c2d2e6" stroke-width="1.5"/>
+  <rect x="56" y="110" width="652" height="42" rx="10" fill="url(#gInk)" stroke="none" stroke-width="0"/>
   <text x="382" y="136" text-anchor="middle" class="m">map key:  (scheme, host, port)</text>
-  <rect x="56" y="166" width="420" height="46" rx="8" fill="#ffffff" stroke="#8fa6c2" stroke-width="1.5"/>
+  <rect x="56" y="166" width="420" height="46" rx="10" fill="#ffffff" stroke="#dce4ee" stroke-width="1"/>
   <text x="266" y="194" text-anchor="middle" class="m">https://catalog:443</text>
-  <rect x="492" y="166" width="216" height="46" rx="8" fill="url(#gInk)" stroke="#c2d2e6" stroke-width="1.5"/>
+  <rect x="492" y="166" width="216" height="46" rx="10" fill="url(#gInk)" stroke="none" stroke-width="0"/>
   <text x="600" y="194" text-anchor="middle" class="mb">50 idle</text>
-  <rect x="56" y="224" width="420" height="46" rx="8" fill="#ffffff" stroke="#8fa6c2" stroke-width="1.5"/>
+  <rect x="56" y="224" width="420" height="46" rx="10" fill="#ffffff" stroke="#dce4ee" stroke-width="1"/>
   <text x="266" y="252" text-anchor="middle" class="m">https://pricing:443</text>
-  <rect x="492" y="224" width="216" height="46" rx="8" fill="url(#gInk)" stroke="#c2d2e6" stroke-width="1.5"/>
+  <rect x="492" y="224" width="216" height="46" rx="10" fill="url(#gInk)" stroke="none" stroke-width="0"/>
   <text x="600" y="252" text-anchor="middle" class="mb">12 idle</text>
   <text x="56" y="306" class="s">The socket is cheap. What the pool keeps is the finished TCP and TLS handshake.</text>
   <text x="56" y="332" class="s">Sizing: 2,000 calls/s × 25 ms = 50 in flight, so 50 connections to the catalog service.</text>
-  <rect x="756" y="64" width="412" height="300" rx="10" fill="#ffffff" stroke="#dbe6f4"/>
+  <rect x="756" y="64" width="412" height="300" rx="14" fill="#f5f8fd"/>
   <text x="780" y="96" class="h">What the caller does</text>
   <text x="780" y="128" class="mb">get()</text>
   <text x="780" y="148" class="s">take an idle connection, or dial</text>
@@ -54,7 +54,7 @@
   <text x="780" y="204" class="s">return it after the body is read</text>
   <text x="780" y="240" class="mb">reap()</text>
   <text x="780" y="260" class="s">close it after IdleConnTimeout</text>
-  <rect x="780" y="280" width="364" height="62" rx="8" fill="url(#gAccSoft)" stroke="#2f6bf0" stroke-width="1.5"/>
+  <rect x="780" y="280" width="364" height="62" rx="10" fill="url(#gAccSoft)" stroke="#a9c8fb" stroke-width="1"/>
   <text x="962" y="305" text-anchor="middle" class="am">body not read to the end</text>
   <text x="962" y="327" text-anchor="middle" class="a">the connection is discarded, not pooled</text>
 </svg>

@@ -2,78 +2,78 @@
      font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
   <defs>
     <linearGradient id="gAccSoft" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#eef4ff"/><stop offset="100%" stop-color="#c3d8fe"/>
+      <stop offset="0%" stop-color="#f2f7ff"/><stop offset="100%" stop-color="#e2ecfd"/>
     </linearGradient>
     <linearGradient id="gAccBar" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#5a93f7"/><stop offset="100%" stop-color="#1b4fd8"/>
+      <stop offset="0%" stop-color="#4b8bf7"/><stop offset="100%" stop-color="#2563eb"/>
     </linearGradient>
     <linearGradient id="gInk" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#f7fafe"/><stop offset="100%" stop-color="#d4e1f2"/>
+      <stop offset="0%" stop-color="#f3f7fc"/><stop offset="100%" stop-color="#e6edf6"/>
     </linearGradient>
 
     <marker id="ink" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#5b7596"/></marker>
+      <path d="M0,0 L0,6 L8,3 z" fill="#7389a6"/></marker>
     <marker id="acc" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#2f6bf0"/></marker>
+      <path d="M0,0 L0,6 L8,3 z" fill="#3b82f6"/></marker>
 
     <style>
-      .t   { fill: #16243d; font-size: 21px; font-weight: 700; }
-      .h   { fill: #16243d; font-size: 17px; font-weight: 700; }
-      .l   { fill: #2f4663; font-size: 15px; font-weight: 600; }
-      .s   { fill: #5b7596; font-size: 14px; }
-      .m   { fill: #2f4663; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .mb  { fill: #16243d; font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .t   { fill: #0f1b2e; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
+      .h   { fill: #0f1b2e; font-size: 16px; font-weight: 700; }
+      .l   { fill: #3d5570; font-size: 15px; font-weight: 600; }
+      .s   { fill: #7389a6; font-size: 14px; }
+      .m   { fill: #3d5570; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .mb  { fill: #0f1b2e; font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
       .mw  { fill: #ffffff;  font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
       .lw  { fill: #ffffff;  font-size: 15px; font-weight: 600; }
-      .a   { fill: #10306e; font-size: 15px; font-weight: 600; }
-      .am  { fill: #10306e; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .key { fill: #2f4663; font-size: 14px; }
+      .a   { fill: #13316f; font-size: 15px; font-weight: 600; }
+      .am  { fill: #13316f; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .key { fill: #3d5570; font-size: 14px; }
     </style>
   </defs>
-  <rect width="1200" height="456" rx="14" fill="#f5f9ff"/>
+  <rect width="1200" height="456" rx="14" fill="#ffffff"/>
   <text x="32" y="40" class="t">Round trips before the response arrives, at 200 ms RTT</text>
-  <line x1="250" y1="68" x2="250" y2="392" stroke="#dbe6f4"/>
+  <line x1="250" y1="68" x2="250" y2="392" stroke="#e8eef7"/>
   <text x="250" y="62" text-anchor="middle" class="m">0</text>
-  <line x1="450" y1="68" x2="450" y2="392" stroke="#dbe6f4"/>
+  <line x1="450" y1="68" x2="450" y2="392" stroke="#e8eef7"/>
   <text x="450" y="62" text-anchor="middle" class="m">200</text>
-  <line x1="650" y1="68" x2="650" y2="392" stroke="#dbe6f4"/>
+  <line x1="650" y1="68" x2="650" y2="392" stroke="#e8eef7"/>
   <text x="650" y="62" text-anchor="middle" class="m">400</text>
-  <line x1="850" y1="68" x2="850" y2="392" stroke="#dbe6f4"/>
+  <line x1="850" y1="68" x2="850" y2="392" stroke="#e8eef7"/>
   <text x="850" y="62" text-anchor="middle" class="m">600</text>
-  <line x1="1050" y1="68" x2="1050" y2="392" stroke="#dbe6f4"/>
+  <line x1="1050" y1="68" x2="1050" y2="392" stroke="#e8eef7"/>
   <text x="1050" y="62" text-anchor="middle" class="m">800 ms</text>
   <text x="32" y="112" class="l">Fresh, TLS 1.2</text>
   <text x="32" y="132" class="s">4 round trips</text>
-  <rect x="250" y="94" width="200" height="40" fill="url(#gAccBar)" stroke="#1b4fd8" stroke-width="1.5"/>
+  <rect x="250" y="94" width="200" height="40" fill="url(#gAccBar)" stroke="#2563eb" stroke-width="1.5"/>
   <text x="350" y="119" text-anchor="middle" class="mw">TCP</text>
-  <rect x="450" y="94" width="400" height="40" fill="url(#gAccBar)" stroke="#1b4fd8" stroke-width="1.5"/>
+  <rect x="450" y="94" width="400" height="40" fill="url(#gAccBar)" stroke="#2563eb" stroke-width="1.5"/>
   <text x="650" y="119" text-anchor="middle" class="mw">TLS 1.2 handshake</text>
-  <rect x="850" y="94" width="200" height="40" fill="url(#gInk)" stroke="#8fa6c2" stroke-width="1.5"/>
+  <rect x="850" y="94" width="200" height="40" fill="url(#gInk)" stroke="#a9bcd2" stroke-width="1.5"/>
   <text x="950" y="119" text-anchor="middle" class="m">the call</text>
   <text x="1066" y="119" class="mb">800 ms</text>
   <text x="32" y="192" class="l">Fresh, TLS 1.3</text>
   <text x="32" y="212" class="s">3 round trips</text>
-  <rect x="250" y="174" width="200" height="40" fill="url(#gAccBar)" stroke="#1b4fd8" stroke-width="1.5"/>
+  <rect x="250" y="174" width="200" height="40" fill="url(#gAccBar)" stroke="#2563eb" stroke-width="1.5"/>
   <text x="350" y="199" text-anchor="middle" class="mw">TCP</text>
-  <rect x="450" y="174" width="200" height="40" fill="url(#gAccBar)" stroke="#1b4fd8" stroke-width="1.5"/>
+  <rect x="450" y="174" width="200" height="40" fill="url(#gAccBar)" stroke="#2563eb" stroke-width="1.5"/>
   <text x="550" y="199" text-anchor="middle" class="mw">TLS 1.3</text>
-  <rect x="650" y="174" width="200" height="40" fill="url(#gInk)" stroke="#8fa6c2" stroke-width="1.5"/>
+  <rect x="650" y="174" width="200" height="40" fill="url(#gInk)" stroke="#a9bcd2" stroke-width="1.5"/>
   <text x="750" y="199" text-anchor="middle" class="m">the call</text>
   <text x="866" y="199" class="mb">600 ms</text>
   <text x="32" y="272" class="l">Fresh, QUIC</text>
   <text x="32" y="292" class="s">2 round trips</text>
-  <rect x="250" y="254" width="200" height="40" fill="url(#gAccBar)" stroke="#1b4fd8" stroke-width="1.5"/>
+  <rect x="250" y="254" width="200" height="40" fill="url(#gAccBar)" stroke="#2563eb" stroke-width="1.5"/>
   <text x="350" y="279" text-anchor="middle" class="mw">QUIC handshake</text>
-  <rect x="450" y="254" width="200" height="40" fill="url(#gInk)" stroke="#8fa6c2" stroke-width="1.5"/>
+  <rect x="450" y="254" width="200" height="40" fill="url(#gInk)" stroke="#a9bcd2" stroke-width="1.5"/>
   <text x="550" y="279" text-anchor="middle" class="m">the call</text>
   <text x="666" y="279" class="mb">400 ms</text>
   <text x="32" y="352" class="l">Already open</text>
   <text x="32" y="372" class="s">1 round trip</text>
-  <rect x="250" y="334" width="200" height="40" fill="url(#gInk)" stroke="#8fa6c2" stroke-width="1.5"/>
+  <rect x="250" y="334" width="200" height="40" fill="url(#gInk)" stroke="#a9bcd2" stroke-width="1.5"/>
   <text x="350" y="359" text-anchor="middle" class="m">the call</text>
   <text x="466" y="359" class="mb">200 ms</text>
-  <rect x="250" y="414" width="20" height="16" fill="url(#gAccBar)" stroke="#1b4fd8" stroke-width="1.5"/>
+  <rect x="250" y="414" width="20" height="16" fill="url(#gAccBar)" stroke="#2563eb" stroke-width="1.5"/>
   <text x="280" y="428" class="key">setup, paid before any byte of the answer</text>
-  <rect x="620" y="414" width="20" height="16" fill="url(#gInk)" stroke="#8fa6c2" stroke-width="1.5"/>
+  <rect x="620" y="414" width="20" height="16" fill="url(#gInk)" stroke="#a9bcd2" stroke-width="1.5"/>
   <text x="650" y="428" class="key">the call itself, the same in every row</text>
 </svg>
