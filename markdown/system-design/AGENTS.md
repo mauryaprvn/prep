@@ -92,8 +92,6 @@ The root `AGENTS.md` rules for diagrams still apply. In addition:
 - Put labels inside the figure. The prose under it names the change and refers only to elements the figure shows.
 - Give each colour one meaning: the accent for new parts, orange for the highlighted path or a cost, green for a good outcome, and grey for existing parts. Do not repeat a colour's meaning with a second marker such as a "NEW" badge.
 - Keep figure text at 14px or more in a figure 1200 units wide.
-- Write every label, title and caption in the figure to the prose rules in the root `AGENTS.md`. Name what is on screen in the plainest words that fit: the key, the file, the step, the number. Do not write an abstract summary of what the figure proves ("four independent facts, each established by a different mechanism"), and do not use a clipped negation in place of a clause ("a key neither side sent"), which is the tailing-negation pattern.
-- Run the AI-writing audit (`anthropic-skills:humanizer`, pattern list only) over a section's figure text and caption as part of writing that section, before you move to the next one. Do not leave it to a pass at the end of the note.
 - Before you finish, remove any mark left from an earlier draft of the figure.
 
 ## Curriculum

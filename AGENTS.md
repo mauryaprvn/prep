@@ -83,9 +83,6 @@ When the user asks a preparation question, asks for study material, or asks to e
 - Choose dimensions, layout, and colour roles that suit the diagram; 1200px is a useful default for a landscape teaching figure, not a fixed requirement.
 - When deliberate alignment needs preserved spaces, add `text { white-space: pre }` and `xml:space="preserve"` on the root element.
 - Render every SVG with `rsvg-convert` and inspect the PNG before you finish. Check for clipped text and overlapping labels.
-- Label text, titles and captions follow the prose rules in Content Style. Name what is on screen in the plainest words that fit: the key, the file, the step, the number.
-- Do not write an abstract summary of what a figure proves ("four independent facts, each established by a different mechanism"), and do not use a clipped negation where a clause belongs ("a key neither side sent").
-- Run the AI-writing audit on a figure's text and its caption while you write that section, not once at the end of the note. Use `anthropic-skills:humanizer` when it is available, with its pattern list only.
 
 ## Typora Constraints
 
