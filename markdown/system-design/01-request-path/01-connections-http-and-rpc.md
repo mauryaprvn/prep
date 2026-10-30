@@ -6,7 +6,7 @@
 
 ![The four hops, their round-trip times, and the two calls this note follows](assets/connections-http-and-rpc/01-request-path.svg)
 
-Two hops, two different answers.
+The two hops need different answers because their round-trip time, loss rate and call rate are nothing alike.
 
 | | phone → edge | order → catalog |
 |---|---|---|
@@ -15,11 +15,10 @@ Two hops, two different answers.
 | Volume | 10 calls per screen | 2,000 calls/s |
 | The call | `GET /v1/orders/4217` | `GetItem(sku-91)`, 25 ms |
 
-Those two calls run through every section.
 
 ## 2. A new connection for every request
 
-Open, request, response, close. This is what HTTP/1.0 did, and nothing is kept, so nothing can go stale.
+HTTP/1.0 opened a connection, sent one request, read the response and closed. Nothing is kept between requests, so nothing can go stale.
 
 It costs the phone three round trips before the answer starts.
 
@@ -41,12 +40,12 @@ Two thirds of it is setup. Ten calls in sequence cost 6 s. Ten parallel connecti
 
 Three packets for TCP, three more for TLS 1.3. The request rides out with the client's `Finished`.
 
-Why sequence numbers come first: without an agreed starting number, the receiver cannot tell a lost segment from a reordered one. The number is randomized so an attacker who cannot see the traffic cannot guess it and inject bytes.
+Why sequence numbers come first: without an agreed start number, the receiver cannot tell a lost segment from a reordered one. The number is randomized so an attacker who cannot see the traffic cannot guess it and inject bytes.
 
 > [!IMPORTANT]
 > A connection is matching state in two kernels. No router in between holds it. The handshake proves both kernels agreed once, and says nothing about five seconds later.
 
-TCP Fast Open lets a returning client skip this round trip. Middleboxes strip the option often enough that it is rarely usable end to end. Section 7 removes the same round trip in a way they cannot touch.
+TCP Fast Open lets a client that returns skip this round trip. Middleboxes strip the option often enough that it is rarely usable end to end. Section 7 removes the same round trip in a way they cannot touch.
 
 ### What TLS adds
 
@@ -79,7 +78,7 @@ TLS 1.3, X25519 + ECDSA     ≈ 0.5 ms of CPU
 × 5,000 fresh handshakes/s  = 2.5 cores, before any application code
 ```
 
-RSA-2048 signing costs several times ECDSA. A resumed handshake skips almost all of it. Both show up in CPU graphs during a reconnect storm.
+An RSA-2048 signature costs several times an ECDSA one. A resumed handshake skips almost all of it. Both show up in CPU graphs during a reconnect storm.
 
 ### Closing, and the port ceiling
 
@@ -88,7 +87,7 @@ RSA-2048 signing costs several times ECDSA. A resumed handshake skips almost all
 Each direction closes on its own, so a half-closed connection is legal.
 
 - Sockets stuck in `CLOSE_WAIT` mean the local application never called `close()`. That is a file descriptor leak, not a network fault.
-- The side that sends the first FIN holds the 4-tuple in `TIME_WAIT`, 60 s on Linux and not tunable. It stops a late duplicate from the old connection landing in a new one that reuses the same four numbers.
+- The side that sends the first FIN holds the 4-tuple in `TIME_WAIT`, 60 s on Linux and not tunable. It stops a late duplicate from the old connection when a new one reuses the same four numbers.
 
 Only the side that opens connections runs out of ports, because only it picks a fresh source port each time. A server's listening port is shared by everything it accepts.
 
@@ -97,7 +96,7 @@ Only the side that opens connections runs out of ports, because only it picks a 
 the order service needs            2,000/s
 ```
 
-Four times over, so `connect()` starts failing with `EADDRNOTAVAIL`. Setting `tcp_tw_reuse`, widening the port range and adding destination addresses all raise the ceiling. None removes it.
+Four times over, so `connect()` fails with `EADDRNOTAVAIL`. `tcp_tw_reuse`, a wider port range and more destination addresses all raise the ceiling. None removes it.
 
 Both hops now fail, for unrelated reasons:
 
@@ -106,7 +105,7 @@ phone           600 ms on every call
 order service   out of source ports
 ```
 
-One fix for both: stop throwing the connection away.
+Both failures come from one cause. The design throws the connection away after a single request, so both go away when it keeps the connection.
 
 ### Check yourself
 
@@ -125,13 +124,13 @@ ten calls, a fresh connection each   10 × 600 ms         = 6.0 s
 ten calls, one reused connection     600 + 9 × 200 ms    = 2.4 s
 ```
 
-The order service gains something different. A connection it keeps is a connection it never opens, so no ephemeral port is spent and no `TIME_WAIT` record is made. The ceiling from section 2 disappears.
+The order service gains something different. A connection it keeps is one it never has to open. It spends no ephemeral port and creates no `TIME_WAIT` record, so the section 2 ceiling no longer applies.
 
 ### The pool
 
 ![The pool keyed by scheme, host and port, the three operations on it, and the habit that empties it](assets/connections-http-and-rpc/05-pool.svg)
 
-Keyed by where the connection leads. The socket is cheap; the finished handshake is what the pool is holding onto.
+Keyed by where the connection leads. The socket is cheap. The finished handshake is what the pool holds.
 
 How many does the order service need? Concurrency is rate × latency:
 
@@ -183,9 +182,7 @@ Each setting exists to stop one failure:
 | `MaxConnsPerHost` | unbounded sockets in a burst |
 | `Client.Timeout` | no overall deadline, body included |
 
-Two habits matter more than any of those numbers.
-
-One `Transport` per process, shared by every caller. A new client per request throws the pool away, so every call handshakes and none of the settings above take effect.
+None of those settings take effect unless the `Transport` is shared. Keep one per process and hand it to every caller. A new client per request throws the pool away, so every call pays a handshake and the settings never reach a second request.
 
 > [!IMPORTANT]
 > Read the response body to the end and close it. Until it is fully read, the client does not know where the next response starts, so it discards the connection instead of pooling it. A handler that reads two fields and returns will empty the pool under load.
@@ -218,23 +215,23 @@ load balancer idle   60 s (ALB default) … 350 s (NLB, fixed)
 NAT idle             30–300 s on carriers, invisible to both ends
 ```
 
-Two orderings fall out of it.
+Those timers have to be ordered against each other in two ways.
 
 ```text
 client idle  <  server idle  <  LB idle
 heartbeat    <  min(NAT idle, LB idle)
 ```
 
-Why the client must be shortest: it is the only side that knows when it will send next. If the server's timer fires first, its FIN can still be in flight when the client pulls that connection from the pool and writes `GET /v1/orders/4217` onto it. The write succeeds locally. The read returns `EOF`. The symptom is a failure on the first call after a quiet period, succeeding on retry.
+Why the client must be shortest: it is the only side that knows when it will send next. Suppose the server's timer fires first. Its FIN can still be in flight when the client takes that connection from the pool and writes `GET /v1/orders/4217` onto it. The write succeeds locally. The read returns `EOF`. The symptom is a failure on the first call after a quiet period, which then succeeds on retry.
 
-Why your timers must beat the ones you cannot see: a middlebox that drops state sends no FIN to anybody. That is section 5.
+Your timers must also beat the ones you cannot see, because a middlebox that drops its state sends no FIN to anybody. Section 5 covers what that leaves behind.
 
 > [!NOTE]
-> Behind a load balancer, the LB is the client of the backend, and the rule applies again one hop in. Backend idle must exceed the LB's backend idle, or the LB reuses connections the backend already closed and returns 502s.
+> Behind a load balancer, the load balancer is the client of the backend, and the rule applies again one hop in. Backend idle must exceed the load balancer's backend idle. Reversed, the load balancer reuses connections the backend already closed and returns 502s.
 
 ### The server's four clocks
 
-Idle is one. The other three bound a request in progress.
+The idle timeout is one of four clocks the server runs on a connection. The other three bound a request that is already in progress.
 
 ```go
 srv := &http.Server{
@@ -245,7 +242,7 @@ srv := &http.Server{
 }
 ```
 
-`ReadHeaderTimeout` is the one to set first on anything public. Without it, a client sending headers one byte per minute holds a connection and its goroutine for as long as it likes, and a few thousand of those exhaust the server on almost no bandwidth.
+`ReadHeaderTimeout` is the one to set first on anything public. Without it, a client sends its headers one byte per minute and holds a connection and its goroutine for as long as it likes. A few thousand such clients exhaust the server on almost no bandwidth.
 
 ### Check yourself
 
@@ -264,16 +261,16 @@ read()   blocks, possibly for hours
 write()  succeeds, because the kernel accepted the bytes
 ```
 
-A successful `write()` means the kernel took the bytes. Nothing more.
+A successful `write()` means the kernel accepted the bytes into its send buffer, and nothing more than that.
 
 How it happens:
 
 - the peer process was killed, or its host lost power, before a FIN went out
-- a NAT or LB dropped idle state, which is what section 4 leaves open
+- a NAT or load balancer dropped idle state, which is what section 4 leaves open
 - the phone moved Wi-Fi → LTE, so its IP changed and the old 4-tuple no longer reaches it
 - a partition healed onto different routes
 
-Linux retransmits unacknowledged data for about 15 minutes (`tcp_retries2 = 15`) before giving up, and `TCP_USER_TIMEOUT` shortens that. A connection idle in both directions has nothing unacknowledged, so even that backstop never starts.
+Linux retransmits unacknowledged data for about 15 minutes (`tcp_retries2 = 15`) before it gives up. `TCP_USER_TIMEOUT` shortens that. A connection idle in both directions has nothing unacknowledged, so even that backstop never starts.
 
 ### Two things called keepalive
 
@@ -305,7 +302,7 @@ Defaults detect a dead peer after 7200 + 9 × 75 s, over two hours. Go sets 15 s
 
 Request/response traffic usually needs none of them. The next call either works or fails inside its own deadline, and a retry on a fresh connection covers it. The order service at 2,000 calls/s is never idle long enough to be dropped.
 
-The case that needs a detector is a connection waiting for the server to speak first, because no next request will reveal the problem. Rule: ping more often than the shortest idle timer on the path, and treat two or three missed replies as dead rather than waiting for certainty.
+A connection that waits for the server to speak first does need a detector, because no next request will ever reveal the problem. Ping more often than the shortest idle timer on the path. Treat two or three missed replies as a dead connection, and do not wait for certainty.
 
 ### Check yourself
 
@@ -315,9 +312,9 @@ The case that needs a detector is a connection waiting for the server to speak f
 
 ## 6. Many requests on one connection: HTTP/2 streams
 
-One limit survived everything so far: HTTP/1.1 carries one request at a time per connection. The phone's ten calls still take 2.4 s, and the order service still needs 50 connections for 50 calls.
+Reuse and liveness are settled, and one limit is left: HTTP/1.1 carries one request at a time per connection. The phone's ten calls still take 2.4 s, and the order service still needs 50 connections for 50 calls.
 
-Head-of-line blocking is one slow or lost item delaying unrelated items behind it. In HTTP/1.1 it sits at the HTTP layer: call two cannot start until response one is fully read.
+Head-of-line blocking is one slow or lost item that delays unrelated items behind it. In HTTP/1.1 it sits at the HTTP layer: call two cannot start until response one is fully read.
 
 Two ways around it inside HTTP/1.1, both abandoned:
 
@@ -345,7 +342,7 @@ HTTP/2 puts many requests on one connection. Every frame names its stream, so fr
 
 The phone's ten calls now go out together: one handshake, then roughly one RTT.
 
-Browsers speak HTTP/2 only over TLS, negotiated by ALPN. Plaintext `h2c` is for service meshes where a sidecar already handles TLS; Go reaches it through `golang.org/x/net/http2/h2c`, or from Go 1.24 through `http.Server.Protocols`. Server push is gone from Chrome and not worth designing around.
+Browsers speak HTTP/2 only over TLS, negotiated by ALPN. Plaintext `h2c` is for service meshes where a sidecar already handles TLS; Go reaches it through `golang.org/x/net/http2/h2c`, or from Go 1.24 through `http.Server.Protocols`. Server push is gone from Chrome, so do not design around it.
 
 ### What the pool looks like now
 
@@ -361,15 +358,15 @@ The section 3 transport will not get there on its own. Go negotiates HTTP/2 auto
 
 ### Flow control and backpressure
 
-Each stream has a window. A receiver that stops reading lets its window reach zero, and the sender's writes block. A consumer goroutine parked elsewhere therefore stalls its producer.
+Each stream has a window. A receiver that stops its reads lets the window reach zero, and the sender's writes block. A consumer goroutine parked elsewhere therefore stalls its producer.
 
-This is correct behaviour, and it is the most common reason a stream stops making progress with no error anywhere.
+This is correct behaviour. It is also the most common reason a stream stops dead with no error anywhere.
 
 ### Head-of-line blocking at the transport
 
 ![One lost segment under HTTP/1.1 on six connections, HTTP/2 on one, and HTTP/3 on one](assets/connections-http-and-rpc/09-hol-blocking.svg)
 
-TCP delivers bytes in order and cannot know they belong to independent streams. One lost segment makes the receiving kernel hold every later byte until the retransmission lands, and every stream waits with it.
+TCP delivers bytes in order and cannot know they belong to independent streams. One lost segment makes the kernel that receives hold every later byte until the retransmission lands. Every stream waits with it.
 
 In the figure, the same loss stalls one connection of six under HTTP/1.1 and all six streams under HTTP/2. The blocking moved from the HTTP layer down to the transport, where one connection carries everything.
 
@@ -383,14 +380,14 @@ Good trade on the internal hop, where loss is rare. Bad on the phone's: at 1–2
 
 ## 7. HTTP/3 over QUIC
 
-Section 6 left two problems on the phone's hop, both from the same root: streams are an HTTP-layer idea sitting on a transport that knows one ordered byte stream, identified by its 4-tuple.
+Section 6 left two problems on the phone's hop, and both have the same root. Streams are an HTTP-layer idea on top of a transport that knows one ordered byte stream, identified by its 4-tuple.
 
 ```text
 one lost segment   stalls every stream
 the IP changes     ends the connection
 ```
 
-QUIC moves streams into the transport, running in user space over UDP, which is how a new transport can ship at all when middleboxes mangle changes to TCP.
+QUIC moves streams into the transport and runs in user space over UDP. That is how a new transport can ship at all, because middleboxes mangle changes to TCP.
 
 | Property | QUIC |
 |---|---|
@@ -400,7 +397,7 @@ QUIC moves streams into the transport, running in user space over UDP, which is 
 | Identity | connection ID in every packet, not the 4-tuple |
 | Loss recovery | packet numbers never reused, so ACKs are unambiguous |
 
-Folding the two handshakes together takes the phone from 3 RTT to 2, the QUIC bar in the first figure of section 2.
+QUIC folds the two handshakes together and takes the phone from 3 RTT to 2. That is the QUIC bar in the first figure of section 2.
 
 ### Connection migration
 
@@ -415,7 +412,7 @@ The phone moves to LTE and its IP changes. The next packet carries the same conn
 
 A browser learns a site speaks HTTP/3 from `Alt-Svc` or a DNS HTTPS record, so the first visit is usually HTTP/2. Blocked UDP 443 falls back to TCP.
 
-- CPU. Per-packet encryption in user space, against kernel TCP's decades of offloads. UDP GSO and GRO narrow the gap without closing it, so inside a datacenter HTTP/2 is usually cheaper.
+- CPU. Per-packet encryption in user space, against kernel TCP's decades of offloads. UDP GSO and GRO narrow the gap but do not close it, so inside a datacenter HTTP/2 is usually cheaper.
 - Visibility. Middleboxes cannot inspect it, and captures show encrypted payloads unless the endpoint exports keys via `SSLKEYLOGFILE`.
 
 Hence the usual shape, and the answer for the first hop: HTTP/3 at the CDN or edge, HTTP/2 or HTTP/1.1 to the origin. Go's standard library has no HTTP/3; `github.com/quic-go/quic-go/http3` supplies `http3.Server` and `http3.Transport`.
@@ -436,7 +433,7 @@ Version is settled per connection by ALPN, so the edge can serve HTTP/3 with an 
 
 ## 8. Choosing an RPC style
 
-Same connection, version and timers underneath. What changes is the shape of the conversation, the encoding, and who may speak when.
+The connection, the version and the timers underneath stay the same. An RPC style sets the shape of the conversation, how messages are encoded, and who may speak when.
 
 ![Four conversation shapes: one request and one response, one request and many responses, many requests and one response, and both directions at once](assets/connections-http-and-rpc/11-rpc-shapes.svg)
 
@@ -444,7 +441,7 @@ The prompt has two calls with different shapes, so they get different answers.
 
 ### REST
 
-URLs for resources, HTTP verbs for methods, JSON for bodies. Every CDN, proxy, WAF, gateway and browser tool already speaks it, and HTTP caching works out to the edge.
+Resources get URLs, methods are HTTP verbs, and bodies are usually JSON. Every CDN, proxy, WAF, gateway and browser tool already understands that, and HTTP caching works all the way out to the edge.
 
 ```go
 mux.HandleFunc("GET /v1/orders/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -470,9 +467,9 @@ mux.HandleFunc("GET /v1/orders/{id}", func(w http.ResponseWriter, r *http.Reques
 })
 ```
 
-Those two `ETag` lines earn their place on a 200 ms hop: a 304 with no body turns a repeat read into one small round trip. First hop decided, REST over HTTP/3 or HTTP/2 to the edge.
+The two `ETag` lines pay for themselves on a 200 ms hop. A 304 carries no body, so a repeat read costs one small round trip. That settles the first hop: REST over HTTP/3 or HTTP/2 to the edge.
 
-Fits: public APIs, CRUD, cacheable reads. Fits badly: high call rates where JSON size and parse cost show, data arriving over time, and contracts that must be enforced across languages rather than merely documented.
+REST suits public APIs, CRUD domains and cacheable reads. It suits high call rates poorly, because JSON size and parse cost start to show. It also has no answer for data that arrives over time, or for a contract that must hold across languages rather than only describe itself.
 
 ### gRPC unary
 
@@ -510,7 +507,7 @@ func (c *catalog) GetItem(ctx context.Context, in *pb.GetItemRequest) (*pb.Item,
 }
 ```
 
-Gives up: `curl` (use `grpcurl`), HTTP caching, direct browser use. Browsers reach it through gRPC-Web or Connect behind a proxy, unary and server streaming only.
+gRPC gives up inspectability, HTTP caching and direct use from a browser. `curl` cannot call it, so you reach for `grpcurl` instead. Browsers reach it through gRPC-Web or Connect behind a proxy, and those carry unary and server-streaming calls only.
 
 The 2,000 `GetItem` calls are exactly its case: fixed internal contract, high rate, small messages, no browser or CDN in the path.
 
@@ -566,13 +563,13 @@ func (s *telemetry) Tail(req *pb.TailRequest, srv pb.Telemetry_TailServer) error
 }
 ```
 
-`Send` blocks when the window is full: section 6's backpressure reaching application code. The `Done()` case is what releases the handler when the client vanishes. Without it the handler stays parked, holding its subscription and goroutine, until keepalive eventually closes the connection.
+`Send` blocks when the window is full. This is section 6's backpressure, now visible in application code. The `Done()` case is what releases the handler when the client vanishes. Without it the handler stays parked and holds its subscription and goroutine, until keepalive closes the connection.
 
 For bidirectional, run `Recv` and `Send` in separate goroutines, call `CloseSend` when done, and wait for `Recv` to return `io.EOF`.
 
 ### Streaming to a browser
 
-No gRPC bidirectional from a browser. The options are SSE, WebSocket, long polling, and WebTransport over HTTP/3. [WebSockets and SSE](03-websockets-and-sse.md) has their internals.
+A browser cannot open a gRPC bidirectional stream. Its options are SSE, WebSocket, long polling and WebTransport over HTTP/3. [WebSockets and SSE](03-websockets-and-sse.md) has their internals.
 
 ### Pick by shape
 
@@ -587,7 +584,7 @@ No gRPC bidirectional from a browser. The options are SSE, WebSocket, long polli
 | Both directions, browser | WebSocket (WebTransport where available) |
 | Proxies that break streaming | long polling |
 
-Default to REST. Reach for gRPC internally where schema and density repay the lost tooling. Stream only when data genuinely arrives over time.
+Use REST until something specific calls for more. Use gRPC internally where the schema and the smaller messages repay the tooling you lose. Use a streaming style only when the data truly arrives over time.
 
 ### Check yourself
 
@@ -597,7 +594,7 @@ Default to REST. Reach for gRPC internally where schema and density repay the lo
 
 ## 9. Balancing and draining long-lived connections
 
-Sections 6 and 8 produced a connection that lasts: one HTTP/2 connection carrying all 2,000 calls a second. Efficient per call, and it breaks two operational assumptions.
+Sections 6 and 8 produced a connection that lasts. One HTTP/2 connection now carries all 2,000 calls a second. Efficient per call, and it breaks two operational assumptions.
 
 ### Balancing per connection and per call
 
@@ -613,7 +610,7 @@ An L4 balancer picks a backend when the connection opens, then forwards bytes. O
 
 ### Draining before a deploy
 
-Exiting on `SIGTERM` turns every in-flight call into a client error, and with long-lived connections it also drops the calls about to arrive on them.
+A process that exits on `SIGTERM` turns every in-flight call into a client error. With long-lived connections it also drops the calls about to arrive on them.
 
 ![The order in which a server stops taking traffic, and the propagation gap that makes the wait necessary](assets/connections-http-and-rpc/13-drain.svg)
 
@@ -639,7 +636,7 @@ if err := srv.Shutdown(ctx); err != nil { // steps 3 to 5
 > [!IMPORTANT]
 > Step 2 is the one people skip. Kubernetes sends `SIGTERM` and removes the pod from endpoints at the same moment, and kube-proxy, ingress controllers and cloud balancers learn seconds later. Close the listener immediately and traffic still being routed gets connection-refused. A `preStop` sleep does the same job without code. Sleep + deadline must fit inside `terminationGracePeriodSeconds`, 30 s by default.
 
-`GOAWAY` makes step 3 lossless: it names the highest stream ID the server will finish, so the client knows what is safe and reissues the rest elsewhere. `http.Server.Shutdown` closes idle connections, sends `GOAWAY`, and waits for active requests. It does not wait for hijacked connections such as WebSockets; those need `srv.RegisterOnShutdown`.
+`GOAWAY` makes step 3 lossless. It names the highest stream ID the server will finish, so the client knows what is safe and reissues the rest elsewhere. `http.Server.Shutdown` closes idle connections, sends `GOAWAY`, and waits for active requests. It does not wait for hijacked connections such as WebSockets; those need `srv.RegisterOnShutdown`.
 
 ### Check yourself
 
@@ -653,7 +650,7 @@ if err := srv.Shutdown(ctx); err != nil { // steps 3 to 5
 
 Signal: `EOF` or reset on pooled connections, clustered after idle gaps, backend healthy.
 
-<details><summary>Cause and fix</summary>The server or LB closed the idle connection before the client stopped offering it. Section 4: client idle below server idle below LB idle. Check those three against each other before looking at the application.</details>
+<details><summary>Cause and fix</summary>The server or load balancer closed the idle connection before the client stopped to offer it. Section 4: client idle below server idle below LB idle. Check those three against each other before looking at the application.</details>
 
 ### Every call pays a TLS handshake
 
@@ -669,7 +666,7 @@ Signal: tens of thousands of sockets in `TIME_WAIT` toward one destination; the 
 
 ### Sockets pile up in CLOSE_WAIT
 
-Signal: `CLOSE_WAIT` count and open file descriptors both rising, with no matching traffic.
+Signal: the `CLOSE_WAIT` count and open file descriptors both climb, and no traffic explains it.
 
 <details><summary>Cause and fix</summary>The peer closed and the application never called <code>close()</code>. Section 2: a file descriptor leak in application code, not a network fault. Find the path that returns without closing a body or connection.</details>
 
@@ -677,7 +674,7 @@ Signal: `CLOSE_WAIT` count and open file descriptors both rising, with no matchi
 
 Signal: time since last message exceeds the heartbeat interval while the socket still reads as open.
 
-<details><summary>Cause and fix</summary>Half-open, usually a NAT or LB dropping idle state. Section 5: heartbeat below the shortest idle timer on the path, two or three missed replies treated as dead, on both ends.</details>
+<details><summary>Cause and fix</summary>Half-open, usually a NAT or load balancer that dropped idle state. Section 5: heartbeat below the shortest idle timer on the path, two or three missed replies treated as dead, on both ends.</details>
 
 ### gRPC connections closed with too_many_pings
 
@@ -693,7 +690,7 @@ Signal: requests/s skewed across backends while connections per backend are equa
 
 ### A stream stops progressing, nothing logs
 
-Signal: time blocked in `Send` rising, stream duration rising, no errors and no timeouts.
+Signal: time blocked in `Send` climbs, stream duration climbs, and nothing logs an error or a timeout.
 
 <details><summary>Cause and fix</summary>The flow-control window is full because the receiver is not reading. Section 6 calls this backpressure working correctly. Find the parked consumer, and check the handler selects on the request context as section 8 shows.</details>
 
@@ -732,7 +729,7 @@ Signal: handshakes/s spikes with a low resumed share; CPU follows.
 
 ## 12. Interview Use
 
-Raise it when: mobile clients or high RTT, one service calling another hard, connections that stay open, or deploys.
+Bring this material into an answer when the design has mobile clients or a high RTT. It also applies when one service calls another at a high rate, when connections stay open, and when the talk turns to deploys.
 
 | Question | Good answer | What staff adds |
 |---|---|---|
@@ -744,13 +741,13 @@ Raise it when: mobile clients or high RTT, one service calling another hard, con
 | Why is one backend hot? | L4 balancing of long-lived connections | L7 or client-side as the fix, `MaxConnectionAge` as a bound |
 | Deploy without failing requests? | fail readiness, drain, exit | the propagation wait, `GOAWAY`'s last stream ID, fitting the grace period |
 
-Costly mistakes:
+Mistakes that cost points:
 
-- saying "keepalive" without saying which one
+- the word "keepalive" with no statement of which one
 - gRPC for a public browser API with no mention of the proxy
-- gRPC behind an L4 balancer, assuming calls spread
+- gRPC behind an L4 balancer, on the assumption that calls spread
 - "restart the pods" as a deploy story
-- claiming HTTP/3 is faster everywhere
+- the claim that HTTP/3 is faster everywhere
 
 ## 13. Quick Reference
 
@@ -794,5 +791,5 @@ Costly mistakes:
 - [Single-Threaded Servers](02-single-threaded-servers.md): how one process holds many of these connections.
 - [WebSockets and SSE](03-websockets-and-sse.md): long-lived browser connections and realtime delivery.
 - [Public-Key Cryptography](../02-identity-and-access/01-public-key-cryptography.md): certificates and the TLS trust model behind section 2.
-- [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md): making these retries safe.
+- [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md): how to make these retries safe.
 - [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md): the HTTP caching layer in front of REST.
