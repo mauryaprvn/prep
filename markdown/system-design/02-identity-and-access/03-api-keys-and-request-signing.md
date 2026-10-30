@@ -1,5 +1,11 @@
 # API Keys and Request Signing
 
+The handshake in [Certificates and TLS](02-certificates-and-tls.md) ends with the client knowing exactly which server it reached, and the server knowing nothing whatsoever about the client.
+
+That asymmetry is deliberate and it is usually what you want, since most clients have no certificate and no identity worth checking at the transport layer. But it leaves your API in an awkward spot. A request has arrived over a perfectly authenticated, perfectly encrypted channel, and nothing in that channel says who sent it.
+
+Everything from here on fills that gap at the application layer. This note covers the machine case: another service, a customer's backend, a CI job, a cron script. No browser, no human, no login screen. The credential is an API key, and the question that matters is not how to generate one. It is what somebody can do with it once it leaks, because it will.
+
 ## 1. Transport identity versus application identity
 
 It is worth saying the layer handoff in one place, slowly, because more confused security designs come from conflating these two sentences than from any cryptographic error.
@@ -14,7 +20,7 @@ The application layer, which we are about to start, answers:
 
 Those are different sentences. They use different evidence, against different trust anchors, with different failure modes.
 
-The credential the application will validate — a session cookie, an API key, an OAuth access token, a SAML assertion — is *inside* the TLS-protected payload. TLS protects that credential while it crosses the network. But TLS does not validate it. The application has to.
+The credential the application will validate, a session cookie, an API key, an OAuth access token, a SAML assertion, is *inside* the TLS-protected payload. TLS protects that credential while it crosses the network. But TLS does not validate it. The application has to.
 
 So do not confuse:
 
@@ -42,17 +48,17 @@ Each italicized word is a real thing with operational consequences:
 - **Principal**: the actor doing something. A human user, a service, a workload, a device, an API client, an automation job, a tenant, or a delegated application acting on behalf of any of those.
 - **Credential**: the thing the principal presents as evidence. A password (during the initial login), a session id, an API key, a private-key proof, a TLS client certificate, a JWT, a SAML assertion, an OAuth authorization code, a refresh token.
 - **Trust anchor**: the root fact the verifier already trusts, *before this request*. A local session record. A hashed API-key record. A configured OIDC issuer. A root CA in the trust store. An IdP signing certificate. A service-mesh CA. A policy database. The trust anchor is *configuration*, not *what arrived in the request*.
-- **Authenticated context**: the structured identity the verifier hands to the rest of the request — `user_id`, `tenant_id`, `client_id`, `auth_time`, `mfa_level`, `scopes`, `device_id`, `session_id`, `key_id`, plus any risk signals. This is what downstream code reasons about.
+- **Authenticated context**: the structured identity the verifier hands to the rest of the request, `user_id`, `tenant_id`, `client_id`, `auth_time`, `mfa_level`, `scopes`, `device_id`, `session_id`, `key_id`, plus any risk signals. This is what downstream code reasons about.
 - **Authorization**: a separate decision about whether *this* authenticated context is allowed to perform *this* action on *this* resource right now.
 - **Rotation and revocation**: not housekeeping. Core product requirements. Every credential type needs an answer to "how does it die safely?" and "how do we kill it instantly when we need to?"
 
-That sentence is the skeleton the rest of this document hangs off. When we look at API keys, sessions, JWTs, SAML, OIDC — we will, in each case, name the principal, the credential, the trust anchor, the authenticated context, the authorization step, and the rotation/revocation story. The technologies change. The skeleton doesn't.
+That sentence is the skeleton the rest of this document hangs off. When we look at API keys, sessions, JWTs, SAML, OIDC. We will, in each case, name the principal, the credential, the trust anchor, the authenticated context, the authorization step, and the rotation/revocation story. The technologies change. The skeleton doesn't.
 
 ## 2. Credentials and principals
 
 A user is not a session cookie. A service is not an API key. A client application is not an OAuth access token.
 
-A **credential** is *evidence*. A **principal** is *who is acting*. The verifier's job is to turn the first into the second. If those words get fused, every later mistake is easier to make — "this request has a valid API key, therefore it can do anything," "the token has admin scope, therefore the user is admin in this tenant," "the cookie is present, therefore the user is logged in *as themselves*."
+A **credential** is *evidence*. A **principal** is *who is acting*. The verifier's job is to turn the first into the second. If those words get fused, every later mistake is easier to make, "this request has a valid API key, therefore it can do anything," "the token has admin scope, therefore the user is admin in this tenant," "the cookie is present, therefore the user is logged in *as themselves*."
 
 The clean mental picture is a pipeline:
 
@@ -70,14 +76,14 @@ Each arrow is a distinct step that can fail, be logged, and be reasoned about on
 
 When a request arrives, the review questions are:
 
-- Which **credential** was presented? (And from where in the request — header? cookie? body? client certificate?)
+- Which **credential** was presented? (And from where in the request, header? cookie? body? client certificate?)
 - Which **validation pipeline** handled it? (And what were its gates?)
 - Which **trust anchor** did the pipeline rely on?
 - Which **principal** did it map to?
 - Which **authorization policy** was evaluated against that principal?
 - Which **audit identity** was recorded for the decision?
 
-If a review can't answer those six questions clearly for a given endpoint, the design is fragile somewhere — usually because two of the steps have collapsed into a single function whose author was thinking about only one of them.
+If a review can't answer those six questions clearly for a given endpoint, the design is fragile somewhere, usually because two of the steps have collapsed into a single function whose author was thinking about only one of them.
 
 This pipeline is the same regardless of credential type. The shape of an API-key validator looks like the shape of a session validator looks like the shape of a JWT validator. The boxes are the same; only the contents of "validation pipeline" and "trust anchor" change.
 
@@ -93,7 +99,7 @@ Whoever presents it, can use it.
 
 Examples are everywhere: session ids, API keys, OAuth access tokens, refresh tokens, password-reset tokens. Bearer credentials are simple, ergonomic, and widely deployed. They are also dangerous when leaked, because *possession is the entire game*. A bearer credential in the wrong hands is, by definition, valid.
 
-Worth separating two uses of the word, because they get mixed up constantly. *Bearer* here is a property — the verifier checks only that the credential exists and is currently accepted. A *Bearer token* in the OAuth sense (RFC 6750) is a narrower artifact: minted by an authorization server through a grant flow, carrying scopes, an audience and an expiry. An API key has the property but is not the artifact. It is issued from your own dashboard, often never expires, and represents the program itself rather than an app acting for a user. The two look identical on the wire, since both travel as `Authorization: Bearer ...`, which is exactly why they get conflated.
+Worth separating two uses of the word, because they get mixed up constantly. *Bearer* here is a property, the verifier checks only that the credential exists and is currently accepted. A *Bearer token* in the OAuth sense (RFC 6750) is a narrower artifact: minted by an authorization server through a grant flow, carrying scopes, an audience and an expiry. An API key has the property but is not the artifact. It is issued from your own dashboard, often never expires, and represents the program itself rather than an app acting for a user. The two look identical on the wire, since both travel as `Authorization: Bearer ...`, which is exactly why they get conflated.
 
 Presenting a bearer credential involves no cryptography on the caller's side at all. You copy the string into a header and send it:
 
@@ -121,7 +127,7 @@ The difference comes down to what is actually on the wire:
 | Bearer token, API key, session id | The secret itself, on every request | Yes, until it expires or is revoked |
 | Signed request, DPoP, mTLS | A per-request proof; the key never leaves the caller | No, the proof only fits the request it was made for |
 
-Proof-of-possession dramatically reduces the value of a stolen credential. A leaked bearer token is immediately usable. A leaked DPoP-bound token, or a leaked mTLS cert without its private key, is much less so — the attacker also needs the key, and the key was supposed to be locked down.
+Proof-of-possession dramatically reduces the value of a stolen credential. A leaked bearer token is immediately usable. A leaked DPoP-bound token, or a leaked mTLS cert without its private key, is much less so, the attacker also needs the key, and the key was supposed to be locked down.
 
 But proof-of-possession is not free. It adds protocol complexity. It demands correct canonicalization on the client. It pushes key management onto every caller. And it complicates legitimate intermediaries (gateways, CDNs, debugging tools) that aren't supposed to *use* the credential but do need to *pass it along*.
 
@@ -172,9 +178,9 @@ read /v1/production/customers?
 
 Weak designs collapse this on purpose, in the name of convenience:
 
-- "The token contains role `admin`, so allow everything." — Authorization smuggled into the credential.
-- "The API key exists in our database, so every API is allowed." — Existence treated as permission.
-- "The user is logged in, so tenant access is implied." — Login confused with membership.
+- "The token contains role `admin`, so allow everything.", Authorization smuggled into the credential.
+- "The API key exists in our database, so every API is allowed.", Existence treated as permission.
+- "The user is logged in, so tenant access is implied.", Login confused with membership.
 
 Each of those works fine until the day it doesn't, and on that day the blast radius is enormous because there is no explicit policy step to point at and fix.
 
@@ -185,7 +191,7 @@ Strong designs keep the two stages crisp:
 
 A clean separation also pays back in audit and incident response. When something goes wrong, you want logs that say "authenticated as P, authorized to do A on R because of policy X." Squished-together designs can usually only say "the request succeeded, somehow."
 
-This separation is the third leg of the opening frame — what the policy decides — given its own seat at the table. With principals, credentials, validation pipelines, bearer vs proof-of-possession, and the authn/authz split in hand, we are finally equipped to look at concrete credential types. The next arc starts with the simplest and most ubiquitous one: the **API key**.
+This separation is the third leg of the opening frame, what the policy decides, given its own seat at the table. With principals, credentials, validation pipelines, bearer vs proof-of-possession, and the authn/authz split in hand, we are finally equipped to look at concrete credential types. The next arc starts with the simplest and most ubiquitous one: the **API key**.
 
 
 ## 5. What an API key is
@@ -206,13 +212,13 @@ Mapped onto the pieces from earlier:
 What the caller *does* with the secret is a separate choice, and the same key record supports three. Take `ak_live_7M4P2Q9K.cLH6xPp7dFrS0xqQ3...`, where `ak_live_7M4P2Q9K` is the public handle and the tail is the secret:
 
 ```http
-# 1. Bearer — the secret itself travels, on every request
+# 1. Bearer, the secret itself travels, on every request
 Authorization: Bearer ak_live_7M4P2Q9K.cLH6xPp7dFrS0xqQ3...
 
-# 2. HMAC signing — only the handle travels; the secret is the HMAC key
+# 2. HMAC signing, only the handle travels; the secret is the HMAC key
 Authorization: SIGv1 key_id=ak_live_7M4P2Q9K signature=<HMAC(secret, canonical_request)>
 
-# 3. Asymmetric signing — there is no shared secret; the server stores a public key
+# 3. Asymmetric signing, there is no shared secret; the server stores a public key
 Authorization: SIGv1 key_id=ak_live_7M4P2Q9K signature=<sign(client_private_key, canonical_request)>
 ```
 
@@ -244,7 +250,7 @@ They break wherever that environment is not controlled:
 | Delegated user consent | "User X lets app Y call API Z for them" needs OAuth, not a shared secret. |
 | Per-user authorization | One key per integration is too coarse when each request needs a user's permissions. |
 
-An API key proves one thing: the caller knows a shared secret. Not which device sent the request, not which process, not which human. Everything else is layered on top — source-IP allowlists, rate limits, per-key scopes, audit attribution.
+An API key proves one thing: the caller knows a shared secret. Not which device sent the request, not which process, not which human. Everything else is layered on top, source-IP allowlists, rate limits, per-key scopes, audit attribution.
 
 ## 6. API key format: handle and secret
 
@@ -298,7 +304,7 @@ Verification is not "look the key up and compare." It is a pipeline of small gat
 1.  Extract credential from an *allowed* location
     (typically Authorization: Bearer ... or X-API-Key: ...).
 2.  Reject if the credential appears in a forbidden location
-    (e.g., query string, if policy forbids that — and it usually should).
+    (e.g., query string, if policy forbids that, and it usually should).
 3.  Parse the credential into public_prefix + secret_body.
     Reject malformed structure early.
 4.  Look up the key record by public_prefix or key_id.
@@ -313,7 +319,7 @@ Verification is not "look the key up and compare." It is a pipeline of small gat
 8.  Load principal and tenant from the key record.
 9.  Load key-level policy (scopes, source networks, rate limits).
 10. Apply rate limits and abuse controls.
-11. Record safe last-used metadata (timestamp, region, ip hash —
+11. Record safe last-used metadata (timestamp, region, ip hash , 
     not the key itself).
 12. Attach the authenticated context to the request and continue.
 ```
@@ -376,7 +382,7 @@ Three things worth knowing. Length is safe to leak, because well-designed keys a
 
 The common failure is treating a key as a shadow password for the whole account: no scope, no expiry, no source restriction, still working years after the integration that minted it was switched off.
 
-Authentication produced a fact — this is key `ak_123` for `service_account:invoice-sync` in tenant `acme`. What that key may *do* is a separate decision, and the policy has to attach to the key, not only to the user or the tenant.
+Authentication produced a fact. This is key `ak_123` for `service_account:invoice-sync` in tenant `acme`. What that key may *do* is a separate decision, and the policy has to attach to the key, not only to the user or the tenant.
 
 | Dimension | What it limits |
 | --- | --- |
@@ -594,7 +600,7 @@ So the design work is deciding what goes in:
 | Nonce, tracked server-side | No "exactly once" semantics; the server must remember recent nonces and reject repeats. |
 | Key id | An attacker claims a different key id with the same signature. |
 
-Use it when payload tampering is a concrete threat — webhooks, partner integrations, financial actions. GitHub, Stripe and Slack sign their webhooks for exactly this reason. Use it when requests cross untrusted intermediaries, or when capture-and-replay is real and a timestamp plus a one-use nonce would stop it.
+Use it when payload tampering is a concrete threat, webhooks, partner integrations, financial actions. GitHub, Stripe and Slack sign their webhooks for exactly this reason. Use it when requests cross untrusted intermediaries, or when capture-and-replay is real and a timestamp plus a one-use nonce would stop it.
 
 Avoid it when canonicalization will be a bug farm. If clients and server disagree about normalizing headers, encoding the query string, or hashing the body, you lose more requests to broken clients than you would have lost to plain bearer keys. AWS SigV4 is famously precise about canonicalization because ambiguity is expensive. Avoid it too when the threat model does not justify it; an internal control-plane API already behind mTLS gains little from a second signature.
 
@@ -630,7 +636,7 @@ server:  lookup registered public key by key_id
 
 What that buys: public keys need no protection in the database, so no key-encryption gymnastics and no worry about replication. Customer private keys stay in customer custody, in an HSM or a KMS or a secure enclave, and the server never sees the material. A breach of the server reveals who the customers are, not the ability to act as them.
 
-What it costs: customers have to generate and store private keys correctly, which in practice means shipping them libraries rather than instructions. Onboarding gains a "paste this public key" step, and rotation gains a "register the new one, then disable the old one" step. You pick a suite — ECDSA, Ed25519, RSA — and plan for moving off it later. Canonicalization, freshness and replay are unchanged; none of them get simpler.
+What it costs: customers have to generate and store private keys correctly, which in practice means shipping them libraries rather than instructions. Onboarding gains a "paste this public key" step, and rotation gains a "register the new one, then disable the old one" step. You pick a suite, ECDSA, Ed25519, RSA, and plan for moving off it later. Canonicalization, freshness and replay are unchanged; none of them get simpler.
 
 The same shape turns up across the rest of the stack under other names:
 
@@ -643,3 +649,46 @@ The same shape turns up across the rest of the stack under other names:
 | WebAuthn and passkeys | Asymmetric signatures over a server-issued challenge. |
 
 Bearer is the default because it is ergonomic. Proof of possession is the upgrade when a leaked credential costs too much.
+
+## 15. Quick Reference
+
+```text
+the two layers
+  transport (TLS)      proves which SERVER you reached. says nothing about the caller
+  application          proves which CALLER this is. every credential here exists for that
+
+credential shapes
+  bearer               possession is sufficient. steal it, use it. simple, and fragile
+  proof-of-possession  the holder proves control of a key per request. theft of the
+                       transcript buys nothing
+
+api key layout
+  handle + secret      ak_live_7c9f2a.<secret>
+  the handle is indexed and logged; the secret never is
+  store a hash of the secret, never the secret
+
+verifying
+  look up by handle, then compare the secret in constant time
+  a plain == leaks the secret one byte at a time under timing analysis
+
+rotation
+  two live keys at once, overlap window, then retire the old one
+  "last used at" is what tells you the old one is actually dead
+
+never in a browser
+  a key shipped to a browser or a mobile binary is a published key
+
+request signing
+  HMAC        shared secret, the verifier can also forge. fine for one pair of parties
+  asymmetric  server stores a public key only, cannot mint. right across a fleet
+  sign a canonical request: method, path, sorted query, host, date, body hash
+  include a timestamp and reject anything outside the window, or it replays forever
+```
+
+## 16. Related Notes
+
+- [Public-Key Cryptography](01-public-key-cryptography.md): why the verifier of an HMAC can forge and the verifier of a signature cannot.
+- [Certificates and TLS](02-certificates-and-tls.md): the channel these credentials travel inside, and mutual TLS as the transport-layer alternative.
+- [Sessions and JWTs](04-sessions-and-jwts.md): the same problem for a human in a browser.
+- [Pre-Signed URLs](07-presigned-urls.md): a signed request handed to a third party as a capability.
+- [OCI Request Signing](08-oci-go-sdk-request-signing.md): a full asymmetric signing scheme, worked through.

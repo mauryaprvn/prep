@@ -1,8 +1,14 @@
 # Certificates and TLS
 
+[Public-Key Cryptography](01-public-key-cryptography.md) ends on a question it cannot answer. Key agreement gives you a secret shared with somebody. A signature proves whoever signed it held a particular private key. Neither one tells you that the private key belongs to your bank rather than to whoever is sitting on the network between you.
+
+You could solve this by hand. Visit your bank in person, take a copy of their public key, store it, and compare it on every future connection. That genuinely works, and it is roughly what SSH does the first time you connect to a host. It does not scale to a browser that has to trust hundreds of millions of sites it has never visited, run by people it will never meet.
+
+A **certificate** is the answer the web settled on, and the idea fits in one sentence: *somebody you already trust signs a statement that a particular public key belongs to a particular name*. Everything in this note is what that sentence costs to make real, starting with where a certificate actually gets used.
+
 ## 1. The TLS handshake
 
-We have both halves now: a key agreement that produces a shared secret, and a signature over it that says who produced it with you. A real connection runs them in a fixed order, along with a few things we have not mentioned yet.
+You have both halves now: a key agreement that produces a shared secret, and a signature over it that says who produced it with you. A real connection runs them in a fixed order, along with a few things we have not mentioned yet.
 
 ![A TLS 1.3 handshake, message by message](assets/certificates-and-tls/tls-handshake.svg)
 
@@ -95,19 +101,19 @@ Field by field:
 
 | Field | Value here | What it's for |
 | --- | --- | --- |
-| `Version` | `3` | X.509 v3 — the version that supports extensions. Effectively always 3 today. |
+| `Version` | `3` | X.509 v3, the version that supports extensions. Effectively always 3 today. |
 | `Serial Number` | `77:34:…:2c` | A unique-per-issuer id for this certificate. Used in revocation lists, logs, and CT. Should be unpredictable. |
 | `Signature Algorithm` | `sha256WithRSAEncryption` | How the *issuer* signed the body (the issuer's key here is RSA). Tells the verifier how to check. |
 | `Issuer` | `CN = Example Intermediate CA E1` | The name of the CA that signed this cert. The next certificate up the chain must carry this as its `Subject`. |
 | `Validity` | `Jun 18 → Sep 16 2026` | The window the cert is good for. Outside it, reject. Short here (90 days) on purpose. |
 | `Subject` | `CN = api.example.com` | Who the cert is about. Historically the identity; today the SAN is authoritative for hostnames. |
-| `Subject Public Key Info` | `EC P-256, pub 04:2a:…` | **The subject's public key** — the thing being bound to the name. The matching private key is *not* here. |
+| `Subject Public Key Info` | `EC P-256, pub 04:2a:…` | **The subject's public key**, the thing being bound to the name. The matching private key is *not* here. |
 | `Basic Constraints` | `CA:FALSE` (critical) | A leaf; it may *not* sign other certificates. Critical, so a verifier must enforce it. |
 | `Key Usage` | `Digital Signature` (critical) | The narrow set of cryptographic operations this key is allowed to perform. |
-| `Extended Key Usage` | `serverAuth, clientAuth` | The high-level purposes — here, TLS server (and client) authentication. |
+| `Extended Key Usage` | `serverAuth, clientAuth` | The high-level purposes: here, TLS server and client authentication. |
 | `Subject Alternative Name` | `api.example.com, www.example.com` | The DNS names the cert is actually valid for. **This is what hostname matching checks.** |
 | `Subject Key Identifier` | `C6:A3:…` | A fingerprint of *this* cert's public key. |
-| `Authority Key Identifier` | `AF:FF:…` | A pointer to the *issuer's* key — how a verifier quickly finds the right parent certificate. |
+| `Authority Key Identifier` | `AF:FF:…` | A pointer to the *issuer's* key, which is how a verifier quickly finds the right parent certificate. |
 | `Signature Value` | `84:c6:…:c9:c8` | The issuer's signature over everything above it. The whole point. |
 
 `Subject Public Key Info` is the row the whole certificate exists for. The fields around it describe the terms of the binding: who vouched for it, for how long, and for which uses.
@@ -253,7 +259,7 @@ openssl req -x509 -key selfsigned.key -days 365 -out selfsigned.crt \
   -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
 ```
 
-(`-x509` is what makes the output a certificate rather than a CSR. To generate the key inline in one shot, pass `-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes`. If you have ever run `ssh-keygen`, note that it produces SSH keys, a different format — `openssl` is the tool for the X.509 / TLS world.)
+(`-x509` is what makes the output a certificate rather than a CSR. To generate the key inline in one shot, pass `-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes`. If you have ever run `ssh-keygen`, note that it produces SSH keys, a different format, `openssl` is the tool for the X.509 / TLS world.)
 
 Inspect it and one line stands out:
 
@@ -513,7 +519,7 @@ In a real production architecture, a request usually traverses several layers:
 client -> CDN -> load balancer -> API gateway -> service mesh sidecar -> app
 ```
 
-At each of those boundaries, somebody is *terminating* TLS — decrypting the bytes — and then either handing them to the next layer in plaintext (on a trusted internal network), re-encrypting them in a new TLS connection (private TLS or mTLS), or both. Each hop has its own protection model:
+At each of those boundaries, somebody is *terminating* TLS, meaning decrypting the bytes, and then either handing them to the next layer in plaintext (on a trusted internal network), re-encrypting them in a new TLS connection (private TLS or mTLS), or both. Each hop has its own protection model:
 
 | Hop | Typical protection |
 | --- | --- |
@@ -523,7 +529,7 @@ At each of those boundaries, somebody is *terminating* TLS — decrypting the by
 | Sidecar → app on localhost | Often plain HTTP, because the loopback interface is treated as trusted. |
 | Service A → Service B | gRPC over mTLS, often. |
 
-The credential that the *application* will eventually validate — the session cookie, the API key, the bearer token — is sitting *inside* those bytes. So the moment TLS terminates, the credential is in plaintext on whichever box did the terminating.
+The credential that the *application* will eventually validate, whether that is the session cookie, the API key or the bearer token, is sitting *inside* those bytes. So the moment TLS terminates, the credential is in plaintext on whichever box did the terminating.
 
 That box's logs, traces, metrics, debug dumps, and support tooling are now part of your credential threat model.
 
@@ -548,7 +554,7 @@ That shift starts with two questions about certificates that no single connectio
 Once you ship a binding, the world keeps moving. A certificate may need to die before its `not_after` for any of these reasons:
 
 - A private key leaks.
-- A certificate was mis-issued — for instance, issued to someone who didn't actually control the domain.
+- A certificate was mis-issued, for instance to someone who didn't actually control the domain.
 - A domain changes hands.
 - A CA violates policy and a downstream sub-CA's authority has to be withdrawn.
 - A subordinate CA itself is compromised.
@@ -561,8 +567,8 @@ The textbook offers several mechanisms for revocation:
 | **OCSP** | The client asks the CA "is this serial revoked right now?" over HTTP. | It is an extra network call per connection, leaks browsing patterns to the CA, and the CA's availability becomes part of the user's experience. |
 | **OCSP stapling** | The server includes a fresh OCSP response in the handshake itself, on the client's behalf. | Requires server-side configuration and discipline; not all servers staple correctly. |
 | **Browser blocklists** | Browser vendors push out targeted revocation data for high-impact cases (e.g., compromised intermediates). | Only covers what the vendor curates; not a general mechanism. |
-| **Short-lived certificates** | Don't bother revoking — let expiry handle it. | Requires automated renewal and the operational discipline to actually rotate. |
-| **CT monitoring** | Detect bad issuances after the fact — covered next. | Detection, not prevention. |
+| **Short-lived certificates** | Don't bother revoking. Let expiry handle it. | Requires automated renewal and the operational discipline to actually rotate. |
+| **CT monitoring** | Detect bad issuances after the fact, covered in section 12. | Detection, not prevention. |
 
 In practice, every live revocation mechanism has had to make a hard tradeoff: if the revocation source is unreachable at handshake time, do we **fail closed** (reject the certificate) or **soft-fail** (accept it and move on)? Many clients historically soft-fail, because failing closed turns a CA outage into a global internet outage. But soft-failing means an attacker who can block the revocation check can use a revoked certificate. There is no clean answer.
 
@@ -585,7 +591,7 @@ The last piece of the PKI puzzle worth naming is **Certificate Transparency** (C
 
 What CT *gives* you:
 
-- A domain owner can search the logs for unexpected certificates issued for their names. ("Wait — why does that CA we don't use have a certificate for `mail.example.com`?")
+- A domain owner can search the logs for unexpected certificates issued for their names. ("Why does a CA we have never used have a certificate for `mail.example.com`?")
 - Browser vendors and ecosystem watchers can spot CAs misbehaving at scale.
 - Mis-issuance is detected, often within hours of issuance.
 
@@ -629,14 +635,14 @@ The hard failures are mundane:
 None of these are cryptographic problems. All of them break cryptographic guarantees completely.
 
 > [!NOTE]
-> This is also why **non-repudiation** — being able to say "only you could have signed this" — is only half a cryptographic property. The other half is custody: who could have touched the key, and can the audit trail survive being questioned.
+> This is also why **non-repudiation**, being able to say "only you could have signed this", is only half a cryptographic property. The other half is custody: who could have touched the key, and can the audit trail survive being questioned.
 
 Good key custody is itself an architecture, not a checkbox. The shape of it typically includes:
 
 | Practice | What it gives you |
 | --- | --- |
 | Clear ownership | Someone is accountable for what the key signs and who has access. |
-| Hardware or managed key protection | HSMs, cloud KMS, secure enclaves — the key never leaves a controlled boundary, only signatures come out. |
+| Hardware or managed key protection | HSMs, cloud KMS and secure enclaves. The key never leaves a controlled boundary; only signatures come out. |
 | Least-privilege signing access | Not every service that *uses* signed artifacts can *produce* them. |
 | Auditable signing operations | Every signature is attributable to a request, a caller, and a reason. |
 | Automated rotation | Routine renewal is a normal background event, not a quarterly fire drill. |
@@ -651,3 +657,54 @@ When reviewing any design that leans on a private key, ask not just "what does t
 If the answer is "we wouldn't know" or "we couldn't rotate without a quarter of work," then the cryptographic guarantees on paper are doing less work than the design assumes.
 
 That closes the transport arc. The bytes are protected, the endpoints are authenticated, the trust binding is anchored in a chain, and the keys are (we hope) actually private. Everything we've built so far gets us as far as **"the bytes arrived at the right server, intact and confidential."** It does not yet tell that server **who made the request, and what they're allowed to do.** That is the next arc.
+
+## 14. Quick Reference
+
+```text
+the handshake (TLS 1.3)
+  ClientHello + key share  ->  ServerHello + key share  ->  shared secret, encryption on
+  Certificate chain  ->  CertificateVerify (signature over the whole transcript)
+  the signature covers both key shares, which is what strands a man in the middle
+
+a certificate is
+  a public key + a name + a validity window + extensions, signed by an issuer
+  everything in it is public; the private key is never in it
+
+the chain
+  leaf  <-  intermediate  <-  root in the client's trust store
+  roots are offline; intermediates do the signing and can be replaced
+  the server must send leaf + intermediates. it must not send the root
+
+what a client checks, all of it
+  signature up the chain · validity dates · hostname against SAN (CN is ignored)
+  key usage and extended key usage · basic constraints (CA:TRUE, path length)
+  revocation, as far as it bothers · an anchor it already trusts
+
+hostname matching
+  SAN dNSName only; wildcards match one label, never a dot
+  *.example.com matches a.example.com, not a.b.example.com and not example.com
+
+mutual TLS
+  the client sends a certificate too, so the server learns who the client is
+  the only transport-layer answer to "which client is this"
+
+termination
+  wherever TLS ends, the bytes and every credential in them are readable
+  that place is in your threat model whether you put it there or not
+
+revocation
+  CRL (big, stale) · OCSP (a privacy leak and an availability dependency)
+  OCSP stapling (the server proves its own freshness)
+  short-lived certificates make the question mostly go away
+
+key custody
+  non-repudiation is half cryptography and half custody
+  HSM or KMS: signatures come out, the key never does
+```
+
+## 15. Related Notes
+
+- [Public-Key Cryptography](01-public-key-cryptography.md): the signatures and key agreement this note binds to a name.
+- [API Keys and Request Signing](03-api-keys-and-request-signing.md): what the server still doesn't know about the client after the handshake.
+- [Sessions and JWTs](04-sessions-and-jwts.md): the credentials that ride inside the tunnel this note builds.
+- [Pre-Signed URLs](07-presigned-urls.md): handing out a narrow capability without handing over a key.

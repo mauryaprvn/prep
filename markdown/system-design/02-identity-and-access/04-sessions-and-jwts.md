@@ -1,10 +1,16 @@
 # Sessions and JWTs
 
+A human has just typed a password and tapped a hardware key. That proof was expensive: it needed a person, a device, and several seconds of their attention. You are not going to ask for it again on the next page load.
+
+So the server has to remember the login, and the browser has to carry something that points back at that memory. There are exactly two ways to build it, and choosing between them is one of the more consequential decisions in application security.
+
+You can keep the state on the server and hand the browser a meaningless handle. Or you can put the state inside the credential itself, sign it, and store nothing. The first is a **session**. The second is a **JWT**. They trade the same two properties against each other in opposite directions, which is why this note covers both: you cannot sensibly pick one without understanding what the other buys.
+
 ## 1. What a session is
 
 When a human logs in, *something happened* that the server now wants to remember across many subsequent requests. The user typed a password, completed MFA, used a passkey, came back through OIDC, clicked a magic link, or recovered an account through some explicit ceremony. Whatever the initial proof was, the system doesn't want to repeat it on every page load. It needs to *remember* the login.
 
-That memory is called a **session**, and its most important property is also its most misunderstood: a session lives *on the server*. What the browser holds is just a *handle* — an opaque token that tells the server which session record to look up.
+That memory is called a **session**, and its most important property is also its most misunderstood: a session lives *on the server*. What the browser holds is just a *handle*, an opaque token that tells the server which session record to look up.
 
 The login form is not the session. The cookie is not the session. The session is the server-side fact:
 
@@ -32,7 +38,7 @@ For the session id itself, the design rules are short and absolute:
 - **Unpredictable.** No structure an attacker can guess from any other observable.
 - **Hashed in storage when feasible.** The database stores `sha256(session_id)`, not the id itself, so a database read can't directly hand back live session handles to an attacker.
 
-Now: how does that handle actually travel between the browser and the server on every request? That's a delivery problem, and the browser solves it with **cookies** — a credential delivery system worth its own section.
+Now: how does that handle actually travel between the browser and the server on every request? That's a delivery problem, and the browser solves it with **cookies**, a credential delivery system worth its own section.
 
 ## 2. Cookies as credential delivery
 
@@ -42,7 +48,7 @@ After login, the server sets a cookie:
 Set-Cookie: __Host-sid=<random_session_id>; Path=/; HttpOnly; Secure; SameSite=Lax
 ```
 
-The browser then attaches that cookie to subsequent requests automatically — at least to requests the browser considers "same-site" enough to send it, which is exactly the SameSite logic the cookie's flags control.
+The browser then attaches that cookie to subsequent requests automatically, at least to requests the browser considers "same-site" enough to send it, which is exactly the SameSite logic the cookie's flags control.
 
 On each request, the server runs a pipeline that mirrors the API-key pipeline structurally:
 
@@ -67,7 +73,7 @@ What the cookie *proves*, narrowly, is exactly one thing:
 Read that carefully. It does *not* prove:
 
 - That the original human is still present at the keyboard. They may have walked away.
-- That the request reflects the user's intent. A malicious site may have caused the browser to make the request (CSRF — coming up shortly).
+- That the request reflects the user's intent. A malicious site may have caused the browser to make the request (CSRF, coming up shortly).
 - That the user's account is still in the state it was at login. They might have been disabled in the time between page loads.
 - That the user's MFA satisfies *this* action. Login MFA was for "starting the session"; some actions need fresher proof.
 
@@ -78,7 +84,7 @@ Each of those gaps is a real failure mode, and each one drives a specific design
 - **User-version checks** address the disabled-account case. (Coming up.)
 - **Step-up authentication** addresses the stale-MFA case. (Coming up.)
 
-The cookie machinery is the *transport*. It says nothing about *trust*. That trust gets layered on top — and most of the next several sections are about that layering. The first layer is the cookie's own flags, which are small but consequential security boundaries in their own right.
+The cookie machinery is the *transport*. It says nothing about *trust*. That trust gets layered on top, and most of the next several sections are about that layering. The first layer is the cookie's own flags, which are small but consequential security boundaries in their own right.
 
 ## 3. Cookie flags
 
@@ -86,12 +92,12 @@ A `Set-Cookie` header has a small set of optional flags. Each one materially cha
 
 | Flag | What it means | Where it bites |
 | --- | --- | --- |
-| `HttpOnly` | JavaScript cannot read the cookie through normal browser APIs (no `document.cookie` access). | Reduces token theft via XSS — but does *not* stop XSS from making authenticated requests, since the browser still attaches the cookie automatically. |
+| `HttpOnly` | JavaScript cannot read the cookie through normal browser APIs (no `document.cookie` access). | Reduces token theft via XSS, but does *not* stop XSS from making authenticated requests, since the browser still attaches the cookie automatically. |
 | `Secure` | The browser only sends the cookie over HTTPS. | A network downgrade attack can't grab the cookie over plain HTTP. Required for any serious auth cookie. |
 | `SameSite=Lax` | The browser withholds the cookie on most cross-site subrequests, but sends it on top-level navigations. | Good default for most web apps; cuts most CSRF without breaking normal user flows. |
-| `SameSite=Strict` | Stronger same-site restriction — withheld on top-level navigations too. | Better for highly sensitive cookies but can break login-after-link, deep links, and federation callbacks. |
+| `SameSite=Strict` | Stronger same-site restriction, withheld on top-level navigations too. | Better for highly sensitive cookies but can break login-after-link, deep links, and federation callbacks. |
 | `SameSite=None` | The cookie is sent on cross-site requests. | Must be paired with `Secure`. Necessary for explicit cross-site auth use cases, dangerous when chosen by accident. |
-| `Path` | Limits which URL paths the cookie is attached to. | Narrower is generally better — a cookie scoped to `/admin` is less exposed than one scoped to `/`. |
+| `Path` | Limits which URL paths the cookie is attached to. | Narrower is generally better, a cookie scoped to `/admin` is less exposed than one scoped to `/`. |
 | `Domain` | Controls which hosts/subdomains the cookie is sent to. | Broad parent-domain cookies leak across every subdomain; usually leave `Domain` unset so the cookie sticks to the issuing host. |
 
 A small but useful piece of cookie machinery worth knowing: the `__Host-` prefix on a cookie name. Browsers that support it enforce three extra constraints on cookies whose names start with `__Host-`: the cookie *must* be `Secure`, *must not* have a `Domain` attribute, and *must* have `Path=/`. In return, you get a strong guarantee that the cookie is bound to exactly *this* host and could not have been planted by some other path or subdomain. For high-value session cookies, prefer `__Host-`-prefixed names.
@@ -101,9 +107,9 @@ The underlying principle:
 > [!IMPORTANT]
 > Credential scope is exposure scope.
 
-A cookie scoped to `*.example.com` is reachable from every subdomain — including any low-trust subdomain that someone spins up for marketing or experiments. A cookie scoped narrowly to one host, one path, with `HttpOnly`, `Secure`, and `SameSite=Lax`, has a much smaller blast radius if any single piece of the system gets compromised.
+A cookie scoped to `*.example.com` is reachable from every subdomain, including any low-trust subdomain that someone spins up for marketing or experiments. A cookie scoped narrowly to one host, one path, with `HttpOnly`, `Secure`, and `SameSite=Lax`, has a much smaller blast radius if any single piece of the system gets compromised.
 
-Cookies, with all the right flags set, give the browser a workable credential delivery mechanism. But the act of *automatically* sending cookies on the user's behalf — which is exactly what makes them ergonomic — creates a new threat the bearer model didn't have. That threat is **CSRF**, covered next.
+Cookies, with all the right flags set, give the browser a workable credential delivery mechanism. But the act of *automatically* sending cookies on the user's behalf, which is exactly what makes them ergonomic, creates a new threat the bearer model didn't have. That threat is **CSRF**, covered next.
 
 ## 4. The XSS and CSRF trade
 
@@ -123,7 +129,7 @@ A classic CSRF scenario:
 4. The browser issues the request to bank.example.
 5. The browser, being helpful, attaches the session cookie.
 6. bank.example sees an authenticated request to transfer funds
-   and — if nothing else stops it — processes the transfer.
+   and, if nothing else stops it, processes the transfer.
 ```
 
 The attacker never read the cookie. They didn't need to. They just *triggered* the cookie's use.
@@ -137,16 +143,16 @@ The defenses against CSRF are layered, and a real system uses several:
 | `Origin` / `Referer` header checks on sensitive writes | Reject requests where the origin doesn't match the expected one. |
 | Forbidding state changes on `GET` | `GET` should be safe and idempotent by design; nothing important should mutate via `GET`. |
 | Re-authentication on high-risk actions | The user has to actively re-prove identity for transfers, role changes, account deletion. |
-| Idempotency keys on sensitive submissions | A duplicate request — replay or genuine retry — produces the same outcome, not double the outcome. |
+| Idempotency keys on sensitive submissions | A duplicate request, replay or genuine retry, produces the same outcome, not double the outcome. |
 
 The trade is worth naming explicitly:
 
 > [!NOTE]
 > Session cookies optimize browser ergonomics. CSRF protection is the bill paid for that ergonomics.
 
-Some teams react to this by saying "fine — let's store the session token in `localStorage` or memory instead, and attach it manually with `Authorization: Bearer ...`. Then CSRF goes away." Which is true: a manually attached header isn't sent by the browser automatically, so CSRF stops being a concern.
+Some teams react to this by saying "fine, let's store the session token in `localStorage` or memory instead, and attach it manually with `Authorization: Bearer ...`. Then CSRF goes away." Which is true: a manually attached header isn't sent by the browser automatically, so CSRF stops being a concern.
 
-But the tradeoff just flipped. A JavaScript-readable token is now at the mercy of any script that runs in the page — meaning XSS escalates from "the attacker can act as the user *while* the page is loaded" to "the attacker can steal the token and act as the user *whenever they want*, from anywhere." The credential is now portable in a way the cookie wasn't.
+But the tradeoff just flipped. A JavaScript-readable token is now at the mercy of any script that runs in the page, meaning XSS escalates from "the attacker can act as the user *while* the page is loaded" to "the attacker can steal the token and act as the user *whenever they want*, from anywhere." The credential is now portable in a way the cookie wasn't.
 
 There is no free browser credential store. Each option has a different threat model:
 
@@ -168,20 +174,20 @@ Specifically: `HttpOnly` prevents JavaScript on the page from *reading* the sess
 
 - Making authenticated requests, because the browser still attaches the cookie automatically.
 - Reading the responses to those requests (full account data, balances, settings, profile info).
-- Changing account state — emails, passwords, MFA recovery, linked devices.
+- Changing account state, emails, passwords, MFA recovery, linked devices.
 - Initiating token refresh flows and capturing the new tokens via the page DOM.
 - Reading CSRF tokens from the page and replaying them on its own requests.
 - Exfiltrating data via DOM-readable surfaces that aren't the cookie itself.
 
-So when XSS lands on your page, an `HttpOnly` cookie reduces *exfiltration of the credential* — which is real and worth protecting against. It does not reduce *abuse of the credential while the page is open*. The attacker gets to act as the user for the lifetime of the compromise.
+So when XSS lands on your page, an `HttpOnly` cookie reduces *exfiltration of the credential*, which is real and worth protecting against. It does not reduce *abuse of the credential while the page is open*. The attacker gets to act as the user for the lifetime of the compromise.
 
 That changes which controls actually matter against XSS:
 
 - **Use `HttpOnly` cookies for session ids.** Cheap. Useful. Stops one common exfiltration path.
 - **Maintain a strict Content Security Policy.** A CSP that restricts script sources, disallows inline scripts, and forbids `eval` makes XSS dramatically harder to land in the first place.
 - **Avoid injecting untrusted HTML.** Treat any user-supplied string as data, not as markup. Use frameworks' built-in escaping. Audit any place that calls `innerHTML` or its equivalents.
-- **Sanitize rich content carefully.** If users genuinely need to author HTML (comments, articles, custom emails), run it through a vetted sanitizer with an allowlist of safe tags and attributes — not a denylist.
-- **Protect high-risk actions with step-up authentication.** Transfers, password changes, MFA changes, account deletion, new device additions should require a fresh proof of identity *at the time of the action* — even if the session is valid.
+- **Sanitize rich content carefully.** If users genuinely need to author HTML (comments, articles, custom emails), run it through a vetted sanitizer with an allowlist of safe tags and attributes, not a denylist.
+- **Protect high-risk actions with step-up authentication.** Transfers, password changes, MFA changes, account deletion, new device additions should require a fresh proof of identity *at the time of the action*, even if the session is valid.
 - **Bind sensitive operations to recent auth time or phishing-resistant MFA.** A 30-day-old session shouldn't be sufficient to authorize a wire transfer; require recent MFA in the last few minutes.
 
 The mental shift is: **XSS makes the *page* hostile, regardless of who is logged in.** Your defense in depth has to assume that at some point, a script with the user's authority will run, and limit what it can do without further proof.
@@ -196,11 +202,11 @@ There is a class of attack called **session fixation** that works like this:
 1. The attacker obtains a valid session id from the application
    (just by visiting the site as an anonymous user, in many cases).
 2. The attacker tricks the victim into adopting that session id
-   — via a URL parameter, a planted cookie, a subdomain weakness,
+  , via a URL parameter, a planted cookie, a subdomain weakness,
    or whatever foothold they have.
 3. The victim then logs in.
 4. If the application keeps the *same* session id across the login
-   boundary, the attacker — who already knows the session id —
+   boundary, the attacker, who already knows the session id , 
    now has access to the victim's authenticated session.
 ```
 
@@ -213,13 +219,13 @@ Login is the clearest case, but it's not the only one. Any moment where the sess
 | Login | Anonymous → authenticated. The single most important rotation point. |
 | MFA completion | Authenticated → MFA-strong. Subsequent requests can rely on a stronger proof. |
 | Privilege elevation | User → admin (e.g., entering an admin console with a re-auth). |
-| Account recovery | Account-recovery flows often grant access — the post-recovery session should be fresh. |
+| Account recovery | Account-recovery flows often grant access, the post-recovery session should be fresh. |
 | Password reset | The session that completes a reset should not be the session that initiated it. |
 | Tenant switch | The user is now acting under different organizational authority. |
 | Admin role activation | A staff "act as customer" or "elevate to incident responder" mode should get a fresh handle. |
 | Device trust upgrade | Adding device trust changes what subsequent sessions can rely on. |
 
-What about state the user accumulated *before* login — cart items, preferences, draft work, partial form data? Don't preserve the *id*; *migrate the state*. Move the anonymous session's contents into the freshly-issued authenticated session, then discard the old id. The user loses nothing. The attacker's foothold dies.
+What about state the user accumulated *before* login, cart items, preferences, draft work, partial form data? Don't preserve the *id*; *migrate the state*. Move the anonymous session's contents into the freshly-issued authenticated session, then discard the old id. The user loses nothing. The attacker's foothold dies.
 
 The invariant to defend:
 
@@ -238,7 +244,7 @@ Sessions don't last forever. Every session needs *two* clocks ticking on it.
 How long since this session was actively used?
 ```
 
-If the user walks away from their laptop for an hour, the session should die quietly. Idle timeouts limit damage from abandoned-browser scenarios — shared computers, unlocked screens, "I left it logged in at the coffee shop." Each authenticated request resets the clock.
+If the user walks away from their laptop for an hour, the session should die quietly. Idle timeouts limit damage from abandoned-browser scenarios, shared computers, unlocked screens, "I left it logged in at the coffee shop." Each authenticated request resets the clock.
 
 **Absolute timeout** answers:
 
@@ -256,13 +262,13 @@ Beyond those two, real sessions usually track several additional clocks, because
 | --- | --- |
 | `auth_time` | When the user last authenticated (any factor). |
 | `mfa_time` | When MFA last completed. |
-| `password_changed_at` | When the user's password last changed — sessions issued before that change should die. |
+| `password_changed_at` | When the user's password last changed, sessions issued before that change should die. |
 | `account_disabled_at` | The user has been disabled; any session that predates this is dead. |
 | `tenant_membership_version` | If the user's tenant membership changed, sessions from before the change should be re-evaluated. |
 | `risk_reviewed_at` | When the session last passed a risk check. |
 | `device_trust_expires_at` | When the device's trusted-status lapses. |
 
-For high-risk actions, the policy isn't just "valid session" — it's:
+For high-risk actions, the policy isn't just "valid session", it's:
 
 ```text
 require auth_time within the last N minutes
@@ -272,7 +278,7 @@ require session risk score below threshold
 
 That's step-up authentication made concrete: certain actions don't accept "you logged in last week." They require fresher proof, then and there.
 
-One thing **not** to do: tie session identity to source IP. Mobile networks change IPs constantly. Corporate egress IPs change with infrastructure churn. Privacy relays (Apple's iCloud Private Relay, VPNs, Tor) deliberately shift IPs to protect user privacy. Pinning sessions to IP addresses produces a steady drumbeat of false rejections and customer support load. Use network signals as *risk inputs* — "this session jumped from a residential ISP in Toronto to a datacenter in Lithuania in 30 seconds" is worth a step-up — but not as session-identifying facts.
+One thing **not** to do: tie session identity to source IP. Mobile networks change IPs constantly. Corporate egress IPs change with infrastructure churn. Privacy relays (Apple's iCloud Private Relay, VPNs, Tor) deliberately shift IPs to protect user privacy. Pinning sessions to IP addresses produces a steady drumbeat of false rejections and customer support load. Use network signals as *risk inputs*, "this session jumped from a residential ISP in Toronto to a datacenter in Lithuania in 30 seconds" is worth a step-up, but not as session-identifying facts.
 
 ## 8. The session store
 
@@ -317,7 +323,7 @@ That's a hard answer: it means a Redis outage takes down login-required traffic.
 
 For *non-security* personalization, **graceful degradation** may be acceptable: show generic recommendations instead of personalized ones, defer "recent activity" display, etc. The principle is to fail closed for *authority* and to degrade for *experience*.
 
-Whichever choice gets made, **name it explicitly in the design**. The worst pattern is "we never thought about it" — which usually means "we accidentally fail open under some conditions and accidentally fail closed under others, and nobody can predict which."
+Whichever choice gets made, **name it explicitly in the design**. The worst pattern is "we never thought about it", which usually means "we accidentally fail open under some conditions and accidentally fail closed under others, and nobody can predict which."
 
 ## 9. Session revocation
 
@@ -336,12 +342,12 @@ A session that exists must be killable, quickly, for any of these reasons:
 
 The mechanisms divide into two flavors:
 
-**Direct revocation** — modify the session record itself:
+**Direct revocation**, modify the session record itself:
 
 - Delete the record. (Hardest, simplest, most absolute.)
 - Set `revoked_at`. (Keeps audit data; the next lookup rejects.)
 
-**Indirect revocation** — change something the session is compared *against*:
+**Indirect revocation**, change something the session is compared *against*:
 
 - Maintain a per-user `session_version`. Every session stores the version it was created at. Bump the user's current version; every existing session now fails its version check on the next lookup.
 - Same idea for tenant membership: `tenant_membership_version` lets you revoke every session that depended on a now-stale membership state.
@@ -355,7 +361,7 @@ The question worth asking:
 > [!TIP]
 > Ask: how long after revocation can an old session still be accepted by some part of the system? Name the worst-case stale window in the design, don't discover it during an incident.
 
-If the session-store reads go through a cache, the answer is not zero. The cache TTL is the worst-case stale-trust window. Whether that's acceptable depends on what's being protected — for low-risk personalization, seconds of staleness are fine; for high-trust admin actions, the window needs to be near-zero, which usually means cache invalidation on revocation events or direct reads to the source of truth.
+If the session-store reads go through a cache, the answer is not zero. The cache TTL is the worst-case stale-trust window. Whether that's acceptable depends on what's being protected, for low-risk personalization, seconds of staleness are fine; for high-trust admin actions, the window needs to be near-zero, which usually means cache invalidation on revocation events or direct reads to the source of truth.
 
 Either way: name the worst-case stale window in the design. Don't discover it during an incident.
 
@@ -363,20 +369,20 @@ Either way: name the worst-case stale window in the design. Don't discover it du
 
 Showing users and administrators which sessions exist, on which devices, and giving them a way to end one, gets treated as polish. It is a security control.
 
-When a user thinks "I might have left myself logged in somewhere," the recovery path runs through this UI. If the path doesn't exist, the user has no way to recover from a compromise short of changing their password — which is heavyweight, breaks every other device, and may not even fully evict the attacker if the system isn't disciplined about post-password-change session invalidation.
+When a user thinks "I might have left myself logged in somewhere," the recovery path runs through this UI. If the path doesn't exist, the user has no way to recover from a compromise short of changing their password, which is heavyweight, breaks every other device, and may not even fully evict the attacker if the system isn't disciplined about post-password-change session invalidation.
 
 A good multi-device session view typically surfaces, per session:
 
 - Device name (Chrome on macOS, Safari on iPhone, the official mobile app).
 - Browser or app identifier and version.
-- Approximate location (city / region — never a precise GPS coordinate).
+- Approximate location (city / region, never a precise GPS coordinate).
 - Last active time.
 - Created time.
 - Whether this is the *current* session, clearly marked.
 - A "sign out" action for this single session.
 - A "sign out everywhere else" action that revokes all except current.
 
-For the security team, the same data — plus more — should be available:
+For the security team, the same data, plus more, should be available:
 
 - Audit events for session creation and revocation.
 - Risk signals attached to each session (was it scored anomalous?).
@@ -385,13 +391,13 @@ For the security team, the same data — plus more — should be available:
 - MFA status at session creation.
 - IP / ASN history, with appropriate privacy safeguards.
 
-This isn't UI polish for its own sake. It is the *operational interface* for recovering from a credential incident — the user's own self-service "kill switch" plus the security team's instrument panel. A system that can revoke a session in microseconds but gives no one the UI to *trigger* the revocation is missing the human half of incident response.
+This isn't UI polish for its own sake. It is the *operational interface* for recovering from a credential incident, the user's own self-service "kill switch" plus the security team's instrument panel. A system that can revoke a session in microseconds but gives no one the UI to *trigger* the revocation is missing the human half of incident response.
 
 Sessions are the workhorse credential for human web users: a server-side record with a short, opaque, recoverable handle, delivered through a cookie with the right flags, defended against CSRF and XSS by layered controls, rotated at trust boundaries, bounded by idle and absolute expiry, looked up from a hot-path store with explicit failure modes, killable on demand through versioned revocation, and visible to users and admins through an honest multi-device UI.
 
 The recurring shape is the same one the opening frame set up: the cookie is a narrow cryptographic-grade handle; the session record is the trust binding; and the per-action policy is the authorization decision. Sessions are simply that pattern applied to "a human signed in to a web app."
 
-The next arc — **JWTs** — asks the obvious follow-up question: *if server-side sessions work this well, why do signed tokens like JWTs exist at all?*
+The next arc, **JWTs**, asks the obvious follow-up question: *if server-side sessions work this well, why do signed tokens like JWTs exist at all?*
 
 
 ## 11. Why JWTs exist if sessions already work
@@ -402,7 +408,7 @@ Server-side sessions, as the previous section laid out, are excellent when:
 - That application can cheaply ask its own session store what a browser cookie means.
 - The session is meaningful to exactly that one application.
 
-That model is perfect for a monolith, or for a web app that owns its session backend. It starts to strain the moment identity needs to cross a boundary — service, team, region, product, company, partner — that the session store doesn't naturally extend across.
+That model is perfect for a monolith, or for a web app that owns its session backend. It starts to strain the moment identity needs to cross a boundary, service, team, region, product, company, partner, that the session store doesn't naturally extend across.
 
 With a classic session, the credential is *only* a handle:
 
@@ -410,7 +416,7 @@ With a classic session, the credential is *only* a handle:
 sid=sess_abc  ->  "ask the session service what this means"
 ```
 
-If ten APIs, an API gateway, a mobile backend, and three partner services all need to make local authorization decisions, every one of them has to be able to call (and trust) that same session service on every request. That's an enormous coupling — operational, organizational, and architectural. And it scales badly: the session service becomes a critical-path dependency for *every* hop in *every* fleet.
+If ten APIs, an API gateway, a mobile backend, and three partner services all need to make local authorization decisions, every one of them has to be able to call (and trust) that same session service on every request. That's an enormous coupling, operational, organizational, and architectural. And it scales badly: the session service becomes a critical-path dependency for *every* hop in *every* fleet.
 
 JWTs were created for the other shape:
 
@@ -420,7 +426,7 @@ verifier checks the signature and the claims locally,
 without calling back to the issuer
 ```
 
-That isn't because sessions are bad. It's because sessions are a *local-memory* design, and distributed systems sometimes need *portable, verifiable statements* — facts that can be carried with the request and validated by anyone the issuer has shared a public key with.
+That isn't because sessions are bad. It's because sessions are a *local-memory* design, and distributed systems sometimes need *portable, verifiable statements*, facts that can be carried with the request and validated by anyone the issuer has shared a public key with.
 
 The pressures that push a design from session-style to JWT-style:
 
@@ -491,7 +497,7 @@ So: JWTs weren't invented to replace sessions everywhere. They were invented to 
 - Can carry arbitrary claims agreed between issuer and audience.
 - Can optionally be encrypted when confidentiality of the claims matters.
 
-That's a useful primitive. It just isn't a universal credential — and the revocation tradeoff is the line that decides which problem it actually fits.
+That's a useful primitive. It just isn't a universal credential, and the revocation tradeoff is the line that decides which problem it actually fits.
 
 ## 13. Inside a JWT
 
@@ -535,21 +541,21 @@ A representative payload:
 }
 ```
 
-The signature is computed over the exact bytes of `base64url(header) + "." + base64url(payload)` — the signing-input rule again, faithfully applied. Change a single byte of the header or payload, and the signature fails to verify.
+The signature is computed over the exact bytes of `base64url(header) + "." + base64url(payload)`, the signing-input rule again, faithfully applied. Change a single byte of the header or payload, and the signature fails to verify.
 
 Two things about this format are easy to get wrong:
 
-**Base64url is encoding, not encryption.** Anyone holding a JWT can decode the header and payload trivially — paste it into a debugger, paste it into [jwt.io](https://jwt.io/), or just `base64url -d` from the command line. The signature protects *integrity*, not *secrecy*. If a claim is sensitive, it should not be in a signed-only JWT in plaintext. Use an encrypted JWT (JWE, covered next) or don't put the data there at all.
+**Base64url is encoding, not encryption.** Anyone holding a JWT can decode the header and payload trivially, paste it into a debugger, paste it into [jwt.io](https://jwt.io/), or just `base64url -d` from the command line. The signature protects *integrity*, not *secrecy*. If a claim is sensitive, it should not be in a signed-only JWT in plaintext. Use an encrypted JWT (JWE, covered next) or don't put the data there at all.
 
-**The token tells the verifier nothing the verifier should trust *blindly*.** The `iss` claim says where the token claims to be from. The `alg` header says how it was signed. The `kid` header says which key was used. Every one of those is a *hint*, not a *fact*. The verifier must independently decide that the `iss` is a configured-trusted issuer, that the `alg` is an algorithm the verifier allows, and that the `kid` selects a key from a *trusted* key set — not from anywhere the token cares to point. (covered in more depth shortly, but worth flagging now)
+**The token tells the verifier nothing the verifier should trust *blindly*.** The `iss` claim says where the token claims to be from. The `alg` header says how it was signed. The `kid` header says which key was used. Every one of those is a *hint*, not a *fact*. The verifier must independently decide that the `iss` is a configured-trusted issuer, that the `alg` is an algorithm the verifier allows, and that the `kid` selects a key from a *trusted* key set, not from anywhere the token cares to point. (covered in more depth shortly, but worth flagging now)
 
 Useful standard claims to know:
 
 | Claim | Purpose |
 | --- | --- |
-| `iss` | Issuer — who signed the token. |
-| `sub` | Subject — who the token is about. |
-| `aud` | Audience — who is allowed to accept it. |
+| `iss` | Issuer, who signed the token. |
+| `sub` | Subject, who the token is about. |
+| `aud` | Audience, who is allowed to accept it. |
 | `exp` | Expiration time (UNIX seconds). |
 | `nbf` | Not-before time. Some flows set this. |
 | `iat` | Issued-at time. |
@@ -570,7 +576,7 @@ People say "JWT" loosely to mean three things that the standards keep separate. 
 | **JWS** | A *signed object format*. The thing that wraps some payload in a signature. |
 | **JWE** | An *encrypted object format*. The thing that wraps some payload in encryption. |
 
-The everyday "JWT" you see — three Base64 chunks separated by dots, signed but readable — is a JWT *carried inside* a JWS. The claims are the JWT; the signed envelope is the JWS. Almost all OAuth access tokens, OIDC ID tokens, and identity assertions in the wild are this combination.
+The everyday "JWT" you see, three Base64 chunks separated by dots, signed but readable, is a JWT *carried inside* a JWS. The claims are the JWT; the signed envelope is the JWS. Almost all OAuth access tokens, OIDC ID tokens, and identity assertions in the wild are this combination.
 
 A less common but legitimate shape is a JWT carried inside a JWE: an *encrypted* envelope, where only the intended recipient can decrypt and read the claims. Same JWT data shape inside; different protection.
 
@@ -592,14 +598,14 @@ Tampering is detectable.
 Decryptors are a narrower set than verifiers.
 ```
 
-The two can be combined — sign-then-encrypt, encrypt-then-sign — but in practice almost nobody does, because the operational overhead is high and the common need is signing. When privacy of the claims actually matters, the cleaner pattern is usually to put the sensitive data *out* of the token (in the server's own database) and use a token id to look it up.
+The two can be combined, sign-then-encrypt, encrypt-then-sign, but in practice almost nobody does, because the operational overhead is high and the common need is signing. When privacy of the claims actually matters, the cleaner pattern is usually to put the sensitive data *out* of the token (in the server's own database) and use a token id to look it up.
 
 The trap to avoid:
 
 > [!WARNING]
 > Do not rely on JWT opacity for confidentiality unless you are actually using encryption.
 
-Anyone who can capture a signed JWT can read its claims. If a claim is in there, treat it as visible to whoever holds the token. That isn't a flaw of JWTs — it's a clear-eyed reading of what signing-vs-encryption mean.
+Anyone who can capture a signed JWT can read its claims. If a claim is in there, treat it as visible to whoever holds the token. That isn't a flaw of JWTs, it's a clear-eyed reading of what signing-vs-encryption mean.
 
 ## 15. JWT signing algorithms
 
@@ -631,7 +637,7 @@ Both work. The wire format and the validation pipeline look almost identical. Bu
 | `HS256` (symmetric) | Verifier and producer hold the same secret. | Every verifier can also forge tokens. |
 | `RS256` / `ES256` / `EdDSA` (asymmetric) | Verifier holds the public key; only the issuer holds the private key. | Verifiers can verify but not forge. |
 
-For a single tightly-controlled service that mints and verifies its own tokens, `HS256` may be fine — the verifier is also legitimately the producer, so the shape isn't a problem.
+For a single tightly-controlled service that mints and verifies its own tokens, `HS256` may be fine, the verifier is also legitimately the producer, so the shape isn't a problem.
 
 For federation, multi-service verification, or anywhere the verifier population is large and the issuer population should be tiny, asymmetric signing is dramatically cleaner:
 
@@ -644,7 +650,7 @@ resource servers   ->  receive only the public verification keys
 
 A compromise of one resource server doesn't allow that server to issue identity tokens for the whole organization. That's the MAC-versus-signature lesson, now operationalized for OAuth and OIDC.
 
-There's a notorious failure mode worth naming here as a foreshadowing: **algorithm confusion**. If a verifier is configured to accept *whatever algorithm the token says it used*, an attacker can sign a token with `HS256` using the issuer's *public key* as the HMAC secret (since the public key is public), set `alg: HS256` in the header, and trick a misconfigured verifier into accepting it. Real libraries used to be vulnerable to exactly this; the fix is "the verifier — not the token — decides which algorithm is allowed." That's the first item in the validation-gate checklist coming up.
+There's a notorious failure mode worth naming here as a foreshadowing: **algorithm confusion**. If a verifier is configured to accept *whatever algorithm the token says it used*, an attacker can sign a token with `HS256` using the issuer's *public key* as the HMAC secret (since the public key is public), set `alg: HS256` in the header, and trick a misconfigured verifier into accepting it. Real libraries used to be vulnerable to exactly this; the fix is "the verifier, not the token, decides which algorithm is allowed." That's the first item in the validation-gate checklist coming up.
 
 ## 16. Validating a JWT
 
@@ -661,9 +667,9 @@ That's necessary, but far from sufficient. The verifier still has to decide whet
 | **Algorithm gate** | Accept only the algorithms this verifier explicitly configures. Never let the *token* choose. | Algorithm confusion: attacker sets `alg: HS256` and signs with the issuer's public key. |
 | **Key gate** | Select the verification key only from a *trusted* key set tied to the configured issuer. Verify the signature *before* trusting any claim, including `iss`. | Attacker-controlled `jku` / `x5u` / embedded keys pointing at an attacker's JWKS. |
 | **Issuer gate** | Require `iss` to be exactly the expected issuer. | Tokens minted by an unrelated issuer accepted as if they were yours. |
-| **Audience gate** | Require `aud` to name *this* API / client. | Token minted for service A accepted by service B — "audience confusion." |
+| **Audience gate** | Require `aud` to name *this* API / client. | Token minted for service A accepted by service B, "audience confusion." |
 | **Time gate** | Enforce `exp`. Enforce `nbf` if present. Allow only bounded clock skew (typically a few minutes). | Expired tokens still working, or future-dated tokens accepted. |
-| **Purpose gate** | Validate token *type* (ID token vs access token vs refresh token), profile, intended purpose. | ID token used as an access token — a classic OAuth misuse. |
+| **Purpose gate** | Validate token *type* (ID token vs access token vs refresh token), profile, intended purpose. | ID token used as an access token, a classic OAuth misuse. |
 | **Claim gate** | Validate `scope`, `roles`, or entitlements under your local policy. | Authorization smuggled into the token; verifier accepts whatever claims arrive. |
 | **Login-flow gate** | Validate `nonce` and `azp` where the flow requires them. | Login replay; ID token from one login attempt accepted in another. |
 | **Replay gate** | For replay-sensitive uses, track `jti` and reject reuse. | Captured token replayed indefinitely within its lifetime. |
@@ -679,11 +685,11 @@ The compressed rule:
 > [!IMPORTANT]
 > Signature first. Claims second. Purpose always.
 
-A signature without a claim check is integrity for the wrong content. A claim check without a signature is trust without verification. A purpose check ties the validated, verified token to a *specific intended use*. All three matter. That last one — purpose — is where the next section reanchors this whole arc back to the opening frame.
+A signature without a claim check is integrity for the wrong content. A claim check without a signature is trust without verification. A purpose check ties the validated, verified token to a *specific intended use*. All three matter. That last one, purpose, is where the next section reanchors this whole arc back to the opening frame.
 
 ## 17. What a JWT signature proves
 
-Time to come back to the very start of this document. *"Here is the bank's public key"* — remember? Hand someone a public key, and they've learned almost nothing. They certainly haven't learned that the key belongs to the bank.
+Time to come back to the very start of this document. *"Here is the bank's public key"*, remember? Hand someone a public key, and they've learned almost nothing. They certainly haven't learned that the key belongs to the bank.
 
 The same thing is true of JWTs, and almost every catastrophic JWT misuse is some flavor of forgetting it.
 
@@ -694,7 +700,7 @@ A JWT signature check proves a narrow, mechanical fact:
 
 That gives you integrity, and proof that someone holding the private key for this public key produced the token. It does **not**, by itself, give you any reason to *trust* the token.
 
-The reason this is dangerous in practice is that JWTs come with a small built-in mechanism for telling you *which public key signed them*. The header carries a `kid` ("key id") and sometimes more aggressive hints like `jku` (a URL to a JWKS) or `x5u` (a URL to certificates) or even an embedded certificate. If a verifier blindly follows those hints — fetches a key from wherever the token says, then uses it to verify the signature — the attacker wins immediately:
+The reason this is dangerous in practice is that JWTs come with a small built-in mechanism for telling you *which public key signed them*. The header carries a `kid` ("key id") and sometimes more aggressive hints like `jku` (a URL to a JWKS) or `x5u` (a URL to certificates) or even an embedded certificate. If a verifier blindly follows those hints, fetches a key from wherever the token says, then uses it to verify the signature, the attacker wins immediately:
 
 ```text
 1. Attacker generates a new key pair.
@@ -705,7 +711,7 @@ The reason this is dangerous in practice is that JWTs come with a small built-in
 6. Signature is valid. Token is "authentic."
 ```
 
-The token's signature is mathematically perfect. The verifier has *learned only* that the attacker controls the matching private key — which we already knew. The token has not become trustworthy.
+The token's signature is mathematically perfect. The verifier has *learned only* that the attacker controls the matching private key, which we already knew. The token has not become trustworthy.
 
 This is the same bank-key trap, now in a JWT.
 
@@ -755,7 +761,7 @@ Get any one of those wrong and the verification is theater.
 
 ## 18. JWKS and key discovery
 
-The standard way for an issuer to publish its public verification keys is a **JSON Web Key Set** — a JSON document containing one or more keys, each with a `kid`. A typical OIDC issuer serves it at a well-known URL:
+The standard way for an issuer to publish its public verification keys is a **JSON Web Key Set**, a JSON document containing one or more keys, each with a `kid`. A typical OIDC issuer serves it at a well-known URL:
 
 ```text
 https://idp.example.com/.well-known/jwks.json
@@ -774,7 +780,7 @@ A representative JWKS, simplified:
 
 The verifier reads the token's `kid`, finds the key with that id in the JWKS, and uses that key to verify the signature. Clean and standard.
 
-But — sharpening the previous section's lesson — the verifier's trust path has to be:
+But, sharpening the previous section's lesson, the verifier's trust path has to be:
 
 ```text
 trusted issuer  (configured)
@@ -791,7 +797,7 @@ The headers that are genuinely dangerous if accepted without strict allowlisting
 | Header | What it suggests | Why it's dangerous |
 | --- | --- | --- |
 | `jku` | A URL to fetch the JWKS from. | If the verifier follows it, the attacker chooses the key set. |
-| `x5u` | A URL to fetch an X.509 cert from. | Same problem — attacker-controlled trust material. |
+| `x5u` | A URL to fetch an X.509 cert from. | Same problem, attacker-controlled trust material. |
 | `x5c` | An embedded X.509 certificate chain. | Same problem at the inline level. |
 | `kid` pointing into an unknown key set | The `kid` could be matched across *all* known issuers if the verifier is sloppy. | The token might verify under a *different* issuer's key. |
 | Token-provided issuer discovery from an unknown `iss` | Following `iss` blindly to discover an unknown issuer's keys. | Same trap: the verifier walks itself into the attacker's trust island. |
@@ -810,11 +816,11 @@ It does *not* answer:
 Should I trust this issuer in the first place?
 ```
 
-That second question is configuration. It belongs in deployment, in the IaC, in the secret store, in the platform settings — not in the token.
+That second question is configuration. It belongs in deployment, in the IaC, in the secret store, in the platform settings, not in the token.
 
 ## 19. JWKS rotation
 
-Issuers rotate signing keys for the same reasons everyone rotates everything: keys age, sometimes leak, and routine rotation is the only way to make emergency rotation tolerable. Because JWTs are verified by parties the issuer does not directly control, rotation can't be instant — there's a *dance* between issuer and verifiers that has to be done in the right order.
+Issuers rotate signing keys for the same reasons everyone rotates everything: keys age, sometimes leak, and routine rotation is the only way to make emergency rotation tolerable. Because JWTs are verified by parties the issuer does not directly control, rotation can't be instant, there's a *dance* between issuer and verifiers that has to be done in the right order.
 
 The safe routine-rotation sequence:
 
@@ -861,7 +867,7 @@ If the answer is "the cache TTL plus the max token lifetime, and there's no runb
 
 ## 20. ID, access, and refresh tokens
 
-OAuth and OIDC define several token types that look superficially similar — they're often all JWTs, they often come from the same issuer, they often arrive in the same flow — but they have very different intended audiences and very different risk profiles. Confusing them is a recurring source of bugs.
+OAuth and OIDC define several token types that look superficially similar, they're often all JWTs, they often come from the same issuer, they often arrive in the same flow, but they have very different intended audiences and very different risk profiles. Confusing them is a recurring source of bugs.
 
 **ID token.** A login result. The OIDC identity provider authenticated a subject; the ID token tells the *client application* who that subject is and how the authentication happened. The audience is the **client**.
 
@@ -882,7 +888,7 @@ The most common misuse pattern:
 > [!WARNING]
 > The most common misuse pattern is using the ID token as the access token for APIs.
 
-This works often enough to lull developers into thinking it's fine. The ID token verifies. The API library is happy. But the ID token was minted *for the client*, not for the API. Its `aud` claim names the client. If the API isn't checking `aud`, it accepts the ID token. If the API *is* checking `aud`, the ID token is rightly rejected — which then prompts developers to disable `aud` checking, which then blows up audience separation everywhere.
+This works often enough to lull developers into thinking it's fine. The ID token verifies. The API library is happy. But the ID token was minted *for the client*, not for the API. Its `aud` claim names the client. If the API isn't checking `aud`, it accepts the ID token. If the API *is* checking `aud`, the ID token is rightly rejected, which then prompts developers to disable `aud` checking, which then blows up audience separation everywhere.
 
 The discipline:
 
@@ -890,7 +896,7 @@ The discipline:
 - **Treat access tokens as API credentials only.** They are scoped, audience-bound, and short-lived. They go to the resource server identified in `aud`.
 - **Treat refresh tokens as long-lived account-level secrets.** Store them with the strongest available protection. Rotate them where the platform supports it. Bind them to a sender (DPoP, mTLS) where the threat model justifies it.
 
-The better design question — for any token in any flow — is not "is this a JWT?" but:
+The better design question, for any token in any flow, is not "is this a JWT?" but:
 
 > [!TIP]
 > For any token in any flow, ask: which kind of token is this, who is the intended consumer, where is it stored, how is it validated, and how does it die?
@@ -899,7 +905,7 @@ Answer those five for each token in a flow and the validation pipeline almost wr
 
 ## 21. Opaque access tokens
 
-One thing that's easy to assume — and useful to unlearn — is that "OAuth access token" means "JWT." It does not. OAuth as a specification is agnostic about token format. An access token can be:
+One thing that's easy to assume, and useful to unlearn, is that "OAuth access token" means "JWT." It does not. OAuth as a specification is agnostic about token format. An access token can be:
 
 **Opaque.** A high-entropy random string with no internal structure. The resource server has no way to verify it locally; it has to call an **introspection endpoint** (or a local gateway with a cached introspection result) to ask the authorization server what the token means right now.
 
@@ -913,7 +919,7 @@ auth srv  ->  { active: true, sub: ..., aud: ..., scope: ..., exp: ... }
 
 ```text
 client    ->  Authorization: Bearer eyJ...JWT...
-RS        ->  verify signature, claims, audience, scopes — locally
+RS        ->  verify signature, claims, audience, scopes, locally
 ```
 
 The tradeoff is the same one named earlier, for opaque versus self-contained tokens:
@@ -925,7 +931,7 @@ The tradeoff is the same one named earlier, for opaque versus self-contained tok
 
 JWT access tokens win when resource servers are *separated from the authorization server by scale, organization, or latency*. Think: hundreds of microservices each verifying tokens for millions of requests per second; partner APIs that don't want a hard dependency on the authorization server; edge gateways that need to make local routing decisions on identity claims.
 
-Opaque tokens win when *central control* — revocation, policy freshness, change-of-mind responsiveness — matters more than local verification. Think: high-value APIs where a single compromised session must be killable in real time; banking flows; admin APIs.
+Opaque tokens win when *central control*, revocation, policy freshness, change-of-mind responsiveness, matters more than local verification. Think: high-value APIs where a single compromised session must be killable in real time; banking flows; admin APIs.
 
 Neither is universally better. The choice depends on which property you can tolerate giving up.
 
@@ -933,7 +939,7 @@ A common hybrid: use **opaque tokens externally** (between clients and a gateway
 
 ## 22. Stateless verification and its limits
 
-The headline appeal of JWTs — repeated in every introductory blog post — is that verification is *stateless*:
+The headline appeal of JWTs, repeated in every introductory blog post, is that verification is *stateless*:
 
 ```text
 verify the signature
@@ -981,23 +987,23 @@ The honest design question is therefore not "stateful or stateless?" but: *which
 
 ## 23. Implementing JWT auth, step by step
 
-The sections above are the why. Here is the how — a concrete build for issuing and verifying JWTs, with the decisions called out where they bite. We'll use asymmetric signing (`RS256` / `ES256`), because that's the shape that lets many services verify without being able to mint.
+The sections above are the why. Here is the how, a concrete build for issuing and verifying JWTs, with the decisions called out where they bite. We'll use asymmetric signing (`RS256` / `ES256`), because that's the shape that lets many services verify without being able to mint.
 
 ![A JWT: signed, readable, and only trustworthy after the gates](assets/sessions-and-jwts/jwt-anatomy-and-verification.svg)
 
-**Step 0 — pick a library, never hand-roll.** Use a maintained JOSE library: `jose` (Node), `PyJWT` or `authlib` (Python), `golang-jwt/jwt` or `go-jose` (Go), `jjwt` or `nimbus-jose-jwt` (Java). Hand-written base64url-and-signature code is where algorithm-confusion bugs are born.
+**Step 0, pick a library, never hand-roll.** Use a maintained JOSE library: `jose` (Node), `PyJWT` or `authlib` (Python), `golang-jwt/jwt` or `go-jose` (Go), `jjwt` or `nimbus-jose-jwt` (Java). Hand-written base64url-and-signature code is where algorithm-confusion bugs are born.
 
-**Step 1 — issuer: generate a signing key pair and name it with a `kid`.**
+**Step 1, issuer: generate a signing key pair and name it with a `kid`.**
 
 ```bash
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out idp-2026-06.key
 openssl rsa -in idp-2026-06.key -pubout -out idp-2026-06.pub
-# kid = "2026-06-key-a"  — name the key now; you will rotate it later
+# kid = "2026-06-key-a" , name the key now; you will rotate it later
 ```
 
 The private key stays in the issuer's KMS/HSM. The public key goes into the JWKS (step 4).
 
-**Step 2 — issuer: mint a token.** Set the standard claims deliberately; do not dump your whole user object in:
+**Step 2, issuer: mint a token.** Set the standard claims deliberately; do not dump your whole user object in:
 
 ```text
 header  = { "alg": "RS256", "typ": "JWT", "kid": "2026-06-key-a" }
@@ -1006,13 +1012,13 @@ payload = {
   "sub":   "user_8f3a",                  # who it is about
   "aud":   "api://billing",              # who may accept it
   "iat":   now,
-  "exp":   now + 900,                    # 15 minutes — keep it short
+  "exp":   now + 900,                    # 15 minutes, keep it short
   "scope": "invoices:read invoices:write"
 }
 token = sign(header, payload, idp_private_key)   # the library does base64url + signature
 ```
 
-That produces the three-dot string in the diagram. Here is the real token from minting the payload above, split into its three segments (it is one line with no spaces on the wire). The header and payload are exact and decode in the clear for anyone — which is why nothing secret goes inside; the signature is truncated for length:
+That produces the three-dot string in the diagram. Here is the real token from minting the payload above, split into its three segments (it is one line with no spaces on the wire). The header and payload are exact and decode in the clear for anyone, which is why nothing secret goes inside; the signature is truncated for length:
 
 ```text
 header  .  eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IjIwMjYtMDYta2V5LWEifQ
@@ -1023,7 +1029,7 @@ payload .  eyJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlLmNvbSIsInN1YiI6InVzZXJfOGYz
 sig     .  nB0jWrbpaCUntvcMpc2ZPBNlvUPpOr4619zEYuzZTIf4d1LmPZSYqYxdLlIIFsB1G…
 ```
 
-Decode that payload (base64url) and you get exactly the claims from Step 2, `scope` included — confirming the point that a signed JWT hides nothing:
+Decode that payload (base64url) and you get exactly the claims from Step 2, `scope` included, confirming the point that a signed JWT hides nothing:
 
 ```text
 $ echo '<payload-segment>' | base64 -d
@@ -1031,7 +1037,7 @@ $ echo '<payload-segment>' | base64 -d
  "iat":1781200000,"exp":1781203600,"scope":"invoices:read invoices:write"}
 ```
 
-**Step 3 — verifier: run the gate pipeline.** This is the diagram's right column, in code shape. The order matters and the allowlists are non-negotiable:
+**Step 3, verifier: run the gate pipeline.** This is the diagram's right column, in code shape. The order matters and the allowlists are non-negotiable:
 
 ```text
 verify(token):
@@ -1056,7 +1062,7 @@ Two failures cause most real incidents, and both are visible here:
 - **Algorithm confusion.** If you pass `header.alg` straight into the library instead of pinning an allowlist, an attacker sets `alg: HS256` and signs with your *public* key (which is public). Pin the algorithm.
 - **Audience confusion.** If you skip the audience gate, a token minted for `api://billing` gets accepted by `api://payments`. Always require `aud` to name *this* API.
 
-**Step 4 — issuer: publish a JWKS endpoint.** Verifiers fetch public keys from a URL you control, never from the token:
+**Step 4, issuer: publish a JWKS endpoint.** Verifiers fetch public keys from a URL you control, never from the token:
 
 ```text
 GET https://idp.example.com/.well-known/jwks.json
@@ -1069,7 +1075,7 @@ GET https://idp.example.com/.well-known/jwks.json
 
 Verifiers cache this (minutes, with a one-shot refetch on an unknown `kid`). The trust direction is the whole game: the verifier is *configured* to trust `https://idp.example.com`, fetches *that* issuer's JWKS, and lets the token's `kid` only *select* a key from within it. It never follows a `jku` / `x5u` / `x5c` hint from the token.
 
-**Step 5 — plan rotation and revocation before you ship.** Add the new key to the JWKS, wait for caches to refresh, *then* start signing with it; keep the old public key until the last token it signed has expired. And decide your revocation story up front: keep `exp` short, use refresh-token rotation, and add a `jti` or `session_version` check if you must kill specific tokens early.
+**Step 5, plan rotation and revocation before you ship.** Add the new key to the JWKS, wait for caches to refresh, *then* start signing with it; keep the old public key until the last token it signed has expired. And decide your revocation story up front: keep `exp` short, use refresh-token rotation, and add a `jti` or `session_version` check if you must kill specific tokens early.
 
 A minimal but honest checklist for "we use JWTs":
 
@@ -1081,11 +1087,11 @@ A minimal but honest checklist for "we use JWTs":
 | JWKS served, keys selected by `kid` from config | Trust flows from configuration, not the token. |
 | Short lifetimes + a revocation plan | A leaked token dies soon, or can be killed. |
 
-That's the practical core. Everything else in this arc — opaque vs JWT, DPoP binding, and especially *where a browser keeps the token* — is a refinement of these five steps.
+That's the practical core. Everything else in this arc, opaque vs JWT, DPoP binding, and especially *where a browser keeps the token*, is a refinement of these five steps.
 
 ## 24. Token storage in the browser
 
-When a browser becomes the holder of a token — an OAuth access token, an ID token, a refresh token — *where in the browser to put it* becomes a decision with major security consequences. Every option is a tradeoff; no option is "obviously right." The trap is choosing by convenience.
+When a browser becomes the holder of a token, an OAuth access token, an ID token, a refresh token, *where in the browser to put it* becomes a decision with major security consequences. Every option is a tradeoff; no option is "obviously right." The trap is choosing by convenience.
 
 | Storage | Strength | Weakness |
 | --- | --- | --- |
@@ -1102,13 +1108,13 @@ For most browser applications, the architecture with the smallest surface and th
 2. The backend validates the ID token and any tokens it received.
 3. The backend creates an HttpOnly Secure SameSite session cookie
    and sends it to the browser.
-4. The browser holds only a local session id — no API tokens visible to JS.
+4. The browser holds only a local session id, no API tokens visible to JS.
 5. When the browser calls APIs, it calls *the backend*, which forwards
    the call to the real API using the access token it holds server-side.
 6. If refresh tokens are involved, they live on the backend, never in the browser.
 ```
 
-This pattern gives you a clean separation: the browser carries only the cookie session id, with all the session properties covered earlier, and the tokens live where they're hardest to steal — server-side, behind the BFF.
+This pattern gives you a clean separation: the browser carries only the cookie session id, with all the session properties covered earlier, and the tokens live where they're hardest to steal, server-side, behind the BFF.
 
 Pure SPAs (no backend of their own) can use OIDC too, but they have to take a much more disciplined posture:
 
@@ -1117,7 +1123,7 @@ Pure SPAs (no backend of their own) can use OIDC too, but they have to take a mu
 - **Refresh-token rotation** if refresh tokens are issued at all to a public client.
 - **Strict redirect URI allowlisting** at the authorization server.
 - **A strong Content Security Policy** to make XSS hard in the first place.
-- **Dependency hygiene** — `npm install` is a supply-chain choice; a compromised dependency is a credential theft.
+- **Dependency hygiene**, `npm install` is a supply-chain choice; a compromised dependency is a credential theft.
 - **Realistic XSS risk management** as ongoing engineering, not a one-time pass.
 - **Clear logout semantics** that actively revoke server-side state, not just clear client storage.
 
@@ -1126,8 +1132,66 @@ The rule that ties this to everything else in the JWT arc:
 > [!IMPORTANT]
 > Don't choose token storage by convenience. Choose by theft model, replay model, revocation model, and UX tradeoff.
 
-`localStorage` is convenient. So is "just use the same cookie for everything." Both feel pragmatic. Both lose to a single CSP gap, a single XSS payload, or a single supply-chain compromise — and the loss is not "one user has a bad day" but "every token on every active browser, for the duration of XSS or until rotation."
+`localStorage` is convenient. So is "just use the same cookie for everything." Both feel pragmatic. Both lose to a single CSP gap, a single XSS payload, or a single supply-chain compromise, and the loss is not "one user has a bad day" but "every token on every active browser, for the duration of XSS or until rotation."
 
-JWTs are a powerful primitive — portable, locally verifiable, standardized — and they cost real discipline to use correctly: tight validation pipelines, trust direction that flows from configuration and not from tokens, careful JWKS rotation, strict token-type separation, an honest acknowledgment that "stateless" is a lie at scale, and especially careful handling of where browser-held tokens live.
+JWTs are a powerful primitive, portable, locally verifiable, standardized, and they cost real discipline to use correctly: tight validation pipelines, trust direction that flows from configuration and not from tokens, careful JWKS rotation, strict token-type separation, an honest acknowledgment that "stateless" is a lie at scale, and especially careful handling of where browser-held tokens live.
 
-The arc that follows — **federation** — answers the question OIDC really exists to answer: how can an application trust a login that some *other* identity system performed?
+The arc that follows, **federation**, answers the question OIDC really exists to answer: how can an application trust a login that some *other* identity system performed?
+
+## 25. Quick Reference
+
+```text
+a session is
+  server-side state + a meaningless high-entropy handle in a cookie
+  revocation is a DELETE. that is the whole advantage
+
+cookie flags, all of them, every time
+  HttpOnly    JavaScript cannot read it, so XSS cannot exfiltrate it
+  Secure      HTTPS only
+  SameSite    Lax by default, Strict where you can, None only with a reason
+  Path, Domain, and a short Max-Age
+
+the two attacks
+  XSS   runs as your page. HttpOnly stops theft, not use. CSP is the real defence
+  CSRF  forges a request from another origin. SameSite + a token stops it
+
+always rotate the session id on privilege change
+  login, step-up auth, role change. otherwise session fixation works
+
+expiry needs both
+  idle (drop after quiet) and absolute (drop regardless)
+
+a JWT is
+  header.payload.signature, base64url, SIGNED NOT ENCRYPTED
+  anyone can read the payload. put nothing secret in it
+
+the trade
+  session  stateful, instantly revocable, one lookup per request
+  JWT      stateless, verifiable anywhere, revocable only by waiting for exp
+
+validating a JWT, in order, no exceptions
+  alg from YOUR config, never from the header   (alg=none and alg confusion)
+  signature against the right key by kid
+  iss, aud, exp, nbf, and iat if you use it
+  then, and only then, the claims
+
+key rotation
+  publish both keys in the JWKS before you sign with the new one
+  cache the JWKS, refresh on unknown kid, rate-limit that refresh
+
+token types
+  id token      for your application. who the user is. never sent to an API
+  access token  for the API. what the bearer may do
+  refresh token long-lived, rotate on use, detect reuse
+
+in the browser
+  tokens in localStorage are readable by any XSS. prefer a cookie-backed session
+  that the server exchanges for tokens
+```
+
+## 26. Related Notes
+
+- [Public-Key Cryptography](01-public-key-cryptography.md): why `HS256` lets every verifier mint tokens and `RS256` does not.
+- [API Keys and Request Signing](03-api-keys-and-request-signing.md): the same credential question for machines.
+- [OAuth, OIDC, and SAML](05-oauth-oidc-and-saml.md): where these tokens come from when somebody else performs the login.
+- [SSO in Production](06-sso-in-production.md): what logout means once a session and an identity provider disagree.
