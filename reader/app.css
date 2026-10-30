@@ -1914,7 +1914,13 @@ body.code-mode .topbar .crumb b { opacity: 1; }
 
 /* ─────────── study layout for system-design notes (studyLayout in app.js) ───────────
    Every block uses the article column: no side column is reserved, so prose,
-   code and figures share one left and right edge. */
+   code and figures share one left and right edge. These notes are read beside
+   their figures, so the column takes the pane rather than a reading measure;
+   the width control still sets --measure for every other topic. */
+.doc[data-topic="system-design"] { grid-template-columns: 1fr calc(100% - 56px) 1fr; }
+@media (max-width: 860px) {
+  .doc[data-topic="system-design"] { grid-template-columns: 1fr calc(100% - 40px) 1fr; }
+}
 .doc[data-topic="system-design"] .figure img { background: #fff; padding: 0; border: 0; border-radius: 4px; }
 
 /* napkin math: a formula with a rule on its left, not a code block */
