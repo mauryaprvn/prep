@@ -707,40 +707,19 @@
   /* System-design notes follow markdown/system-design/AGENTS.md, so their
      plain Markdown carries enough shape for a study layout:
      - "[!CAUTION] Breaks when:" closes a design section; it gets its own box.
-     - NOTE, TIP and WARNING alerts are side topics. On a wide column each
-       floats beside the paragraph above it; otherwise it shows one line under
-       that paragraph and opens in place on a click.
      - The <details> under "### Check yourself" become question cards with
        got-it / missed-it marks kept in this browser.
      - The first column of a "Step" table becomes a numbered marker. */
-  var WIDE = { FIGURE: 1, H2: 1, H3: 1 };
-
-  function isWide(node) {
-    return WIDE[node.tagName] || node.classList.contains('table-scroll') || node.classList.contains('mermaid-figure');
-  }
-
   function studyLayout(host, note) {
-    host.querySelectorAll(':scope > .callout').forEach(function (q) {
-      var kind = q.dataset.alert;
-      if (kind === 'caution') {
-        var p = q.querySelector('.callout-label + p');
-        var lead = p && p.firstChild;
-        if (lead && lead.nodeType === 3 && /^\s*Breaks when:\s*/.test(lead.nodeValue)) {
-          lead.nodeValue = lead.nodeValue.replace(/^\s*Breaks when:\s*/, '');
-          lead.nodeValue = lead.nodeValue.charAt(0).toUpperCase() + lead.nodeValue.slice(1);
-          q.querySelector('.callout-label').textContent = 'Breaks when';
-          q.classList.add('callout-next');
-        }
-        return;
+    host.querySelectorAll(':scope > .callout[data-alert="caution"]').forEach(function (q) {
+      var p = q.querySelector('.callout-label + p');
+      var lead = p && p.firstChild;
+      if (lead && lead.nodeType === 3 && /^\s*Breaks when:\s*/.test(lead.nodeValue)) {
+        lead.nodeValue = lead.nodeValue.replace(/^\s*Breaks when:\s*/, '');
+        lead.nodeValue = lead.nodeValue.charAt(0).toUpperCase() + lead.nodeValue.slice(1);
+        q.querySelector('.callout-label').textContent = 'Breaks when';
+        q.classList.add('callout-next');
       }
-      if (kind !== 'note' && kind !== 'tip' && kind !== 'warning') return;
-      q.classList.add('side');
-      // A side note belongs to the paragraph above it: placeSides() floats it
-      // beside that paragraph on a wide column and leaves it under it otherwise.
-      var anchor = q.previousElementSibling;
-      if (anchor && !isWide(anchor) && !anchor.classList.contains('callout')) q._anchor = anchor;
-      else q.classList.add('side-solo');
-      compactSide(q);
     });
 
     host.querySelectorAll(':scope > .table-scroll table').forEach(function (table) {
@@ -790,63 +769,6 @@
       });
       host.insertBefore(review, host.firstChild);
     }
-  }
-
-  /* A side note shows one line in the text column: its label and the start
-     of its text. A click opens the rest in place. */
-  function compactSide(q) {
-    var body = document.createElement('div');
-    body.className = 'side-body';
-    Array.prototype.slice.call(q.children).forEach(function (n) {
-      if (!n.classList.contains('callout-label')) body.appendChild(n);
-    });
-    var more = document.createElement('span');
-    more.className = 'side-more';
-    more.textContent = 'more';
-    q.appendChild(body);
-    q.appendChild(more);
-    q.tabIndex = 0;
-    q.setAttribute('role', 'button');
-    q.setAttribute('aria-expanded', 'false');
-    function toggle(event) {
-      if (event.target.closest('a')) return;
-      if (el.doc.classList.contains('study-wide') && !q.classList.contains('side-solo')) return;
-      if (!q.classList.contains('clipped') && !q.classList.contains('open')) return;
-      var open = q.classList.toggle('open');
-      q.setAttribute('aria-expanded', String(open));
-      more.textContent = open ? 'less' : 'more';
-    }
-    q.addEventListener('click', toggle);
-    q.addEventListener('keydown', function (event) {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(event); }
-    });
-  }
-
-  /* Wide enough for prose, gutter and side column (the widths in app.css):
-     move each side note in front of its paragraph so it floats beside it.
-     Otherwise put it back under the paragraph and mark the notes whose
-     one-line form cuts the text off; only those open on a click. */
-  function placeSides() {
-    if (el.doc.dataset.topic !== 'system-design') return;
-    if (!placeSides.watch && window.ResizeObserver) {
-      placeSides.watch = new ResizeObserver(function () { placeSides(); });
-      placeSides.watch.observe(el.doc);
-    }
-    var fs = parseFloat(getComputedStyle(el.doc).fontSize);
-    var wide = el.doc.clientWidth >= fs * (38 + 2 + 16) + 56;
-    el.doc.classList.toggle('study-wide', wide);
-    el.doc.querySelectorAll(':scope > .callout.side').forEach(function (q) {
-      var a = q._anchor;
-      if (a && a.isConnected) {
-        if (wide) { if (a.previousElementSibling !== q) a.before(q); }
-        else if (a.nextElementSibling !== q) a.after(q);
-      }
-      var floated = wide && !q.classList.contains('side-solo');
-      if (floated) { q.classList.remove('clipped'); return; }
-      if (q.classList.contains('open')) return;
-      var body = q.querySelector('.side-body');
-      q.classList.toggle('clipped', body.scrollWidth > body.clientWidth + 1);
-    });
   }
 
   function questionCard(details, key, missed) {
@@ -2848,7 +2770,6 @@
         return new Promise(function (resolve) { mount(el.doc, nodes, token, function () {
           if (token !== state.token) return resolve();
           setupFolds(note);
-          placeSides();
           el.doc.appendChild(finishBar());
           el.doc.appendChild(pager(note));
           paintMarkButtons();
