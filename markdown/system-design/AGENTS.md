@@ -50,6 +50,28 @@ Keep a dependency's internals in its own note. A rate-limiter note uses Redis; R
 - Explain straightforward facts in a paragraph. For example, a server needs a separately provisioned shared secret for each client; that fact alone does not need a many-to-one diagram.
 - Before finishing, read the main explanation continuously across headings. Check that new terms have been taught, the running example remains recognizable, and quizzes, callouts, reference details, or repeated summaries do not interrupt the reasoning.
 
+## Writing Style: ASD-STE100
+
+Write note prose in ASD-STE100 Simplified Technical English. Target about 80%
+compliance; apply the writing rules, not the full approved-word dictionary.
+When a rule makes a sentence stiff or hard to follow, break the rule. Prose must
+read like one engineer who explains the design to another.
+
+- Keep descriptive sentences to 25 words or fewer. Keep instructions to 20 words or
+  fewer and start them with the verb.
+- Use active voice and simple tenses: present, past, or future.
+- Do not use `-ing` verb forms. Technical names such as "running sum" are allowed.
+- Use one term for one concept. Define it once where it first appears and do not use
+  synonyms later.
+- Keep noun clusters to three words or fewer. Keep articles such as `the` and `a`.
+- Keep paragraphs to six sentences or fewer.
+- Treat type names in backticks as technical names; vocabulary rules do not apply to
+  them. Apply the prose rules to figure labels too.
+- A check-yourself answer, table cell, or incident cause must make sense without its
+  surrounding paragraph.
+- Put one idea in each bullet or table cell, in two sentences or fewer.
+- Do not use em dashes. Use a full stop or a comma.
+
 ## Note Shape
 
 Foundation notes in `01-` to `09-` use this as a default organization, adapting or omitting parts that do not help the learning objective. Design-problem notes in `10-problems/` use the 13 writing beats from the ADR (see Curriculum) and every other rule in this file.
