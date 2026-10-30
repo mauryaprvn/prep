@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 530" width="1200" height="530"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="aOrange" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#c2410c"/></marker>
+    <marker id="aGreen" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#15803d"/></marker>
+    <marker id="aBlue" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#1d4ed8"/></marker>
+    <style>
+      .title { fill: #0f172a; font-size: 21px; font-weight: 700; }
+      .node  { fill: #0f172a; font-size: 17px; font-weight: 700; }
+      .box   { fill: #0f172a; font-size: 15px; font-weight: 600; }
+      .sub   { fill: #475569; font-size: 14px; }
+      .val   { fill: #0f172a; font-size: 14px; font-weight: 700;
+               font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .warn  { fill: #c2410c; font-size: 15px; font-weight: 600; }
+      .good  { fill: #15803d; font-size: 15px; font-weight: 600; }
+      .conn  { fill: #1e3a8a; font-size: 14px; font-weight: 600;
+               font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="530" rx="14" fill="#f8fafc"/>
+  <text x="32" y="40" class="title">Where 2,000 calls a second land, on one long-lived HTTP/2 connection</text>
+
+  <!-- ============ LEFT: L4 ============ -->
+  <rect x="32" y="64" width="552" height="440" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="56" y="96" class="node">L4 load balancer</text>
+  <text x="56" y="118" class="sub">picks a backend once, when the connection opens</text>
+
+  <rect x="56" y="248" width="130" height="58" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="121" y="273" text-anchor="middle" class="box">order</text>
+  <text x="121" y="293" text-anchor="middle" class="box">service</text>
+
+  <line x1="186" y1="277" x2="244" y2="277" stroke="#1d4ed8" stroke-width="4" marker-end="url(#aBlue)"/>
+  <text x="215" y="263" text-anchor="middle" class="conn">1 conn</text>
+
+  <rect x="250" y="248" width="96" height="58" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+  <text x="298" y="283" text-anchor="middle" class="box">L4 LB</text>
+
+  <line x1="346" y1="270" x2="408" y2="190" stroke="#c2410c" stroke-width="4" marker-end="url(#aOrange)"/>
+  <line x1="346" y1="283" x2="408" y2="300" stroke="#cbd5e1" stroke-width="2.5" stroke-dasharray="6 5"/>
+  <line x1="346" y1="292" x2="408" y2="400" stroke="#cbd5e1" stroke-width="2.5" stroke-dasharray="6 5"/>
+
+  <rect x="412" y="156" width="148" height="56" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="2"/>
+  <text x="486" y="180" text-anchor="middle" class="box">catalog A</text>
+  <text x="486" y="200" text-anchor="middle" class="val">2,000 calls/s</text>
+
+  <rect x="412" y="274" width="148" height="56" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2"/>
+  <text x="486" y="298" text-anchor="middle" class="box">catalog B</text>
+  <text x="486" y="318" text-anchor="middle" class="val">0 calls/s</text>
+
+  <rect x="412" y="376" width="148" height="56" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2"/>
+  <text x="486" y="400" text-anchor="middle" class="box">catalog C</text>
+  <text x="486" y="420" text-anchor="middle" class="val">0 calls/s</text>
+
+  <text x="56" y="466" class="warn">B and C were added by autoscaling and receive nothing,</text>
+  <text x="56" y="488" class="warn">because the connection was placed before they existed.</text>
+
+  <!-- ============ RIGHT: L7 ============ -->
+  <rect x="616" y="64" width="552" height="440" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="640" y="96" class="node">L7 proxy</text>
+  <text x="640" y="118" class="sub">reads every call on the connection and places each one</text>
+
+  <rect x="640" y="248" width="130" height="58" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="705" y="273" text-anchor="middle" class="box">order</text>
+  <text x="705" y="293" text-anchor="middle" class="box">service</text>
+
+  <line x1="770" y1="277" x2="828" y2="277" stroke="#1d4ed8" stroke-width="4" marker-end="url(#aBlue)"/>
+  <text x="799" y="263" text-anchor="middle" class="conn">1 conn</text>
+
+  <rect x="834" y="248" width="96" height="58" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+  <text x="882" y="283" text-anchor="middle" class="box">L7</text>
+
+  <line x1="930" y1="270" x2="992" y2="190" stroke="#15803d" stroke-width="3" marker-end="url(#aGreen)"/>
+  <line x1="930" y1="283" x2="992" y2="300" stroke="#15803d" stroke-width="3" marker-end="url(#aGreen)"/>
+  <line x1="930" y1="292" x2="992" y2="400" stroke="#15803d" stroke-width="3" marker-end="url(#aGreen)"/>
+
+  <rect x="996" y="156" width="148" height="56" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <text x="1070" y="180" text-anchor="middle" class="box">catalog A</text>
+  <text x="1070" y="200" text-anchor="middle" class="val">667 calls/s</text>
+
+  <rect x="996" y="274" width="148" height="56" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <text x="1070" y="298" text-anchor="middle" class="box">catalog B</text>
+  <text x="1070" y="318" text-anchor="middle" class="val">667 calls/s</text>
+
+  <rect x="996" y="376" width="148" height="56" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <text x="1070" y="400" text-anchor="middle" class="box">catalog C</text>
+  <text x="1070" y="420" text-anchor="middle" class="val">666 calls/s</text>
+
+  <text x="640" y="466" class="good">Client-side balancing reaches the same result without the</text>
+  <text x="640" y="488" class="good">extra hop, by opening one connection to each backend.</text>
+</svg>

@@ -614,7 +614,7 @@ Invariants to check in a review:
 
 ## 12. Related Notes
 
-- [Connections, HTTP Versions, and RPC Styles](01-connections-http-and-rpc.md): what each connection the loop holds costs and how it dies.
+- [Connections, HTTP, and RPC](01-connections-http-and-rpc.md): what each connection the loop holds costs and how it dies.
 - [WebSockets and SSE](03-websockets-and-sse.md): an event-loop edge holding hundreds of thousands of long-lived connections.
 - [Redis Internals](../04-storage/04-redis-internals.md): a single-threaded command loop in production.
 - [Concurrency Control](../06-consistency/02-concurrency-control.md): the races a single thread does not remove.

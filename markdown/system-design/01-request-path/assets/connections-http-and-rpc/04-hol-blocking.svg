@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 940" width="1200" height="940"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <style>
+      .title { fill: #0f172a; font-size: 21px; font-weight: 700; }
+      .node  { fill: #0f172a; font-size: 17px; font-weight: 700; }
+      .sub   { fill: #475569; font-size: 14px; }
+      .tiny  { fill: #475569; font-size: 14px;
+               font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .cost  { fill: #0f172a; font-size: 15px; font-weight: 700;
+               font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .key   { fill: #0f172a; font-size: 15px; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="940" rx="14" fill="#f8fafc"/>
+  <text x="32" y="40" class="title">One lost segment, at the same point in time, under each HTTP version</text>
+
+  <rect x="32" y="64" width="1136" height="248" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="52" y="96" class="node">HTTP/1.1, six connections</text>
+  <text x="52" y="120" class="sub">one request at a time per connection, so the browser opens six</text>
+  <text x="240" y="156" text-anchor="end" class="tiny">conn 1</text>
+  <rect x="318" y="142" width="680" height="18" rx="3" fill="#86efac"/>
+  <text x="240" y="180" text-anchor="end" class="tiny">conn 2</text>
+  <rect x="318" y="166" width="680" height="18" rx="3" fill="#86efac"/>
+  <text x="240" y="204" text-anchor="end" class="tiny">conn 3</text>
+  <rect x="318" y="190" width="382" height="18" rx="3" fill="#86efac"/>
+  <rect x="700" y="190" width="298" height="18" rx="3" fill="#fdba74"/>
+  <text x="240" y="228" text-anchor="end" class="tiny">conn 4</text>
+  <rect x="318" y="214" width="680" height="18" rx="3" fill="#86efac"/>
+  <text x="240" y="252" text-anchor="end" class="tiny">conn 5</text>
+  <rect x="318" y="238" width="680" height="18" rx="3" fill="#86efac"/>
+  <text x="240" y="276" text-anchor="end" class="tiny">conn 6</text>
+  <rect x="318" y="262" width="680" height="18" rx="3" fill="#86efac"/>
+  <rect x="694" y="187" width="12" height="24" rx="2" fill="#c2410c"/>
+  <text x="1036" y="174" class="cost">6 handshakes</text>
+  <text x="1036" y="198" class="sub">one per connection</text>
+
+  <rect x="32" y="336" width="1136" height="248" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="52" y="368" class="node">HTTP/2, one connection</text>
+  <text x="52" y="392" class="sub">six streams interleave as frames on one ordered TCP byte stream</text>
+  <rect x="300" y="402" width="716" height="160" rx="8" fill="#e2e8f0" stroke="#94a3b8"/>
+  <text x="308" y="584" class="tiny">one connection</text>
+  <text x="240" y="428" text-anchor="end" class="tiny">stream 1</text>
+  <rect x="318" y="414" width="382" height="18" rx="3" fill="#86efac"/>
+  <rect x="700" y="414" width="298" height="18" rx="3" fill="#fdba74"/>
+  <text x="240" y="452" text-anchor="end" class="tiny">stream 2</text>
+  <rect x="318" y="438" width="382" height="18" rx="3" fill="#86efac"/>
+  <rect x="700" y="438" width="298" height="18" rx="3" fill="#fdba74"/>
+  <text x="240" y="476" text-anchor="end" class="tiny">stream 3</text>
+  <rect x="318" y="462" width="382" height="18" rx="3" fill="#86efac"/>
+  <rect x="700" y="462" width="298" height="18" rx="3" fill="#fdba74"/>
+  <text x="240" y="500" text-anchor="end" class="tiny">stream 4</text>
+  <rect x="318" y="486" width="382" height="18" rx="3" fill="#86efac"/>
+  <rect x="700" y="486" width="298" height="18" rx="3" fill="#fdba74"/>
+  <text x="240" y="524" text-anchor="end" class="tiny">stream 5</text>
+  <rect x="318" y="510" width="382" height="18" rx="3" fill="#86efac"/>
+  <rect x="700" y="510" width="298" height="18" rx="3" fill="#fdba74"/>
+  <text x="240" y="548" text-anchor="end" class="tiny">stream 6</text>
+  <rect x="318" y="534" width="382" height="18" rx="3" fill="#86efac"/>
+  <rect x="700" y="534" width="298" height="18" rx="3" fill="#fdba74"/>
+  <rect x="694" y="459" width="12" height="24" rx="2" fill="#c2410c"/>
+  <text x="1036" y="446" class="cost">1 handshake</text>
+  <text x="1036" y="470" class="sub">paid once</text>
+
+  <rect x="32" y="608" width="1136" height="248" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="52" y="640" class="node">HTTP/3 over QUIC, one connection</text>
+  <text x="52" y="664" class="sub">each stream is ordered on its own inside the transport</text>
+  <rect x="300" y="674" width="716" height="160" rx="8" fill="#e2e8f0" stroke="#94a3b8"/>
+  <text x="308" y="856" class="tiny">one connection</text>
+  <text x="240" y="700" text-anchor="end" class="tiny">stream 1</text>
+  <rect x="318" y="686" width="680" height="18" rx="3" fill="#86efac"/>
+  <text x="240" y="724" text-anchor="end" class="tiny">stream 2</text>
+  <rect x="318" y="710" width="680" height="18" rx="3" fill="#86efac"/>
+  <text x="240" y="748" text-anchor="end" class="tiny">stream 3</text>
+  <rect x="318" y="734" width="382" height="18" rx="3" fill="#86efac"/>
+  <rect x="700" y="734" width="298" height="18" rx="3" fill="#fdba74"/>
+  <text x="240" y="772" text-anchor="end" class="tiny">stream 4</text>
+  <rect x="318" y="758" width="680" height="18" rx="3" fill="#86efac"/>
+  <text x="240" y="796" text-anchor="end" class="tiny">stream 5</text>
+  <rect x="318" y="782" width="680" height="18" rx="3" fill="#86efac"/>
+  <text x="240" y="820" text-anchor="end" class="tiny">stream 6</text>
+  <rect x="318" y="806" width="680" height="18" rx="3" fill="#86efac"/>
+  <rect x="694" y="731" width="12" height="24" rx="2" fill="#c2410c"/>
+  <text x="1036" y="718" class="cost">1 handshake</text>
+  <text x="1036" y="742" class="sub">paid once</text>
+
+  <rect x="32" y="886" width="22" height="18" fill="#86efac"/>
+  <text x="64" y="901" class="key">delivered</text>
+  <rect x="190" y="886" width="22" height="18" fill="#fdba74"/>
+  <text x="222" y="901" class="key">stalled, waiting for the retransmission</text>
+  <rect x="580" y="886" width="12" height="18" fill="#c2410c"/>
+  <text x="604" y="901" class="key">the lost segment</text>
+</svg>

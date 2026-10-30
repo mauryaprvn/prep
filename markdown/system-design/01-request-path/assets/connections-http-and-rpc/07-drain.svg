@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 462" width="1200" height="462"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <style>
+      .title { fill: #0f172a; font-size: 21px; font-weight: 700; }
+      .lane  { fill: #0f172a; font-size: 16px; font-weight: 700; }
+      .sub   { fill: #475569; font-size: 14px; }
+      .band  { fill: #ffffff; font-size: 15px; font-weight: 600; }
+      .axis  { fill: #475569; font-size: 14px;
+               font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .step  { fill: #0f172a; font-size: 14px; font-weight: 700;
+               font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .warn  { fill: #c2410c; font-size: 15px; font-weight: 600; }
+      .kill  { fill: #b91c1c; font-size: 14px; font-weight: 700; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="462" rx="14" fill="#f8fafc"/>
+  <text x="32" y="40" class="title">Draining one instance, and the gap that makes the wait necessary</text>
+
+  <!-- axis: 0..32 s at 30 px/s from x=200 -->
+  <line x1="200" y1="88" x2="1172" y2="88" stroke="#cbd5e1" stroke-width="1"/>
+  <g class="axis">
+    <text x="200"  y="80" text-anchor="middle">0</text>
+    <text x="500"  y="80" text-anchor="middle">10</text>
+    <text x="800"  y="80" text-anchor="middle">20</text>
+    <text x="1100" y="80" text-anchor="middle">30 s</text>
+  </g>
+  <line x1="200"  y1="88" x2="200"  y2="400" stroke="#cbd5e1"/>
+  <line x1="500"  y1="88" x2="500"  y2="400" stroke="#e2e8f0"/>
+  <line x1="800"  y1="88" x2="800"  y2="400" stroke="#e2e8f0"/>
+
+  <!-- SIGKILL deadline at 30 s -->
+  <line x1="1100" y1="88" x2="1100" y2="400" stroke="#b91c1c" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="1092" y="420" text-anchor="end" class="kill">SIGKILL at terminationGracePeriodSeconds</text>
+
+  <!-- server row -->
+  <text x="32" y="140" class="lane">server process</text>
+  <text x="32" y="160" class="sub">what the code does</text>
+  <rect x="200" y="118" width="300" height="44" rx="6" fill="#1d4ed8"/>
+  <text x="350" y="146" text-anchor="middle" class="band">2. sleep, so the removal can propagate</text>
+  <rect x="500" y="118" width="250" height="44" rx="6" fill="#15803d"/>
+  <text x="625" y="146" text-anchor="middle" class="band">4. finish in-flight calls</text>
+  <rect x="750" y="118" width="90" height="44" rx="6" fill="#64748b"/>
+  <text x="795" y="146" text-anchor="middle" class="band">5. exit</text>
+
+  <text x="200" y="186" class="step">1. SIGTERM, /readyz fails</text>
+  <line x1="200" y1="192" x2="200" y2="210" stroke="#64748b" stroke-width="2"/>
+  <text x="500" y="186" class="step">3. GOAWAY / Connection: close</text>
+  <line x1="500" y1="192" x2="500" y2="210" stroke="#64748b" stroke-width="2"/>
+
+  <!-- LB row -->
+  <text x="32" y="266" class="lane">load balancer</text>
+  <text x="32" y="286" class="sub">what it actually does</text>
+  <rect x="200" y="244" width="210" height="44" rx="6" fill="#f97316"/>
+  <text x="305" y="272" text-anchor="middle" class="band">still routing here</text>
+  <rect x="410" y="244" width="690" height="44" rx="6" fill="#e2e8f0" stroke="#94a3b8"/>
+  <text x="755" y="272" text-anchor="middle" class="sub">this instance is deregistered; no new connections arrive</text>
+
+  <text x="200" y="320" class="warn">The process cannot observe this moment, so it has to outwait it.</text>
+
+  <!-- the failure case -->
+  <rect x="200" y="344" width="972" height="46" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="2"/>
+  <text x="220" y="373" class="warn">Skip step 2 and the listener closes inside the orange band, so traffic still being routed here is answered with connection-refused.</text>
+</svg>

@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="arrOrange" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#c2410c"/>
+    </marker>
+    <style>
+      .title { fill: #0f172a; font-size: 21px; font-weight: 700; }
+      .node  { fill: #0f172a; font-size: 16px; font-weight: 700; }
+      .sub   { fill: #475569; font-size: 14px; }
+      .code  { fill: #0f172a; font-size: 15px; font-weight: 600;
+               font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .warn  { fill: #c2410c; font-size: 15px; font-weight: 600; }
+      .lane  { fill: #0f172a; font-size: 15px; font-weight: 600; }
+      .val   { fill: #0f172a; font-size: 14px; font-weight: 700;
+               font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .good  { fill: #15803d; font-size: 15px; font-weight: 600; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="560" rx="14" fill="#f8fafc"/>
+  <text x="32" y="40" class="title">A half-open connection: the client still holds state that nothing else does</text>
+
+  <!-- client -->
+  <rect x="32" y="70" width="330" height="200" rx="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="56" y="100" class="node">phone</text>
+  <text x="56" y="124" class="sub">kernel state: ESTABLISHED</text>
+  <rect x="56" y="140" width="282" height="48" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="70" y="162" class="code">write()  returns success</text>
+  <text x="70" y="180" class="sub">the kernel queued the bytes</text>
+  <rect x="56" y="198" width="282" height="48" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="70" y="220" class="code">read()   blocks</text>
+  <text x="70" y="238" class="sub">no bytes and no FIN ever arrive</text>
+
+  <!-- path and break -->
+  <line x1="362" y1="170" x2="520" y2="170" stroke="#c2410c" stroke-width="3" marker-end="url(#arrOrange)"/>
+  <rect x="540" y="130" width="230" height="80" rx="10" fill="#ffedd5" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="655" y="158" text-anchor="middle" class="node">carrier NAT</text>
+  <text x="655" y="182" text-anchor="middle" class="warn">mapping dropped</text>
+  <line x1="790" y1="170" x2="832" y2="170" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="6 5"/>
+  <line x1="800" y1="152" x2="812" y2="188" stroke="#c2410c" stroke-width="3"/>
+  <line x1="814" y1="152" x2="826" y2="188" stroke="#c2410c" stroke-width="3"/>
+
+  <!-- server -->
+  <rect x="850" y="70" width="318" height="200" rx="10" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+  <text x="874" y="100" class="node">order service</text>
+  <text x="874" y="124" class="sub">holds no state for this 4-tuple</text>
+  <text x="874" y="162" class="sub">It either closed long ago, or the</text>
+  <text x="874" y="182" class="sub">packets never reach it, so it has</text>
+  <text x="874" y="202" class="sub">nothing to answer and nothing</text>
+  <text x="874" y="222" class="sub">to reset.</text>
+
+  <text x="32" y="306" class="warn">No side is at fault and no error is raised, so only something that expects a reply can notice.</text>
+
+  <!-- detectors: axis 0..150 s, 6 px/s, origin x=300 -->
+  <text x="32" y="348" class="lane">Detection time</text>
+  <line x1="300" y1="356" x2="1180" y2="356" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="300" y="348" text-anchor="middle" class="val">0</text>
+  <text x="600" y="348" text-anchor="middle" class="val">50</text>
+  <text x="900" y="348" text-anchor="middle" class="val">100</text>
+  <text x="1178" y="348" text-anchor="end" class="val">150 s</text>
+
+  <text x="32" y="394" class="lane">application heartbeat</text>
+  <text x="32" y="414" class="sub">ping, and 2 to 3 missed replies</text>
+  <rect x="300" y="376" width="180" height="36" rx="5" fill="#15803d"/>
+  <text x="390" y="400" text-anchor="middle" class="val" fill="#ffffff">10–30 s</text>
+  <text x="496" y="400" class="good">crosses the application on both ends, so it also catches a stuck process</text>
+
+  <text x="32" y="458" class="lane">HTTP/2 PING</text>
+  <rect x="300" y="440" width="240" height="36" rx="5" fill="#1d4ed8"/>
+  <text x="420" y="464" text-anchor="middle" class="val" fill="#ffffff">seconds to tens of seconds</text>
+  <text x="556" y="464" class="sub">echoed by the peer's HTTP/2 layer</text>
+
+  <text x="32" y="522" class="lane">TCP keepalive</text>
+  <rect x="300" y="504" width="360" height="36" rx="5" fill="#fb923c"/>
+  <text x="480" y="528" text-anchor="middle" class="val" fill="#ffffff">60 s tuned</text>
+  <text x="676" y="528" class="warn">over 2 h with Linux defaults, and proves only that a kernel answers</text>
+</svg>
