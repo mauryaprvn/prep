@@ -4,10 +4,7 @@
 
 > "A phone in Bangalore opens the order screen of your app. The screen needs ten API calls from your edge in Virginia, 200 ms away, and the order service behind that edge calls the catalog service 2,000 times a second. Which protocol carries each hop, how many connections are open, and what keeps them working across an idle period and a deploy?"
 
-```text
-phone (Bangalore)  ──200 ms RTT──►  edge (Virginia)  ──1 ms──►  order service  ──1 ms──►  catalog service
-     mobile network, loss and IP changes              datacenter network, low loss, high call rate
-```
+![The four hops, their round-trip times, and the two calls this note follows](assets/connections-http-and-rpc/01-request-path.svg)
 
 A round trip (RTT) is the time for one packet to reach the other end and its answer to come back. The phone's 200 ms is a realistic Bangalore-to-Virginia figure, and the 1 ms inside a datacenter is the number to carry for any same-region hop.
 
@@ -17,35 +14,21 @@ The two hops answer the prompt differently because their RTT, their loss rate, a
 
 Start with the design HTTP/1.0 used: open a connection, send one request, read the response, close. Nothing is kept, so nothing can go stale.
 
-The phone pays for the setup before any byte of the answer arrives:
+The phone pays for the setup before any byte of the answer arrives. Three round trips go by first: one for TCP, one for TLS 1.3, and one for the call itself.
 
-```text
-                                     round trips   at 200 ms RTT
-TCP handshake                             1           200 ms
-TLS 1.3 handshake                         1           200 ms
-GET /v1/orders/4217 and its response      1           200 ms
----------------------------------------------------------------
-fresh connection, TLS 1.3                 3           600 ms
-fresh connection, TLS 1.2                 4           800 ms
-```
-
-![Round trips before the response arrives, for TLS 1.2, TLS 1.3, QUIC, and a connection already open](assets/connections-http-and-rpc/01-setup-cost.svg)
+![Round trips before the response arrives, for TLS 1.2, TLS 1.3, QUIC, and a connection already open](assets/connections-http-and-rpc/03-setup-cost.svg)
 
 Two thirds of that 600 ms is setup. Ten calls one after another cost 6 s. The screen can run them on ten connections at once and finish in about 600 ms, which replaces the latency problem with ten handshakes to pay for, and section 6 shows why browsers cap that parallelism at six.
 
-### The TCP handshake
+### The handshakes, message by message
 
-```text
-client                                   server
-  SYN, seq=ISN_c          ─────────►     LISTEN → SYN_RCVD
-                          ◄─────────     SYN+ACK, seq=ISN_s, ack=ISN_c+1
-  ACK, ack=ISN_s+1        ─────────►
-  ESTABLISHED                            ESTABLISHED
-```
+![A fresh HTTPS request at 200 ms RTT: the TCP handshake, the TLS 1.3 handshake, then the call](assets/connections-http-and-rpc/02-handshakes.svg)
+
+The three round trips are three exchanges. TCP opens with SYN, SYN+ACK and ACK; TLS 1.3 follows with the client's key share, the server's key share and certificate, and the client's `Finished`; the request goes out with that last message and the response comes back one round trip later.
 
 Both sides have to agree on starting sequence numbers before either can tell a lost segment from a reordered one or a duplicate. The initial sequence number (ISN) is randomized so that an attacker who cannot see the traffic cannot guess it and inject bytes into the stream.
 
-The third packet carries the client's ACK, and the client may send its request alongside it. That is why the handshake costs one RTT of waiting rather than one and a half.
+The third packet carries the client's ACK, and the client can put its first TLS message alongside it, which is why the TCP handshake costs one round trip of waiting rather than one and a half.
 
 > [!IMPORTANT]
 > A connection is matching state in two kernels: sequence numbers, windows, and timers. No router in between holds it. The handshake proves only that both kernels held matching counters at one instant, and says nothing about whether the path still works five seconds later. Section 5 is about what happens when that stops being true.
@@ -86,14 +69,7 @@ An RSA-2048 certificate makes the server's signature several times more expensiv
 
 ### Closing the connection, and TIME_WAIT
 
-```text
-side A (closes first)                    side B
-  FIN                     ─────────►     CLOSE_WAIT (B's app must still call close)
-                          ◄─────────     ACK
-                          ◄─────────     FIN
-  ACK                     ─────────►
-  TIME_WAIT (60 s on Linux)              CLOSED
-```
+![The four-way close, which side holds TIME_WAIT, and the port ceiling that follows](assets/connections-http-and-rpc/04-close-and-timewait.svg)
 
 Each direction closes separately, so a connection where A has finished sending and still reads is legal. A socket sitting in `CLOSE_WAIT` means the local application never called `close()` on a connection the peer already finished with. That is a file descriptor leak in the application, not a network fault.
 
@@ -101,13 +77,7 @@ The side that sends the first FIN then holds that connection's 4-tuple (source I
 
 Only the side that opens connections can run out of ports, because only that side picks a fresh ephemeral source port each time. A server's listening port is shared by every connection it accepts, so `TIME_WAIT` on a server costs memory and not ports.
 
-That makes the internal hop the one at risk. The order service opens the connections to the catalog service, and closing one per call gives it a hard ceiling:
-
-```text
-ephemeral ports (Linux default 32768–60999)             28,232
-TIME_WAIT                                               60 s
-new connections/s to one (dst IP, dst port)   28,232 / 60 ≈ 470/s
-```
+That makes the internal hop the one at risk, as the right half of the figure works out. The order service opens the connections to the catalog service, and 28,232 ephemeral ports each held for 60 s allow about 470 new connections a second to one destination.
 
 The prompt asks for 2,000 calls a second to one catalog address, four times that ceiling, so `connect()` starts failing with `EADDRNOTAVAIL`. Setting `net.ipv4.tcp_tw_reuse`, widening the port range, or adding backend addresses raises the ceiling, and none of them removes the reason it exists.
 
@@ -134,15 +104,9 @@ For the order service, reuse removes the port ceiling outright. A connection it 
 
 ### The pool
 
-A client keeps its open, already-negotiated connections in a pool, keyed by where they lead:
+A client keeps its open, already-negotiated connections in a pool, keyed by where they lead.
 
-```text
-key     (scheme, host, port)
-value   idle connections to that destination
-get()   take an idle connection, or dial a new one if none is idle
-put()   return the connection once the response body has been read to the end
-reap()  close connections that have been idle longer than the idle timeout
-```
+![The pool keyed by scheme, host and port, the three operations on it, and the habit that empties it](assets/connections-http-and-rpc/05-pool.svg)
 
 The socket itself is cheap. The handshakes are what the pool is saving, which is why a pool that holds too few connections is close to having no pool at all.
 
@@ -218,7 +182,7 @@ defer func() {
 
 A pooled connection spends most of its life idle, and every hop it passes through is counting that idle time with a timer of its own. The first timer to fire closes the connection, and whoever closes it decides whether the next request fails.
 
-![Four idle timers counting the same idle period, with the carrier NAT expiring first](assets/connections-http-and-rpc/02-idle-timers.svg)
+![Four idle timers counting the same idle period, with the carrier NAT expiring first](assets/connections-http-and-rpc/06-idle-timers.svg)
 
 The figure takes one set of values: a 60 s client pool, a 120 s order service, a 350 s network load balancer, and a 45 s carrier NAT. Only the first three are configured by anyone on the team. The ranges those come from:
 
@@ -270,7 +234,7 @@ srv := &http.Server{
 
 A connection is half-open when one end still believes it is open and the other end, or a middlebox along the path, has dropped its state. No FIN was ever sent, so nothing told the surviving end.
 
-![A half-open connection: the client's write succeeds into a path with no state for it](assets/connections-http-and-rpc/03-half-open.svg)
+![A half-open connection: the client's write succeeds into a path with no state for it](assets/connections-http-and-rpc/07-half-open.svg)
 
 It arises from any of these:
 
@@ -339,6 +303,10 @@ Head-of-line blocking is the name for one slow or lost item delaying unrelated i
 
 What browsers actually do is open up to six connections per origin and accept the handshakes. HTTP/2 replaces that with one connection that carries many requests at once.
 
+![Six connections each carrying one request, against one connection whose frames interleave three streams](assets/connections-http-and-rpc/08-http2-streams.svg)
+
+A frame is the unit on the wire, and every frame names the stream it belongs to, so frames from different streams can be sent in any order and sorted out at the other end.
+
 | Concept | What it is |
 |---|---|
 | Frame | A 9-byte header (length, type, flags, stream ID) and a payload |
@@ -366,7 +334,7 @@ Each stream has a window, and a receiver that stops reading lets its window fall
 
 ### Head-of-line blocking at the transport
 
-![One lost segment under HTTP/1.1 on six connections, HTTP/2 on one, and HTTP/3 on one](assets/connections-http-and-rpc/04-hol-blocking.svg)
+![One lost segment under HTTP/1.1 on six connections, HTTP/2 on one, and HTTP/3 on one](assets/connections-http-and-rpc/09-hol-blocking.svg)
 
 TCP delivers bytes in order, and it cannot know that the bytes belong to independent streams. When one segment is lost, the receiving kernel holds every later byte it has already received until the retransmission arrives, and every stream on that connection waits with it. In the figure, the same lost segment stalls one connection out of six under HTTP/1.1 and all six streams under HTTP/2: head-of-line blocking moved from the HTTP layer down to the transport, where one connection carries everything.
 
@@ -392,9 +360,13 @@ QUIC moves streams into the transport. It runs in user space over UDP, which is 
 | Connection identity | A connection ID carried in every packet, instead of the 4-tuple |
 | Loss recovery | Packet numbers are never reused, so an ACK is never ambiguous |
 
-Combining the transport and TLS handshakes is what takes the phone's fresh request from 3 RTT to 2 RTT, which is the 400 ms bar in the section 2 figure.
+Combining the transport and TLS handshakes is what takes the phone's fresh request from 3 RTT to 2 RTT, which is the QUIC bar in the first figure of section 2.
 
-Connection migration is the part that matters for the prompt's mobile client. Because the connection is identified by its connection ID and not by the 4-tuple, the phone moving from Wi-Fi to LTE sends its next packet from a new address with the same connection ID, the server validates the new path, and the connection continues. The equivalent TCP connection would have to be rebuilt and its request retried.
+Connection migration is the part that matters for the prompt's mobile client.
+
+![A phone changing network under TCP, where the connection ends, and under QUIC, where the connection ID carries it over](assets/connections-http-and-rpc/10-quic-migration.svg)
+
+Because the connection is identified by its connection ID and not by the 4-tuple, the phone moving from Wi-Fi to LTE sends its next packet from a new address with the same connection ID, the server validates the new path, and the connection continues. The equivalent TCP connection would have to be rebuilt and its request retried.
 
 > [!IMPORTANT]
 > Migration works only if the server side routes by connection ID. An L4 load balancer that hashes the 4-tuple sends the migrated packets to a different server, which holds no state for that connection and drops them. QUIC-aware load balancers encode the server's identity inside the connection ID so that routing follows the connection.
@@ -433,7 +405,7 @@ Clients and servers settle the version per connection through ALPN, so a system 
 
 Everything so far is the same for every call: a connection, a version, and timers. An RPC style is the convention layered on top for the shape of the conversation, the encoding of the messages, and who may speak when. The prompt has two calls with different shapes, `GET /v1/orders/4217` from a phone and `GetItem(sku-91)` between two services, and they get different answers.
 
-![Four conversation shapes: one request and one response, one request and many responses, many requests and one response, and both directions at once](assets/connections-http-and-rpc/05-rpc-shapes.svg)
+![Four conversation shapes: one request and one response, one request and many responses, many requests and one response, and both directions at once](assets/connections-http-and-rpc/11-rpc-shapes.svg)
 
 ### REST
 
@@ -595,7 +567,7 @@ Sections 6 and 8 together produced a connection that lasts: the order service ho
 
 ### Balancing per connection and per call
 
-![One HTTP/2 connection through an L4 load balancer and through an L7 proxy](assets/connections-http-and-rpc/06-l4-vs-l7.svg)
+![One HTTP/2 connection through an L4 load balancer and through an L7 proxy](assets/connections-http-and-rpc/12-l4-vs-l7.svg)
 
 An L4 load balancer picks a backend when the connection is established and then forwards bytes. With one long-lived connection per client, every call from that client reaches the one backend chosen at connection time. Autoscaling adds catalog instances and existing callers send them nothing, so load stays on the original instances while the new ones sit idle and the autoscaler sees high utilisation and adds more.
 
@@ -609,7 +581,7 @@ Three fixes, most common first:
 
 The second assumption is that a process can exit when it is told to. Exiting on `SIGTERM` turns every in-flight call into a client error, and with long-lived connections it also drops the calls that were about to arrive on them.
 
-![The order in which a server stops taking traffic, and the propagation gap that makes the wait necessary](assets/connections-http-and-rpc/07-drain.svg)
+![The order in which a server stops taking traffic, and the propagation gap that makes the wait necessary](assets/connections-http-and-rpc/13-drain.svg)
 
 ```text
 1. Fail /readyz, so the load balancer and service discovery stop choosing this instance.
