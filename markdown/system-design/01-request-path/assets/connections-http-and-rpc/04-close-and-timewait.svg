@@ -1,65 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 490" width="1200" height="490"
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 502" width="1200" height="502"
      font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
   <defs>
+    <linearGradient id="gAccSoft" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#eef4ff"/><stop offset="100%" stop-color="#c3d8fe"/>
+    </linearGradient>
+    <linearGradient id="gAccBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5a93f7"/><stop offset="100%" stop-color="#1b4fd8"/>
+    </linearGradient>
+    <linearGradient id="gInk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7fafe"/><stop offset="100%" stop-color="#d4e1f2"/>
+    </linearGradient>
+
     <marker id="ink" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#64748b"/></marker>
+      <path d="M0,0 L0,6 L8,3 z" fill="#5b7596"/></marker>
     <marker id="acc" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#d97706"/></marker>
+      <path d="M0,0 L0,6 L8,3 z" fill="#2f6bf0"/></marker>
 
     <style>
-      .t   { fill: #0f172a; font-size: 21px; font-weight: 700; }
-      .h   { fill: #0f172a; font-size: 17px; font-weight: 700; }
-      .l   { fill: #334155; font-size: 15px; font-weight: 600; }
-      .s   { fill: #64748b; font-size: 14px; }
-      .m   { fill: #334155; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .mb  { fill: #0f172a; font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .t   { fill: #16243d; font-size: 21px; font-weight: 700; }
+      .h   { fill: #16243d; font-size: 17px; font-weight: 700; }
+      .l   { fill: #2f4663; font-size: 15px; font-weight: 600; }
+      .s   { fill: #5b7596; font-size: 14px; }
+      .m   { fill: #2f4663; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .mb  { fill: #16243d; font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
       .mw  { fill: #ffffff;  font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .a   { fill: #92400e; font-size: 15px; font-weight: 600; }
-      .am  { fill: #92400e; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .key { fill: #334155; font-size: 14px; }
+      .lw  { fill: #ffffff;  font-size: 15px; font-weight: 600; }
+      .a   { fill: #10306e; font-size: 15px; font-weight: 600; }
+      .am  { fill: #10306e; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .key { fill: #2f4663; font-size: 14px; }
     </style>
   </defs>
-  <rect width="1200" height="490" rx="14" fill="#f8fafc"/>
+  <rect width="1200" height="502" rx="14" fill="#f5f9ff"/>
   <text x="32" y="40" class="t">Closing a connection, and the port ceiling it creates</text>
-  <rect x="32" y="64" width="640" height="392" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+  <rect x="32" y="64" width="640" height="404" rx="10" fill="#ffffff" stroke="#dbe6f4"/>
   <text x="56" y="96" class="h">The four-way close</text>
   <text x="56" y="118" class="s">each direction closes on its own</text>
-  <text x="300" y="130" text-anchor="middle" class="l">order service</text>
-  <text x="300" y="150" text-anchor="middle" class="s">closes first</text>
-  <text x="620" y="130" text-anchor="middle" class="l">catalog service</text>
-  <line x1="300" y1="162" x2="300" y2="430" stroke="#cbd5e1" stroke-width="2"/>
-  <line x1="620" y1="162" x2="620" y2="430" stroke="#cbd5e1" stroke-width="2"/>
-  <line x1="306" y1="192" x2="610" y2="192" stroke="#64748b" stroke-width="2" marker-end="url(#ink)"/>
-  <text x="460" y="184" text-anchor="middle" class="m">FIN</text>
-  <text x="628" y="197" class="s">CLOSE_WAIT</text>
-  <line x1="614" y1="242" x2="310" y2="242" stroke="#64748b" stroke-width="2" marker-end="url(#ink)"/>
-  <text x="460" y="234" text-anchor="middle" class="m">ACK</text>
-  <line x1="614" y1="292" x2="310" y2="292" stroke="#64748b" stroke-width="2" marker-end="url(#ink)"/>
-  <text x="460" y="284" text-anchor="middle" class="m">FIN</text>
-  <text x="628" y="297" class="s">its app called close()</text>
-  <line x1="306" y1="342" x2="610" y2="342" stroke="#64748b" stroke-width="2" marker-end="url(#ink)"/>
-  <text x="460" y="334" text-anchor="middle" class="m">ACK</text>
-  <text x="628" y="347" class="s">CLOSED</text>
-  <rect x="176" y="386" width="248" height="46" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
-  <text x="300" y="414" text-anchor="middle" class="am">TIME_WAIT, 60 s</text>
-  <text x="56" y="414" class="s">holds the 4-tuple</text>
-  <rect x="696" y="64" width="472" height="392" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="190" y="146" text-anchor="middle" class="l">order service</text>
+  <text x="190" y="166" text-anchor="middle" class="s">closes first</text>
+  <text x="500" y="146" text-anchor="middle" class="l">catalog service</text>
+  <line x1="190" y1="178" x2="190" y2="440" stroke="#c2d2e6" stroke-width="2"/>
+  <line x1="500" y1="178" x2="500" y2="440" stroke="#c2d2e6" stroke-width="2"/>
+  <line x1="196" y1="208" x2="490" y2="208" stroke="#5b7596" stroke-width="2" marker-end="url(#ink)"/>
+  <text x="345" y="200" text-anchor="middle" class="m">FIN</text>
+  <text x="514" y="213" class="s">CLOSE_WAIT</text>
+  <line x1="494" y1="256" x2="200" y2="256" stroke="#5b7596" stroke-width="2" marker-end="url(#ink)"/>
+  <text x="345" y="248" text-anchor="middle" class="m">ACK</text>
+  <line x1="494" y1="304" x2="200" y2="304" stroke="#5b7596" stroke-width="2" marker-end="url(#ink)"/>
+  <text x="345" y="296" text-anchor="middle" class="m">FIN</text>
+  <text x="514" y="309" class="s">close() called</text>
+  <line x1="196" y1="352" x2="490" y2="352" stroke="#5b7596" stroke-width="2" marker-end="url(#ink)"/>
+  <text x="345" y="344" text-anchor="middle" class="m">ACK</text>
+  <text x="514" y="357" class="s">CLOSED</text>
+  <rect x="66" y="396" width="248" height="46" rx="8" fill="url(#gAccSoft)" stroke="#2f6bf0" stroke-width="1.5"/>
+  <text x="190" y="424" text-anchor="middle" class="am">TIME_WAIT, 60 s</text>
+  <text x="330" y="414" class="s">the closer holds the</text>
+  <text x="330" y="432" class="s">4-tuple, blocking its reuse</text>
+  <rect x="696" y="64" width="472" height="404" rx="10" fill="#ffffff" stroke="#dbe6f4"/>
   <text x="720" y="96" class="h">Why only the opening side runs out</text>
-  <text x="720" y="118" class="s">the closer holds the 4-tuple for 60 s</text>
-  <text x="720" y="110" class="s">A late duplicate from the old connection must not</text>
-  <text x="720" y="130" class="s">be accepted by a new one on the same four numbers.</text>
-  <rect x="720" y="152" width="424" height="58" rx="8" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
-  <text x="932" y="175" text-anchor="middle" class="m">source IP : source port → dst IP : dst port</text>
-  <text x="932" y="197" text-anchor="middle" class="s">only the source port is picked fresh each time</text>
-  <text x="720" y="248" class="l">The ceiling to one destination</text>
-  <text x="720" y="278" class="s">ephemeral ports (32768–60999)</text>
-  <text x="1144" y="278" text-anchor="end" class="mb">28,232</text>
-  <line x1="720" y1="288" x2="1144" y2="288" stroke="#e2e8f0"/>
-  <text x="720" y="312" class="s">TIME_WAIT</text>
-  <text x="1144" y="312" text-anchor="end" class="mb">60 s</text>
-  <line x1="720" y1="322" x2="1144" y2="322" stroke="#e2e8f0"/>
-  <text x="720" y="346" class="s">new connections/s</text>
-  <text x="1144" y="346" text-anchor="end" class="am">≈ 470</text>
-  <rect x="720" y="386" width="424" height="46" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
-  <text x="932" y="414" text-anchor="middle" class="a">the order service needs 2,000/s, four times that</text>
+  <text x="720" y="124" class="s">A late duplicate from the connection that just ended</text>
+  <text x="720" y="144" class="s">must not be accepted by a new one on the same</text>
+  <text x="720" y="164" class="s">four numbers.</text>
+  <rect x="720" y="184" width="424" height="62" rx="8" fill="url(#gInk)" stroke="#c2d2e6" stroke-width="1.5"/>
+  <text x="932" y="209" text-anchor="middle" class="m">src IP : src port → dst IP : dst port</text>
+  <text x="932" y="231" text-anchor="middle" class="s">only the source port is picked fresh each time</text>
+  <text x="720" y="288" class="l">The ceiling to one destination</text>
+  <text x="720" y="318" class="s">ephemeral ports (32768–60999)</text>
+  <text x="1144" y="318" text-anchor="end" class="mb">28,232</text>
+  <line x1="720" y1="328" x2="1144" y2="328" stroke="#dbe6f4"/>
+  <text x="720" y="350" class="s">TIME_WAIT</text>
+  <text x="1144" y="350" text-anchor="end" class="mb">60 s</text>
+  <line x1="720" y1="360" x2="1144" y2="360" stroke="#dbe6f4"/>
+  <text x="720" y="382" class="s">new connections/s</text>
+  <text x="1144" y="382" text-anchor="end" class="am">≈ 470</text>
+  <rect x="720" y="398" width="424" height="46" rx="8" fill="url(#gAccSoft)" stroke="#2f6bf0" stroke-width="1.5"/>
+  <text x="932" y="426" text-anchor="middle" class="a">the order service needs 2,000/s, four times that</text>
 </svg>

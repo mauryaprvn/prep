@@ -1,53 +1,64 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 444" width="1200" height="444"
      font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
   <defs>
+    <linearGradient id="gAccSoft" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#eef4ff"/><stop offset="100%" stop-color="#c3d8fe"/>
+    </linearGradient>
+    <linearGradient id="gAccBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5a93f7"/><stop offset="100%" stop-color="#1b4fd8"/>
+    </linearGradient>
+    <linearGradient id="gInk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7fafe"/><stop offset="100%" stop-color="#d4e1f2"/>
+    </linearGradient>
+
     <marker id="ink" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#64748b"/></marker>
+      <path d="M0,0 L0,6 L8,3 z" fill="#5b7596"/></marker>
     <marker id="acc" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#d97706"/></marker>
+      <path d="M0,0 L0,6 L8,3 z" fill="#2f6bf0"/></marker>
 
     <style>
-      .t   { fill: #0f172a; font-size: 21px; font-weight: 700; }
-      .h   { fill: #0f172a; font-size: 17px; font-weight: 700; }
-      .l   { fill: #334155; font-size: 15px; font-weight: 600; }
-      .s   { fill: #64748b; font-size: 14px; }
-      .m   { fill: #334155; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .mb  { fill: #0f172a; font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .t   { fill: #16243d; font-size: 21px; font-weight: 700; }
+      .h   { fill: #16243d; font-size: 17px; font-weight: 700; }
+      .l   { fill: #2f4663; font-size: 15px; font-weight: 600; }
+      .s   { fill: #5b7596; font-size: 14px; }
+      .m   { fill: #2f4663; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .mb  { fill: #16243d; font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
       .mw  { fill: #ffffff;  font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .a   { fill: #92400e; font-size: 15px; font-weight: 600; }
-      .am  { fill: #92400e; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .key { fill: #334155; font-size: 14px; }
+      .lw  { fill: #ffffff;  font-size: 15px; font-weight: 600; }
+      .a   { fill: #10306e; font-size: 15px; font-weight: 600; }
+      .am  { fill: #10306e; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .key { fill: #2f4663; font-size: 14px; }
     </style>
   </defs>
-  <rect width="1200" height="444" rx="14" fill="#f8fafc"/>
+  <rect width="1200" height="444" rx="14" fill="#f5f9ff"/>
   <text x="32" y="40" class="t">Draining one instance, and the gap that makes the wait necessary</text>
-  <line x1="200" y1="88" x2="200" y2="396" stroke="#e2e8f0"/>
+  <line x1="200" y1="88" x2="200" y2="396" stroke="#dbe6f4"/>
   <text x="200" y="80" text-anchor="middle" class="m">0</text>
-  <line x1="504" y1="88" x2="504" y2="396" stroke="#e2e8f0"/>
+  <line x1="504" y1="88" x2="504" y2="396" stroke="#dbe6f4"/>
   <text x="504" y="80" text-anchor="middle" class="m">10</text>
-  <line x1="808" y1="88" x2="808" y2="396" stroke="#e2e8f0"/>
+  <line x1="808" y1="88" x2="808" y2="396" stroke="#dbe6f4"/>
   <text x="808" y="80" text-anchor="middle" class="m">20</text>
-  <line x1="1112" y1="88" x2="1112" y2="396" stroke="#e2e8f0"/>
+  <line x1="1112" y1="88" x2="1112" y2="396" stroke="#dbe6f4"/>
   <text x="1112" y="80" text-anchor="middle" class="m">30 s</text>
-  <line x1="1112" y1="88" x2="1112" y2="396" stroke="#b45309" stroke-width="2" stroke-dasharray="7 5"/>
+  <line x1="1112" y1="88" x2="1112" y2="396" stroke="#1b4fd8" stroke-width="2" stroke-dasharray="7 5"/>
   <text x="1102" y="418" text-anchor="end" class="am">SIGKILL at terminationGracePeriodSeconds</text>
   <text x="32" y="142" class="l">server process</text>
   <text x="32" y="162" class="s">what the code does</text>
-  <rect x="200" y="118" width="304" height="44" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="200" y="118" width="304" height="44" rx="6" fill="url(#gInk)" stroke="#8fa6c2" stroke-width="1.5"/>
   <text x="352" y="146" text-anchor="middle" class="m">2. sleep and wait</text>
-  <rect x="504" y="118" width="243" height="44" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="504" y="118" width="243" height="44" rx="6" fill="url(#gInk)" stroke="#8fa6c2" stroke-width="1.5"/>
   <text x="625" y="146" text-anchor="middle" class="m">4. finish in-flight calls</text>
-  <rect x="747" y="118" width="91" height="44" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="747" y="118" width="91" height="44" rx="6" fill="url(#gInk)" stroke="#8fa6c2" stroke-width="1.5"/>
   <text x="792" y="146" text-anchor="middle" class="s">5. exit</text>
   <text x="200" y="190" class="mb">1. SIGTERM, /readyz fails</text>
   <text x="504" y="190" class="mb">3. GOAWAY / Connection: close</text>
   <text x="32" y="266" class="l">load balancer</text>
   <text x="32" y="286" class="s">what it actually does</text>
-  <rect x="200" y="242" width="212" height="44" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
-  <text x="306" y="270" text-anchor="middle" class="am">still routing here</text>
-  <rect x="412" y="242" width="699" height="44" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <rect x="200" y="242" width="212" height="44" rx="6" fill="url(#gAccBar)" stroke="#1b4fd8" stroke-width="1.5"/>
+  <text x="306" y="270" text-anchor="middle" class="mw">still routing here</text>
+  <rect x="412" y="242" width="699" height="44" rx="6" fill="url(#gInk)" stroke="#c2d2e6"/>
   <text x="762" y="270" text-anchor="middle" class="s">deregistered; no new connections arrive</text>
   <text x="200" y="320" class="a">The process cannot observe this moment, so it has to outwait it.</text>
-  <rect x="200" y="340" width="972" height="52" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <rect x="200" y="340" width="972" height="52" rx="8" fill="url(#gAccSoft)" stroke="#2f6bf0" stroke-width="1.5"/>
   <text x="686" y="371" text-anchor="middle" class="a">Skip step 2 and the listener closes inside the shaded band, so traffic still routed here is answered with connection-refused.</text>
 </svg>

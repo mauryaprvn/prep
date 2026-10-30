@@ -1,63 +1,74 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 646" width="1200" height="646"
      font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
   <defs>
+    <linearGradient id="gAccSoft" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#eef4ff"/><stop offset="100%" stop-color="#c3d8fe"/>
+    </linearGradient>
+    <linearGradient id="gAccBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5a93f7"/><stop offset="100%" stop-color="#1b4fd8"/>
+    </linearGradient>
+    <linearGradient id="gInk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7fafe"/><stop offset="100%" stop-color="#d4e1f2"/>
+    </linearGradient>
+
     <marker id="ink" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#64748b"/></marker>
+      <path d="M0,0 L0,6 L8,3 z" fill="#5b7596"/></marker>
     <marker id="acc" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L8,3 z" fill="#d97706"/></marker>
+      <path d="M0,0 L0,6 L8,3 z" fill="#2f6bf0"/></marker>
 
     <style>
-      .t   { fill: #0f172a; font-size: 21px; font-weight: 700; }
-      .h   { fill: #0f172a; font-size: 17px; font-weight: 700; }
-      .l   { fill: #334155; font-size: 15px; font-weight: 600; }
-      .s   { fill: #64748b; font-size: 14px; }
-      .m   { fill: #334155; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .mb  { fill: #0f172a; font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .t   { fill: #16243d; font-size: 21px; font-weight: 700; }
+      .h   { fill: #16243d; font-size: 17px; font-weight: 700; }
+      .l   { fill: #2f4663; font-size: 15px; font-weight: 600; }
+      .s   { fill: #5b7596; font-size: 14px; }
+      .m   { fill: #2f4663; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .mb  { fill: #16243d; font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
       .mw  { fill: #ffffff;  font-size: 15px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .a   { fill: #92400e; font-size: 15px; font-weight: 600; }
-      .am  { fill: #92400e; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .key { fill: #334155; font-size: 14px; }
+      .lw  { fill: #ffffff;  font-size: 15px; font-weight: 600; }
+      .a   { fill: #10306e; font-size: 15px; font-weight: 600; }
+      .am  { fill: #10306e; font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .key { fill: #2f4663; font-size: 14px; }
     </style>
   </defs>
-  <rect width="1200" height="646" rx="14" fill="#f8fafc"/>
+  <rect width="1200" height="646" rx="14" fill="#f5f9ff"/>
   <text x="32" y="40" class="t">A fresh HTTPS request at 200 ms RTT, message by message</text>
   <text x="330" y="96" text-anchor="middle" class="h">client</text>
   <text x="900" y="96" text-anchor="middle" class="h">server</text>
-  <line x1="330" y1="108" x2="330" y2="560" stroke="#cbd5e1" stroke-width="2"/>
-  <line x1="900" y1="108" x2="900" y2="560" stroke="#cbd5e1" stroke-width="2"/>
-  <line x1="336" y1="140" x2="890" y2="140" stroke="#64748b" stroke-width="2" marker-end="url(#ink)"/>
+  <line x1="330" y1="108" x2="330" y2="560" stroke="#c2d2e6" stroke-width="2"/>
+  <line x1="900" y1="108" x2="900" y2="560" stroke="#c2d2e6" stroke-width="2"/>
+  <line x1="336" y1="140" x2="890" y2="140" stroke="#5b7596" stroke-width="2" marker-end="url(#ink)"/>
   <text x="615" y="132" text-anchor="middle" class="m">SYN</text>
   <text x="920" y="145" class="s">TCP</text>
-  <line x1="894" y1="180" x2="340" y2="180" stroke="#64748b" stroke-width="2" marker-end="url(#ink)"/>
+  <line x1="894" y1="180" x2="340" y2="180" stroke="#5b7596" stroke-width="2" marker-end="url(#ink)"/>
   <text x="615" y="172" text-anchor="middle" class="m">SYN + ACK</text>
-  <line x1="336" y1="220" x2="890" y2="220" stroke="#64748b" stroke-width="2" marker-end="url(#ink)"/>
+  <line x1="336" y1="220" x2="890" y2="220" stroke="#5b7596" stroke-width="2" marker-end="url(#ink)"/>
   <text x="615" y="212" text-anchor="middle" class="m">ACK</text>
   <text x="920" y="225" class="s">ESTABLISHED</text>
-  <line x1="336" y1="290" x2="890" y2="290" stroke="#64748b" stroke-width="2" marker-end="url(#ink)"/>
+  <line x1="336" y1="290" x2="890" y2="290" stroke="#5b7596" stroke-width="2" marker-end="url(#ink)"/>
   <text x="615" y="282" text-anchor="middle" class="m">ClientHello + key_share</text>
   <text x="920" y="295" class="s">TLS 1.3</text>
-  <line x1="894" y1="330" x2="340" y2="330" stroke="#64748b" stroke-width="2" marker-end="url(#ink)"/>
+  <line x1="894" y1="330" x2="340" y2="330" stroke="#5b7596" stroke-width="2" marker-end="url(#ink)"/>
   <text x="615" y="322" text-anchor="middle" class="m">ServerHello + key_share, cert, Finished</text>
-  <line x1="336" y1="370" x2="890" y2="370" stroke="#64748b" stroke-width="2" marker-end="url(#ink)"/>
+  <line x1="336" y1="370" x2="890" y2="370" stroke="#5b7596" stroke-width="2" marker-end="url(#ink)"/>
   <text x="615" y="362" text-anchor="middle" class="m">Finished</text>
   <text x="920" y="375" class="s">keys agreed</text>
-  <line x1="336" y1="440" x2="890" y2="440" stroke="#64748b" stroke-width="2" marker-end="url(#ink)"/>
+  <line x1="336" y1="440" x2="890" y2="440" stroke="#5b7596" stroke-width="2" marker-end="url(#ink)"/>
   <text x="615" y="432" text-anchor="middle" class="m">GET /v1/orders/4217</text>
-  <line x1="894" y1="480" x2="340" y2="480" stroke="#64748b" stroke-width="2" marker-end="url(#ink)"/>
+  <line x1="894" y1="480" x2="340" y2="480" stroke="#5b7596" stroke-width="2" marker-end="url(#ink)"/>
   <text x="615" y="472" text-anchor="middle" class="m">200 OK</text>
-  <line x1="90" y1="118" x2="1150" y2="118" stroke="#e2e8f0" stroke-dasharray="5 6"/>
+  <line x1="90" y1="118" x2="1150" y2="118" stroke="#dbe6f4" stroke-dasharray="5 6"/>
   <text x="80" y="123" text-anchor="end" class="mb">0 ms</text>
-  <line x1="90" y1="258" x2="1150" y2="258" stroke="#e2e8f0" stroke-dasharray="5 6"/>
+  <line x1="90" y1="258" x2="1150" y2="258" stroke="#dbe6f4" stroke-dasharray="5 6"/>
   <text x="80" y="263" text-anchor="end" class="mb">200 ms</text>
-  <line x1="90" y1="408" x2="1150" y2="408" stroke="#e2e8f0" stroke-dasharray="5 6"/>
+  <line x1="90" y1="408" x2="1150" y2="408" stroke="#dbe6f4" stroke-dasharray="5 6"/>
   <text x="80" y="413" text-anchor="end" class="mb">400 ms</text>
-  <line x1="90" y1="500" x2="1150" y2="500" stroke="#e2e8f0" stroke-dasharray="5 6"/>
+  <line x1="90" y1="500" x2="1150" y2="500" stroke="#dbe6f4" stroke-dasharray="5 6"/>
   <text x="80" y="505" text-anchor="end" class="mb">600 ms</text>
   <text x="100" y="196" class="s">1 RTT</text>
   <text x="100" y="346" class="s">1 RTT</text>
   <text x="100" y="456" class="s">1 RTT</text>
-  <line x1="90" y1="500" x2="1150" y2="500" stroke="#d97706" stroke-width="2"/>
+  <line x1="90" y1="500" x2="1150" y2="500" stroke="#2f6bf0" stroke-width="2"/>
   <text x="1150" y="522" text-anchor="end" class="a">the first byte of the answer, 600 ms after the client started</text>
-  <rect x="32" y="566" width="1136" height="52" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <rect x="32" y="566" width="1136" height="52" rx="8" fill="url(#gAccSoft)" stroke="#2f6bf0" stroke-width="1.5"/>
   <text x="600" y="597" text-anchor="middle" class="a">TLS 1.2 puts one more round trip between ClientHello and the finished handshake, which moves this line to 800 ms.</text>
 </svg>
