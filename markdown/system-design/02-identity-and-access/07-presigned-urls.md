@@ -2,7 +2,7 @@
 
 > A pre-signed URL is an ordinary HTTP request that someone with credentials has **pre-authorized**, by attaching a cryptographic proof to the URL itself. The holder needs no credentials of their own — they just make the request.
 
-This note is the storage-flavored sequel to [Public-Key Cryptography, API Keys, Sessions, JWTs, And SSO](01-public-key-cryptography-and-auth.md). That note introduces HMAC request signing in the abstract. A pre-signed URL is the most widely deployed application of exactly that idea, so we pick the story up from there and follow one object all the way through.
+This note is the storage-flavored sequel to [Public-Key Cryptography, API Keys, Sessions, JWTs, And SSO](01-public-key-cryptography.md). That note introduces HMAC request signing in the abstract. A pre-signed URL is the most widely deployed application of exactly that idea, so we pick the story up from there and follow one object all the way through.
 
 We will keep returning to one question: **what does the store actually have to remember to let this request through?** The answer — for S3, *nothing* — is the whole point, and it explains every quirk that follows.
 
@@ -27,7 +27,7 @@ So the real question becomes: can the client talk to the store **directly**, whi
 
 That is what a pre-signed URL buys you. Your service stops carrying bytes and starts handing out **pre-authorized URLs**. The client takes the URL straight to the store; you are out of the data path entirely.
 
-![Proxy every byte versus handing out a pre-signed URL](assets/presigned-urls-and-pre-authenticated-requests/01-proxy-vs-presigned.svg)
+![Proxy every byte versus handing out a pre-signed URL](assets/presigned-urls/01-proxy-vs-presigned.svg)
 
 The catch is the obvious one: if the client talks to S3 directly and the client has no AWS credentials, **how does S3 know the request is allowed?** The answer is hiding in the URL.
 
@@ -35,7 +35,7 @@ The catch is the obvious one: if the client talks to S3 directly and the client 
 
 A pre-signed URL is your normal object URL plus a handful of `X-Amz-*` query parameters. Together they describe the request being authorized *and* carry the proof that it was authorized.
 
-![Anatomy of a pre-signed URL: credential scope, date, expiry, signed headers, signature](assets/presigned-urls-and-pre-authenticated-requests/02-url-anatomy.svg)
+![Anatomy of a pre-signed URL: credential scope, date, expiry, signed headers, signature](assets/presigned-urls/02-url-anatomy.svg)
 
 The piece that matters most is the last one, `X-Amz-Signature`. Everything else — the bucket, the key, the expiry, the signed headers — is the *input*; the signature is a fingerprint computed over all of it. Tamper with any signed field and the fingerprint stops matching. So the natural next question is: where does that fingerprint come from, and who can make one?
 
@@ -43,7 +43,7 @@ The piece that matters most is the last one, `X-Amz-Signature`. Everything else 
 
 Only someone holding the **Secret Access Key** can produce the signature, and they produce it **entirely offline** — there is no call to AWS when you pre-sign. The SDK derives a short-lived *signing key* by chaining HMACs (which scopes the key to a date, region, and service), then signs a canonicalized form of the request with it.
 
-![Signing-key derivation chain and the canonical request being signed](assets/presigned-urls-and-pre-authenticated-requests/04-signing-key-derivation.svg)
+![Signing-key derivation chain and the canonical request being signed](assets/presigned-urls/04-signing-key-derivation.svg)
 
 In exact bytes, the inputs look like this:
 
@@ -75,7 +75,7 @@ There is almost nothing to say about the holder's side, and that is the feature.
 
 When the request lands, S3 does **not** look the URL up anywhere. It reads the Access Key ID out of the credential, fetches the matching secret key (AWS holds it too), rebuilds the exact same canonical request from the incoming HTTP request, and **recomputes the same HMAC**. If its result equals the `X-Amz-Signature` in the URL, the request is authentic and untampered.
 
-![Sign offline on the left, verify by recomputing the same HMAC on the right](assets/presigned-urls-and-pre-authenticated-requests/03-sign-verify-flow.svg)
+![Sign offline on the left, verify by recomputing the same HMAC on the right](assets/presigned-urls/03-sign-verify-flow.svg)
 
 Only after the signature matches does S3 check the rest: is `now` still inside `X-Amz-Date + X-Amz-Expires`, and does **the principal who signed it** still have IAM (and bucket-policy) permission for this exact operation? Pass all three gates and the bytes flow; fail any and you get a `403`.
 
@@ -111,7 +111,7 @@ SigV4 caps `X-Amz-Expires` at 7 days (604800 seconds). And there is a subtle tra
 
 Everything above assumes the S3 / Azure-SAS model: embed a signature, recompute it, store nothing. Oracle's **Pre-Authenticated Request** (the term the question often starts with) makes the opposite choice. Creating a PAR is an API call: the cloud generates a random opaque token, **stores it server-side** with its policy, and hands you a URL containing that token. Validation is a *lookup*, not a recomputation.
 
-![Stateless recompute (S3) versus stateful token lookup (OCI PAR), and why revocation differs](assets/presigned-urls-and-pre-authenticated-requests/05-stateless-vs-stateful.svg)
+![Stateless recompute (S3) versus stateful token lookup (OCI PAR), and why revocation differs](assets/presigned-urls/05-stateless-vs-stateful.svg)
 
 That one change — store the token — is what gives OCI the thing S3 cannot do: you can list outstanding PARs and **delete one to revoke it instantly**. The price is server-side state to manage. Azure SAS sits in between: it is HMAC-signed and stateless like S3, but you can optionally bind it to a server-side **stored access policy** to get a revocation handle without per-token storage.
 
