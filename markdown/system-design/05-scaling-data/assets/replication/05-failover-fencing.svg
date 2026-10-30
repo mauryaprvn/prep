@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="ag" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#475467"/></marker>
+    <marker id="ab" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#2563eb"/></marker>
+    <style>
+      .title { fill:#101828; font-size:20px; font-weight:700; }
+      .head  { fill:#101828; font-size:15px; font-weight:700; }
+      .msg   { fill:#344054; font-size:15px; }
+      .acc   { fill:#1d4ed8; font-size:15px; font-weight:600; }
+      .bad   { fill:#9a3412; font-size:15px; }
+      .badb  { fill:#9a3412; font-size:15px; font-weight:700; }
+      .good  { fill:#15803d; font-size:15px; font-weight:700; }
+      .mono  { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:14px; }
+    </style>
+  </defs>
+  <rect width="1200" height="600" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">The old leader returns, and the check that stops it from writing</text>
+
+  <rect x="60"  y="66" width="200" height="44" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="160" y="94" text-anchor="middle" class="head">etcd: the lease</text>
+  <rect x="370" y="66" width="200" height="44" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="470" y="94" text-anchor="middle" class="head">node A, old leader</text>
+  <rect x="690" y="66" width="200" height="44" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="790" y="94" text-anchor="middle" class="head">node B, follower</text>
+  <rect x="990" y="66" width="190" height="44" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="1085" y="94" text-anchor="middle" class="head">proxy</text>
+
+  <line x1="160"  y1="110" x2="160"  y2="512" stroke="#d0d5dd" stroke-dasharray="5 5"/>
+  <line x1="470"  y1="110" x2="470"  y2="512" stroke="#d0d5dd" stroke-dasharray="5 5"/>
+  <line x1="790"  y1="110" x2="790"  y2="512" stroke="#d0d5dd" stroke-dasharray="5 5"/>
+  <line x1="1085" y1="110" x2="1085" y2="512" stroke="#d0d5dd" stroke-dasharray="5 5"/>
+
+  <text x="315" y="150" text-anchor="middle" class="msg">1 · A holds the lease, term <tspan class="mono">7</tspan></text>
+  <line x1="164" y1="164" x2="464" y2="164" stroke="#475467" stroke-width="2" marker-end="url(#ag)"/>
+
+  <rect x="300" y="190" width="420" height="68" rx="10" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="510" y="216" text-anchor="middle" class="bad">2 · A loses the network and keeps its disk. It still holds</text>
+  <text x="510" y="240" text-anchor="middle" class="bad">20 ms of commits that no other node has.</text>
+
+  <text x="475" y="300" text-anchor="middle" class="acc">3 · the lease expires, B takes it with term <tspan class="mono">8</tspan>, and promotes</text>
+  <line x1="164" y1="314" x2="784" y2="314" stroke="#2563eb" stroke-width="2" marker-end="url(#ab)"/>
+
+  <rect x="940" y="340" width="240" height="44" rx="10" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="1060" y="368" text-anchor="middle" class="bad">4 · a write for A, term <tspan class="mono">7</tspan></text>
+
+  <line x1="1081" y1="414" x2="1020" y2="414" stroke="#c2410c" stroke-width="2" stroke-dasharray="6 4"/>
+  <path d="M1000,404 L1020,424 M1020,404 L1000,424" stroke="#c2410c" stroke-width="3"/>
+  <rect x="630" y="392" width="352" height="44" rx="10" fill="#ecfdf5" stroke="#86efac"/>
+  <text x="806" y="420" text-anchor="middle" class="good">5 · the proxy rejects it: term 7 &lt; term 8</text>
+
+  <rect x="250" y="458" width="440" height="44" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="470" y="486" text-anchor="middle" class="msg">6 · A demotes itself, and <tspan class="mono">pg_rewind</tspan> drops its extra commits</text>
+
+  <rect x="32" y="528" width="1136" height="56" rx="10" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="600" y="562" text-anchor="middle" class="badb">Without step 5, node A and node B both accept writes for account 42, which is split brain.</text>
+</svg>

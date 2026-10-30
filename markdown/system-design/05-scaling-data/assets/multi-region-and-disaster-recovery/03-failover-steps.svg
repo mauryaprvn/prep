@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <style>
+    .title { fill:#101828; font-size:20px; font-weight:700; }
+    .clk   { fill:#101828; font-size:15px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .st    { fill:#101828; font-size:16px; font-weight:700; }
+    .ds    { fill:#475467; font-size:15px; }
+    .tag   { fill:#1d4ed8; font-size:14px; font-weight:700; }
+    .tagg  { fill:#15803d; font-size:14px; font-weight:700; }
+    .bar   { fill:#475467; font-size:14px; }
+    .foot  { fill:#344054; font-size:15px; }
+  </style>
+  <rect width="1200" height="470" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">The order of a region failover, and the clock against a fifteen minute target</text>
+
+  <rect x="32" y="70" width="1136" height="48" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="56" y="100" class="clk">0:00</text>
+  <text x="140" y="100" class="st">declare</text>
+  <text x="330" y="100" class="ds">one named role decides that the region is gone</text>
+  <text x="1144" y="100" text-anchor="end" class="tag">a human, not a health check</text>
+
+  <rect x="32" y="126" width="1136" height="48" rx="8" fill="#ecfdf5" stroke="#86efac"/>
+  <text x="56" y="156" class="clk">0:01</text>
+  <text x="140" y="156" class="st">fence</text>
+  <text x="330" y="156" class="ds">revoke the old term, so no writer in us-east-1 can land data</text>
+  <text x="1144" y="156" text-anchor="end" class="tagg">before the promotion, never after</text>
+
+  <rect x="32" y="182" width="1136" height="48" rx="8" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="56" y="212" class="clk">0:02</text>
+  <text x="140" y="212" class="st">promote</text>
+  <text x="330" y="212" class="ds">us-west-2 ends recovery and opens for writes</text>
+
+  <rect x="32" y="238" width="1136" height="48" rx="8" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="56" y="268" class="clk">0:04</text>
+  <text x="140" y="268" class="st">scale</text>
+  <text x="330" y="268" class="ds">the warm fleet grows to carry the full load</text>
+
+  <rect x="32" y="294" width="1136" height="48" rx="8" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="56" y="324" class="clk">0:08</text>
+  <text x="140" y="324" class="st">reroute</text>
+  <text x="330" y="324" class="ds">DNS or the global load balancer sends traffic west</text>
+
+  <rect x="32" y="350" width="1136" height="48" rx="8" fill="#ecfdf5" stroke="#86efac"/>
+  <text x="56" y="380" class="clk">0:12</text>
+  <text x="140" y="380" class="st">verify</text>
+  <text x="330" y="380" class="ds">write one payment and read it back, end to end</text>
+  <text x="1144" y="380" text-anchor="end" class="tagg">the step that ends the incident</text>
+
+  <rect x="32" y="418" width="904" height="30" rx="6" fill="#2563eb"/>
+  <rect x="936" y="418" width="232" height="30" rx="6" fill="#e4e7ec" stroke="#d0d5dd"/>
+  <text x="484" y="439" text-anchor="middle" class="clk" fill="#ffffff">RTO 12 minutes</text>
+  <text x="1052" y="439" text-anchor="middle" class="bar">target 15</text>
+</svg>

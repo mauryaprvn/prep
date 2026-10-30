@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 450" width="1200" height="450"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <style>
+    .title { fill:#101828; font-size:20px; font-weight:700; }
+    .rt    { fill:#101828; font-size:16px; font-weight:700; }
+    .rs    { fill:#667085; font-size:14px; }
+    .ms    { fill:#1d4ed8; font-size:16px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .mso   { fill:#9a3412; font-size:16px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .msw   { fill:#ffffff; font-size:16px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .foot  { fill:#344054; font-size:15px; }
+  </style>
+  <rect width="1200" height="450" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">What a commit waits for, and the commits in flight at 60,000 writes a second</text>
+
+  <text x="32" y="100" class="rt">a quorum of zones, one region</text>
+  <text x="32" y="124" class="rs">60 commits in flight</text>
+  <rect x="380" y="86" width="11" height="32" rx="3" fill="#2563eb"/>
+  <text x="404" y="110" class="ms">1 ms</text>
+
+  <text x="32" y="192" class="rt">a quorum of three nearby regions</text>
+  <text x="32" y="216" class="rs">720 commits in flight, and RPO is zero</text>
+  <rect x="380" y="178" width="127" height="32" rx="3" fill="#2563eb"/>
+  <text x="520" y="202" class="ms">12 ms</text>
+
+  <text x="32" y="284" class="rt">synchronous to one far region</text>
+  <text x="32" y="308" class="rs">4,200 commits in flight, for the same work</text>
+  <rect x="380" y="270" width="740" height="32" rx="3" fill="#c2410c"/>
+  <text x="750" y="294" text-anchor="middle" class="msw">70 ms</text>
+
+  <rect x="32" y="350" width="1136" height="76" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="600" y="380" text-anchor="middle" class="foot">3,900 km at 200,000 km/s in fibre is a 39 ms round trip, and real paths measure 60 to 70 ms.</text>
+  <text x="600" y="408" text-anchor="middle" class="foot">No protocol removes that. A third nearby region replaces the distance with the second-nearest one.</text>
+</svg>

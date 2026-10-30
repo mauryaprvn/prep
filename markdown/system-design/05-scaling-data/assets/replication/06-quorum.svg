@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="qb" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#2563eb"/></marker>
+    <marker id="qg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#475467"/></marker>
+    <style>
+      .title { fill:#101828; font-size:20px; font-weight:700; }
+      .ptitle{ fill:#101828; font-size:16px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .rep   { fill:#101828; font-size:17px; font-weight:700; }
+      .val   { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:15px; fill:#475467; }
+      .valn  { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:15px; fill:#1d4ed8; font-weight:700; }
+      .lab   { fill:#475467; font-size:14px; }
+      .good  { fill:#15803d; font-size:15px; font-weight:700; }
+      .bad   { fill:#9a3412; font-size:15px; font-weight:700; }
+      .foot  { fill:#1e3a8a; font-size:15px; }
+    </style>
+  </defs>
+  <rect width="1200" height="470" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">Two quorum settings over the same three replicas of account 42</text>
+
+  <rect x="32" y="64" width="544" height="306" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="304" y="96" text-anchor="middle" class="ptitle">N = 3 · W = 2 · R = 2 · R + W &gt; N</text>
+  <text x="304" y="128" text-anchor="middle" class="lab">the write reaches A and B</text>
+  <line x1="138" y1="138" x2="138" y2="162" stroke="#2563eb" stroke-width="2" marker-end="url(#qb)"/>
+  <line x1="304" y1="138" x2="304" y2="162" stroke="#2563eb" stroke-width="2" marker-end="url(#qb)"/>
+  <rect x="68"  y="170" width="140" height="74" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <rect x="234" y="170" width="140" height="74" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <rect x="400" y="170" width="140" height="74" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="138" y="199" text-anchor="middle" class="rep">A</text>
+  <text x="304" y="199" text-anchor="middle" class="rep">B</text>
+  <text x="470" y="199" text-anchor="middle" class="rep">C</text>
+  <text x="138" y="228" text-anchor="middle" class="valn">97500</text>
+  <text x="304" y="228" text-anchor="middle" class="valn">97500</text>
+  <text x="470" y="228" text-anchor="middle" class="val">100000</text>
+  <line x1="304" y1="276" x2="304" y2="252" stroke="#475467" stroke-width="2" marker-end="url(#qg)"/>
+  <line x1="470" y1="276" x2="470" y2="252" stroke="#475467" stroke-width="2" marker-end="url(#qg)"/>
+  <text x="304" y="298" text-anchor="middle" class="lab">the read asks B and C</text>
+  <rect x="68" y="314" width="472" height="42" rx="10" fill="#ecfdf5" stroke="#86efac"/>
+  <text x="304" y="341" text-anchor="middle" class="good">B is in both sets, so the read returns 97500</text>
+
+  <rect x="624" y="64" width="544" height="306" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="896" y="96" text-anchor="middle" class="ptitle">N = 3 · W = 2 · R = 1 · R + W = N</text>
+  <text x="896" y="128" text-anchor="middle" class="lab">the write reaches A and B</text>
+  <line x1="730" y1="138" x2="730" y2="162" stroke="#2563eb" stroke-width="2" marker-end="url(#qb)"/>
+  <line x1="896" y1="138" x2="896" y2="162" stroke="#2563eb" stroke-width="2" marker-end="url(#qb)"/>
+  <rect x="660"  y="170" width="140" height="74" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <rect x="826"  y="170" width="140" height="74" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <rect x="992"  y="170" width="140" height="74" rx="10" fill="#fff7ed" stroke="#fdba74" stroke-width="2"/>
+  <text x="730"  y="199" text-anchor="middle" class="rep">A</text>
+  <text x="896"  y="199" text-anchor="middle" class="rep">B</text>
+  <text x="1062" y="199" text-anchor="middle" class="rep">C</text>
+  <text x="730"  y="228" text-anchor="middle" class="valn">97500</text>
+  <text x="896"  y="228" text-anchor="middle" class="valn">97500</text>
+  <text x="1062" y="228" text-anchor="middle" class="val">100000</text>
+  <line x1="1062" y1="276" x2="1062" y2="252" stroke="#c2410c" stroke-width="2" marker-end="url(#qg)"/>
+  <text x="1062" y="298" text-anchor="middle" class="lab">the read asks C alone</text>
+  <rect x="660" y="314" width="472" height="42" rx="10" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="896" y="341" text-anchor="middle" class="bad">C was never written, so the read returns 100000</text>
+
+  <rect x="32" y="390" width="1136" height="56" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="600" y="424" text-anchor="middle" class="foot">R + W &gt; N forces the read set and the write set to share at least one replica. Equality gives no such guarantee.</text>
+</svg>

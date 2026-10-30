@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="g1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L7,3 z" fill="#98a2b3"/>
+    </marker>
+    <marker id="o1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L7,3 z" fill="#c2410c"/>
+    </marker>
+    <style>
+      .title { fill:#101828; font-size:20px; font-weight:700; }
+      .lane  { fill:#101828; font-size:15px; font-weight:700; }
+      .body  { fill:#475467; font-size:14px; }
+      .mono  { fill:#1d4ed8; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .monog { fill:#15803d; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .axis  { fill:#667085; font-size:14px; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .warn  { fill:#9a3412; font-size:15px; font-weight:600; }
+      .warnb { fill:#9a3412; font-size:15px; }
+      .neut  { fill:#344054; font-size:15px; }
+    </style>
+  </defs>
+  <rect width="1200" height="480" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">The commits that exist on one node when the leader dies</text>
+
+  <text x="1168" y="62" text-anchor="end" class="warnb">the leader's host dies</text>
+  <rect x="730" y="70" width="420" height="270" rx="10" fill="#fff7ed" stroke="#fdba74" stroke-dasharray="6 4"/>
+  <line x1="1150" y1="70" x2="1150" y2="340" stroke="#c2410c" stroke-width="2.5" stroke-dasharray="7 5"/>
+
+  <text x="32" y="156" class="lane">leader</text>
+  <line x1="130" y1="150" x2="1160" y2="150" stroke="#d0d5dd" stroke-width="2"/>
+  <circle cx="150"  cy="150" r="9" fill="#2563eb"/>
+  <circle cx="382"  cy="150" r="9" fill="#2563eb"/>
+  <circle cx="615"  cy="150" r="9" fill="#2563eb"/>
+  <circle cx="848"  cy="150" r="9" fill="#2563eb"/>
+  <circle cx="1080" cy="150" r="9" fill="#2563eb"/>
+  <text x="848"  y="124" text-anchor="middle" class="body">one commit before it</text>
+  <text x="1080" y="124" text-anchor="middle" class="mono">pay p-7fa3 · 0x1A/40</text>
+
+  <line x1="155" y1="164" x2="178" y2="262" stroke="#98a2b3" stroke-width="2" marker-end="url(#g1)"/>
+  <line x1="387" y1="164" x2="410" y2="262" stroke="#98a2b3" stroke-width="2" marker-end="url(#g1)"/>
+  <line x1="620" y1="164" x2="643" y2="262" stroke="#98a2b3" stroke-width="2" marker-end="url(#g1)"/>
+  <line x1="853" y1="164" x2="876" y2="228" stroke="#c2410c" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#o1)"/>
+  <line x1="1085" y1="164" x2="1108" y2="228" stroke="#c2410c" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#o1)"/>
+  <text x="992" y="218" text-anchor="middle" class="warn">never sent</text>
+
+  <text x="32" y="286" class="lane">follower</text>
+  <line x1="130" y1="280" x2="1160" y2="280" stroke="#d0d5dd" stroke-width="2"/>
+  <circle cx="183" cy="280" r="9" fill="#15803d"/>
+  <circle cx="415" cy="280" r="9" fill="#15803d"/>
+  <circle cx="648" cy="280" r="9" fill="#15803d"/>
+  <circle cx="881"  cy="280" r="9" fill="#ffffff" stroke="#fdba74" stroke-width="2.5" stroke-dasharray="4 3"/>
+  <circle cx="1113" cy="280" r="9" fill="#ffffff" stroke="#fdba74" stroke-width="2.5" stroke-dasharray="4 3"/>
+  <text x="630" y="312" text-anchor="middle" class="monog">flush_lsn = 0x1A/18</text>
+
+  <line x1="130" y1="356" x2="1160" y2="356" stroke="#e4e7ec" stroke-width="1.5"/>
+  <text x="150"  y="378" text-anchor="middle" class="axis">0</text>
+  <text x="382"  y="378" text-anchor="middle" class="axis">10</text>
+  <text x="615"  y="378" text-anchor="middle" class="axis">20</text>
+  <text x="848"  y="378" text-anchor="middle" class="axis">30</text>
+  <text x="1080" y="378" text-anchor="middle" class="axis">40 ms</text>
+
+  <rect x="32" y="400" width="500" height="56" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="282" y="434" text-anchor="middle" class="neut">flush_lag is 20 ms at the moment of failure</text>
+  <rect x="556" y="400" width="612" height="56" rx="10" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="862" y="434" text-anchor="middle" class="warnb">two commits exist on one node, and p-7fa3 already returned 201</text>
+</svg>

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="mg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#475467"/></marker>
+    <marker id="mb" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#2563eb"/></marker>
+    <marker id="mo" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#c2410c"/></marker>
+    <marker id="mv" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#15803d"/></marker>
+    <style>
+      .title { fill:#101828; font-size:20px; font-weight:700; }
+      .head  { fill:#101828; font-size:16px; font-weight:700; }
+      .msg   { fill:#344054; font-size:15px; }
+      .good  { fill:#15803d; font-size:15px; font-weight:600; }
+      .bad   { fill:#9a3412; font-size:15px; font-weight:600; }
+      .mono  { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:14px; }
+      .fix   { fill:#1e3a8a; font-size:15px; }
+      .note  { fill:#667085; font-size:14px; }
+    </style>
+  </defs>
+  <rect width="1200" height="560" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">The payer reads their own balance through a follower, 3 ms after the commit</text>
+
+  <rect x="100" y="68" width="200" height="44" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="200" y="97" text-anchor="middle" class="head">the payer's client</text>
+  <rect x="500" y="68" width="200" height="44" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="600" y="97" text-anchor="middle" class="head">leader</text>
+  <rect x="900" y="68" width="200" height="44" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="1000" y="97" text-anchor="middle" class="head">follower</text>
+  <line x1="200"  y1="112" x2="200"  y2="466" stroke="#d0d5dd" stroke-dasharray="5 5"/>
+  <line x1="600"  y1="112" x2="600"  y2="466" stroke="#d0d5dd" stroke-dasharray="5 5"/>
+  <line x1="1000" y1="112" x2="1000" y2="466" stroke="#d0d5dd" stroke-dasharray="5 5"/>
+
+  <text x="400" y="152" text-anchor="middle" class="msg">1 · <tspan class="mono">COMMIT</tspan>: pay 2500 from account 42</text>
+  <line x1="204" y1="166" x2="594" y2="166" stroke="#475467" stroke-width="2" marker-end="url(#mg)"/>
+
+  <text x="400" y="206" text-anchor="middle" class="good">2 · 201 Created, commit LSN <tspan class="mono">0x1A/40</tspan></text>
+  <line x1="596" y1="220" x2="206" y2="220" stroke="#15803d" stroke-width="2" marker-end="url(#mv)"/>
+
+  <text x="800" y="260" text-anchor="middle" class="note">3 · the WAL for this commit is still in flight, and arrives 8 ms later</text>
+  <line x1="604" y1="274" x2="994" y2="274" stroke="#98a2b3" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#mg)"/>
+
+  <text x="600" y="314" text-anchor="middle" class="msg">4 · <tspan class="mono">SELECT balance_cents FROM accounts WHERE id = 42</tspan></text>
+  <line x1="204" y1="328" x2="994" y2="328" stroke="#475467" stroke-width="2" marker-end="url(#mg)"/>
+
+  <text x="600" y="368" text-anchor="middle" class="bad">5 · <tspan class="mono">100000</tspan>, the balance before the payment, because replay is at <tspan class="mono">0x1A/18</tspan></text>
+  <line x1="996" y1="382" x2="206" y2="382" stroke="#c2410c" stroke-width="2" marker-end="url(#mo)"/>
+
+  <rect x="820" y="410" width="340" height="44" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="990" y="438" text-anchor="middle" class="msg">6 · replay reaches <tspan class="mono">0x1A/40</tspan>, now <tspan class="mono">97500</tspan></text>
+
+  <rect x="32" y="486" width="1136" height="56" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="600" y="520" text-anchor="middle" class="fix">The fix sends <tspan class="mono">0x1A/40</tspan> with the read, and the follower waits for its own replay to pass that position before it answers.</text>
+</svg>

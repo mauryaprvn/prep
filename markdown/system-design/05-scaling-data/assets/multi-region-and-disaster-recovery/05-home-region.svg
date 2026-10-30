@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="hv" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#15803d"/></marker>
+    <marker id="ho" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#c2410c"/></marker>
+    <marker id="hg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#98a2b3"/></marker>
+  </defs>
+  <style>
+    .title { fill:#101828; font-size:20px; font-weight:700; }
+    .zt    { fill:#475467; font-size:14px; font-weight:700; letter-spacing:0.4px; }
+    .bt    { fill:#101828; font-size:15px; font-weight:700; }
+    .in    { fill:#475467; font-size:14px; }
+    .good  { fill:#15803d; font-size:14px; font-weight:700; }
+    .bad   { fill:#9a3412; font-size:14px; font-weight:700; }
+    .mute  { fill:#667085; font-size:14px; }
+    .foot  { fill:#344054; font-size:15px; }
+  </style>
+  <rect width="1200" height="540" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">Two users in Europe, and the home region of the account each one owns</text>
+
+  <rect x="328" y="66" width="250" height="52" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="453" y="98" text-anchor="middle" class="bt">user of account 42</text>
+  <rect x="622" y="66" width="250" height="52" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="747" y="98" text-anchor="middle" class="bt">user of account 88</text>
+
+  <line x1="453" y1="122" x2="700" y2="186" stroke="#c2410c" stroke-width="2" marker-end="url(#ho)"/>
+  <line x1="747" y1="122" x2="760" y2="186" stroke="#15803d" stroke-width="2" marker-end="url(#hv)"/>
+
+  <rect x="32" y="196" width="534" height="214" rx="12" fill="#ffffff" stroke="#98a2b3" stroke-width="2"/>
+  <text x="48" y="220" class="zt">REGION us-east-1</text>
+  <rect x="48" y="234" width="502" height="68" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="299" y="262" text-anchor="middle" class="bt">writer for every account homed here</text>
+  <text x="299" y="288" text-anchor="middle" class="in">account 42 is one of them</text>
+  <rect x="48" y="318" width="502" height="68" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="299" y="346" text-anchor="middle" class="bt">reads for local users</text>
+  <text x="299" y="372" text-anchor="middle" class="mute">rows homed in Europe are about 1 s stale here</text>
+
+  <rect x="634" y="196" width="534" height="214" rx="12" fill="#ffffff" stroke="#98a2b3" stroke-width="2"/>
+  <text x="650" y="220" class="zt">REGION eu-west-1</text>
+  <rect x="650" y="234" width="502" height="68" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="901" y="262" text-anchor="middle" class="bt">writer for every account homed here</text>
+  <text x="901" y="288" text-anchor="middle" class="in">account 88 is one of them</text>
+  <rect x="650" y="318" width="502" height="68" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="901" y="346" text-anchor="middle" class="bt">reads for local users</text>
+  <text x="901" y="372" text-anchor="middle" class="mute">rows homed in the US are about 1 s stale here</text>
+
+  <line x1="690" y1="268" x2="574" y2="268" stroke="#c2410c" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#ho)"/>
+
+  <rect x="32" y="428" width="554" height="48" rx="10" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="309" y="458" text-anchor="middle" class="bad">the write for account 42 is forwarded east, 70 ms</text>
+  <rect x="614" y="428" width="554" height="48" rx="10" fill="#ecfdf5" stroke="#86efac"/>
+  <text x="891" y="458" text-anchor="middle" class="good">the write for account 88 stays local, 2 ms</text>
+
+  <rect x="32" y="492" width="1136" height="40" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="600" y="518" text-anchor="middle" class="foot">One writer per account, so no account ever has two concurrent writes to resolve.</text>
+</svg>
