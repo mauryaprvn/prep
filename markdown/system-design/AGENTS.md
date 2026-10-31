@@ -78,7 +78,9 @@ what something is has failed.
 - Do not use em dashes. Use a full stop, a comma, or a colon.
 - Avoid the AI register the root `AGENTS.md` lists: groups of three for rhythm,
   "not X, but Y", "at its core", signposting such as "let's dive in", and upbeat
-  closing lines.
+  closing lines, wh-clefts such as "what you pay is", announced analogies ("think of it
+  as"), and a guarantee followed by the negation of a neighbouring claim ("it says
+  nothing about").
 - Bold has exactly two jobs here: naming a term the first time you define it, and
   leading a paragraph that acts as an entry in a definition list ("**It has high
   cardinality.**"). Both help a reader scan back to find a concept later. This
