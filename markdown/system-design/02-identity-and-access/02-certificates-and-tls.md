@@ -580,7 +580,7 @@ Modern operations have largely shifted the weight off live revocation and onto:
 - **Centralized issuance policy and key inventory**, so a compromise can be scoped and contained.
 - **Rapid incident response playbooks**, because in the bad case, revocation is one tool among several.
 
-Revocation, in other words, is not a single mechanism. It's an operational control plane. The real question is not "do we support revocation?" but:
+Revocation is not one mechanism, it is an operational control plane. The question to ask a design is not "do we support revocation?" but:
 
 > [!TIP]
 > If a key leaks at 3 a.m., what is the worst-case time before that certificate stops being honored by clients in the wild, and what does the response runbook look like?
@@ -602,7 +602,7 @@ What CT does *not* give you:
 - It does not prove key possession. The TLS handshake still has to do that.
 - It does not decide whether a root is trustworthy. That is a local trust-store decision.
 
-In other words, think of CT as **surveillance of the CA ecosystem** rather than as a verification step a single connection performs. It answers:
+CT is surveillance of the CA ecosystem, not a check a single connection performs. It answers:
 
 ```text
 Did someone issue a certificate for my name that I did not expect?

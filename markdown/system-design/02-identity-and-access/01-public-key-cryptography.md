@@ -49,7 +49,7 @@ Signatures are one of three ways to make a claim about some bytes, and the diffe
 
 ## 2. Hashes, MACs, and signatures
 
-Each of these three answers the question "who has to know what, in order to produce or verify this thing?" The answer is what I'll call the **trust shape**, and it's the thing that determines your blast radius years later.
+Each of these three answers the question "who has to know what to produce or verify this thing?" The answer is what I'll call the **trust shape**, and it's the thing that determines your blast radius years later.
 
 ![Who can produce and who can verify, for a hash, a MAC, and a signature](assets/public-key-cryptography/01-trust-shapes.svg)
 
@@ -214,7 +214,7 @@ One rule underneath all of these: **do not implement any of them yourself, and d
 
 A sufficiently large quantum computer running Shor's algorithm would break RSA, ECDSA, Ed25519 and Diffie-Hellman, because all of them rest on factoring or discrete logarithms. No such machine exists today. The engineering question is what that means for decisions you make now.
 
-The answer differs sharply between the two uses, and this is the part worth understanding.
+The answer differs sharply between the two uses.
 
 **Key agreement is urgent, because of harvest-now-decrypt-later.** An adversary can record your encrypted traffic today and store it until a quantum computer exists. Forward secrecy does not help here: the recording is already made. Any data whose confidentiality must outlive the arrival of such a machine is exposed by a decision you made today.
 

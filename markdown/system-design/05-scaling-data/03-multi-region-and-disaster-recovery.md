@@ -130,7 +130,7 @@ Nothing here moves traffic automatically, and that's deliberate.
 
 ![The ordered steps of a region failover against a fifteen minute target](assets/multi-region-and-disaster-recovery/03-failover-steps.svg)
 
-**A human declares the disaster.** This is the step people try to automate and shouldn't. A region failure is genuinely ambiguous for several minutes: health checks fail from one vantage point and succeed from another, because what's broken might be the path between your monitoring and the region rather than the region itself. Automatic promotion on that signal is precisely how a network partition becomes two live regions writing to the same accounts. One named role makes the call.
+**A human declares the disaster.** This is the step people try to automate and shouldn't. A region failure is ambiguous for several minutes: health checks fail from one vantage point and succeed from another, because what's broken might be the path between your monitoring and the region rather than the region itself. Automatic promotion on that signal is precisely how a network partition becomes two live regions writing to the same accounts. One named role makes the call.
 
 **Fence the old region before promoting the new one.** Same principle as section 6 of [Replication](01-replication.md), harder at this distance, because `us-east-1` can be unreachable from your monitoring and perfectly reachable from a subset of customers. You need a global lease with a term that only increases, storage that rejects writes carrying an old term, and credentials that can be revoked. Order matters more than speed here: promote before you fence and every write in that gap needs manual reconciliation.
 

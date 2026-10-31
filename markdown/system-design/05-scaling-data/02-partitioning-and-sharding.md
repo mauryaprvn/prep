@@ -135,11 +135,9 @@ user 43  → hash → 8172633  % 4 = 1  → shard 1
 user 44  → hash → 1029384  % 4 = 0  → shard 0
 ```
 
-This is genuinely good. Distribution is even without you doing anything, routing is one cheap computation with no lookup table, and new users spread themselves automatically. If somebody says "hash sharding" with no further detail, this is what they mean, and it's the default most interviewers assume.
+Distribution comes out even with no effort from you, and routing is one computation with no lookup table anywhere. If somebody says "hash sharding" without elaborating, this is what they mean, and it's what an interviewer will assume.
 
-Now add a fifth shard, and watch what happens.
-
-Every key is recomputed as `% 5` instead of `% 4`. A key keeps its home only if `h % 5` happens to equal `h % 4`, which is rare. Work it out for the general case of going from `N` shards to `N+1`: a key stays put only when `h % (N+1) == h % N`, which holds for roughly one key in `N+1`. So about `N/(N+1)` of your keys move. Going from 4 shards to 5 relocates about 80% of your data. Going from 8 to 9 relocates about 89%.
+Then you add a fifth shard. Every key is now `% 5` instead of `% 4`, and a key only keeps its home if `h % 5` happens to equal `h % 4`. Going from `N` shards to `N+1`, a key stays put only when `h % (N+1) == h % N`, which holds for about one key in `N+1`. So roughly `N/(N+1)` of your data moves: 80% going from 4 shards to 5, and 89% from 8 to 9.
 
 ![Keys under hash modulo when a fifth shard is added, with the keys that change home highlighted](assets/partitioning-and-sharding/03-modulo-remap.svg)
 
@@ -169,7 +167,7 @@ Now place things on it:
 
 That's the entire algorithm. There's no shard count in it anywhere, which is why adding a node doesn't recompute everybody.
 
-Let's do it with real numbers. The ring below runs 0 to 999 instead of 0 to 2³²−1 so the arithmetic stays readable, and positions are `md5(name) mod 1000`, so you can reproduce every value here.
+The ring below runs 0 to 999 instead of 0 to 2³²−1 so the arithmetic stays readable. Positions are `md5(name) mod 1000`, so you can reproduce every value here.
 
 ![Three nodes and six keys placed on a 0 to 999 ring, with each node's arc of ownership](assets/partitioning-and-sharding/04-consistent-hash-ring.svg)
 
@@ -244,7 +242,7 @@ So consistent hashing solves resizing beautifully. But it's not the only way to 
 
 ## 9. The fixed partition count, and when to prefer it
 
-Here's the alternative, and it's worth understanding because Kafka, Elasticsearch, Citus, Riak and Couchbase all work this way.
+Here's the alternative, and it's the one Kafka, Elasticsearch, Citus, Riak and Couchbase all chose.
 
 Go back to plain modulo and notice precisely what went wrong: we computed `hash(key) % number_of_machines`, which tied the key's identity to a number that changes. So don't do that. Use a number that never changes.
 
@@ -342,13 +340,13 @@ Both of these sections assumed the load spreads evenly across your shards. It wo
 
 A good shard key gives you even *data* distribution. It does not give you even *traffic*, because traffic per key is never uniform.
 
-The canonical case is the celebrity problem. Shard a social network by `user_id` and Taylor Swift's row is on exactly one machine. Every profile view, every like, every reply on her posts hits that machine. It can be taking a thousand times the traffic of a typical shard while your dashboards, which average across shards, show nothing wrong at all.
+Shard a social network by `user_id` and Taylor Swift's row sits on exactly one machine. Every profile view, every like, every reply lands there. That shard can be taking a thousand times the traffic of a typical one while your dashboards, which average across shards, show nothing wrong. This is usually called the celebrity problem.
 
 ![Write rate per shard with one celebrity account, and the same load after that key is split into sixteen buckets](assets/partitioning-and-sharding/10-hot-shard.svg)
 
-Hashing does not help here and neither does adding shards. One key hashes to one shard at any shard count, so 18,000 writes a second to a single key stay on one machine whether you run 8 shards or 800. People reach for "more shards" instinctively and it accomplishes nothing.
+Hashing does not help here, and neither does adding shards, which is the first thing most people try. One key hashes to one shard at any shard count, so 18,000 writes a second against a single key stay on one machine whether you run 8 shards or 800.
 
-Three things actually work.
+What does work:
 
 **Split the key itself.** Add a suffix so one logical key becomes many physical ones: write to `user_42#0` through `user_42#15`, picking the suffix at random. Sixteen keys hash to sixteen different shards and the write load divides by sixteen. Reads now have to query all sixteen and merge, so apply this only to the handful of keys that need it and keep a list of which ones are split. Compound keys do the same job along a natural dimension, like `hash(user_id + date)`, which spreads one user across shards by day.
 

@@ -332,7 +332,7 @@ The PKCE check happens at the authorization server when the code is redeemed:
 SHA-256(code_verifier) must equal the stored code_challenge
 ```
 
-Three identities are floating around in this flow and it's worth being precise about each one:
+Three different artifacts move through this flow, and they get confused with each other constantly:
 
 - **The authorization code** is *not* the login result. It is a one-time, short-lived ticket that proves "this party completed an authentication at the IdP." It's exchangeable for tokens, and only by the party that started the flow (that's what PKCE proves).
 - **The ID token** is the signed login result. Its claims describe the authentication event. The relying party validates it and uses it to derive the local user identity.
@@ -474,8 +474,6 @@ The resource server's validation pipeline:
 | Apply client-level constraints (e.g., allowed `client_id`, sender-constrained binding) | Some tokens are bound to a specific client identity or a specific key/cert. |
 | Apply tenant boundary checks | The token's tenant claim must match the tenant of the resource being accessed. |
 | Evaluate local authorization policy | Scopes are a part of authorization, not the whole of it, covered next. |
-
-The rule worth saying out loud:
 
 > [!WARNING]
 > Do not let a frontend client decide that an access token is valid for an API. The API is the relying party for access tokens, the browser is never the authority on API authorization.

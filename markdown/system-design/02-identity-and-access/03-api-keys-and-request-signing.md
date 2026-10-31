@@ -8,9 +8,9 @@ Everything from here on fills that gap at the application layer. This note cover
 
 ## 1. Transport identity versus application identity
 
-It is worth saying the layer handoff in one place, slowly, because more confused security designs come from conflating these two sentences than from any cryptographic error.
+More confused security designs come from conflating two sentences than from any cryptographic error.
 
-The transport layer, which we just finished, answers:
+The transport layer answers:
 
 > Am I connected to the endpoint I intended to reach, and are bytes between us protected in transit?
 
@@ -52,7 +52,7 @@ Each italicized word is a real thing with operational consequences:
 - **Authorization**: a separate decision about whether *this* authenticated context is allowed to perform *this* action on *this* resource right now.
 - **Rotation and revocation**: not housekeeping. Core product requirements. Every credential type needs an answer to "how does it die safely?" and "how do we kill it instantly when we need to?"
 
-That sentence is the skeleton the rest of this document hangs off. When we look at API keys, sessions, JWTs, SAML, OIDC. We will, in each case, name the principal, the credential, the trust anchor, the authenticated context, the authorization step, and the rotation/revocation story. The technologies change. The skeleton doesn't.
+Every credential in this group answers the same six questions: who the principal is, what the credential is, what the trust anchor is, what authenticated context the server ends up with, where authorization happens, and how the thing dies. API keys, sessions, JWTs, SAML and OIDC change the technology and not those six.
 
 ## 2. Credentials and principals
 
@@ -227,7 +227,7 @@ Stripe and OpenAI use the first. AWS SigV4 and Stripe's outbound webhook signatu
 > [!IMPORTANT]
 > An API key is a high-entropy shared secret. Bearer or signing is a decision about how the API *uses* it, not a property of the key. The same string can travel in a header on every call, or never leave the client.
 
-The rest of this part assumes mode 1, because that is what most API keys do. Modes 2 and 3 get their own sections. Note what mode 2 needs from the format: the handle travels so the server knows which secret to load, while the secret stays home.
+Most API keys run in mode 1, which is what the next few sections assume; sections 13 and 14 take the other two. Mode 2 already constrains the format: the handle has to travel so the server knows which secret to load, while the secret stays home.
 
 Bearer keys fit where the holder is a program in a controlled environment:
 
@@ -345,7 +345,7 @@ That is all authentication produces. What P may then do is a separate decision.
 
 ## 8. Constant-time comparison
 
-Step 7 said constant-time comparison. Here is why.
+Comparing the stored secret with `==` leaks it, one byte at a time.
 
 A naive byte comparison:
 
@@ -373,7 +373,7 @@ function constant_time_compare(presented, expected):
 
 Every iteration runs. The answer comes from the accumulated XOR, not from when a branch fired.
 
-Three things worth knowing. Length is safe to leak, because well-designed keys are fixed-length and an attacker already knows the size. High-entropy random secrets resist byte-by-byte extraction better than passwords do, since guessing the next byte costs far more in a larger space, but use the constant-time function anyway because it costs nothing. And constant time in your code is not constant time on the wire: network jitter and scheduling usually swamp the signal. None of that makes the control optional.
+Length is safe to leak, because well-designed keys are fixed-length and an attacker already knows the size. High-entropy random secrets resist byte-by-byte extraction better than passwords do, since guessing the next byte costs far more in a larger space, but use the constant-time function anyway because it costs nothing. And constant time in your code is not constant time on the wire: network jitter and scheduling usually swamp the signal. None of that makes the control optional.
 
 > [!NOTE]
 > Constant-time comparison does nothing if the secret was already logged, accepted over plain HTTP, stored in plaintext, or pasted into an exception message.

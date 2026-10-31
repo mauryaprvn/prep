@@ -88,7 +88,7 @@ The cookie machinery is the *transport*. It says nothing about *trust*. That tru
 
 ## 3. Cookie flags
 
-A `Set-Cookie` header has a small set of optional flags. Each one materially changes the security posture of the cookie. None of them is decoration.
+Each flag on a `Set-Cookie` header closes a specific attack, and omitting one reopens it.
 
 | Flag | What it means | Where it bites |
 | --- | --- | --- |
@@ -268,7 +268,7 @@ Beyond those two, real sessions usually track several additional clocks, because
 | `risk_reviewed_at` | When the session last passed a risk check. |
 | `device_trust_expires_at` | When the device's trusted-status lapses. |
 
-For high-risk actions, the policy isn't just "valid session", it's:
+A high-risk action needs more than a valid session:
 
 ```text
 require auth_time within the last N minutes
@@ -500,8 +500,6 @@ So: JWTs weren't invented to replace sessions everywhere. They were invented to 
 That's a useful primitive. It just isn't a universal credential, and the revocation tradeoff is the line that decides which problem it actually fits.
 
 ## 13. Inside a JWT
-
-To make all of this concrete, let's open a JWT up.
 
 A server-side session says, in effect:
 
@@ -939,7 +937,7 @@ A common hybrid: use **opaque tokens externally** (between clients and a gateway
 
 ## 22. Stateless verification and its limits
 
-The headline appeal of JWTs, repeated in every introductory blog post, is that verification is *stateless*:
+The appeal of JWTs is that verification is *stateless*:
 
 ```text
 verify the signature
@@ -987,7 +985,7 @@ The honest design question is therefore not "stateful or stateless?" but: *which
 
 ## 23. Implementing JWT auth, step by step
 
-The sections above are the why. Here is the how, a concrete build for issuing and verifying JWTs, with the decisions called out where they bite. We'll use asymmetric signing (`RS256` / `ES256`), because that's the shape that lets many services verify without being able to mint.
+This build issues and verifies JWTs with asymmetric signing, `RS256` or `ES256`, so that many services can verify a token without any of them being able to mint one.
 
 ![A JWT: signed, readable, and only trustworthy after the gates](assets/sessions-and-jwts/jwt-anatomy-and-verification.svg)
 
