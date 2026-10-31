@@ -16,7 +16,19 @@ The leader sends every change it makes to each follower, and each follower appli
 
 This buys you all three things from the opening. If the leader's disk dies, a follower still has the data. If reads are drowning you, followers can serve them. And an upgrade becomes a staged operation: upgrade a follower, promote it, upgrade the old leader.
 
-It also raises the question this whole note answers: when the leader tells a client "saved", what has actually happened on the other machines? Before we can get there, we need to know what the leader is actually sending.
+### How a follower comes into existence
+
+A follower has to start somewhere, and it can't replay the log from the beginning of time because the leader doesn't keep it that long. So bootstrapping is three steps. Take a consistent snapshot of the leader's data files without stopping writes (`pg_basebackup`, MySQL's clone plugin). Record the exact log position that snapshot corresponds to. Then connect, ask for every change from that position onward, and apply them.
+
+The follower replays until it reaches the end of the leader's log, and then it keeps the connection open and consumes changes as they are produced. Nothing distinguishes those two phases. Catching up and keeping up are the same loop running against a log that happens to have an end or not.
+
+That design has a consequence worth stating plainly, because it explains why followers are cheap to build. Replay has to be safe to repeat: a follower that crashes mid-replay restarts from its last flushed position and re-applies records it may already have applied. Physical replication gets this for free, because every data page carries the log position of the last change written to it, so a record at or behind the page's position is skipped. This is the identical machinery a standalone server uses to recover from a crash. A follower is a server deliberately stuck in recovery forever, which is why Postgres calls a read-serving follower a hot standby: it is in recovery, and also answering queries.
+
+The leader has bookkeeping of its own. It must retain log from the oldest position any follower still needs, or a follower that falls behind will ask for bytes that have been recycled and has to be rebuilt from the snapshot step. Postgres tracks this with a **replication slot**, a named marker on the leader holding the oldest position one follower still requires, and the leader will not recycle past it. That fixes the rebuild problem and creates the sharpest edge in single-leader Postgres: a slot belonging to a replica that is never coming back retains log forever, until the leader's disk fills and it stops accepting writes. `max_slot_wal_keep_size` (Postgres 13 and later, default `-1` for unlimited) caps the retention and invalidates the slot instead, trading one replica rebuild for a leader that stays up. Set it.
+
+Information flows back up the connection too. Each follower reports its own position to the leader periodically, which is how the leader can tell you how far behind each one is. That report is load-bearing rather than cosmetic: synchronous replication in section 5 blocks on it, and failover in section 6 chooses a winner by comparing it across candidates.
+
+All of which raises the question this whole note answers: when the leader tells a client "saved", what has actually happened on the other machines? Before we can get there, we need to know what the leader is actually sending.
 
 ## 2. What actually gets sent
 
@@ -175,7 +187,7 @@ What about the writes the old leader took and nobody else has? They can't be mer
 
 Which is the point worth carrying: **automatic failover on an asynchronous cluster is a silent data loss machine**, and the amount lost is the lag at that moment. Pick deliberately and write the choice down.
 
-Everything so far funnels every write through one machine. Two situations make that impossible.
+Everything so far funnels every write through one machine, and accepts a window of downtime whenever that machine has to be replaced. Some systems cannot accept either.
 
 ## 7. When one leader isn't enough
 
@@ -185,23 +197,64 @@ Everything so far funnels every write through one machine. Two situations make t
 - Clients that work offline. A phone editing a calendar with no signal is a leader; your server is another.
 - Two systems being merged, where neither can stop taking writes during the migration.
 
-The problem is immediate. Two leaders accept a write to the same row at the same time, neither knows about the other, and when their logs meet there's no "later" write, only two writes that happened concurrently. Someone has to decide which one survives, and the database cannot work that out for you.
+### Getting the changes to each other
 
-The default most systems offer is **last write wins**: compare timestamps, keep the higher one, silently discard the other. It converges, and it loses data. In the figure below, two payments land on two leaders against the same 100000 balance, one for 25.00 and one for 40.00. Last write wins keeps one balance and throws the other away, so one of those payments is now a row in your ledger that no balance reflects. It also depends on clocks agreeing, so a machine whose clock runs 200 ms behind loses every race for 200 ms of real time regardless of which write really happened first.
+Two leaders is the easy case: each one ships its changes to the other, and the arrangement is symmetric. With three or more you have to pick a **topology**. All-to-all has every leader send directly to every other. Circular passes changes around a ring, each node forwarding what it receives. Star routes everything through one designated hub.
+
+Every one of them needs an answer to the same question: what stops a change from circulating forever? A writes a row and sends it to B, B applies it and forwards to C, C forwards to A, and A applies its own write a second time, then forwards it again. The fix is that each change carries the identifier of the leader that originated it along with the leaders that have already applied it, and a leader discards any change whose list already contains itself. MySQL tags transactions with the originating server's UUID and keeps a record of applied transaction identifiers for exactly this reason.
+
+All-to-all is the usual choice. Circular and star need fewer connections, and both have a single point of failure in the data path: one node down breaks the route for everyone behind it, so you are reconfiguring the topology in the middle of an outage. All-to-all avoids that and introduces a subtler problem. Two paths between the same pair of leaders have different latencies, so a change can arrive ahead of another change that causally preceded it, and a replica applies an update to a row before the insert that created it. That is the consistent-prefix violation from section 4 arriving by a different route, and the fix is the same metadata that solves the next problem.
+
+### Detecting that a conflict happened at all
+
+Two leaders accept a write to the same row at the same time, neither knows about the other, and when their logs meet there is no "later" write, only two writes that happened concurrently. Before anything can resolve that, something has to notice it, and noticing is harder than it sounds: a replica receiving a change has to decide whether that change happened after the value it already holds, or alongside it.
+
+Timestamps cannot answer that. A **version vector** can, because it records not when a write happened but what the writer had already seen when it made the write. Each leader keeps a counter of its own writes plus the highest counter it has seen from every other leader, and attaches the whole set to each value it writes.
+
+```text
+                      vector on A        vector on B
+start                 {A:0, B:0}         {A:0, B:0}
+A writes "blue"       {A:1, B:0}         {A:0, B:0}
+B writes "green"      {A:1, B:0}         {A:0, B:1}
+they exchange         blue  {A:1, B:0}
+                      green {A:0, B:1}
+```
+
+The comparison rule is: one vector supersedes another when every counter in it is greater than or equal to the other's, and at least one is strictly greater. Compare blue and green and neither qualifies. Blue is ahead on A and behind on B, green the reverse. Neither write saw the other, so they are concurrent, and the system knows it without consulting a clock.
+
+Now run it again with B's change arriving at A first. A applies green, its vector becomes `{A:0, B:1}`, and the write it then makes carries `{A:1, B:1}`. That supersedes green on every counter, so blue is unambiguously the later write and green is discarded with no ambiguity and nobody asked to intervene. The same two writes, the same two values, and a completely different verdict, because the second time around one writer had actually seen the other.
+
+### Resolving it
+
+Whatever rule you pick has one hard requirement: every replica must reach the same answer from the same set of conflicting values, no matter what order they arrive in. Replicas receive changes in different orders, and a rule that depends on arrival order leaves two replicas permanently disagreeing while both believe they are converged.
+
+**Last write wins** satisfies that requirement and is the default most systems offer. Compare timestamps, keep the higher one, discard the other. It converges, it needs no application code, and it loses data silently. In the figure below two payments land on two leaders against the same 100000 balance, one for 25.00 and one for 40.00. Last write wins keeps one balance and throws the other away, so one of those payments is now a row in your ledger that no balance reflects. It also puts your correctness on your clocks: a machine running 200 ms behind loses every race for 200 ms of real time regardless of which write genuinely came first.
 
 ![Two leaders each accepting a payment against the same balance, the value last-write-wins discards, and the version vector that keeps both](assets/replication/07-concurrent-writes.svg)
 
-The alternative is to stop pretending there's an order. A **version vector** records what each replica had seen when it made its write, so the system can distinguish "this one came after that one" from "these two are concurrent". Concurrent values are kept as **siblings** and handed to the application to merge. Riak does this. For a shopping cart the merge is obvious: take the union, and a removed item reappearing is a much better outcome than a purchase vanishing.
+**Keeping both** satisfies it a different way. Store the concurrent values side by side as **siblings**, and hand them to the application on the next read, which merges them and writes back a single value whose vector supersedes both. Convergence holds because storing a set is order-independent; the merge decision is deferred to the one place that knows the semantics. Riak works this way. For a shopping cart the merge is obvious, take the union, and an item you deleted reappearing is a far better outcome than a purchase vanishing.
 
-For a balance, there is no merge. And that constraint is why serious financial systems don't store a mutable balance at all: they store immutable rows, one per transaction, and derive the balance by summing them. Immutable rows can't conflict, which sidesteps the entire problem. [CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md) covers data types built to merge safely by construction.
+For a balance there is no merge. Which is why serious financial systems do not store a mutable balance at all: they store immutable rows, one per transaction, and derive the balance by summing them. Immutable rows cannot conflict, so the problem never arises. [CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md) covers data types built to merge safely by construction.
 
-One hard constraint to remember: **uniqueness cannot hold across two leaders.** Both can accept the same username, and you find out at merge time instead of insert time. Allocate unique values from one owner, or use identifiers that are unique by construction like a UUID.
+### Avoiding it
+
+The best thing to do with a conflict is not have one. Give every record a **home leader**, chosen by hashing something stable about it such as the owning account, and route all writes for that record there regardless of which region the client is in. Two leaders now never write the same row, and there is nothing to merge. Writes are local for users whose home is nearby and a cross-region round trip for everyone else, which is a cost you can see and reason about, unlike a conflict rate you discover later.
+
+This is what most production multi-leader deployments actually do, and it degrades honestly. When a region is unreachable you either fail writes homed there or temporarily accept conflicts, and you decide which in advance rather than during the incident. Genuinely unrestricted multi-leader writes are rare outside offline-first clients, where you have no choice because the client is a leader whether you like it or not.
+
+One constraint survives all of this: **uniqueness cannot hold across two leaders.** Both can accept the same username, and you find out at merge time instead of insert time. Allocate unique values from a single owner, or use identifiers that are unique by construction like a UUID.
+
+Multi-leader keeps the leader and multiplies it. The next design asks what happens if you remove it.
 
 ## 8. Leaderless replication and quorums
 
 There's a third design, popularised by Amazon's Dynamo paper and used by Cassandra and Riak. Drop the leader entirely. Any replica accepts any write, and the client decides how many copies constitute success.
 
-Three numbers define it:
+Which replicas hold a given key is not arbitrary, and it is not looked up anywhere. It's the consistent hash ring from [Partitioning and Sharding](02-partitioning-and-sharding.md): hash the key to a position, walk clockwise, and the first N distinct nodes you meet own it. That ordered list is the key's **preference list**. Every node computes it independently from its own copy of the ring, which is the reason this design has no directory to consult and no leader to ask. Production rings add a constraint to the walk, skipping nodes that would put two copies in the same rack or availability zone, so that N=3 means three independent failure domains rather than three machines on one switch.
+
+A write then runs like this. The client sends it to any node at all, and that node becomes the **coordinator** for this one request. The coordinator computes the preference list, sends the write to all N replicas, and returns success to the client as soon as W of them acknowledge. Sending to all N while waiting for only W is the whole trick: the stragglers usually receive the write too, just not in time to be counted, so the data is typically on more machines than you promised. A read is the mirror image. The coordinator asks the replicas on the list, waits for R responses, reconciles what came back, and answers.
+
+Three numbers define the behaviour:
 
 - **N**: how many replicas hold each key.
 - **W**: how many must acknowledge a write before it counts.
@@ -211,9 +264,25 @@ The rule that makes it work is **R + W > N**.
 
 ![Two quorum settings over three replicas, showing the overlap that guarantees a fresh read and the gap that does not](assets/replication/06-quorum.svg)
 
-The reasoning is pigeonhole arithmetic, and it's worth doing once. With N=3 and W=2, a write lands on two of three replicas. With R=2, a read asks two of three. Two subsets of a three-element set, of size two each, must share at least one member. So the read is guaranteed to touch at least one replica that has the latest write, and by comparing version numbers across the replicas it heard from, it returns the newest. Set R=1 instead and R+W=3, which doesn't exceed N, so the single replica you asked might be the one that missed the write.
+The reasoning is pigeonhole arithmetic, and it's worth doing once. With N=3 and W=2, a write lands on two of three replicas. With R=2, a read asks two of three. Two subsets of a three-element set, of size two each, must share at least one member. So the read is guaranteed to touch at least one replica that has the latest write, and by comparing version metadata across the replicas it heard from, it returns the newest. Set R=1 instead and R+W=3, which doesn't exceed N, so the single replica you asked might be the one that missed the write.
 
-The appeal is that there's no failover and no single machine to lose. With N=3, W=2, R=2, any one replica can be down and both reads and writes keep working at full speed, with no promotion, no election, and no downtime window.
+### What "the newest" actually means
+
+"Return the newest" hides the most consequential design choice in this model, because the systems disagree about what the version is and what it covers.
+
+Cassandra timestamps every **column value** rather than every row, and reconciles per cell: for each column independently, keep the value with the highest timestamp. Two concurrent writes touching different columns of the same row therefore both survive, which is usually what you want. Two concurrent writes to the same column resolve by last write wins, with no sibling stored and no notification to anyone. Cassandra has no conflict resolution you can hook into; it has a merge rule, and the rule is cell-level last write wins. That is why an `INSERT` and an `UPDATE` are the same operation there, why a write to a row that does not exist simply creates it, and why clock skew between nodes is a correctness concern rather than a monitoring concern.
+
+Dynamo and Riak attach a version vector, the same construction as section 7, and keep concurrent values as siblings for the application to merge on read. More honest and more work: your client code has to be prepared for a read that returns two answers and a rule for combining them.
+
+Both are defensible. What is not defensible in an interview is saying "the read returns the newest value" without saying which of these you mean, because the first silently discards one of two concurrent writes and the second refuses to.
+
+### Why this is not linearizability
+
+The appeal of the whole design is that there's no failover and no single machine to lose. With N=3, W=2, R=2, any one replica can be down and both reads and writes keep working at full speed, with no promotion, no election, and no downtime window.
+
+What you have not bought is a consistent view, and the interleaving that shows it is small enough to hold in your head. Take N=3, W=2, R=2. A write is in flight: it has landed on replica 1, and replicas 2 and 3 have not got it yet, so the writing client has not received its second acknowledgement and does not know whether the write succeeded. Reader X asks replicas 1 and 2, sees the new value on 1, and returns it. Reader Y, strictly later, asks replicas 2 and 3, sees only the old value on both, and returns that.
+
+Both reads satisfied R=2. Both are correct by the rules. A client has observed the new value and a later client has observed the old one, so from the outside the write un-happened. The overlap argument guarantees that a read intersects a **completed** write; it says nothing about a write still in progress, and the protocol gives nobody a way to ask whether one is. Add a coordinator that dies after reaching one replica and the write stays in that state indefinitely.
 
 The catch is that a quorum write deliberately leaves one replica behind, so three mechanisms exist to catch it up:
 
@@ -225,22 +294,55 @@ The catch is that a quorum write deliberately leaves one replica behind, so thre
 
 That last one has a sharp edge. Deletes in these systems are **tombstones**, markers that say "this was deleted", because an absent row and a deleted row look identical during a comparison. Tombstones expire. If a replica misses a delete and repair doesn't run before the tombstone expires, anti-entropy sees one replica with a row and one without, concludes the row is missing, and resurrects deleted data. Run repair inside the tombstone window.
 
+The preference list is also what a **sloppy quorum** bends. When a node on the list is unreachable, the coordinator keeps walking clockwise and counts an acknowledgement from a node that does not own the key at all, which holds the data as a hint for the rightful owner. W is satisfied, the write survives the outage, and the overlap argument is void: the R nodes a later read consults are drawn from the preference list, and one of the W acknowledgements came from outside it. Dynamo did this deliberately, choosing write availability over the guarantee. Cassandra keeps the quorum strict for `QUORUM` writes and uses hints only as extra insurance on top, so its quorum math holds and a write fails when too few owners are up.
+
 > [!WARNING]
-> `R + W > N` is a durability and availability property, not a consistency guarantee. A **sloppy quorum**, where W is satisfied by whichever nodes happen to be reachable rather than the ones that own the key, breaks the overlap argument entirely. Concurrent writes, a read that interleaves with a partially-completed write, and a coordinator failing mid-write all break it too. Quorums are not linearizability.
+> `R + W > N` is a durability and availability property, not a consistency guarantee. It is broken by a sloppy quorum, by concurrent writes, by a read interleaving with a write in progress, and by a coordinator dying mid-write.
 
-## 9. What your database already does for you
+So you have a design with no failover window that cannot tell you whether a write happened, and a design that answers that question precisely but needs an external coordinator, three fencing mechanisms and a downtime window to replace its leader. The last model refuses that trade.
 
-You won't build most of this. What you need is to know which model you're using, because the failure modes differ completely.
+## 9. Consensus replication, where election and replication are one protocol
 
-- **Postgres and MySQL**: single leader, physical replication, asynchronous by default. Failover needs an external tool (Patroni, Orchestrator). You own the sync-versus-async decision.
-- **MongoDB**: a replica set with one primary and automatic elections, with `w: "majority"` as the default write concern since 5.0.
-- **Cassandra**: leaderless, tunable per query. `QUORUM` and `LOCAL_QUORUM` are the settings you actually choose.
-- **DynamoDB**: leaderless underneath, exposed as a choice between eventually consistent and strongly consistent reads.
-- **Managed services** (RDS Multi-AZ, Aurora, Cloud SQL): synchronous replication and automatic failover configured for you. Know your provider's RPO and failover time, because you're now relying on their numbers.
+Everything so far has a seam in it. Single-leader replication moves data with one protocol and decides who the leader is with a completely different one, run by something outside the database, which is why section 6 had to spend its length on fencing and split brain. Leaderless replication removes the leader and gives up linearizability to do it. There is a fourth arrangement that closes the seam, and it is what most systems designed after about 2012 actually use.
 
-## 10. In an interview
+Replicate the log with a consensus protocol, usually Raft or Multi-Paxos, and let that same protocol choose the leader. A group of replicas, typically three or five, holds one copy of the log each. A leader appends an entry, sends it to the followers, and **commits it once a majority have durably stored it**, at which point it is irrevocable and can be applied. Replacing a dead leader is not a separate mechanism bolted on top: a follower that stops hearing from the leader stands for election, collects votes from a majority, and the term number it campaigned with is exactly the fencing token from section 6, produced by the protocol instead of by an etcd lease you wired up yourself.
+
+**Commit means majority, so there is no sync-versus-async choice to get wrong.** Section 5 was a decision you had to make and could lose during a failover. Here it is not configurable. A write that was acknowledged is on a majority by definition, so a minority failure loses nothing and a new leader cannot be elected without the committed entries, because any majority that could elect it necessarily contains a replica that has them.
+
+**Split brain is structurally impossible rather than defended against.** Two leaders would need two majorities of the same group in the same term, and two majorities of one set always intersect. The old leader of a partitioned minority can believe whatever it likes and cannot commit anything, because it cannot assemble a majority. Compare the three separate mechanisms section 6 needed.
+
+**The failover window is an election timeout, not an operator decision.** Typically a few hundred milliseconds to a few seconds, and it is per group.
+
+Per group, because these systems do not run one consensus group for the whole database. CockroachDB, TiKV, YugabyteDB and Spanner split the keyspace into ranges or tablets of a few dozen to a few hundred megabytes and give **each one its own Raft group with its own leader**, scattered across every node in the cluster. A node holds leadership for thousands of groups and follower replicas for thousands more. Losing a node interrupts only the groups it led, each recovering independently in its own election, which is why these clusters fail over in seconds without a human and why they scale horizontally: replication and sharding are the same partitioning. Kafka reached the same place from the other direction, replacing its ZooKeeper dependency with a Raft quorum of controllers, and its per-partition leader with `min.insync.replicas` is the same majority-commit idea in different vocabulary.
+
+The costs are real and you should name them. Every write pays a round trip to a majority, so the slowest member of the majority sets your write latency and placing a group across regions puts the speed of light in your commit path, which is what [Multi-Region and Disaster Recovery](03-multi-region-and-disaster-recovery.md) is about. Group membership changes are a protocol operation rather than a configuration edit. And a majority is a hard floor: a three-member group survives one failure and no more, which is why five-member groups exist for data that must tolerate two.
+
+[Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md) works through the election and log-matching rules themselves.
+
+### Replicating underneath the database instead
+
+Aurora takes a different cut through the same problem: leave the database engine single-leader and move replication below it, into the storage layer. The writer ships only redo log records, not data pages, to six storage nodes spread two per availability zone across three zones. A write commits on a **four-of-six quorum**, and reads need three of six, so overlap is guaranteed by the same arithmetic as section 8 with the gap closed by the fact that a single writer serialises everything. Losing an entire availability zone plus one more node still leaves a read quorum, and losing any two nodes still leaves a write quorum.
+
+The consequence that matters for design is that the storage volume is shared. Replicas do not replay a log to build their own copy of the data; they read the same pages the writer wrote, with their buffer caches invalidated by redo notifications. So adding a read replica copies no data and takes minutes rather than hours, and promoting one is fast because there is nothing to catch up on. What remains is a short cache-invalidation lag on reads, usually tens of milliseconds, and the same single-writer ceiling you started with. Aurora buys you durability, replica cost and failover time. It does not buy you a second machine that can accept writes.
+
+## 10. What your database already does for you
+
+You won't build most of this. What you need is to place the system in front of you into one of the four models, because the failure modes differ completely and the questions worth asking differ with them.
+
+- **Postgres and MySQL**: single leader, physical replication, asynchronous by default. Failover needs an external tool (Patroni, Orchestrator). You own the sync-versus-async decision, and section 6 is yours to get right.
+- **MongoDB**: a replica set that elects its own primary by majority vote, with `w: "majority"` the default write concern since 5.0. Closer to section 9 than to section 6, though the data path is still one primary per set.
+- **Cassandra**: leaderless, tunable per query, cell-level last write wins. `QUORUM` and `LOCAL_QUORUM` are the settings you actually choose, and `nodetool repair` is the chore you cannot skip.
+- **DynamoDB**: leaderless underneath, exposed as one choice per read. An eventually consistent read asks a single replica; a strongly consistent read costs twice as much and asks enough of them to satisfy the overlap rule.
+- **CockroachDB, TiDB, YugabyteDB, Spanner**: per-range Raft groups. No sync-versus-async knob, no fencing to wire up, and a write latency set by the slowest member of each majority.
+- **Kafka**: per-partition leaders over an in-sync replica set, with a Raft controller quorum. `min.insync.replicas` plus `acks=all` is the majority-commit idea in Kafka's vocabulary.
+- **Managed single-leader services** (RDS Multi-AZ, Cloud SQL): synchronous replication and automatic failover configured for you. Know your provider's RPO and failover time, because they are now your numbers.
+- **Aurora**: single writer over a quorum-replicated shared storage volume, so replica lag is cache invalidation rather than log replay.
+
+## 11. In an interview
 
 Replication comes up the moment you draw a database, and the mistake that costs points isn't forgetting it, it's saying "we'll add a read replica" and moving on. The follow-up is always about what the next read sees.
+
+The first move is to name which of the four models you are proposing, because every follow-up depends on it. Single leader asks you about lag and failover. Multi-leader asks you for a conflict rule. Leaderless asks you for N, W and R and what the version metadata is. Consensus asks you where the group members sit and what that does to write latency.
 
 A strong answer names the model, the durability setting, and the consequence, in that order:
 
@@ -252,9 +354,11 @@ Specific things worth volunteering, because they separate a good answer from a s
 - Say the quiet part about async failover: the data loss equals the lag.
 - Mention fencing when you mention failover. Most candidates stop at "promote a replica".
 - Say "a replica is not a backup" before someone asks you about an accidental `DELETE`.
-- If you propose multi-leader or a quorum, state the conflict resolution rule in the same breath.
+- If you propose multi-leader or a quorum, state the conflict resolution rule in the same breath, and say whether concurrent writes are discarded or kept.
+- If you propose a Raft-replicated store, say that commit means majority and that this removes the sync-versus-async decision rather than answering it. Then say where the group members sit, because that is the write latency.
+- Know that a version vector records what the writer had seen, not when it wrote. Candidates who say "vector clocks" without being able to compare two of them get found out.
 
-## 11. Quick Reference
+## 12. Quick Reference
 
 ```text
 what travels      statements (unsafe) · WAL pages (same version) · logical rows (anything)
@@ -273,14 +377,26 @@ split brain       one lease with a term + fencing at the data path + self-demoti
                   async failover = silent data loss equal to the lag
 
 multi-leader      only for multi-region writes, offline clients, migrations
-                  LWW loses data silently · version vectors keep siblings · no uniqueness
+                  topology all-to-all/ring/star ; drop a change that already saw you
+                  version vector = what the writer had seen ; neither dominates = concurrent
+                  LWW loses data silently · siblings defer the merge · no uniqueness
+                  best answer is a home leader per record, so no conflict arises
 
-leaderless        R + W > N overlaps the read and write sets
+leaderless        preference list = walk the ring clockwise, first N distinct nodes
+                  coordinator sends to all N, counts W ; read asks R, reconciles
+                  R + W > N overlaps the read and write sets, for completed writes only
+                  Cassandra = per-cell timestamp LWW · Dynamo/Riak = vectors + siblings
                   hinted handoff (3 h default) · read repair (hot keys only) · Merkle repair
                   repair before tombstones expire or deletes come back
+                  sloppy quorum trades the overlap guarantee for write availability
+
+consensus         commit = durable on a majority ; election and replication, one protocol
+                  term number is the fencing token ; two majorities cannot both exist
+                  one Raft group per range, thousands per node, independent failover
+                  cost: a majority round trip per write, and 3 members tolerate only 1
 ```
 
-## 12. Related Notes
+## 13. Related Notes
 
 - [Partitioning and Sharding](02-partitioning-and-sharding.md): what to do when one machine can't hold the data at all.
 - [Multi-Region and Disaster Recovery](03-multi-region-and-disaster-recovery.md): these same choices when the round trip is 70 ms.
