@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <style>
+    .title { fill:#101828; font-size:20px; font-weight:700; }
+    .zt    { fill:#475467; font-size:14px; font-weight:700; letter-spacing:0.4px; }
+    .bt    { fill:#101828; font-size:15px; font-weight:700; }
+    .in    { fill:#475467; font-size:14px; }
+    .mono  { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:14px; fill:#667085; }
+    .dist  { fill:#1d4ed8; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .foot  { fill:#344054; font-size:15px; }
+  </style>
+  <rect width="1200" height="470" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">Where one failure stops, from a process to a deleted table</text>
+
+  <rect x="32" y="70" width="760" height="316" rx="12" fill="#ffffff" stroke="#98a2b3" stroke-width="2"/>
+  <text x="48" y="94" class="zt">REGION us-east-1</text>
+  <text x="776" y="94" text-anchor="end" class="dist">1 ms between zones</text>
+
+  <rect x="48" y="108" width="236" height="262" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="64" y="132" class="zt">ZONE a</text>
+  <rect x="64" y="146" width="204" height="208" rx="10" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="80" y="170" class="zt">RACK 7</text>
+  <rect x="80" y="184" width="172" height="154" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="96" y="208" class="zt">HOST</text>
+  <rect x="96" y="222" width="140" height="100" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="166" y="256" text-anchor="middle" class="bt">process</text>
+  <text x="166" y="282" text-anchor="middle" class="in">partition 23</text>
+  <text x="166" y="306" text-anchor="middle" class="in">leader</text>
+
+  <rect x="300" y="108" width="236" height="262" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="316" y="132" class="zt">ZONE b</text>
+  <rect x="316" y="222" width="204" height="100" rx="10" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="418" y="256" text-anchor="middle" class="bt">follower</text>
+  <text x="418" y="282" text-anchor="middle" class="in">same partition,</text>
+  <text x="418" y="306" text-anchor="middle" class="in">other building</text>
+
+  <rect x="552" y="108" width="224" height="262" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="568" y="132" class="zt">ZONE c</text>
+  <rect x="568" y="222" width="192" height="100" rx="10" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="664" y="256" text-anchor="middle" class="bt">follower</text>
+  <text x="664" y="282" text-anchor="middle" class="in">the quorum that</text>
+  <text x="664" y="306" text-anchor="middle" class="in">answers a commit</text>
+
+
+  <rect x="820" y="70" width="348" height="146" rx="12" fill="#ffffff" stroke="#98a2b3" stroke-width="2"/>
+  <text x="836" y="94" class="zt">REGION us-west-2</text>
+  <rect x="836" y="108" width="316" height="92" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="994" y="140" text-anchor="middle" class="bt">asynchronous copy</text>
+  <text x="994" y="166" text-anchor="middle" class="in">about one second behind</text>
+  <text x="994" y="190" text-anchor="middle" class="dist">70 ms away</text>
+
+  <rect x="820" y="240" width="348" height="146" rx="12" fill="#ffffff" stroke="#98a2b3" stroke-width="2"/>
+  <text x="836" y="264" class="zt">ANOTHER ACCOUNT</text>
+  <rect x="836" y="278" width="316" height="92" rx="10" fill="#ecfdf5" stroke="#86efac"/>
+  <text x="994" y="310" text-anchor="middle" class="bt">base backup and WAL archive</text>
+  <text x="994" y="336" text-anchor="middle" class="in">immutable, under object lock</text>
+  <text x="994" y="360" text-anchor="middle" class="in">restores to a chosen second</text>
+
+  <rect x="32" y="400" width="1136" height="56" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="600" y="434" text-anchor="middle" class="foot">Replication crosses every boundary on the left. Only the last box survives a command that deletes the data.</text>
+</svg>

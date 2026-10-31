@@ -196,7 +196,7 @@ videos table:   video_id -> row { ..., s3_key }
 object store:   s3://bucket/videos/{video_id}/master.mp4
 ```
 
-The repeated `video_id` links the two stores. A row tells you where the bytes are, and an object path tells you which row owns it. Sears, van Ingen, and Gray measured this split in "To BLOB or Not To BLOB" (Microsoft Research, MSR-TR-2006-45): objects under 256 KB performed better in the database, objects over 1 MB performed better in the file system, and between those sizes the read/write ratio and overwrite rate decided. That study used SQL Server and NTFS. Treat the numbers as a starting point, not a rule for every engine. For direct client uploads, see [Pre-Signed URLs](../02-identity-and-access/02-presigned-urls.md).
+The repeated `video_id` links the two stores. A row tells you where the bytes are, and an object path tells you which row owns it. Sears, van Ingen, and Gray measured this split in "To BLOB or Not To BLOB" (Microsoft Research, MSR-TR-2006-45): objects under 256 KB performed better in the database, objects over 1 MB performed better in the file system, and between those sizes the read/write ratio and overwrite rate decided. That study used SQL Server and NTFS. Treat the numbers as a starting point, not a rule for every engine. For direct client uploads, see [Pre-Signed URLs](../02-identity-and-access/07-presigned-urls.md).
 
 **Counters and aggregates.** A view count on a popular video, updated thousands of times per second, is one row. Every update takes that row's lock or conflicts on it, whatever the database. Three options:
 

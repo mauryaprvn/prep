@@ -63,7 +63,7 @@ If the design is "stateless servers + a database with LWW," push back immediatel
 
 - **The transform-function / CRDT internals** — those are F14. Here we *use* them.
 - **A peer-to-peer, serverless editor** (unless explicitly asked). With an always-online server we deliberately take the Jupiter/OT or LWW path and skip CRDT's TP2-free P2P powers and metadata tax (F14, Beat 13).
-- **Media bytes / transcoding.** Embedded images and Miro assets are *references*; bytes live in object storage + CDN (B4) via presigned upload ([presigned-urls](../02-identity-and-access/02-presigned-urls.md)).
+- **Media bytes / transcoding.** Embedded images and Miro assets are *references*; bytes live in object storage + CDN (B4) via presigned upload ([presigned-urls](../02-identity-and-access/07-presigned-urls.md)).
 - **Full-text search** across all docs — inverted index (B5).
 - **Real-time chat / comments delivery** as a messaging system — that's B2; comments here are just another object type, persisted, not a delivery problem.
 - **General ranking/feed.** No B1 here.
@@ -504,4 +504,4 @@ All are the same bucket. The differences are knobs: **data model** (sequence vs 
 - Yjs (YATA) and Automerge docs — local-first CRDT editors; columnar encoding and delta sync.
 - Litt et al., "Peritext: A CRDT for Rich-Text Collaboration" (2022) — marks anchored to character identities.
 - Kleppmann et al., "Interleaving anomalies in collaborative text editors" (2019); "Moving elements in list CRDTs" (2020).
-- Foundations in this repo: [F16 consensus/leases/fencing](../06-consistency/05-consensus-leases-and-fencing.md) (coordinator placement), [websockets-and-sse](../01-request-path/03-websockets-and-sse.md) (collaboration as the chat shape plus a convergence algorithm), [presigned-urls](../02-identity-and-access/02-presigned-urls.md) (asset upload).
+- Foundations in this repo: [F16 consensus/leases/fencing](../06-consistency/05-consensus-leases-and-fencing.md) (coordinator placement), [websockets-and-sse](../01-request-path/03-websockets-and-sse.md) (collaboration as the chat shape plus a convergence algorithm), [presigned-urls](../02-identity-and-access/07-presigned-urls.md) (asset upload).

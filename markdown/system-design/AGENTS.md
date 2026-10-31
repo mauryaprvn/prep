@@ -50,33 +50,73 @@ Keep a dependency's internals in its own note. A rate-limiter note uses Redis; R
 - Explain straightforward facts in a paragraph. For example, a server needs a separately provisioned shared secret for each client; that fact alone does not need a many-to-one diagram.
 - Before finishing, read the main explanation continuously across headings. Check that new terms have been taught, the running example remains recognizable, and quizzes, callouts, reference details, or repeated summaries do not interrupt the reasoning.
 
-## Writing Style: ASD-STE100
+## Writing Style
 
-Write note prose in ASD-STE100 Simplified Technical English. Target about 80%
-compliance; apply the writing rules, not the full approved-word dictionary.
-When a rule makes a sentence stiff or hard to follow, break the rule. Prose must
-read like one engineer who explains the design to another.
+Write the way one engineer explains a system to another at a whiteboard: direct,
+second person, plain words, contractions where they fall naturally. The reader is a
+capable engineer who does not yet know this topic. Teach them. Do not file facts in
+front of them.
 
-- Keep descriptive sentences to 25 words or fewer. Keep instructions to 20 words or
-  fewer and start them with the verb.
-- Use active voice and simple tenses: present, past, or future.
-- Do not use `-ing` verb forms. Technical names such as "running sum" are allowed.
-- Use one term for one concept. Define it once where it first appears and do not use
-  synonyms later.
-- Keep noun clusters to three words or fewer. Keep articles such as `the` and `a`.
-- Keep paragraphs to six sentences or fewer.
-- Treat type names in backticks as technical names; vocabulary rules do not apply to
-  them. Apply the prose rules to figure labels too.
-- A check-yourself answer, table cell, or incident cause must make sense without its
-  surrounding paragraph.
-- Put one idea in each bullet or table cell, in two sentences or fewer.
-- Do not use em dashes. Use a full stop or a comma.
+The test for every paragraph: does the reader now understand something they did not
+understand before, and do they know why it matters? A paragraph that only states
+what something is has failed.
+
+- Address the reader as "you". Describe their system, their problem, their decision.
+- Vary sentence length. A short sentence lands a point. A longer one carries a causal
+  chain that three short ones would break apart. Both are needed.
+- Explain causes, not just facts. "X happens" is weak. "X happens because Y, and that
+  is a problem because Z" is the note doing its job.
+- Give a verdict. After laying out options, say which to pick and when. A balanced
+  table with no recommendation leaves the reader where they started.
+- Use concrete, specific examples, and change the example when a different one teaches
+  better. A celebrity account explains hot keys; a boolean column explains low
+  cardinality. Do not force one scenario through every section.
+- Prefer prose to tables. A table is for lookup after the reader understands the thing.
+  If a concept exists only in a table, it has not been taught. Explain it in sentences
+  first, then tabulate when a summary genuinely helps.
+- Keep paragraphs short enough to breathe, usually two to five sentences.
+- Do not use em dashes. Use a full stop, a comma, or a colon.
+- Avoid the AI register the root `AGENTS.md` lists: groups of three for rhythm,
+  "not X, but Y", "at its core", signposting such as "let's dive in", and upbeat
+  closing lines.
+- Bold has exactly two jobs here: naming a term the first time you define it, and
+  leading a paragraph that acts as an entry in a definition list ("**It has high
+  cardinality.**"). Both help a reader scan back to find a concept later. This
+  overrides the root ban on bold inline headers, which is written for reference
+  notes. Do not bold for emphasis mid-sentence more than once or twice a note.
+
+Earlier versions of this file required ASD-STE100 Simplified Technical English. That
+rule produced correct, lifeless notes: clipped declaratives of near-identical length
+with no causal connective tissue between them. It is withdrawn. Clarity and flow win.
+
+## Build, Bridge, and Teach
+
+A tutorial has a start, a middle and an end. A reader should be able to stop after any
+section having gained something whole, and should want the next one.
+
+- Derive each section from the one before it. Section N ends by naming the specific
+  problem that section N+1 exists to solve, in prose, in a sentence or two. If you
+  cannot write that sentence, the sections are in the wrong order, or one of them does
+  not belong in the note.
+- Teach every technique you name. If the note says "consistent hashing", "Merkle tree",
+  "hinted handoff" or "saga", it explains how that mechanism works, with the
+  construction and a worked example, or it drops the name and links the note that does.
+  A name with a one-line gloss teaches recognition, not understanding.
+- Define a term in plain words the first time it appears, before any sentence depends
+  on it. Include the terms that look obvious, such as the difference between
+  partitioning and sharding.
+- Introduce numbers late. Capacity figures and configuration values belong after the
+  mechanism is clear, not in the first screen.
+- Put the teaching in the body. A `<details>` block holds a check-yourself answer,
+  never an explanation the reader needed in order to follow the section.
+- Say what the reader does not need to know. Naming the parts a managed database
+  handles for them is calibration, and calibration is part of teaching.
 
 ## Note Shape
 
 Foundation notes in `01-` to `09-` use this as a default organization, adapting or omitting parts that do not help the learning objective. Design-problem notes in `10-problems/` use the 13 writing beats from the ADR (see Curriculum) and every other rule in this file.
 
-1. The prompt: one concrete learning or interview question in a quote block. Add an overview figure only when it helps orient the reader. A pre-quiz is optional; do not front-load unfamiliar terminology before the explanation.
+1. The opening: start where the reader already is. Two or three short paragraphs of their situation, what they tried first, and the wall they hit, ending in a one-line statement of what the note teaches. Do not open with an interview prompt in a quote block, and do not open with a requirements table. This overrides the root `AGENTS.md` rule against a scene-setting first paragraph, which is written for reference notes rather than for tutorials.
 2. Design sections: numbered `##` sections for coherent stages of understanding, titled by what each adds ("## 4. Flush to immutable SSTables"). Start with the simplest relevant design. Later sections resolve a demonstrated limitation or introduce a clearly stated additional requirement; do not split every small fact into its own section.
 3. Incidents: one `###` per failure, named by its symptom, with one line of observable signal and a single-block `<details><summary>Cause and fix</summary>…</details>` that names the section holding the fix.
 4. What this does not solve: the limits, and the choices that fail open or fail closed.
@@ -86,6 +126,7 @@ Foundation notes in `01-` to `09-` use this as a default organization, adapting 
 
 Rules for the shape:
 
+- Do not add a table of the sections and what each one adds. The root `AGENTS.md` bans a table whose columns restate the coming headings, and a reader cannot use such a table before they know the terms in it. Earn each section with a sentence at the end of the one before it.
 - Number top-level headings `## 1.`, `## 2.`. Do not use `v0` or `vK` labels, or "Beat", "Step", or "Lesson", in a heading. Sub-sections use `###` without numbers.
 - The H1 is the plain name of the topic ("Replication", "LSM Trees"), with no subtitle.
 - Keep a note under about 1,200 lines. Split a longer note by mechanism and link the parts.

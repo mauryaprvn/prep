@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 392" width="1200" height="392"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="rail" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L7,3 z" fill="#98a2b3"/>
+    </marker>
+    <style>
+      .title { fill:#101828; font-size:20px; font-weight:700; }
+      .zone  { fill:#667085; font-size:15px; font-weight:600; letter-spacing:0.4px; }
+      .pos   { fill:#1d4ed8; font-size:16px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .posg  { fill:#475467; font-size:16px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .lead  { fill:#101828; font-size:15px; font-weight:600; }
+      .body  { fill:#475467; font-size:14px; }
+      .mute  { fill:#667085; font-size:14px; font-style:italic; }
+      .foot  { fill:#1e3a8a; font-size:15px; }
+    </style>
+  </defs>
+  <rect width="1200" height="392" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">One WAL record from the leader's commit to a visible row on the follower</text>
+
+  <text x="257" y="76" text-anchor="middle" class="zone">LEADER</text>
+  <path d="M32,88 L32,96 M32,96 L485,96 M485,96 L485,88" fill="none" stroke="#d0d5dd" stroke-width="1.5"/>
+  <text x="845" y="76" text-anchor="middle" class="zone">FOLLOWER</text>
+  <path d="M500,88 L500,96 M500,96 L1190,96 M1190,96 L1190,88" fill="none" stroke="#d0d5dd" stroke-width="1.5"/>
+
+  <text x="140"  y="126" text-anchor="middle" class="posg">leader flush</text>
+  <text x="375"  y="126" text-anchor="middle" class="pos">sent_lsn</text>
+  <text x="610"  y="126" text-anchor="middle" class="pos">write_lsn</text>
+  <text x="845"  y="126" text-anchor="middle" class="pos">flush_lsn</text>
+  <text x="1080" y="126" text-anchor="middle" class="pos">replay_lsn</text>
+
+  <line x1="155" y1="152" x2="358" y2="152" stroke="#98a2b3" stroke-width="2" marker-end="url(#rail)"/>
+  <line x1="392" y1="152" x2="593" y2="152" stroke="#98a2b3" stroke-width="2" marker-end="url(#rail)"/>
+  <line x1="627" y1="152" x2="828" y2="152" stroke="#98a2b3" stroke-width="2" marker-end="url(#rail)"/>
+  <line x1="862" y1="152" x2="1063" y2="152" stroke="#98a2b3" stroke-width="2" marker-end="url(#rail)"/>
+  <circle cx="140"  cy="152" r="9" fill="#ffffff" stroke="#98a2b3" stroke-width="2.5"/>
+  <circle cx="375"  cy="152" r="9" fill="#2563eb" stroke="#1d4ed8" stroke-width="2.5"/>
+  <circle cx="610"  cy="152" r="9" fill="#2563eb" stroke="#1d4ed8" stroke-width="2.5"/>
+  <circle cx="845"  cy="152" r="9" fill="#2563eb" stroke="#1d4ed8" stroke-width="2.5"/>
+  <circle cx="1080" cy="152" r="9" fill="#2563eb" stroke="#1d4ed8" stroke-width="2.5"/>
+
+  <rect x="30"  y="176" width="220" height="104" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <rect x="265" y="176" width="220" height="104" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <rect x="500" y="176" width="220" height="104" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <rect x="735" y="176" width="220" height="104" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <rect x="970" y="176" width="220" height="104" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+
+  <text x="140" y="204" text-anchor="middle" class="lead">the leader's own WAL</text>
+  <text x="140" y="228" text-anchor="middle" class="body">is on its disk</text>
+  <text x="140" y="260" text-anchor="middle" class="mute">survives a restart here</text>
+
+  <text x="375" y="204" text-anchor="middle" class="lead">the walsender wrote</text>
+  <text x="375" y="228" text-anchor="middle" class="body">the bytes to the socket</text>
+  <text x="375" y="260" text-anchor="middle" class="mute">proves nothing yet</text>
+
+  <text x="610" y="204" text-anchor="middle" class="lead">the follower's operating</text>
+  <text x="610" y="228" text-anchor="middle" class="body">system has the bytes</text>
+  <text x="610" y="260" text-anchor="middle" class="mute">survives a process crash</text>
+
+  <text x="845" y="204" text-anchor="middle" class="lead">the follower flushed</text>
+  <text x="845" y="228" text-anchor="middle" class="body">them to its own disk</text>
+  <text x="845" y="260" text-anchor="middle" class="mute">survives a host crash</text>
+
+  <text x="1080" y="204" text-anchor="middle" class="lead">applied to pages, so a</text>
+  <text x="1080" y="228" text-anchor="middle" class="body">reader there sees 97500</text>
+  <text x="1080" y="260" text-anchor="middle" class="mute">the copy is readable</text>
+
+  <rect x="30" y="304" width="1160" height="58" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="610" y="340" text-anchor="middle" class="foot">The leader reports all four positions in pg_stat_replication, with write_lag, flush_lag and replay_lag as time intervals.</text>
+</svg>

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <style>
+    .title { fill:#101828; font-size:20px; font-weight:700; }
+    .ptl   { fill:#101828; font-size:17px; font-weight:700; }
+    .pid   { fill:#475467; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .rate  { fill:#475467; font-size:14px; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .hot   { fill:#9a3412; font-size:15px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .bkt   { fill:#1d4ed8; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .bad   { fill:#9a3412; font-size:15px; font-weight:600; }
+    .good  { fill:#15803d; font-size:15px; font-weight:600; }
+    .foot  { fill:#344054; font-size:15px; }
+  </style>
+  <rect width="1200" height="500" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">One celebrity account on one shard, and the same load split into sixteen buckets</text>
+
+  <rect x="32" y="64" width="1136" height="176" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="600" y="96" text-anchor="middle" class="ptl">one key, one shard: this account takes 18,000 writes a second</text>
+  <rect x="48"   y="116" width="129" height="64" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
+  <rect x="185"  y="116" width="129" height="64" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
+  <rect x="322"  y="116" width="129" height="64" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
+  <rect x="459"  y="116" width="129" height="64" rx="8" fill="#fff7ed" stroke="#c2410c" stroke-width="2.5"/>
+  <rect x="596"  y="116" width="129" height="64" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
+  <rect x="733"  y="116" width="129" height="64" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
+  <rect x="870"  y="116" width="129" height="64" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
+  <rect x="1007" y="116" width="129" height="64" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="112"  y="140" text-anchor="middle" class="pid">p20</text>
+  <text x="249"  y="140" text-anchor="middle" class="pid">p21</text>
+  <text x="386"  y="140" text-anchor="middle" class="pid">p22</text>
+  <text x="523"  y="140" text-anchor="middle" class="pid">p23</text>
+  <text x="660"  y="140" text-anchor="middle" class="pid">p24</text>
+  <text x="797"  y="140" text-anchor="middle" class="pid">p25</text>
+  <text x="934"  y="140" text-anchor="middle" class="pid">p26</text>
+  <text x="1071" y="140" text-anchor="middle" class="pid">p27</text>
+  <text x="112"  y="166" text-anchor="middle" class="rate">660/s</text>
+  <text x="249"  y="166" text-anchor="middle" class="rate">610/s</text>
+  <text x="386"  y="166" text-anchor="middle" class="rate">700/s</text>
+  <text x="523"  y="166" text-anchor="middle" class="hot">18,000/s</text>
+  <text x="660"  y="166" text-anchor="middle" class="rate">640/s</text>
+  <text x="797"  y="166" text-anchor="middle" class="rate">690/s</text>
+  <text x="934"  y="166" text-anchor="middle" class="rate">655/s</text>
+  <text x="1071" y="166" text-anchor="middle" class="rate">670/s</text>
+  <text x="600" y="218" text-anchor="middle" class="bad">a higher shard count does not help: one key hashes to one shard at any count</text>
+
+  <rect x="32" y="260" width="1136" height="150" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="600" y="292" text-anchor="middle" class="ptl">sixteen shard keys for that account, chosen at random on each write</text>
+  <g>
+    <rect x="48"   y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="116"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="184"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="252"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="320"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="388"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="456"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="524"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="592"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="660"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="728"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="796"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="864"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="932"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="1000" y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="1068" y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  </g>
+  <text x="79"   y="340" text-anchor="middle" class="bkt">9#00</text>
+  <text x="147"  y="340" text-anchor="middle" class="bkt">9#01</text>
+  <text x="215"  y="340" text-anchor="middle" class="bkt">9#02</text>
+  <text x="283"  y="340" text-anchor="middle" class="bkt">9#03</text>
+  <text x="351"  y="340" text-anchor="middle" class="bkt">9#04</text>
+  <text x="419"  y="340" text-anchor="middle" class="bkt">9#05</text>
+  <text x="487"  y="340" text-anchor="middle" class="bkt">9#06</text>
+  <text x="555"  y="340" text-anchor="middle" class="bkt">9#07</text>
+  <text x="623"  y="340" text-anchor="middle" class="bkt">9#08</text>
+  <text x="691"  y="340" text-anchor="middle" class="bkt">9#09</text>
+  <text x="759"  y="340" text-anchor="middle" class="bkt">9#10</text>
+  <text x="827"  y="340" text-anchor="middle" class="bkt">9#11</text>
+  <text x="895"  y="340" text-anchor="middle" class="bkt">9#12</text>
+  <text x="963"  y="340" text-anchor="middle" class="bkt">9#13</text>
+  <text x="1031" y="340" text-anchor="middle" class="bkt">9#14</text>
+  <text x="1099" y="340" text-anchor="middle" class="bkt">9#15</text>
+  <text x="600" y="388" text-anchor="middle" class="good">1,125 writes a second each, over sixteen different shards</text>
+
+  <rect x="32" y="430" width="1136" height="56" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="600" y="464" text-anchor="middle" class="foot">Reads for that account now query sixteen shards and merge them. Only the accounts on the split list pay that.</text>
+</svg>

@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <style>
+    .title { fill:#101828; font-size:20px; font-weight:700; }
+    .lab   { fill:#101828; font-size:16px; font-weight:700; }
+    .sub   { fill:#667085; font-size:14px; }
+    .chip  { fill:#1d4ed8; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .chipg { fill:#475467; font-size:14px; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .chipw { fill:#ffffff; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .mname { fill:#101828; font-size:15px; font-weight:700; }
+    .good  { fill:#15803d; font-size:15px; font-weight:700; }
+    .note  { fill:#344054; font-size:15px; }
+  </style>
+  <rect width="1200" height="540" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">Two maps, and only the second one ever moves</text>
+
+  <text x="32" y="82" class="lab">key &#8594; partition<tspan class="sub">   hash(key) % 16</tspan></text>
+  <rect x="42" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="74" y="122" text-anchor="middle" class="chip">p0</text>
+  <rect x="112" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="144" y="122" text-anchor="middle" class="chip">p1</text>
+  <rect x="182" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="214" y="122" text-anchor="middle" class="chip">p2</text>
+  <rect x="252" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="284" y="122" text-anchor="middle" class="chip">p3</text>
+  <rect x="322" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="354" y="122" text-anchor="middle" class="chip">p4</text>
+  <rect x="392" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="424" y="122" text-anchor="middle" class="chip">p5</text>
+  <rect x="462" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="494" y="122" text-anchor="middle" class="chip">p6</text>
+  <rect x="532" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="564" y="122" text-anchor="middle" class="chip">p7</text>
+  <rect x="602" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="634" y="122" text-anchor="middle" class="chip">p8</text>
+  <rect x="672" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="704" y="122" text-anchor="middle" class="chip">p9</text>
+  <rect x="742" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="774" y="122" text-anchor="middle" class="chip">p10</text>
+  <rect x="812" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="844" y="122" text-anchor="middle" class="chip">p11</text>
+  <rect x="882" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="914" y="122" text-anchor="middle" class="chip">p12</text>
+  <rect x="952" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="984" y="122" text-anchor="middle" class="chip">p13</text>
+  <rect x="1022" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="1054" y="122" text-anchor="middle" class="chip">p14</text>
+  <rect x="1092" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="1124" y="122" text-anchor="middle" class="chip">p15</text>
+  <path d="M42,150 L42,158 M42,158 L1156,158 M1156,158 L1156,150" fill="none" stroke="#86efac" stroke-width="2"/>
+  <text x="599" y="180" text-anchor="middle" class="good">fixed for the life of the system, so a key never changes partition</text>
+
+  <text x="32" y="202" class="lab">partition &#8594; machine<tspan class="sub">   four machines, four partitions each</tspan></text>
+  <rect x="32" y="210" width="272" height="92" rx="10" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="168" y="236" text-anchor="middle" class="mname">machine 1</text>
+  <rect x="44" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="72" y="277" text-anchor="middle" class="chipg">p0</text>
+  <rect x="108" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="136" y="277" text-anchor="middle" class="chipg">p1</text>
+  <rect x="172" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="200" y="277" text-anchor="middle" class="chipg">p2</text>
+  <rect x="236" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="264" y="277" text-anchor="middle" class="chipg">p3</text>
+  <rect x="320" y="210" width="272" height="92" rx="10" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="456" y="236" text-anchor="middle" class="mname">machine 2</text>
+  <rect x="332" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="360" y="277" text-anchor="middle" class="chipg">p4</text>
+  <rect x="396" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="424" y="277" text-anchor="middle" class="chipg">p5</text>
+  <rect x="460" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="488" y="277" text-anchor="middle" class="chipg">p6</text>
+  <rect x="524" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="552" y="277" text-anchor="middle" class="chipg">p7</text>
+  <rect x="608" y="210" width="272" height="92" rx="10" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="744" y="236" text-anchor="middle" class="mname">machine 3</text>
+  <rect x="620" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="648" y="277" text-anchor="middle" class="chipg">p8</text>
+  <rect x="684" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="712" y="277" text-anchor="middle" class="chipg">p9</text>
+  <rect x="748" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="776" y="277" text-anchor="middle" class="chipg">p10</text>
+  <rect x="812" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="840" y="277" text-anchor="middle" class="chipg">p11</text>
+  <rect x="896" y="210" width="272" height="92" rx="10" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="1032" y="236" text-anchor="middle" class="mname">machine 4</text>
+  <rect x="908" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="936" y="277" text-anchor="middle" class="chipg">p12</text>
+  <rect x="972" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="1000" y="277" text-anchor="middle" class="chipg">p13</text>
+  <rect x="1036" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="1064" y="277" text-anchor="middle" class="chipg">p14</text>
+  <rect x="1100" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="1128" y="277" text-anchor="middle" class="chipg">p15</text>
+
+  <text x="32" y="342" class="lab">a fifth machine joins<tspan class="sub">   it takes three whole partitions, one from each of three machines</tspan></text>
+  <rect x="36" y="350" width="214" height="92" rx="10" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="143" y="376" text-anchor="middle" class="mname">machine 1</text>
+  <rect x="68" y="394" width="46" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="91" y="417" text-anchor="middle" class="chipg">p0</text>
+  <rect x="120" y="394" width="46" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="143" y="417" text-anchor="middle" class="chipg">p1</text>
+  <rect x="172" y="394" width="46" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="195" y="417" text-anchor="middle" class="chipg">p2</text>
+  <rect x="264" y="350" width="214" height="92" rx="10" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="371" y="376" text-anchor="middle" class="mname">machine 2</text>
+  <rect x="296" y="394" width="46" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="319" y="417" text-anchor="middle" class="chipg">p4</text>
+  <rect x="348" y="394" width="46" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="371" y="417" text-anchor="middle" class="chipg">p5</text>
+  <rect x="400" y="394" width="46" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="423" y="417" text-anchor="middle" class="chipg">p6</text>
+  <rect x="492" y="350" width="214" height="92" rx="10" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="599" y="376" text-anchor="middle" class="mname">machine 3</text>
+  <rect x="524" y="394" width="46" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="547" y="417" text-anchor="middle" class="chipg">p8</text>
+  <rect x="576" y="394" width="46" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="599" y="417" text-anchor="middle" class="chipg">p9</text>
+  <rect x="628" y="394" width="46" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="651" y="417" text-anchor="middle" class="chipg">p10</text>
+  <rect x="720" y="350" width="214" height="92" rx="10" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="827" y="376" text-anchor="middle" class="mname">machine 4</text>
+  <rect x="726" y="394" width="46" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="749" y="417" text-anchor="middle" class="chipg">p12</text>
+  <rect x="778" y="394" width="46" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="801" y="417" text-anchor="middle" class="chipg">p13</text>
+  <rect x="830" y="394" width="46" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="853" y="417" text-anchor="middle" class="chipg">p14</text>
+  <rect x="882" y="394" width="46" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
+  <text x="905" y="417" text-anchor="middle" class="chipg">p15</text>
+  <rect x="948" y="350" width="214" height="92" rx="10" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="1055" y="376" text-anchor="middle" class="mname">machine 5</text>
+  <rect x="980" y="394" width="46" height="34" rx="6" fill="#2563eb" stroke="#1d4ed8"/>
+  <text x="1003" y="417" text-anchor="middle" class="chipw">p3</text>
+  <rect x="1032" y="394" width="46" height="34" rx="6" fill="#2563eb" stroke="#1d4ed8"/>
+  <text x="1055" y="417" text-anchor="middle" class="chipw">p7</text>
+  <rect x="1084" y="394" width="46" height="34" rx="6" fill="#2563eb" stroke="#1d4ed8"/>
+  <text x="1107" y="417" text-anchor="middle" class="chipw">p11</text>
+
+  <rect x="32" y="460" width="1136" height="56" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="600" y="494" text-anchor="middle" class="note">3 of 16 partitions move, which is about 1/N. Every key keeps the partition number it has always had.</text>
+</svg>

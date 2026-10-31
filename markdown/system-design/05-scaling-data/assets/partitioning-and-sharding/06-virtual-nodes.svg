@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="cw" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#98a2b3"/></marker>
+    <style>
+      .title { fill:#101828; font-size:20px; font-weight:700; }
+      .node  { fill:#101828; font-size:15px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .key   { fill:#475467; font-size:14px; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .keyh  { fill:#9a3412; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .tick  { fill:#98a2b3; font-size:14px; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .lg    { fill:#475467; font-size:14px; }
+      .lgb   { fill:#101828; font-size:15px; font-weight:700; }
+      .note  { fill:#344054; font-size:15px; }
+      .bad   { fill:#9a3412; font-size:15px; font-weight:600; }
+    </style>
+  </defs>
+  <rect width="1200" height="700" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">Each node placed at three points on the ring instead of one</text>
+
+  <circle cx="400" cy="345" r="185" fill="none" stroke="#e4e7ec" stroke-width="22"/>
+  <circle cx="400.0" cy="160.0" r="5" fill="#667085"/>
+  <text x="400.0" y="136.0" text-anchor="middle" class="tick">0 / 1000</text>
+  <path d="M457.4,121.3 A231,231 0 0 1 547.2,167.0" fill="none" stroke="#98a2b3" stroke-width="2" marker-end="url(#cw)"/>
+  <text x="514.9" y="124.6" text-anchor="middle" class="tick">clockwise</text>
+  <path d="M398.8,160.0 A185,185 0 0 1 584.6,357.8" fill="none" stroke="#93c5fd" stroke-width="22"/>
+  <path d="M584.6,357.8 A185,185 0 0 1 561.0,436.2" fill="none" stroke="#3b82f6" stroke-width="22"/>
+  <path d="M561.0,436.2 A185,185 0 0 1 522.3,483.8" fill="none" stroke="#93c5fd" stroke-width="22"/>
+  <path d="M522.3,483.8 A185,185 0 0 1 510.6,493.3" fill="none" stroke="#1d4ed8" stroke-width="22"/>
+  <path d="M510.6,493.3 A185,185 0 0 1 215.0,346.2" fill="none" stroke="#1d4ed8" stroke-width="22"/>
+  <path d="M215.0,346.2 A185,185 0 0 1 230.7,270.5" fill="none" stroke="#3b82f6" stroke-width="22"/>
+  <path d="M230.7,270.5 A185,185 0 0 1 293.1,194.0" fill="none" stroke="#1d4ed8" stroke-width="22"/>
+  <path d="M293.1,194.0 A185,185 0 0 1 341.7,169.4" fill="none" stroke="#3b82f6" stroke-width="22"/>
+  <path d="M341.7,169.4 A185,185 0 0 1 398.8,160.0" fill="none" stroke="#93c5fd" stroke-width="22"/>
+  <circle cx="584.6" cy="357.8" r="7" fill="#93c5fd" stroke="#ffffff" stroke-width="2.5"/>
+  <circle cx="561.0" cy="436.2" r="7" fill="#3b82f6" stroke="#ffffff" stroke-width="2.5"/>
+  <circle cx="522.3" cy="483.8" r="7" fill="#93c5fd" stroke="#ffffff" stroke-width="2.5"/>
+  <circle cx="510.6" cy="493.3" r="7" fill="#1d4ed8" stroke="#ffffff" stroke-width="2.5"/>
+  <circle cx="215.0" cy="346.2" r="7" fill="#1d4ed8" stroke="#ffffff" stroke-width="2.5"/>
+  <circle cx="230.7" cy="270.5" r="7" fill="#3b82f6" stroke="#ffffff" stroke-width="2.5"/>
+  <circle cx="293.1" cy="194.0" r="7" fill="#1d4ed8" stroke="#ffffff" stroke-width="2.5"/>
+  <circle cx="341.7" cy="169.4" r="7" fill="#3b82f6" stroke="#ffffff" stroke-width="2.5"/>
+  <circle cx="398.8" cy="160.0" r="7" fill="#93c5fd" stroke="#ffffff" stroke-width="2.5"/>
+  <path d="M584.6,357.8 L625.0,359.6" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="635.0" y="364.6" text-anchor="start" class="key">node-a#0 · 261</text>
+  <path d="M561.0,436.2 L625.0,449.0" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="635.0" y="454.0" text-anchor="start" class="key">node-b#0 · 332</text>
+  <path d="M522.3,483.8 L625.0,503.3" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="635.0" y="508.3" text-anchor="start" class="key">node-a#1 · 385</text>
+  <path d="M510.6,493.3 L625.0,527.3" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="635.0" y="532.3" text-anchor="start" class="key">node-c#0 · 398</text>
+  <path d="M398.8,160.0 L175.0,134.0" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="165.0" y="139.0" text-anchor="end" class="key">node-a#2 · 999</text>
+  <path d="M341.7,169.4 L175.0,158.0" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="165.0" y="163.0" text-anchor="end" class="key">node-b#1 · 949</text>
+  <path d="M293.1,194.0 L175.0,182.0" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="165.0" y="187.0" text-anchor="end" class="key">node-c#1 · 902</text>
+  <path d="M230.7,270.5 L175.0,260.0" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="165.0" y="265.0" text-anchor="end" class="key">node-b#2 · 816</text>
+  <path d="M215.0,346.2 L175.0,346.3" fill="none" stroke="#d0d5dd" stroke-width="1.2"/>
+  <text x="165.0" y="351.3" text-anchor="end" class="key">node-c#2 · 749</text>
+  <text x="860" y="120" class="lgb">share of the ring</text>
+  <rect x="860" y="145" width="16" height="16" rx="3" fill="#93c5fd"/>
+  <text x="888" y="158" class="key">node-a  365 of 1000, in 3 arcs</text>
+  <rect x="860" y="177" width="16" height="16" rx="3" fill="#3b82f6"/>
+  <text x="888" y="190" class="key">node-b  185 of 1000, in 3 arcs</text>
+  <rect x="860" y="209" width="16" height="16" rx="3" fill="#1d4ed8"/>
+  <text x="888" y="222" class="key">node-c  450 of 1000, in 3 arcs</text>
+  <rect x="32" y="622" width="1136" height="56" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="600" y="656" text-anchor="middle" class="note">Three points each is far too few to balance. Real systems use 100 to 256, which brings the busiest node under 1.2x its fair share.</text>
+</svg>

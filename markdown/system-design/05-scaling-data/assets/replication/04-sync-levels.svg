@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 584" width="1200" height="584"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="rg" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L7,3 z" fill="#98a2b3"/></marker>
+    <style>
+      .title { fill:#101828; font-size:20px; font-weight:700; }
+      .leg   { fill:#667085; font-size:14px; }
+      .pos   { fill:#475467; font-size:15px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .zone  { fill:#98a2b3; font-size:14px; letter-spacing:0.4px; }
+      .lvl   { fill:#101828; font-size:16px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .cost  { fill:#667085; font-size:14px; }
+      .foot  { fill:#1e3a8a; font-size:15px; }
+    </style>
+  </defs>
+  <rect width="1200" height="584" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">Where each synchronous_commit level returns 201 Created</text>
+
+  <rect x="836" y="24" width="18" height="12" rx="3" fill="#e4e7ec" stroke="#d0d5dd"/>
+  <text x="862" y="35" class="leg">the path from section 3</text>
+  <rect x="1024" y="24" width="18" height="12" rx="3" fill="#2563eb"/>
+  <text x="1050" y="35" class="leg">new here</text>
+
+  <text x="400"  y="92" text-anchor="middle" class="pos">leader flush</text>
+  <text x="580"  y="92" text-anchor="middle" class="pos">sent_lsn</text>
+  <text x="760"  y="92" text-anchor="middle" class="pos">write_lsn</text>
+  <text x="940"  y="92" text-anchor="middle" class="pos">flush_lsn</text>
+  <text x="1120" y="92" text-anchor="middle" class="pos">replay_lsn</text>
+
+  <line x1="360" y1="118" x2="1160" y2="118" stroke="#d0d5dd" stroke-width="2" marker-end="url(#rg)"/>
+  <circle cx="400"  cy="118" r="8" fill="#ffffff" stroke="#98a2b3" stroke-width="2.5"/>
+  <circle cx="580"  cy="118" r="8" fill="#ffffff" stroke="#98a2b3" stroke-width="2.5"/>
+  <circle cx="760"  cy="118" r="8" fill="#ffffff" stroke="#98a2b3" stroke-width="2.5"/>
+  <circle cx="940"  cy="118" r="8" fill="#ffffff" stroke="#98a2b3" stroke-width="2.5"/>
+  <circle cx="1120" cy="118" r="8" fill="#ffffff" stroke="#98a2b3" stroke-width="2.5"/>
+  <text x="490" y="146" text-anchor="middle" class="zone">ON THE LEADER</text>
+  <text x="940" y="146" text-anchor="middle" class="zone">ON THE FOLLOWER</text>
+
+  <line x1="400"  y1="160" x2="400"  y2="492" stroke="#eaecf0" stroke-dasharray="4 4"/>
+  <line x1="580"  y1="160" x2="580"  y2="492" stroke="#eaecf0" stroke-dasharray="4 4"/>
+  <line x1="760"  y1="160" x2="760"  y2="492" stroke="#eaecf0" stroke-dasharray="4 4"/>
+  <line x1="940"  y1="160" x2="940"  y2="492" stroke="#eaecf0" stroke-dasharray="4 4"/>
+  <line x1="1120" y1="160" x2="1120" y2="492" stroke="#eaecf0" stroke-dasharray="4 4"/>
+
+  <text x="32" y="196" class="lvl">off</text>
+  <text x="32" y="218" class="cost">no wait, not even for its own disk</text>
+  <rect x="360" y="178" width="20" height="26" rx="6" fill="#2563eb"/>
+  <circle cx="380" cy="191" r="8" fill="#2563eb"/>
+
+  <text x="32" y="258" class="lvl">local</text>
+  <text x="32" y="280" class="cost">no added latency</text>
+  <rect x="360" y="240" width="40" height="26" rx="6" fill="#2563eb"/>
+  <circle cx="400" cy="253" r="8" fill="#2563eb"/>
+
+  <text x="32" y="320" class="lvl">remote_write</text>
+  <text x="32" y="342" class="cost">one network round trip</text>
+  <rect x="360" y="302" width="400" height="26" rx="6" fill="#2563eb"/>
+  <circle cx="760" cy="315" r="8" fill="#2563eb"/>
+
+  <text x="32" y="382" class="lvl">on  (the default)</text>
+  <text x="32" y="404" class="cost">a round trip and a remote disk flush</text>
+  <rect x="360" y="364" width="580" height="26" rx="6" fill="#2563eb"/>
+  <circle cx="940" cy="377" r="8" fill="#2563eb"/>
+
+  <text x="32" y="444" class="lvl">remote_apply</text>
+  <text x="32" y="466" class="cost">and the follower's replay time</text>
+  <rect x="360" y="426" width="760" height="26" rx="6" fill="#2563eb"/>
+  <circle cx="1120" cy="439" r="8" fill="#2563eb"/>
+
+  <rect x="32" y="508" width="1136" height="56" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="600" y="542" text-anchor="middle" class="foot">The default stops at flush_lsn: the client hears 201 only after a second host holds the WAL on its disk.</text>
+</svg>
