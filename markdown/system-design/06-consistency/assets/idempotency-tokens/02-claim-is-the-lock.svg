@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14">
+  <style>
+    .title { font-size: 17px; font-weight: 700; fill: #111827; }
+    .sub   { font-size: 14px; fill: #6b7280; }
+    .mono  { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #111827; }
+    .lane  { font-size: 15px; font-weight: 700; fill: #111827; }
+    .win   { fill: #d1fae5; stroke: #047857; stroke-width: 2.2; }
+    .lose  { fill: #f3f4f6; stroke: #9ca3af; stroke-width: 1.8; }
+    .bad   { fill: #fee2e2; stroke: #b91c1c; stroke-width: 2; }
+    .note  { font-size: 14px; fill: #374151; }
+    .good  { fill: #047857; font-weight: 700; }
+    .badtx { fill: #b91c1c; font-weight: 700; }
+    .hdr   { font-size: 15px; font-weight: 700; fill: #111827; }
+  </style>
+  <text x="600" y="30" text-anchor="middle" class="title">The insert is the claim, so the uniqueness constraint picks the winner</text>
+  <text x="600" y="52" text-anchor="middle" class="sub">checking for the key first leaves a window; inserting it is the check</text>
+
+  <!-- left: broken -->
+  <text x="40" y="92" class="hdr">Check, then insert</text>
+  <rect x="40" y="104" width="520" height="190" rx="10" class="bad"/>
+  <text x="60" y="132" class="mono">SELECT ... WHERE key=$1   -- A: not found</text>
+  <text x="60" y="158" class="mono">SELECT ... WHERE key=$1   -- B: not found</text>
+  <text x="60" y="190" class="mono">INSERT key, charge card   -- A proceeds</text>
+  <text x="60" y="216" class="mono">INSERT key, charge card   -- B proceeds</text>
+  <text x="60" y="252" class="badtx">Both passed the check before either wrote.</text>
+  <text x="60" y="276" class="note">The gap between the read and the write is the whole bug.</text>
+
+  <!-- right: correct -->
+  <text x="640" y="92" class="hdr">Insert as the claim</text>
+  <rect x="640" y="104" width="520" height="190" rx="10" class="win"/>
+  <text x="660" y="132" class="mono">BEGIN</text>
+  <text x="660" y="158" class="mono">INSERT INTO idempotency (key, ...)</text>
+  <text x="660" y="184" class="mono">  ON CONFLICT (key) DO NOTHING</text>
+  <text x="660" y="210" class="mono">&lt;business write&gt;   -- same transaction</text>
+  <text x="660" y="236" class="mono">COMMIT</text>
+  <text x="660" y="272" class="good">The constraint decides. There is no window.</text>
+
+  <!-- outcome lanes -->
+  <text x="40" y="340" class="lane">Request A</text>
+  <rect x="180" y="320" width="380" height="44" rx="8" class="win"/>
+  <text x="200" y="348" class="mono">1 row inserted -&gt; does the work</text>
+
+  <text x="640" y="340" class="lane">Request B</text>
+  <rect x="780" y="320" width="380" height="44" rx="8" class="lose"/>
+  <text x="800" y="348" class="mono">0 rows inserted -&gt; replays, never acts</text>
+
+  <text x="40" y="400" class="note">Branching on how many rows the insert actually created is what tells the two requests apart, and it is free: the database had to</text>
+  <text x="40" y="420" class="note">evaluate the constraint anyway.</text>
+</svg>

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14">
+  <style>
+    .title { font-size: 17px; font-weight: 700; fill: #111827; }
+    .sub   { font-size: 14px; fill: #6b7280; }
+    .mono  { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #111827; }
+    .lane  { font-size: 15px; font-weight: 700; fill: #111827; }
+    .open  { fill: #ffedd5; stroke: #c2410c; stroke-width: 2.2; }
+    .short { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.8; }
+    .dead  { fill: #f3f4f6; stroke: #9ca3af; stroke-width: 1.8; }
+    .note  { font-size: 14px; fill: #374151; }
+    .warn  { fill: #c2410c; font-weight: 700; font-size: 15px; }
+    .axis  { stroke: #d1d5db; stroke-width: 1.5; }
+    .pin   { stroke: #c2410c; stroke-width: 2; stroke-dasharray: 5 4; }
+  </style>
+  <text x="600" y="30" text-anchor="middle" class="title">One open transaction holds the cleanup horizon for every table</text>
+  <text x="600" y="52" text-anchor="middle" class="sub">VACUUM may only remove versions older than the oldest snapshot anyone could still read</text>
+
+  <line x1="230" y1="86" x2="1140" y2="86" class="axis"/>
+  <text x="230" y="76" class="sub">09:00</text>
+  <text x="1090" y="76" class="sub">11:00</text>
+
+  <!-- the long transaction -->
+  <text x="30" y="122" class="lane">Reporting query</text>
+  <text x="30" y="142" class="sub">idle in transaction</text>
+  <rect x="230" y="100" width="860" height="50" rx="8" class="open"/>
+  <text x="250" y="130" class="mono">BEGIN at 09:00, never committed</text>
+  <line x1="230" y1="150" x2="230" y2="330" class="pin"/>
+  <text x="246" y="348" class="warn">the horizon is pinned here</text>
+
+  <!-- short transactions -->
+  <text x="30" y="200" class="lane">Normal traffic</text>
+  <text x="30" y="220" class="sub">unrelated tables</text>
+  <rect x="330" y="182" width="120" height="44" rx="8" class="short"/>
+  <text x="345" y="209" class="mono">txn 2100</text>
+  <rect x="500" y="182" width="120" height="44" rx="8" class="short"/>
+  <text x="515" y="209" class="mono">txn 2101</text>
+  <rect x="670" y="182" width="120" height="44" rx="8" class="short"/>
+  <text x="685" y="209" class="mono">txn 2102</text>
+  <rect x="840" y="182" width="120" height="44" rx="8" class="short"/>
+  <text x="855" y="209" class="mono">txn 2103</text>
+
+  <!-- dead versions they leave behind -->
+  <text x="30" y="282" class="lane">Dead versions</text>
+  <text x="30" y="302" class="sub">left by those writes</text>
+  <rect x="330" y="264" width="760" height="44" rx="8" class="dead"/>
+  <text x="710" y="291" text-anchor="middle" class="note">all still reclaimable only after 09:00's snapshot is gone, so none of them can be removed</text>
+
+  <text x="230" y="384" class="note">The reporting query reads one table. The bloat lands in every table, because the horizon is database-wide and an idle transaction holds it</text>
+  <text x="230" y="404" class="note">exactly as firmly as a busy one.</text>
+</svg>

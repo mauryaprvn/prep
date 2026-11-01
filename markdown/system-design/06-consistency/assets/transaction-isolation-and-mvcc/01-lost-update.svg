@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14">
+  <style>
+    .title { font-size: 17px; font-weight: 700; fill: #111827; }
+    .sub   { font-size: 14px; fill: #6b7280; }
+    .lane  { font-size: 15px; font-weight: 700; fill: #111827; }
+    .mono  { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #111827; }
+    .t     { font-size: 14px; fill: #6b7280; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .step  { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.8; }
+    .bad   { fill: #fee2e2; stroke: #b91c1c; stroke-width: 2.2; }
+    .grey  { fill: #f3f4f6; stroke: #9ca3af; stroke-width: 1.8; }
+    .axis  { stroke: #d1d5db; stroke-width: 1.5; }
+    .badtx { fill: #b91c1c; font-weight: 700; }
+    .note  { font-size: 14px; fill: #374151; }
+  </style>
+  <text x="600" y="30" text-anchor="middle" class="title">Two debits of $30 against one balance of $100</text>
+  <text x="600" y="52" text-anchor="middle" class="sub">both read before either writes, so the second write is computed from a value that is already stale</text>
+
+  <!-- time axis -->
+  <line x1="150" y1="96" x2="1120" y2="96" class="axis"/>
+  <text x="150" y="86" class="t">t=0.000</text>
+  <text x="310" y="86" class="t">0.001</text>
+  <text x="470" y="86" class="t">0.002</text>
+  <text x="630" y="86" class="t">0.003</text>
+  <text x="790" y="86" class="t">0.004</text>
+  <text x="950" y="86" class="t">0.005</text>
+
+  <!-- lane A -->
+  <text x="30" y="150" class="lane">Txn A</text>
+  <text x="30" y="170" class="sub">ATM</text>
+  <rect x="150" y="128" width="150" height="48" rx="8" class="step"/>
+  <text x="165" y="148" class="mono">SELECT -&gt; 100</text>
+  <text x="165" y="167" class="sub">reads $100</text>
+  <rect x="630" y="128" width="150" height="48" rx="8" class="step"/>
+  <text x="645" y="148" class="mono">100-30 = 70</text>
+  <text x="645" y="167" class="sub">check passes</text>
+  <rect x="790" y="128" width="150" height="48" rx="8" class="step"/>
+  <text x="805" y="148" class="mono">UPDATE = 70</text>
+  <text x="805" y="167" class="sub">commits</text>
+
+  <!-- lane B -->
+  <text x="30" y="250" class="lane">Txn B</text>
+  <text x="30" y="270" class="sub">bill pay</text>
+  <rect x="310" y="228" width="150" height="48" rx="8" class="step"/>
+  <text x="325" y="248" class="mono">SELECT -&gt; 100</text>
+  <text x="325" y="267" class="sub">reads $100 too</text>
+  <rect x="470" y="228" width="150" height="48" rx="8" class="step"/>
+  <text x="485" y="248" class="mono">100-30 = 70</text>
+  <text x="485" y="267" class="sub">check passes</text>
+  <rect x="950" y="228" width="170" height="48" rx="8" class="bad"/>
+  <text x="965" y="248" class="mono">UPDATE = 70</text>
+  <text x="965" y="267" class="badtx">overwrites A</text>
+
+  <!-- the row's value over time -->
+  <text x="30" y="340" class="lane">accounts row</text>
+  <rect x="150" y="318" width="640" height="40" rx="8" class="grey"/>
+  <text x="400" y="344" text-anchor="middle" class="mono">balance = 100</text>
+  <rect x="790" y="318" width="160" height="40" rx="8" class="grey"/>
+  <text x="870" y="344" text-anchor="middle" class="mono">balance = 70</text>
+  <rect x="950" y="318" width="170" height="40" rx="8" class="bad"/>
+  <text x="1035" y="344" text-anchor="middle" class="mono">balance = 70</text>
+
+  <text x="150" y="394" class="note">Two real $30 debits collapsed into one $30 change. $60 left the account; the row records $30. Nothing errored, because Read Committed permits this.</text>
+</svg>

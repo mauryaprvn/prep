@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14">
+  <style>
+    .title { font-size: 17px; font-weight: 700; fill: #111827; }
+    .sub   { font-size: 14px; fill: #6b7280; }
+    .mono  { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #111827; }
+    .hdr   { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #6b7280; }
+    .lbl   { font-size: 15px; font-weight: 700; fill: #111827; }
+    .snap  { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+    .no    { fill: #f3f4f6; stroke: #9ca3af; stroke-width: 1.8; }
+    .yes   { fill: #d1fae5; stroke: #047857; stroke-width: 2.2; }
+    .note  { font-size: 14px; fill: #374151; }
+    .verdict { font-size: 14px; font-weight: 700; }
+  </style>
+  <text x="600" y="30" text-anchor="middle" class="title">Which version transaction 160 is allowed to see</text>
+  <text x="600" y="52" text-anchor="middle" class="sub">the snapshot is three numbers, and visibility is arithmetic against them</text>
+
+  <!-- the snapshot -->
+  <rect x="40" y="80" width="330" height="150" rx="10" class="snap"/>
+  <text x="60" y="108" class="lbl">The snapshot txn 160 holds</text>
+  <text x="60" y="136" class="mono">xmin horizon = 150</text>
+  <text x="60" y="156" class="sub">everything below 150 is settled</text>
+  <text x="60" y="182" class="mono">xmax = 175</text>
+  <text x="60" y="202" class="sub">nothing at or above 175 had started</text>
+  <text x="60" y="224" class="mono">in-progress = [165]</text>
+
+  <text x="40" y="266" class="note">It is not a copy of the data. It is a</text>
+  <text x="40" y="286" class="note">statement about which transaction ids</text>
+  <text x="40" y="306" class="note">had committed when this one began.</text>
+
+  <!-- the rule -->
+  <text x="40" y="350" class="lbl">The rule</text>
+  <text x="40" y="374" class="note">A version is visible when its creator</text>
+  <text x="40" y="394" class="note">committed before the snapshot, and its</text>
+  <text x="40" y="414" class="note">deleter did not.</text>
+
+  <!-- versions -->
+  <text x="430" y="104" class="hdr">xmin</text>
+  <text x="520" y="104" class="hdr">xmax</text>
+  <text x="620" y="104" class="hdr">balance</text>
+  <text x="760" y="104" class="hdr">verdict for txn 160</text>
+
+  <rect x="420" y="116" width="740" height="52" rx="8" class="no"/>
+  <text x="430" y="148" class="mono">120</text>
+  <text x="520" y="148" class="mono">140</text>
+  <text x="620" y="148" class="mono">100</text>
+  <text x="760" y="148" class="verdict" fill="#6b7280">hidden</text>
+  <text x="845" y="148" class="sub">deleter 140 also committed before this</text>
+
+  <rect x="420" y="178" width="740" height="52" rx="8" class="yes"/>
+  <text x="430" y="210" class="mono">140</text>
+  <text x="520" y="210" class="mono">165</text>
+  <text x="620" y="210" class="mono">70</text>
+  <text x="760" y="210" class="verdict" fill="#047857">visible</text>
+  <text x="845" y="210" class="sub">creator settled, deleter 165 in flight</text>
+
+  <rect x="420" y="240" width="740" height="52" rx="8" class="no"/>
+  <text x="430" y="272" class="mono">165</text>
+  <text x="520" y="272" class="mono">0</text>
+  <text x="620" y="272" class="mono">40</text>
+  <text x="760" y="272" class="verdict" fill="#6b7280">hidden</text>
+  <text x="845" y="272" class="sub">creator 165 is still in progress</text>
+
+  <rect x="420" y="302" width="740" height="52" rx="8" class="no"/>
+  <text x="430" y="334" class="mono">180</text>
+  <text x="520" y="334" class="mono">0</text>
+  <text x="620" y="334" class="mono">25</text>
+  <text x="760" y="334" class="verdict" fill="#6b7280">hidden</text>
+  <text x="845" y="334" class="sub">180 began after this snapshot</text>
+
+  <text x="420" y="390" class="note">Exactly one version satisfies the rule. No locks were taken and no writer was delayed.</text>
+</svg>
