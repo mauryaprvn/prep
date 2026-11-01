@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; }
+  .t { font-size: 19px; font-weight: 650; letter-spacing: -0.2px; }
+  .s { font-size: 13px; fill: #59636e; }
+  .h { font-size: 14px; font-weight: 650; }
+  .l { font-size: 13px; }
+  .lm { font-size: 12.5px; fill: #59636e; }
+  .k { font-size: 11px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+  .mm { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 650; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker></defs>
+<rect width="1200" height="420" fill="#ffffff"/>
+<text class="t" x="32.0" y="40.0" text-anchor="start">Event-driven projections</text>
+<text class="s" x="32.0" y="62.0" text-anchor="start">Projections are durable. The reads they serve do not depend on the source of truth.</text>
+<line x1="32.0" y1="80.0" x2="1168.0" y2="80.0" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="32.0" y="190.0" width="130.0" height="60.0" rx="6" fill="#fff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="97.0" y="214.0" text-anchor="middle">Writer</text>
+<text class="lm" x="97.0" y="232.0" text-anchor="middle">app, API</text>
+<rect x="200.0" y="190.0" width="150.0" height="60.0" rx="6" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="h" x="275.0" y="214.0" text-anchor="middle" style="fill:#0a58b8">Source of truth</text>
+<text class="lm" x="275.0" y="232.0" text-anchor="middle">OLTP DB</text>
+<rect x="390.0" y="190.0" width="150.0" height="60.0" rx="6" fill="#fff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="465.0" y="214.0" text-anchor="middle">Event bus</text>
+<text class="lm" x="465.0" y="232.0" text-anchor="middle">Kafka, Kinesis</text>
+<line x1="162.0" y1="220.0" x2="198.0" y2="220.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<line x1="350.0" y1="220.0" x2="388.0" y2="220.0" stroke="#0a58b8" stroke-width="1.4" marker-end="url(#aa)"/>
+<text class="lm" x="369.0" y="182.0" text-anchor="middle" style="fill:#0a58b8">CDC</text>
+<rect x="600.0" y="110.0" width="190.0" height="60.0" rx="6" fill="#fff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="695.0" y="134.0" text-anchor="middle">feed projection</text>
+<text class="lm" x="695.0" y="152.0" text-anchor="middle">fanout per follower</text>
+<rect x="840.0" y="110.0" width="160.0" height="60.0" rx="6" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.2"/>
+<text class="h" x="920.0" y="134.0" text-anchor="middle">feed store</text>
+<text class="lm" x="920.0" y="152.0" text-anchor="middle">durable</text>
+<path d="M540,220 C570,220 570,140 598,140" fill="none" stroke="#1f2328" stroke-width="1.3" marker-end="url(#ai)"/>
+<line x1="790.0" y1="140.0" x2="838.0" y2="140.0" stroke="#1f2328" stroke-width="1.3" marker-end="url(#ai)"/>
+<line x1="1000.0" y1="140.0" x2="1056.0" y2="220.0" stroke="#59636e" stroke-width="1.2"/>
+<rect x="600.0" y="210.0" width="190.0" height="60.0" rx="6" fill="#fff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="695.0" y="234.0" text-anchor="middle">search projection</text>
+<text class="lm" x="695.0" y="252.0" text-anchor="middle">indexer</text>
+<rect x="840.0" y="210.0" width="160.0" height="60.0" rx="6" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.2"/>
+<text class="h" x="920.0" y="234.0" text-anchor="middle">ES / OpenSearch</text>
+<text class="lm" x="920.0" y="252.0" text-anchor="middle">durable</text>
+<path d="M540,220 C570,220 570,240 598,240" fill="none" stroke="#1f2328" stroke-width="1.3" marker-end="url(#ai)"/>
+<line x1="790.0" y1="240.0" x2="838.0" y2="240.0" stroke="#1f2328" stroke-width="1.3" marker-end="url(#ai)"/>
+<line x1="1000.0" y1="240.0" x2="1056.0" y2="220.0" stroke="#59636e" stroke-width="1.2"/>
+<rect x="600.0" y="310.0" width="190.0" height="60.0" rx="6" fill="#fff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="695.0" y="334.0" text-anchor="middle">rollup projection</text>
+<text class="lm" x="695.0" y="352.0" text-anchor="middle">hourly aggregate</text>
+<rect x="840.0" y="310.0" width="160.0" height="60.0" rx="6" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.2"/>
+<text class="h" x="920.0" y="334.0" text-anchor="middle">OLAP table</text>
+<text class="lm" x="920.0" y="352.0" text-anchor="middle">durable</text>
+<path d="M540,220 C570,220 570,340 598,340" fill="none" stroke="#1f2328" stroke-width="1.3" marker-end="url(#ai)"/>
+<line x1="790.0" y1="340.0" x2="838.0" y2="340.0" stroke="#1f2328" stroke-width="1.3" marker-end="url(#ai)"/>
+<line x1="1000.0" y1="340.0" x2="1056.0" y2="220.0" stroke="#59636e" stroke-width="1.2"/>
+<rect x="1060.0" y="190.0" width="110.0" height="60.0" rx="6" fill="#fff" stroke="#1f2328" stroke-width="1.2"/>
+<text class="h" x="1115.0" y="214.0" text-anchor="middle">Reader</text>
+<text class="lm" x="1115.0" y="232.0" text-anchor="middle">reads views</text>
+<text class="lm" x="32.0" y="400.0" text-anchor="start">Each projection commits its offset after it applies a batch, and applies each event only if it is newer.</text>
+</svg>

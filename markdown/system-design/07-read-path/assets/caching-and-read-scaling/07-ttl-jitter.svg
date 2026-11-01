@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 400" width="1100" height="400" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; }
+  .t { font-size: 19px; font-weight: 650; letter-spacing: -0.2px; }
+  .s { font-size: 13px; fill: #59636e; }
+  .h { font-size: 14px; font-weight: 650; }
+  .l { font-size: 13px; }
+  .lm { font-size: 12.5px; fill: #59636e; }
+  .k { font-size: 11px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+  .mm { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 650; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker></defs>
+<rect width="1100" height="400" fill="#ffffff"/>
+<text class="t" x="32.0" y="40.0" text-anchor="start">TTL jitter for keys written together</text>
+<text class="s" x="32.0" y="62.0" text-anchor="start">A deploy warms many keys at t = 0 with a 300 s TTL.</text>
+<line x1="32.0" y1="80.0" x2="1068.0" y2="80.0" stroke="#d1d9e0" stroke-width="1"/>
+<text class="h" x="60.0" y="116.0" text-anchor="start">No jitter</text>
+<text class="lm" x="60.0" y="134.0" text-anchor="start">every key expires in the same second</text>
+<line x1="60.0" y1="330.0" x2="500.0" y2="330.0" stroke="#59636e" stroke-width="1"/>
+<line x1="60.0" y1="330.0" x2="60.0" y2="335.0" stroke="#59636e" stroke-width="1"/>
+<text class="mm" x="60.0" y="352.0" text-anchor="middle">240 s</text>
+<line x1="170.0" y1="330.0" x2="170.0" y2="335.0" stroke="#59636e" stroke-width="1"/>
+<text class="mm" x="170.0" y="352.0" text-anchor="middle">270 s</text>
+<line x1="280.0" y1="330.0" x2="280.0" y2="335.0" stroke="#59636e" stroke-width="1"/>
+<text class="mm" x="280.0" y="352.0" text-anchor="middle">300 s</text>
+<line x1="390.0" y1="330.0" x2="390.0" y2="335.0" stroke="#59636e" stroke-width="1"/>
+<text class="mm" x="390.0" y="352.0" text-anchor="middle">330 s</text>
+<line x1="500.0" y1="330.0" x2="500.0" y2="335.0" stroke="#59636e" stroke-width="1"/>
+<text class="mm" x="500.0" y="352.0" text-anchor="middle">360 s</text>
+<rect x="274.0" y="160.0" width="12.0" height="170.0" rx="2" fill="#fdeceb" stroke="#b42318" stroke-width="1.2"/>
+<text class="l" x="294.0" y="176.0" text-anchor="start" style="fill:#b42318">all keys miss at 300 s</text>
+<text class="h" x="600.0" y="116.0" text-anchor="start">±10 % jitter</text>
+<text class="lm" x="600.0" y="134.0" text-anchor="start">base + rand(0, base/5) − base/10</text>
+<line x1="600.0" y1="330.0" x2="1040.0" y2="330.0" stroke="#59636e" stroke-width="1"/>
+<line x1="600.0" y1="330.0" x2="600.0" y2="335.0" stroke="#59636e" stroke-width="1"/>
+<text class="mm" x="600.0" y="352.0" text-anchor="middle">240 s</text>
+<line x1="710.0" y1="330.0" x2="710.0" y2="335.0" stroke="#59636e" stroke-width="1"/>
+<text class="mm" x="710.0" y="352.0" text-anchor="middle">270 s</text>
+<line x1="820.0" y1="330.0" x2="820.0" y2="335.0" stroke="#59636e" stroke-width="1"/>
+<text class="mm" x="820.0" y="352.0" text-anchor="middle">300 s</text>
+<line x1="930.0" y1="330.0" x2="930.0" y2="335.0" stroke="#59636e" stroke-width="1"/>
+<text class="mm" x="930.0" y="352.0" text-anchor="middle">330 s</text>
+<line x1="1040.0" y1="330.0" x2="1040.0" y2="335.0" stroke="#59636e" stroke-width="1"/>
+<text class="mm" x="1040.0" y="352.0" text-anchor="middle">360 s</text>
+<rect x="707.2" y="302.0" width="24.0" height="28.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<rect x="725.5" y="302.0" width="24.0" height="28.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<rect x="743.8" y="302.0" width="24.0" height="28.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<rect x="762.2" y="302.0" width="24.0" height="28.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<rect x="780.5" y="302.0" width="24.0" height="28.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<rect x="798.8" y="302.0" width="24.0" height="28.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<rect x="817.2" y="302.0" width="24.0" height="28.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<rect x="835.5" y="302.0" width="24.0" height="28.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<rect x="853.8" y="302.0" width="24.0" height="28.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<rect x="872.2" y="302.0" width="24.0" height="28.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<rect x="890.5" y="302.0" width="24.0" height="28.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<rect x="908.8" y="302.0" width="24.0" height="28.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="l" x="820.0" y="286.0" text-anchor="middle" style="fill:#0a58b8">expiry spread from 270 s to 330 s</text>
+</svg>
